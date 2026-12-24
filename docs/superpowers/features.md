@@ -645,4 +645,6 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Every state at the four layouts, with one main button at most: the stories of `Studio/Store`, checked by `tests/stories/studio-store.pw.ts` and the catalogue. What each row says: `tests/features/studio/extras.test.ts`.
 - Studio's commands ask for the page's own address, a signed-in maker and their own game before they read anything, and stop at 60 a minute: `tests/features/store/maker-api.test.ts` and `tests/features/store/making.pg.ts`.
 - A season can be picked and sent until its last day ends in Chicago: `tests/features/store/making.pg.ts`.
-- Why one was sent back stands beside it until it is sent again, in Studio and in the terminal's lists, and the Studio inbox's row opens the extra: `tests/features/checks/listings.pg.ts`, `tests/api/v1-cli.pg.ts` and `tests/stories/studio-inbox.pw.ts`.
+- An answer that changes nothing saves nothing, Studio sends only what its page showed, and nothing of a game that is off Ruken is sent: `tests/features/store/making.pg.ts`.
+- Why no player sees the store, in the room and on an extra, a game that is off can only be read, and the focus goes to the heading once the pressed button is gone: `tests/stories/studio-store.pw.ts`.
+- Why one was sent back stands beside it until it is sent again, on its screen, under its row and in the terminal's lists, and the Studio inbox's row opens the extra: `tests/features/checks/listings.pg.ts`, `tests/api/v1-cli.pg.ts` and `tests/stories/studio-inbox.pw.ts`.

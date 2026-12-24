@@ -2,7 +2,7 @@ import { expect, it } from "bun:test";
 import { partsOf, rowOf, unanswered, workOn, type MyExtra } from "../../../src/features/studio/extras.ts";
 import { words as w } from "../../../src/lib/words/selling/en.ts";
 
-const pass: MyExtra = { id: "pass", code: "moss-pass", kind: "pass", name: "Moss Pass", says: "Every level.", priceCents: 499, youGetCents: 318, picture: null,
+const pass: MyExtra = { id: "pass", code: "moss-pass", codeFixed: true, kind: "pass", name: "Moss Pass", says: "Every level.", priceCents: 499, youGetCents: 318, picture: null,
   lastDay: "2027-03-31", state: "in_store", words: "In the store", sold: 31, change: null, why: null };
 
 it("asks the first question that has no answer, and nothing about a picture", () => {

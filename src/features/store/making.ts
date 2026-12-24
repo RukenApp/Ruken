@@ -80,8 +80,12 @@ async function change(extras: ExtraStore, which: Which, said: Partial<ExtraAnswe
   // Once an extra is sent, the game's own code may use its code. Until then the one its name makes follows the name, typed or not. Any other stays.
   const unsent = draft && !extra && !draft.version;
   if (said.code && said.code !== was.code && !unsent) throw new GameError(w.wrong.codeSent, 409);
-  const next = unsent && (said.code || (said.name && (!draft.code || draft.code === codeFrom(draft.name ?? ""))))
+  const answers = unsent && (said.code || (said.name && (!draft.code || draft.code === codeFrom(draft.name ?? ""))))
     ? { ...said, code: await codeFor(extras, said, draft.id) } : said;
+  // Only what differs from what is there. When nothing does, one that waits goes on waiting. Written out, two dates of one day are equal.
+  const next = Object.fromEntries(Object.entries(answers).filter(([part, answer]) =>
+    JSON.stringify(answer) !== JSON.stringify(was[part as keyof ExtraAnswers]))) as Partial<ExtraAnswers>;
+  if (!Object.keys(next).length) return { id: extra?.id ?? was.id, unused: null };
   if (draft) await extras.saveDraft(draft.id, next);
   else if (extra) {
     const { id: extraId, code, kind, name, says, priceCents, pictureKey, lastDay, version } = extra;
@@ -101,15 +105,15 @@ const shown = ({ kind, name, says, priceCents, pictureKey, lastDay }: Omit<Row, 
 });
 const unfinished = (draft: Row) => ({ ...shown(draft), state: draft.state, words: w.state[draft.state] });
 
-/** A maker's extras: each accepted one with the change beside it, then the new ones. */
+/** A maker's extras: each accepted one with the change beside it, then the new ones. Once one was sent, its code is fixed. */
 function view({ accepted, fresh }: Awaited<ReturnType<typeof extrasFor>>, clock: Clock) {
   const today = chicagoDayOf(clock.epochMs());
   return [
     ...accepted.map(extra => {
       const state = extra.offAt ? "off" as const : extra.lastDay && today > dayOf(extra.lastDay) ? "over" as const : "in_store" as const;
-      return { id: extra.id, code: extra.code, ...shown(extra), state, words: w.state[state], sold: extra.sold, change: extra.change && unfinished(extra.change) };
+      return { id: extra.id, code: extra.code, codeFixed: true, ...shown(extra), state, words: w.state[state], sold: extra.sold, change: extra.change && unfinished(extra.change) };
     }),
-    ...fresh.map(draft => ({ id: draft.id, code: draft.code, ...unfinished(draft), sold: 0, change: null })),
+    ...fresh.map(draft => ({ id: draft.id, code: draft.code, codeFixed: draft.version > 0, ...unfinished(draft), sold: 0, change: null })),
   ];
 }
 
@@ -165,15 +169,19 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
     },
     /**
      * Sends a new extra, or the change beside an accepted one, for a check. It has to be whole, and its game sent, so there is a
-     * version to play. One that waits already stays as it is, with its place in the queue.
+     * version to play. One that waits already stays as it is, with its place in the queue. `seen` is what Studio's page showed:
+     * what was changed since, in the terminal or on another page, isn't sent unread.
      */
-    send: (which: Which) => changingExtras(owner, async extras => {
+    send: (which: Which, seen?: unknown) => changingExtras(owner, async extras => {
       const { extra, draft } = await extras.extraBy(which);
       if (!draft) throw extra ? new GameError(w.wrong.nothingToSend, 409) : missing();
+      if (seen !== undefined && Object.entries({ code: draft.code, ...shown(draft) }).some(([part, now]) => Object(seen)[part] !== now))
+        throw new GameError(w.wrong.changed, 409);
       if (draft.state !== "waiting") {
         if (!whole(draft)) throw new GameError(w.wrong.unfinished);
         // The day was right when they picked it. On the day itself players can still buy it.
         if (draft.lastDay && dayOf(draft.lastDay) < chicagoDayOf(clock.epochMs())) throw new GameError(w.wrong.lastDay);
+        if (await extras.gameIsOff()) throw new GameError(w.store.gameOff, 409);
         if (!await extras.canPlay()) throw new GameError(w.wrong.notSent, 409);
         await extras.sendDraft(draft.id, new Date(clock.epochMs()));
       }

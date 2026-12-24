@@ -39,11 +39,41 @@ test("the room says each extra's state, and what came of a change to it", async 
   const rows = page.locator("[data-listing]");
   await expect(rows.first()).toContainText("A season pass · until March 31, 2027 · 31 sold");
   await expect(rows.nth(7)).toContainText("Your change: Sent back");
+  // Why one came back is under its own row, and under no other.
+  await expect(rows.locator("[data-why]")).toHaveText(Array(2).fill("What players get isn't what you wrote. Change the words or your game. The hats are blue."));
+  await expect(rows.nth(4).locator("[data-why]")).toBeVisible();
   await expect(rows.last()).toContainText("No name yet");
-  await open(page, "room turned off");
-  await expect(page.locator("[data-closed]")).toHaveText("Your store is off while we look at reports.");
-  await open(page, "room before buying opens");
-  await expect(page.locator("[data-closed]")).toHaveText("Players will see your store when buying opens.");
+});
+
+test("the room and an extra say the same about a store no player sees, and a game that is off can only be read", async ({ page }) => {
+  for (const [closed, line] of [["turned off", "Your store is off while we look at reports."], ["before buying opens", "Players will see your store when buying opens."],
+    ["of a game that is off", "Your game is off Ruken, so its store is too. Put the game back first."]] as const)
+    for (const screen of ["room", "extra"]) {
+      await open(page, `${screen} ${closed}`);
+      await expect(page.locator("[data-closed]")).toHaveText(line);
+    }
+  await expect(page.locator("[data-extra-screen]")).toContainText("$4.99 · You get about $3.18");
+  await expect(page.locator("section.studio .button")).toHaveCount(0);
+});
+
+test("sends what the page showed, says when that changed, and gives the focus to the heading once Send is gone", async ({ page }) => {
+  await open(page, "extra check and send");
+  const send = page.getByRole("button", { name: "Send for a check" }), heading = page.getByRole("heading", { level: 1 });
+  let said: Record<string, unknown> = {}, changed = true;
+  await page.route("**/extras/*/state", route => {
+    said = route.request().postDataJSON();
+    const { shown } = said as { shown: object };
+    return changed ? route.fulfill({ status: 409, json: { problem: "This changed while you were here. Load the page again." } })
+      : route.fulfill({ json: { ...shown, state: "waiting", words: "Waiting for a check" } });
+  });
+  await send.click();
+  await expect(page.getByRole("alert")).toHaveText("This changed while you were here. Load the page again.");
+  expect(said).toMatchObject({ action: "send", shown: { code: "cave-levels", name: "Cave Levels", kind: "keep", priceCents: 299, youGetCents: 182, lastDay: null } });
+  await expect(heading).not.toBeFocused();
+  changed = false;
+  await send.click();
+  await expect(heading).toHaveText("Cave Levels is waiting for a check");
+  await expect(heading).toBeFocused();
 });
 
 test("one that came back says why, and Back goes to the inbox it was opened from", async ({ page }) => {

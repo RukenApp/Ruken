@@ -9,12 +9,12 @@
   import StatePill from "../../lib/ui/StatePill.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
-  import { LOOKS, rowOf, type MyExtra } from "./extras.ts";
+  import { LOOKS, rowOf, type Closed, type MyExtra } from "./extras.ts";
   import "./studio.css";
 
   let { slug, name, extras, closed }: {
     slug: string; name: string; /** Null when they didn't load. */ extras: MyExtra[] | null;
-    /** Why no player sees them now: Ruken turned this game's store off, or nobody can buy on Ruken yet. */ closed: "ruken" | "notOpen" | null;
+    closed: Closed;
   } = $props();
   const { locale } = getWords(), w = pickSellingWords(locale);
   const base = $derived("/make/" + slug);
@@ -50,6 +50,7 @@
           {/snippet}
           <Row title={row.title} {line} value={row.price} icon="bag" picture={extra.picture ? picture : undefined}
             href={resolve(base + "/store/" + extra.id)} />
+          {#if extra.why}<p class="why" data-why>{extra.why}</p>{/if}
         </div>
       {/each}
     </div>
@@ -65,6 +66,7 @@
   .extras :global(:is(.words, .title)) { min-width: 0; }
   img { width: calc(1.6 * var(--target)); height: var(--target); object-fit: cover; border-radius: var(--radius-box); }
   .said { display: block; }
+  .why { padding: 0 var(--space-2) var(--space-3); }
   .pills { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
   @media (max-width: 37.5rem) {
     .extras :global(.row) { grid-template-columns: auto minmax(0, 1fr) auto; }

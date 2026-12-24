@@ -8,7 +8,7 @@
   const visit = () => undefined;
   const game = { slug: "moss-runner", name: "Moss Runner" };
   const own = (state: MyExtra["state"], name: string, more: Partial<MyExtra> = {}): MyExtra => ({
-    id: name, code: name.toLowerCase().replaceAll(" ", "-"), kind: "keep", name, says: "Twelve new levels on an island with its own music.", priceCents: 299, youGetCents: 182,
+    id: name, code: name.toLowerCase().replaceAll(" ", "-"), codeFixed: state !== "draft", kind: "keep", name, says: "Twelve new levels on an island with its own music.", priceCents: 299, youGetCents: 182,
     picture: shot, lastDay: null, state, words: w.state[state], sold: 0, change: null, why: null, ...more,
   });
   /** An extra with a change to its price beside it. */
@@ -32,6 +32,7 @@
 <Story asChild name="room empty"><StoreRoom {...game} extras={[]} closed={null} /></Story>
 <Story asChild name="room before buying opens"><StoreRoom {...game} extras={[pass, island]} closed="notOpen" /></Story>
 <Story asChild name="room turned off"><StoreRoom {...game} extras={[pass, island]} closed="ruken" /></Story>
+<Story asChild name="room of a game that is off"><StoreRoom {...game} extras={[pass, caves]} closed="gameOff" /></Story>
 <Story asChild name="room failed"><StoreRoom {...game} extras={null} closed={null} /></Story>
 <Story asChild name="extra live"><ExtraScreen {visit} slug={game.slug} extra={island} /></Story>
 <Story asChild name="extra season pass"><ExtraScreen {visit} slug={game.slug} extra={pass} /></Story>
@@ -42,6 +43,9 @@
 <Story asChild name="extra check and send"><ExtraScreen {visit} slug={game.slug} extra={own("draft", "Cave Levels")} /></Story>
 <Story asChild name="extra failed"><ExtraScreen {visit} slug={game.slug} extra={own("draft", "Cave Levels")} sample={w.wrong.notSent} /></Story>
 <Story asChild name="extra deleting it"><ExtraScreen {visit} slug={game.slug} extra={own("draft", "Cave Levels")} ask="remove" /></Story>
+<Story asChild name="extra before buying opens"><ExtraScreen {visit} slug={game.slug} extra={island} closed="notOpen" /></Story>
+<Story asChild name="extra turned off"><ExtraScreen {visit} slug={game.slug} extra={island} closed="ruken" /></Story>
+<Story asChild name="extra of a game that is off"><ExtraScreen {visit} slug={game.slug} extra={beside("draft", island)} closed="gameOff" /></Story>
 <Story asChild name="extra waiting"><ExtraScreen {visit} slug={game.slug} extra={hats} /></Story>
 <Story asChild name="extra sent back"><ExtraScreen {visit} slug={game.slug} extra={own("sent_back", "Gold frog", { why })} inbox /></Story>
 <Story asChild name="extra with a change"><ExtraScreen {visit} slug={game.slug} extra={beside("draft", island)} /></Story>
