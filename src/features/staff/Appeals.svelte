@@ -86,7 +86,8 @@
 </script>
 
 <KeepClear />
-<StaffPage title={w.title} room="reports" back="/staff/reports" phase={rows.length ? "ready" : "empty"} {onback} blocked={!!open}>
+<StaffPage title={words.reports} room="reports" back="/staff/reports" phase={rows.length ? "ready" : "empty"} {onback} blocked={!!open}>
+  <h1>{w.title}</h1>
   <p>{w.line}</p>
   {#if said}<p role="status" tabindex="-1" bind:this={news}>{said}</p>{/if}
   <div class="list" bind:this={list}>
@@ -108,7 +109,7 @@
             <Button wide variant="quiet" data-go="keep" onclick={() => open = { row, go: "keep" }}>{w.keep}</Button>
           {/if}
           <div>
-            {#if row.handle}<Row icon="you" title={words.pageCase.visitor} line={shell.address(row.handle)} href={"/staff/reports/page/" + row.handle} />{/if}
+            {#if row.handle}<Row icon="you" title={words.pageCase.page} line={shell.address(row.handle)} href={"/staff/reports/page/" + row.handle} />{/if}
             {#if accountAddress(row.who.id)}<Row icon="you" title={words.safety.open} href={accountAddress(row.who.id)} />{/if}
           </div>
         </Tile>

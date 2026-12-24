@@ -143,7 +143,7 @@ test("Back goes to the page you came from, and each room names its tab", async (
   const back = (on: Page) => on.getByRole("button", { name: "Back", exact: true }), asks = "/staff/reports/look-again";
   try {
     await as("lead", "head_curator");
-    for (const [path, title] of [["/staff/desk", "Desk"], ["/staff/set-up", "Set up"], ["/staff/safety", "Safety"], [asks, "Asks to look again"]] as const) {
+    for (const [path, title] of [["/staff/desk", "Desk"], ["/staff/set-up", "Set up"], ["/staff/safety", "Safety"], [asks, "Reports"]] as const) {
       await openApp(page, path);
       await expect(page).toHaveTitle(title + " - Ruken staff");
     }
