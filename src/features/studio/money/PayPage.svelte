@@ -17,15 +17,16 @@
   import "../studio.css";
 
   type Kind = "bank" | "usdc";
-  let { visit = (path: string) => location.assign(path), reload = invalidateAll, how, owed, sample }: {
+  let { visit = (path: string) => location.assign(path), reload = invalidateAll, how, down = false, owed, sample }: {
     visit?: (path: string) => void; reload?: () => Promise<void>;
-    how: PayPage; /** What the next pay comes to, already written. Left out while it isn't known. */ owed?: string;
-    /** For the catalogue: what they picked, and what the last press was answered. */ sample?: { picked?: Kind; said?: Said; form?: string };
+    how: PayPage; /** Coinflow couldn't be asked about their check just now, so `how` has what it said last. */ down?: boolean; /** What the next pay comes to, already written. Left out while it isn't known. */ owed?: string;
+    /** For the catalogue: what they picked, and what the last press was answered, the form that is open, and that they finished it. */ sample?: { picked?: Kind; said?: Said; form?: string; finished?: boolean };
   } = $props();
   const words = getWords(), { locale } = words, w = pickMoneyWords(locale), { add, ways } = w, PAY = "/studio/money/pay", ADD = "/studio/money/pay/add", TAX = "/studio/money/tax";
 
   let picked = $state<string>(untrack(() => sample?.picked ?? how.now ?? "bank")), said = $state<Said | null>(untrack(() => sample?.said ?? null));
   let busy = $state(false), form = $state(untrack(() => sample?.form ?? "")), heading = $state<HTMLElement>();
+  let finished = $state(untrack(() => !!sample?.finished));
   let asks = $state<{ go: string; line: string; old: boolean; run: (proof: string) => Promise<void> } | null>(null);
   // It stays in this page, for as long as it lasts.
   let proof = "", last = () => {};
@@ -33,7 +34,9 @@
   const bank = $derived(picked === "bank"), place = $derived(bank ? how.bank : how.wallet), isNow = $derived(picked === how.now);
   /** Nobody pays them yet, so nothing here names a day or opens a form that asks who they are. */
   const young = $derived(how.state === "under-18");
-  const standing = $derived(young || isNow && !place?.refused ? inTheWay(how, w, how.ask?.first) : null);
+  /** They finished the form, and Coinflow can't be asked yet what came of it. So nothing here says that they still have to, or that it didn't work. */
+  const unasked = $derived(finished && down && how.state === "check-no");
+  const standing = $derived(young || isNow && !place?.refused ? unasked ? w.pay["check-no"].unasked : inTheWay(how, w, how.ask?.first) : null);
   /** Save is there for what is picked, unless something else on the page is what they have to do about it. */
   const saves = $derived(!!place && !place.refused && !standing?.go && !(isNow && how.ask));
   const saved = $derived(said?.outcome === "saved" || said?.outcome === "confirmed"), problem = $derived(!said || saved ? "" : said.outcome === "down" ? add.down : reasonOf(said, w));
@@ -102,7 +105,15 @@
   }
   async function shut(done: boolean) {
     form = "";
-    if (done) await reload();
+    if (done) await askAgain();
+    await giveLostFocus(() => heading);
+  }
+  /** Loading the page is what asks Coinflow. */
+  async function askAgain() {
+    if (busy) return;
+    busy = finished = true;
+    await reload();
+    busy = false;
     await giveLostFocus(() => heading);
   }
 </script>
@@ -132,7 +143,7 @@
               <Button variant="quiet" onclick={goAdd}>{add.no}</Button>
             </div>
           {:else if standing.go}
-            <div><Button variant={lead} onclick={() => how.state === "tax" ? visit(TAX) : check()}>{standing.go}</Button></div>
+            <div><Button variant={lead} onclick={() => how.state === "tax" ? visit(TAX) : unasked ? askAgain() : check()}>{standing.go}</Button></div>
           {/if}
         </div>
       {/if}

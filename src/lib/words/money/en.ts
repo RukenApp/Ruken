@@ -63,6 +63,8 @@ export const words = {
       title: "Coinflow couldn't check who you are", line: "Open Coinflow's form and try again. Your money waits, and it's safe.", go: retry,
       // Never checked yet.
       first: "One more thing: Coinflow checks who you are", firstLine: "It has to do that before your first pay. Your money waits, and it's safe.", firstGo: "Open the form",
+      // The form was finished, and then Coinflow couldn't be asked what came of it.
+      unasked: { title: "We couldn't reach Coinflow yet", line: "So we don't know yet how your check went. Your money waits, and it's safe.", go: retry },
     },
     tax: {
       title: "One more thing: the tax form", line: taxFirst, go: "Fill it in",
