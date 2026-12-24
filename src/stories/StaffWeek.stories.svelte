@@ -48,6 +48,10 @@
 <Story asChild name="LookOver of a post that is gone"><FirstWeek onback={() => {}} view={{ ...week, calls: calls.map(call => call.post ? { ...call, post: undefined } : call) }} sample={{ open: "2" }} /></Story>
 <Story asChild name="LookOver of a picture"><FirstWeek onback={() => {}} view={{ ...week, calls: [{ id: "5", href: null, page: "/@mo", look: null, line: line("5", "held.show", "photo", "Mo") }] }} sample={{ open: "5" }} /></Story>
 <Story asChild name="LookOver of a link"><FirstWeek onback={() => {}} view={{ ...week, calls: [{ id: "6", href: null, post: { kind: "link", title: "My other page", words: "https://media.example/" + "a".repeat(80) }, look: null, line: line("6", "held.show", "link", "Mo") }] }} sample={{ open: "6" }} /></Story>
+<Story asChild name="LookOver of an extra sent back"><FirstWeek onback={() => {}} view={{ ...week, calls: [{ id: "7", href: null, look: null, line: line("7", "listing.send_back", "extra", "Rain Cats", { room: "games", reasons: [{ code: "never_locked" }] }),
+  post: { kind: "extra", game: "Rain Cats", title: "Umbrella levels", words: "Ten levels with an umbrella.", note: "Level 3 opens for everyone. Lock it too." } }] }} sample={{ open: "7" }} /></Story>
+<Story asChild name="LookOver of an achievement let in"><FirstWeek onback={() => {}} view={{ ...week, calls: [{ id: "8", href: null, look: null, line: line("8", "listing.accept", "achievement", "Rain Cats", { room: "games" }),
+  post: { kind: "achievement", game: "Rain Cats", title: "Dry paws", words: "Finish a level and never touch the water." } }] }} sample={{ open: "8" }} /></Story>
 <Story asChild name="LookOver not agreed"><FirstWeek onback={() => {}} view={week} sample={{ open: "1", not: true, typed: "It has ads in it." }} /></Story>
 <Story asChild name="LookOver saving"><FirstWeek onback={() => {}} view={week} sample={{ open: "1", saving: true }} /></Story>
 <Story asChild name="LookOver failed"><FirstWeek onback={() => {}} view={week} sample={{ open: "2", not: true, typed: "It has ads in it.", says: "We couldn’t confirm your decision. Try again." }} /></Story>

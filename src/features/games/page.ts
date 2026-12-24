@@ -25,7 +25,7 @@ export interface GamePage {
   needsCheck: boolean;
   media: Media[];
   updates: { title: string; body: string; date: Date; picture: string | null }[];
-  achievements: { title: string | null; description: string | null; earned: boolean; percent: number | null }[];
+  achievements: { title: string | null; description: string | null; earned: boolean; retired: boolean; percent: Rarity }[];
   more: { name: string; slug: string; poster: string | null }[];
 }
 
@@ -39,12 +39,18 @@ export function visibleAges(viewer: Pick<Viewer, "ageBand"> | null): Age[] {
   return ages;
 }
 
-export function achievement(row: { hidden: boolean; title: string; description: string }, earned: boolean,
+/** The percent of a game's players who have an achievement. "few" stands for fewer than 10 of them, since a percent of 50
+    players or more would give away how many they are. It is null while the game has too few players for a number to mean much. */
+type Rarity = number | "few" | null;
+export const percentOf = (earned: number, players: number): Rarity =>
+  players < 50 ? null : earned < 10 ? "few" : Math.min(100, Math.round(earned * 100 / players));
+
+export function achievement(row: { hidden: boolean; retired: boolean; title: string; description: string }, earned: boolean,
   count: number, players: number) {
   const hide = row.hidden && !earned;
   return {
-    earned, title: hide ? null : row.title, description: hide ? null : row.description,
-    percent: players < 50 ? null : Math.min(100, Math.round(count * 100 / players)),
+    earned, retired: row.retired, title: hide ? null : row.title, description: hide ? null : row.description,
+    percent: percentOf(count, players),
   };
 }
 

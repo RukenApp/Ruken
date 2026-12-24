@@ -1,15 +1,19 @@
 <!-- Game Pass modal sheet. Like Card, the native modal scopes both Tab and pad navigation. -->
 <script lang="ts">
-  import { onMount, tick } from "svelte";
+  import { onMount, tick, untrack } from "svelte";
   import CookiesNotice from "../../lib/ui/CookiesNotice.svelte";
   import Dim from "../../lib/ui/Dim.svelte";
   import { consentCookie, consentValue, readConsent, type Choices } from "./consent.ts";
   import LanguagePicker from "./LanguagePicker.svelte";
 
-  let { onsaved, onwhole }: { onsaved: (choices: Choices) => void; onwhole: () => void } = $props();
+  let { errors = false, onsaved, onwhole }: {
+    /** "Finds what breaks" as it was saved. It stands when the card opens again to ask about the other switch, which starts off. */
+    errors?: boolean; onsaved: (choices: Choices) => void; onwhole: () => void;
+  } = $props();
   let dialog: HTMLDialogElement;
   let notice: CookiesNotice;
   let language = $state(false);
+  let switchedOn = $state(untrack(() => errors));
   let view = $state<"choices" | "keep">("choices");
   let now = $state<"rest" | "saving" | "failed">("rest");
 
@@ -53,7 +57,7 @@
 
 <Dim />
 <dialog tabindex="-1" bind:this={dialog} aria-labelledby="rk-cookies-title" oncancel={cancel} onclose={recover}>
-  <CookiesNotice bind:this={notice} bind:view {now} onsave={save} {onwhole} onlanguage={() => (language = true)} />
+  <CookiesNotice bind:this={notice} bind:breaks={switchedOn} bind:view {now} onsave={save} {onwhole} onlanguage={() => (language = true)} />
 </dialog>
 <LanguagePicker bind:open={language} />
 

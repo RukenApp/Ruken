@@ -3,6 +3,7 @@
 // consent record), and the record itself, so a page draws the person's choices as they are.
 import { inboxNew } from "../features/inbox/inbox.ts";
 import { WELCOME_BACK_COOKIE } from "../features/accounts/accounts.ts";
+import { eventsMark, reportsOpen } from "../features/kit/kit.ts";
 import { version } from "$app/env";
 import { CONSENT_COOKIE, readConsent } from "../features/shell/consent.ts";
 import { wantedLanguages } from "../features/shell/languages.ts";
@@ -26,6 +27,8 @@ export const load: LayoutServerLoad = async ({ depends, request, locals, cookies
     inboxNew: count,
     country, regionCode, welcome,
     signedIn: !!locals.viewer,
+    // Whose events a no to "Shows what people like" deletes. While Ruken keeps none, no page asks.
+    eventsOf: locals.choiceOf && reportsOpen(locals.root) ? eventsMark(locals.choiceOf) : null,
     adult: locals.viewer?.ageBand === "adult",
     languages: [cookies.get("rk_lang") ?? "", ...wantedLanguages(request.headers.get("accept-language"))],
     telemetry: telemetryOf(locals.root.services, url.hostname, version),

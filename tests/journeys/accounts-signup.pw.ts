@@ -1,5 +1,6 @@
+import { createHmac } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
-import { accountFixture } from "../support/accounts.ts";
+import { accountFixture, phoneOf, secret } from "../support/accounts.ts";
 import { openApp } from "../support/phone.ts";
 import { words } from "../../src/lib/words/en.ts";
 
@@ -23,7 +24,8 @@ async function signup(page: Page, phone: string, year?: string) {
 test("an adult visitor signs up with code, name, handle suggestions, and country then returns to their destination", async ({ page }, info) => {
   const { db, phone, readCode, button, state, cleanup } = accountFixture(page, info, "202");
   // Each browser and layout gets its own signup rate limit.
-  await page.setExtraHTTPHeaders({ "cf-connecting-ip": "192.0.2." + phone.slice(-2) });
+  // An address with a zero in front, as in 192.0.2.04, isn't one, and all of those share one limit.
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": "192.0.2." + Number(phone.slice(-2)) });
   const handle = "dana" + phone.slice(-2);
   const id = crypto.randomUUID();
   try {
@@ -122,7 +124,7 @@ test("a 13-year-old in Quebec sees the age refusal, which says 14, and nothing i
 
 /** Signs up as a 13-year-old in the United States, then picks Quebec on "About you". */
 async function thirteenPicksQuebec(page: Page, { phone, readCode, button, state }: ReturnType<typeof accountFixture>) {
-  await page.setExtraHTTPHeaders({ "cf-connecting-ip": "198.51.100." + phone.slice(-2) });
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": "198.51.100." + Number(phone.slice(-2)) });
   await signup(page, phone);
   await page.getByLabel(w.pickPassword).and(page.locator("input")).fill("eight123");
   await pick(page, words.field.countryCode("+1"), "United States");
@@ -196,5 +198,27 @@ test("a closed country shows Tell me when and records the waitlist request witho
     expect(await db.countryWaitlist.count({ where })).toBe(1);
     expect(await db.pendingSignUp.count({ where: { numberHash } })).toBe(0);
     expect(await text()).toBeNull();
+  } finally { await cleanup(); }
+});
+
+test("a parent's text whose answer was lost is not called a failure on the next try", async ({ page, baseURL }, info) => {
+  const { db, phone, button, state, cleanup } = accountFixture(page, info, "812");
+  const token = crypto.randomUUID(), parent = phoneOf(info, "813"), route = "**/api/accounts/parent-ask";
+  try {
+    await db.user.create({ data: { name: "River", email: token + "@test.ruken.invalid", phoneNumber: phone, phoneNumberVerified: true,
+      adultOn: new Date(Date.now() + 500 * 86400000), countryCode: "US", regionCode: "IL",
+      sessions: { create: { token, expiresAt: new Date(Date.now() + 3600000) } } } });
+    await page.context().addCookies([{ name: "rk_session", url: baseURL!,
+      value: encodeURIComponent(token + "." + createHmac("sha256", secret).update(token).digest("base64")) }]);
+    await openApp(page, "/sign-up?step=parent");
+    await page.getByLabel(w.parentPhone, { exact: true }).fill(parent);
+    await page.route(route, async request => { await request.fetch(); await request.abort(); });
+    await button(w.parent).click();
+    await state("parent", "noconn");
+    await page.unroute(route);
+    await button(w.parent).click();
+    await state("parentsent", "blank");
+    await expect(page.getByRole("dialog").getByRole("heading")).toHaveText(w.title.parentsent);
+    expect(await db.parentAsk.count({ where: { teen: { phoneNumber: phone } } })).toBe(1);
   } finally { await cleanup(); }
 });

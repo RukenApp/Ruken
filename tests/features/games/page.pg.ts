@@ -90,3 +90,21 @@ it("keeps a handed-off game, replaces its maker and never sends secret achieveme
     expect(after.achievements[0]).toMatchObject({ title: award.title, earned: true, percent: null });
   });
 });
+
+it("shows a retired achievement, marked, only to the people who earned it", async () => {
+  await request(async () => {
+    const db = database.prisma;
+    const award = await db.gameAchievement.update({
+      where: { gameId_code: { gameId: id, code: "ten" } }, data: { retired: true },
+    });
+    const { userId } = await db.playerAchievement.create({ data: { userId: "seed-member-three", achievementId: award.id } });
+    const shown = async (who: string | null) => {
+      const game = await gamePage(slug, who === null ? null : { ...viewer, userId: who });
+      if (game.state !== "ready") throw new Error("Missing game");
+      return game.achievements.filter(row => row.title === award.title);
+    };
+    expect(await shown(null)).toEqual([]);
+    expect(await shown(viewer.userId)).toEqual([]);
+    expect(await shown(userId)).toMatchObject([{ earned: true, retired: true }]);
+  });
+});

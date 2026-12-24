@@ -16,11 +16,12 @@
   import { Refused, retryableSend } from "./request.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  type Phase = "ready" | "confirming" | "deciding" | "decided" | "asking" | "locking" | "locked" | "limited" | "conflict" | "failed";
+  type Phase = "ready" | "confirming" | "deciding" | "decided" | "asking" | "locking" | "locked" | "waits" | "limited" | "conflict" | "failed";
   /** The lock for words that could harm a child, which staff hands in whole. */
   type Lock = {
-    press: () => Promise<"locked" | "gone" | "limited" | "failed">; button: Snippet<[state: "rest" | "busy" | "disabled", onclick: (event: MouseEvent) => void]>;
-    /** Asks first. */ card: Snippet<[yes: () => void, no: () => void]>; /** What the card that takes the message down says of it. */ stop: string; /** Said once it is locked. */ done: string;
+    press: () => Promise<"locked" | "waits" | "gone" | "limited" | "failed">; button: Snippet<[state: "rest" | "busy" | "disabled", onclick: (event: MouseEvent) => void]>;
+    /** Where it can't be locked yet: the id of what that says to do, which describes the buttons. */ warned?: string;
+    /** Asks first. */ card: Snippet<[yes: () => void, no: () => void]>; /** What the card that takes the message down says of it. */ stop: string; /** Said once it is locked, or once it is hidden and the Owner gets it later. */ done: Record<"locked" | "waits", string>;
   };
   let { view, initial = "ready", onback, buttons, finding, lock }: {
     view: AnswerCase; initial?: Phase; onback?: () => void; buttons?: Snippet;
@@ -98,15 +99,15 @@
       <aside>
         {@render finding?.()}
         <Tile title={view.own ? w.notCall : w.call}>
-          {#if phase === "decided" || phase === "locked" || phase === "conflict"}
-            <p role="status" tabindex="-1" bind:this={result}>{phase === "conflict" ? w.conflict : phase === "locked" ? lock?.done : hidden ? done.removed : done.left}</p>
+          {#if phase === "decided" || phase === "locked" || phase === "waits" || phase === "conflict"}
+            <p role="status" tabindex="-1" bind:this={result}>{phase === "conflict" ? w.conflict : phase === "locked" || phase === "waits" ? lock?.done[phase] : hidden ? done.removed : done.left}</p>
             <a href={resolve("/staff/reports")}>{w.reports}</a>
           {:else if view.own}<p>{w.own[view.own]}</p>
           {:else}
             {#if !taking && phase === "failed" || phase === "limited"}<p role="alert">{phase === "limited" ? w.shell.limited : w.failed}</p>{/if}
             {@render lock?.button(phase === "locking" ? "busy" : busy ? "disabled" : "rest", askLock)}
-            <Button wide state={phase === "locking" ? "disabled" : busy ? "busy" : "rest"} onclick={decide}>{w.leave}</Button>
-            <Button wide variant="quiet" state={busy ? "disabled" : "rest"}
+            <Button wide aria-describedby={lock?.warned} state={phase === "locking" ? "disabled" : busy ? "busy" : "rest"} onclick={decide}>{w.leave}</Button>
+            <Button wide aria-describedby={lock?.warned} variant="quiet" state={busy ? "disabled" : "rest"}
               onclick={() => { taking = true; phase = "confirming"; }}>{w.down}</Button>
           {/if}
         </Tile>

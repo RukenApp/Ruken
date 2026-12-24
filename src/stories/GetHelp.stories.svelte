@@ -1,15 +1,13 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { HelpAnswer, HelpCard, HelpThread, type MessageChecks, type Thread } from "../features/gethelp/gethelp.browser.ts";
-  import { MessageCase, StaffShell, type Shell } from "../features/staff/staff.browser.ts";
+  import { MessageCase } from "../features/staff/staff.browser.ts";
   import picture from "../../tests/support/sample-game/0.jpg";
   import AppShell from "../lib/ui/AppShell.svelte";
   import MenuBar from "../lib/ui/MenuBar.svelte";
   const { Story } = defineMeta({ title: "GetHelp" });
   const maker = "Pixel Fern", slug = "moss-runner";
   const draft = "It worked on my phone but not on my computer.";
-  /** On ruken.io, until the Privacy page says what a lock keeps. */
-  const shut: Shell = { name: "Theo", job: "checker", firstWeek: false, ticked: false, locksShut: true, unreported: null, rooms: [{ id: "reports", href: "#reports" }] };
   const question = { id: "1", madeAt: new Date("2026-12-18T12:00Z"), fromMaker: false,
     words: "My save is missing after the update.", hidden: false };
   function example(state: Thread["state"], hidden = false): Thread {
@@ -86,9 +84,9 @@
 <Story asChild name="HelpThread report failed">{@render thread(example("answered"), "report-failed")}</Story>
 <Story asChild name="HelpThread reported">{@render thread(example("answered"), "reported")}</Story>
 
-{#snippet staff(initial: "ready" | "confirming" | "decided" | "conflict" | "failed" | "asking" | "locking" | "locked" | "limited", own: "reported" | null = null, from: "maker" | "player" = "maker", before: Thread["messages"] = [question], looked = false, owner = false)}
+{#snippet staff(initial: "ready" | "confirming" | "decided" | "conflict" | "failed" | "asking" | "locking" | "locked" | "waits" | "limited", own: "reported" | null = null, from: "maker" | "player" = "maker", before: Thread["messages"] = [question], looked = false, owner = false, locks = true)}
   <MessageCase {initial} onback={() => {}} view={{
-    id: "example", owner, ai: looked ? { state: "sure", verdict: "no", saw: "scam" } : null, game: { name: "Moss Runner", slug }, own, from, account: "/staff/accounts/ck12345678901234567890ab", by: from === "player" ? "Ava" : maker,
+    id: "example", owner, locks, ai: looked ? { state: "sure", verdict: "no", saw: "scam" } : null, game: { name: "Moss Runner", slug }, own, from, account: "/staff/accounts/ck12345678901234567890ab", by: from === "player" ? "Ava" : maker,
     message: { words: from === "player" ? "You're useless. Give up." : "Send me your password.", madeAt: question.madeAt }, before,
     reasons: { scam: from === "player" ? 0 : 1, hateful: from === "player" ? 1 : 0, spam: 0, other: 0 }, notes: [from === "player" ? "They keep doing this." : "They asked for my password."],
   }} />
@@ -110,4 +108,6 @@
 <Story asChild name="HelpCase locking"><AppShell>{@render staff("locking")}</AppShell></Story>
 <Story asChild name="HelpCase locked"><AppShell>{@render staff("locked")}</AppShell></Story>
 <Story asChild name="HelpCase limited"><AppShell>{@render staff("limited")}</AppShell></Story>
-<Story asChild name="HelpCase lock shut"><StaffShell view={shut} current="reports">{@render staff("ready")}</StaffShell></Story>
+<Story asChild name="HelpCase locked, storage down"><AppShell>{@render staff("waits")}</AppShell></Story>
+<Story asChild name="HelpCase no lock yet"><AppShell>{@render staff("ready", null, "maker", [question], false, false, false)}</AppShell></Story>
+<Story asChild name="HelpCase no lock yet, owner"><AppShell>{@render staff("ready", null, "maker", [question], false, true, false)}</AppShell></Story>

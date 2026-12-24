@@ -4,7 +4,6 @@ import { clipsOf, createGames, fileIdOf, finishRemovals, ladderFolderOf, ownGame
 import type { StaffJob } from "../../../src/features/record/record.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import type { CaseView } from "../../../src/features/staff/rooms/child-safety.browser.ts";
-import { shellOf, staffLoad } from "../../../src/features/staff/staff.ts";
 import type { Reported, Review } from "../../../src/features/staff/views.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
@@ -28,7 +27,7 @@ type Staff = { userId: string; job: StaffJob };
 const rae: Staff = { userId: "rae", job: "checker" }, ava: Staff = { userId: "ava", job: "owner" }, helper: Staff = { userId: "help", job: "help" };
 const CLIP = `clips/${publicId}/wide-00000000000000a1.mp4`, WAITS = `clips/${publicId}/upright-00000000000000a2.mov`;
 const PICTURE = `pictures/${publicId}/00000000000000b1.jpg`, BANNER = `pictures/${publicId}/00000000000000b2.jpg`, NEWS = `pictures/${publicId}/00000000000000b3.jpg`;
-let database: TestDatabase, db: TestDatabase["prisma"], files: MemoryFileStore, /** Whether this is ruken.io itself. */ production = false;
+let database: TestDatabase, db: TestDatabase["prisma"], files: MemoryFileStore;
 const later: Promise<void>[] = [];
 
 const it = (title: string, body: () => Promise<void>) => test(title, async () => {
@@ -39,8 +38,10 @@ const it = (title: string, body: () => Promise<void>) => test(title, async () =>
   } });
   if (failed) throw failed;
 }, 60_000);
+/** The day the Privacy page covers a lock of what is in a game, or null while it doesn't. */
+let postLockSince: string | null = null;
 const locals = (staff: Staff | null, userId: string | null = staff?.userId ?? null) => ({
-  root: { files, runInBackground: (task: () => Promise<void>) => { later.push(task()); }, play: {}, auth: { production }, ai: { decisions: createOffDecisions(), writer: createOffWriter() } },
+  root: { files, runInBackground: (task: () => Promise<void>) => { later.push(task()); }, looks: { postLockSince }, play: {}, auth: {}, ai: { decisions: createOffDecisions(), writer: createOffWriter() } },
   viewer: userId && { userId, name: userId, ageBand: "adult", isStaff: !!staff },
   staff: staff && { ...staff, ticks: [], firstWeek: false, solo: false, sessionId: staff.userId + "-staff" } });
 async function press(route: typeof lockUp | typeof answer, staff: Staff, body: object, id = "") {
@@ -80,7 +81,7 @@ beforeEach(async () => {
   await db.$executeRaw`TRUNCATE "User", "Game", "StaffRecord", "ChildSafetyCase", "AiCall", "RateLimit" CASCADE`;
   for (const table of ["StaffRecord", "ChildSafetyCase", "AiCall"]) await db.$executeRawUnsafe(`ALTER TABLE "${table}" ENABLE TRIGGER USER`);
   files = new MemoryFileStore();
-  production = false;
+  postLockSince = "2027-01-31";
   for (const id of ["leo", "rae", "ava", "help"]) await db.user.create({ data: { id, name: "Name of " + id, email: id + "@example.test" } });
   for (const { userId, job } of [rae, ava, helper]) {
     await db.staffAssignment.createMany({ data: rolesOf(job).map(role => ({ userId, role })) });
@@ -166,15 +167,17 @@ it("never deletes a clip that was put back and then locked, once the time to und
   expect([stored(WAITS), files.keys().filter(name => name.startsWith("undo/")), (await game()).heldClips.length]).toEqual([[WAITS], [], 1]);
 });
 
-it("has no lock on ruken.io for what is in a game or what somebody wrote until the Privacy page says so, and has the one for their photo", async () => {
-  const at = new Date("2026-12-20T10:00:00Z"), photo = "photos/00000000000000c1.jpg", shut = async () => (await staffLoad({ params: {}, locals: locals(rae) } as never, "reports", shellOf([]))).locksShut;
+it("has no lock for what is in a game or what somebody wrote until the Privacy page says so, and has the one for their photo", async () => {
+  const at = new Date("2026-12-20T10:00:00Z"), photo = "photos/00000000000000c1.jpg", locks = async () => [(await view<Review>(inCheck, rae, { slug })).locks, (await view<Reported>(onReport, rae, { slug })).locks];
+  await db.gameReport.create({ data: { gameId: "moonhop", userId: "help", reason: "other", madeAt: new Date(), changedAt: new Date() } });
   await db.makerPage.create({ data: { userId: "leo", name: "Leo", handle: "leo", photoKey: photo } });
   await files.put(photo, plain);
   const { id } = await db.talk.create({ data: { gameId: "moonhop", userId: "leo", title: "Any tips?", madeAt: at, changedAt: at } });
-  expect(await shut()).toBe(false);
-  production = true;
-  expect(await shut()).toBe(true);
-  expect([await lock(CLIP), await lock(CLIP, ava, "reports"), (await press(lockUp, rae, { room: "reports", kind: "talk", id, version: at.toISOString() })).status]).toEqual([404, 404, 404]);
+  expect(await locks()).toEqual([true, true]);
+  postLockSince = null;
+  expect(await locks()).toEqual([false, false]);
+  expect([await lock(CLIP), await lock(CLIP, ava, "reports"), await lock(PICTURE)]).toEqual([404, 404, 404]);
+  expect((await press(lockUp, rae, { room: "reports", kind: "talk", id, version: at.toISOString() })).status).toBe(404);
   expect([await db.childSafetyCase.count(), (await game()).clips.length, (await db.talk.findUniqueOrThrow({ where: { id } })).hiddenAt]).toEqual([0, 1, null]);
   expect((await press(lockUp, rae, { room: "find", account: "leo", kind: "photo", key: photo })).status).toBe(204);
   expect(await caseOf(photo)).toMatchObject({ kind: "photo", uploaderId: "leo", lockedById: "rae" });

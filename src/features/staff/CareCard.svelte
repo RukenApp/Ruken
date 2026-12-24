@@ -11,26 +11,36 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import BlurredPicture from "./BlurredPicture.svelte";
+  import HarmLine from "./HarmLine.svelte";
   import { lockPicture, lockPost } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
-  import { caseAddress } from "./locks.ts";
   import PressError from "./PressError.svelte";
   import type { CareAction, CareCard, CareDetails, OnPostAsk, PostAsk } from "./rooms/held.browser.ts";
-  import { waited } from "./views.ts";
+  import { postAddress, waited } from "./views.ts";
 
-  /** `sent`, `left` and `done` end the card. `took`, `locked` and `stale` are about the post alone, and the message can still go. */
-  type Phase = "rest" | "saving" | "failed" | "limited" | "sent" | "left" | "done" | "took" | "locked" | "stale";
-  let { card, now, sample, onask }: { card: CareCard; now: number; sample?: { phase?: Phase; details?: CareDetails }; onask: OnPostAsk } = $props();
+  /** `sent`, `left` and `done` end the card. The others are about the post alone, and the message can still go. */
+  type After = "took" | "locked" | "waits" | "stale";
+  type Phase = "rest" | "saving" | "failed" | "limited" | "sent" | "left" | "done" | After;
+  let { card, now, owner, locks, sample, onask }: {
+    card: CareCard; now: number; /** The Owner looks, who reports it themselves. */ owner: boolean; /** Staff can lock words. */ locks: boolean;
+    sample?: { phase?: Phase; details?: CareDetails }; onask: OnPostAsk;
+  } = $props();
+  const stop = $props.id();
   const { locale } = getWords(), staff = pickStaffWords(locale), inbox = pickInboxWords(locale), { held, shell } = staff, w = held.care;
   let phase = $state<Phase>(untrack(() => sample?.phase ?? "rest")), going = $state<CareAction | "take-down" | "lock">("care-write");
   let details = $state.raw<CareDetails | undefined>(untrack(() => sample?.details));
+  const isAfter = (to?: Phase): to is After => to === "took" || to === "locked" || to === "waits" || to === "stale";
   /** What became of the post here. */
-  let after = $state<"took" | "locked" | "stale" | undefined>(untrack(() => sample?.phase === "took" || sample?.phase === "locked" || sample?.phase === "stale" ? sample.phase : undefined));
+  let after = $state<After | undefined>(untrack(() => { const to = sample?.phase; return isAfter(to) ? to : undefined; }));
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>(), facts = $state<HTMLElement>(), opener: HTMLElement | undefined, pending: { body: string; key: string } | undefined;
   const { post, kind } = $derived(card), over = $derived(phase === "sent" || phase === "left" || phase === "done" ? w[phase] : "");
   const what = $derived(kind === "photo" || kind === "banner" ? held[kind](card.name) : [staff.queue.kinds[kind], post?.game].filter(Boolean).join(" · "));
-  const isPost = $derived(kind === "review" || kind === "answer" || kind === "talk" || kind === "reply");
+  const postKind = $derived(kind === "review" || kind === "answer" || kind === "talk" || kind === "reply" ? kind : undefined);
+  /** Where the Owner finds it. Only a post has an address of its own. */
+  const at = $derived(postKind ? postAddress({ kind: postKind, id: card.thingId }) : card.account);
+  /** It has a lock: a picture that is up always, and words once staff can lock them. An address has none. */
+  const words = $derived(kind !== "handle" && !!post?.words), lockable = $derived(post?.picture ? post.up : words && locks), warned = $derived(words && !locks ? stop : undefined);
   const stateOf = (action: typeof going) => phase !== "saving" ? "rest" : going === action ? "busy" : "disabled";
 
   const press = (path: string, body: object, id?: string) => send(path, { method: "POST", id, body },
@@ -43,7 +53,7 @@
     try {
       phase = await go();
     } catch { phase = "failed"; }
-    if (phase === "took" || phase === "locked" || phase === "stale") after = phase;
+    if (isAfter(phase)) after = phase;
     await tick();
     giveFocus(phase === "failed" || phase === "limited" ? opener : phase === "rest" ? facts : said);
   }
@@ -90,7 +100,7 @@
     <b>{what}</b>
     {#if over}<p role="status" tabindex="-1" bind:this={said}>{over}</p>
     {:else}
-      {#if after}<p role="status" tabindex="-1" bind:this={said}>{w[after]}</p>
+      {#if after}<p role="status" tabindex="-1" bind:this={said}>{after === "waits" ? owner ? held.lockWaitsOwner : held.lockWaits : w[after]}</p>
       {:else if !post}<p>{w.gone}</p>
       {:else}
         {#if post.picture}<BlurredPicture src={post.picture} title={what} />{:else}<p class="words">{post.words}</p>{/if}
@@ -114,9 +124,9 @@
         <Button wide state={stateOf("care-write")} busyWord={shell.saving} onclick={event => ask(event, { message: careLines(inbox, card.canada) }, () => answer("care-write"))}>{w.send}</Button>
         <Button wide variant="quiet" state={stateOf("care-leave")} busyWord={shell.saving} onclick={event => { opener = event.currentTarget as HTMLElement; answer("care-leave"); }}>{post?.up && !after ? staff.leave : w.close}</Button>
         {#if post && !after}
-          {#if isPost && post.up}<Button wide variant="quiet" state={stateOf("take-down")} busyWord={shell.saving} onclick={event => ask(event, { why: "" }, take)}>{staff.down}</Button>{/if}
-          {#if kind !== "handle" && (post.picture ? post.up : post.words)}<LockButton picture={!!post.picture} beside={isPost && post.up ? "up" : "other"} address={isPost ? caseAddress(kind, card.thingId) : card.account} state={stateOf("lock")}
-            onclick={event => ask(event, { lock: what, picture: !!post.picture }, lock)} />{/if}
+          {#if warned}<HarmLine id={warned} {owner} beside={postKind && post.up ? "post" : "other"} address={at} />{/if}
+          {#if postKind && post.up}<Button wide aria-describedby={warned} variant="quiet" state={stateOf("take-down")} busyWord={shell.saving} onclick={event => ask(event, { why: "" }, take)}>{staff.down}</Button>{/if}
+          {#if lockable}<LockButton state={stateOf("lock")} onclick={event => ask(event, { lock: what, picture: !!post.picture }, lock)} />{/if}
         {/if}
       {/if}
     {/if}

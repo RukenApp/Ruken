@@ -9,7 +9,6 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import type { Room } from "./jobs.ts";
-  import { setLocks } from "./locks.ts";
   import MeCard from "./MeCard.svelte";
   import { ROOMS, type RoomsShell } from "./RoomsButton.svelte";
   import type { Shell } from "./rooms/shell.browser.ts";
@@ -30,7 +29,6 @@
   let open = $state(!!start?.open), you = $state(!!start?.you);
   let opener = $state<HTMLElement | null>(null), me = $state<HTMLElement>();
 
-  setLocks(untrack(() => ({ open: !view.locksShut, owner: view.job === "owner" })));
   setContext<RoomsShell>(ROOMS, {
     get open() { return open; },
     show(button) { opener = button; open = true; },

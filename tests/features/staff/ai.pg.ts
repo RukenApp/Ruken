@@ -36,7 +36,7 @@ async function inside<T>(work: () => Promise<T>): Promise<T> {
 const look = (decisions = listening()) => inside(() => lookAtCases({ ai: { decisions, writer: createOffWriter() }, files: new MemoryFileStore(), play: {} as never }));
 async function open(path: string, params: object = {}, decisions: Decisions = createFakeDecisions()) {
   const { load } = await import(`../../../src/routes/staff/${path}/+page.server.ts`);
-  const root = { files: new MemoryFileStore(), ai: { decisions, writer: createOffWriter() },
+  const root = { files: new MemoryFileStore(), looks: { postLockSince: null }, ai: { decisions, writer: createOffWriter() },
     play: { siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } };
   return (await inside<{ view: Record<string, unknown> }>(() => load({ url: new URL(origin), params, locals: { root, viewer: { userId: rae, ageBand: "adult" },
     staff: { userId: rae, sessionId: "rae-staff", job: "checker", ticks: [], firstWeek: false, solo: false } } }))).view;

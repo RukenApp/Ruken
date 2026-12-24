@@ -23,7 +23,7 @@ import { key } from "../actions/handlers.ts";
 setDefaultTimeout(60_000);
 const { id: gameId, slug, name: game, makerUserId: maker } = GAMES[0], origin = "https://example.test";
 const SCAM = "[scam 99] Send me your password for free coins", UP = "up", CHECKING = "checking", DOWN = "down";
-const fake = createFakeLooker(), looks = { saidKey: new Uint8Array(32) };
+const fake = createFakeLooker(), OPEN = "2027-01-31", looks = { saidKey: new Uint8Array(32), postLockSince: OPEN as string | null };
 let database: TestDatabase, db: TestDatabase["prisma"], clock: TestClock, files: MemoryFileStore, sent: Look[], made = 0;
 
 async function inside<T>(work: () => Promise<T>): Promise<T> {
@@ -100,6 +100,7 @@ afterAll(async () => { await database?.stop(); });
 beforeEach(async () => {
   clock = new TestClock("2026-12-23T18:00:00Z");
   files = new MemoryFileStore();
+  looks.postLockSince = OPEN;
   sent = [];
   for (const table of [db.aiLook, db.aiFlag, db.aiHold, db.aiBudget, db.rateLimit, db.staffSwitch, db.moderationNotice, db.reportOutcome] as { deleteMany(): Promise<unknown> }[]) await table.deleteMany();
   for (const name of ["ai_looks", "ai_look_messages", "ai_look_hide", "ai_look_care"]) await turn(name, false);
@@ -236,6 +237,10 @@ it("can be locked from its card, waits for the Owner alone then, and is back wit
   const { thread, id } = await asks(SCAM);
   await sweep();
   const [card] = await held(), lock = (version: string) => send(lockIt, "rae", undefined, { room: "held", kind: "message", id, version });
+  // Nobody can lock one until the Privacy page says what that keeps.
+  looks.postLockSince = null;
+  expect((await lock(card!.version)).status).toBe(404);
+  looks.postLockSince = OPEN;
   expect((await lock("2026-01-01T00:00:00.000Z")).status).toBe(409);
   expect((await lock(card!.version)).status).toBe(204);
   expect([await held(), await held("ava"), await press(card!.id, "put-back")]).toEqual([[], [], 409]);

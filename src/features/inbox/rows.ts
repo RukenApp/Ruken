@@ -4,7 +4,7 @@ import type { IconName } from "../../lib/ui/icons.ts";
 
 export type InboxFilter = "everything" | "answers" | "games";
 const kinds = ["help_answer", "talk_shared", "talk_reply", "review_answer", "review_liked", "talk_liked", "follower",
-  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome", "moderation", "care"] as const;
+  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome", "moderation", "refund", "care"] as const;
 export type NoticeKind = typeof kinds[number];
 /** What Ruken decided about them, by the database's own names. The Studio inbox shows the rest. */
 type Told = keyof InboxWordsShape["told"];
@@ -45,6 +45,8 @@ export interface InboxRow {
     reason?: string;
     /** The picture is a banner. */
     banner?: boolean;
+    /** What went back. */
+    cents?: number;
     /** The strike it is about, to ask us to look again. */
     strike?: string;
     /** They live in Canada, which has one more help line. */
@@ -113,6 +115,8 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
     case "wishlist_out": return item(w.out(game), w.wished, base, "games");
     case "game_update": return item(w.update(game), extra.title, base + "/updates", "games");
     case "report_outcome": return item(w.report, w.outcomes[extra.kind!][extra.outcome!], null, "flag");
+    case "refund": return item(w.refund(new Intl.NumberFormat(w.locale, { style: "currency", currency: "USD" }).format(extra.cents! / 100)),
+      w.refundLine, "/settings/membership", "coin");
     case "moderation": {
       const about = extra.told!;
       // One this page has no words for yet says so plainly, and leaves the rest of the inbox alone.

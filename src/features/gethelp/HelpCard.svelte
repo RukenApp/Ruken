@@ -55,7 +55,7 @@
       <p role="status">{w.sentHint}</p>
       {#if thread}<Button variant="link" onclick={() => onthread?.(thread)}>{w.thread.title}</Button>{/if}
     {:else}
-      <p>{w.hint(maker)}</p>
+      <p>{w.hint}</p>
       {#if aiChecks}<p>{w.checks[aiChecks]}</p>{/if}
       <div inert={shown === "sending"}><Chips {chips} bind:value={selected} label={w.pick} onpick={edit} /></div>
       <TextArea label={w.happened} bind:value={draft} oninput={edit} disabled={shown === "sending"}

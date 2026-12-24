@@ -186,7 +186,7 @@ test("a private message that staff took down can be asked about by whoever wrote
 test("the help chat says who sees it, and what our AI checks messages for only while it does, to whoever asks and to the maker", async ({ page }) => {
   const line = page.getByText("Our AI checks"), seen = "Ruken staff see it if one of you reports it.", hides = " It can hide one like that, and then Ruken staff see that one.";
   for (const [without, checks, who] of [
-    ["HelpCard topic", "HelpCard our AI checks", "You and Pixel Fern's team see this."], ["HelpThread sent", "HelpThread our AI checks", "You and Pixel Fern's team see this."],
+    ["HelpCard topic", "HelpCard our AI checks", "Their team sees it."], ["HelpThread sent", "HelpThread our AI checks", "You and Pixel Fern's team see this."],
     ["HelpAnswer ready", "HelpAnswer our AI checks", "Ava and your team see this."],
   ] as const) {
     await open(page, "GetHelp", without);

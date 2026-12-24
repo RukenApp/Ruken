@@ -61,7 +61,7 @@
         {:else}
           <BlurredPicture src={first?.src ?? "/media/" + key} title={w[kind](name)} />
           {#if said[kind]}<FieldError text={said[kind]} />{/if}
-          <LockButton picture state={busy === kind ? "busy" : busy ? "disabled" : "rest"} onclick={event => { opener = event.currentTarget as HTMLElement; ask = kind; }} />
+          <LockButton state={busy === kind ? "busy" : busy ? "disabled" : "rest"} onclick={event => { opener = event.currentTarget as HTMLElement; ask = kind; }} />
         {/if}
       {/each}
     </Tile>

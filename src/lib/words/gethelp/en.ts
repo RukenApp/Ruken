@@ -1,7 +1,7 @@
 export const words = {
   locale: "en",
   title: (maker: string) => `Get help from ${maker}`,
-  hint: (maker: string) => `You and ${maker}'s team see this. Ruken staff see it if one of you reports it. ${maker}'s answer comes to your inbox.`,
+  hint: "Their team sees it. Ruken staff see it if one of you reports it. Their answer comes to your inbox.",
   topics: { wont_start: "It won't start", save: "My save", other: "Something else" },
   happened: "What happened?", pick: "Pick what it's about", say: "Say what happened",
   send: (name: string) => `Send to ${name}`, sending: "Sending", retry: "Try again",

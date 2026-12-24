@@ -6,7 +6,6 @@ export * from "./rooms/reports.ts";
 export * from "./rooms/held.ts";
 export * from "./rooms/care.ts";
 export * from "./rooms/child-safety.ts";
-export * from "./rooms/locks.ts";
 export * from "./rooms/safety.ts";
 export * from "./rooms/asks.ts";
 export * from "./rooms/appeals.ts";

@@ -7,7 +7,7 @@ import { gamesRepository } from "../../../src/features/games/repository.ts";
 import { applyDecision, undoTakeDown } from "../../../src/features/games/service.ts";
 import { databasePerRequest, type PrismaClient } from "../../../src/lib/server/db.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
-import { pressBy } from "../../support/press.ts";
+import { played, pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "./database.ts";
 
@@ -402,6 +402,7 @@ async function firstCheck() {
   const checks = createChecks({ play: { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" }, files },
     clock, checksRepository(clock, db));
   const read = await checks.gameForReview(staff, waiting.publicId);
+  await played(db, { kind: "game", id: waiting.id }, [staff], new Date(clock.epochMs()));
   return { maker, waiting, checks, accept: () => checks.decide(pressBy(staff), read, { do: "accept", seen: undefined }) };
 }
 

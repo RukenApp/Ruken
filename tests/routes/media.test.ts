@@ -20,7 +20,7 @@ function serve(files: MemoryFileStore, key: string, headers: Record<string, stri
     },
   }, mediaCheck: { findUnique: async () => null }, pageTakedown: { findFirst: async () => null }, childSafetyCase: {
     findMany: async ({ where }: { where: { key: string | { in: string[] } } }) => locked.filter(one => typeof where.key === "object" && where.key.in.includes(one)).map(id => ({ id })),
-  } }) as never, () => {});
+  }, gameExtra: { count: async () => 0 }, extraDraft: { count: async () => 0 } }) as never, () => {});
   return handle({ event: {} as never, resolve: async () =>
     (method === "HEAD" ? HEAD : GET)({ request, params: { key }, locals: { viewer, root: { files } } } as never) });
 }

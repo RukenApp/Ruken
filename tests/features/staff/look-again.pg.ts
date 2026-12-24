@@ -22,7 +22,8 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 // Ask us to look again, and the second look, through their own routes on the real database.
 setDefaultTimeout(60_000);
 const origin = "http://localhost:5173", phoneKey = new Uint8Array(32).fill(7), DAY = 864e5;
-const root = { auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey }, files: new MemoryFileStore(), placeOf: () => ({ country: "US", region: null }) } as unknown as App.Locals["root"];
+const root = { auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey }, files: new MemoryFileStore(), looks: { postLockSince: "2027-01-31" },
+  placeOf: () => ({ country: "US", region: null }) } as unknown as App.Locals["root"];
 const crew = { ava: "owner", sam: "lead", theo: "checker", rae: "checker", kai: "help" } as const;
 type Who = keyof typeof crew;
 const staffer = (who: Who) => ("staff" + who).padEnd(24, "0");
@@ -209,14 +210,14 @@ it.each(APPEAL_KINDS.map(kind => ({ kind })))("a call on their $kind that is kep
   expect(await asks()).toHaveLength(1);
 });
 
-it("lets nobody on ruken.io ask about a private message until the Privacy page says so, and about the rest as before", async () => {
-  const auth = root.auth as { production: boolean }, message = await thing("message"), review = await thing("review");
-  auth.production = true;
+it("lets nobody ask about a private message until the Privacy page says so, and about the rest as before", async () => {
+  const looks = root.looks as { postLockSince: string | null }, message = await thing("message"), review = await thing("review");
+  looks.postLockSince = null;
   try {
     expect([await state(message.owner, message.about), await ask(message.owner, message.about), await asks()]).toEqual([[404, ""], [404, ""], []]);
     expect([await state(review.owner, review.about), await ask(review.owner, review.about)]).toEqual(["open", [200, '{"state":"asked"}']]);
   } finally {
-    auth.production = false;
+    looks.postLockSince = "2027-01-31";
   }
   expect(await state(message.owner, message.about)).toBe("open");
 });
@@ -510,6 +511,18 @@ it.each(["photo", "banner"] as const)("counts a changed call about a %s on our A
   await ask(owner, about);
   expect(await answer("sam", (await lastAsk()).id)).toBe(200);
   expect(await db.aiFlag.findUniqueOrThrow({ where: { id } })).toMatchObject({ decision: "put_back", decidedById: staffer("sam") });
+});
+
+it.each(["review", "answer", "talk", "reply"] as const)("shows nobody a %s that somebody locked before the Owner has a case, and puts it back for nobody", async kind => {
+  const { about, owner, back, still } = await thing(kind), thingId = about.id!;
+  await ask(owner, about);
+  const { id } = await lastAsk(), at = new Date();
+  // As a lock leaves it while our store can't keep the words.
+  await db.aiLook.create({ data: { kind, thingId, personId: owner, state: "waiting", at, dueAt: at, scores: { harm: [{ words: "print", wrote: "Meet me", changedAt: at.toISOString() }] } } });
+  for (const who of ["ava", "sam", "theo"] as const) expect(await room(who), who).toEqual([]);
+  expect([await state(owner, about), await answer("sam", id), await back()]).toEqual(["asked", 409, still] as never);
+  await db.aiLook.deleteMany({ where: { kind, thingId } });
+  expect(await answer("sam", id)).toBe(200);
 });
 
 it("lets a post that is taken down a second time be asked about a second time", async () => {

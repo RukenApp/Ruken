@@ -55,7 +55,7 @@
       {:else}
         {#if note}<p role="alert">{note}</p>{/if}
         <p class="stop" id={stop}>{harm}</p>
-        {#if row.picture}<LockButton picture state={stateOf("lock")} onclick={onlock} />{/if}
+        {#if row.picture}<LockButton state={stateOf("lock")} onclick={onlock} />{/if}
         <Button wide variant="quiet" aria-describedby={stop} state={!seen && row.picture ? "disabled" : stateOf("show")} busyWord={shell.saving} onclick={onshow}>{w.show}</Button>
         <Button wide state={stateOf("keep-out")} busyWord={shell.saving} onclick={onkeep}>{w.keep}</Button>
       {/if}

@@ -406,7 +406,7 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
       });
       return games.map(tile);
     },
-    async activity(userId: string, viewer: NonNullable<Visitor>) {
+    async activity(userId: string, viewer: NonNullable<Visitor>, earns: boolean) {
       if (userId !== viewer.userId && (await relationTo(userId, viewer.userId)).restricted) return [];
       const show = await friendsSee(userId);
       const lines: ActivityLine[] = [];
@@ -430,7 +430,7 @@ export function profileRepository(clock: Clock = systemClock, db = prisma()) {
           if (played) lines.push({ kind: "played", ...tile(played) });
         }
       }
-      if (show.earned) {
+      if (show.earned && earns) {
         const award = await db.playerAchievement.findFirst({
           where: { userId, earnedAt: week, achievement: { hidden: false, retired: false, game: visible(viewer) } },
           orderBy: [{ earnedAt: "desc" }, { id: "desc" }], select: { achievement: { select: { game, title: true } } },

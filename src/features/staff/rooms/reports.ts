@@ -8,14 +8,16 @@ import { caseForStaff, decide, readDecision as readHelpDecision, reported, whose
 import { bannerUrl, decidePage, photoUrl, readPageReport, reportedPage, reportedPages, whosePage } from "../../profiles/profiles.ts";
 import { recordLines } from "../../record/record.ts";
 import { moderateReview, readDecision, reportedReviews, reviewCase, reviewRepository, whoseReview } from "../../reviews/reviews.ts";
+import { mayLockPosts } from "../../looks/looks.ts";
 import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from "../../talks/talks.ts";
 import { shownOf } from "../case.ts";
 import { may } from "../jobs.ts";
-import { keepTaken, lastChanges, latest, saidAtFirst, stillHere, withWords } from "../repository.ts";
-import type { ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
+import { keepTaken, lastChanges, latest, postsNow, saidAtFirst, stillHere, withWords } from "../repository.ts";
+import type { PostKind, ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
 import { findingFor, seriousFirst } from "./ai.ts";
 import { mayLock, putUp } from "./child-safety.ts";
 import { accountAddress } from "./find.browser.ts";
+import { storeOf, storesOff, type StoreRoot } from "./games.ts";
 import { ownFor, pressOf, restOf, TAKES_DOWN, tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
@@ -95,10 +97,10 @@ async function takers(rows: Open[]) {
   return (row: Open) => { const take = last.get(nameOf(row)); return take && take.at >= row.since ? take : null; };
 }
 
-export async function reportList(access: Access): Promise<ReportQueue> {
+export async function reportList(access: Access, root: StoreRoot): Promise<ReportQueue> {
   const found = await open(access), since = await judgedSince(found);
   const rows = await seriousFirst(found, row => aboutOf(row, since(row))), taker = await takers(rows);
-  return { now: systemClock.epochMs(), rows: await Promise.all(rows.map(async ({ subject, ...row }) => {
+  return { now: systemClock.epochMs(), stores: await storesOff(access, root), rows: await Promise.all(rows.map(async ({ subject, ...row }) => {
     const open = { subject, ...row }, take = taker(open);
     // Only for a case of their own does it matter who else could decide it.
     return { ...row, own: row.own && await ownFor(access, await whoseOf(access, open)), taken: take && (take.actorId === access.userId ? { you: true } : { you: false, name: take.name }) };
@@ -144,37 +146,48 @@ export const decideReportedPage: PressRun = async (access, { do: action, reason:
   return result === "done" ? Response.json({ down: call.do === "take-down" }) : empty(result === "changed" ? 409 : 404);
 };
 
+/** A post that a person took down, for the Owner alone: staff send them its address when it could harm a child, and they report it. */
+async function takenDown(access: Access, kind: PostKind, id: string): Promise<ReportedPost | null> {
+  const post = access.staff.job === "owner" && (await postsNow([{ kind, id }])).get(kind + " " + id);
+  if (!post || !post.hiddenAt || !post.hiddenById) return null;
+  return { kind, id, owner: true, locks: mayLockPosts(access.looks), down: true, version: post.changedAt.toISOString(), account: accountOf(access, post.whose), own: null, ai: null, went: null,
+    writer: post.name, game: { name: post.game }, title: post.title ?? undefined, words: post.words, reports: [] };
+}
+
 export async function reportedPost(access: Access, kind: string, id: string): Promise<ReportedPost> {
-  const { userId } = access, owner = access.staff.job === "owner";
+  const { userId } = access, owner = access.staff.job === "owner", locks = mayLockPosts(access.looks);
   if (kind === "review" || kind === "answer") {
     const row = await reviewCase(userId, kind, id), whose = row && await whoseReview(kind, id);
-    if (whose) return { ...row, owner, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, new Date(row.version))),
+    if (whose) return { ...row, owner, locks, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, new Date(row.version))),
       went: await saidAtFirst(kind, id, new Date(row.version)) };
   } else if (kind === "talk" || kind === "reply") {
     const post = kind === "talk" ? { talkId: id } : { replyId: id }, row = await postCase(userId, post), whose = row && await whosePost(post);
     if (whose) return {
-      kind, id, owner, version: row.version, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, row.changedAt)),
+      kind, id, owner, locks, version: row.version, account: accountOf(access, whose), own: await ownFor(access, whose), ai: await findingFor(access, aboutOf({ kind, subject: id }, row.changedAt)),
       went: await saidAtFirst(kind, id, row.changedAt), writer: row.user.name, game: row.game,
       ...("title" in row ? { title: row.title, words: row.body } : { words: row.words }),
       reports: row.reports.map(({ reason, note, changedAt }) => ({ reason, note, at: changedAt.toISOString() })),
     };
   }
+  const down = await takenDown(access, kind as PostKind, id);
+  if (down) return down;
   throw new GameError(words.missing, 404);
 }
 
-export async function report(access: Access) {
+export async function report(access: Access, root: StoreRoot) {
   const { checks, userId, slug } = access, { id, page, ...found } = await checks.reported(userId, slug), { down: whose } = await checks.whoseGame(userId, slug);
   const own = await ownFor(access, whose), down = await ownFor(access, whose, TAKES_DOWN), up = found.state !== "taken_down";
   const lock = await mayLock(access, whose.writer), view = shownOf(page);
-  return { ...found, ...lock ? await withWords(view) : view, lock, reports: found.reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })), own,
-    ai: await foundOn(access, { kind: "game", subject: id }, found.reports), rest: up && !own ? restOf(down) : null, canRemove: up && !down };
+  return { ...found, ...lock ? await withWords(view) : view, reports: found.reports.map(({ reason, note, changedAt }) => ({ reason, note, changedAt })), own,
+    ai: await foundOn(access, { kind: "game", subject: id }, found.reports), rest: up && !own ? restOf(down) : null, canRemove: up && !down,
+    lock, locks: mayLockPosts(access.looks), store: await storeOf(access, root, whose) };
 }
 
 export async function reportedAnswer(access: Access, id: string) {
   const found = await caseForStaff(access.userId, id);
   if (!found) throw new GameError(words.missing, 404);
   const whose = await whoseAnswer(id);
-  return { ...found, account: accountOf(access, whose), own: await ownFor(access, whose), owner: access.staff.job === "owner",
+  return { ...found, account: accountOf(access, whose), own: await ownFor(access, whose), owner: access.staff.job === "owner", locks: mayLockPosts(access.looks),
     ai: await findingFor(access, aboutOf({ kind: found.from, subject: id }, new Date(0))) };
 }
 
