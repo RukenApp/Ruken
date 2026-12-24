@@ -338,7 +338,7 @@ describe("the daily job", () => {
     const maker = await books.person(), sale = await books.sale(await books.game(maker), maker, "2027-03-06T12:00:00Z");
     const twice = await books.charge("2027-03-07T12:00:00Z", { paymentId: "pay-" + sale }), log = spyOn(console, "error").mockImplementation(() => {});
     try {
-      const answer = await run(takingsSaying()), odd = "did" in answer ? answer.did.payments!.odd : [];
+      const answer = await run(takingsSaying()), odd = answer.did?.payments?.odd ?? [];
       expect(answer).toMatchObject({ did: { payments: { posted: 1 } }, failed: ["payments"] });
       expect([[sale], [twice]]).toContainEqual(odd.map(({ id }) => id));
       expect(log.mock.calls).toEqual([[`${odd[0]!.id} doesn't fit the books: clash`]]);
