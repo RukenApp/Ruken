@@ -51,8 +51,11 @@ async function change(kept: AchievementStore, which: WhichAchievement, said: Par
   // Once one is sent, the game's own code may use its code. Until then the one its name makes follows the name, typed or not. Any other stays.
   const unsent = draft && !listed && !draft.version;
   if (said.code && said.code !== was.code && !unsent) throw new GameError(w.wrong.codeSent, 409);
-  const next = unsent && (said.code || (said.title && draft.code === codeFrom(draft.title)))
-    ? { ...said, code: await codeFor(kept, said, draft.id) } : said;
+  const answers = unsent && (said.code || (said.title && draft.code === codeFrom(draft.title)))
+    ? { ...said, code: await codeFor(kept, said, draft.id) } : said, now = draft ?? listed!;
+  // Only what differs from what is there. When nothing does, one that waits goes on waiting.
+  const next = Object.fromEntries(Object.entries(answers).filter(([part, answer]) => answer !== now[part as keyof AchievementAnswers])) as Partial<AchievementAnswers>;
+  if (!Object.keys(next).length) return was.id;
   if (draft) await kept.saveDraft(draft.id, next);
   else if (listed) {
     const { id: achievementId, code, title, description, hidden } = listed;

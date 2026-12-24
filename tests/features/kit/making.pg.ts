@@ -48,7 +48,7 @@ it("saves an achievement answer by answer, with a code from its name until it wa
   // Sent once, its code is fixed. Changing what waits takes it back.
   for (const state of ["waiting", "sent_back"] as const) {
     await sent(id, state);
-    expect(await making.change({ id }, { name: "Silver keeper" })).toMatchObject({ code: "gold-keeper", name: "Silver keeper", state: "draft" });
+    expect(await making.change({ id }, { name: `Silver ${state}` })).toMatchObject({ code: "gold-keeper", name: `Silver ${state}`, state: "draft" });
   }
   await expect(making.change({ id }, { code: "silver-keeper" }))
     .rejects.toMatchObject({ status: 409, message: "Its code can't change after you send it for a check, because your game may use it." });
@@ -188,6 +188,24 @@ it("sends the change beside one that is out, and nothing when there is none", ()
   await making.change({ id: before.id }, { secret: true });
   expect(await send()).toMatchObject({ ...SHOWN, id: before.id, state: "live", change: { secret: true, state: "waiting", words: "Waiting for a check" } });
   expect(await database.prisma.gameAchievement.findUnique({ where: { id: before.id } })).toEqual(before);
+}));
+
+it("saves only what differs from what is there, and nothing when all of it is the same", () => inside(async () => {
+  const { owner, making } = await studio(), { id } = await making.add({ name: SHOWN.name, how: SHOWN.how });
+  await sent(id);
+  const before = await drafts(owner);
+  // The same words with other white space are the same, too.
+  for (const same of [SHOWN, { name: "  Coin \n keeper " }, { how: " Finish a level with  every coin. " }, { secret: false }, { code: "coin-keeper" }])
+    expect(await making.change({ id }, same), JSON.stringify(same)).toMatchObject({ id, state: "waiting" });
+  expect(await drafts(owner)).toEqual(before);
+  expect(await making.change({ id }, { ...SHOWN, secret: true })).toMatchObject({ ...SHOWN, secret: true, state: "draft" });
+  // One that is out gets no change beside it that changes nothing. A change that waits goes on waiting, by what it says itself.
+  const { id: out } = await accepted(owner, "deep-dig");
+  expect(await making.change({ id: out }, SHOWN)).toMatchObject({ id: out, change: null });
+  expect(await making.change({ id: out }, { ...SHOWN, name: "Deep dig" })).toMatchObject({ change: { name: "Deep dig", how: SHOWN.how } });
+  await sent((await drafts(owner)).find(({ achievementId }) => achievementId === out)!.id);
+  expect(await making.change({ id: out }, { name: "Deep dig" })).toMatchObject({ change: { state: "waiting" } });
+  expect(await making.change({ id: out }, { name: SHOWN.name })).toMatchObject({ change: { name: SHOWN.name, state: "draft" } });
 }));
 
 it("retires one for good: whoever has it keeps it, nobody new can earn it, and a change beside it goes", () => inside(async () => {
