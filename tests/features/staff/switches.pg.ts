@@ -170,6 +170,49 @@ it("stops buying at the store's own address until a second person says yes, and 
     ["switch.off", "job-lead", "buying", "Something is broken", false], ["ask.make", "job-lead", "buying", "Refunds are fixed.", false], ["switch.on", "job-owner", "buying", null, false]]);
 });
 
+/** Buying is off, and the lead asked to turn it back on. */
+async function askedToBuy() {
+  await press("buying", { off: true, reason: "broken" });
+  return (await (await press("buying", { off: false, why: "Refunds are fixed." })).json() as SetUpView).asks[0]!.id;
+}
+const buyingOff = async () => (await room()).switches.some(({ name, off }) => name === "buying" && !!off);
+
+it("keeps buying off when whoever says yes left staff, was paused or was signed out since their page opened", async () => {
+  const id = await askedToBuy(), at = new Date();
+  try {
+    for (const [why, stop] of [
+      ["left", () => db.staffMember.update({ where: { userId: "job-owner" }, data: { endedAt: at } })],
+      ["paused", () => db.staffMember.update({ where: { userId: "job-owner" }, data: { pausedAt: at } })],
+      ["signed out", () => db.session.deleteMany({ where: { userId: "job-owner" } })],
+    ] as const) {
+      await atWork(db, "job-owner", "owner");
+      await stop();
+      expect((await answer(id, { do: "yes" }, "owner")).status, why).toBe(404);
+      expect([await buyingOff(), (await db.staffAsk.findUniqueOrThrow({ where: { id } })).answer], why).toEqual([true, null]);
+    }
+  } finally { await atWork(db, "job-owner", "owner"); }
+  expect((await answer(id, { do: "yes" }, "owner")).status).toBe(200);
+  expect(await buyingOff()).toBe(false);
+});
+
+it("takes one answer when two people answer the ask to sell again at once", async () => {
+  const second = "job-second";
+  await db.user.create({ data: { id: second, name: "second", email: second + "@example.test" } });
+  await atWork(db, second, "lead");
+  try {
+    for (let round = 0; round < 4; round++) {
+      const id = await askedToBuy();
+      const answers = await Promise.all([answer(id, { do: "yes" }, "owner"),
+        visit("/api/staff/asks/[id=id]", second, { job: "lead", params: { id }, body: round % 2 ? { do: "yes" } : { do: "no", why: "Not yet." } })]);
+      expect(answers.map(({ status }) => status).sort()).toEqual([200, 409]);
+      const { answer: said } = await db.staffAsk.findUniqueOrThrow({ where: { id } });
+      expect(await buyingOff()).toBe(said === "no");
+      expect((await lines()).filter(([action, who]) => action !== "ask.make" && who !== "job-lead")).toHaveLength(round + 1);
+      if (said === "no") await db.staffSwitch.deleteMany();
+    }
+  } finally { await db.staffMember.update({ where: { userId: second }, data: { endedAt: new Date() } }); }
+});
+
 it("says that nothing is sold in production, where the switch opens nothing", async () => {
   expect((await room()).sells).toBe(true);
   root.auth.production = true;

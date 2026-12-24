@@ -50,8 +50,9 @@ function today(shelf: Shelf | null, extraId: string, viewer: Viewer, now: Date) 
  */
 export async function buy(viewer: Viewer, extraId: string, ask: BuyAsk, { payments, paused, clock = systemClock, timers = realClock }: Buying): Promise<Answer> {
   if (payments.name === "off") return 404;
-  if (await paused()) return { result: { state: "paused" } satisfies Bought };
   const { userId } = viewer, provider = payments.name, now = () => new Date(clock.epochMs());
+  // An earlier press may have been paid since. What is theirs is told, whether or not anyone can buy.
+  if (await paused()) return { result: { state: await inOneGo(tx => owns(tx, userId, extraId)) ? "yours" : "paused" } satisfies Bought };
   const limit = await buyLimiter().hit("api:buy:" + userId, LIMIT);
   if (!limit.allowed) return { limited: limit.retryAfterSeconds };
 

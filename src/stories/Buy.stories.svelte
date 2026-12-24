@@ -45,6 +45,8 @@
 <Story asChild name="gone">{@render flow({ extra: undefined })}</Story>
 <Story asChild name="gone over a game">{@render flow({ extra: undefined, playing: true })}</Story>
 <Story asChild name="gone after the game opened it">{@render flow({ extra: undefined, playing: true, opened: true })}</Story>
+<Story asChild name="paused after the game opened it">{@render flow({ step: "none", playing: true, opened: true })}</Story>
+<Story asChild name="unsure while buying is off">{@render flow({ step: "none", from: "unsure" })}</Story>
 <Story asChild name="paid over a game">{@render flow({ extra: row({ owned: true }), playing: true })}</Story>
 <Story asChild name="ask to sign in">{@render flow({ step: "sign-in" })}</Story>
 <Story asChild name="ask to join over a game">{@render flow({ step: "join", playing: true })}</Story>

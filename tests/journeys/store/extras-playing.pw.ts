@@ -383,6 +383,51 @@ test("a game that asks for what this person can't buy opens nothing and hears no
   } finally { await who.cleanup(); }
 });
 
+test("buying turned off under an open card says so, and the card still closes", async ({ page }) => {
+  const who = await player(page), said = "Buying is off for a bit.";
+  try {
+    let off = false;
+    await page.route(STORE, async route => {
+      const store = await (await route.fetch()).json();
+      return route.fulfill({ json: off ? { ...store, state: "paused", step: "none", heading: said } : store });
+    });
+    const { ask } = await play(page);
+    // The page reads the store again when the connection is back.
+    const turnOff = async () => {
+      off = true;
+      const read = page.waitForResponse(STORE);
+      await page.evaluate(() => dispatchEvent(new Event("online")));
+      await (await read).finished();
+    };
+    await ask("frog-island");
+    await expect(screen(page)).toHaveAttribute("data-buying", "open");
+    await turnOff();
+    const told = page.getByRole("dialog", { name: "Frog Island", exact: true });
+    await expect(told.getByRole("alert")).toHaveText(said);
+    await checkPage(page);
+    await button(page, "Keep playing").click();
+    await waitForState(screen(page), "playing");
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+
+    // Nobody knows about this payment, so its card stays and says so.
+    off = false;
+    await openExtras(page);
+    await page.route("**/api/extras/*/buy", route => route.abort(), { times: 1 });
+    await buyFrog(page).click();
+    await button(page, "Apple Pay").click();
+    const unsure = card(page).locator('.body [data-state="unsure"]');
+    await expect(unsure).toBeAttached();
+    await turnOff();
+    await expect(extras(page)).toContainText(said);
+    await expect(unsure).toBeAttached();
+    await card(page).locator(".actions").getByRole("button", { name: "Close", exact: true }).click();
+    await expect(card(page)).toHaveCount(0);
+    await button(page, "Keep playing").click();
+    await waitForState(screen(page), "playing");
+    expect(await mine(who)).toEqual([]);
+  } finally { await who.cleanup(); }
+});
+
 test("a payment whose answer was lost while playing is told in the game", async ({ page }) => {
   const who = await player(page);
   try {
