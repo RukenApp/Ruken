@@ -33,7 +33,7 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
     const { people, instead, agreed, ...more } = fields, wanted = wantedOf(people);
     if (!wanted || instead !== null && typeof instead !== "string" || agreed !== null && typeof agreed !== "string" || Object.keys(more).length) return empty(400);
     const { userId } = locals.viewer;
-    if (!await takeShareChange(userId)) return Response.json({ outcome: "many" });
+    if (!(await takeShareChange(userId)).allowed) return Response.json({ outcome: "many" });
     const said = await askForShares(userId, wanted, undefined, instead, agreed);
     if ("asked" in said) return Response.json({ outcome: "asked", id: said.asked });
     if (said.problem === "missing") return empty(404);

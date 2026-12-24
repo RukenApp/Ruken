@@ -595,7 +595,7 @@ describe("what each person sees", () => {
 });
 
 it("lets someone press 20 times an hour", async () => {
-  const who = await person(), clock = noon(), press = () => asRequest(db, () => takeShareChange(who, clock));
+  const who = await person(), clock = noon(), press = () => asRequest(db, async () => (await takeShareChange(who, clock)).allowed);
   for (let n = 0; n < 20; n++) expect(await press()).toBe(true);
   expect(await press()).toBe(false);
   clock.advance({ hours: 1 });

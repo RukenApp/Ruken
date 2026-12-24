@@ -44,6 +44,7 @@ export async function ask(method: "POST" | "PUT", path: string, body: object): P
     location.assign("/held");
     return new Promise(() => {});
   }
+  if (response.status === 429) return { outcome: "many" };
   if (!response.ok) return { outcome: response.status === 401 ? "gone" : response.status === 404 ? "missing" : "failed" };
   return response.json().catch(() => ({ outcome: "failed" }));
 }

@@ -1,5 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { splitStarts } from "../../../src/features/money/split.ts";
+import { handOn } from "../../support/hands.ts";
+import { plugInPad } from "../../support/pad.ts";
 import { openApp } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
@@ -14,14 +16,16 @@ async function ask({ db, maker, leo, on }: Awaited<ReturnType<typeof twoPeople>>
   const { id: askId } = await db.shareAsk.create({ data: { studioUserId: maker, state: "agreed", askedAt: at, endedAt: at } });
   await db.splitVersion.create({ data: { studioUserId: maker, fromPeriod, askId, at, shares: { create: [{ userId: maker, percent: 60 }, { userId: leo, percent: 40 }] } } });
   const asker = await on(maker), other = await on(leo);
+  for (const page of [asker, other]) await plugInPad(page);
+  const at = handOn(asker, "pad");
   await openApp(asker, "/studio/money");
-  await asker.getByRole("link", { name: "Change creator pool" }).click();
+  await at.press(asker.getByRole("link", { name: "Change creator pool" }));
   await waitForState(pool(asker), "ready");
   await expect(pool(asker)).toHaveAttribute("data-pool", "off");
   await asker.locator(".rk-chip").filter({ hasText: /^10%$/ }).press("Space");
   await asker.getByRole("radio", { name: "Half and half" }).press("Space");
   await checkPage(asker);
-  await button(asker, "Ask everyone").press("Enter");
+  await at.press(button(asker, "Ask everyone"));
   await expect(asker).toHaveURL(/\/studio\/money\/creators\/[a-z][a-z0-9]{23}$/);
   await waitForState(pool(asker), "ready");
   await openApp(other, "/studio/money");
@@ -38,7 +42,7 @@ test("everyone agrees and it starts next month", async ({ page, browser }, info)
   const people = await twoPeople(browser, page, info, "835");
   try {
     const { asker, other, fromPeriod } = await ask(people);
-    await button(other, "Yes, that's fine").click();
+    await handOn(other, "pad").press(button(other, "Yes, that's fine"));
     await expect(pool(other)).toContainText("Everyone said yes");
     await openApp(asker, home);
     await expect(pool(asker)).toHaveAttribute("data-pool", "changing");

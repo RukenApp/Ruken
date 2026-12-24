@@ -153,9 +153,11 @@ export async function poolAskPage(id: string, viewerId: string, clock: Clock = s
 }
 
 /** For a reader already admitted to the shares question. Zero explicitly says a running pool will stop. */
-export async function poolBeforeShares(id: string, from: Month) {
+export async function poolBeforeShares(id: string, from: Month, clock: Clock = systemClock) {
   const row = await prisma().shareAsk.findFirst({ where: { id, state: "open" }, select: { studioUserId: true } });
-  return row ? (await dealsOf([row.studioUserId]))(row.studioUserId, from)?.percent ?? null : null;
+  if (!row) return null;
+  const deal = await dealsOf([row.studioUserId]), next = deal(row.studioUserId, from)?.percent;
+  return next || (deal(row.studioUserId, monthOf(clock.epochMs()))?.percent ? 0 : null);
 }
 
 /** The latest final with players, game by game. Never select a player or post id. Decide what the whole game may show before
@@ -178,15 +180,16 @@ async function poolGames(studioUserId: string): Promise<PoolGame[]> {
       ({ name: names.get(who) ?? null, players: count(own), cents: amount(own) }));
     const safe = people.every(person => person.players >= 10);
     const clips = count(game.filter(row => row.kind === "clip")), streams = count(game) - clips;
-    const creators = people.map(({ name, players, cents }) => ({ name, players: players < 10 ? "few" as const : players, ...safe && { cents } }));
+    const showCents = safe && (clips === 0 || clips >= 10) && (streams === 0 || streams >= 10);
+    const creators = people.map(({ name, players, cents }) => ({ name, players: players < 10 ? "few" as const : players, ...showCents && { cents } }));
     // Never order small groups by their hidden counts.
     creators.sort((a, b) => (b.players === "few" ? 0 : b.players) - (a.players === "few" ? 0 : a.players));
     const card: PoolGame = { game: name, month: toMonth(last.period), cents: amount(game), creators };
     if (!safe) return card;
     card.players = clips + streams;
-    if (clips >= 10 && streams >= 10) return { ...card, clips, streams };
-    if (clips < 10) card.clips = "few";
-    if (streams < 10) card.streams = "few";
+    if (showCents) return { ...card, ...clips && { clips }, ...streams && { streams } };
+    if (clips && clips < 10) card.clips = "few";
+    if (streams && streams < 10) card.streams = "few";
     return card;
   });
 }

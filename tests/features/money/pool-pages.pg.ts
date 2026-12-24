@@ -1,7 +1,8 @@
-import { afterAll, beforeAll, expect, it } from "bun:test";
+import { afterAll, beforeAll, expect, it, spyOn } from "bun:test";
+import * as creators from "../../../src/features/creators/creators.ts";
 import { addMonths, monthOf } from "../../../src/features/money/calendar.ts";
 import type { PoolPage, PoolsOnMoney } from "../../../src/features/money/creator-pool.ts";
-import { askPool, poolFor } from "../../../src/features/money/store/creator-pool.ts";
+import { askPool, poolBeforeShares, poolFor } from "../../../src/features/money/store/creator-pool.ts";
 import { postPayments } from "../../../src/features/money/store/incoming.ts";
 import { statementPage } from "../../../src/features/money/store/statements.ts";
 import { splitStarts } from "../../../src/features/money/split.ts";
@@ -45,6 +46,12 @@ async function press(userId: string, body: object, id = "", production = false, 
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   return response;
 }
+async function withoutPool(check: () => Promise<void>) {
+  const original = creators.gate;
+  const shut = spyOn(creators, "gate").mockImplementation((root, door, ...args) => door !== "pool" && original(root, door, ...args));
+  try { await check(); } finally { shut.mockRestore(); }
+}
+
 async function askTwo() {
   const maker = await books.person(), leo = await books.person();
   await books.game(maker);
@@ -77,7 +84,27 @@ it("shows an upcoming pool on a share question only with the gate open", async (
   if (!("asked" in ask)) throw new Error(ask.problem);
   expect(await read(shares, other, ask.asked)).toMatchObject({ pool: 10 });
   expect(await read(shares, other, ask.asked, true)).not.toHaveProperty("pool");
+  await withoutPool(async () => { expect(await read(shares, other, ask.asked)).not.toHaveProperty("pool"); });
   expect(await (await press(maker, { ...deal, percent: 15 })).json()).toEqual({ outcome: "shares" });
+});
+
+it("omits a pool that was already off and rate limits both presses before changes", async () => {
+  const { maker, leo, id } = await askTwo();
+  const studio = await books.person();
+  await books.game(studio);
+  const march = new TestClock("2027-03-10T18:00:00Z"), april = new TestClock("2027-04-10T18:00:00Z");
+  await asRequest(db, () => askPool(studio, deal, new TestClock("2027-02-10T18:00:00Z")));
+  await asRequest(db, () => askPool(studio, { ...deal, percent: 0 }, march));
+  const share = await db.shareAsk.create({ data: { studioUserId: studio, askedAt: new Date(march.epochMs()), state: "open" } });
+  const before = (clock: TestClock) => asRequest(db, () => poolBeforeShares(share.id, splitStarts(clock.epochMs()), clock));
+  expect(await before(march)).toBe(0);
+  expect(await before(april)).toBeNull();
+  for (let i = 1; i < 20; i++) await press(maker, deal);
+  for (const response of [await press(maker, deal), await press(maker, { answer: "take_back" }, id)]) {
+    expect(response.status).toBe(429);
+    expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0);
+  }
+  expect(await read(question, leo, id)).toMatchObject({ page: { ask: { state: "open" } } });
 });
 
 it("checks origin and gate before validation, and admits only the drawn choices", async () => {
@@ -118,6 +145,10 @@ it("the public page shows the running percent alone, never an amount or next mon
   await asRequest(db, () => askPool(maker, deal, new TestClock(twoBack() + "-10T18:00:00Z")));
   await press(maker, { ...deal, percent: 15 });
   expect(await page()).toEqual({ ...before, pool: 10 });
+  await withoutPool(async () => {
+    expect(await page()).toEqual(before);
+    expect(await read(money, maker)).not.toHaveProperty("pools");
+  });
   await expect(page(true)).rejects.toMatchObject({ status: 404 });
 });
 
@@ -146,6 +177,8 @@ it("withholds totals, sides and individual amounts before serialization, on the 
   await game("One small", [[15, 0], [0, 14], [9, 0]]);
   await game("Nine clips", [[9, 10]]);
   await game("Nine streams", [[10, 9]]);
+  await game("One stream", [[10, 0], [10, 1]]);
+  await game("Only clips", [[10, 0], [10, 0]]);
   await game("Ten each", [[10, 0], [0, 10]]);
   await asRequest(db, () => askPool(maker, deal, new TestClock(addMonths(month, -1) + "-10T18:00:00Z")));
   await asRequest(db, () => postPayments(moneyDay(takingsSaying(), new Date())));
@@ -164,6 +197,12 @@ it("withholds totals, sides and individual amounts before serialization, on the 
   expect(card("Nine clips")).not.toHaveProperty("streams");
   expect(card("Nine streams")).toMatchObject({ players: 19, streams: "few" });
   expect(card("Nine streams")).not.toHaveProperty("clips");
+  expect(card("One stream")).toMatchObject({ streams: "few" });
+  expect(card("One stream")).not.toHaveProperty("clips");
+  for (const person of card("One stream").creators) expect(person).not.toHaveProperty("cents");
+  expect(card("Only clips")).toMatchObject({ clips: 20 });
+  expect(card("Only clips")).not.toHaveProperty("streams");
+  for (const person of card("Only clips").creators) expect(person.cents).toEqual(expect.any(Number));
   expect(card("Ten each")).toMatchObject({ players: 20, clips: 10, streams: 10 });
   for (const person of card("Ten each").creators) expect(person).toMatchObject({ players: 10, cents: expect.any(Number) });
 
@@ -172,6 +211,13 @@ it("withholds totals, sides and individual amounts before serialization, on the 
   expect(await asRequest(db, async () => statement(one(false)))).toMatchObject({ statement: { lines: expect.arrayContaining([expect.objectContaining({ key: "creators" })]) } });
   expect(await (await asRequest(db, async () => file(one(false)))).text()).toContain("Creator pool");
   expect((await asRequest(db, () => statementPage(id, maker)))?.lines.some(line => line.key.startsWith("creators"))).toBe(false);
+  await withoutPool(async () => {
+    const page = await asRequest(db, async () => statement(one(false)));
+    expect(JSON.stringify(page)).not.toContain('"key":"creators"');
+    const csv = await asRequest(db, async () => file(one(false)));
+    expect(csv.status).toBe(200);
+    expect(await csv.text()).not.toContain("Creator pool");
+  });
   await expect(asRequest(db, async () => statement(one(true)))).rejects.toMatchObject({ status: 404 });
   await expect(asRequest(db, async () => file(one(true)))).rejects.toMatchObject({ status: 404 });
 }, 60_000);

@@ -13,8 +13,8 @@
   import { moneyFormat } from "./written.ts";
   import "../studio.css";
 
-  let { page, paid = false, visit = (path: string) => location.assign(path) }: {
-    page: PoolAskPage; paid?: boolean; visit?: (path: string) => void;
+  let { page, opens = true, paid = false, visit = (path: string) => location.assign(path) }: {
+    page: PoolAskPage; opens?: boolean; paid?: boolean; visit?: (path: string) => void;
   } = $props();
   const words = getWords(), w = pickMoneyWords(words.locale), { pool, answer } = w, f = moneyFormat(words.locale);
   const ask = $derived(page.ask), path = $derived(HOME + "/creators/" + ask.id);
@@ -44,7 +44,7 @@
 </script>
 
 <section class="studio rk-solid" data-pool={ask.yours ? "asked" : "to-answer"} data-state={busy ? "busy" : problem && problem !== "missing" ? "failed" : "ready"}>
-  <a href={resolve(HOME)}><Icon name="back" />{w.back}</a>
+  <a href={resolve(opens ? HOME : "/studio")}><Icon name="back" />{opens ? w.back : w.studio}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{open && !ask.yours ? pool.wants(maker) : pool.title}</h1>
     {#if open}<p>{pool.first}</p>{/if}

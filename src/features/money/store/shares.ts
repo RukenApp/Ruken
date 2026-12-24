@@ -24,7 +24,7 @@ const CUSTODIAN = "ruken-custodian";
 
 /** Whether this person may press once more this hour. Asked before the press's own transaction. */
 export const takeShareChange = async (userId: string, clock: Clock = systemClock) =>
-  (await createRateLimiter(prisma(), clock).hit("api:money:shares:" + userId, SHARE_CHANGES)).allowed;
+  createRateLimiter(prisma(), clock).hit("api:money:shares:" + userId, SHARE_CHANGES);
 
 /** How many whole days pass after a no before the same maker can ask that person again: none for someone who shares already, so one no doesn't hold everyone's shares still. About the pool for creators they pass for everyone. */
 const QUIET_DAYS = 7;

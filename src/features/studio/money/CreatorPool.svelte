@@ -7,6 +7,7 @@
   import FieldError from "../../../lib/ui/FieldError.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import Row from "../../../lib/ui/Row.svelte";
+  import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
   import type { PoolPage } from "../../money/creator-pool.ts";
@@ -26,6 +27,7 @@
   const choices = $derived(splits.map(n => ({ value: String(n), title: n === 50 ? p.half : parts(n) })));
   const day = $derived(f.day(page.from + "-01")), next = $derived(page.next ?? { percent: 0, clips: 70 });
   let percent = $derived(next.percent), clips = $derived(String(next.clips));
+  let heading = $state<HTMLElement>();
   let busy = $state(false), failed = $state<Said>();
   const changing = $derived(percent !== next.percent || !!percent && Number(clips) !== next.clips);
   const planned = $derived(describe(page.now) !== describe(next));
@@ -44,18 +46,20 @@
 
   async function save() {
     if (busy || !changing || page.ask || page.again || page.shares) return;
+    failed = undefined;
     busy = true;
     const said = await ask("POST", "creators", { percent, clips: Number(clips) });
     if (said.id) return visit(said.outcome === "agreed" ? path : path + "/" + said.id);
     failed = said;
     busy = false;
+    await giveLostFocus(() => heading);
   }
 </script>
 
 <section class="studio rk-solid" data-pool={at} data-state={busy ? "busy" : failed ? "failed" : "ready"}>
   <a href={resolve(HOME)}><Icon name="back" />{w.back}</a>
   <div class="group">
-    <h1>{p.title}</h1>
+    <h1 bind:this={heading} tabindex="-1">{p.title}</h1>
     <p>{p.line}</p>
     {#if !paid}<p class="hint">{w.answer.today}</p>{/if}
   </div>
@@ -83,7 +87,7 @@
       {#if percent}
         <div class="group">
           <h2>{p.split}</h2>
-          <ChoiceList label={p.split} {choices} bind:value={clips} />
+          <ChoiceList label={p.split} {choices} bind:value={() => clips, value => { clips = value; failed = undefined; }} />
         </div>
       {/if}
     </div>
@@ -102,7 +106,6 @@
   </div>
   {#each page.games as game (game)}
     {@const showDetails = game.creators.every(person => person.players !== "few" && person.players >= 10)}
-    {@const both = typeof game.clips === "number" && game.clips >= 10 && typeof game.streams === "number" && game.streams >= 10}
     <div class="panel sheet" data-pool-game>
       <h2>{game.game} · {f.monthYear(game.month)}</h2>
       <div class="split"><span>{p.payout}</span><strong>{p.paid(f.price(game.cents), game.creators.length)}</strong></div>
@@ -110,8 +113,8 @@
         <div data-players>
           <strong>{p.brought}</strong>
           <p>{p.players(game.players)}
-            {#if game.clips !== undefined && (both || game.clips === "few")} · {p.clips(count(game.clips))}{/if}
-            {#if game.streams !== undefined && (both || game.streams === "few")} · {p.streams(count(game.streams))}{/if}
+            {#if game.clips !== undefined} · {p.clips(count(game.clips))}{/if}
+            {#if game.streams !== undefined} · {p.streams(count(game.streams))}{/if}
           </p>
         </div>
       {/if}
