@@ -87,7 +87,10 @@ const hourly = async () => {
 const caseOf = (id: string) => db.childSafetyCase.findUniqueOrThrow({ where: { id } });
 const wrongCall = async (id: string, body: object = notHarm) => (await press(answer, ava, id, body)).status;
 const report = async (id: string, number = "123456789") => (await press(answer, ava, id, { do: "report", number })).status;
-/** Makes wrong calls this much older, as if that time had passed. Only a trigger that is off lets a test do it. */
+/**
+ * Makes wrong calls this much older, as if that time had passed. Only a trigger that is off lets a test do it. A press goes by this
+ * computer's clock and the job by the database's, which can run a little behind. So this ends once the database's gets there too.
+ */
 async function passes(ms: number, ...ids: string[]) {
   await db.$transaction(async tx => {
     await tx.$executeRaw`ALTER TABLE "ChildSafetyCase" DISABLE TRIGGER USER`;
@@ -97,6 +100,7 @@ async function passes(ms: number, ...ids: string[]) {
     }
     await tx.$executeRaw`ALTER TABLE "ChildSafetyCase" ENABLE TRIGGER USER`;
   });
+  await db.$executeRaw`SELECT pg_sleep(extract(epoch FROM ${new Date()}::timestamptz - clock_timestamp()))`;
 }
 /** Makes the hourly job's last run this much older, as if it had been away since. */
 const away = (ms: number) => db.$executeRaw`UPDATE "RateLimit" SET "lastRequest" = "lastRequest" - ${BigInt(ms)} WHERE key = 'job:child-safety'`;

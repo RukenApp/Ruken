@@ -23,8 +23,9 @@ import { rootOf } from "./lib/server/root.ts";
 const startSentry = cacheHandles((errors) => initCloudflareSentryHandle(sentryOptions(errors)));
 const watchRequest = sentryHandle();
 
-/** What a suspended person can still open: why they are out, Help, the legal pages and the way out. */
-const HELD_PAGES = /^\/(?:held|sign-out|terms|privacy|cookies|help(?:\/.*)?|legal\/.*)$/;
+/** What a suspended person can still open: why they are out, Help, the legal pages and the way out. A route's id
+ *  starts with its group, such as (public), which the address leaves out. */
+const HELD_PAGES = /^(?:\/\([^/]+\))?\/(?:held|sign-out|terms|privacy|cookies|help(?:\/.*)?|legal\/.*)$/;
 
 const identify: Handle = async ({ event, resolve }) => {
   const { locals, cookies, url, request } = event;
