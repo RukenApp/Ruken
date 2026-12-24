@@ -207,7 +207,7 @@ export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClien
       await lockLedger(tx);
       await endAsks(tx, userId, now());
       await stopSelling(tx, userId, now());
-      // `startPurge` leaves 1 ms between the two. A preview's request always has that, so a preview's purge is never held.
+      // `startPurge` leaves 1 ms between the two. A preview's request always has that, so its first purge isn't held.
       if (!await held(tx, userId, +request.purgeAfter - +request.requestedAt === 1) && !await waits(tx, userId)) {
         await finish(tx, userId, now());
         return true;
