@@ -63,7 +63,7 @@ const FROM_V1: [string, string][] = [
   ["prisma/schema/launch.prisma", "f5eeeab12e95a26f5f35a959b87665973f3f1db94dcd2a6ad7e5d30bf28d58cf"],
   ["prisma/schema/make.prisma", "c0ab7e58386dfafd608f1b28d5aa14c5744e5c3e4e784913c6ef3201d7cabd75"],
   ["prisma/schema/moderation.prisma", "b67a48d202d8072e5d88caf218e98510888ff276792e66da7f9ee900da7a7d8c"],
-  ["prisma/schema/money.prisma", "73e6b11138e84973cc77e92cbf0692675eedfdb046a086a4a5b90c0f5fc7f7bb"],
+  // Slice 10 adds its tables to money.prisma. The migration diff covers it, and V1's migrations above hold V1's tables.
   // Slice 4 adds social to PageLinkKind in pages.prisma. The migration diff covers it.
   ["prisma/schema/play.prisma", "6788c62cdc6cc533d488a237650ea647b6a1a1897d249148c4cf59b9783095cb"],
   ["prisma/schema/playtest.prisma", "a1edfa70943ea57b3cff9a79b963f78fa8b4c4e9d361d9b6763d12c40ffe037f"],
