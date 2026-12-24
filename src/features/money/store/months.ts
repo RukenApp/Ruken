@@ -164,14 +164,27 @@ function explain(gap: number, { sending, stuck, mostFeeCents, waitingCents }: Un
 }
 
 /**
+ * How often money has moved, by our own rows: each line of what the provider holds, and each refund, which has left the provider before
+ * it is posted. The provider's answer only fits the books when this is the same after it as before.
+ */
+export async function countMoves(db: LedgerTx = prisma()): Promise<number> {
+  const [row] = await db.$queryRaw<{ moves: number }[]>(Prisma.sql`
+    SELECT ((SELECT count(*) FROM "JournalLine" WHERE "account" = 'coinflow:held') + (SELECT count(*) FROM "MembershipRefund"))::int AS "moves"`);
+  return row!.moves;
+}
+
+/**
  * Compares a month with what the provider says of it, and keeps the answer for good. By id for all that happened in that month, and by
  * sum for what the provider holds now. What only waits is named beside it, because a check that lists anything doesn't agree. What a fix
  * settled never comes into the books, so it doesn't wait and isn't looked for by its id. The sum still counts its money.
  *
  * Only a payment the provider said `wait` for in this run may excuse that it holds more. One from before the run that was left, got no
  * answer or couldn't be posted would hide a shortage of up to its price, so then nothing can be said, and nothing is written.
+ *
+ * It answers `moved`, and writes nothing, when money came or went since the run began and isn't in the books, or moved after the provider
+ * was asked: the gap that makes is nobody's mistake.
  */
-export const compareMonth = (month: Month, { report, held }: ProviderSays, run: Pick<MoneyDay, "now" | "answered" | "refundFees">, by: string, clock: Clock) => inLedger(async tx => {
+export const compareMonth = (month: Month, { report, held }: ProviderSays, run: Pick<MoneyDay, "now" | "answered" | "refundFees"> & { moves: number }, by: string, clock: Clock) => inLedger(async tx => {
   // After the wait for the lock, so a check is never older than what it read.
   const now = new Date(clock.epochMs());
   const payments = await tx.$queryRaw<Waiting[]>(Prisma.sql`SELECT due."id", due."paymentId", due."cents", due."at" FROM (${UNPOSTED}) due ORDER BY due."at", due."id"`);
@@ -181,7 +194,8 @@ export const compareMonth = (month: Month, { report, held }: ProviderSays, run: 
   const all = await oursIn(tx, month, payments);
   const settled = await settledOf([...payments, ...refunds, ...[...all, ...report].filter(({ kind }) => kind === "dispute")], tx);
   const isOpen = ({ id }: Waiting) => !settled.has(id), openPayments = payments.filter(isOpen), openRefunds = refunds.filter(isOpen);
-  const [silent, ...others] = openPayments.filter(({ id, at }) => at <= run.now && !run.answered.has(id));
+  if ([...openPayments, ...openRefunds].some(({ at }) => at > run.now) || await countMoves(tx) !== run.moves) return "moved" as const;
+  const [silent, ...others] = openPayments.filter(({ id }) => !run.answered.has(id));
   if (silent) {
     console.error(`A month can't be checked: nothing is known of ${silent.id}${others.length ? ` and ${others.length} more` : ""}`);
     return { problem: "down" as const };

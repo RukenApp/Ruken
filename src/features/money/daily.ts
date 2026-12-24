@@ -6,7 +6,7 @@ import type { Payouts, Takings } from "./ports.ts";
 import { postDisputes } from "./store/disputes.ts";
 import { notSettled } from "./store/fixes.ts";
 import { NoAnswer, postPayments, postRefunds, releaseLater, type Counted, type MoneyDay } from "./store/incoming.ts";
-import { closeMonths, compareMonth, hasClosed } from "./store/months.ts";
+import { closeMonths, compareMonth, countMoves, hasClosed } from "./store/months.ts";
 import { rollUpPlay } from "./store/play-days.ts";
 
 type Step = readonly [name: string, step: (day: MoneyDay) => Promise<Counted>, until: number];
@@ -76,7 +76,8 @@ const CHECK_MS = 60_000;
 
 /**
  * Posts what is new, asks the provider what it has for a month that has closed, and writes down how that compares with the books.
- * Nothing is written when the provider can't say, also of a single payment. No lock is held while it is asked.
+ * Nothing is written when the provider can't say, also of a single payment. No lock is held while it is asked, so money can move
+ * meanwhile. Then what it said is about another moment, and all of it is asked once more. When that happens twice, nobody can say.
  */
 export async function checkMonth(root: Pick<AppRoot, "auth">, month: Month, byId: string, {
   clock = systemClock, takings = takingsOf(root), payouts = payoutsOf(root), callMs = CALL_MS,
@@ -84,14 +85,20 @@ export async function checkMonth(root: Pick<AppRoot, "auth">, month: Month, byId
   if (!moneyOn(root)) return { problem: "off" as const };
   if (!await hasClosed(month)) return { problem: "open" as const };
   const began = clock.epochMs();
-  const day: Omit<MoneyDay, "hasTime"> = { takings: timed(takings, callMs), now: new Date(began), answered: new Map(), refundFees: new Map() };
-  await runSteps(POSTS, day, () => clock.epochMs() - began < CHECK_MS);
-  const said = await Promise.all([day.takings.report(month), within(payouts.held(), callMs)]).catch((error: unknown) => {
-    console.error(`The provider said nothing about a month: ${error instanceof Error ? error.name : "unknown"}`);
-    return null;
-  });
-  if (!said) return { problem: "down" as const };
-  const [report, held] = said;
-  if (!Array.isArray(report) || "down" in held) return { problem: "down" as const };
-  return compareMonth(month, { report, held }, day, byId, clock);
+  for (let look = 0; look < 2; look++) {
+    const day: Omit<MoneyDay, "hasTime"> = { takings: timed(takings, callMs), now: new Date(clock.epochMs()), answered: new Map(), refundFees: new Map() };
+    await runSteps(POSTS, day, () => clock.epochMs() - began < CHECK_MS);
+    const moves = await countMoves();
+    const said = await Promise.all([day.takings.report(month), within(payouts.held(), callMs)]).catch((error: unknown) => {
+      console.error(`The provider said nothing about a month: ${error instanceof Error ? error.name : "unknown"}`);
+      return null;
+    });
+    if (!said) return { problem: "down" as const };
+    const [report, held] = said;
+    if (!Array.isArray(report) || "down" in held) return { problem: "down" as const };
+    const answer = await compareMonth(month, { report, held }, { ...day, moves }, byId, clock);
+    if (answer !== "moved") return answer;
+  }
+  console.error("A month can't be checked: money moved both times the provider was asked");
+  return { problem: "down" as const };
 }

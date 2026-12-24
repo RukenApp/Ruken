@@ -135,6 +135,74 @@ describe("checking a month", () => {
     expect(await db.monthCheck.findFirst()).toMatchObject({ at: new Date("2027-04-10T18:01:00Z") });
   });
 
+  describe("while money moves", () => {
+    /** What the provider holds each time it is asked, with something that happens right after it answered. It is a second later then. */
+    function moving(happens: (time: number, now: string) => Promise<unknown>, more = 0) {
+      const clock = new TestClock(NOW);
+      let times = 0;
+      const held: Payouts["held"] = async () => {
+        const readyCents = await heldNow() + more;
+        clock.advance(1000);
+        await happens(++times, clock.now().toString());
+        clock.advance(1000);
+        return { readyCents, comingCents: 0, owedCents: 0 };
+      };
+      return { says: { clock, held } satisfies Says, times: () => times };
+    }
+    let first: string;
+    beforeEach(async () => {
+      first = (await member()).id;
+      await post();
+      await close();
+    });
+
+    it("looks once more after a sale was made meanwhile, and posts it", async () => {
+      const once = moving(async (time, now) => { if (time === 1) await books.charge(now); });
+      expect(await found(0, once.says)).toMatchObject({ agrees: true, oursCents: 1880, theirsCents: 1880 });
+      expect([once.times(), await db.monthCheck.count()]).toEqual([2, 1]);
+    });
+
+    it("looks once more after something was posted meanwhile, also when it is older than the check", async () => {
+      // The daily job runs at the same time, and posts one from the day before.
+      const once = moving(async time => {
+        if (time > 1) return;
+        await books.charge("2027-04-09T18:00:00Z");
+        await post();
+      });
+      expect(await found(0, once.says)).toMatchObject({ agrees: true, oursCents: 1880, theirsCents: 1880 });
+      expect([once.times(), await db.monthCheck.count()]).toEqual([2, 1]);
+    });
+
+    it("looks once more after a refund was made meanwhile, which has left the provider already", async () => {
+      const once = moving(async time => { if (time === 1) await books.refund(first, "2027-04-10T17:59:59Z"); });
+      expect(await found(0, once.says)).toMatchObject({ agrees: true, oursCents: -59, theirsCents: -59 });
+      expect(once.times()).toBe(2);
+    });
+
+    it("can't say, and writes no difference, when it happens both times", async () => {
+      const sales = moving((_, now) => books.charge(now));
+      expect(await check(0, sales.says)).toEqual({ problem: "down" });
+      const posted = moving(async () => {
+        await books.charge("2027-04-09T18:00:00Z");
+        await post();
+      });
+      expect(await check(0, posted.says)).toEqual({ problem: "down" });
+      expect([sales.times(), posted.times(), await db.monthCheck.count()]).toEqual([2, 2, 0]);
+      expect(await found()).toMatchObject({ agrees: true });
+    });
+
+    it("still names what is really missing", async () => {
+      const sale = moving(async (time, now) => { if (time === 1) await books.charge(now); }, -500);
+      expect(await differs(0, sale.says)).toEqual([{ what: "held", ours: 1880, theirs: 1380 }]);
+      const posted = moving(async time => {
+        if (time > 1) return;
+        await books.charge("2027-04-09T18:00:00Z");
+        await post();
+      }, -500);
+      expect(await differs(0, posted.says)).toEqual([{ what: "held", ours: 2820, theirs: 2320 }]);
+    });
+  });
+
   it("finds what is on one list only, twice on one, or of another amount, whichever month it was posted in", async () => {
     const [one, two, three] = [(await member()).id, (await member("2027-03-06")).id, (await member("2027-03-07")).id].map(id => "pay-" + id) as [string, string, string];
     await books.refund(three.slice(4), "2027-03-20T12:00:00Z");
