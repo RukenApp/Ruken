@@ -58,12 +58,14 @@
   const home = (id: string) => store + "/" + id + (inbox ? "?inbox" : "");
   const back = () => visit(!extra ? store : onechange ? home(extra.id) : at ? store + "/" + extra.id + "/" + STEPS[at - 1] : store);
 
-  /** Saves this answer and goes on. One that didn't change is not sent. Finishing later keeps a season pass whose day isn't picked yet. */
+  /** Saves this answer and goes on. One that didn't change is not sent. Finishing later keeps a season pass whose day isn't picked yet.
+   *  What had the focus is shut away meanwhile, so a refusal gives it back. */
   async function save(finish = false) {
     if (busy) return;
     if (finish && !changed) return visit(store);
     problem = finish && step === "kind" && kind ? "" : missing;
     if (problem) return;
+    const held = document.activeElement as HTMLElement | null;
     busy = "save";
     try {
       const id = !extra ? (await post<MyExtra>(api, answer, w.failed)).id
@@ -73,6 +75,7 @@
     } catch (e) {
       problem = e instanceof Error ? e.message : w.failed;
       busy = "";
+      await giveLostFocus(() => held?.isConnected && held !== document.body ? held : heading);
     }
   }
   /** A picture is saved as it is picked. What they typed stays. */
