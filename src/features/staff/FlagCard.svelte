@@ -10,26 +10,24 @@
   import { send } from "../actions/actions.browser.ts";
   import AIFinding from "./AIFinding.svelte";
   import { leadOf } from "./finding.ts";
-  import HarmLine from "./HarmLine.svelte";
+  import { lockPost } from "./lock.ts";
+  import LockButton from "./LockButton.svelte";
   import PressError from "./PressError.svelte";
-  import type { FlaggedPost } from "./rooms/held.browser.ts";
+  import type { FlaggedPost, OnPostAsk, PostAsk } from "./rooms/held.browser.ts";
   import { waited } from "./views.ts";
 
-  type Phase = "rest" | "saving" | "failed" | "limited" | "left" | "down" | "gone";
+  type Phase = "rest" | "saving" | "failed" | "limited" | "left" | "down" | "locked" | "gone";
   type Action = "leave-up" | "take-down";
   let { post, now, owner, sample, onask }: {
-    post: FlaggedPost; now: number; owner: boolean; sample?: Phase;
-    /** Asks why, on a card over the page. `first` is the reason it opens with. It answers with null when it was closed. */
-    onask: (first: string, answer: (reason: string | null) => void) => void;
+    post: FlaggedPost; now: number; /** The Owner looks, who reports it themselves. */ owner: boolean; sample?: Phase; onask: OnPostAsk;
   } = $props();
-  const stop = $props.id();
   const { locale } = getWords(), staff = pickStaffWords(locale), { held: w, shell } = staff;
-  let phase = $state<Phase>(untrack(() => sample ?? "rest")), going = $state<Action>("leave-up");
+  let phase = $state<Phase>(untrack(() => sample ?? "rest")), going = $state<Action | "lock">("leave-up");
   /** What was decided. The buttons that held the focus are gone, so it takes it. */
   let said = $state<HTMLElement>(), opener: HTMLElement | undefined;
-  const over = $derived({ left: w.flags.left, down: w.flags.down, gone: w.gone }[phase as string]);
+  const over = $derived({ left: w.flags.left, down: w.flags.down, locked: owner ? w.lockedOwner : w.locked, gone: w.gone }[phase as string]);
   const lead = $derived(leadOf(post.ai));
-  const stateOf = (action: Action) => phase !== "saving" ? "rest" : going === action ? "busy" : "disabled";
+  const stateOf = (action: typeof going) => phase !== "saving" ? "rest" : going === action ? "busy" : "disabled";
   let pending: { body: string; key: string } | undefined;
 
   /** The same press sent again after a lost answer carries the same key, so it is one press. */
@@ -47,15 +45,26 @@
     await tick();
     giveFocus(said ?? opener);
   }
-  function take({ currentTarget }: MouseEvent) {
+  async function lock() {
+    if (phase === "saving") return;
+    going = "lock";
+    phase = "saving";
+    phase = await lockPost(post, "held");
+    await tick();
+    giveFocus(said ?? opener);
+  }
+  function ask({ currentTarget }: MouseEvent, about: PostAsk, go: (reason: string) => void) {
     opener = currentTarget as HTMLElement;
-    const saw = "saw" in post.ai ? post.ai.saw : "";
-    onask(Object.hasOwn(staff.reasons, saw) ? saw : "", async reason => {
-      if (reason !== null) return decide("take-down", reason);
+    onask(about, async reason => {
+      if (reason !== null) return go(reason);
       // The page behind the card is shut away until then.
       await tick();
       giveFocus(opener);
     });
+  }
+  function take(event: MouseEvent) {
+    const saw = "saw" in post.ai ? post.ai.saw : "";
+    ask(event, { why: Object.hasOwn(staff.reasons, saw) ? saw : "" }, reason => decide("take-down", reason));
   }
 </script>
 
@@ -71,10 +80,10 @@
       <small><time datetime={post.since}>{w.flags.looked(waited(post.since, now, locale))}</time></small>
       {#if post.own}<p>{staff.own[post.own]}</p>
       {:else}
-        <HarmLine id={stop} {owner} />
         {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
-        <Button wide aria-describedby={stop} variant={lead === "leave" ? "main" : "quiet"} state={stateOf("leave-up")} busyWord={shell.saving} onclick={event => { opener = event.currentTarget as HTMLElement; decide("leave-up", null); }}>{staff.leave}</Button>
-        <Button wide aria-describedby={stop} variant={lead === "down" ? "main" : "quiet"} state={stateOf("take-down")} busyWord={shell.saving} onclick={take}>{staff.down}</Button>
+        {#if post.words || post.title}<LockButton state={stateOf("lock")} onclick={event => ask(event, { lock: w.post(post.name) }, lock)} />{/if}
+        <Button wide variant={lead === "leave" ? "main" : "quiet"} state={stateOf("leave-up")} busyWord={shell.saving} onclick={event => { opener = event.currentTarget as HTMLElement; decide("leave-up", null); }}>{staff.leave}</Button>
+        <Button wide variant={lead === "down" ? "main" : "quiet"} state={stateOf("take-down")} busyWord={shell.saving} onclick={take}>{staff.down}</Button>
       {/if}
     {/if}
   </Tile>

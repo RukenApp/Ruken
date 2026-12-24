@@ -507,7 +507,8 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/held.pw.ts` › `a held picture is blurred until tapped`
 - `tests/journeys/staff/held.pw.ts` › `a refused picture tells its owner`
 - `tests/journeys/staff/held.pw.ts` › `a held link is let in`
-- Posts our AI wants a person to look at stay up and wait in the same room, those it would have hidden first. One decision ends the card and any reports on the post, and a reported post waits in Reports alone: `tests/features/staff/flags.pg.ts`. A post the Owner has a child safety case about is theirs alone, so it isn't there: `tests/features/staff/hide.pg.ts`. A press sent again after a lost answer is one press, the main button goes the way our AI is sure of, and every button says what to do about harm to a child: `tests/stories/held.pw.ts`.
+- Posts our AI wants a person to look at stay up and wait in the same room, those it would have hidden first. One decision ends the card and any reports on the post, and a reported post waits in Reports alone: `tests/features/staff/flags.pg.ts`. A post the Owner has a child safety case about is theirs alone, so it isn't there: `tests/features/staff/hide.pg.ts`. A press sent again after a lost answer is one press, and the main button goes the way our AI is sure of: `tests/stories/held.pw.ts`.
+- Anyone who may decide on a post can lock it when it could harm a child, in Held or on a report, with one press and one question. It is hidden at once, the Owner gets a case with its words, and every check may be off. It locks only the words that were read. While our file store is down it is hidden all the same, nobody can put it back, and the hourly job opens the case. Its reports stay open for after a wrong call: `tests/features/looks/harm.pg.ts` and `tests/stories/held.pw.ts`.
 - `tests/journeys/staff/held.pw.ts` › `a Checker answers a post the AI wasn't sure about`
 - `tests/journeys/staff/held.pw.ts` › `many held things are decided at once, with keys and a gamepad`
 - `tests/journeys/staff/held.pw.ts` › `Held says so when someone else got there first, or a press never lands`
@@ -516,6 +517,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/child-safety.pw.ts` › `a picture that could harm a child is locked, reported and kept`
 - `tests/journeys/staff/child-safety.pw.ts` › `a picture on someone's page is locked from their account`
 - `tests/journeys/staff/child-safety.pw.ts` › `a picture on a reported page is locked from its report`
+- `tests/journeys/staff/child-safety.pw.ts` › `a post that could harm a child is locked, and the owner reads its words`
 - `tests/journeys/staff/child-safety.pw.ts` › `a wrong call goes back to Held`
 - `tests/journeys/staff/child-safety.pw.ts` › `a wrong call about a picture with no check goes back to Held`
 - A locked picture is never served or deleted, whatever else is pressed and whenever its account goes, unless the Owner says it isn't harm: `tests/features/staff/child-safety.pg.ts`. A lock beats every other rule about who may see the file. A picture locked twice keeps when it was sent and that it was up.

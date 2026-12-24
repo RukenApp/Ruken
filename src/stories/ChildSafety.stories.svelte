@@ -58,6 +58,7 @@
 <Story asChild name="ChildSafety case kept from before"><ChildSafetyCase {onback} view={{ ...wrong, clearsAt: null }} /></Story>
 <Story asChild name="ChildSafety case closed"><ChildSafetyCase {onback} view={{ ...wrong, name: null, facts: null, notHarmAt: "2026-12-10T17:00:00Z", clearsAt: "2026-12-17T17:00:00Z" }} /></Story>
 <Story asChild name="ChildSafety post"><ChildSafetyCase {onback} view={post} /></Story>
+<Story asChild name="ChildSafety post a person locked"><ChildSafetyCase {onback} view={{ ...post, byAi: false, lockedBy: "Rae" }} /></Story>
 <Story asChild name="ChildSafety post shown"><ChildSafetyCase {onback} view={post} sample={{ wrote }} /></Story>
 <Story asChild name="ChildSafety post not harm"><ChildSafetyCase {onback} view={post} sample={{ wrote, ask: "not-harm" }} /></Story>
 <Story asChild name="ChildSafety post put back up"><ChildSafetyCase {onback} view={post} sample={{ answer: "up" }} /></Story>

@@ -8,6 +8,7 @@ import { decided, type Decider, type HiddenResult, type Whose } from "../../acti
 import { DECISION_MS, whoseGame, type createChecks } from "../../checks/checks.ts";
 import { lockedAmong } from "../../childsafety/childsafety.ts";
 import { whoseAnswer } from "../../gethelp/gethelp.ts";
+import { waitsForCase } from "../../looks/looks.ts";
 import { whosePage } from "../../profiles/profiles.ts";
 import { aiBudget, answerSpotCheck, appendRecord, lockAiLimit, setAiLimit, settle, startAgain, tell, type AiHold, type SpotCheck, type Stopped } from "../../record/record.ts";
 import { decideHiddenReview, hideReview, whoseReview, whoseReviews } from "../../reviews/reviews.ts";
@@ -110,8 +111,8 @@ export async function hiddenPosts() {
     const post = posts.get(kind + " " + postId);
     // One decided since the rows were read is left out too.
     if (!post?.hiddenAt || post.hiddenById) return [];
-    const { whose, name, game, title, words } = post;
-    return [{ ...row, kind, whose, name, game, title, words }];
+    const { whose, name, game, title, words, changedAt } = post;
+    return [{ ...row, kind, postId, whose, name, game, title, words, changedAt }];
   });
 }
 
@@ -119,7 +120,7 @@ export async function hiddenPosts() {
 export const decideHidden = (id: string, by: Decider, keep: boolean, at: Date) => prisma().$transaction(async (tx): Promise<HiddenResult> => {
   await tx.$queryRaw`SELECT id FROM "HeldPost" WHERE id = ${id} FOR UPDATE`;
   const row = await tx.heldPost.findUnique({ where: { id }, select: { kind: true, postId: true, decidedAt: true } });
-  if (!row || row.decidedAt) return "gone";
+  if (!row || row.decidedAt || await waitsForCase({ kind: row.kind, thingId: row.postId }, tx)) return "gone";
   const { kind, postId } = row;
   const result = isReview(kind) ? await decideHiddenReview(tx, by, kind, postId, keep, at) : await decideHiddenTalk(tx, by, talkOf(kind, postId), keep, at);
   if (typeof result === "string") return result;

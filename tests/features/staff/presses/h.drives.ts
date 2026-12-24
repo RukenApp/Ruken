@@ -1,4 +1,5 @@
 import { expect } from "bun:test";
+import { kinds, post } from "./d.drives.ts";
 import { files, type Drive, type Made } from "./drive.ts";
 
 let made = 0;
@@ -43,6 +44,13 @@ const locks: Drive[] = [
     return { params: {}, body: { room: "reports", page, kind: "photo", key }, subject, detail: itsCase };
   } },
 ];
+/** The same for a post, as it was read in Held or on a report. */
+const onWords = (kind: (typeof kinds)[number], room: "held" | "reports"): Drive => ({
+  press: "POST /api/staff/child-safety", action: "child_safety.lock", ...room === "held" && { own: ["writer", "reporter", "maker"] }, room, limit: "api:staff:child-safety:", status: 204, make: async (db, whose) => {
+    const { id, changedAt } = await post(db, kind, whose), body = { room, kind, id, version: changedAt.toISOString() };
+    return { params: {}, body, stale: { ...body, version: new Date(+changedAt - 1).toISOString() }, subject: { kind, id }, detail: itsCase };
+  },
+});
 /**
  * The Owner's answer to a case that is open. Its move isn't marked as finished: a wrong call marks that first, in a commit of its
  * own, which would stay when the line can't be kept. `looked` is one whose picture the Owner has opened, as a wrong call needs.
@@ -66,6 +74,6 @@ const flood: Drive = { press: "POST /api/staff/held/[id=id]", action: "held.seen
 } };
 
 /** Unit H's presses. */
-export const drives: Drive[] = [...locks, flood, answer("child_safety.show", { do: "show" }, { again: true, alone: true }),
+export const drives: Drive[] = [...locks, ...kinds.flatMap(kind => [onWords(kind, "held"), onWords(kind, "reports")]), flood, answer("child_safety.show", { do: "show" }, { again: true, alone: true }),
   answer("child_safety.report", { do: "report", number: "12345" }, { status: 204 }), answer("child_safety.not_harm", { do: "not-harm", gone: false }, {}, { detail: { back: true } }, true),
   held("held.show", { do: "show" }), held("held.keep_out", { do: "keep-out", reason: "scam" }, "scam")];

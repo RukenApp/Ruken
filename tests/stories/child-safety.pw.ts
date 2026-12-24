@@ -119,8 +119,12 @@ for (const [what, story, yes] of [["words", "ChildSafety post", "Put it back up"
     await expect(button(page, "This isn't harm")).toBeFocused();
   });
 
-test("a case says that our AI hid the post only while that alone keeps it from others", async ({ page }) => {
+test("a case says that our AI hid the post only while that alone keeps it from others, and never of one that a person locked", async ({ page }) => {
   const line = room(page).getByText("Our AI hid this. Nobody else can see it now.", { exact: true });
+  await open(page, "ChildSafety post a person locked");
+  await expect(room(page).getByText("This is hidden. Nobody else can see it now.", { exact: true })).toBeVisible();
+  await expect(room(page)).toContainText(", by Rae");
+  await expect(room(page)).not.toContainText("our AI", { ignoreCase: true });
   for (const [story, shows] of [["ChildSafety post", 1], ["ChildSafety post shown", 1], ["ChildSafety post reported", 1], ["ChildSafety post put back up", 0], ["ChildSafety post not harm, hidden for more", 0],
     ["ChildSafety post not harm, changed", 0], ["ChildSafety post not harm, says it again", 0], ["ChildSafety post not harm, deleted", 0], ["ChildSafety post reported late", 0], ["ChildSafety case", 0]] as const) {
     await open(page, story);

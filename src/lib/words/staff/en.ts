@@ -379,13 +379,11 @@ export const words = {
       many: "This deletes the pictures. If one could harm a child, go back, unpick it and press \"Lock it: it could harm a child\" on it.",
       link: "If this link could harm a child, don't open it. Send its address to the owner, then keep it out.",
       linkOwner: "If this link could harm a child, don't open it. Copy its address, keep it out, then report it to the national tip line.",
-      // Over the buttons of a post. A person can't lock one yet. `postDown` is on the card that asks why, which has only one of them.
-      post: "Could it harm a child? Don't press these. Tell the owner now.", postDown: "Could it harm a child? Don't take it down here. Tell the owner now.",
-      // The Owner has nobody to tell, and a post like that never stays up.
-      postOwner: "Could it harm a child? Copy the words and who wrote them, take it down, then report it to the national tip line.",
-      hiddenOwner: "Could it harm a child? Copy the words and who wrote them, keep it hidden, then report it to the national tip line.",
+      // On the card that asks why a post comes down.
+      post: "If it could harm a child, go back and press \"Lock it: it could harm a child\" instead.",
     },
     locking: "Could it harm a child?", lockLine: "We lock it, so nobody but the owner of Ruken can see it. It isn't deleted, and we don't tell the account.",
+    lockPost: "We hide it and keep its words, so nobody but the owner of Ruken can read it. We don't tell the writer why.",
     lockNext: "The owner reports it.", lockNextOwner: "You report it from Child safety.", lockYes: "Yes, lock it",
     locked: "Locked. It's first in the owner's list. Tell them now.", lockedOwner: "Locked. It's in Child safety, ready to report.",
     reasons: {
@@ -457,7 +455,7 @@ export const words = {
     // What the same page says of a post, where it isn't a picture. `up`, `down`, `edited`, `stays` and `kept` are what became of it.
     ofPost: {
       show: "Show the words", hide: "Hide them", picture: "The locked words",
-      hidden: "Our AI hid this. Nobody else can see it now.", readFirst: "If you think it isn't harm, show the words first.", putBack: "Put it back up",
+      hidden: "Our AI hid this. Nobody else can see it now.", byStaff: "This is hidden. Nobody else can see it now.", readFirst: "If you think it isn't harm, show the words first.", putBack: "Put it back up",
       sureLate: "If the post is up, we hide it again, whatever it says now. If it says something new, we lock a copy of that too, as a case of its own.",
       late: "Did you report it after all? Type the number while the details are still here. If the post is up, we hide it again, and we keep everything.",
       up: "The post is back up.", down: "Closed. The post stays hidden for another reason.", kept: "Closed. The post was deleted, so our copy stays locked until we delete it.",
@@ -849,8 +847,8 @@ export const words = {
       ] },
       held: { title: "Held", steps: [
         "Nobody but the owner of a held thing can see it yet. Start with the oldest.", "Tap a picture to see it.", "Fine? Let it show. Not fine? Keep it out and pick a reason.",
-        "For a hidden post, put it back unless it breaks a rule.", "A post our AI wants you to look at is still up. Leave it up unless it breaks a rule.", "Could a picture harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
-        "Could a link harm a child? Don't open it. Send its address to the owner, then keep it out.", "Could a post harm a child? Don't press anything on it. Tell the owner now.",
+        "For a hidden post, put it back unless it breaks a rule.", "A post our AI wants you to look at is still up. Leave it up unless it breaks a rule.", "Could a picture or a post harm a child? Press \"Lock it: it could harm a child\". It's locked, not deleted, and it's first in the owner's list, so tell them now. Don't save it or send it to anyone, and don't tell the account.",
+        "Could a link harm a child? Don't open it. Send its address to the owner, then keep it out.",
       ] },
       safety: { title: "Safety", steps: [
         "Strikes go in order: a warning, 7 days off, 30 days off, then gone for good.", "Strikes fade after 12 months.",

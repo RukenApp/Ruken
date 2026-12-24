@@ -116,6 +116,59 @@ test("a picture that could harm a child is locked, reported and kept", async ({ 
   }
 });
 
+test("a post that could harm a child is locked, and the owner reads its words", async ({ page, browser }, info) => {
+  const fern = await maker(browser, info, "229"), checker = await staff(page, info, "230"), { db } = checker, owner = await ownerOf(browser, info, db);
+  try {
+    const talk = await fern.talk("Meet me after school"), path = "/g/test-orbit-hop/talks/" + talk, post = checker.room.locator(`[data-flagged-post="${talk}"]`);
+    expect((await owner.page.request.get(path)).status()).toBe(200);
+    await plugInPad(page);
+    await checker.open();
+    const lock = press(post, "Lock it: it could harm a child"), sure = page.getByRole("dialog", { name: "Could it harm a child?" }), yes = press(sure, "Yes, lock it");
+    await lock.focus();
+    await pressPad(page, PAD.a);
+    await expect(sure).toContainText("nobody but the owner of Ruken can read it");
+    await check(page);
+    await pressPad(page, PAD.b);
+    await expect(lock).toBeFocused();
+    await pressPad(page, PAD.a);
+    for (let i = 0; i < 6 && !await yes.evaluate(el => el === document.activeElement); i++) await pressPad(page, PAD.down);
+    await pressPad(page, PAD.a);
+    await waitForState(post, "locked");
+    await expect(post.getByRole("status")).toHaveText("Locked. It's first in the owner's list. Tell them now.");
+    await expect(post.getByRole("status")).toBeFocused();
+    await check(page);
+
+    // Nobody else reads it any more, and its writer hears no reason.
+    for (const who of [page, owner.page]) expect((await who.request.get(path)).status()).toBe(404);
+    expect(await fern.notices()).toEqual([{ kind: "post_hidden", reason: null }]);
+    // Nothing else may be waiting by now.
+    await openApp(page, "/staff/held");
+    await expect(checker.room).toHaveAttribute("data-state", /^(ready|empty)$/);
+    await expect(post).toHaveCount(0);
+
+    const { id } = await db.childSafetyCase.findFirstOrThrow({ where: { subjectId: talk } });
+    expect(await db.staffRecord.findMany({ where: { subjectId: talk }, select: { action: true, actorId: true, room: true, detail: true } }))
+      .toEqual([{ action: "child_safety.lock", actorId: checker.id, room: "held", detail: { case: id } }]);
+    await openApp(owner.page, "/staff/child-safety");
+    await owner.page.locator(`a[href$="${id}"]`).click();
+    const shown = owner.page.locator('[data-staff-room="child_safety"]');
+    await waitForState(shown, "ready");
+    await expect(shown).toContainText("This is hidden. Nobody else can see it now.");
+    await press(shown, "Show the words").click();
+    await expect(shown).toContainText("Meet me after school");
+    await expect(shown).toContainText("Send me your password.");
+    await check(owner.page);
+    await press(shown, "This isn't harm").click();
+    await press(owner.page.getByRole("dialog", { name: "Not harm?" }), "Put it back up").click();
+    await waitForState(shown, "closed");
+    expect((await owner.page.request.get(path)).status()).toBe(200);
+  } finally {
+    await owner.finish();
+    await fern.finish();
+    await checker.finish();
+  }
+});
+
 test("a picture on someone's page is locked from their account", async ({ page, browser }, info) => {
   const fern = await maker(browser, info, "219"), checker = await staff(page, info, "218"), { db } = checker;
   const visitor = await browser.newContext(info.project.use), headers = { origin: info.project.use.baseURL! };

@@ -48,16 +48,16 @@ Next time you sign in to Ruken with your password, then type the 6 numbers. A st
 
 **5. Check the Record.** It has a `set up a code app` line with your name. If another sign-in line is there that you can't explain, change your password with **Forgot your password?** and follow [Owner lost their phone](owner-lost-phone.md).
 
-## A picture that could harm a child
+## A picture or a post that could harm a child
 
 Only you can open these. Nothing is sent to you when one is locked, so the person who locked it tells you, and **Child safety** goes first on your Desk. Ruken doesn't report it for you.
 
-1. Open the case in **Child safety**. Don't save the picture, send it to anyone or tell the account.
+1. Open the case in **Child safety**. Don't save the picture or the words, send them to anyone or tell the account.
 2. Press **Copy all of it** to copy what we know.
 3. Press **Report it to the national tip line**. The CyberTipline's own form opens in a new tab. Paste in what we know and say what you saw. The case has its phone number too.
 4. Come back and type the report number they gave you. Press **Reported**, then check the number and press it again. You can't change it later.
 
-If it isn't harm, press **Show the picture**, look at it, then press **This isn't harm** in place of steps 2 to 4. That button isn't there until you have looked. You can't use it after the case is reported.
+If it isn't harm, press **Show the picture** or **Show the words**, look, then press **This isn't harm** in place of steps 2 to 4. That button isn't there until you have looked. A picture goes back to Held. A post goes back up at once, unless something else hides it. You can't use it after the case is reported.
 
 ## Your code app has no way back but one
 

@@ -1,5 +1,5 @@
-<!-- What went wrong with a press on a post. It stands under the red words about harm to a child, so it has a box and a mark of its own
-     and isn't read as one more line of those. Reference: Xbox Game Pass. -->
+<!-- What went wrong with a press on a post. It stands over the red button about harm to a child, so it has a box and a mark of its own
+     and isn't read as part of that. Reference: Xbox Game Pass. -->
 <script lang="ts">
   import Icon from "../../lib/ui/Icon.svelte";
 

@@ -60,8 +60,8 @@
   const reported = $derived(!!view.reportedAt || answer === "reported");
   const closed = $derived(!reported && (!!view.notHarmAt || !!answer));
   const outcomeOf = (now: NotHarm) => now === "back" ? w.back : now === "kept" ? w.kept : ofPost[now];
-  /** Our AI's own hide is all that keeps it from others, so that is still so. */
-  const hidden = $derived(view.byAi && view.post?.back === "up" && !closed);
+  /** The lock's own hide is all that keeps it from others, so that is still so. */
+  const hidden = $derived(view.post?.back === "up" && !closed);
   /** A wrong call that isn't cleared yet, so a report can still take its place. */
   const clears = $derived(closed && !!facts && (!!answer || !!view.clearsAt));
 
@@ -141,7 +141,7 @@
 {/snippet}
 <StaffPage title={words.rooms.child_safety} room="child_safety" back="/staff/child-safety" phase={reported ? "reported" : closed ? "closed" : "ready"} {onback} blocked={!!ask || closing}>
   <h1>{thing}</h1>
-  {#if hidden}<p><b>{ofPost.hidden}</b></p>{/if}
+  {#if hidden}<p><b>{view.byAi ? ofPost.hidden : ofPost.byStaff}</b></p>{/if}
   <p class="rule">{w.rule}</p>
   {#if view.moving && !closed}<p role="status">{w.moving}</p>{/if}
   {#if !closed}

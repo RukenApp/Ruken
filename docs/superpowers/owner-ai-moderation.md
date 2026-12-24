@@ -36,7 +36,7 @@ NCMEC runs the CyberTipline. There is no form on its page: "Are you an ESP who w
 
 > We run ruken.io, a games website where members post words, pictures and clips. We are based in [country] and want to register as an electronic service provider, so that we can report apparent child sexual abuse material through the CyberTipline. Please tell us what you need from us.
 
-Until then you report by hand from Child safety, as [today](owner-first-sign-in.md#a-picture-that-could-harm-a-child).
+Until then you report by hand from Child safety, as [today](owner-first-sign-in.md#a-picture-or-a-post-that-could-harm-a-child).
 
 ## The three applications
 

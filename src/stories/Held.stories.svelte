@@ -13,7 +13,7 @@
   const view: HeldQueue = { owner: false, now: Date.parse("2026-12-17T18:00Z"), show: "everything", rows, next: null, posts: [], flagged: { posts: [], floods: [], more: false } };
   const long: HeldRow = { ...rows[2]!, id: "long", name: "Bartholomew Featherstonehaugh-Cholmondeley", handle: "bartholomew-featherstonehaugh",
     said: "letters", link: { title: "Every game I have ever made, all in one place", url: "https://xn--rken-1ra.example/" + "all-of-my-games/".repeat(12) } };
-  const post: HiddenPost = { id: "post", kind: "review", name: "Pebble", game: "Moss Runner", title: null, words: "Send me your password for free coins.", since: "2026-12-17T17:00Z",
+  const post: HiddenPost = { id: "post", postId: "hiddenreview", version: "sample", kind: "review", name: "Pebble", game: "Moss Runner", title: null, words: "Send me your password for free coins.", since: "2026-12-17T17:00Z",
     ai: { state: "sure", verdict: "no", saw: "scam" }, own: null };
   const posts: HiddenPost[] = [post, { ...post, id: "talk", kind: "talk", title: "Free coins here", words: null }, { ...post, id: "own", kind: "answer", own: "on_your_game" }];
   const flag: FlaggedPost = { id: "flag", kind: "talk", name: "Pebble", game: "Moss Runner", title: "Free coins here", words: "Send me your password.", to: null,
@@ -27,7 +27,7 @@
   const onback = () => {};
 </script>
 
-{#snippet hidden(sample: "saving" | "failed" | "kept" | "back" | "gone")}<StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><HiddenPosts {posts} now={view.now} owner={false} {sample} /></StaffPage>{/snippet}
+{#snippet hidden(sample: "saving" | "failed" | "kept" | "back" | "locked" | "gone")}<StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><HiddenPosts {posts} now={view.now} owner={false} {sample} onask={() => {}} /></StaffPage>{/snippet}
 <Story asChild name="Held ready"><Held {onback} view={{ ...view, next: "more" }} /></Story>
 <Story asChild name="Held AI fairly sure"><Held {onback} view={{ ...view, rows: rows.map(row => row.picture ? { ...row, ai: { state: "fairly", verdict: "no", saw: "" } } : row) }} /></Story>
 <Story asChild name="Held posts"><Held {onback} view={{ ...view, posts }} /></Story>
@@ -36,19 +36,22 @@
 <Story asChild name="HiddenPosts failed">{@render hidden("failed")}</Story>
 <Story asChild name="HiddenPosts kept">{@render hidden("kept")}</Story>
 <Story asChild name="HiddenPosts back">{@render hidden("back")}</Story>
+<Story asChild name="HiddenPosts locked">{@render hidden("locked")}</Story>
 <Story asChild name="HiddenPosts gone">{@render hidden("gone")}</Story>
-{#snippet asked(sample: "saving" | "failed" | "limited" | "left" | "down" | "gone")}<StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><FlaggedPosts {flagged} now={view.now} owner={false} {sample} onask={() => {}} /></StaffPage>{/snippet}
+{#snippet asked(sample: "saving" | "failed" | "limited" | "left" | "down" | "locked" | "gone")}<StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><FlaggedPosts {flagged} now={view.now} owner={false} {sample} onask={() => {}} /></StaffPage>{/snippet}
 <Story asChild name="Held AI isn't sure"><Held {onback} view={{ ...view, posts, flagged }} /></Story>
 <Story asChild name="Held AI isn't sure owner"><Held {onback} view={{ ...view, owner: true, posts, flagged }} /></Story>
 <Story asChild name="Held only what AI isn't sure about"><Held {onback} view={{ ...view, show: "posts", rows: [], flagged: { ...flagged, more: false } }} /></Story>
 <Story asChild name="Held only a flood"><Held {onback} view={{ ...view, show: "posts", rows: [], flagged: { posts: [], floods: [flood], more: false } }} /></Story>
-<Story asChild name="Held take a post down"><Held {onback} view={{ ...view, rows: [], flagged }} sample={{ taking: "scam" }} /></Story>
-<Story asChild name="Held take a post down owner"><Held {onback} view={{ ...view, owner: true, rows: [], flagged }} sample={{ taking: "scam" }} /></Story>
+<Story asChild name="Held take a post down"><Held {onback} view={{ ...view, rows: [], flagged }} sample={{ post: { why: "scam" } }} /></Story>
+<Story asChild name="Held lock a post"><Held {onback} view={{ ...view, rows: [], flagged }} sample={{ post: { lock: "Written by Pebble" } }} /></Story>
+<Story asChild name="Held lock a post owner"><Held {onback} view={{ ...view, owner: true, rows: [], flagged }} sample={{ post: { lock: "Written by Pebble" } }} /></Story>
 <Story asChild name="FlaggedPosts saving">{@render asked("saving")}</Story>
 <Story asChild name="FlaggedPosts failed">{@render asked("failed")}</Story>
 <Story asChild name="FlaggedPosts limited">{@render asked("limited")}</Story>
 <Story asChild name="FlaggedPosts left up">{@render asked("left")}</Story>
 <Story asChild name="FlaggedPosts taken down">{@render asked("down")}</Story>
+<Story asChild name="FlaggedPosts locked">{@render asked("locked")}</Story>
 <Story asChild name="FlaggedPosts gone">{@render asked("gone")}</Story>
 <Story asChild name="Held shown"><Held {onback} {view} sample={{ clear: true }} /></Story>
 <Story asChild name="Held picture failed"><Held {onback} view={{ ...view, rows: [{ ...rows[1]!, picture: "data:image/png," }, rows[2]!] }} /></Story>

@@ -7,11 +7,11 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { isOldEnough } from "../accounts/accounts.ts";
-import type { Decider } from "../actions/actions.ts";
-import { closeWords, copiesOf, holdPage, keepWords, lockedPost, lockWords, postsNotHeld, reportCase, reportedToo, type PostFacts } from "../childsafety/childsafety.ts";
+import { decided, type Decider } from "../actions/actions.ts";
+import { closeWords, copiesOf, holdPage, keepWords, lockedPost, lockWords, newId, postsNotHeld, reportCase, reportedToo, wordsLocked, type PostFacts } from "../childsafety/childsafety.ts";
 import { aiStops, appendRecord, blot, cameTo, chicagoDay, lastCalls, lastDone, lockAiLimit, looksOn, newestCall, otherSince, recordAiCall, restLooks, settle, tell, wasShown, type AiHold, type FreeAiCall } from "../record/record.ts";
-import { hideReview, undoHidden } from "../reviews/reviews.ts";
-import { hideTalk, undoHiddenPost } from "../talks/talks.ts";
+import { hideReview, undoHidden, whoseReviews } from "../reviews/reviews.ts";
+import { hideTalk, undoHiddenPost, whosePosts } from "../talks/talks.ts";
 import { wordWithoutChild, type Said } from "./levels.ts";
 import type { Back, Shut, Word } from "./ports.ts";
 import type { Thing } from "./questions.ts";
@@ -26,6 +26,7 @@ export const printWith = ({ saidKey }: AppRoot["looks"]) => (words: string) => c
 /** The posts that are looked at. The other kinds come with their own units, and nothing takes a row of theirs before that. */
 const POSTS = ["review", "answer", "talk", "reply"] as const;
 export type PostKind = (typeof POSTS)[number];
+export const isPost = (kind: unknown): kind is PostKind => POSTS.some(one => one === kind);
 /** The post that a row is for, and who wrote it. */
 type About = { kind: PostKind; thingId: string; personId: string };
 /** A row that one run has for now. `round` tells whether the post was changed since. */
@@ -45,15 +46,18 @@ export type Kept = { said: string | null; scores: Said; aiCallId: string | null 
 /**
  * Possible harm to a child that has no case yet: what was written, when, where, and the answer about it. `words` is its fingerprint.
  * It waits on the row of its post, words and all, until the commit that makes the case takes it off. So a store that is down, an
- * edit or a deletion never loses it. `hidAt` is when the post was hidden for it. `by` is the Owner, whose report took it along with
- * no answer.
+ * edit or a deletion never loses it. `hidAt` is when the post was hidden for it. `by` is a person, with no answer: the Owner, whose
+ * report took it along, or whoever on staff locked the post. `caseId` is the case that such a lock named in the record already.
  */
-type Held = { words: string; wrote: string; changedAt: string; place: PostFacts; kept: Kept | null; hidAt?: string; by?: string };
+type Held = { words: string; wrote: string; changedAt: string; place: PostFacts; kept: Kept | null; hidAt?: string; by?: string; caseId?: string };
 /** What a row has: an answer, or what is still to be handed to the Owner, the first of it first. A row with that always waits. */
 type Scores = Said | { harm: Held[] };
 const harmOf = (scores: Scores | null | undefined): Held[] => scores && "harm" in scores ? scores.harm : [];
 /** What a row that was taken still has to hand to the Owner. */
 export const heldOn = ({ scores }: Row): Held | undefined => harmOf(scores)[0];
+/** Whether this post has harm that has no case yet. The Owner is to decide on it then, as with a case. */
+export const waitsForCase = async (about: { kind: string; thingId: string }, db: Tx) =>
+  harmOf((await db.aiLook.findUnique({ where: { kind_thingId: about }, select: { scores: true } }))?.scores as unknown as Scores | null).length > 0;
 /** Whether a row has that. It is true or false for a row with no answer too. */
 const HARM = Prisma.sql`("scores" -> 'harm') IS NOT NULL`;
 
@@ -334,8 +338,11 @@ export const count = (row: Row, hold: AiHold | null, call: FreeAiCall, costMicro
 
 /** Where the copies of locked words are. No address serves it. */
 const COPIES = "locked/words/";
-/** One place for each version of a post, so trying again never makes a second copy. */
-const copyOf = ({ kind, thingId }: { kind: string; thingId: string }, { changedAt, words }: Held) => `${COPIES}${kind}/${thingId}/${Date.parse(changedAt)}${endOf(words)}`;
+/**
+ * One place for each version of a post, so trying again never makes a second copy. A person's lock has a place of its own: they can
+ * lock what the Owner said is fine, and that needs a case again.
+ */
+const copyOf = ({ kind, thingId }: { kind: string; thingId: string }, { changedAt, words, caseId }: Held) => `${COPIES}${kind}/${thingId}/${caseId ?? Date.parse(changedAt)}${endOf(words)}`;
 /**
  * Takes away the copies that no case points to and no row still has to hand on. A case is written in the commit that takes its
  * words off the row, so after that none can still come: that is why the row is read first and the cases after it.
@@ -365,13 +372,18 @@ async function hideAsHarm(tx: Tx, kind: PostKind, id: string, { changedAt }: Pos
   const userId = isReview(kind) ? await hideReview(tx, kind, id, changedAt, "other", at, true) : await hideTalk(tx, talkOf(kind, id), changedAt, "other", at, true);
   if (userId) await tell(tx, { userId, kind: "post_hidden", at });
 }
+/** What the row of a post still has to hand to the Owner. It is held until the transaction ends, and the post before it. */
+async function holdHeld(tx: Tx, { kind, thingId }: { kind: string; thingId: string }) {
+  const [row] = await tx.$queryRaw<{ scores: Scores | null }[]>`SELECT "scores" FROM "AiLook" WHERE "kind" = ${kind} AND "thingId" = ${thingId} FOR UPDATE`;
+  return harmOf(row?.scores);
+}
 
 /**
  * Hands possible harm to a child to the Owner. Nothing stops that: not an edit, a deletion or the end of the account since, nor how
  * long ago it was found, nor what staff said of the post, nor the switch. A post that still says the words, saved again or not, is
  * hidden first, so a store that is slow or down never leaves it up. Then the copy is made, and then the case, locked at the time of
  * that hide. The case always gets the copy, unless a case has these words of this post already. What else the post says by now stays
- * up and waits for a look of its own.
+ * up and waits for a look of its own. When a person locked these words too, the case is the one that their line names.
  */
 export async function handOn({ kind, thingId, personId }: About, held: Held, files: FileStore, now: Date): Promise<void> {
   const about = { kind, thingId }, subject = { kind, id: thingId }, lockedKey = copyOf(about, held);
@@ -380,11 +392,10 @@ export async function handOn({ kind, thingId, personId }: About, held: Held, fil
     await holdWriter(tx, personId);
     await holdPage(tx, personId);
     const post = await holdPost(tx, kind, thingId), says = post?.wrote === held.wrote;
-    const [row] = await tx.$queryRaw<{ scores: Scores | null }[]>`SELECT "scores" FROM "AiLook" WHERE "kind" = ${kind} AND "thingId" = ${thingId} FOR UPDATE`;
-    const all = harmOf(row?.scores), mine = all.filter(({ words }) => words === held.words), rest = all.filter(({ words }) => words !== held.words);
+    const all = await holdHeld(tx, about), mine = all.filter(({ words }) => words === held.words), rest = all.filter(({ words }) => words !== held.words);
     if (!mine.length) return null;
     const cases = await copiesOf(subject, endOf(held.words), tx), fine = says && ruled(cases) === "fine", hides = !!post && says && !post.hiddenAt && !fine;
-    const hidAt = hides ? now.toISOString() : mine.find(one => one.hidAt)?.hidAt;
+    const hidAt = hides ? now.toISOString() : mine.find(one => one.hidAt)?.hidAt, pressed = mine.find(one => one.caseId);
     if (hides) await hideAsHarm(tx, kind, thingId, post, now);
     if (!copied) {
       if (hides) await tx.aiLook.update({ where: { kind_thingId: about }, data: { scores: { harm: [...mine.map(one => ({ ...one, hidAt })), ...rest] } } });
@@ -393,7 +404,7 @@ export async function handOn({ kind, thingId, personId }: About, held: Held, fil
     // A post that this hid always gets its case. A case whose post had changed doesn't hold it, so the same words need one that does.
     const known = fine || cases.some(({ wasUp, notHarmAt }) => !says || wasUp && !notHarmAt), opens = (!!hidAt || !known) && !cases.some(one => one.lockedKey === lockedKey);
     if (opens) await lockWords(tx, { ...subject, lockedKey, sentAt: new Date(held.changedAt), writerId: personId, aiCallId: held.kept?.aiCallId ?? null,
-      wasUp: says || !!hidAt, place: held.place, by: held.by }, hidAt ? new Date(hidAt) : now);
+      wasUp: says || !!hidAt, place: held.place, by: pressed?.by ?? held.by, caseId: pressed?.caseId }, hidAt ? new Date(hidAt) : now);
     // When the Owner said meanwhile that the words are fine, the row still waits, with its answer: staff may need a card for the rest of it.
     const over = !post || says && (opens || !fine);
     await tx.aiLook.update({ where: { kind_thingId: about }, data: {
@@ -508,6 +519,43 @@ export const keepReport = (caseId: string, number: string, by: Decider, { looks 
     const more = { about: { kind, thingId: id, personId: writerId }, held: { words, wrote: post.wrote, changedAt: post.changedAt.toISOString(), place: post.place, kept: null, by: by.actorId } };
     await holdHarm(tx, more.about, more.held, now);
     return { result: "done", more };
+  });
+
+/** A post that somebody on staff read. `version` is when its words last changed. */
+export type SeenPost = { kind: PostKind; thingId: string; version: string };
+/** Everyone a post is about, or undefined when it is gone. */
+const whoseOf = async (tx: Tx, kind: PostKind, id: string) =>
+  (isReview(kind) ? await whoseReviews([{ kind, id }], tx) : await whosePosts([{ kind, id }], tx)).get(kind + " " + id);
+
+/**
+ * Keeps a person's lock of a post that could harm a child. In one commit it is hidden, if it wasn't, its words wait on its row for the
+ * Owner, and the record has the press, with the case that `handOn` makes of `more`. It never waits for our AI, or for the switch. Its
+ * reports and its card stay as they are, for whoever decides on it once the Owner says that it isn't harm.
+ *
+ * `own` is a post that somebody else decides on, or someone taken off staff meanwhile. `changed` is one that says something else than
+ * what they read, and `gone` one that was deleted or that the Owner has already. A lock that has no case yet is only handed on again.
+ */
+export const keepLock = ({ kind, thingId, version }: SeenPost, by: Decider, room: "held" | "reports", { looks }: Pick<AppRoot, "looks">, clock: Clock) =>
+  prisma().$transaction(async (tx): Promise<{ result: "done" | "gone" | "changed" | "own"; more?: { about: About; held: Held } }> => {
+    const writer = (await whoseOf(tx, kind, thingId))?.writer;
+    if (writer === undefined) return { result: "gone" };
+    await holdWriter(tx, writer);
+    await holdPage(tx, writer);
+    const post = await holdPost(tx, kind, thingId), whose = await whoseOf(tx, kind, thingId), now = new Date(clock.epochMs());
+    if (!post || !whose) return { result: "gone" };
+    const press = await decided(tx, by, whose);
+    if (!press) return { result: "own" };
+    if (post.changedAt.toISOString() !== version) return { result: "changed" };
+    if (!post.wrote.trim() || await wordsLocked({ kind, id: thingId }, tx)) return { result: "gone" };
+    const about = { kind, thingId, personId: writer }, words = printWith(looks)(post.wrote);
+    const waits = (await holdHeld(tx, about)).find(one => one.caseId && one.words === words);
+    if (waits) return { result: "done", more: { about, held: waits } };
+    if (!post.hiddenAt) await hideAsHarm(tx, kind, thingId, post, now);
+    const caseId = newId();
+    const held = { words, wrote: post.wrote, changedAt: version, place: post.place, kept: null, hidAt: now.toISOString(), by: press.actorId, caseId };
+    await holdHarm(tx, about, held, now);
+    await appendRecord(tx, { actor: "person", ...press, at: now, action: "child_safety.lock", room, subjectKind: kind, subjectId: thingId, detail: { case: caseId } });
+    return { result: "done", more: { about, held } };
   });
 
 /**

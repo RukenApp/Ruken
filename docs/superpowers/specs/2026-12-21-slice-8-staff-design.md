@@ -441,7 +441,7 @@ export interface LinkChecker {
 
 `/staff/held` (`#holdp` with `.picked`, `.keptout`, `.keptone`, `.shown`, `.shownok`, `.none`, `.mine`): cards of held pictures, banners, links and AI-hidden posts (section 6.3), each with what the check said and its own `Let it show` and `Keep it out`, the second behind a `ReasonCard`. **A held picture is blurred until it is tapped** ("Pictures stay blurred until you tap one"): the card opens blurred, a tap clears it (`.shown`), and `Blur it again` puts the blur back. The blur is on the staff screen only; nothing is recorded for a tap. Rows can be picked many at once. Each decision is made in `profiles`, in one transaction that writes the record line and the notice through `appendRecord` and `tell`, both of which Unit A lands. The card's `It could harm a child` link opens the Law desk, which this slice does not build (section 14.2); it is left off.
 
-**A picture that could harm a child has a press of its own.** `Keep it out` deletes the file at once, so a press would destroy what must be kept and reported. A held picture's or banner's card says so and has `Lock it: it could harm a child`, which locks it (section 5.5). The `ReasonCard` for `Keep it out`, for one and for many, says it again beside its button. A link has no file and nothing to lock: its card says not to open it, to keep it out and to tell the Owner.
+**A picture that could harm a child has a press of its own.** `Keep it out` deletes the file at once, so a press would destroy what must be kept and reported. A held picture's or banner's card says so and has `Lock it: it could harm a child`, which locks it (section 5.5). The `ReasonCard` for `Keep it out`, for one and for many, says it again beside its button. A link has no file and nothing to lock: its card says not to open it, to keep it out and to tell the Owner. A post has the same press since the [AI moderation spec](2026-12-23-ai-moderation-design.md) (its sections 5 and 11): it hides the post and keeps its words.
 
 ### 5.4 Where the code goes
 
@@ -668,6 +668,7 @@ export const POST: RequestHandler = ({ request, url, params, locals }) => {
 | Show or keep out a held thing | `POST /api/staff/held/[id=id]` | reports |
 | Lock a held picture that could harm a child | `POST /api/staff/held/[id=id]`, `do: "lock"` | reports |
 | Lock a photo or banner that is up | `POST /api/staff/child-safety`, `{ room: "find", account, kind, key }`, or from a report `{ room: "reports", page, kind, key }` | reports |
+| Lock a post that could harm a child | `POST /api/staff/child-safety`, `{ room: "held", kind, id, version }`, or `room: "reports"` from a report | reports |
 | Show, report or give back a child safety case | `POST /api/staff/child-safety/[id=id]` | Owner |
 | Ask, answer or take back a second yes | `POST /api/staff/asks`, `PUT /api/staff/asks/[id=id]` | the ask's kind |
 | Decide a look again | `PUT /api/staff/appeals/[id=id]` | the subject's room |
@@ -1151,7 +1152,7 @@ Under `## Staff (slice 8)`:
 - look again: `tests/journeys/staff/look-again.pw.ts` › `a different person looks again`, `a maker asks once about a sent-back game`
 - look up: `tests/journeys/staff/look-up.pw.ts` › `look up finds a member and opens their account`, `personal details wait for a why`, `a staff note is kept`
 - checks: `tests/journeys/staff/held.pw.ts` › `a new picture is checked before anyone else sees it`, `a held picture is blurred until tapped`, `a refused picture tells its owner`, `a held link is let in`
-- child safety: `tests/journeys/staff/child-safety.pw.ts` › `a picture that could harm a child is locked, reported and kept`, `a picture on someone's page is locked from their account`, `a picture on a reported page is locked from its report`, `a wrong call goes back to Held`, `a wrong call about a picture with no check goes back to Held`
+- child safety: `tests/journeys/staff/child-safety.pw.ts` › `a picture that could harm a child is locked, reported and kept`, `a picture on someone's page is locked from their account`, `a picture on a reported page is locked from its report`, `a post that could harm a child is locked, and the owner reads its words`, `a wrong call goes back to Held`, `a wrong call about a picture with no check goes back to Held`
 - the AI: `tests/journeys/staff/ai.pw.ts` › `a clearly bad reported post is hidden until a person looks`, `a person puts a hidden post back`, `five calls are checked this week`
 - the Desk: `tests/journeys/staff/desk.pw.ts` › `the Desk says what needs a person`, `the Ask box answers with where it looked`, `the Ask box says when the AI is resting`
 - the Owner room and Set up: `tests/journeys/staff/set-up.pw.ts` › `a Lead turns the AI game checker off and on again`, `the owner sets away mode`. Turning `sign_ups` off and asking for it back is proved in `tests/features/staff/switches.pg.ts`, on a database of its own, and in a story: a journey that closed sign-ups on the shared preview database would fail every sign-up journey running beside it

@@ -52,7 +52,7 @@ An older version ignores what newer tables say, and the tables stay. **Fix forwa
 
 A post that could harm a child waits on its `AiLook` row until the owner has a case about it. That takes seconds, or longer while our file storage is down. An older version doesn't know these rows.
 
-1. In Set up, have the owner turn "Check new posts" off, so nothing new is found.
+1. In Set up, have the owner turn "Check new posts" off, so nothing new is found. A person's lock of a post waits there too, with that switch on or off, so ask staff to lock none until you are done.
 2. Count what still waits, on the live database. This only reads:
 
    ```sql

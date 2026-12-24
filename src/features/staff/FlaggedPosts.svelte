@@ -5,10 +5,10 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import FlagCard from "./FlagCard.svelte";
   import FloodCard from "./FloodCard.svelte";
-  import type { Flagged } from "./rooms/held.browser.ts";
+  import type { Flagged, OnPostAsk } from "./rooms/held.browser.ts";
 
   let { flagged, now, owner, sample, onask }: {
-    flagged: Flagged; now: number; owner: boolean; onask: ComponentProps<typeof FlagCard>["onask"];
+    flagged: Flagged; now: number; owner: boolean; onask: OnPostAsk;
     /** What the first post and the first person show. */
     sample?: ComponentProps<typeof FlagCard>["sample"];
   } = $props();
@@ -20,7 +20,7 @@
   {#if flagged.posts.length}<p>{w.line}</p>{/if}
   <div>
     {#each flagged.posts as post, i (post.id)}<FlagCard {post} {now} {owner} {onask} sample={i ? undefined : sample} />{/each}
-    {#each flagged.floods as flood, i (flood.id)}<FloodCard {flood} {now} sample={i || !sample ? undefined : sample === "left" || sample === "down" ? "done" : sample} />{/each}
+    {#each flagged.floods as flood, i (flood.id)}<FloodCard {flood} {now} sample={i || !sample ? undefined : sample === "left" || sample === "down" || sample === "locked" ? "done" : sample} />{/each}
   </div>
   {#if flagged.more}<p>{w.more}</p>{/if}
 </section>

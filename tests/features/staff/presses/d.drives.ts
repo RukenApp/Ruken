@@ -44,8 +44,8 @@ const onReports = (action: string, order: object, says: Pick<Made, "why"> = {}):
   },
 });
 
-const kinds = ["review", "answer", "talk", "reply"] as const;
-async function post(db: Db, kind: (typeof kinds)[number], { writer = someone, reporter, maker }: Whose, reports = by(reporter)) {
+export const kinds = ["review", "answer", "talk", "reply"] as const;
+export async function post(db: Db, kind: (typeof kinds)[number], { writer = someone, reporter, maker }: Whose, reports = by(reporter)) {
   const dates = { madeAt: at(), changedAt: at() }, said = { ...dates, words: "Words of a post" };
   // One person writes one review of a game, so each post is on a game of its own.
   const { id: gameId } = await game(db, "live", maker);
