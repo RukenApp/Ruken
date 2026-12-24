@@ -372,7 +372,7 @@ Nobody but the creator sees a clip before this.
 |---|---|---|
 | Being made or looked at, for one person | 2 | the encoder is shared |
 | New drafts, for one person | 3 an hour, 5 a day | |
-| New stream posts, for one channel | 20 a day | going back and forth between two games makes a new post each time |
+| New stream posts, for one person at one place | 20 a day | going back and forth between two games makes a new post each time. Not counted by channel, since unlinking takes that off its posts |
 | Kept, for one person | 100 | about 7 GB, or $0.13 a month |
 | New clips a day, for all of Ruken | 100, of which at most 50 from people who never had one shown | about $1.10 of encoding and $0.60 of looks |
 | Reports by one person | the reports' own limit | |
@@ -566,7 +566,7 @@ The creator presses Link Twitch, says yes on Twitch's own site, and comes back (
 - **Each trip out has a one-use row** with a random state, a proof (PKCE), the person's session and ten minutes to live. Coming back with another person's session, twice, or late fails and links nothing.
 - **One channel, one member.** `That Twitch is linked to another member.` One of each place for each member.
 - **It works at once.** Nobody at Ruken looks at a new channel first. What holds is Twitch's and Kick's own rules, that only someone who is 18 links one, a report, one press that ends the stream, and the switch. A changed name, which each answer about who is live carries, is simply the new name.
-- **A stopped channel** is one whose stream was taken down or locked. None of that person's streams show until someone with `reports` lets them on again (section 3.10). **Unlinking doesn't wipe the slate**: linked again, or with the other place, they are still stopped, because the stop is a row of the person's own (`StreamsStopped`) and not on the channel's.
+- **A stopped channel** is one whose stream was taken down or locked. None of that person's streams show until someone with `reports` lets them on again (section 3.10). **Unlinking doesn't wipe the slate**: linked again, or with the other place, they are still stopped, because the stop is a row of the person's own (`StreamsStopped`) and not on the channel's. **Each stream that was wrong is a stop of its own**, and they are stopped while any is open: letting them on for one never answers another that nobody has looked at. A stop doesn't end while its stream is locked.
 - **Unlink** asks first, as drawn, then ends any stream and deletes the row. While a stream of that channel is locked, or has an unanswered report that it could harm a child, the row is kept out of sight instead, because it is all that says whose stream it was. That channel can't be linked again meanwhile, by anyone, and the screen says so before they press (proposed): `We keep its name until a person has looked at a report.`
 - **A yes taken back on Twitch's side** must delete what we hold. How we hear of it is part of Gate 3: either their call to us, which needs an open address, or asking about each channel once a day.
 
@@ -604,9 +604,9 @@ export interface Streams {
 export type Live = { name: string; startedAt: Date; title: string; watching: number | null; grownUps: "yes" | "no" | "unknown" };
 ```
 
-**No answer has two meanings.** An id the place leaves out is `gone` or `not-live`, and the adapter must find out which. `gone` ends the stream, and the Creator studio asks them to link again; `not-live` ends the stream only; `down` changes nothing. `unknown` for grown-ups is treated as `yes`, so it isn't shown.
+**No answer has two meanings.** An id the place leaves out is `gone` or `not-live`, and the adapter must find out which. `gone` ends the stream and sets the channel's `goneAt`, and the Creator studio asks them to link again while that is set; the next answer that finds the channel empties it, and so does linking it again; `not-live` ends the stream only; `down` changes nothing. `unknown` for grown-ups is treated as `yes`, so it isn't shown.
 
-`streamsOf(root, place)` hands out `off` in production and the fake elsewhere. The fake's sign-in is one page of ours that is `404` in production; a channel's name says what it does: live, ended, for grown-ups, or down. **Its player and its channel page are ours too**, so no preview, test or story ever loads anything of Twitch's or Kick's. What Twitch's real player does in each layout is looked at once, by hand, before `playerHere` opens.
+`streamsOf(root, place)` hands out `off` in production and the fake elsewhere. The fake's sign-in is one page of ours that is `404` in production; a channel's name says what it does by its last word: `rosa` is live, and `rosa_ended`, `rosa_gone`, `rosa_grownups`, `rosa_unsure`, `rosa_renamed` and `rosa_down` do as they say. It remembers nothing, so that a trip counts once is up to `ChannelAsk` alone. **Its player and its channel page are ours too**, so no preview, test or story ever loads anything of Twitch's or Kick's. What Twitch's real player does in each layout is looked at once, by hand, before `playerHere` opens.
 
 ### 4.4 In the feed, and Watch here
 
@@ -967,6 +967,9 @@ A test puts a hold on a creator who also makes games and shares a third studio, 
 | Two people linking one channel | a unique key on the place and its id |
 | A report that a stream could harm a child, and a new stream post for its creator | the post is made only if no such report hides their streams; one that slips in is hidden all the same, since `canSee()` asks about all their streams each time |
 | Two play pages of one person on air | one open stream for each channel, by a partial unique index |
+| A stream that starts and an unlink | the channel's row is locked by each. If the unlink was first, the stream is refused; if the stream was, the unlink ends it too, or is refused |
+| An unlink, and a report that a stream could harm a child or a lock of it | taking the channel off a post locks the post's row, which a new report waits for too. A report or a lock that was first keeps the channel; one that comes after finds the post without it |
+| A stream that is locked and somebody letting its creator on again | the post's row is locked by each. If the lock was first, the stop stays open; if the other was, the lock adds a stop of its own |
 | One player tapping Play on two posts | one row for a game and a player; the first stays |
 | A change of shares and a change of the pool | the ledger's lock, taken before either ask's row, as `askForShares()` does |
 | The last two yeses; a yes and a take-back; midnight between them | the ask's row; the month is read after the lock, from the database's clock (`clock_timestamp()`, not `now()`, which is when the press began to wait) |
@@ -981,7 +984,7 @@ A test puts a hold on a creator who also makes games and shares a third studio, 
 **One order of locks.** Slice 10's stays: `User` (the purge only), the ledger, `StaffAsk`, `StaffCodeApp`, `PayRun`, `Payout`. This slice adds two kinds:
 
 - A question's row, `PoolAsk`, taken after the ledger's lock, where `ShareAsk` is taken today. The last yes writes a version and takes nothing more.
-- A post's locks: the person's advisory lock, the day's, then `CreatorPost`. Nobody but the purge holds one with the ledger. A look holds `User` and then the post, as it does for a review.
+- A post's locks: the person's advisory lock, the day's, then `CreatorPost`, and for a stream its `LiveStream` and then its `CreatorChannel`. Nobody but the purge holds one with the ledger. A look holds `User` and then the post, as it does for a review.
 - The purge has `User` and the ledger, then takes asks back and clears posts by plain updates in id order, without either advisory lock, **and before it rewrites the account's own row**. Until that rewrite, the rows other people's presses write about this person still go in, so a last yes or a staff answer that holds a row can finish and the purge waits for it, never the other way round.
 - **Nothing on the play path, the feed or an upload takes the ledger.** No port is called while any lock is held.
 
@@ -1041,6 +1044,7 @@ Four folders, after `20261226090500_slice10_money_reads`, in Units A1, B1, A10 a
 | `FanClip.failed` | `too_short`, `too_long`, `too_slow`, `unreadable`, and `ours` |
 | `CreatorNotice.kind` | `shown`, `sent_back`, `failed`, `taken_down`, `hidden`, `back`, `streams_stopped`, `streams_on` |
 | `CreatorNotice.why` | the post's `why` as it was then, or for `failed` the clip's |
+| `CreatorChannel.place`, `ChannelAsk.place`, `LiveStream.place` | `twitch`, `kick` |
 | `PlayerCounted.kind` | `clip`, `stream` |
 
 What our AI said of a clip is in `AiLook` and `AiCall`, and what a person did is in the record, so no table of checks is needed.
@@ -1051,10 +1055,23 @@ What our AI said of a clip is in `AiLook` and `AiCall`, and what a person did is
 
 | Table | Columns | Rules in SQL |
 |---|---|---|
-| `CreatorChannel` | `id`, `userId`, `place` (`twitch`, `kick`), `placeUserId`, `name`, `linkedAt`, `askedAt?`, `unlinkedAt?` | unique `(place, placeUserId)`; partial unique `(userId, place)` where not unlinked. `unlinkedAt` is set only on a row that must stay (4.1) |
-| `ChannelAsk` | `id`, `userId`, `sessionId`, `place`, `stateHash`, `verifier`, `until`, `usedAt?` | unique `stateHash`; index `until` |
-| `LiveStream` | `postId`, `channelId?`, `place`, `startedAt`, `seenAt`, `title?`, `watching?`, `endedAt?` | primary key `postId`; partial unique `channelId` where not ended; index `seenAt` where not ended |
-| `StreamsStopped` | `userId`, `postId`, `at`, `endedAt?` | one row for each stop; partial unique `userId` where not ended |
+| `CreatorChannel` | `id`, `userId`, `place`, `placeUserId`, `name`, `linkedAt`, `askedAt?`, `goneAt?`, `unlinkedAt?` | unique `(place, placeUserId)`; partial unique `(userId, place)` where not unlinked. Can be deleted once no stream names it |
+| `ChannelAsk` | `id`, `userId`, `sessionId`, `place`, `stateHash`, `verifier`, `until`, `usedAt?` | unique `stateHash`; index `until`; `usedAt` is set once, before `until`, and nothing else changes. Can be deleted |
+| `LiveStream` | `postId`, `channelId?`, `place`, `startedAt`, `seenAt`, `title?`, `watching?`, `endedAt?` | primary key `postId`; partial unique `channelId` where not ended; index `channelId`; index `seenAt` where not ended; index `endedAt` where it is over and has a title or a count, for the hourly sweep. Starts open, for a stream's post that is `live`, on a linked channel of that post's creator at that place. Never deleted |
+| `StreamsStopped` | `postId`, `at`, `userId`, `endedAt?`, `endedById?` | primary key `(postId, at)`; partial unique `postId` where not ended; index `userId` where not ended. Starts open, for a stream of theirs that was taken down or locked. Never deleted |
+
+**What may change in a row of these, and when**, held by a trigger on each. Everything else in it never does:
+
+| Row | Columns |
+|---|---|
+| a linked channel | `name`, `askedAt`, `goneAt` |
+| a channel that is unlinked and must stay (4.1) | `unlinkedAt` alone, once: only with a stream of it that is locked or has an unanswered `child` report, and none that is open. After that nothing |
+| an open stream, while its post is `live` | `seenAt`, `title`, `watching` |
+| a stream that ends, right after its post left `live` | `endedAt`, once; `title`, `watching` and `channelId`, only emptied |
+| a stream that is over | `title`, `watching` and `channelId`, only emptied; `channelId` not while the post is locked or has an unanswered `child` report |
+| a stop | `endedAt` with `endedById`, once, and not while its stream is locked |
+
+**What they can't hold**, because nothing is added to an older table: a stream's post that leaves `live` while its `LiveStream` stays open is found only at that row's next change, and a stream's post with no `LiveStream` isn't refused. Whoever moves such a post does both in one transaction, and `posts.ts` is the one place for it.
 
 **`20261227090300_slice10a_creator_money`** (C2)
 
@@ -1406,7 +1423,7 @@ Sizes are changed lines, estimated, tests and stories included. **None goes over
 | **A7** | `childsafety/fan-clips.ts`: lock by a look, by the owner, by staff; not harm, **and the clip whole again**; a clip deleted during its look; a stream as words; `mendReturns()` and `clearCase()` for a clip whose original goes on purpose; the case's page | h19; A6 | 950; the case's page apart | `.pg.ts`: hidden and `404` in that moment; the original, and the largest size when it is gone; a crash between the copy and the delete; back to `shown`, `sent_back`, `taken_down` and `deleted`; **one shown 91 days ago comes back shown**; one that waited, with a rest that was fine, bad, refused and gone; one that had `failed`; a clip that was let go, replaced, and then reported after all; a second clip in the same post, deleted during its look, gets a case and a copy of its own; **a shown clip locked and let go has every size, its poster and its sound, and nobody saw it before they were there**; a line that fails, and the copy still there after 8 days; the original not put back once the sizes are; a stream that was taken down stays down; the 7 days; staff shut out while `POST_LOCK_SINCE` is null; the creator's words the same as for any other look | The Privacy lines for the lock |
 | **A8** | `store/leaving.ts`; the purge of 9.3 and its lock; `sweep.ts`, `/jobs/creators` and its line in `worker.ts` | A7 | 850; the sweep apart | `.pg.ts`: nothing personal left in every table 9.3 names; a locked clip stays, file and all; one with an unanswered harm report is locked before anything goes; with the gates shut, today's purge unchanged; a purge against a look | — |
 | **A9** | `reports.ts`, the report card's two subjects, `/staff/reports/clip/[post=id]`, taking down, putting back, `Appeal` with `fan_clip`, `letChannelOn` | A8 | 900; the case's page apart | a hundred reports hide nothing; one about a child hides at once, once; one person's three reports and one `Leave it up` bring the post back with two still waiting; another person's hides all the while; an answered report can't be changed, and its writer can still report harm once; a wrong call makes its reports `left_up`; one's own clip; two answers; a case on a deleted clip; taken down, asked, put back and taken down again: a second ask; stories against `#report1.clip` | — |
-| **A10** | Migration `20261227090200_slice10a_streams`, its schema file `streams.prisma`, rollback, rehearsal; `ports.ts`, `adapters.ts`, `fake-streams.ts`; `place.ts` | now, once A2 is there; here in the lane | 650 | the nine steps; a second open stream on one channel refused; production `off` for both | — |
+| **A10** | Migration `20261227090200_slice10a_streams`, its schema file `streams.prisma`, rollback, rehearsal; `ports.ts`, `adapters.ts`, `fake-streams.ts`; `place.ts` | now, once A2 is there; here in the lane | 650 | the nine steps; a second open stream on one channel refused; each column in each state; a stream starting, a report, a lock and an unlink in the same moment; production `off` for both | — |
 | **A11** | `channels.ts`, `/studio/creator/streams` and the way back, the fake's sign-in page | A10, B5 | 850; the return apart | a used, late, other person's and forged return; a taken channel; under 18; the place down; an unlink while a stream is locked; a stopped channel linked again stays stopped; stories against `#c-link` | **SIGN-IN**: a Twitch app, a Kick app, before `streams` |
 | **A12** | `on-air.ts`, its command, the call from the play page, `live_streams` on `/staff/set-up` | A11 | 850; the call from the play page apart | `.pg.ts`: the first call comes after the first beat; two tabs ask the place once a minute; a changed game, looked away, ended, for grown-ups, down; 5 minutes; the twenty-first post of a day; a harm report that hides one stream holds the other place too; a stopped channel; a stranger's token; the play page unchanged for everyone else | the same |
 | **A13** | A person's look (section 3.12) | A9, **and the owner's yes to question 1** | 600 | off, every answer as before; one's own clip; two answers; three days; an appeal by someone else; asked about when sent back, and again when taken down; stories against `#fanclips` | **Question 1, before it is written** |

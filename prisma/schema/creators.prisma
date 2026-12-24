@@ -58,6 +58,9 @@ model CreatorPost {
   reports            CreatorReport[]
   notices            CreatorNotice[]
   days               PostDay[]
+  // What a stream has instead of a clip; these are declared in streams.prisma.
+  stream             LiveStream?
+  stops              StreamsStopped[]
 
   @@index([gameId, state, shownAt])
   @@index([creatorUserId, createdAt])

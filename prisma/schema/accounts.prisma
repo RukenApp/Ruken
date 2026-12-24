@@ -195,6 +195,11 @@ model User {
   creatorMarks   CreatorMark[]
   creatorReports CreatorReport[]
   creatorNotices CreatorNotice[]
+
+  // Their channels on Twitch and Kick, and whether their streams are stopped; these are declared in streams.prisma.
+  creatorChannels CreatorChannel[]
+  channelAsks     ChannelAsk[]
+  streamsStopped  StreamsStopped[]
 }
 
 model Session {

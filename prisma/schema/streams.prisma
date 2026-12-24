@@ -1,0 +1,93 @@
+// A creator's channels on Twitch and Kick, and what a stream has that a clip doesn't. The post itself is `CreatorPost`, in creators.prisma.
+// Migration 20261227090200_slice10a_streams. Prisma cannot express the CHECK rules, the triggers or the partial indexes, so each model names
+// its own, and tests/scripts/slice10a-streams.pg.ts tries them all.
+
+/// One person's channel at one place. No sign-in token is kept: only the place's own id for them, and their name there. Unlinking deletes it,
+/// but for one that has to stay for a while. That one is hidden, and nobody can link it again meanwhile.
+/// SQL: CHECKs "CreatorChannel_place_check" (a short word) and "CreatorChannel_names_check" (100 letters); unique index
+/// "CreatorChannel_linked_key" (one of each place for a person, where it isn't unlinked); trigger "CreatorChannel_moves" (what may change, and
+/// `unlinkedAt` only while a stream of it is locked or waits for an answer about a child).
+model CreatorChannel {
+  id          String    @id @default(cuid(2))
+  userId      String
+  /// `twitch` or `kick`. Text, so another place needs no change here.
+  place       String
+  placeUserId String
+  /// Their name there, as each answer brings it.
+  name        String
+  /// When they said yes to showing their streams here.
+  linkedAt    DateTime  @db.Timestamptz
+  /// When the place was last asked whether they are live. One update of it wins, so it is asked once a minute at most.
+  askedAt     DateTime? @db.Timestamptz
+  /// Since when the place says that it has no such channel. Emptied once it has one again, or they link it again.
+  goneAt      DateTime? @db.Timestamptz
+  unlinkedAt  DateTime? @db.Timestamptz
+
+  user    User         @relation(fields: [userId], references: [id], onDelete: Restrict)
+  streams LiveStream[]
+
+  @@unique([place, placeUserId])
+}
+
+/// One trip out to a place's sign-in. It is good once, for ten minutes and for the session it started in. The hourly sweep deletes it.
+/// SQL: CHECKs "ChannelAsk_place_check" (a short word), "ChannelAsk_proof_check" (a hash and a PKCE proof) and "ChannelAsk_used_check" (never
+/// used late); trigger "ChannelAsk_used_once".
+model ChannelAsk {
+  id        String    @id @default(cuid(2))
+  userId    String
+  /// A plain id. Signing out deletes the session, and the trip then fails.
+  sessionId String
+  place     String
+  stateHash String    @unique
+  verifier  String
+  until     DateTime  @db.Timestamptz
+  usedAt    DateTime? @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([until])
+}
+
+/// What a stream has and a clip doesn't. Its post says who and which game, and moves first: this row ends right after the post has left `live`.
+/// The title and the count are the place's, and go within a day. The rest stays, without the channel once that is unlinked.
+/// SQL: CHECK "LiveStream_said_check" (300 letters, and no count below zero); unique index "LiveStream_open_key" (one open stream for a
+/// channel); indexes "LiveStream_seen_idx" on open ones and "LiveStream_said_idx" on those over that still have a title or a count; triggers
+/// "LiveStream_starts" (open, for a live post, on a linked channel of its creator) and "LiveStream_moves" (what may change, and when the
+/// channel has to stay).
+model LiveStream {
+  postId    String    @id
+  channelId String?
+  /// Its channel's. It stays when the channel goes.
+  place     String
+  /// When it began there, which is before the game when they changed game.
+  startedAt DateTime  @db.Timestamptz
+  /// When the place last said that it is live. One that wasn't seen for five minutes isn't shown as live.
+  seenAt    DateTime  @db.Timestamptz
+  title     String?
+  watching  Int?
+  endedAt   DateTime? @db.Timestamptz
+
+  post    CreatorPost     @relation(fields: [postId], references: [id], onDelete: Restrict)
+  channel CreatorChannel? @relation(fields: [channelId], references: [id], onDelete: Restrict)
+
+  @@index([channelId])
+}
+
+/// Somebody's streams don't show, because this one was taken down or locked. They show again once every stop of theirs has ended. It is about
+/// the person and not a channel, so unlinking doesn't end it. A stream that is taken down again gets another. Added, ended once, never deleted.
+/// SQL: CHECK "StreamsStopped_ended_check" (when and by whom, or neither); unique index "StreamsStopped_open_key" (one open stop for a
+/// stream); index "StreamsStopped_userId_idx" on open ones; triggers "StreamsStopped_starts" (a stream of theirs that was taken down or
+/// locked) and "StreamsStopped_moves" (it ends once, and not while that stream is locked).
+model StreamsStopped {
+  postId    String
+  at        DateTime  @db.Timestamptz
+  userId    String
+  endedAt   DateTime? @db.Timestamptz
+  /// Who let them on again.
+  endedById String?
+
+  post CreatorPost @relation(fields: [postId], references: [id], onDelete: Restrict)
+  user User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([postId, at])
+}
