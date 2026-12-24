@@ -388,6 +388,12 @@ it("never uses AbortSignal.any, which the oldest browsers Ruken is built for don
   expect(sourceFiles.filter(path => /AbortSignal\s*\.\s*any\s*\(/.test(readFileSync(path, "utf8")))).toEqual([]);
 });
 
+it("asks what is drawn, and shows things over everything, only through the helpers that also work in Safari 16.4", () => {
+  const helpers = ["src/lib/is-shown.ts", "src/lib/ui/on-top.ts"];
+  expect(sourceFiles.filter(path => !helpers.includes(path) &&
+    /\b(?:checkVisibility|showPopover|hidePopover|togglePopover)\b|matches\(\s*["'`]:popover-open/.test(readFileSync(path, "utf8")))).toEqual([]);
+});
+
 it("imports UI components directly, never through the folder or index", () => {
   const wrong: string[] = [];
   for (const path of sourceFiles) {

@@ -15,10 +15,12 @@
 // touch, a click or a key takes it off.
 // A screen's own keys come first: each direction is offered to the screen as its arrow key, and moves the focus only
 // when nothing took it. So the feed keeps up and down for its clips. While a game's frame has the focus the game reads
-// the pad itself, and only the menu press counts here.
+// the pad itself, and only the menu press counts here. A frame marked `data-no-pad` holds another company's page, which
+// takes no pad: no move goes into it, the page says so beside it, and B brings out someone who got in by touch or a key.
 
 import { pressesAt, type PadMemory, type PadPress, type PadReading } from "./gamepad.ts";
 import { inLine, inRow, nextBox, type Box, type Way } from "./pad-moves.ts";
+import { isShown } from "../is-shown.ts";
 
 /** Sent on the window when the gamepad asks for Ruken's menu over a game. */
 export const PAD_MENU = "rk-pad-menu";
@@ -47,6 +49,9 @@ export const CONTROLS =
 /** A screen's main control, where a first press lands: one marked itself, or the main button inside a marked part. */
 const FIRST = "[data-pad-first], [data-pad-first] .button";
 
+/** A frame that no pad can use. */
+const NO_PAD = "[data-no-pad]";
+
 const ARROWS: Record<Way, string> = {
   up: "ArrowUp",
   down: "ArrowDown",
@@ -65,7 +70,7 @@ function isControl(element: HTMLElement): boolean {
   if (element.closest("[inert], [aria-hidden='true']") !== null) return false;
   // A summary is only a control when it is its details' own first summary.
   if (element.tagName === "SUMMARY" && element.parentElement?.tagName !== "DETAILS") return false;
-  return element.checkVisibility({ visibilityProperty: true });
+  return isShown(element, { visibility: true });
 }
 
 /**
@@ -227,7 +232,7 @@ function scope(): Element | Document {
   );
   const sheet = sheets.at(-1);
   const held = [...document.querySelectorAll("[data-pad-scope]")].filter(
-    (menu) => menu.checkVisibility() && (sheet === undefined || sheet.contains(menu)),
+    (menu) => isShown(menu) && (sheet === undefined || sheet.contains(menu)),
   );
   return held.at(-1) ?? sheet ?? document;
 }
@@ -245,7 +250,7 @@ function focusedControl(where: Element | Document): HTMLElement | null {
   const roving =
     focused.matches("[role=radio], [role=tab], [role=option]") &&
     focused.closest("[inert], [aria-hidden='true']") === null &&
-    focused.checkVisibility({ visibilityProperty: true });
+    isShown(focused, { visibility: true });
   return (isControl(focused) || roving) && onScreen(focused) ? focused : null;
 }
 
@@ -511,7 +516,7 @@ export function startPad(options: PadOptions): () => void {
   }
 
   function back(): void {
-    const where = scope();
+    const where = scope(), focused = document.activeElement;
     if (where instanceof HTMLDialogElement) {
       // As Escape does: the sheet hears it is asked to close, and may slide away first.
       const ask = new Event("cancel", { cancelable: true });
@@ -525,10 +530,10 @@ export function startPad(options: PadOptions): () => void {
       else offerKey("Escape");
       return;
     }
-    const own = controlsIn(document).find(
-      (control) => control.hasAttribute("data-pad-back") && onScreen(control),
-    );
-    if (own !== undefined) own.click();
+    const ways = controlsIn(document).filter((control) => control.hasAttribute("data-pad-back")), own = ways.find(onScreen);
+    // The first B only leaves the frame, so nobody loses what they typed there by one press.
+    if (focused?.matches(NO_PAD) && ways[0] !== undefined) focusOn(ways[0]);
+    else if (own !== undefined) own.click();
     else if (options.canGoBack()) history.back();
   }
 
@@ -537,7 +542,7 @@ export function startPad(options: PadOptions): () => void {
     if (row === undefined) return;
     // A row of tabs keeps only its picked tab in Tab's round (roving tabindex), so every tab on screen counts here.
     const tabs = [...row.querySelectorAll<HTMLElement>("[role=tab], button")].filter(
-      (one) => one.closest("[inert], [aria-hidden='true']") === null && one.checkVisibility({ visibilityProperty: true }),
+      (one) => one.closest("[inert], [aria-hidden='true']") === null && isShown(one, { visibility: true }),
     );
     const here = tabs.findIndex(
       (one) => one.getAttribute("aria-selected") === "true" || one.hasAttribute("aria-current"),
@@ -642,7 +647,7 @@ export function startPad(options: PadOptions): () => void {
     const read = pressesAt(connected, memory, viewSince, now);
     memory = read.memory;
     viewSince = read.viewSince;
-    const inGame = document.activeElement?.tagName === "IFRAME";
+    const inGame = document.activeElement?.matches(`iframe:not(${NO_PAD})`) ?? false;
     for (const what of read.presses) act(what, inGame);
     settleFocus(now);
     frame = requestAnimationFrame(look);

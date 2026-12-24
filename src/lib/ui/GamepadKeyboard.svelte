@@ -16,6 +16,8 @@
   import { PAD_DONE, PAD_ERASE, PAD_KEYS, PAD_TYPE, type PadKeys } from "../pad/pad-focus.ts";
   import { getWords } from "./words.ts";
   import { giveFocus } from "./give-focus.ts";
+  import { hideOnTop, showOnTop } from "./on-top.ts";
+  import { isShown } from "../is-shown.ts";
 
   const words = getWords();
 
@@ -51,8 +53,7 @@
     layout = "letters";
     capitals = false;
     // Into the field's card, so a modal card does not shut it away; the top layer lifts it over the card.
-    (to.closest("dialog") ?? document.body).append(host);
-    if (!host.matches(":popover-open")) host.showPopover();
+    showOnTop(host, to.closest("dialog") ?? document.body);
     await tick();
     tell(host.offsetHeight);
     to.scrollIntoView({ block: "nearest" });
@@ -63,7 +64,7 @@
   function after(from: Field): HTMLElement | null {
     const where = from.closest("dialog") ?? document;
     const all = [...where.querySelectorAll<HTMLElement>("input:not([type=hidden]):not([disabled]), textarea:not([disabled]), button:not([disabled]), a[href]")].filter(
-      (one) => !host?.contains(one) && one.checkVisibility({ visibilityProperty: true }),
+      (one) => !host?.contains(one) && isShown(one, { visibility: true }),
     );
     const rest = all.slice(all.indexOf(from) + 1);
     return rest.find((one) => one.matches("input, textarea, .rk-pick")) ?? rest[0] ?? null;
@@ -74,7 +75,7 @@
     if (from === null) return;
     field = null;
     closedAt = performance.now();
-    if (host?.matches(":popover-open")) host.hidePopover();
+    if (host) hideOnTop(host);
     tell(0);
     const to = then === "next" ? (after(from) ?? from) : from;
     to.focus({ focusVisible: true });
@@ -158,7 +159,13 @@
     return () => watch.disconnect();
   });
 
-  $effect(() => () => tell(0));
+  $effect(() => {
+    const keys = host;
+    return () => {
+      if (keys) hideOnTop(keys);
+      tell(0);
+    };
+  });
 </script>
 
 <!-- Escape from any key inside the keyboard puts it away. -->
@@ -167,6 +174,7 @@
   bind:this={host}
   class="host"
   popover="manual"
+  hidden={!open}
   role="group"
   aria-label={words.keyboard.label}
   data-pad-scope={open ? "" : undefined}

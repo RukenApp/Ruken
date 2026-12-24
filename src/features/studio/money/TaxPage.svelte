@@ -96,7 +96,7 @@
     {#if step !== "young"}<p class="hint">{step === "done" ? tax.doneLine : tax.line}</p>{/if}
   </div>
   {#if step === "form"}
-    <FormFrame {url} title={tax.form} close={w.add.close} ondone={shut} onclose={shut} ondown={() => { url = ""; said = { outcome: "down" }; }} />
+    <FormFrame {url} title={tax.form} ondone={shut} onclose={shut} ondown={() => { url = ""; said = { outcome: "down" }; }} />
   {:else if step === "young"}
     <div class="panel group">
       <h2>{w.pay["under-18"].title}</h2>
