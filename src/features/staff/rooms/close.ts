@@ -93,7 +93,7 @@ async function monthNow(access: Access, wanted: Month, { says, answer }: { says?
 /** Asks the provider. It says why when nobody could say anything. */
 async function askProvider(root: AppRoot, month: Month, userId: string) {
   const answer = await checkMonth(root, month, userId);
-  return "problem" in answer ? { says: { open: finalSays(month, "open"), moved: w.moved, down: w.down, off: w.down, asked: secondYes.already }[answer.problem] } : answer;
+  return answer.problem ? { says: { open: finalSays(month, "open"), moved: w.moved, down: w.down, off: w.down, asked: secondYes.already }[answer.problem] } : answer;
 }
 type Answer = Exclude<Awaited<ReturnType<typeof askProvider>>, { says: string }>;
 /** Writes in the record that they checked it. False for someone who left staff meanwhile. */

@@ -73,7 +73,7 @@ async function due({ id }: { id: string }) {
 /** What they are owed, in a month that is over. Below zero takes it off again, as a payout does. */
 async function owe({ id }: { id: string }, cents: number) {
   await db.ledgerPeriod.createMany({ data: { period: "2027-02" }, skipDuplicates: true });
-  await asRequest(db, () => inLedger(tx => postEntry(tx, { key: "owed" + ++made, period: toMonth("2027-02"), kind: "release",
+  await asRequest(db, () => inLedger(tx => postEntry(tx, { key: `release:2027-02:owed${++made}`, period: toMonth("2027-02"), kind: "release",
     lines: [[`maker:${id}:payable`, BigInt(-cents)], ["platform:costs", BigInt(cents)]] })));
 }
 async function final(period: string) {

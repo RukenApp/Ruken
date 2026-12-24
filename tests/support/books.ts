@@ -36,16 +36,16 @@ export function booksIn(db: PrismaClient) {
   let made = 0;
   const email = (id: string) => id + "@test.ruken.invalid";
   return {
-    clear: () => empty(db, "StudioLine", "MoneyIn", "LedgerPeriod", "ExtraPurchase", "MembershipCharge", "MoneyLeaving", "MoneyHold", "PlayPass", "PlayDay", "PlayDayRun", "MonthCheck", "ShareAsk", "PayRun"),
+    clear: () => empty(db, "StudioLine", "MoneyIn", "LedgerPeriod", "ExtraCheckout", "MembershipCharge", "MoneyLeaving", "MoneyHold", "PlayPass", "PlayDay", "PlayDayRun", "MonthCheck", "ShareAsk", "PayRun"),
     async person(id = "person" + ++made) {
       await db.user.upsert({ where: { id }, create: { id, name: id, email: email(id) }, update: {} });
       return id;
     },
-    /** A game with one extra, at $4.99. Both have the same id. */
+    /** A game with one extra, at $4.99. Both have the same id. Books that were cleared and begun again find the game of before, and its maker is this one. */
     async game(makerUserId: string) {
       const n = ++made, id = "game" + n, publicId = "books" + [...String(n).padStart(5, "0")].map(digit => "abcdefghij"[Number(digit)]).join("");
-      await db.game.create({ data: { id, publicId, slug: id, makerUserId, name: "A game" } });
-      await db.gameExtra.create({ data: { id, gameId: id, code: "hat", kind: "keep", name: "Hat", says: "A hat.", priceCents: PRICE, version: 1, position: 0, acceptedAt: new Date(0) } });
+      await db.game.upsert({ where: { id }, create: { id, publicId, slug: id, makerUserId, name: "A game" }, update: { makerUserId } });
+      await db.gameExtra.createMany({ data: { id, gameId: id, code: "hat", kind: "keep", name: "Hat", says: "A hat.", priceCents: PRICE, version: 1, position: 0, acceptedAt: new Date(0) }, skipDuplicates: true });
       return id;
     },
     /** Someone new buys a game's extra. */
