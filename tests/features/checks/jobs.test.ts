@@ -2,11 +2,12 @@ import { expect, it } from "bun:test";
 import { POST as review } from "../../../src/routes/jobs/review/+server.ts";
 import { POST as owner } from "../../../src/routes/jobs/first-owner/+server.ts";
 import { POST as day } from "../../../src/routes/jobs/decision-day/+server.ts";
+import { POST as money } from "../../../src/routes/jobs/money/+server.ts";
 import { POST as staffAi } from "../../../src/routes/jobs/staff-ai/+server.ts";
 import { mayCheck, mayReadReports, ownerPhone, readReviewOrder, partsProblem, noteProblem } from "../../../src/features/checks/checks.ts";
 
 it("every job here hides itself before reading the command or database", async () => {
-  for (const handler of [review, owner, day, staffAi]) {
+  for (const handler of [review, owner, day, staffAi, money]) {
     for (const [secret, token] of [[undefined, "undefined"], ["", ""], ["  ", "  "], ["example", ""], ["example", "other"]]) {
       const request = new Request("https://example.test/", {
         method: "POST", headers: token ? { authorization: "Bearer " + token } : {},

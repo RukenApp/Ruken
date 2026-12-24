@@ -1,2 +1,225 @@
-// Unit C1 fills this in.
-export {};
+import { chicagoDayOf } from "../../../lib/clock.ts";
+import { prisma } from "../../../lib/server/db.ts";
+import { Prisma, type MoneyIn, type MoneyInKind } from "../../../lib/server/generated/prisma/client.ts";
+import { longUntil, monthOf } from "../calendar.ts";
+import type { Takings } from "../ports.ts";
+import { rulesFor } from "../rules.ts";
+import { splitExtra, splitMembership } from "../sums.ts";
+import { inLedger, LedgerClash, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
+
+// What came in and what went back. The store and the membership write their own rows and know nothing of the books: these are read
+// here and posted, each in a transaction of its own, so one that can't be posted holds up no other, and a run that stops half way
+// goes on the next day. The provider is asked before that transaction, never inside it.
+
+/** One run of the daily job. */
+export interface MoneyDay {
+  takings: Takings;
+  now: Date;
+  /** Whether the run still has time to begin one more thing. */
+  hasTime: () => boolean;
+}
+
+/** Why something doesn't fit the books: a refund of another amount than its payment, or one key for two different things. */
+type Odd = "amount" | "clash";
+export interface Counted {
+  posted: number;
+  /** Not known yet. It is asked about again the next day. */
+  waiting: number;
+  /** Left alone until a person looks. */
+  odd: { id: string; why: Odd }[];
+  failed: number;
+  /** Not looked at, as the run was out of time or the provider gave no answer. The next day goes on. */
+  left: number;
+}
+
+/** The provider took too long. Nothing is known, so nothing is posted, and it is asked again the next day. */
+export class NoAnswer extends Error {
+  override readonly name = "NoAnswer";
+}
+/** After this many in a row the provider isn't there, and asking on would only use up the run and its connections. */
+const MOST_UNANSWERED = 3;
+
+/** Another order each day, so that the same three payments the provider never answers about don't hold up all the others for good. */
+const shuffledBy = ({ now }: MoneyDay) => Prisma.sql`ORDER BY md5(due."id" || ${chicagoDayOf(now.getTime())}::text), due."id"`;
+
+async function countEach<Row extends { id: string }>({ hasTime }: MoneyDay, rows: readonly Row[], post: (row: Row) => Promise<"posted" | "already" | "waits" | Odd>): Promise<Counted> {
+  const all: Counted = { posted: 0, waiting: 0, odd: [], failed: 0, left: 0 };
+  let unanswered = 0;
+  for (const [at, row] of rows.entries()) {
+    if (!hasTime() || unanswered === MOST_UNANSWERED) {
+      all.left = rows.length - at;
+      break;
+    }
+    const did = await post(row).catch((error: unknown) => {
+      if (error instanceof LedgerClash) return "clash" as const;
+      console.error(`${row.id} wasn't posted: ${error instanceof Error ? error.name : "unknown"}`);
+      return error instanceof NoAnswer ? "unanswered" as const : "failed" as const;
+    });
+    unanswered = did === "unanswered" ? unanswered + 1 : 0;
+    if (did === "posted") all.posted++;
+    else if (did === "waits") all.waiting++;
+    else if (did === "failed" || did === "unanswered") all.failed++;
+    else if (did !== "already") {
+      console.error(`${row.id} doesn't fit the books: ${did}`);
+      all.odd.push({ id: row.id, why: did });
+    }
+  }
+  return all;
+}
+
+/** Ruken's own account, which holds the games of makers who left. */
+const CUSTODIAN = "ruken-custodian";
+/** Whether a maker's account is gone, so that nobody is left to pay or to charge. */
+const isGone = async (tx: LedgerTx, userId: string) =>
+  userId === CUSTODIAN || await tx.user.count({ where: { id: userId, status: "deleted" } }) > 0;
+
+/**
+ * What a maker is owed, with their part of money that is held, and what their studio made in months that aren't final yet. The
+ * pool's part of those isn't known, so it isn't in it.
+ */
+async function stillOwed(tx: LedgerTx, userId: string): Promise<number> {
+  const [row] = await tx.$queryRaw<{ cents: bigint }[]>`
+    SELECT coalesce(sum("cents"), 0)::bigint AS "cents" FROM (
+      SELECT -l."amount" AS "cents" FROM "JournalLine" l WHERE l."account" = ${`maker:${userId}:payable`}
+      UNION ALL SELECT p."cents" FROM "MoneyHoldPart" p JOIN "MoneyHold" h ON h."id" = p."holdId" WHERE p."userId" = ${userId} AND h."state" = 'held'
+      UNION ALL SELECT n."cents" FROM (
+        SELECT m."period", m."makersCents" AS "cents" FROM "MoneyIn" m WHERE m."makerUserId" = ${userId}
+        UNION ALL SELECT s."period", s."cents" FROM "StudioLine" s WHERE s."makerUserId" = ${userId}
+      ) n WHERE NOT EXISTS (SELECT 1 FROM "LedgerPeriod" p WHERE p."period" = n."period" AND p."state" = 'final')
+    ) owed`;
+  return Math.max(Number(row!.cents), 0);
+}
+
+/**
+ * How much of an amount may be taken back from a maker. All of it while they are here, even when they are owed less. After their
+ * last day only what they are still owed, and nothing once their account is gone. Ruken bears the rest.
+ */
+export async function takenFrom(tx: LedgerTx, userId: string, cents: number, now: Date): Promise<number> {
+  if (await isGone(tx, userId)) return 0;
+  const left = await tx.moneyLeaving.count({ where: { userId, lastDay: { lt: new Date(chicagoDayOf(now.getTime())) } } });
+  return left ? Math.min(cents, await stillOwed(tx, userId)) : cents;
+}
+
+/** The books hold a month from before the first payment, or an entry with no payment at all. V1 left it, and only the owner can say what that money is. */
+export class OlderBooks extends Error {
+  override readonly name = "OlderBooks";
+}
+async function notOlder() {
+  const db = prisma();
+  const first = await db.ledgerPeriod.findFirst({ orderBy: { period: "asc" }, select: { period: true } });
+  if (!first) return;
+  if (!await db.moneyIn.findFirst({ select: { id: true } }) && await db.journalEntry.findFirst({ select: { id: true } })) throw new OlderBooks(first.period);
+  const sale = await db.extraPurchase.aggregate({ _min: { boughtAt: true } }), charge = await db.membershipCharge.aggregate({ _min: { paidAt: true } });
+  const began = Math.min(...[sale._min.boughtAt, charge._min.paidAt].flatMap(at => at ? [at.getTime()] : []));
+  if (Number.isFinite(began) && first.period < monthOf(began)) throw new OlderBooks(first.period);
+}
+
+interface Payment {
+  kind: MoneyInKind;
+  id: string;
+  paymentId: string;
+  cents: number;
+  at: Date;
+  gameId: string | null;
+  makerUserId: string | null;
+  starts: Date | null;
+  ends: Date | null;
+}
+
+/** Posts every sale and every membership payment that isn't in the books yet. One whose fee the provider doesn't know waits: it is never guessed. */
+export async function postPayments(day: MoneyDay): Promise<Counted> {
+  await notOlder();
+  const payments = await prisma().$queryRaw<Payment[]>(Prisma.sql`SELECT * FROM (
+    SELECT 'extra' AS "kind", p."id", p."providerPaymentId" AS "paymentId", p."priceCents" AS "cents", p."boughtAt" AS "at",
+      p."gameId", p."makerUserId", NULL::timestamptz AS "starts", NULL::timestamptz AS "ends"
+    FROM "ExtraPurchase" p WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'extra' AND m."sourceId" = p."id")
+    UNION ALL
+    SELECT 'membership', c."id", c."providerPaymentId", c."cents", c."paidAt", NULL, NULL, c."periodStart", c."periodEnd"
+    FROM "MembershipCharge" c WHERE NOT EXISTS (SELECT 1 FROM "MoneyIn" m WHERE m."kind" = 'membership' AND m."sourceId" = c."id")
+    ) due ${shuffledBy(day)}`);
+  return countEach(day, payments, async payment => {
+    const costs = await day.takings.costs({ id: payment.paymentId, cents: payment.cents });
+    return "wait" in costs ? "waits" : inLedger(tx => postPayment(tx, payment, costs));
+  });
+}
+
+async function postPayment(tx: LedgerTx, { kind, id, paymentId, cents, at, gameId, makerUserId, starts, ends }: Payment, costs: { taxCents: number; feeCents: number }) {
+  const kept = await tx.moneyIn.findUnique({ where: { paymentId }, select: { kind: true, sourceId: true } });
+  if (kept) return kept.kind === kind && kept.sourceId === id ? "already" : "clash";
+
+  // Always the rates of the month it was paid in, also when that month has closed.
+  const month = monthOf(at.getTime()), rules = rulesFor(month), period = await openMonth(tx, month);
+  const paid = { cents: BigInt(cents), taxCents: BigInt(costs.taxCents), feeCents: BigInt(costs.feeCents) };
+  const parts = kind === "extra" ? splitExtra(paid, rules.extraPercent) : splitMembership(paid, rules.poolPercent);
+  const { taxCents, feeCents } = parts, left = parts.makersCents + parts.rukenCents;
+  // Ruken holds the game of a maker who is gone, so their part is Ruken's too.
+  const makersCents = makerUserId && await isGone(tx, makerUserId) ? 0n : parts.makersCents, rukenCents = left - makersCents;
+  const laterUntil = starts && ends && longUntil(starts, ends);
+
+  const goes: LedgerLine[] = laterUntil ? [["membership:later", -left]]
+    : kind === "extra" ? [[`studios:${period}`, -makersCents], ["platform:revenue:extras", -rukenCents]]
+    : [[`pool:premium:${period}`, -makersCents], ["platform:revenue:premium", -rukenCents]];
+  await postEntry(tx, {
+    key: `${kind}:${id}`, period, kind: "payment", gameId, lines: [["coinflow:held", paid.cents - feeCents], ["tax:owed", -taxCents], ...goes],
+  });
+  await tx.moneyIn.create({ data: {
+    kind, sourceId: id, paymentId, gameId, makerUserId, period, cents, taxCents: Number(taxCents), feeCents: Number(feeCents),
+    makersCents: Number(makersCents), rukenCents: Number(rukenCents), rules: rules.number, laterUntil: laterUntil ? new Date(laterUntil) : null, at,
+  } });
+  return "posted";
+}
+
+interface Refund {
+  id: string;
+  chargeId: string;
+  cents: number;
+  at: Date;
+}
+
+/** Posts every membership payment that went back. It waits for its payment, and for what giving it back cost. */
+export async function postRefunds(day: MoneyDay): Promise<Counted> {
+  const refunds = await prisma().$queryRaw<Refund[]>(Prisma.sql`
+    SELECT due."id", due."chargeId", due."cents", due."at" FROM "MembershipRefund" due
+    WHERE NOT EXISTS (SELECT 1 FROM "JournalEntry" e WHERE e."idempotencyKey" = 'refund:' || due."id") ${shuffledBy(day)}`);
+  return countEach(day, refunds, async refund => {
+    const paid = await prisma().moneyIn.findUnique({ where: { kind_sourceId: { kind: "membership", sourceId: refund.chargeId } } });
+    if (!paid) return "waits";
+    if (paid.cents !== refund.cents) return "amount";
+    const costs = await day.takings.costs({ id: paid.paymentId, cents: paid.cents });
+    if ("wait" in costs || costs.refundFeeCents === undefined) return "waits";
+    const { refundFeeCents } = costs;
+    return inLedger(tx => postRefund(tx, refund, paid, BigInt(refundFeeCents), day.now));
+  });
+}
+
+async function postRefund(tx: LedgerTx, { id, at }: Refund, paid: MoneyIn, refundFeeCents: bigint, now: Date) {
+  const key = `refund:${id}`;
+  if (await tx.journalEntry.count({ where: { idempotencyKey: key } })) return "already";
+  const period = await openMonth(tx, monthOf(at.getTime()));
+  const last = await tx.moneyBack.findFirst({ where: { moneyInId: paid.id }, orderBy: { turn: "desc" }, select: { turn: true, kind: true } });
+  // A lost dispute already took everyone's part back, so giving it back once more costs Ruken alone.
+  const from: LedgerLine[] = last && last.kind !== "reversed" ? [["platform:costs", BigInt(paid.cents)]]
+    : await giveBack(tx, paid, { id, at, period, turn: (last?.turn ?? 0) + 1, now });
+  await postEntry(tx, { key, period, kind: "refund", lines: [...from, ["coinflow:held", -BigInt(paid.cents)]] });
+  await postEntry(tx, { key: `${key}:fee`, period, kind: "refund", lines: [["platform:costs", refundFeeCents], ["coinflow:held", -refundFeeCents]] });
+  return "posted";
+}
+
+/** Writes down that a membership payment was given back, and answers where each part of it is taken from. */
+async function giveBack(tx: LedgerTx, paid: MoneyIn, { id, at, period, turn, now }: { id: string; at: Date; period: string; turn: number; now: Date }): Promise<LedgerLine[]> {
+  // A fan's line is written as its month goes final. Until then the fan's part is still in the pool with the rest.
+  const fan = await tx.studioLine.findUnique({ where: { kind_refId: { kind: "fan", refId: paid.id } }, select: { makerUserId: true, cents: true } });
+  const fanCents = fan ? await takenFrom(tx, fan.makerUserId, fan.cents, now) : 0;
+  const { taxCents, rukenCents } = paid, makersCents = paid.makersCents - (fan?.cents ?? 0);
+  // Nobody gives the card fee back, and a maker who left may not be owed enough. Ruken bears both.
+  const lostCents = paid.cents - taxCents - rukenCents - makersCents - fanCents;
+  const back = await tx.moneyBack.create({ data: {
+    moneyInId: paid.id, turn, kind: "refund", refId: id, period, cents: paid.cents, taxCents, makersCents, fanCents, rukenCents, lostCents, at,
+  }, select: { id: true } });
+  if (fan && fanCents) await tx.studioLine.create({ data: { makerUserId: fan.makerUserId, period, kind: "fan_back", refId: back.id, cents: -fanCents, at } });
+
+  const waits = paid.laterUntil && !await tx.journalEntry.count({ where: { idempotencyKey: `later:${paid.sourceId}` } });
+  const rest: LedgerLine[] = waits ? [["membership:later", BigInt(makersCents + rukenCents)]]
+    : [[`pool:premium:${period}`, BigInt(makersCents)], ["platform:revenue:premium", BigInt(rukenCents)]];
+  return [["tax:owed", BigInt(taxCents)], ...rest, [`studios:${period}`, BigInt(fanCents)], ["platform:costs", BigInt(lostCents)]];
+}
