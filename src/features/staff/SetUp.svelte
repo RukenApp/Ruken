@@ -12,6 +12,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import AskCard from "./AskCard.svelte";
   import KeepClear from "./KeepClear.svelte";
+  import LookSwitches, { type Sample as LookSample } from "./LookSwitches.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import { pressTeam, WHY_LONGEST } from "./rooms/people.browser.ts";
   import { OFF_CODES, SERVICES, type SetUpView, type SwitchKey, type SwitchRow } from "./rooms/set-up.browser.ts";
@@ -19,13 +20,13 @@
   import { dayOf, serviceLine, timeOf, visit } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  interface Sample { checking?: boolean; asking?: SwitchKey; reason?: string; typed?: string; saving?: boolean; says?: string; said?: string }
+  interface Sample { checking?: boolean; asking?: SwitchKey; reason?: string; typed?: string; saving?: boolean; says?: string; said?: string; look?: LookSample }
   let { view, closed, onback, onagain, sample }: {
     view: SetUpView; /** What people read while joining, or sending a game, is off. */ closed: { signUps: string; newGames: string }; onback?: () => void; /** Reads the room again. */ onagain: () => Promise<void>; /** For the catalogue. */ sample?: Sample;
   } = $props();
   const { locale } = getWords(), staff = pickStaffWords(locale), { setUp: w, shell, secondYes } = staff, { up } = w;
   const start = untrack(() => sample);
-  let now = $derived(view), checking = $state(!!start?.checking), answering = $state(false);
+  let now = $derived(view), checking = $state(!!start?.checking), answering = $state(false), looking = $state(!!start?.look);
   /** The switch whose card is open, and what is filled in there. */
   let asking = $state(start?.asking), reason = $state(start?.reason ?? ""), typed = $state(start?.typed ?? "");
   let saving = $state(!!start?.saving), says = $state(start?.says ?? ""), toast = $state({ message: start?.said ?? "", bad: false });
@@ -76,7 +77,7 @@
 </script>
 
 <KeepClear />
-<StaffPage {onback} title={w.title} room="set_up" back="/staff/desk" phase={checking ? "loading" : asking || answering ? "asking" : "ready"} blocked={!!asking}>
+<StaffPage {onback} title={w.title} room="set_up" back="/staff/desk" phase={checking ? "loading" : asking || answering || looking ? "asking" : "ready"} blocked={!!asking}>
   {#if now.ask}
     <h2>{secondYes.title}</h2>
     <AskCard ask={now.ask} now={now.up.checkedAt} blocked={!!asking} bind:asking={answering} onanswered={({ said, done }) => {
@@ -98,6 +99,7 @@
       </div>
     {/each}
   </Tile>
+  <LookSwitches looks={now.looks} blocked={!!asking || answering} sample={start?.look} bind:asking={looking} onpressed={(room, said) => { now = room; toast = said; }} />
   <Tile title={up.title}>
     <div data-up>{#each parts as name (name)}<div class:down={now.up.services[name] === "down"}><Row title={up[name]} line={serviceLine(name, now.up.services[name], up)} /></div>{/each}</div>
     <small role="status">{up.checked(timeOf(now.up.checkedAt, locale))}</small>

@@ -20,7 +20,7 @@ const press = (page: Page, name: string) => page.getByRole("button", { name, exa
 const room = ({ agreed = null, limit = 40_000, stopped = [] }: { agreed?: boolean | null; limit?: number; stopped?: string[] } = {}) => ({
   spots: [{ id: B, at: "2026-12-16T18:00:00Z", agreed, own: null, would: "does", said: { state: "sure", verdict: "no", saw: "scam" },
     thing: { kind: "review", name: "Frog Inn", words: "Free coins", changed: false, href: null } }],
-  rest: { owner: true, asks: [], now: 0, limit, spent: 12_050, held: 0, state: "fine", stopped, checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" }, pictures: false },
+  rest: { owner: true, asks: [], now: 0, limit, spent: 12_050, held: 0, state: "fine", stopped, looks: { on: true, paid: 128, free: 6, missed: 2, agreed: 47, of: 50 }, checked: 60, disagreed: 1, answers: { decisions: "practice", writer: "resting" }, pictures: false },
 });
 const hidden = (page: Page) => page.evaluate(() => {
   const at = document.activeElement!;

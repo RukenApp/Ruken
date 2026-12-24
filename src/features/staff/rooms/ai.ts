@@ -5,11 +5,12 @@ import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { createChecks } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
-import { aiStops, blot, disagreeRate, findingsOf, findingsOn, setAside, spotChecks, STOPS, unanswered, type AiAbout, type AiHold, type AiStop, type SpotCheck, type Stopped } from "../../record/record.ts";
+import { looksToday } from "../../looks/looks.ts";
+import { aiStops, blot, disagreeRate, findingsOf, findingsOn, looksOn, setAside, spotChecks, STOPS, unanswered, type AiAbout, type AiHold, type AiStop, type SpotCheck, type Stopped } from "../../record/record.ts";
 import { askOf, decide } from "../ai/decisions.ts";
 import { bySeen, seenAs, viewOf, type AiView, type Rest, type Said, type Seen } from "../finding.ts";
 import { may } from "../jobs.ts";
-import { hiddenPosts, inTurn, isOn, judgedThings, keepAgain, keepCheck, keepFinding, keepLimit, keepNoAnswer, lastChanges, limitIs, makeAsk, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseJudged, type Thing } from "../repository.ts";
+import { firstPeriod, hiddenPosts, inTurn, isOn, judgedThings, keepAgain, keepCheck, keepFinding, keepLimit, keepNoAnswer, lastChanges, limitIs, makeAsk, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseJudged, type Thing } from "../repository.ts";
 import { MOST_CENTS, type Answers, type OurAiView, type Spot } from "./ai.browser.ts";
 import { KINDS, limitAsks } from "./asks.ts";
 import type { HiddenPost } from "./held.browser.ts";
@@ -139,6 +140,12 @@ export async function spotsLeft(now: Date): Promise<{ n: number; of: number }> {
   return { n: calls.filter(({ agreed }) => agreed === null).length, of: calls.length };
 }
 
+/** How the checks of new posts go. */
+async function looksIn(now: Date) {
+  const { looks: on } = await looksOn(), { agreed, of } = await firstPeriod(now);
+  return { on, ...await looksToday(now), agreed, of };
+}
+
 /** The room. A Checker gets the week's calls to check, and nothing about money or who answers. */
 export async function ourAi(access: Access): Promise<OurAiView> {
   const { staff, ai, pictures } = access, now = new Date(systemClock.epochMs()), calls = await spotChecks(SEED, now), things = await judgedThings(calls);
@@ -151,7 +158,7 @@ export async function ourAi(access: Access): Promise<OurAiView> {
   return { spots, rest: {
     owner, asks: owner ? [] : await limitAsks(access), now: now.getTime(), limit: Math.floor(limit / MICROS_IN_A_CENT), spent: Math.round(spent / MICROS_IN_A_CENT), held: Math.ceil(held / MICROS_IN_A_CENT), stopped,
     state: !limit ? "none" : money === "month" ? "reached" : money === "day" ? "today" : spent + held >= limit * CLOSE ? "close" : "fine",
-    ...await disagreeRate(), answers: { decisions: answers(ai.decisions), writer: answers(ai.writer) }, pictures: pictures.name !== "off",
+    ...await disagreeRate(), answers: { decisions: answers(ai.decisions), writer: answers(ai.writer) }, pictures: pictures.name !== "off", looks: await looksIn(now),
   } };
 }
 

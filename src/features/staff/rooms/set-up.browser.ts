@@ -16,8 +16,19 @@ export interface UpView { checkedAt: number; services: Record<(typeof SERVICES)[
 export const OFF_CODES = ["flood", "broken", "other"] as const;
 export type SwitchKey = keyof StaffWords["setUp"]["switches"];
 export interface SwitchRow { name: SwitchKey; /** Who turned it off, when and why, or null while it is on. */ off: { at: string; by: string | null; why: string } | null }
+type LookWords = StaffWords["setUp"]["looks"];
+export type LookKey = keyof LookWords["switches"];
+/** One of the switches for new posts. `last` is who pressed it last, and `waits` what has to be there before it can go on. */
+export interface LookRow { name: LookKey; on: boolean; last: { at: string; by: string | null; why: string } | null; waits: (keyof LookWords["waits"])[] }
+export interface LooksView {
+  /** The person looking may press them. */
+  owner: boolean;
+  rows: LookRow[];
+  /** The time before hiding, when the AI only lists: the days so far, and how often staff agreed with it. `ready`: that is enough. */
+  first: { days: number; agreed: number; of: number; ready: boolean };
+}
 export interface SetUpView {
-  up: UpView; switches: SwitchRow[];
+  up: UpView; switches: SwitchRow[]; looks: LooksView;
   /** Somebody asks for new sign-ups to come back, which takes a second yes. */
   ask: SwitchAsk | null;
   /** Nobody else could say yes, so nothing needs a second one. */

@@ -3,18 +3,22 @@ import type { AppRoot } from "../../../lib/server/root.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
+import { LOOK_SWITCHES } from "../../looks/looks.ts";
+import { namesOf } from "../../record/record.ts";
 import { healthOf } from "../../shell/health.ts";
-import { isOffNow, isSwitch, keepSwitch, makeAsk, stillHere, SWITCHES, switchedOff } from "../repository.ts";
+import { may } from "../jobs.ts";
+import { firstPeriod, isOffNow, isSwitch, keepLook, keepSwitch, lookSwitches, makeAsk, stillHere, SWITCHES, switchedOff } from "../repository.ts";
 import { KINDS, signUpAsks } from "./asks.ts";
 import { whyIn } from "./people.ts";
 import { pressOf, tooMany } from "./record.ts";
-import { OFF_CODES, type ServiceState, type SetUpView, type UpView } from "./set-up.browser.ts";
+import { OFF_CODES, type LooksView, type ServiceState, type SetUpView, type UpView } from "./set-up.browser.ts";
 import type { Access, PressRun } from "./shell.ts";
 
 export { switches } from "../repository.ts";
 
 const { shell, secondYes, setUp } = pickStaffWords("en");
 type Root = Pick<AppRoot, "askDatabase" | "ai" | "pictures" | "links">;
+type Room = Root & Pick<AppRoot, "looker">;
 const STATES = { off: "resting", fake: "practice", local: "rules", vendor: "working" } as const satisfies Record<string, ServiceState>;
 
 /** How each part of Ruken is now. Only the database is asked. The rest say which kind of service answers, and never a key. */
@@ -24,24 +28,44 @@ export async function upNow({ askDatabase, ai, pictures, links }: Root): Promise
     decisions: of(ai.decisions), writer: of(ai.writer), pictures: pictures.name === "off" ? "unchecked" : of(pictures), links: of(links) } };
 }
 
-export async function setUpRoom(access: Access, root: Root): Promise<SetUpView> {
+/** The three switches for new posts, what each still waits for, and how the time before hiding goes. */
+async function looksNow({ staff }: Access, { looker }: Room): Promise<LooksView> {
+  const at = new Date(systemClock.epochMs()), rows = await lookSwitches(looker, at), nameOf = await namesOf(rows.flatMap(({ row }) => row?.byId ?? []));
+  return { owner: may(staff.job, staff.ticks, "owner"), first: await firstPeriod(at), rows: rows.map(({ row, ...one }) =>
+    ({ ...one, last: row && { at: row.at.toISOString(), by: nameOf(row.byId), why: row.why } })) };
+}
+
+export async function setUpRoom(access: Access, root: Room): Promise<SetUpView> {
   const off = await switchedOff(), [ask = null] = await signUpAsks(access);
-  return { up: await upNow(root), ask, solo: access.staff.solo, switches: SWITCHES.map(name => {
+  return { up: await upNow(root), ask, solo: access.staff.solo, looks: await looksNow(access, root), switches: SWITCHES.map(name => {
     const row = off.find(one => one.name === name);
     return { name, off: row ? { at: row.at, by: row.by, why: row.why } : null };
   }) };
 }
 
+/** What a press on a switch asks for, or null when it is none. Off takes a reason, which is typed for "Something else". On takes words only when it `writes`. */
+function orderOf({ off, reason, why: typed, ...rest }: Record<string, unknown>, writes: boolean): { off: boolean; why?: string } | null {
+  const code = OFF_CODES.find(one => one === reason), said = whyIn(typed), types = off === true ? code === "other" : writes;
+  if (typeof off !== "boolean" || off !== !!code || !off && reason !== undefined || types !== !!said || !types && typed !== undefined || Object.keys(rest).length) return null;
+  return { off, why: said ?? (code && setUp.reasons[code]) };
+}
+/** The room as it is after a press, and why nothing changed when it didn't. */
+async function roomAfter(access: Access, root: Room, no: "missing" | "changed" | "waiting" | null) {
+  if (no === "missing" || !await stillHere(access.staff)) return empty(404);
+  const now = await setUpRoom(access, root);
+  return no ? Response.json({ says: no === "waiting" ? secondYes.already : shell.fresh, now }, { status: 409 }) : Response.json(now);
+}
+
 /**
  * Turns one thing off for everyone, with a reason, or back on. New sign-ups come back only when a second person says yes, so
- * that press asks, and nothing changes yet. The answer is the room as it is now, and why nothing changed when it didn't.
+ * that press asks, and nothing changes yet.
  */
-export const pressSwitch: PressRun = async (access, { off, reason, why: typed, ...rest }, { params, locals }) => {
-  const { staff } = access, name = params.name ?? "", code = OFF_CODES.find(one => one === reason), said = whyIn(typed);
+export const pressSwitch: PressRun = async (access, fields, { params, locals }) => {
+  const { staff } = access, name = params.name ?? "";
   if (!isSwitch(name)) return empty(404);
-  const asks = off === false && name === "sign_ups", writes = asks || off === true && code === "other";
-  if (typeof off !== "boolean" || off !== !!code || !off && reason !== undefined || writes !== !!said || !writes && typed !== undefined || Object.keys(rest).length) return empty(400);
-  const limited = await tooMany(access), by = { staff, press: pressOf(access) }, why = said ?? (code && setUp.reasons[code]);
+  const order = orderOf(fields, name === "sign_ups");
+  if (!order) return empty(400);
+  const { off, why } = order, asks = !off && name === "sign_ups", limited = await tooMany(access), by = { staff, press: pressOf(access) };
   if (limited) return limited;
   const no = !asks ? await keepSwitch(by, name, off, why)
     : await makeAsk({ ...by, press: { ...by.press, why } }, { kind: "sign_ups", subject: { kind: "switch", id: name }, why: why!, room: KINDS.sign_ups.room }, async tx => {
@@ -51,7 +75,15 @@ export const pressSwitch: PressRun = async (access, { off, reason, why: typed, .
       if (cause instanceof GameError && cause.status === 409) return "changed" as const;
       throw cause;
     });
-  if (no === "missing" || !await stillHere(staff)) return empty(404);
-  const now = await setUpRoom(access, locals.root);
-  return no ? Response.json({ says: no === "waiting" ? secondYes.already : shell.fresh, now }, { status: 409 }) : Response.json(now);
+  return roomAfter(access, locals.root, no);
+};
+
+/** Turns one of the switches for new posts on or off. One that can't go on yet changes nothing, and the room says what it waits for. */
+export const pressLook: PressRun = async (access, fields, { params, locals: { root } }) => {
+  const name = LOOK_SWITCHES.find(one => one === params.name);
+  if (!name) return empty(404);
+  // Hiding can start sooner than planned, and then somebody says why.
+  const order = orderOf(fields, name === "ai_look_hide" && fields.why !== undefined);
+  if (!order) return empty(400);
+  return await tooMany(access) ?? roomAfter(access, root, await keepLook({ staff: access.staff, press: pressOf(access) }, root.looker, name, order.off, order.why));
 };

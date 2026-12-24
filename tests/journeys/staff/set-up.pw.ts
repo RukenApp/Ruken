@@ -65,6 +65,9 @@ test("a Lead turns the AI game checker off and on again", async ({ page }, info)
         await waitForState(row, "on");
         await pageHasSettled(page);
         await checkPage(page);
+        // The switches for new posts are the owner's.
+        await expect(room).toContainText("Only the owner can turn these on or off.");
+        expect((await page.request.put("/api/staff/ai/switches/ai_looks", { headers: { origin: info.project.use.baseURL! }, data: { off: false } })).status()).toBe(404);
         await press.click();
         await waitForState(row, "off-asking");
         await card.getByRole("radio", { name: "Something is broken" }).click();

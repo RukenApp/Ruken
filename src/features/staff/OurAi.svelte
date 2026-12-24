@@ -48,6 +48,7 @@
     return Object.hasOwn(known, saw) ? known[saw] : undefined;
   }
   const stateOf = (name: string) => saving === name ? "busy" : saving ? "disabled" : "rest";
+  const count = (n: number) => new Intl.NumberFormat(locale).format(n);
   const inNumbers = (cents: number) => (cents / 100).toFixed(cents % 100 ? 2 : 0);
 
   function open(what: string, words = "") {
@@ -186,6 +187,13 @@
     </Tile>
     {#if rest}
       <Tile title={w.now}>{@render facts((["decisions", "writer"] as const).map(name => ({ title: services[name], line: serviceLine(name, rest.answers[name], services) })))}</Tile>
+      <Tile title={w.looks.title} more={w.looks.switches} onmore={() => visit("/staff/set-up")}>
+        {#if rest.looks.on}
+          {@const { paid, free, missed, agreed, of } = rest.looks}
+          {@render facts([{ title: w.looks.today, line: w.looks.counts(count(paid), count(free)) }, { title: w.looks.missed, line: count(missed) },
+            { title: w.looks.agreed, line: of ? w.looks.agreedLine(count(agreed), count(of)) : w.looks.none }])}
+        {:else}<p>{w.looks.off}</p>{/if}
+      </Tile>
       <Tile title={w.quick.title}>{@render facts([w.quick.games, w.quick.reports, rest.pictures ? w.quick.media : { ...w.quick.media, title: w.quick.links }])}</Tile>
       <Tile title={w.alone.title} more={w.switches} onmore={() => visit("/staff/set-up")}><p>{w.alone.line} {rest.pictures ? w.alone.holds.media : w.alone.holds.links} {w.alone.else}</p></Tile>
       <Tile title={w.writes.title}>{@render facts([w.writes.brief, w.writes.how])}</Tile>

@@ -220,6 +220,13 @@ export async function isResting(now: Date) {
   return failing(last) && now.getTime() - last[0]!.at.getTime() < REST_MS;
 }
 
+/** The looks since this day began in Chicago that gave an answer, in full or by the free checker, and the posts that nothing looked at. */
+export async function looksToday(now: Date) {
+  const { from } = chicagoDay(now), looks = (purpose: string) => prisma().aiCall.count({ where: { purpose, at: { gte: from }, answer: { notIn: [...FAILED, ...SHUT] } } });
+  const [paid, free, missed] = await Promise.all([looks(PAID), looks(FREE), prisma().aiLook.count({ where: { state: "gave_up", doneAt: { gte: from } } })]);
+  return { paid, free, missed };
+}
+
 /** Ends a look that found nothing to act on. */
 export const close = (row: Row, state: "done" | "gave_up" | "skipped", now: Date) =>
   prisma().aiLook.updateMany({ where: still(row), data: { state, doneAt: now, leaseUntil: null } });

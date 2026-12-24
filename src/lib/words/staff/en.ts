@@ -562,6 +562,11 @@ export const words = {
       reports: { title: "Reports", line: "Sorts them by how serious they look. A person decides." },
       media: { title: "Pictures and links", line: "Holds any it isn't sure of. A person looks at those." }, links: "Links",
     },
+    looks: {
+      title: "New posts", off: "Our AI isn't checking new posts.", switches: "Turn it on or off", today: "Looked at today",
+      counts: (full: string, free: string) => `${full} in full, ${free} by the free checker`, missed: "Not looked at today",
+      agreed: "Staff agreed", agreedLine: (n: string, of: string) => `With ${n} of the last ${of} it would have hidden`, none: "Nobody has decided one yet",
+    },
     alone: { title: "Alone", line: "It may hide a clearly bad reported post until a person looks. It may send a game back for a plain reason, like ads, and its maker can ask a person. ",
       holds: { media: "It shows pictures and links it finds fine, and holds the rest for a person.", links: "It shows links it finds fine, and holds the rest for a person." }, else: "It does nothing else by itself." },
     writes: {
@@ -638,6 +643,35 @@ export const words = {
         title: "The AI hides clearly bad reported posts", line: "Off leaves reported posts up until a person looks", ask: "Turn hiding reported posts off?",
         off: "Reported posts stay up until a person looks.",
         back: "Turn hiding reported posts back on?", on: "The AI may hide a clearly bad reported post until a person looks.",
+      },
+    },
+    // The AI's switches for new posts, which are the owner's. `waits` says what each needs before it can go on.
+    looks: {
+      title: "Checks of new posts", line: "Our AI can read what people post, right after it goes up. All of this starts off.", ownerOnly: "Only the owner can turn these on or off.",
+      notYet: (why: string) => `Not yet. ${why}`, isOn: (name: string) => `On: ${name}. It's in the record.`,
+      waits: {
+        checker: "There's no key for the AI that checks posts.", limit: "Our AI has no monthly limit. Set one in Our AI.", first: "\"Check new posts\" goes on first.",
+        built: "We're still building this part.", privacy: "The Privacy page doesn't tell people yet.",
+      },
+      soFar: (days: string, agreed: string, of: string) => `For now it only lists posts. Days so far: ${days}. Staff agreed with ${agreed} of ${of} it would have hidden. It's ready after 28 days, when staff agreed with 48 of the last 50.`,
+      ready: (agreed: string, of: string) => `It's ready. The 28 days are over, and staff agreed with ${agreed} of the last ${of} it would have hidden.`,
+      sooner: "You can turn it on sooner. Say why.",
+      switches: {
+        ai_looks: {
+          title: "Check new posts", line: "Our AI reads each review, answer, talk and reply, and lists what it isn't sure about in Held", ask: "Turn checking new posts off?",
+          off: "Nothing checks new posts. People can still report them. The other two go off too.",
+          back: "Turn checking new posts on?", on: "Our AI reads each new post, and lists what it isn't sure about in Held. It hides one only when it could harm a child, and that goes to you first.",
+        },
+        ai_look_messages: {
+          title: "Check help messages", line: "It reads the private messages between players and makers too", ask: "Turn checking help messages off?",
+          off: "Nothing checks help messages. People can still report them.",
+          back: "Turn checking help messages on?", on: "Our AI reads each new help message too.",
+        },
+        ai_look_hide: {
+          title: "Hide clearly bad posts", line: "It may hide a new post until a person looks", ask: "Turn hiding new posts off?",
+          off: "New posts stay up until a person looks. What's hidden now stays hidden until someone decides.",
+          back: "Turn hiding new posts on?", on: "Our AI may hide a clearly bad new post until a person looks. We tell the person who wrote it.",
+        },
       },
     },
     why: "Why", reasons: { flood: "Too much at once", broken: "Something is broken", other: "Something else" },
