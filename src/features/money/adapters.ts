@@ -27,3 +27,12 @@ export const taxFormsOf = (root: Root) => pick(root).taxForms;
 
 /** Whether there is a provider at all. While there is none, the money jobs stop before their first query. */
 export const moneyOn = (root: Root) => payoutsOf(root).name !== "off";
+
+/**
+ * From when a computer that is let in may read its person's pay in production, as "2027-06-01T15:00:00Z". Null while nobody is paid. The page
+ * that lets one in says so only while money is on, and a code lives for ten minutes, so this is at least ten minutes after that went live.
+ */
+export const MONEY_SINCE: string | null = null;
+/** Whether a computer that was let in then may read about money. One from before was let in by a page that didn't say so, and its person lets it in again. */
+export const keyReadsMoney = (root: Root, letInAt: Date, since: string | null = MONEY_SINCE, on = moneyOn(root)) =>
+  !on || !root.auth.production || since !== null && letInAt >= new Date(since);

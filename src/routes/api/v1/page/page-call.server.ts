@@ -14,16 +14,17 @@ async function view(edit: Editor) {
     links: links.map(({ id, title, url, kind, hidden, check }) => ({ id, title, url, kind, hidden, check: check?.state ?? "none" })) };
 }
 
-export function onPage(run: (call: PageCall) => Promise<Response | EditorProblem | null | void>, links = false) {
+/** Answers with the page as it is now, and with a `note` when the change did something more that its maker has to know. */
+export function onPage(run: (call: PageCall) => Promise<Response | EditorProblem | { note: string } | null | void>, links = false) {
   return api(async event => {
     const caller = await maker(event);
     if (!(await caller.service.whoIs(caller.userId)).handle) return problem(404, words.gone);
     const edit = pageEditor(caller.userId, event.locals.root.files, event.locals.root, undefined, ["en"]);
     const result = await run({ event, caller, edit });
     if (result instanceof Response) return result;
-    if (result) return Response.json(result, { status: result.problem === words.missing ? 404 : 400 });
+    if (result && "problem" in result) return Response.json(result, { status: result.problem === words.missing ? 404 : 400 });
     const page = await view(edit);
-    return Response.json(links ? { links: page.links } : page, { status: event.request.method === "POST" ? 201 : 200 });
+    return Response.json(links ? { links: page.links } : { ...page, ...(result ? { note: result.note } : {}) }, { status: event.request.method === "POST" ? 201 : 200 });
   });
 }
 

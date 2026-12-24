@@ -861,6 +861,13 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Each person's own part of each extra, for the days Numbers shows and the same time before them, a lost dispute and one turned round, two extras that add up to what the statement gives, a game that never sold anything or was off for a while, someone with no share, and both rooms while nobody can be paid or when it can't be read: `tests/features/money/earned.pg.ts`.
 - What a row says, also of an extra whose money isn't counted yet: `tests/features/studio/extras.test.ts` and `tests/stories/studio-store.pw.ts`. The card in Numbers at the four layouts: `tests/stories/studio-numbers.pw.ts` and the catalogue.
 
+### K2. Money in the terminal and the API
+
+- No journey changes. Whoever's key it is reads their own money, a statement and who shares, with `npx ruken money`, its AI tools and the API, and never anyone else's: `tests/api/v1-money.pg.ts`. The commands and the tools ask the same, and none of them, nor a route, changes anything: `tests/packages/ruken-parity.test.ts`.
+- What it says in each state, from the same words as the pages, why someone's share waits, and that it is shut while the pages are: `tests/features/studio/money-told.test.ts` and `tests/features/money/money-routes.test.ts`.
+- A computer that was let in before money opened reads none of it, and the page that lets one in says that it can: `tests/features/money/adapters.test.ts`, `tests/features/accounts/computer-keys.pg.ts` and `tests/stories/looks.pw.ts`.
+- `page set address` says that the Bring a fan link changes with it: `tests/api/v1-cli.pg.ts`.
+
 ### G. Bring a fan
 
 - Shut in production until the owner's date: no maker has a link, a join keeps nothing of who brought anyone, and Privacy, For makers and the split page say nothing of it. The gate is `FANS_SINCE` in `src/features/money/fans.ts`, checked by `tests/features/money/fans-open.test.ts`, with the Privacy line and the owner's line for makers letter for letter.

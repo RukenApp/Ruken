@@ -303,6 +303,11 @@ export const words = {
     agreed: "Everyone said yes to the new shares", agreedLine: (studio: string, day: string) => `${studio} · from ${day}`,
     answer: "Ruken answered your money question", about: (month: string, line: string) => `${month} statement · ${line}`,
   },
+  /** A computer someone lets use their Ruken: on the page where they say yes, and what an older one is told. */
+  computer: {
+    reads: "It can see what you earn too.",
+    again: "This computer can't see your money yet. Type npx ruken sign-in and press Yes, so it can.",
+  },
   /** On the delete card, for someone who is owed money or has earned some that isn't final. Never while nobody can be paid.
    *  `money` and `cant` promise no pay: for an account on hold, held money, a debt, and a check that failed. */
   leaving: {

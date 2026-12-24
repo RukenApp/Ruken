@@ -474,6 +474,11 @@ It is waiting for review.
   expect(await cli("playtesters invite moon-run --new")).not.toBe(invite);
   expect(await cli("playtesters off moon-run")).toContain("off");
   expect(await cli("page set name Moon Maker")).toContain("Moon Maker");
+  // Another address is another Bring a fan link, for someone who makes games. Nothing else says so.
+  const moved = "Your Bring a fan link changes with your address.";
+  expect(await cli("page set about Small games")).not.toContain(moved);
+  expect(await cli("page set address player.two")).toContain(moved);
+  expect(await cli("page set address player.one")).toContain(moved);
   expect(await cli("page colours")).toContain("#");
   expect(await cli("page photo " + picture)).toContain("Photo: added");
   expect(await cli("page photo remove")).toContain("Photo: none");
@@ -912,7 +917,10 @@ it("refuses a reserved page address from the API and the CLI, and keeps one the 
   for (const handle of ["held", "HELD"]) {
     const answer = await save(handle, holderKey);
     expect(answer.status).toBe(200);
-    expect(await answer.json()).toMatchObject({ handle: "held" });
+    const saved = await answer.json();
+    expect(saved).toMatchObject({ handle: "held" });
+    // They make no games, so nobody joins from a link of theirs.
+    expect(saved).not.toHaveProperty("note");
   }
   expect((await save("staff", holderKey)).status).toBe(400);
   expect(await handleOf(holder)).toBe("held");

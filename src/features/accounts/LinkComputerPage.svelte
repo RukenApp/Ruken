@@ -31,6 +31,7 @@
         <p>{w.from(ask.from, ask.seconds)}</p>
         <p>{w.named(ask.name)}</p>
         {#if ask.warning}<FieldError text={ask.warning} />{/if}
+        {#if ask.reads}<p>{ask.reads}</p>{/if}
         <p>{w.caution}</p>
       {:else}
         <p>{w.instructions}</p>

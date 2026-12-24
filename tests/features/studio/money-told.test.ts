@@ -1,0 +1,82 @@
+import { expect, it } from "bun:test";
+import { toMonth } from "../../../src/features/money/calendar.ts";
+import type { MoneyPage, OwnPay, SharesWaiting, StatementPage } from "../../../src/features/money/month.ts";
+import { moneyTold, sharesTold, statementTold } from "../../../src/features/studio/money/told.ts";
+import { moneyFormat } from "../../../src/features/studio/money/written.ts";
+import { pickMoneyWords } from "../../../src/lib/words/money/index.ts";
+
+// What the terminal says about money, in the pages' own words.
+
+const w = pickMoneyWords(), f = moneyFormat("en"), [SEPTEMBER, OCTOBER] = [toMonth("2026-09"), toMonth("2026-10")];
+const pay: OwnPay = {
+  state: "ready", cents: 8225, way: { kind: "bank", last4: "6789" }, coming: "2026-11-16", days: { next: "2026-11-16", after: "2026-12-15" }, last: null, refusedOn: null,
+  onlyWay: true, unchecked: false, fixTax: false, taxDone: true, held: [], fake: [],
+};
+const studio: MoneyPage["studios"][number] = {
+  name: "Fern", yours: true, open: [{ month: OCTOBER, cents: 6223, final: "2026-11-10" }], year: { cents: 14_160, upTo: SEPTEMBER }, shares: null, waits: [],
+  statements: [{ id: "one", month: SEPTEMBER, cents: 6684, mine: "part", paidOn: null }, { id: "two", month: toMonth("2026-08"), cents: -500, mine: "paid", paidOn: "2026-09-15" }],
+};
+const page: MoneyPage = { asks: [], studios: [studio], pay, under18: false, leastCents: 2500, paused: false, late: null };
+const lede = "Statements are final on the 10th. We pay on the 15th, once you're owed $25. Only you, people with a share and Ruken's money staff see this.";
+const ask = { id: "ask", asker: "Moss", handle: "moss", answer: null };
+
+it("says what comes and when, what each studio made and its statements", () => {
+  expect(moneyTold(page, w, f)).toEqual({
+    says: [lede, "Banks are closed on the 15th, so we pay on November 16."], yours: "Coming on November 16 · $82.25 · Cash to your bank, ending 6789",
+    studios: [{ name: "Fern", made: ["October so far · $62.23 · Final on November 10", "The makers' pool is added on the 10th.", "Fern this year · $141.60 · Up to September"],
+      statements: [{ id: "one", says: "September 2026 · part of your share waits · $66.84" }, { id: "two", says: "August 2026 · paid September 15 · −$5.00" }] }],
+  });
+});
+
+it("says first what waits for an answer, and then what is in the way", () => {
+  const held = { id: "held", cents: 271, says: "plays" as const }, fake = { id: "fake", cents: 500, month: toMonth("2026-08") };
+  expect(moneyTold({ ...page, asks: [ask, { ...ask, answer: "yes" }], paused: true, late: SEPTEMBER, pay: { ...pay, state: "small", coming: null, cents: 1000, held: [held], fake: [fake] } }, w, f)).toMatchObject({
+    says: ["Moss wants to change shares · @moss · Everyone has to say yes", lede, "Payday is paused. Your money is safe.", "September's statement is late. Your money is safe, and we'll tell you when it's final.",
+      "Paid once you're owed $25", "You're owed $10.00 so far. It waits here until then.", "$2.71 waits while we look", "Why: We're checking this month's plays.",
+      "If it's fine, it goes back to what you're owed. If the plays were fake, it goes back to the makers' pool.",
+      "August 2026 · We looked, and the plays weren't real. $5.00 went back to the makers' pool."],
+    yours: "Waiting · $10.00",
+  });
+});
+
+it("says no amount while nobody can be paid, and to someone only an ask names", () => {
+  const off = moneyTold({ ...page, pay: { ...pay, state: "off", coming: null } }, w, f);
+  expect(off).toMatchObject({ yours: null, studios: [] });
+  expect(off.says.slice(1)).toEqual(["No money yet", "From launch, you earn when members buy your extras or play your games."]);
+  expect(moneyTold({ ...page, studios: [], pay: null, asks: [ask] }, w, f)).toEqual({ says: ["Moss wants to change shares · @moss · Everyone has to say yes"], yours: null, studios: [] });
+});
+
+it("reads a statement out, with a fix's reason and what each person got", () => {
+  const statement: StatementPage = {
+    id: "one", month: SEPTEMBER, studio: "Fern", finalOn: "2026-10-10", paid: null, coming: "2026-11-16", cents: 399, fake: 0,
+    lines: [{ key: "sales:moss", cents: 499, sales: 1, gameId: "moss", game: "Moss Run" }, { key: "fix:one", cents: -100, says: "Counted twice", aboutPeriod: toMonth("2026-08") }],
+    people: [{ name: "Fern", you: true, percent: 60, cents: 239, way: { kind: "usdc", last4: "a1b2" }, mine: "part", waits: null }, { name: "Mia", you: false, percent: 40, cents: 160, way: null, mine: null, waits: "no-way" }],
+  };
+  expect(statementTold(statement, w, f)).toEqual({
+    title: "September 2026 · Fern", says: "Final on October 10. Coming on November 16.", made: "What Fern made",
+    lines: [{ says: "Extras sold · 1 sale · Moss Run · $4.99", why: null }, { says: "A fix to August 2026 · −$1.00", why: "Counted twice" }],
+    total: "Fern's money · $3.99", shared: "Shared out", below: null, fake: null,
+    people: ["You (Fern) · 60% · $2.39 · USDC to your wallet, ending a1b2 · part of your share waits", "Mia · 40% · $1.60 · waits until Mia adds a bank or wallet"],
+  });
+  expect(statementTold({ ...statement, fake: 100 }, w, f).fake).toBe("We looked, and the plays weren't real. $1.00 went back to the makers' pool.");
+  // Nothing goes to anyone from a month below zero, and nothing is said of the pay of someone who left.
+  const [you, mia] = statement.people, below: StatementPage = { ...statement, coming: null, cents: -5, people: [{ ...you!, cents: -3, way: null, mine: null }, { ...mia!, name: null, cents: -2, waits: null }] };
+  expect(statementTold(below, w, f)).toMatchObject({
+    says: "Final on October 10.", total: "Fern's money · −$0.05", below: "This month is below zero, so it comes off what comes in later. Nobody has to send us money.",
+    people: ["You (Fern) · 60% · −$0.03", "Someone who left · 40% · −$0.02"],
+  });
+});
+
+it("says who shares, what changes, what waits and why, and no amount", () => {
+  const you = { name: "Fern", you: true, percent: 100, next: 100, asked: null }, mia = { name: "Mia", you: false, percent: 0, next: 0, asked: 40 };
+  const one: SharesWaiting["studios"][number] = { name: "Fern", handle: "fern", yours: true, page: null, friends: false, people: [you], from: null, ask: null, ended: true, waits: [null] };
+  const told = (more: Partial<typeof one>) => sharesTold({ asks: [], studios: [{ ...one, ...more }] }, w, f).studios[0]!;
+  expect(told({})).toEqual({ name: "Fern", people: ["You · 100%"], says: ["Just you for now.", w.shares.ended] });
+  expect(told({ people: [{ ...you, asked: 60 }, mia], ask: { id: "ask", waitsFor: ["Mia"], stuck: true } })).toEqual({ name: "Fern", people: ["You · 100% → 60%", "Mia · new · 40%"],
+    says: ["Asked · waiting for Mia", w.answer.stuck, "Until everyone says yes, the old shares stay."] });
+  expect(told({ people: [{ ...you, next: 60 }, { ...mia, next: 40, asked: null }], from: OCTOBER, ended: false })).toEqual({ name: "Fern", people: ["You · 100% → 60%", "Mia · new · 40%"],
+    says: ["Everyone said yes. These shares start on October 1. Until then, the old ones stay."] });
+  const both = [{ ...you, percent: 60, next: 60 }, { ...mia, percent: 40, next: 40, asked: null }];
+  expect([told({ people: both, waits: [null, "no-way"] }).people[1], told({ people: both, waits: [null, "waits"] }).people[1]]).toEqual(["Mia · 40% · waits until Mia adds a bank or wallet", "Mia · 40% · Mia's share waits"]);
+  expect(sharesTold({ asks: [{ ...ask, answer: "no" }], studios: [] }, w, f)).toEqual({ asks: ["Moss wants to change shares · @moss · You said no"], studios: [] });
+});

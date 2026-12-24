@@ -6,7 +6,7 @@ import type { MoneyPage } from "../../../src/features/money/month.ts";
 import { inLedger, openMonth, postEntry } from "../../../src/features/money/store/ledger.ts";
 import { fansOf } from "../../../src/features/money/store/fans.ts";
 import { answerShares, askForShares } from "../../../src/features/money/store/shares.ts";
-import { moneyOpens, moneyPage, moneyRow, nextPay, statementPage } from "../../../src/features/money/store/statements.ts";
+import { moneyOpens, moneyPage, moneyRow, nextPay, sharesWaiting, statementPage } from "../../../src/features/money/store/statements.ts";
 import { load } from "../../../src/routes/studio/money/+page.server.ts";
 import { asRequest } from "../../support/books.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
@@ -35,6 +35,7 @@ async function page(code: string, at = EARLY): Promise<MoneyPage> {
 }
 const pay = async (code: string, at = EARLY) => (await page(code, at)).pay!;
 const row = (code: string, at = EARLY) => asRequest(db, () => moneyRow(moneyId(code), true, new TestClock(at)));
+const shared = (code: string, on: boolean) => asRequest(db, () => sharesWaiting(moneyId(code), { on, open: true }, new TestClock(EARLY)));
 const next = (code: string) => asRequest(db, () => nextPay(moneyId(code), new TestClock(EARLY)));
 /** What a studio's page says of the pay of each who shares it, by their name. */
 const waitsIn = ({ shares, waits }: MoneyPage["studios"][number]) => Object.fromEntries(shares!.people.map(({ name }, at) => [name, waits[at]]));
@@ -90,6 +91,9 @@ describe("what a maker and whoever shares with them see", () => {
 
   it("tells the others in a split one of two words, and never the reason or an amount", async () => {
     const { studios: [harbor] } = await page("harbor");
+    // The terminal's shares wait for the same, and for nothing while nobody can be paid.
+    expect((await shared("harbor", true)).studios.map(({ waits }) => waits)).toEqual([harbor!.waits]);
+    expect((await shared("harbor", false)).studios.map(({ waits }) => waits)).toEqual([[]]);
     expect(waitsIn(harbor!)).toEqual({
       "Test Harbor Collective": null, "Test Ansel": "waits", "Test Bartholomew Featherstonehaugh-Quinn": "waits", "Test Cleo": "waits", "Test Dorian": "waits", "Test Esme": "waits",
       "Test Florian": null, "Test Greta": "waits", "Test Hugo": "waits", "Test Ines": null,

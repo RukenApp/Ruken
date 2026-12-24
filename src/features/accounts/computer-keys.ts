@@ -293,11 +293,11 @@ export async function finishSignIn(
 
 // ---- Reading a key -----------------------------------------------------------------------------------------------
 
-/** Who a request with this `Authorization` header is: the maker and the key's id, or null. */
+/** Who a request with this `Authorization` header is: the maker, the key's id and when they let that computer in, or null. */
 export async function readKey(
   deps: ComputerDeps,
   authorization: string | null,
-): Promise<{ userId: string; keyId: string } | null> {
+): Promise<{ userId: string; keyId: string; letInAt: Date } | null> {
   const key = /^Bearer (rk_[a-z2-7]{52})$/.exec(authorization ?? "")?.[1];
   if (key === undefined) return null;
   const now = deps.clock.epochMs();
@@ -311,7 +311,7 @@ export async function readKey(
   if (row.lastUsedAt.getTime() < now - HOUR_MS) {
     await touchComputer(deps.prisma, row.id, new Date(now - HOUR_MS), new Date(now));
   }
-  return { userId: row.userId, keyId: row.id };
+  return { userId: row.userId, keyId: row.id, letInAt: row.createdAt };
 }
 
 // ---- Your computers ----------------------------------------------------------------------------------------------

@@ -37,6 +37,8 @@ async function profile([action, ...args], ctx) {
   } else if (action === "put-back") page = await askOrTell(ctx, "PUT", path);
   else throw new Told(words.usage);
   ctx.out(words.view(page));
+  // What else the change did, in Ruken's own words.
+  if (page.note) ctx.out(page.note);
 }
 
 /** @param {string[]} args @param {import("../lib/types.js").Ctx} ctx */
