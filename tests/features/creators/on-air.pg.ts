@@ -1,8 +1,11 @@
 import { afterAll, beforeAll, expect, it as test } from "bun:test";
 import { createHash, randomBytes } from "node:crypto";
-import { LIVE_FOR_MS, onAir, seenPosts, unlinkChannel, type Live, type Place } from "../../../src/features/creators/creators.ts";
+import { LIVE_FOR_MS, onAir, onAirAtBeat, seenPosts, unlinkChannel, type Live, type Place } from "../../../src/features/creators/creators.ts";
+import { createBeatReporter } from "../../../src/features/play/attention.ts";
+import { takeBeat } from "../../../src/features/play/play.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { POST } from "../../../src/routes/api/creators/on-air/+server.ts";
+import { POST as beatPage } from "../../../src/routes/api/play/beat/+server.ts";
 import { creatorWorld } from "../../support/fan-clips.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -25,8 +28,8 @@ beforeAll(async () => {
 afterAll(async () => { await database?.stop(); });
 
 type Reply = Live | "down" | "not-live" | "gone";
-async function player() {
-  const clock = new TestClock("2027-06-01T12:00:00Z"), now = () => new Date(clock.epochMs());
+async function player(started = "2027-06-01T12:00:00Z") {
+  const clock = new TestClock(started), now = () => new Date(clock.epochMs());
   const userId = crypto.randomUUID();
   await db.user.create({ data: { id: userId, name: "Test", email: userId + "@example.test", adultOn: new Date("2000-01-01") } });
   const link = (place: Place) => db.creatorChannel.create({ data: { userId, place, placeUserId: userId, linkedAt: now(), name: "test" } });
@@ -55,6 +58,50 @@ async function player() {
   const state = async (id: string) => (await seenPosts(root, null, [id], clock)).get(id)?.state;
   return { userId, clock, now, play, beat, start, link, live, calls, ask, current, row, state };
 }
+
+it("the play page follows only the first answered beat and then every two minutes", async () => {
+  const p = await player(), sent: number[] = [], start = p.clock.epochMs();
+  const report = createBeatReporter(0, async attentive => {
+    const result = await takeBeat({ sessionId: p.play.session, token: p.play.token, attentive }, onAirAtBeat(p.userId), p.clock);
+    if (result === "follow") {
+      expect(await db.playBeat.count({ where: { sessionId: p.play.session } })).toBeGreaterThan(0);
+      sent.push(p.clock.epochMs() - start);
+      expect(await p.ask()).toBe("live");
+    }
+    return result === "recorded" || result === "follow";
+  });
+  for (let at = 1000; at <= 300_000; at += 1000) {
+    p.clock.advance(1000);
+    await report(at, { tabShowing: true, frameFocused: true, frameOnScreen: true });
+  }
+  expect(sent).toEqual([30_000, 150_000, 270_000]);
+  expect(p.calls).toHaveLength(3);
+});
+
+it("only the linked player gets a same-origin POST after the beat commits, nothing extra without a link or with the gate shut", async () => {
+  const p = await player(new Date(Date.now() - 30_000).toISOString());
+  const send = async (play: typeof p.play, production = false, userId = p.userId) => {
+    const url = new URL("/api/play/beat", root.auth.baseURL);
+    const locals = { viewer: { userId }, root: { auth: { ...root.auth, production } } };
+    const init = { method: "POST", headers: { origin: url.origin, "content-type": "application/json" }, body: JSON.stringify({ ...play, attentive: true }) };
+    const response = await beatPage({ url, locals, request: new Request(url, init) } as never);
+    expect(await response.text()).toBe("");
+    return { response, locals, init, url };
+  };
+  const { response, locals, init, url } = await send(p.play);
+  expect(response.status).toBe(307);
+  expect(response.headers.get("location")).toBe("/api/creators/on-air");
+  expect(await db.playBeat.count({ where: { sessionId: p.play.session } })).toBe(1);
+  const next = new URL(response.headers.get("location")!, url);
+  expect((await POST({ url: next, locals, request: new Request(next, init) } as never)).status).toBe(204);
+  expect((await send(p.play)).response.status).toBe(429);
+  expect((await send(await p.start(), true)).response.status).toBe(204);
+  expect((await send(await p.start(), false, "viewer")).response.status).toBe(204);
+  await unlinkChannel(p.userId, "twitch", p.clock);
+  const plain = (await send(await p.start())).response;
+  expect(plain.status).toBe(204);
+  expect([...plain.headers]).toEqual([]);
+});
 
 it("needs their token, their session and a recent attentive beat, including when replayed", async () => {
   const p = await player();

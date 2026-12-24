@@ -18,6 +18,19 @@ type Ask = { id: string; place: Place; placeUserId: string; askedAt: Date; linke
 type Details = Pick<Live, "title" | "watching" | "startedAt"> & { seenAt: Date };
 type Open = Details & { postId: string; gameId: string };
 
+/**
+ * Part of the beat's existing session read (s), before it adds the beat. Only a linked owner needs the two
+ * ends of the session's beat index. Count two-minute windows from the first accepted beat, even after a missed one.
+ */
+export const onAirAtBeat = (userId: string) => (at: Date) => Prisma.sql`
+  CASE WHEN s."userId" = ${userId} AND s.basis <> 'playtest'
+    AND EXISTS (SELECT FROM "CreatorChannel" c WHERE c."userId" = s."userId" AND c."unlinkedAt" IS NULL)
+    THEN (SELECT min(b."receivedAt") IS NULL OR
+      floor(extract(epoch FROM (${at}::timestamptz - min(b."receivedAt"))) / 120) >
+      floor(extract(epoch FROM (max(b."receivedAt") - min(b."receivedAt"))) / 120)
+      FROM "PlayBeat" b WHERE b."sessionId" = s.id)
+    ELSE false END`;
+
 /** Repeated after a place answers. A beat before a long absence cannot keep a stream up. */
 async function eligible(tx: Tx, { userId, gameId, session }: Playing, clock: Clock) {
   const now = new Date(clock.epochMs()), fresh = new Date(+now - LONGEST_COUNTED_GAP_MS);

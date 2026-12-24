@@ -19,8 +19,8 @@ export function playOf(settings: PlaySettings) {
 }
 
 // Neither endpoint needs the signing secret.
-export function takeBeat(input: Parameters<typeof recordBeat>[2]) {
-  return recordBeat(playRepository(), systemClock, input);
+export function takeBeat(input: Parameters<typeof recordBeat>[2], follow?: Parameters<typeof playRepository>[1], clock = systemClock) {
+  return recordBeat(playRepository(undefined, follow), clock, input);
 }
 
 /** The token check of a beat, for anything else a page sends about its play. */

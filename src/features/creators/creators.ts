@@ -16,6 +16,7 @@ export { isSample } from "./samples.ts";
 export { hideSignIn, signInPath, signInQuery } from "./sign-in.ts";
 export * from "./states.ts";
 export { closeCreator } from "./store/leaving.ts";
+export { onAirAtBeat } from "./store/on-air.ts";
 export { myChannels, streamsHidden } from "./store/channels.ts";
 export { fromLock, seenPosts, type LockPost } from "./store/posts.ts";
 export { sweepCreators } from "./sweep.ts";
