@@ -122,6 +122,11 @@ async function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>)
         'strike', CASE WHEN kind IN ('strike', 'hold') THEN (SELECT k.id FROM "AccountStrike" k WHERE k."userId" = ${me} AND k."givenAt" = n.at LIMIT 1) END)), 1
       FROM "ModerationNotice" n WHERE "userId" = ${me} AND NOT studio
       UNION ALL
+      -- The card that a person on staff answered with our message. The words it was about aren't said again.
+      SELECT 'care', f.id, f."decidedAt", NULL, NULL, NULL, jsonb_build_object('canada', coalesce(u."countryCode" = 'CA', false)), 1
+      FROM "AiFlag" f JOIN "User" u ON u.id = f."personId"
+      WHERE f."personId" = ${me} AND f.kind = 'care' AND f.decision = 'wrote'
+      UNION ALL
       (SELECT 'parent_answer', id, "answeredAt", NULL, NULL, NULL, jsonb_build_object('answer', answer), 1
        FROM "ParentAsk" WHERE "teenUserId" = ${me} AND "answeredAt" IS NOT NULL AND "revokedAt" IS NULL
        ORDER BY "answeredAt" DESC, id DESC LIMIT 1)
@@ -173,7 +178,7 @@ export async function inboxNew(viewer: Player, { opensAt, clock = systemClock }:
         WHEN kind = 'playtest' THEN playtests
         WHEN kind = 'wishlist_out' THEN wishlist
         WHEN kind = 'game_update' THEN updates
-        WHEN kind IN ('parent_answer', 'report_outcome', 'talk_shared', 'moderation', 'refund') THEN true
+        WHEN kind IN ('parent_answer', 'report_outcome', 'talk_shared', 'moderation', 'refund', 'care') THEN true
         ELSE likes END LIMIT 100
     ) pinging`);
   return Math.min(99, row!.n);

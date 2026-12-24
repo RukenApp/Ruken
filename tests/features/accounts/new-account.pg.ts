@@ -67,6 +67,20 @@ describe("a new account that picks Quebec first", () => {
     expect(await whole(id)).toBeNull();
   });
 
+  it("goes with the look that its name still waits for", async () => {
+    const { id } = await newcomer();
+    await db.aiLook.create({ data: { kind: "name", thingId: id, personId: id, state: "waiting", dueAt: at, at } });
+    expect(await quebec(id)).toBe("removed");
+    expect([await whole(id), await db.aiLook.count({ where: { personId: id } })]).toEqual([null, 0]);
+  });
+
+  it("has its name looked at once its place is known, also when that look was skipped before", async () => {
+    const { id } = await newcomer(), about = { kind: "name", thingId: id, personId: id };
+    await db.aiLook.create({ data: { ...about, state: "skipped", dueAt: at, at, doneAt: at } });
+    expect(await service.savePlace(id, "US", "IL")).toBe("saved");
+    expect(await db.aiLook.findFirstOrThrow({ where: about })).toMatchObject({ state: "waiting", round: 2, doneAt: null });
+  });
+
   it("goes when it was made 23 hours ago", async () => {
     const { id } = await newcomer();
     await madeAgo(id, 23);
@@ -188,6 +202,8 @@ describe("an account that isn't new", () => {
     ["is something staff were asked about", userId => db.staffAsk.create({ data: { subjectKind: "account", subjectId: userId, kind: "ban", why: "x", askedById: "maker", askedAt: at } })],
     ["is something the AI was asked about", userId => db.aiCall.create({ data: { ...about(userId), port: "decisions", adapter: "fake", purpose: "x" } })],
     ["has a page the AI was asked about", userId => db.aiCall.create({ data: { ...about(userId, "page"), port: "decisions", adapter: "fake", purpose: "report" } })],
+    ["has a name that staff are to look at", personId => db.aiFlag.create({ data: { kind: "name", thingId: personId, personId, reason: "scam", wouldHide: false, at } })],
+    ["has a name that could harm a child", personId => db.aiLook.create({ data: { kind: "name", thingId: personId, personId, state: "waiting", dueAt: at, at, scores: { harm: [] } } })],
     ["was buying an extra", userId => buying(userId)],
     ["bought an extra", userId => bought(userId, "maker")],
     ["sold an extra", userId => bought("maker", userId)],
@@ -236,6 +252,7 @@ describe("an account that isn't new", () => {
       "MoneyHold.byId", "PayRun.createdById", "RukenReserve.byId", "RukenWay.byId", "CreatorPost.downById", "StreamsStopped.endedById", "CreatorQuestion.answeredById",
     ];
     // These name something else: a game, a theme, a post, a maker's extra or achievement, a checkout, a payment, a session, a staff ask, a way to be paid, somebody's number at Twitch or Kick, or what someone's appeal is about, which names them by a key.
+    // A look at someone's name, or a card about it, has their own id for the thing, and says whose it is in a column the database checks.
     const others = ["AiFlag.thingId", "AiLook.thingId", "Appeal.subjectId", "ChildSafetyCase.subjectId", "Game.publicId", "GitHubInstallation.installationId", "HeldPost.postId",
       "ListingCheck.listingId", "MakerPage.themeId", "MembershipStart.checkoutIntentId", "MoneyBack.refId", "MoneyIn.paymentId", "MoneyIn.sourceId", "StaffLookOver.recordId",
       "StaffSession.memberSessionId", "StripeFeeRow.incurredBy", "StudioLine.refId", "MoneyHold.askId", "PayRun.askId", "Payout.wayId",

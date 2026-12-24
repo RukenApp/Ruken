@@ -3,6 +3,8 @@ import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
 
 const words = pickMakerWords("en");
+/** How many clips of one shape a game can have, and how many pictures. The database holds to both. */
+export const CLIPS_MOST = 5, PICTURES_MOST = 10;
 
 export function nextPosition(rows: { public: { position: number }[]; held: { position: number }[] }, limit: number, full: string) {
   const taken = new Set([...rows.public, ...rows.held].map(row => row.position));

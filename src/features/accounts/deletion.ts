@@ -2,10 +2,11 @@ import { captureException } from "@sentry/sveltekit";
 import { DELETION_WAIT_DAYS } from "../../lib/account-rules.ts";
 import type { Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
+import { deleteOrNote, lookGoesOn } from "../record/record.ts";
 import type { AccountDatabase, AccountTx } from "./repository.ts";
 import {
   beginDeletion, cancelDeletion, dueDeletions, accountFiles, finishDeletion, leaveGames, stalePreviewUsers, claimPreview,
-  startPurge,
+  startPurge, unlessLocked,
 } from "./repository.ts";
 
 // "Delete my account".
@@ -38,7 +39,7 @@ export interface LeaverMoney {
  * secret, which a number's kept sign-ups are found by (they hold only keyed hashes).
  */
 export interface PurgeDeps extends DeletionDeps {
-  readonly files: Pick<FileStore, "delete" | "deleteAll" | "list">;
+  readonly files: Pick<FileStore, "delete" | "deleteAll" | "list" | "put">;
   readonly secret: string;
   readonly money: LeaverMoney;
 }
@@ -80,7 +81,7 @@ export async function restoreOnSignIn(prisma: AccountDatabase, clock: Clock, use
  * account. The `User` row stays, as a tombstone with nothing of the person in it, so the payment rows that point
  * at it stay true. A later slice that stores more of a person adds its own removal here, with a test.
  *
- * One that waits for a case about harm to a child (`finishDeletion`) is no failure: the hourly job opens it within the hour.
+ * One that waits for a case about harm to a child is no failure: the hourly job opens it within the hour. Nothing of theirs is deleted before.
  * More than a day late, counted from the ask, something is wrong. So each run says so, and never whose account it is. The Owner's
  * Desk says it too.
  */
@@ -113,7 +114,7 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
 
 /**
  * Finishes one person's deletion. Answers false when another run claimed it first, the person came back just before, or money has to be paid first, and
- * "waits" when a later run has to (`finishDeletion`).
+ * "waits" when a later run has to, as something of theirs may have to go to the Owner first (`finishDeletion`).
  */
 async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date): Promise<boolean | "waits"> {
   const { prisma, files, money } = deps;
@@ -124,6 +125,8 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
   const games = await prisma.$transaction(async tx => {
     if (!await startPurge(tx, id, now)) return null;
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+    // What our AI still looks at, or found possible harm to a child in, keeps its file until the Owner has it.
+    if (await lookGoesOn(tx, userId, now)) return "waits" as const;
     const page = await tx.makerPage.findUnique({ where: { userId }, select: { photoKey: true, extra: { select: { bannerKey: true } } } });
     const up = [{ kind: "photo" as const, key: page?.photoKey }, { kind: "banner" as const, key: page?.extra?.bannerKey }];
     await tx.mediaCheck.createMany({ skipDuplicates: true,
@@ -132,28 +135,29 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
     return leaveGames(tx, userId);
   });
   if (!games) return false;
+  if (games === "waits") return games;
   const { removed, waiting } = games;
-  // Delete these files while the rows still hold their keys and the request is open, so the next run finishes one that fails.
+  // Delete these files while the request is open. Until a file is gone its row still holds its key, so the next run finishes one that fails.
   // A retry can safely delete a missing file.
-  const { checkedKeys, photoKey, bannerKey, heldKeys, draftKeys } = await accountFiles(prisma, userId);
+  const { checkedKeys, photoKey, bannerKey, held } = await accountFiles(prisma, userId);
   for (const key of checkedKeys) await files.delete(key);
   if (photoKey) await files.delete(photoKey);
   if (bannerKey) await files.delete(bannerKey);
-  for (const key of heldKeys) {
-    await files.delete(key);
+  // Their live games stay, so any of these can still be locked. Then its file stays until that has moved.
+  for (const one of held) await unlessLocked(prisma, one, async () => {
+    await files.delete(one.key);
     // Its smaller sizes, and the pieces an older clip was once cut into.
-    if (key.startsWith("clips/"))
-      for (const made of ["mp4", "hls"]) await files.deleteAll(key.replace(/\/([^/]+)\.\w+$/, `/${made}/$1/`));
-  }
-  for (const key of draftKeys) await files.delete(key);
+    if (one.key.startsWith("clips/"))
+      for (const made of ["mp4", "hls"]) await files.deleteAll(one.key.replace(/\/([^/]+)\.\w+$/, `/${made}/$1/`));
+  });
   for (const folder of waiting) await files.deleteAll(folder);
+  // `leaveGames` took these out of their games, so none is locked from here on. One that was before keeps its file until that has moved, and the hourly job deletes what is left of it.
   for (const publicId of removed) {
     await files.deleteAll(`files/${publicId}/`);
     for (const mark of await files.list(`clips/${publicId}/hls/`)) {
       if (mark.endsWith("/ready")) await files.delete(mark);
     }
-    await files.deleteAll(`clips/${publicId}/`);
-    await files.deleteAll(`pictures/${publicId}/`);
+    await deleteOrNote(files, [`clips/${publicId}/`, `pictures/${publicId}/`], now, prisma);
   }
 
   return finishDeletion(prisma, id, userId, now, deps.secret, removed, money.closeMoney);

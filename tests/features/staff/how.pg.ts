@@ -6,7 +6,7 @@ import { pickStaffWords } from "../../../src/lib/words/staff/index.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
-// How we do it: a page for each room, changed by hand or as Ruken AI suggests (staff spec, section 7.7). Nothing is seeded
+// How we do it: a page for each room, changed by hand or as our AI suggests (staff spec, section 7.7). Nothing is seeded
 // here, as nothing is on the live database.
 setDefaultTimeout(60_000);
 const origin = "https://example.test", words = pickStaffWords("en"), { first, harm } = words.how;
@@ -30,10 +30,11 @@ async function inside<T>(work: () => Promise<T>) {
   await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => { answer = await work(); return new Response(); } });
   return answer;
 }
+const looker = { name: "off" };
 /** The day the Privacy page covers a lock of a post, or null while it doesn't. */
 let postLockSince: string | null = null;
 const locals = (job: StaffJob, ticks: Tick[] = []) =>
-  ({ root: { auth: { production: false }, looks: { postLockSince } }, viewer: { userId: job }, staff: { userId: job, sessionId: job + "-staff", job, ticks, firstWeek: false, solo: false } });
+  ({ root: { auth: { production: false }, looker, looks: { postLockSince } }, viewer: { userId: job }, staff: { userId: job, sessionId: job + "-staff", job, ticks, firstWeek: false, solo: false } });
 const read = async (job: StaffJob, page?: string, ticks: Tick[] = []) => {
   const { load } = page === undefined ? await import("../../../src/routes/staff/how/+page.server.ts") : await import("../../../src/routes/staff/how/[page]/+page.server.ts");
   return inside(async () => ((await load({ locals: locals(job, ticks), params: { page } } as never)) as { view: HowView }).view);
@@ -144,4 +145,21 @@ it("refuses anything that isn't one whole change", async () => {
   await nothingMore(() => press("owner", "__proto__", { do: "edit", body: "Two.", since: null }), 404);
   // The longest page there can be fits in one press.
   expect((await press("owner", "held", { do: "edit", body: "字".repeat(HOW_LONGEST), since })).status).toBe(200);
+});
+
+it("has no page for someone in danger before the owner said yes to it, and then keeps it like the rest", async () => {
+  await expect(read("owner", "in-danger")).rejects.toMatchObject({ status: 404 });
+  await nothingMore(() => press("lead", "in-danger", { do: "edit", body: "One.", since: null }), 404);
+  looker.name = "vendor";
+  await expect(read("owner", "in-danger")).rejects.toMatchObject({ status: 404 });
+  // The preview's made-up checker sends nothing to anyone, so there it shows.
+  looker.name = "fake";
+  try {
+    const view = await read("checker", "in-danger"), page = pageOf(view, "in-danger");
+    expect([view.open, view.pages.map(({ slug }) => slug)]).toEqual(["in-danger", ["to-check", "reports", "held", "in-danger", "safety", "set-up"]]);
+    expect([page.title, page.body.split("\n")]).toEqual([first.care.title, [...first.care.steps]]);
+    expect(page.body.length).toBeLessThanOrEqual(HOW_LONGEST);
+    expect((await press("lead", "in-danger", { do: "edit", body: "Call 911 first.", since: null })).status).toBe(200);
+    expect(pageOf(await read("checker"), "in-danger")).toMatchObject({ body: "Call 911 first.", changed: { by: "lead" } });
+  } finally { looker.name = "off"; }
 });

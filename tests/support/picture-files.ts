@@ -19,6 +19,9 @@ export const jpegFile = ({ width = 640, height = 640, before = [JFIF], after = [
   segment(0xdb, [0, ...Array<number>(64).fill(1)]), segment(0xc0, [8, ...big(height).slice(2), ...big(width).slice(2), 1, 1, 0x11, 0]),
   segment(0xda, [1, 1, 0, 0, 63, 0]), [1, 2, 0xff, 0, 3, 0xff, 0xd0, 4], ...after, [0xff, 0xd9]);
 
+/** A picture that `createFakeLooker` answers about as these marks say. */
+export const markedJpeg = (marks: string) => jpegFile({ after: [marks] });
+
 export function chunk(name: string, data: Part = []) {
   const body = join(name, data);
   return join(big(body.length - 4), body, big(crc32(body)));

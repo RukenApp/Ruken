@@ -17,7 +17,7 @@ export const LIMITS = {
 
 /**
  * Uploads into one post that can start in a day, and ever. `FanClip.uploads` counts them all and has no days, so those of a day are in
- * `RateLimit`, by post and by Chicago's day. Whoever gives an upload its number asks both, in that same transaction (unit A3).
+ * `RateLimit`, by post and by Chicago's day. `startUpload()` asks both, in the transaction that gives an upload its number.
  */
 export const UPLOADS_A_DAY = 5;
 export const UPLOADS_MOST = 20;
@@ -35,6 +35,8 @@ export const CLIP_BYTES = 95_000_000;
 export const CLIP_LEAST_MS = 15_000;
 export const CLIP_MOST_MS = 60_500;
 export const SAYS_MOST = 100;
+/** How long the address of a clip's file is good for, and the longest that a browser keeps one. So that long after a clip is hidden nobody can play it. */
+export const ADDRESS_MS = 5 * 60_000;
 // And these two of what a place says. A title is cut to it. A longer name is no name of theirs.
 export const STREAM_TITLE_MOST = 300;
 export const CHANNEL_NAME_MOST = 100;

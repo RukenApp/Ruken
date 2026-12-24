@@ -1,11 +1,12 @@
-import { systemClock } from "../../../lib/clock.ts";
-import { prisma } from "../../../lib/server/db.ts";
+import { systemClock, type Clock } from "../../../lib/clock.ts";
+import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { ageBand, heldAt, type Viewer } from "../../accounts/accounts.ts";
 import { visibleAges } from "../../games/games.ts";
 import { apartSql, notApart } from "../../people/people.ts";
 import { chicagoDay } from "../../record/record.ts";
-import { EMPTY_DRAFT_MS, LIMITS } from "../limits.ts";
+import { EMPTY_DRAFT_MS, LIMITS, UPLOADS_A_DAY, UPLOADS_MOST } from "../limits.ts";
 import { notBuilt } from "../not-built.ts";
 import type { PostState, SeenPost } from "../ports.ts";
 import type { NoClip } from "../posts.ts";
@@ -245,3 +246,41 @@ export async function addToDay(postId: string, what: "watched" | "played", now: 
  */
 export const fromLock: (tx: Prisma.TransactionClient, postId: string, rest: { to: "shown" } | { to: "sent_back"; why: Why }, now: Date) =>
   Promise<PostState | null> = notBuilt;
+
+/**
+ * The number of the clip that is here and of the upload that began last, of a post of theirs that takes a file now. It holds the post, so
+ * nothing sends, locks or deletes it meanwhile.
+ */
+async function takesFile(tx: Tx, userId: string, postId: string) {
+  const [post] = await tx.$queryRaw<{ id: string }[]>`SELECT "id" FROM "CreatorPost" WHERE "id" = ${postId} AND "creatorUserId" = ${userId}
+    AND "kind" = 'clip' AND "state" IN ('draft', 'sent_back', 'failed') FOR NO KEY UPDATE`;
+  return post ? tx.fanClip.findUnique({ where: { postId }, select: { round: true, uploads: true } }) : null;
+}
+
+/**
+ * The number of an upload that starts now, which no other gets. `missing`: there is no such post of theirs that takes a file. `most`: this post
+ * had all its twenty. `day`: five of it began today. Both are asked once the post is known to be theirs, so nobody can use up what another has.
+ */
+export const startUpload = (userId: string, postId: string, clock: Clock) => prisma().$transaction(async (tx): Promise<number | "missing" | "most" | "day"> => {
+  const clip = await takesFile(tx, userId, postId);
+  if (!clip) return "missing";
+  if (clip.uploads >= UPLOADS_MOST) return "most";
+  const key = `api:fan-clip:${postId}:${chicagoDay(new Date(clock.epochMs())).day}`;
+  if (!(await createRateLimiter(tx as PrismaClient, clock).hit(key, { max: UPLOADS_A_DAY, windowMs: 24 * 60 * 60_000 })).allowed) return "day";
+  const { uploads } = await tx.fanClip.update({ where: { postId }, data: { uploads: { increment: 1 } }, select: { uploads: true } });
+  return uploads;
+});
+
+/**
+ * Puts a file that is whole in its post. Null when the post takes none any more, or another upload began since, and then nothing changes.
+ * `before` is the number of the clip whose place it takes, or 0, and `sent` says that it was sent once, so our AI looked at it or still can.
+ */
+export const keepUpload = (userId: string, postId: string, { round, type, bytes }: { round: number; type: string; bytes: number }, now: Date) =>
+  prisma().$transaction(async tx => {
+    const clip = await takesFile(tx, userId, postId);
+    if (clip?.uploads !== round) return null;
+    const before = clip.round;
+    await tx.fanClip.update({ where: { postId }, data: { round, type, bytes, cameAt: now,
+      failed: null, width: null, height: null, durationMs: null, sizes: [], encodedAt: null, tries: 0 } });
+    return { before, sent: await tx.fanClipSent.count({ where: { postId, round: before } }) > 0 };
+  });

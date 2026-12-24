@@ -2,7 +2,7 @@
 // checker when there is no money. What we sent and what OpenAI says in words stay in here: only numbers and the kind of failure
 // come out, so no log or error report can hold the rest.
 import { realClock, type Clock } from "../machines/budget.ts";
-import { FLAGS, type Answer, type Flag, type Look, type Looker, type Picture, type Stopped } from "./looker.ts";
+import { FLAGS, type Answer, type Flag, type Look, type Looker, type Picture, type Sound, type Stopped } from "./looker.ts";
 
 const API = "https://api.openai.com/v1";
 
@@ -16,6 +16,12 @@ const microsOf = (tokens: number) => Math.ceil(tokens * (tokens > 272_000 ? 2 : 
  * about 240. Its page doesn't name this model, so a still sets aside as much as a picture until Unit C has measured one.
  */
 const PICTURE_TOKENS = 5_000;
+
+/** A minute of sound costs $0.0045 to write down. Read on 2026-12-24. */
+const MINUTE_MICROS = 4_500;
+const HEAR_MS = 10_000;
+/** Nobody says this much in a minute, so more than that isn't what was said. */
+const MOST_SAID = 8_000;
 
 const waitMs = (look: Look) => look.stills ? 20_000 : look.pictures.length ? 15_000 : 8_000;
 
@@ -35,17 +41,20 @@ const askedOf = ({ rules, wrote, around, pictures, stills, questions }: Look) =>
   prompt_cache_options: { mode: "explicit" },
 });
 
-/** The most a look can cost: one token for each byte of words, which no text goes over, and the most its pictures count for. */
-function most(look: Look): number {
+/** The most a look can cost: one token for each byte of words, which no text goes over, and the most its pictures count for. Sound costs by the minute. */
+function most(look: Look | Sound): number {
+  if ("ms" in look) return Math.ceil(look.ms / 60_000) * MINUTE_MICROS;
   return microsOf(Buffer.byteLength(askedOf({ ...look, pictures: [] })) + look.pictures.length * PICTURE_TOKENS);
 }
 
-/** What OpenAI's free checker calls each harm. It has no word for a scam or for private details. */
+/** What OpenAI's free checker calls each of them. It has no word for a scam or for private details. */
 const CATEGORIES: Readonly<Record<Flag, readonly string[]>> = {
   child: ["sexual/minors"],
   sexual: ["sexual"],
   attack: ["harassment", "harassment/threatening", "hate", "hate/threatening"],
   gore: ["violence/graphic"],
+  // Telling others how to do it is another one, and says nothing about who wrote it.
+  self_harm: ["self-harm", "self-harm/intent"],
 };
 
 const field = (value: unknown, name: string): unknown =>
@@ -70,7 +79,7 @@ const TURNED_AWAY = [401, 403, 404, 429];
 const CANT_OPEN = /^(?:(?:invalid_)?image_(?:parse_error|format|url|(?:file_)?too_(?:large|small)|file_not_found)|invalid_base64_image|(?:invalid|unsupported|empty|failed_to_download)_image(?:_\w+)?)$/;
 
 /** What a reply that isn't an answer means. Both kinds of 429 look alike, so the code decides. Its message is never read. */
-function failureOf(status: number, said: unknown, { pictures }: Look): "refused" | "unread" | Stopped {
+function failureOf(status: number, said: unknown, { pictures = [] }: Partial<Look>): "refused" | "unread" | Stopped {
   const words = (name: string) => String(field(field(said, "error"), name) ?? "");
   const code = words("code"), param = words("param");
   // 404 is a model this key can't use.
@@ -79,7 +88,7 @@ function failureOf(status: number, said: unknown, { pictures }: Look): "refused"
   if (status < 400 || status === 408 || status >= 500) return "later";
   // `invalid_prompt` can mean a block or a bad call, and a possible refusal is never read as anything less.
   if (/policy|moderation|safety/.test(code) || code === "invalid_prompt") return "refused";
-  if (CANT_OPEN.test(code)) return "unread";
+  if (CANT_OPEN.test(code) || param === "file") return "unread";
   // Only a named part of our call is our mistake. `input` holds the pictures too, so with one in it that names no mistake.
   if (param && !/image/.test(code + param) && !(pictures.length && param.startsWith("input"))) return "mistake";
   // OpenAI may block a picture and not say so. One with no reason we know goes to the owner first. Words go to staff.
@@ -99,7 +108,7 @@ export function createOpenAiLooker({ key, clock = realClock, ...options }: OpenA
   const send: NonNullable<OpenAiOptions["fetch"]> = options.fetch ?? fetch;
 
   /** Sends one call. Null is no answer in time, or none at all. */
-  async function post(path: string, body: string, ms: number): Promise<{ status: number; said: unknown } | null> {
+  async function post(path: string, body: string | FormData, ms: number): Promise<{ status: number; said: unknown } | null> {
     const stop = new AbortController();
     let timer: unknown;
     const late = new Promise<null>(resolve => { timer = clock.setTimeout(() => { resolve(null); stop.abort(); }, ms); });
@@ -108,7 +117,8 @@ export function createOpenAiLooker({ key, clock = realClock, ...options }: OpenA
         method: "POST", body, signal: stop.signal,
         // What a member wrote goes to this address and no other.
         redirect: "manual",
-        headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json", "User-Agent": "ruken" },
+        // A form names its own type, with the line that parts it.
+        headers: { Authorization: `Bearer ${key}`, ...typeof body === "string" && { "Content-Type": "application/json" }, "User-Agent": "ruken" },
       });
       return { status: answer.status, said: parsed(await answer.text()) };
     };
@@ -146,6 +156,19 @@ export function createOpenAiLooker({ key, clock = realClock, ...options }: OpenA
       const results = field(reply.said, "results"), categories = Array.isArray(results) ? field(results[0], "categories") : undefined;
       if (typeof categories !== "object" || categories === null) return { got: "unread" };
       return { got: "flags", flags: FLAGS.filter(flag => CATEGORIES[flag].some(name => field(categories, name) === true)) };
+    },
+    async hear(sound) {
+      const form = new FormData();
+      form.set("model", "gpt-transcribe");
+      form.set("response_format", "json");
+      form.set("file", new File([new Uint8Array(sound.bytes)], "sound.m4a", { type: "audio/mp4" }));
+      const reply = await post("/audio/transcriptions", form, HEAR_MS);
+      if (!reply) return { got: "later", costMicros: most(sound) };
+      const { status, said } = reply;
+      if (status !== 200) return { got: failureOf(status, said, {}), costMicros: TURNED_AWAY.includes(status) ? 0 : most(sound) };
+      const words = field(said, "text"), seconds = field(field(said, "usage"), "seconds");
+      const costMicros = typeof seconds === "number" && Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds * MINUTE_MICROS / 60) : most(sound);
+      return typeof words === "string" && words.length <= MOST_SAID ? { got: "words", words: words.trim(), costMicros } : { got: "unread", costMicros };
     },
   };
 }

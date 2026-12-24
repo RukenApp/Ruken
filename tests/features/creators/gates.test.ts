@@ -30,9 +30,12 @@ it("is shut on Ruken's own address and on the Worker's, each of the six, as the 
   for (const door of gates) expect(gate({ auth: {} as { production: boolean } }, door, undefined, shut, first), door).toBe(false);
 });
 
-it("asks no gate for cleaning up, for deleting one's own post or for unlinking one's own channel", () => {
-  expect(NO_GATE).toEqual({ "/jobs/creators": ["POST"], "/api/creators/posts/[post=id]": ["DELETE"], "/api/creators/streams/[place=place]": ["DELETE"] });
-  // The job has nothing else, so no gate is named for it. What else the two others take asks theirs.
+it("asks no gate for cleaning up, for taking back what is one's own, or for what staff still owe an answer", () => {
+  expect(NO_GATE).toEqual({
+    "/jobs/creators": ["POST"], "/studio/creator": ["load"], "/api/creators/posts/[post=id]": ["DELETE"], "/api/creators/streams/[place=place]": ["DELETE"],
+    "/staff/reports/clip/[post=id]": ["load"], "/api/staff/creators/posts/[post=id]": ["PUT"],
+  });
+  // The job has nothing else, so no gate is named for it. What else the others take asks theirs, and so does what links to them.
   expect(Object.keys(NO_GATE).filter(address => !(address in ROUTES))).toEqual(["/jobs/creators"]);
 });
 

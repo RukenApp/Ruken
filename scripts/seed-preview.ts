@@ -514,7 +514,8 @@ async function seedPage(db: PrismaClient, { id: gameId, publicId, state }: typeo
     const id = `seed-picture-${publicId}-${shot.position}`;
     await db.gamePicture.upsert({
       where: { id }, update: {},
-      create: { id, gameId, ...shot, contentType: "image/jpeg", bytes: statSync(file).size, width: 800, height: 450 },
+      // Like its clips, they came before our AI looked at what is new in a game.
+      create: { id, gameId, ...shot, contentType: "image/jpeg", bytes: statSync(file).size, width: 800, height: 450, createdAt: START },
     });
   }
   if (state !== "live") return;

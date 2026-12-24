@@ -1,15 +1,22 @@
 import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
 import { send } from "../actions/actions.browser.ts";
-import type { PostKind } from "./views.ts";
+import type { LabelKind, PostKind } from "./views.ts";
 
 /**
- * Locks a post that could harm a child, as it read when it was opened. `waits` is one that is hidden, and that the Owner gets once our
- * file storage works. `gone` is one that changed since, that was deleted, that the Owner has already, or that somebody else decides on.
+ * Locks a post, a private message, a name, a line or a link that could harm a child, as it read when it was opened. `waits` is one that is hidden, and
+ * that the Owner gets once our file storage works. `gone` is one that changed since, that was deleted, that the Owner has already, or that somebody else
+ * decides on.
  */
-export async function lockPost(post: { kind: PostKind; id: string; version: string }, room: "held" | "reports"): Promise<"locked" | "waits" | "gone" | "limited" | "failed"> {
-  const { kind, id, version } = post;
+export const lockPost = ({ kind, id, version }: { kind: PostKind | LabelKind | "message"; id: string; version: string }, room: "held" | "reports") =>
+  press("/api/staff/child-safety", { kind, id, version, room });
+/** The same for a picture that is up, by its check. */
+export const lockPicture = (id: string) => press("/api/staff/held/" + id, { do: "lock" });
+/** The same for a clip or a picture of a game, by its file. `gone` is one that isn't in the game any more. */
+export const lockFile = (file: string, room: "games" | "reports") => press("/api/staff/child-safety", { file, room });
+
+async function press(path: string, body: Record<string, string>): Promise<"locked" | "waits" | "gone" | "limited" | "failed"> {
   try {
-    const { ok, status } = await send("/api/staff/child-safety", { method: "POST", body: { kind, id, version, room } },
+    const { ok, status } = await send(path, { method: "POST", body },
       ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
     return status === 202 ? "waits" : ok ? "locked" : status === 404 || status === 409 ? "gone" : status === 429 ? "limited" : "failed";
   } catch { return "failed"; }

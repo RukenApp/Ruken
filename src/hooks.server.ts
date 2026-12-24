@@ -8,6 +8,7 @@ import { sequence } from "@sveltejs/kit/hooks";
 import type { RequestEvent } from "@sveltejs/kit";
 import { version } from "$app/env";
 import { accountsOf, cookiePolicy, copyAuthCookies } from "./features/accounts/accounts.ts";
+import { isGoodAddress } from "./features/creators/creators.ts";
 import { isStaffAccount, STAFF_HEADERS, STAFF_SIGN_IN, staffOf, staffRoute } from "./features/staff/staff.ts";
 import { premiumAccess } from "./features/membership/membership.ts";
 import { systemClock } from "./lib/clock.ts";
@@ -52,8 +53,11 @@ const identify: Handle = async ({ event, resolve }) => {
   locals.pendingDeletion = null;
   locals.held = null;
   locals.choiceOf = null;
+  const cookie = cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName);
+  // A fan clip plays in many pieces. At an address that is still good for this reader, none of them asks the database anything, not even who they are.
+  if (event.route.id === "/media/fan/[post=id]/[round]/[file]" && isGoodAddress(locals.root, url, cookie || null)) return resolve(event);
   let refreshed: string[] = [];
-  if (!url.pathname.startsWith("/api/v1/") && cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName)) {
+  if (!url.pathname.startsWith("/api/v1/") && cookie) {
     const session = await accountsOf(locals.root).session(request.headers);
     if (session?.identity) {
       locals.choiceOf = session.identity.userId;

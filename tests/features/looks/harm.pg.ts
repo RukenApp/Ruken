@@ -5,21 +5,27 @@ import { beginDeletion, finishDeletion } from "../../../src/features/accounts/re
 import { clearCases, lockWords, wordsLocked, type SafetyFacts } from "../../../src/features/childsafety/childsafety.ts";
 import { reportWords, returnWords, sweepLooks } from "../../../src/features/looks/looks.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
+import { pageEditor } from "../../../src/features/profiles/profiles.ts";
+import { editorRepository } from "../../../src/features/profiles/repository.ts";
 import { appendRecord, setAiLimit, wantLook, type StaffJob } from "../../../src/features/record/record.ts";
 import { answerReview, makerReviews, reviewRepository, reviewsOf } from "../../../src/features/reviews/reviews.ts";
 import type { CaseView } from "../../../src/features/staff/rooms/child-safety.browser.ts";
-import { judgedThings } from "../../../src/features/staff/repository.ts";
+import { heldRows, judgedThings } from "../../../src/features/staff/repository.ts";
+import type { GonePost, ReportedPost } from "../../../src/features/staff/views.ts";
 import { shellOf } from "../../../src/features/staff/staff.ts";
 import { repliesOf, thread } from "../../../src/features/talks/talks.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { createFakeLinkChecker } from "../../../src/lib/server/link-check.ts";
 import { createFakeLooker, type Look, type Looker } from "../../../src/lib/server/looker.ts";
+import { createFakePictureChecker } from "../../../src/lib/server/picture-check.ts";
 import { POST as lockIt } from "../../../src/routes/api/staff/child-safety/+server.ts";
 import { POST as answer } from "../../../src/routes/api/staff/child-safety/[id=id]/+server.ts";
 import { POST as decide } from "../../../src/routes/api/staff/held/[id=id]/+server.ts";
 import { load as opened } from "../../../src/routes/staff/child-safety/[id=id]/+page.server.ts";
+import { load as onReport } from "../../../src/routes/staff/reports/post/[kind=post]/[id=id]/+page.server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork, pressBy } from "../../support/press.ts";
@@ -65,6 +71,11 @@ async function said(id: string, body: object) {
 /** The case as this person opens it, or the status they get. */
 async function open(id: string, staff = ava) {
   try { return (await opened({ url: new URL(origin), params: { id }, locals: locals(staff) } as never) as { view: CaseView }).view; }
+  catch (cause) { return (cause as { status?: number }).status; }
+}
+/** The page of a post as this person opens it, or the status they get. */
+async function pageOf(staff: Staff, kind: Kind, id: string) {
+  try { return (await onReport({ url: new URL(origin), params: { kind, id }, locals: locals(staff) } as never) as { view: ReportedPost | GonePost }).view; }
   catch (cause) { return (cause as { status?: number }).status; }
 }
 
@@ -298,6 +309,19 @@ for (const kind of KINDS) it(`asks staff about all else our AI said of a ${kind}
   expect((await casesOf(id)).length).toBe(1);
 });
 
+it("still leaves words alone that staff let stay after that, once our AI no longer asks who may need help", async () => {
+  await db.staffSwitch.create({ data: { name: "ai_look_care", off: false, why: "A test", byId: "ava", at: new Date() } });
+  const wrote = `[child 90] [scam 97] Free coins ${++made} for all of you`, id = await post("reply", await person(), wrote), row = await locked(id);
+  expect(await said(row.id, notHarm)).toEqual([200, { result: "up" }]);
+  const card = await db.aiFlag.findFirstOrThrow({ where: { thingId: id } });
+  expect((await send(decide, rae, { id: card.id }, { do: "leave-up" })).status).toBe(204);
+  await db.staffSwitch.deleteMany({ where: { name: "ai_look_care" } });
+  // Someone else writes the same under a talk that says the same.
+  const again = await post("reply", await person(), wrote);
+  await sweep();
+  expect([await casesOf(again), await db.aiFlag.count({ where: { thingId: again } }), (await now("reply", again)).hiddenAt]).toEqual([[], 0, null]);
+});
+
 for (const kind of KINDS) it(`keeps only our copy of a ${kind} that its writer deleted, and says so before the Owner answers`, async () => {
   const wrote = words(), id = await post(kind, await person(), wrote), row = await locked(id);
   expect(await said(row.id, notHarmGone)).toEqual([409, null]);
@@ -506,6 +530,85 @@ it("clears nothing about someone without a page while another lock of theirs isn
   expect([seen.over, (await caseOf(row.id)).facts, await copyOf(row)]).toEqual([true, row.facts, wrote]);
 });
 
+for (const kind of ["name", "line"] as const) it(`hides a ${kind} that could harm a child, brings it back after a wrong call, and hides it each time it is picked again after a report`, async () => {
+  const by = await person(), wrote = words(), editor = editorRepository(by, db);
+  const save = (said: string) => editor.update(kind === "name" ? { name: said } : { oneLine: said }, undefined, { name: "fake" });
+  const reads = async () => { const { name, oneLine, hid } = await editor.read(); return [kind === "name" ? name : oneLine, hid[kind]]; };
+  const away = [kind === "name" ? expect.stringMatching(/^Player \d{4}$/) as unknown : "", "waits"];
+  await save(wrote);
+  const row = await locked(by);
+  expect([await reads(), await told(by), await copyOf(row), await db.aiFlag.count({ where: { decidedAt: null } })]).toEqual([away, [HID], wrote, 0]);
+  expect(await open(row.id)).toMatchObject({ kind: "words", uploaderId: by, wasUp: true, post: { kind, back: "up" }, facts: { post: { game: "", address: "/@" + by, answers: null } } });
+  expect(await said(row.id, notHarm)).toEqual([200, { result: "up" }]);
+  expect([await reads(), await told(by)]).toEqual([[wrote, null], [HID, BACK]]);
+  // It still says the words, so a report after all hides it again. A new one shows at once, and the old one doesn't come back that way.
+  expect(await said(row.id, report)).toEqual([204, null]);
+  expect(await reads()).toEqual(away);
+  await save("Moss");
+  expect(await reads()).toEqual(["Moss", null]);
+  await save(wrote);
+  await sweep();
+  expect([await reads(), (await casesOf(by)).length]).toEqual([away, 2]);
+});
+
+it("leaves a name to the Owner alone when our AI finds harm in it after staff took it down, and staff's call stands after a wrong one", async () => {
+  const by = await person(), wrote = words(), about = { kind: "name", thingId: by }, owners = () => db.aiFlag.count({ where: { ...about, decision: "locked" } });
+  await editorRepository(by, db).update({ name: wrote }, undefined, { name: "fake" });
+  const card = await db.aiFlag.create({ data: { ...about, personId: by, reason: "scam", wouldHide: false, at: new Date() } });
+  const row = await locked(by, once(async () => { expect((await send(decide, rae, { id: card.id }, { do: "take-down", reason: "scam" })).status).toBe(204); }));
+  expect([await owners(), await copyOf(row), await told(by)]).toEqual([1, wrote, [["message_taken_down", "scam"]]]);
+  expect(await said(row.id, notHarm)).toEqual([200, { result: "down" }]);
+  expect([await owners(), (await editorRepository(by, db).read()).hid.name, (await db.aiFlag.findUniqueOrThrow({ where: { id: card.id } })).kept]).toEqual([0, "down", wrote]);
+});
+
+/** A page's own editor, with every checker that saving goes through. */
+const editorOf = (by: string) => pageEditor(by, files, { pictures: createFakePictureChecker(), links: createFakeLinkChecker(), looker: fake });
+const linkOf = async (by: string) => (await db.pageLink.findFirstOrThrow({ where: { page: { userId: by } } })).id;
+
+it("hides a link that could harm a child for the Owner alone, brings it back after a wrong call, and after a report hides it under any title", async () => {
+  const by = await person(), wrote = words(), url = "https://example.com/meet";
+  const save = async (title: string, at = url, id?: string) => expect(await editorOf(by).link({ kind: "link", title, url: at }, id)).toBeNull();
+  await save(wrote);
+  const id = await linkOf(by), row = await locked(id);
+  /** Whether it is up, and whether Held has it among what our checks stopped. */
+  const reads = async () => [(await db.mediaCheck.findUniqueOrThrow({ where: { kind_key: { kind: "link", key: id } } })).state, (await heldRows().waiting(["link"], null)).rows.some(one => one.key === id)];
+  expect([await reads(), await told(by), await copyOf(row), await db.aiFlag.count({ where: { decidedAt: null } })]).toEqual([["held", false], [HID], `${wrote}\n${url}`, 0]);
+  expect(await open(row.id)).toMatchObject({ kind: "words", uploaderId: by, wasUp: true, post: { kind: "link", back: "up" }, facts: { post: { game: "", address: "/@" + by, answers: null } } });
+  // It gets another title while it is hidden. Nothing looked at that one, so it waits for a look once it is up.
+  await save("Oak", url, id);
+  expect(await said(row.id, notHarm)).toEqual([200, { result: "up" }]);
+  expect([await reads(), await told(by)]).toEqual([["shown", false], [HID, BACK]]);
+  expect(await db.aiLook.findUniqueOrThrow({ where: { kind_thingId: { kind: "link", thingId: id } } })).toMatchObject({ state: "waiting", scores: null });
+  // The harm can be in the address, so another title doesn't keep it up. What it says now gets a case of its own.
+  await save("Moss", url, id);
+  expect(await said(row.id, report)).toEqual([204, null]);
+  expect([await reads(), (await casesOf(id)).length]).toEqual([["held", false], 2]);
+  // A new address ends that. The old one with those words is locked again when it comes back.
+  await save("Moss", "https://example.com/moss", id);
+  expect(await reads()).toEqual(["shown", false]);
+  await save(wrote, url, id);
+  await sweep();
+  expect(await reads()).toEqual(["held", false]);
+});
+
+for (const kind of ["name", "link"] as const) it(`locks a ${kind} only as it was read, with the looks off by then too`, async () => {
+  const by = await person(), url = "https://example.com/moss", own = kind === "name" ? by : undefined;
+  const save = async (said: string, id?: string) => expect(await (kind === "name" ? editorOf(by).name(said) : editorOf(by).link({ kind, title: said, url }, id))).toBeNull();
+  await save("Moss");
+  const id = own ?? await linkOf(by), version = async () => (await db.aiLook.findUniqueOrThrow({ where: { kind_thingId: { kind, thingId: id } } })).at.toISOString();
+  const lockAt = async (seen: string) => (await send(lockIt, rae, {}, { room: "held", kind, id, version: seen })).status, read = await version();
+  // Nobody can lock one until the Privacy page says what that keeps, as with a post.
+  const day = looks.postLockSince;
+  looks.postLockSince = null;
+  try { expect(await lockAt(read)).toBe(404); } finally { looks.postLockSince = day; }
+  await db.staffSwitch.deleteMany();
+  await Bun.sleep(5);
+  await save("Fern", id);
+  expect([await lockAt(read), await lockAt(await version())]).toEqual([409, 204]);
+  const [row] = await casesOf(id);
+  expect([await copyOf(row!), await told(by)]).toEqual([kind === "name" ? "Fern" : `Fern\n${url}`, [HID]]);
+});
+
 /** Waits until this many of our own queries wait for a lock. */
 async function queued(count: number) {
   for (let i = 0; ; i++) {
@@ -595,6 +698,70 @@ it("locks a post that is hidden already, tells its writer nothing new, and leave
   }
 });
 
+for (const kind of KINDS) it(`opens a ${kind} that staff took down for whoever may decide, who can lock it there, and after that says only that it is locked`, async () => {
+  const by = await person(), wrote = `Meet me ${++made}`, id = await post(kind, by, wrote);
+  await mark(kind, id, { hiddenAt: new Date(Date.now() - 1000), hiddenById: "lena", hiddenReason: "scam" });
+  const before = await whole(kind, id), version = (await now(kind, id)).changedAt.toISOString(), down = { kind, id, down: true, locks: true, own: null, reports: [], version, [kind === "talk" ? "title" : "words"]: wrote };
+  for (const staff of [rae, lena, ava]) expect(await pageOf(staff, kind, id), staff.userId).toMatchObject({ ...down, owner: staff === ava });
+  expect(await lock(rae, kind, id, { room: "reports" })).toBe(204);
+  const [row, ...more] = await casesOf(id);
+  // It was hidden already, so nothing about it changes, and its writer hears nothing.
+  expect([more, await copyOf(row!), await whole(kind, id), await told(by)]).toEqual([[], wrote, before, []]);
+  expect(await locks()).toMatchObject([{ actor: "person", actorId: "rae", job: "checker", room: "reports", subjectKind: kind, subjectId: id, detail: { case: row!.id } }]);
+  const pages = () => Promise.all([rae, lena, ava].map(staff => pageOf(staff, kind, id))), says = [rae, lena, ava].map(staff => ({ kind, id, owner: staff === ava, gone: "locked" }));
+  expect(await pages()).toEqual(says);
+  // A wrong call leaves it down, as staff had taken it down, and it can be locked again.
+  await openWords(row!.id);
+  expect(await said(row!.id, notHarm)).toEqual([200, { result: "down" }]);
+  expect(await pageOf(lena, kind, id)).toMatchObject(down);
+  expect(await lock(lena, kind, id, { room: "reports" })).toBe(204);
+  await remove(kind, id);
+  expect(await pages()).toEqual(says);
+});
+
+it("opens a post that staff took down for nobody whose own case it is, and tells nobody on staff that theirs was locked", async () => {
+  const [mine, reported] = [await post("talk", "rae", `Meet me ${++made}`), await post("talk", await person(), `Meet me ${++made}`)], at = new Date();
+  await db.talkReport.create({ data: { talkId: reported, userId: "rae", reason: "other", madeAt: at, changedAt: at } });
+  for (const id of [mine, reported]) await mark("talk", id, { hiddenAt: new Date(Date.now() - 1000), hiddenById: "lena", hiddenReason: "scam" });
+  expect([await pageOf(rae, "talk", mine), await lock(rae, "talk", mine, { room: "reports" })]).toEqual([404, 404]);
+  expect(await pageOf(rae, "talk", reported)).toMatchObject({ down: true, own: "reported" });
+  expect(await lock(rae, "talk", reported, { room: "reports" })).toBe(404);
+  expect(await lock(lena, "talk", mine, { room: "reports" })).toBe(204);
+  expect([await pageOf(rae, "talk", mine), await pageOf(lena, "talk", mine)]).toEqual([404, { kind: "talk", id: mine, owner: false, gone: "locked" }]);
+  // While the Privacy page doesn't cover it, all is as it was: the Owner alone reads it.
+  const day = looks.postLockSince;
+  looks.postLockSince = null;
+  try { expect([await pageOf(lena, "talk", reported), await pageOf(ava, "talk", reported)]).toMatchObject([404, { down: true, locks: false, own: null, owner: true }]); }
+  finally { looks.postLockSince = day; }
+});
+
+it("has a line in the record for everyone who opens a post that staff took down, before they read it, and none for a page that shows nothing of it", async () => {
+  const by = await person(), at = new Date(Date.now() - 1000), id = await post("talk", by, `Meet me ${++made}`), mine = await post("reply", "rae", `Meet me ${++made}`);
+  const lines = (actorId?: string) => db.staffRecord.findMany({ where: { action: "report.post.open", actorId } }), openers = async () => (await lines()).map(({ actorId }) => actorId).sort();
+  await pageOf(rae, "talk", id);
+  // Until it is down it is a report like any other.
+  expect(await lines()).toEqual([]);
+  for (const [kind, one] of [["talk", id], ["reply", mine]] as const) await mark(kind, one, { hiddenAt: at, hiddenById: "lena", hiddenReason: "scam" });
+  await db.$executeRaw`ALTER TABLE "StaffRecord" ADD CONSTRAINT nothing_new CHECK (action <> 'report.post.open') NOT VALID`;
+  try { expect(await pageOf(rae, "talk", id)).toBeUndefined(); }
+  finally { await db.$executeRaw`ALTER TABLE "StaffRecord" DROP CONSTRAINT nothing_new`; }
+  for (const staff of [rae, lena, ava]) {
+    expect(await pageOf(staff, "talk", id)).toMatchObject({ down: true });
+    expect(await lines(staff.userId)).toMatchObject([{ actor: "person", job: staff.job, room: "reports", subjectKind: "talk", subjectId: id, why: null, detail: null, doneAlone: false }]);
+  }
+  // Theirs isn't there for them.
+  expect([await pageOf(rae, "reply", mine), await openers()]).toEqual([404, ["ava", "lena", "rae"]]);
+  // One that is locked is the Owner's alone, in Child safety, and what its page says is no look at it.
+  expect(await lock(lena, "talk", id, { room: "reports" })).toBe(204);
+  for (const staff of [rae, lena, ava]) expect(await pageOf(staff, "talk", id)).toEqual({ kind: "talk", id, owner: staff === ava, gone: "locked" });
+  expect(await openers()).toHaveLength(3);
+  // The Owner has a line also while nobody can lock one yet.
+  const day = looks.postLockSince;
+  looks.postLockSince = null;
+  try { expect([await pageOf(lena, "reply", mine), await pageOf(ava, "reply", mine), await openers()]).toMatchObject([404, { down: true, locks: false }, ["ava", "ava", "lena", "rae"]]); }
+  finally { looks.postLockSince = day; }
+});
+
 it("locks only the words that were read, and changes nothing about a post that is gone, says nothing or is their own", async () => {
   const by = await person(), id = await post("talk", by, `Meet me ${++made}`), seen = (await now("talk", id)).changedAt.toISOString();
   await mark("talk", id, { changedAt: new Date(Date.now() + 1000) }, "Something else");
@@ -625,6 +792,8 @@ it("hides a post at once when our store is down, keeps it from everyone's presse
     expect(quiet.mock.calls.map(([problem]) => String(problem))).toEqual(Array(4).fill("Error: A post that a person locked has no case yet"));
     for (const go of ["put-back", "keep-hidden"]) expect((await send(decide, lena, { id: card.id }, { do: go })).status).toBe(409);
     expect(await now("reply", hidden)).toMatchObject({ hiddenAt, hiddenById: null });
+    // Its page says that it is locked, and nothing of what it says, though the Owner has no case yet.
+    for (const [kind, one] of [["talk", id], ["reply", hidden]] as const) expect(await pageOf(lena, kind, one)).toEqual({ kind, id: one, owner: false, gone: "locked" });
     // Nor does the week's check of our AI's calls show what they say.
     expect((await judgedThings([["talk", id], ["reply", hidden]].map(([subjectKind, subjectId]) => ({ purpose: "post", subjectKind: subjectKind!, subjectId: subjectId! })))).size).toBe(0);
 

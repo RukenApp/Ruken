@@ -3,6 +3,7 @@ import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { whole } from "../../../lib/whole.ts";
 import { WAITING } from "../../profiles/profiles.ts";
+import { notOnCards } from "./reads.ts";
 
 // What waits for a person: pictures, banners and links a check held. `profiles` owns these rows and makes each decision.
 
@@ -18,12 +19,12 @@ export function heldRows(clock: Clock = systemClock, db: PrismaClient = prisma()
   return {
     /**
      * The ones waiting longest, first. Each state is read on its own, so the index gives them in order and stops at a
-     * page: asking for both at once would read and sort every one that waits.
+     * page: asking for both at once would read and sort every one that waits. A link our AI has a card about is on that card.
      */
     async waiting(kinds: readonly HeldKind[], after: Place | null) {
-      const later = after && { at: { gte: after.at }, OR: [{ at: { gt: after.at } }, { at: after.at, id: { gt: after.id } }] };
+      const listed = await notOnCards(), later = after && { at: { gte: after.at }, OR: [{ at: { gt: after.at } }, { at: after.at, id: { gt: after.id } }] };
       const found = (await Promise.all(WAITING.map(state => db.mediaCheck.findMany({
-        where: { state, kind: { in: [...kinds] }, ...later }, orderBy: [{ at: "asc" }, { id: "asc" }], take: HELD_PAGE + 1,
+        where: { state, kind: { in: [...kinds] }, ...listed, ...later }, orderBy: [{ at: "asc" }, { id: "asc" }], take: HELD_PAGE + 1,
         select: { id: true, kind: true, key: true, state: true, why: true, aiCallId: true, at: true, ownerId: true,
           owner: { select: { name: true, makerPage: { select: { handle: true } } } } },
       })))).flat().sort((a, b) => a.at.getTime() - b.at.getTime() || (a.id < b.id ? -1 : 1));

@@ -12,15 +12,20 @@
   import type { EditorPage } from "./ports.ts";
 
   let { profile }: { profile: EditorPage } = $props();
-  const { pageEditor: w, checks: c } = pickProfileWords(getWords().locale);
+  const { pageEditor: w, checks: c, hid } = pickProfileWords(getWords().locale);
   const news = (kind: "photo" | "banner") => {
     const check = profile.checks[kind];
     return check ? check.state === "held" ? c.held : c.refused[kind] : undefined;
   };
+  /** A name or a line of theirs that others don't see says so in its row. */
+  const line = (kind: "name" | "line", up: string) => {
+    const state = profile.hid[kind];
+    return state ? hid[state].row : up;
+  };
   const rooms = $derived([
     { id: "address", icon: "globe", line: w.address(profile.handle) },
-    { id: "name", icon: "you", line: profile.name },
-    { id: "about", icon: "edit", line: profile.oneLine },
+    { id: "name", icon: "you", line: line("name", profile.name) },
+    { id: "about", icon: "edit", line: line("line", profile.oneLine) },
     { id: "photo", icon: "photo", line: news("photo") },
     { id: "banner", icon: "image", line: news("banner") },
     { id: "sections", icon: "edit", line: undefined },
@@ -40,8 +45,8 @@
     {/if}
     <nav aria-label={w.title}>
       {#each rooms as room (room.id)}
-        {@const check = room.id === "photo" || room.id === "banner" ? profile.checks[room.id] : null}
-        <a data-check={check?.state} href={room.id === "links" ? resolve("/make/page/links") : resolve("/make/page/[room]", { room: room.id })} aria-label={check ? w.rooms[room.id] + ". " + room.line : w.rooms[room.id]}>
+        {@const check = room.id === "photo" || room.id === "banner" ? profile.checks[room.id]?.state : room.id === "name" ? profile.hid.name : room.id === "about" ? profile.hid.line : null}
+        <a data-check={check} href={room.id === "links" ? resolve("/make/page/links") : resolve("/make/page/[room]", { room: room.id })} aria-label={check ? w.rooms[room.id] + ". " + room.line : w.rooms[room.id]}>
           {#if room.id === "photo" && profile.photo}
             <Row title={w.rooms.photo} line={room.line}>
               {#snippet picture()}<Face src={profile.photo ?? undefined} name={profile.name} />{/snippet}

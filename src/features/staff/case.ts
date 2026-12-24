@@ -37,16 +37,21 @@ function mediaOf(clips: Case["clips"], pictures: Case["pictures"], banner: strin
   return {
     clips: clips.flatMap(({ key, shape, ladder }) => {
       const size = ladder.find(n => n >= 720) ?? ladder.at(-1), folder = media(ladderFolderOf(key));
-      return size ? [{ src: folder + size + ".mp4", poster: folder + "poster.jpg", label: shape === "wide" ? studio.wide : studio.upright, held }] : [];
+      return size ? [{ key, src: folder + size + ".mp4", poster: folder + "poster.jpg", label: shape === "wide" ? studio.wide : studio.upright, held }] : [];
     }),
-    pictures: [...banner ? [banner] : [], ...pictures.map(({ key }) => key)].map(key => ({ src: media(key), held })),
+    pictures: [...banner ? [banner] : [], ...pictures.map(({ key }) => key)].map(key => ({ key, src: media(key), held })),
   };
+}
+
+/** What players see of a game: its clips, its pictures and those of the extras in its store. Whoever bought one that was taken out sees it still. */
+function upNow({ clips, pictures, bannerKey, extras }: Case): Media {
+  const own = mediaOf(clips, pictures, bannerKey, false);
+  return { ...own, pictures: [...own.pictures, ...extras.flatMap(({ name, pictureKey: key }) => key ? [{ key, src: media(key), held: false, extra: name }] : [])] };
 }
 
 /** What players see of a game now. What still waits for a check is in To check. */
 export const shownOf = (game: Case) => ({
-  maker: game.maker.name, oneLine: game.oneLine, about: game.about, href: game.state === "live" ? "/g/" + game.slug : null,
-  ...mediaOf(game.clips, game.pictures, game.bannerKey, false),
+  maker: game.maker.name, oneLine: game.oneLine, about: game.about, href: game.state === "live" ? "/g/" + game.slug : null, ...upNow(game),
 });
 
 export function caseView(game: Case, files: { path: string; bytes: number }[]) {
@@ -68,11 +73,11 @@ export function caseView(game: Case, files: { path: string; bytes: number }[]) {
   });
   const changes = GAME_PARTS.filter(part => held.has(part)).map(part => checks.parts[part][0]);
   if (game.livePullId && pull && game.livePullId !== pull.id) changes.push(staff.newFiles);
-  const waiting = mediaOf(game.heldClips, game.heldPictures, game.heldBannerKey, true), live = mediaOf(game.clips, game.pictures, game.bannerKey, false);
+  const waiting = mediaOf(game.heldClips, game.heldPictures, game.heldBannerKey, true), live = upNow(game);
   const clips = [...waiting.clips, ...live.clips], pictures = [...waiting.pictures, ...live.pictures];
   const updates = game.updates.map(u => {
     const key = u.heldPictureKey ?? u.pictureKey;
-    return { title: u.heldTitle ?? u.title, body: u.heldBody ?? u.body, picture: key && media(key), held: !!u.heldPictureKey };
+    return { title: u.heldTitle ?? u.title, body: u.heldBody ?? u.body, picture: key ? { key, src: media(key) } : null, held: !!u.heldPictureKey };
   });
   return {
     slug: game.slug, name: next.name, maker: game.maker.name, admitted: game.maker._count.games, kind, day,

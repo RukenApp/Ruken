@@ -120,6 +120,9 @@ CREATE INDEX "CreatorPost_state_sentAt_idx" ON "CreatorPost"("state", "sentAt");
 -- How many clips came in on a day.
 CREATE INDEX "FanClipSent_at_idx" ON "FanClipSent"("at");
 
+-- A post's `sentAt` names one of its clips, so no two of them were sent at the same time.
+CREATE UNIQUE INDEX "FanClipSent_postId_at_key" ON "FanClipSent"("postId", "at");
+
 CREATE INDEX "CreatorMark_postId_kind_idx" ON "CreatorMark"("postId", "kind");
 
 CREATE INDEX "CreatorMark_userId_kind_at_idx" ON "CreatorMark"("userId", "kind", "at");
@@ -362,14 +365,16 @@ CREATE TRIGGER "FanClip_of_clip" BEFORE INSERT ON "FanClip"
     FOR EACH ROW EXECUTE FUNCTION "FanClip_of_clip"();
 
 -- What was looked at is what people see. So a clip's file and its words change only while its post is a draft, was sent back or failed, and
--- its number only goes up. Another file is another number, with nothing measured yet. One that was never sent can go again, and the words of
--- a deleted post go. What the encoder measured is written at any time. It takes the post's lock, so two tabs come one after the other.
--- Whoever writes to both rows takes the post first, or this and a move could wait for each other.
+-- its number only goes up. Another file is another number, with nothing measured yet. The words change only while the clip that is here was
+-- never sent: a look can end after its day, and then the clip can still be shown, with the words that were looked at. A clip that was never
+-- sent can go again, and the words of a deleted post go. What the encoder measured is written at any time. It takes the post's lock, so two
+-- tabs come one after the other. Whoever writes to both rows takes the post first, or this and a move could wait for each other.
 CREATE FUNCTION "FanClip_changes"() RETURNS trigger LANGUAGE plpgsql AS $$
 DECLARE
     measured CONSTANT text[] := ARRAY['failed', 'width', 'height', 'durationMs', 'sizes', 'encodedAt', 'tries'];
     may text[] := measured;
     now_is "CreatorPostState";
+    never_sent boolean;
 BEGIN
     IF to_jsonb(NEW) - measured = to_jsonb(OLD) - measured THEN
         RETURN NEW;
@@ -378,11 +383,15 @@ BEGIN
     IF now_is = 'deleted' AND NEW."says" IS NULL THEN
         may := may || ARRAY['says'];
     ELSIF now_is IN ('draft', 'sent_back', 'failed') AND NEW."uploads" >= OLD."uploads" THEN
-        may := may || ARRAY['uploads', 'says'];
+        may := may || ARRAY['uploads'];
+        never_sent := NOT EXISTS (SELECT FROM "FanClipSent" WHERE "postId" = OLD."postId" AND "round" = NEW."round");
+        IF never_sent THEN
+            may := may || ARRAY['says'];
+        END IF;
         IF NEW."round" > OLD."round" AND NEW."cameAt" IS NOT NULL AND NEW."tries" = 0 AND cardinality(NEW."sizes") = 0
             AND num_nonnulls(NEW."failed", NEW."width", NEW."height", NEW."durationMs", NEW."encodedAt") = 0 THEN
             may := may || ARRAY['round', 'cameAt', 'type', 'bytes'];
-        ELSIF NEW."cameAt" IS NULL AND NOT EXISTS (SELECT FROM "FanClipSent" WHERE "postId" = OLD."postId" AND "round" = OLD."round") THEN
+        ELSIF NEW."cameAt" IS NULL AND never_sent THEN
             may := may || ARRAY['cameAt'];
         END IF;
     END IF;

@@ -10,6 +10,7 @@ import { r2FileStore, type R2Bucket } from "../../../src/lib/files/r2-store.ts";
 import type { FileStore } from "../../../src/lib/files/store.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createFakeLinkChecker, UNSAFE_TEST_HOST, type LinkChecker } from "../../../src/lib/server/link-check.ts";
+import { createOffLooker } from "../../../src/lib/server/looker.ts";
 import { createFakePictureChecker, createOffPictureChecker, type Finding, type PictureChecker } from "../../../src/lib/server/picture-check.ts";
 import { load as studio } from "../../../src/routes/make/+page.server.ts";
 import { PUT as sendBanner } from "../../../src/routes/api/make/page/banner/+server.ts";
@@ -34,6 +35,8 @@ const jpeg = { bytes: jpegFile(), contentType: "image/jpeg" };
 const seeded = (name: string) => ({ bytes: new Uint8Array(readFileSync(`tests/support/pictures/${name}.png`)), contentType: "image/png" });
 const fine: Finding = { verdict: "fine", sure: 97, saw: "" };
 const kinds = ["photo", "banner"] as const;
+/** How a browser keeps one that is up. */
+const KEPT = "public, max-age=3600, stale-while-revalidate=86400";
 type Kind = typeof kinds[number];
 
 function it(title: string, body: () => Promise<void>) {
@@ -80,7 +83,7 @@ it("puts a fine picture up in the upload, keeps a line of the check and deletes 
     expect(row).toEqual({ ownerId: "member", kind, key: second!, state: "shown", why: null, at: now, decidedAt: now, decidedById: null });
     expect(await db.aiCall.findUniqueOrThrow({ where: { id: aiCallId! }, omit: { id: true } })).toEqual({ at: now, port: "pictures", adapter: "fake",
       purpose: kind, subjectKind: kind, subjectId: id, verdict: "fine", sure: 97, costMicros: 0n, askedById: null, question: null, answer: null });
-    expect(await serve(second!, null)).toEqual([200, "public, max-age=31536000, immutable", null]);
+    expect(await serve(second!, null)).toEqual([200, KEPT, null]);
   }
   expect(await db.mediaCheck.count()).toBe(2);
   expect(await db.aiCall.count()).toBe(4);
@@ -100,7 +103,7 @@ it("cleans a photo and a banner sent through the page's own editor, and checks t
     const form = new FormData();
     form.set("photo", new File([body], "photo.jpg", { type: "image/jpeg" }));
     const common = { url, params: { room: "photo" }, cookies: { get: () => "en" },
-      locals: { viewer: { userId: "member", handle: "member" }, root: { files, pictures, links: createFakeLinkChecker() } } };
+      locals: { viewer: { userId: "member", handle: "member" }, root: { files, pictures, links: createFakeLinkChecker(), looker: createOffLooker(), runInBackground: () => {} } } };
     return {
       photo: async () => actions.default!({ ...common, request: new Request(url, { method: "POST", headers, body: form }) } as never),
       banner: async () => sendBanner({ ...common, request: new Request(url, { method: "PUT", body,
@@ -124,7 +127,7 @@ it("puts every picture up at once while there is no picture service", async () =
     expect(await edit(createOffPictureChecker())[kind](upload)).toBeNull();
     const key = (await up(kind))!;
     expect(await db.mediaCheck.findMany({ where: { kind } })).toMatchObject([{ key, state: "shown", decidedById: null }]);
-    expect(await serve(key, null)).toEqual([200, "public, max-age=31536000, immutable", null]);
+    expect(await serve(key, null)).toEqual([200, KEPT, null]);
   }
 });
 
@@ -142,7 +145,7 @@ it("holds anything but fine, and the upload still succeeds with the old picture 
       expect(row).toMatchObject({ state: "held", why, decidedAt: null, decidedById: null });
       expect(row.aiCallId).toBeTruthy();
       expect(files.keys().toSorted()).toContain(row.key);
-      expect(await serve(old!, null)).toEqual([200, "public, max-age=31536000, immutable", null]);
+      expect(await serve(old!, null)).toEqual([200, KEPT, null]);
     }
     expect(await db.mediaCheck.count({ where: { kind } })).toBe(2);
   }
@@ -201,7 +204,7 @@ it("shows a held picture when a person lets it in, with a line, a notice and the
     expect(await db.mediaCheck.findMany({ where: { kind } })).toMatchObject([{ id, state: "shown", decidedAt: now, decidedById: "checker", why: null }]);
     expect(await db.staffRecord.findFirstOrThrow({ where: { subjectId: id }, omit: { id: true } })).toEqual({ at: now, actor: "person", actorId: "checker",
       job: "checker", action: "held.show", room: "held", subjectKind: kind, subjectId: id, why: "Looked", doneAlone: false, aiCallId, detail: null });
-    expect(await serve(key, null)).toEqual([200, "public, max-age=31536000, immutable", null]);
+    expect(await serve(key, null)).toEqual([200, KEPT, null]);
     // Too late to decide again.
     expect(await showHeld(id, press, files, clock)).toBe("gone");
     expect(await refuseHeld(id, "other", press, files, clock)).toBe("gone");
@@ -318,7 +321,7 @@ it("shows a picture that was up before there were checks exactly as before", asy
   for (const key of [photoKey, bannerKey]) await files.put(key, jpeg.bytes);
   await db.makerPage.update({ where: { userId: "member" }, data: { photoKey, extra: { create: { bannerKey, changedAt: now } } } });
   for (const viewer of [me, null]) expect((await page(viewer))?.details).toMatchObject({ photo: "/media/" + photoKey, banner: "/media/" + bannerKey });
-  for (const key of [photoKey, bannerKey]) expect(await serve(key, null)).toEqual([200, "public, max-age=31536000, immutable", null]);
+  for (const key of [photoKey, bannerKey]) expect(await serve(key, null)).toEqual([200, KEPT, null]);
   expect(await db.mediaCheck.count()).toBe(0);
 });
 
@@ -390,13 +393,16 @@ it("lets a held link in, or keeps it out and says why, with no file touched", as
 
 it("checks an address again only when it changes, and drops a decision about the old one", async () => {
   const id = await addLink(short);
-  const first = await linkCheck();
+  const read = await linkCheck();
   await linkEditor().link(input(short, "New name"), id);
   await linkEditor().hidden(id, true);
   await linkEditor().hidden(id, false);
   await linkEditor().move(id, "down");
-  expect(await linkCheck()).toEqual(first);
+  const first = await linkCheck();
+  expect(first).toEqual({ ...read, id: first.id });
   expect(await asks()).toBe(1);
+  // Whoever has the old title in front of them can't let the new one show.
+  expect(await showHeld(read.id, press, files, clock)).toBe("gone");
   await linkEditor().link(input("https://tinyurl.com/fern"), id);
   expect((await linkCheck()).id).not.toBe(first.id);
   // The person was looking at the address before.
@@ -622,7 +628,7 @@ it("never deletes the file of a picture that was let in while its store was losi
       expect([answers, now === old, files.keys()], kind).toEqual([["done"], false, [now]]);
       // The picture is up, so the uploader is told that it went well.
       expect(told).toEqual({ status: "fulfilled", value: null });
-      expect(await serve(now, null)).toEqual([200, "public, max-age=31536000, immutable", null]);
+      expect(await serve(now, null)).toEqual([200, KEPT, null]);
       expect((await rowsOf(kind)).map(({ key, state }) => [key, state])).toEqual([[now, "shown"]]);
     } else {
       expect(told).toMatchObject({ status: "rejected", reason: { message: "Network connection lost." } });

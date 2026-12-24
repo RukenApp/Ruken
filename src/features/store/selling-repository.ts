@@ -67,9 +67,12 @@ function extraStore(tx: Prisma.TransactionClient, gameId: string) {
     async setOff(id: string, offAt: Date | null) {
       await tx.gameExtra.update({ where: { id }, data: { offAt } });
     },
-    /** Whether nothing names a picture any more, so its file can go. A file in a child-safety case is never touched. */
+    /**
+     * Whether nothing names a picture any more, so its file can go. A file in a child-safety case is never touched, but for one that the
+     * Owner said isn't harm: that goes like any other.
+     */
     async pictureIsFree(key: string) {
-      if (await tx.childSafetyCase.count({ where: { OR: [{ key }, { lockedKey: key }] } })) return false;
+      if (await tx.childSafetyCase.count({ where: { notHarmAt: null, OR: [{ key }, { lockedKey: key }] } })) return false;
       const media = { some: { key } }, extras = { some: { pictureKey: key } };
       return !await tx.game.count({ where: { id: gameId, OR: [
         { bannerKey: key }, { heldBannerKey: key }, { pictures: media }, { heldPictures: media }, { extras }, { extraDrafts: extras },

@@ -57,6 +57,7 @@ const details = {
   updates: { where: { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } },
     { heldPictureKey: { not: null } }] }, select: { title: true, body: true, heldTitle: true, heldBody: true,
       heldPictureKey: true, pictureKey: true, waiting: true } },
+  extras: { where: { pictureKey: { not: null } }, select: { name: true, pictureKey: true }, orderBy: byPosition },
 } satisfies Prisma.GameSelect;
 
 const reportedSelect = { ...snapshot, slug: true, name: true, reports: {

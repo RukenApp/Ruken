@@ -1,3 +1,4 @@
+export { fileIdOf } from "../../lib/files/file-id.ts";
 export { checkedLength, uploadBytes } from "./media.ts";
 export * from "./ladders.ts";
 export * from "./clips.ts";
@@ -26,5 +27,5 @@ export type * from "./ports.ts";
 export { gamesRepository, hasPlayable, mayChange, v1MakerGames, type StillOpen } from "./repository.ts";
 export * from "./numbers.ts";
 export { makerGameCount, makerGames } from "./repository.ts";
-export { undoRemoval } from "./undo.ts";
-export { gameCards } from "./repository.ts";
+export { deleteRemoved, finishRemovals, undoRemoval } from "./undo.ts";
+export { fileById, gameCards, gameOfFile, holdGame, holdGameOf, newFiles, roomFor } from "./repository.ts";

@@ -12,12 +12,14 @@
   const ask: SwitchAsk = { id: "s".repeat(24), kind: "sign_ups", about: { id: "", name: null }, by: "Theo", mine: false, why: "It is quiet again.", at: "2026-12-17T17:40Z", seat: "second" };
   // As it is in production today: nothing can go on yet, and only the owner could press.
   const looks: LooksView = { owner: false, first: { days: 0, agreed: 0, of: 0, ready: false }, rows: [
-    { name: "ai_looks", on: false, last: null, waits: ["checker", "limit", "privacy"] }, { name: "ai_look_messages", on: false, last: null, waits: ["first", "built", "privacy"] },
-    { name: "ai_look_hide", on: false, last: null, waits: ["first", "built"] }] };
+    { name: "ai_looks", on: false, last: null, waits: ["checker", "limit", "privacy"] }, { name: "ai_look_messages", on: false, last: null, waits: ["first", "privacy"] },
+    { name: "ai_look_hide", on: false, last: null, waits: ["first"] }, { name: "ai_look_care", on: false, last: null, waits: ["first", "guide", "privacy"] }] };
   /** The owner's room, with some of them on and nothing left to wait for but the first. */
   const checks = (on: LookKey[], first: Partial<LooksView["first"]> = {}, last: typeof off | null = null, owner = true): LooksView => ({ owner, first: { ...looks.first, ...first },
     rows: looks.rows.map(row => ({ ...row, on: on.includes(row.name), last, waits: row.name === "ai_looks" || on.includes("ai_looks") ? [] : ["first"] })) });
   const early = { days: 12, agreed: 20, of: 24 }, enough = { days: 31, agreed: 49, of: 50, ready: true };
+  const stoppedItself: LooksView = { ...checks(["ai_looks"], enough), rows: checks(["ai_looks"], enough).rows.map(row =>
+    row.name === "ai_look_hide" ? { ...row, last: { at: off.at, by: "itself", why: "Staff put back more than 1 in 10 of what our AI hid" } } : row) };
   const view: SetUpView = { switches, looks, asks: [], sells: true, solo: false, up: { checkedAt, services: { site: "working", database: "working", decisions: "resting", writer: "resting", pictures: "unchecked", links: "rules", looks: "unchecked" } } };
   const looksAre = (state: typeof view.up.services.looks) => ({ checkedAt, services: { ...view.up.services, looks: state } });
   const down: SetUpView = { ...view, up: { checkedAt, services: { ...view.up.services, database: "down", decisions: "practice", writer: "practice" } } };
@@ -51,8 +53,9 @@
 <Story asChild name="SetUp new posts on, lead"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks(["ai_looks"], early, null, false), up: looksAre("working") }} /></Story>
 <Story asChild name="SetUp new posts by the free checker"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks(["ai_looks"], early), up: looksAre("free") }} /></Story>
 <Story asChild name="SetUp nothing checks new posts"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks(["ai_looks"], early), up: looksAre("down") }} /></Story>
-<Story asChild name="SetUp new posts all on"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks(["ai_looks", "ai_look_messages", "ai_look_hide"], enough), up: looksAre("working") }} /></Story>
+<Story asChild name="SetUp new posts all on"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks(["ai_looks", "ai_look_messages", "ai_look_hide", "ai_look_care"], enough), up: looksAre("working") }} /></Story>
 <Story asChild name="SetUp new posts turned off"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks([], {}, off) }} /></Story>
+<Story asChild name="SetUp hiding stopped itself"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: stoppedItself, up: looksAre("working") }} /></Story>
 <Story asChild name="SetUp turning new posts on"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks([]) }} sample={{ look: { asking: "ai_looks" } }} /></Story>
 <Story asChild name="SetUp turning new posts on saving"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks([]) }} sample={{ look: { asking: "ai_looks", saving: true } }} /></Story>
 <Story asChild name="SetUp turning new posts off"><SetUp {closed} {onback} {onagain} view={{ ...view, looks: checks(["ai_looks"], early) }} sample={{ look: { asking: "ai_looks", reason: "flood" } }} /></Story>

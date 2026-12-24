@@ -197,13 +197,15 @@ it("derives the seal's key and the banned phones' key from the auth secret, each
   }
 });
 
-it("lets nobody lock a post until the live Privacy page says what that keeps, in production and on a preview", async () => {
+it("lets nobody lock a post, a message or what is in a game until the live Privacy page says what that keeps, in production and on a preview", async () => {
   const { rootOf } = await import("../../../src/lib/server/root.ts");
   for (const production of [true, false]) expect(mayLockPosts(rootOf("https://ruken.io", production).root.looks)).toBe(POST_LOCK_SINCE !== null);
   expect([null, "2027-01-31"].map(postLockSince => mayLockPosts({ postLockSince }))).toEqual([false, true]);
 
   const waiting = readFileSync("src/lib/words/legal/en.ts", "utf8").includes("NOT LIVE YET (words that could harm a child)");
-  expect(POST_LOCK_SINCE !== null).toBe(!waiting && /a talk or a reply that could harm a child/.test(JSON.stringify(pickLegalWords("en").privacy)));
+  // It has to name everything that staff can lock then.
+  const all = /other things that could harm a child, [^"]*: a review, an answer, a talk, a reply, a message to a maker, your name, your line, a link, or a clip or picture in your game or in its store\b/;
+  expect(POST_LOCK_SINCE !== null).toBe(!waiting && all.test(JSON.stringify(pickLegalWords("en").privacy)));
   if (POST_LOCK_SINCE === null) return;
   expect(new Date(POST_LOCK_SINCE).toISOString().slice(0, 10)).toBe(POST_LOCK_SINCE);
   expect(PRIVACY_CHANGED.toISOString().slice(0, 10) >= POST_LOCK_SINCE).toBe(true);

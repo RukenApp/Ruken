@@ -15,6 +15,7 @@
   import { resolve } from "$app/paths";
   import FilePicker from "../../lib/ui/FilePicker.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
+  import { loadLookAgain } from "../actions/actions.browser.ts";
   import { sectionOrder } from "./sections.ts";
   import { cropBanner, cropPhoto } from "./crop.ts";
   import EditorForm from "./EditorForm.svelte";
@@ -27,7 +28,7 @@
     shown?: "busy" | "saved";
     profile: EditorPage; room: EditorRoom; themes?: { id: number; look: PageLook | null }[]; initial?: EditorProblem;
   } = $props();
-  const { pageEditor: w, makerPage: errors, checks: c } = pickProfileWords(getWords().locale);
+  const { pageEditor: w, makerPage: errors, checks: c, hid } = pickProfileWords(getWords().locale);
   let issue = $state(untrack(() => initial));
   let address = $state(untrack(() => profile.handle));
   let theme = $state(untrack(() => profile.themeId));
@@ -40,6 +41,8 @@
   const photo = $derived(preview ?? (room === "banner" ? profile.banner : profile.photo));
   // It is about the picture that was sent, so it goes once another is picked.
   const check = $derived(!preview && (room === "photo" || room === "banner") ? profile.checks[room] : null);
+  /** What became of their name or their line, while others don't see it. */
+  const label = $derived(room === "name" ? "name" : room === "about" ? "line" : null), hidden = $derived(label && profile.hid[label]);
   let size = $state(1), x = $state(0), y = $state(0);
   let picking = $state(false);
   let refused = $state(false);
@@ -128,6 +131,12 @@
       <div data-check="held"><StatePill kind="waiting" word={c.held} /><Note>{c.note}</Note></div>
     {:else if check}
       <RefusedPicture kind={room === "banner" ? "banner" : "photo"} reason={check.reason} keeps={!!photo} />
+    {/if}
+    {#if label && hidden}
+      <div data-check={hidden}>
+        <StatePill kind={hidden === "waits" ? "waiting" : "held"} word={hid[hidden].row} /><Note>{hid[hidden][label]}</Note>
+        {#if hidden === "down"}{#await loadLookAgain() then LookAgain}<LookAgain kind={label} />{/await}{/if}
+      </div>
     {/if}
     {#if room === "sections"}
       <input type="submit" hidden bind:this={trigger} />

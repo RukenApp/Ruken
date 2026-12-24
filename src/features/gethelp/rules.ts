@@ -11,6 +11,9 @@ export function readWords(value: unknown) {
   return words && !words.includes("\0") && [...words].length <= 1000 ? words : null;
 }
 
+/** What our AI checks messages for now, as far as the chat says it: scams too, or possible harm to a child alone. */
+export type MessageChecks = "all" | "harm";
+
 type Message = { fromMaker: boolean; madeAt: Date };
 export function threadState(state: "open" | "fixed", last: Message | undefined, clock: Clock) {
   if (state === "fixed") return "fixed";
@@ -30,7 +33,8 @@ export interface Thread {
   topic: OfferedTopic;
   state: ReturnType<typeof threadState>;
   waiting: boolean;
-  messages: (Message & { id: string; hidden: boolean; words: string | null })[];
+  /** `checking` is one that our AI hid, or that was locked, and that nobody has decided on yet. */
+  messages: (Message & { id: string; hidden: boolean; checking?: true; words: string | null })[];
 }
 
 export type Show = "everything" | "needs" | "news";

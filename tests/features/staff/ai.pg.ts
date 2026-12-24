@@ -244,6 +244,26 @@ it("never sends a phone number, an email, a birth date or who anyone is", async 
   expect(sent).toContain("•••");
 });
 
+it("sends the links of a reported page only while its owner is an adult, and never when nobody knows", async () => {
+  const { id: pageId } = await db.makerPage.findUniqueOrThrow({ where: { userId: pageUserId } }), { adultOn } = await db.user.findUniqueOrThrow({ where: { id: pageUserId } });
+  const link = await db.pageLink.create({ data: { pageId, kind: "link", title: "My shop", url: "https://example.com/shop", position: 90 } });
+  await db.pageReport.create({ data: { ...reported(), pageUserId } });
+  try {
+    for (const [birthday, goes] of [["2000-01-01", true], ["2099-01-01", false], [null, false]] as const) {
+      await db.user.update({ where: { id: pageUserId }, data: { adultOn: birthday && new Date(birthday) } });
+      // The page changed since, so it is looked at again.
+      await db.makerPage.update({ where: { userId: pageUserId }, data: { updatedAt: new Date(Date.now() + 1) } });
+      await Bun.sleep(5);
+      asked = [];
+      expect(await look()).toBe(1);
+      expect([asked[0]!.text.includes("My shop"), asked[0]!.text.includes("example.com/shop")], String(birthday)).toEqual([goes, goes]);
+    }
+  } finally {
+    await db.user.update({ where: { id: pageUserId }, data: { adultOn } });
+    await db.pageLink.delete({ where: { id: link.id } });
+  }
+});
+
 it("stops before a day's share or the month's limit is passed, and at 50 in one go", async () => {
   await db.user.createMany({ data: Array.from({ length: 60 }, (_, i) => ({ id: "many" + i, name: "Many " + i, email: `many${i}@example.test` })) });
   await db.playerReview.createMany({ data: Array.from({ length: 60 }, (_, i) => ({ id: "manyreview" + i, gameId, userId: "many" + i, stars: 1, words: "Too hard " + i, playedSeconds: 1200, madeAt: ago(9), changedAt: ago(9) })) });
