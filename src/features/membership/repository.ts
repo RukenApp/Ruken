@@ -4,7 +4,7 @@ import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { appendRecord, type NewLine } from "../record/record.ts";
 import { premiumAccess } from "./access.ts";
-import { refundable, writtenBy, type Press } from "./mine.ts";
+import { refundable, wentBack, writtenBy, type Own, type Press } from "./mine.ts";
 import type { PaymentProvider } from "./payment.ts";
 
 interface Completed {
@@ -74,7 +74,7 @@ export async function startRefund(tx: Prisma.TransactionClient, { userId, charge
   await holdMoney(tx, userId);
   const charge = await tx.membershipCharge.findFirst({ where: { id: chargeId, userId }, select: { membershipRefunds: { select: { id: true } }, refundIntent: { select: { id: true, line: true } } } });
   if (!charge) return "missing" as const;
-  if (charge.membershipRefunds.length) return "already" as const;
+  if (wentBack(charge)) return "already" as const;
   const started = charge.refundIntent, lines = started ? linesOf(started.line) : [];
   // Everything that writes a started refund holds the same lock, so nothing comes between the read and this.
   const data = { line: JSON.parse(JSON.stringify([...lines, line])) };
@@ -114,7 +114,7 @@ export function membershipRepository(db = prisma()) {
     own: (userId: string) => db.premiumMembership.findUnique({ where: { userId }, select: OWN }),
 
     /** Cancels or keeps a membership and answers with it as it is then. 404 when the account isn't active. */
-    press: (userId: string, press: Press, now: Date) => db.$transaction(async tx => {
+    press: (userId: string, press: Press, now: Date): Promise<404 | { limited: number } | { row: Own | null }> => db.$transaction(async tx => {
       if (!await holdMember(tx, userId)) return 404 as const;
       const limit = await countPress(tx, userId);
       if (!limit.allowed) return { limited: limit.retryAfterSeconds };
@@ -125,7 +125,7 @@ export function membershipRepository(db = prisma()) {
     }),
 
     /** Starts a member's own refund, if the rule lets them have one. `chargeId` is null when it doesn't. */
-    askRefund: (userId: string, now: Date) => db.$transaction(async tx => {
+    askRefund: (userId: string, now: Date): Promise<404 | { limited: number } | { chargeId: string | null }> => db.$transaction(async tx => {
       if (!await holdMember(tx, userId)) return 404 as const;
       const limit = await countPress(tx, userId);
       if (!limit.allowed) return { limited: limit.retryAfterSeconds };
