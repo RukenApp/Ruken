@@ -21,7 +21,7 @@ afterAll(async () => { await database?.stop(); });
 
 const clock = new TestClock("2026-12-20T12:00:00Z"), at = new Date(clock.epochMs());
 const handle = databasePerRequest(() => database.prisma, () => {});
-const inside = (work: () => Promise<void>) => handle({ event: {} as never, resolve: async () => { await work(); return new Response(); } });
+const inside = async (work: () => Promise<void>) => { await handle({ event: {} as never, resolve: async () => { await work(); return new Response(); } }); };
 
 let games = 0;
 /** A new game of a new maker, and what they do to its achievements. Each has a name of its own, because a name gets only so many addresses. */
@@ -265,7 +265,9 @@ it("saves only what differs from what is there, and nothing when all of it is th
   expect(await making.change({ id: out }, { ...SHOWN, name: "Deep dig" })).toMatchObject({ change: { name: "Deep dig", how: SHOWN.how } });
   await sent((await drafts(owner)).find(({ achievementId }) => achievementId === out)!.id);
   expect(await making.change({ id: out }, { name: "Deep dig" })).toMatchObject({ change: { state: "waiting" } });
-  expect(await making.change({ id: out }, { name: SHOWN.name })).toMatchObject({ change: { name: SHOWN.name, state: "draft" } });
+  // Put back to what players have, it is no change any more, so nothing is left to send.
+  expect(await making.change({ id: out }, { name: SHOWN.name })).toMatchObject({ ...SHOWN, id: out, change: null });
+  expect((await drafts(owner)).filter(({ achievementId }) => achievementId === out)).toEqual([]);
 }));
 
 it("retires one for good: whoever has it keeps it, nobody new can earn it, and a change beside it goes", () => inside(async () => {
