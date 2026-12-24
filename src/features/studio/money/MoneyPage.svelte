@@ -1,5 +1,6 @@
 <!-- Linktree and the App Store's Payments and reports, studio.html#money -->
 <script lang="ts">
+  import { tick } from "svelte";
   import { SvelteSet } from "svelte/reactivity";
   import { resolve } from "$app/paths";
   import Button from "../../../lib/ui/Button.svelte";
@@ -8,6 +9,7 @@
   import Icon from "../../../lib/ui/Icon.svelte";
   import Row from "../../../lib/ui/Row.svelte";
   import StatTile from "../../../lib/ui/StatTile.svelte";
+  import { giveFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
   import type { MoneyPage, PaidPerson, StudioMoney } from "../../money/money.browser.ts";
@@ -28,23 +30,39 @@
 
   const own = $derived(page?.pay ?? null), studios = $derived(page?.studios ?? []), many = $derived(studios.length > 1), phase = $derived(moneyState(page));
   const off = $derived(own?.state === "off"), empty = $derived(!!page && (off || isEmpty(page))), young = $derived(page?.under18 ?? false);
-  const card = $derived(page && payCard(page, w, f)), canPay = $derived(pay && !off);
+  const card = $derived(page && !empty ? payCard(page, w, f) : null), canPay = $derived(pay && !off);
   /** What is owed, or the last pay when nothing newer is. */
   const mine = $derived.by(() => {
     if (!own || empty) return null;
     const { cents, coming, last, way } = own;
     if (cents > 0) return { label: coming ? w.page.coming(f.day(coming)) : w.page.waiting, cents, way: coming ? way : null };
-    return last && { label: !last.on ? w.page.waiting : (last.arrived ? w.page.paid : w.page.coming)(f.day(last.on)), cents: last.cents, way: last.way };
+    return last && { label: !last.on ? own.state === "in-flight" ? w.page.waiting : w.page.sent : (last.arrived ? w.page.paid : w.page.coming)(f.day(last.on)), cents: last.cents, way: last.way };
   });
   const name = (person: string | null) => person ?? w.statement.left;
-  const under = ({ name: who, waits }: PaidPerson) => waits === "no-way" ? w.others.noWay(name(who)) : waits && w.others.waits(name(who));
+  const under = ({ name: who, waits }: PaidPerson) => waits && (waits === "no-way" ? w.others.noWay : w.others.waits)(name(who));
   const said = ({ month, mine, paidOn }: StudioMoney["statements"][number]) =>
-    mine === "paid" && paidOn ? w.statements.paid(f.monthYear(month), f.day(paidOn)) : (mine === "waits" ? w.statements.waits : w.statements.final)(f.monthYear(month));
+    mine === "paid" && paidOn ? w.statements.paid(f.monthYear(month), f.day(paidOn)) : w.statements[mine === "paid" ? "final" : mine](f.monthYear(month));
+  /** Shows the rest of a studio's statements, and goes on at the first of them. */
+  async function showOlder(event: MouseEvent, studio: string) {
+    const list = (event.currentTarget as HTMLElement).closest("[data-statements]");
+    older.add(studio);
+    await tick();
+    giveFocus(list?.querySelectorAll<HTMLElement>("li a")[FIRST]);
+  }
   const lede = $derived.by(() => {
     if (!page) return "";
     return off ? w.page.off(f.round(page.leastCents)) : young ? w.page.young : w.page.line(f.round(page.leastCents));
   });
 </script>
+
+{#snippet asksOf(answered: boolean)}
+  {@const asks = page?.asks.filter(ask => ask.answered === answered) ?? []}
+  {#if asks.length}
+    <div class="panel" data-asks={answered ? "answered" : "open"}>
+      {#each asks as ask (ask.id)}<Row title={w.shares.wants(name(ask.name))} line={answered ? w.shares.oldStay : w.shares.wantsLine} />{/each}
+    </div>
+  {/if}
+{/snippet}
 
 {#snippet myTile()}{#if mine}<StatTile label={mine.label} value={f.price(mine.cents)} line={mine.way ? wayIn(mine.way, w) : undefined} />{/if}{/snippet}
 
@@ -99,17 +117,13 @@
   {#if !page}
     <FailedState title={w.failed} line={w.connection} {trying} {onretry} />
   {:else}
-    {#if page.asks.length}
-      <div class="panel" data-asks>
-        {#each page.asks as ask (ask.id)}<Row title={w.shares.wants(name(ask.name))} line={w.shares.wantsLine} />{/each}
-      </div>
-    {/if}
+    {@render asksOf(false)}
     {#if empty}
       {@const add = canPay && !young && !own?.way}
       <EmptyState icon="coin" title={off ? w.pay.off.title : w.page.none} line={off ? w.pay.off.line : add ? `${w.page.noneLine} ${w.page.noneBank}` : w.page.noneLine}
         action={add ? w.pay["no-way"].go : undefined} onaction={() => visit(pay)} />
     {/if}
-    {#if page.paused && !empty}<p class="note"><Icon name="info" /><span>{w.page.paused}</span></p>{/if}
+    {#if page.paused && !empty && !young}<p class="note"><Icon name="info" /><span>{w.page.paused}</span></p>{/if}
     {#if page.late}<p class="note" data-statement="late"><Icon name="info" /><span>{w.page.late(f.month(page.late))}</span></p>{/if}
     {#if own?.coming && !own.coming.endsWith("-15")}<p class="note"><Icon name="info" /><span>{w.page.moved(f.day(own.coming))}</span></p>{/if}
     {#if card}
@@ -140,7 +154,7 @@
               {#each studio.open as { month, cents, final } (month)}<StatTile label={w.page.soFar(f.month(month))} value={f.price(cents)} line={final ? w.page.final(f.day(final)) : undefined} />{/each}
               {#if studio.year}<StatTile label={w.page.year(name(studio.name))} value={f.price(studio.year.cents)} line={w.page.upTo(f.month(studio.year.upTo))} />{/if}
             </div>
-            {#if studio.open.length}<p class="hint">{w.page.poolLater}</p>{/if}
+            {#if studio.open.length}<p class="hint">{studio.open.some(({ final }) => !final) ? w.page.poolLate : w.page.poolLater}</p>{/if}
           </div>
         {/if}
         {#if studio.shares}{@render sharesOf(studio.shares, studio.yours)}{/if}
@@ -153,16 +167,17 @@
                 {#each older.has(studio.id) ? studio.statements : studio.statements.slice(0, FIRST) as statement (statement.id)}
                   <li class="line opens">
                     <span>{said(statement)}</span><strong>{f.price(statement.cents)}</strong>
-                    <a href={resolve("/studio/money/statements/[statement=id]", { statement: statement.id })} aria-label={w.statements.openOne(f.monthYear(statement.month))}>{w.statements.open}</a>
+                    <a href={resolve("/studio/money/statements/[statement=id]", { statement: statement.id })} aria-label={many ? w.statements.openOf(f.monthYear(statement.month), name(studio.name)) : w.statements.openOne(f.monthYear(statement.month))}>{w.statements.open}</a>
                   </li>
                 {/each}
               </ul>
-              {#if studio.statements.length > FIRST && !older.has(studio.id)}<div><Button variant="quiet" onclick={() => older.add(studio.id)}>{w.statements.older}</Button></div>{/if}
+              {#if studio.statements.length > FIRST && !older.has(studio.id)}<div><Button variant="quiet" onclick={event => showOlder(event, studio.id)}>{w.statements.older}</Button></div>{/if}
             {:else}<p class="hint">{w.statements.none}</p>{/if}
           </div>
         {/if}
       </div>
     {/each}
+    {@render asksOf(true)}
   {/if}
 </section>
 

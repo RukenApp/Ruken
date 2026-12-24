@@ -26,6 +26,7 @@ import { postDisputes } from "../../src/features/money/store/disputes.ts";
 import { readStatement } from "../../src/features/money/store/statements.ts";
 import type { PrismaClient as AppClient } from "../../src/lib/server/db.ts";
 import { asRequest, moneyDay } from "../support/books.ts";
+import { empty } from "../support/empty.ts";
 import { open } from "../../src/features/staff/seal.ts";
 import { createFakeDecisions } from "../../src/lib/server/ai-decisions.ts";
 import { bannedPhoneKey, staffSealKey } from "../../src/lib/server/keys.ts";
@@ -657,6 +658,14 @@ describe("the preview seed, on Postgres", () => {
     expect(checks.map(({ period }) => period)).toEqual(["2026-08", "2026-09"]);
     expect(asks).toEqual([final(checks[0]!), { ...alone, kind: "money_payday", payload: {} },
       { ...alone, kind: "money_fix", payload: { makerUserId: moneyId("acorn"), cents: -1000, about: "2026-08", says: "We paid you for a sale in August that was only a test." } }, final(checks[1]!)]);
+    // Each has its two lines in the record, the ask before the yes, as the staff's rooms keep them.
+    const lines = (await db.query(`SELECT "actorId", job::text, action, room, "subjectId", why, detail FROM "StaffRecord" WHERE room = 'money' ORDER BY at, id`)).rows;
+    const by = (ask: typeof asks[number], done: string, detail: object | null = null) => [
+      { actorId: "seed-staff-money", job: "money", action: "ask.make", room: "money", subjectId: ask.subjectId, why: whys[ask.kind], detail: null },
+      { actorId: "seed-staff-owner", job: "owner", action: done, room: "money", subjectId: ask.subjectId, why: null, detail },
+    ];
+    const whys: Record<string, string> = { money_final: "It agrees with the provider.", money_payday: "August's pay.", money_fix: "A test sale was paid." };
+    expect(lines).toEqual([...by(asks[0], "month.final", { check: checks[0]!.id }), ...by(asks[1], "payday.approve"), ...by(asks[2], "money.fix"), ...by(asks[3], "month.final", { check: checks[1]!.id })]);
     // The month, and then who, how much and which way: what H2's list is made of.
     const list = ["2026-08", `["${moneyId("kite")}",4445,"${moneyId("waykite")}"]`].join("\n");
     expect((await db.query(`SELECT "listHash" FROM "PayRun"`)).rows).toEqual([{ listHash: createHash("sha256").update(list).digest("hex") }]);
@@ -978,6 +987,18 @@ describe("the preview seed, on Postgres", () => {
     const [seeded, posted] = [await entriesOf(ours.id), await entriesOf(made.id)];
     expect(seeded.map(({ step }) => step)).toEqual(["fee", "opened"]);
     expect(posted).toEqual(seeded);
+  }), 120_000);
+
+  it("puts all of its money into a preview where a tester joined as one of its players first, and leaves their membership", () => inOwn(async prisma => {
+    // As a preview that had the people before it had the money.
+    await prisma.ledgerPeriod.create({ data: { period: "2026-12" } });
+    await seed(prisma);
+    await empty(prisma as unknown as AppClient, "LedgerPeriod");
+    const { id: userId } = MONEY_PLAYERS[0]!, theirs = { provider: "fake", providerSubscriptionId: "fake:sub:tester", plan: "monthly", state: "active", currentPeriodEnd: new Date("2099-01-01T00:00:00Z") } as const;
+    await prisma.premiumMembership.create({ data: { userId, ...theirs } });
+    await seed(prisma);
+    expect([await prisma.ledgerPeriod.count({ where: { state: "final" } }), await prisma.premiumMembership.count({ where: { userId: { startsWith: "seed-money-player-" } } })]).toEqual([2, 6]);
+    expect(await prisma.premiumMembership.findUnique({ where: { userId } })).toMatchObject(theirs);
   }), 120_000);
 
   it("puts no money into a preview whose books began without it, and the rest of the seed is there", () => inOwn(async prisma => {

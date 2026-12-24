@@ -15,7 +15,7 @@ export function statementFile(page: StatementPage, w: MoneyWords, f: MoneyFormat
   const row = (line: string, cents: number, game = "", why = "") => [csvCell(line), csvCell(game), amount(cents), csvCell(why)];
   return { name: name(page.month), body: csvFile([
     [columns.line, columns.game, columns.amount, columns.why].map(csvCell),
-    ...page.lines.map(line => row(lineWords(line, page.rukenPercents, w, f).title, line.cents, line.game, line.says)),
+    ...page.lines.map(line => row(lineWords(line, w, f).title, line.cents, line.game, line.says)),
     row(total(page.studio ?? left), page.cents),
     ...page.people.map(one => row(person(one.name ?? left, f.percent(one.percent)), one.cents)),
   ]) };

@@ -228,11 +228,11 @@ export interface OwnPay {
   way: WayEnd | null;
   /** The day it comes. Null while something is in the way of that. */
   coming: Day | null;
-  /** The payday that comes next, and the one after it. Nobody under 18 is given either. */
-  days: { next: Day; after: Day } | null;
-  /** The last pay that left, while nothing newer is owed. `on` is the day it arrived, or the payday it is on its way for, while that isn't over. */
+  /** The payday that comes next, and the one after it, or null while none can be promised. Nobody under 18 is given either. */
+  days: { next: Day; after: Day | null } | null;
+  /** The last pay that left, while nothing newer is owed. `on` is the day it arrived, or the payday it is on its way for, while that isn't over. None while nobody knows whether it went. */
   last: { cents: number; on: Day | null; arrived: boolean; way: WayEnd | null } | null;
-  /** The payday the way said no to. */
+  /** The payday their bank or wallet said no to, or else the day that we were told. */
   refusedOn: Day | null;
   /** The only way they ever saved, that they were never checked, and that a tax form was sent and has to be put right. */
   onlyWay: boolean;
@@ -251,7 +251,7 @@ export interface StudioMoney {
   open: { month: Month; cents: number; final: Day | null }[];
   /** All of this year's statements together, when the reader may see every one of them. */
   year: { cents: number; upTo: Month } | null;
-  statements: { id: string; month: Month; cents: number; mine: "paid" | "waits" | "final"; paidOn: Day | null }[];
+  statements: { id: string; month: Month; cents: number; /** `part`: some of it is held, or was let go and hasn't gone out. */ mine: "paid" | "waits" | "part" | "final"; paidOn: Day | null }[];
   /** None for someone who shares it no more. */
   shares: {
     people: PaidPerson[];
@@ -265,7 +265,7 @@ export interface StudioMoney {
 /** What Money shows one person. */
 export interface MoneyPage {
   /** Asks of others that name them. For someone with nothing else here, this is the whole page. */
-  asks: { id: string; name: string | null }[];
+  asks: { id: string; name: string | null; answered: boolean }[];
   studios: StudioMoney[];
   /** None for someone only an ask names. */
   pay: OwnPay | null;
@@ -273,7 +273,7 @@ export interface MoneyPage {
   leastCents: number;
   /** Staff paused payday. */
   paused: boolean;
-  /** The oldest month whose statement should have been final by now. */
+  /** The oldest month whose statement should have been final by now: of these studios, or else any that their pay waits for. */
   late: Month | null;
 }
 
@@ -286,13 +286,11 @@ export interface StatementPage {
   /** The reader's own part: the day it came, or comes. None while something is in the way, or there is nothing to pay. */
   paid: Day | null;
   coming: Day | null;
-  /** `game` is the game's name, on the lines one made. */
-  lines: (MoneyLine<number> & { game?: string })[];
+  /** `game` is the game's name, on the lines one made. `percents` is what Ruken kept of that game's sales, on its line. More than one only when the rates changed. */
+  lines: (MoneyLine<number> & { game?: string; percents?: number[] })[];
   cents: number;
-  /** Ruken's percent of an extra, by the rates this month kept. More than one only when the rates changed. */
-  rukenPercents: number[];
-  /** `way` is only the reader's own. `stuck`: the reader's part waits. */
-  people: { name: string | null; you: boolean; percent: number; cents: number; way: WayEnd | null; stuck: boolean; waits: PaidPerson["waits"] }[];
+  /** `way` and `mine` are only the reader's own. `waits`: something is in the way of their pay. `part`: some of their part is held, or was let go and hasn't gone out. */
+  people: { name: string | null; you: boolean; percent: number; cents: number; way: WayEnd | null; mine: "waits" | "part" | null; waits: PaidPerson["waits"] }[];
 }
 
 function plain(cents: bigint): number {

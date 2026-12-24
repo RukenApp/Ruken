@@ -11,6 +11,8 @@ const stories = Object.values(entries).filter(entry => entry.title === "Studio/M
 const STATE: Record<string, [state: string, pay: string | null]> = {
   "nothing yet": ["nothing", "nothing"], "nothing yet, with a way to add a bank": ["nothing", "nothing"], off: ["nothing", "off"], failed: ["failed", null], "only an ask": ["nothing", null],
   coming: ["coming", "ready"], "coming on another day than the 15th": ["coming", "ready"], paid: ["owed", "nothing"], paused: ["paused", "ready"], late: ["owed", "ready"], held: ["coming", "ready"],
+  "only an ask, answered": ["nothing", null], "asks, one of them answered": ["coming", "ready"], "sent, and not there after its payday": ["owed", "nothing"], "paid, but for a part that is held": ["owed", "nothing"],
+  "suspended, nothing yet": ["nothing", "suspended"], "under-18, while payday is paused": ["paused", "under-18"],
   "under-18, nothing yet": ["nothing", "nothing"], "shares asked": ["coming", "ready"], "shares that start next month": ["coming", "ready"], "two studios, long names and ten people": ["coming", "ready"],
 };
 const PAY = ["suspended", "in-flight", "owes", "under-18", "no-way", "bank-no", "confirm", "checking", "check-no", "tax", "next-time", "small"];
@@ -51,6 +53,8 @@ test("says when the money comes, from where, and what a month made so far", asyn
   await expect(page.locator("[data-statements] li")).toHaveText([/November 2026 · final\s*\$588\.40/, /October 2026 · paid November 16\s*\$488\.95/]);
   await page.getByRole("button", { name: "Older months" }).click();
   await expect(page.locator("[data-statements] li")).toHaveCount(4);
+  // The button is gone, so a keyboard goes on at the first of the new ones.
+  await expect(page.getByRole("link", { name: "Open September 2026" })).toBeFocused();
   // A real minus, so it isn't missed.
   await expect(page.locator("[data-statements] li").last()).toHaveText(/August 2026 · final\s*−\$5\.00/);
   await open(page, "paid");
@@ -58,14 +62,42 @@ test("says when the money comes, from where, and what a month made so far", asyn
 });
 
 test("promises no day while something is in the way, and none to someone under 18", async ({ page }) => {
-  for (const name of ["late", "paused", ...PAY]) {
+  for (const name of ["late", "paused", "next-time, while a statement is late", ...PAY]) {
     await open(page, name);
     await expect(money(page), name).not.toContainText("Coming on");
   }
-  for (const name of ["under-18", "under-18, nothing yet"]) {
+  await open(page, "next-time, while a statement is late");
+  await expect(page.locator("[data-card]")).toHaveText(/Your money waits\s*Your bank or wallet came too late for December 15\. Your money is safe\./);
+  for (const name of ["under-18", "under-18, nothing yet", "under-18, while payday is paused"]) {
     await open(page, name);
     await expect(money(page)).not.toContainText(/we pay|payday|\bbank\b|wallet/i);
   }
+});
+
+test("says why money waits, and one thing about it at a time", async ({ page }) => {
+  await open(page, "sent, and not there after its payday");
+  await expect(page.locator(".stat").first()).toHaveText(/On its way\s*\$353\.04/);
+  await open(page, "paid, but for a part that is held");
+  await expect(page.locator("[data-statements] li").first()).toContainText("November 2026 · part of your share waits");
+  await open(page, "suspended, nothing yet");
+  await expect(money(page)).toContainText("No money yet");
+  await expect(money(page)).not.toContainText("Your money waits");
+  // The pool of a month that is late isn't added on a 10th any more.
+  await open(page, "late");
+  await expect(money(page)).toContainText("The makers' pool is added when a month's statement is final.");
+});
+
+test("an ask that was answered no longer stands first", async ({ page }) => {
+  await open(page, "asks, one of them answered");
+  await expect(page.locator("[data-asks]")).toHaveText([/Kite Loft wants to change shares\s*Everyone has to say yes/, /Moss Works wants to change shares\s*Until everyone says yes, the old shares stay\./]);
+  // The studio is before it.
+  expect(await page.evaluate(() => document.querySelector("[data-asks=answered]")!.compareDocumentPosition(document.querySelector("[data-studio]")!))).toBe(2);
+});
+
+test("two studios' statements have links of their own", async ({ page }) => {
+  await open(page, "two studios, long names and ten people");
+  const names = await page.locator("[data-statements] a").evaluateAll(all => all.map(one => one.getAttribute("aria-label")));
+  expect(new Set(names).size).toBe(names.length);
 });
 
 test("offers a bank only when there is a page for it, and never while nobody can be paid", async ({ page }) => {

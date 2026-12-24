@@ -53,6 +53,8 @@ test("says when it was paid and to which, and promises no day while the reader's
   await open(page, "your share waits");
   await expect(people(page)).toContainText(["your share waits", "Leo's share waits"]);
   await expect(statement(page)).not.toContainText(/Coming on|Paid on|ending/);
+  await open(page, "part of your share waits");
+  await expect(people(page).first()).toContainText("paid to your bank, ending 4410 · part of your share waits");
 });
 
 test("says staff's reason under a fix, and that nobody has to send money", async ({ page }) => {
@@ -71,9 +73,9 @@ test("names the game of each line when there are more, and both percents of a mo
   await expect(people(page).nth(8)).toContainText("Someone who left · 10%");
 });
 
-test("says whether the file was saved, and offers to try again", async ({ page }) => {
-  await open(page, "saved");
-  await expect(page.getByRole("status")).toContainText("Saved to your files.");
+test("says that the file is being saved, or that it didn't save, and offers to try again", async ({ page }) => {
+  await open(page, "saving");
+  await expect(page.getByRole("status")).toContainText("Saving");
   await expect(page.getByRole("button", { name: "Save as a file" })).toBeEnabled();
   await open(page, "didn't save");
   await expect(page.getByRole("status")).toContainText("It didn't save.");

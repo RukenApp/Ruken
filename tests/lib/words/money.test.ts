@@ -82,7 +82,7 @@ it("speaks of no bank, wallet, tax form or Coinflow while nobody can be paid", (
   // Money shows both of these at once, so only the first says that nobody pays.
   expect(money.pay.off.line).toBe("From launch, you earn when members buy your extras or play your games.");
   expect([money.page.off("$25"), money.split.today, desk.off]).toEqual([
-    "Nobody pays yet: Ruken is free in the public beta. From launch, statements are final on the 10th, and we pay on the 15th, once you're owed $25. Only you and people with a share see this.",
+    "Nobody pays yet: Ruken is free in the public beta. From launch, statements are final on the 10th, and we pay on the 15th, once you're owed $25. Only you, people with a share and Ruken's money staff see this.",
     "Nobody pays yet: Ruken is free in the public beta. This is how it works from launch.",
     "Nobody pays on Ruken yet, so there's nothing to press here.",
   ]);
