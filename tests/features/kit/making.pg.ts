@@ -233,7 +233,7 @@ it("retires one for good: whoever has it keeps it, nobody new can earn it, and a
   await expect(making.retire({ code: "nothing" })).rejects.toMatchObject({ status: 404 });
 }));
 
-it("says how many of its players have one from the 50th player on, and saves nothing when they can't be counted", () => inside(async () => {
+it("says how many of its players have one from the 50th player on, once ten have it, and saves nothing when they can't be counted", () => inside(async () => {
   const { owner: { id: gameId }, owner, making } = await studio(), { id: achievementId } = await accepted(owner, "coin-keeper");
   const pull = await database.prisma.gamePull.create({ data: { id: crypto.randomUUID(), gameId, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: at } });
   async function plays() {
@@ -242,12 +242,16 @@ it("says how many of its players have one from the 50th player on, and saves not
     await database.prisma.playSession.create({ data: { ...theirs, id, passId, basis: "member", startedAt: at, tokenHash: "a".repeat(64) } });
     return userId;
   }
-  await database.prisma.playerAchievement.create({ data: { achievementId, userId: await plays(), earnedAt: at } });
-  for (let n = 2; n < 50; n++) await plays();
+  const earn = (ids: string[]) => database.prisma.playerAchievement.createMany({ data: ids.map(userId => ({ achievementId, userId, earnedAt: at })) });
+  const players: string[] = [];
+  while (players.length < 49) players.push(await plays());
+  await earn(players.slice(0, 9));
   expect(await making.list()).toMatchObject([{ percent: null }]);
   await plays();
-  expect(await making.list()).toMatchObject([{ percent: 2 }]);
-  expect(await making.change({ code: "coin-keeper" }, { secret: true })).toMatchObject({ percent: 2 });
+  expect(await making.list()).toMatchObject([{ percent: "few" }]);
+  await earn(players.slice(9, 10));
+  expect(await making.list()).toMatchObject([{ percent: 20 }]);
+  expect(await making.change({ code: "coin-keeper" }, { secret: true })).toMatchObject({ percent: 20 });
   await making.remove({ code: "coin-keeper" });
 
   await database.prisma.$executeRawUnsafe('ALTER TABLE "PlaySession" RENAME TO "PlaySessionAway"');

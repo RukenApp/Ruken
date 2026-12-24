@@ -105,7 +105,7 @@ it("takes 60 a minute from one play and counts another play apart", async () => 
   });
 });
 
-it("says how rare it is from the 50th player on, with no test play among them", async () => {
+it("says how rare it is from the 50th player on, once ten have it, with no test play among them", async () => {
   await request(async () => {
     const db = database.prisma;
     // The seed's own players of this game count too.
@@ -120,12 +120,20 @@ it("says how rare it is from the 50th player on, with no test play among them", 
 
     // 49 players and three test plays.
     expect(await report(players[0]!, await play(players[0]!))).toEqual({ title: FIRST, percent: null });
-    expect(await report(fiftieth, await play(fiftieth))).toEqual({ title: FIRST, percent: 4 });
+    expect(await report(fiftieth, await play(fiftieth))).toEqual({ title: FIRST, percent: "few" });
+    const shown = async () => {
+      const page = await gamePage(slug, null);
+      if (page.state !== "ready") throw new Error("Missing game");
+      return page.achievements.find(row => row.title === FIRST)?.percent;
+    };
+    expect(await shown()).toBe("few");
+    const { id: achievementId } = await award("first"), earnedAt = new Date(clock.epochMs());
+    await db.playerAchievement.createMany({ data: players.slice(1, 8).map(userId => ({ achievementId, userId, earnedAt })) });
+    expect(await shown()).toBe("few");
+    expect(await report(players[8]!, await play(players[8]!))).toEqual({ title: FIRST, percent: 20 });
     // What a test play is told is the players' number, and it moves nothing.
-    expect(await report(maker, await play(maker, "own_game"))).toEqual({ title: FIRST, percent: 4 });
-    const page = await gamePage(slug, null);
-    if (page.state !== "ready") throw new Error("Missing game");
-    expect(page.achievements.find(row => row.title === FIRST)?.percent).toBe(4);
+    expect(await report(maker, await play(maker, "own_game"))).toEqual({ title: FIRST, percent: 20 });
+    expect(await shown()).toBe(20);
   });
 }, 30_000);
 

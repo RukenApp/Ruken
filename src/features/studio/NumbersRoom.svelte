@@ -12,7 +12,7 @@
   import "./studio.css";
 
   const periods = ["7d", "28d", "12m", "all"] as const;
-  const { locale } = getWords();
+  const { locale, list } = getWords();
   const { numbers: w, rooms: r, studio } = pickMakerWords(locale);
   const { numbers: said, achievements, kit } = pickSellingWords(locale);
   const metrics = { peoplePlayed: w.played, newPlayers: w.newPlayers, cameBack: w.cameBack, timePerPlayerMs: w.time, newWishlists: w.wishlists };
@@ -23,11 +23,12 @@
     state: "ready"; change: Record<Metrics, number | null>; retention: Record<keyof typeof labels, Figure>;
     daily: { day: string; people: Figure }[];
   } & Record<Metrics, Figure>));
-  type Award = { name: string; percent: Figure | null } | null;
+  /** An achievement by its name, or that fewer than 10 people earned it. */
+  type Award = { name: string; percent: number | null } | string | null;
   type Row = { id: string; name: string; stopped: boolean; people: Figure };
-  /** What the game itself reported, or null while Ruken keeps none of it. */
+  /** What the game itself reported, null while Ruken keeps none of it, or "failed" when it couldn't be read. */
   type Reported = { most: Award; rarest: Award; stats: (Row & { lowerIsBetter: boolean; middle: number | null })[]; events: (Row & { times: number | null })[] };
-  let { game, figures, reported = null }: { game: Game; figures: Figures; reported?: Reported | null } = $props();
+  let { game, figures, reported = null }: { game: Game; figures: Figures; reported?: Reported | "failed" | null } = $props();
   let checked = $state(untrack(() => figures.showsPlayerCount));
   let status = $state<"rest" | "saving" | "failed">("rest");
   const base = $derived("/make/" + game.slug);
@@ -36,7 +37,8 @@
   function display(value: Figure, time = false, percent = false) {
     return typeof value === "string" ? value : time ? r.minutes(Math.round(value / 60000)) : value.toLocaleString(locale) + (percent ? "%" : "");
   }
-  const awardOf = ({ name, percent }: NonNullable<Award>) => percent === null ? name : name + " · " + display(percent, false, true);
+  const awardOf = (award: NonNullable<Award>) =>
+    typeof award === "string" ? award : award.percent === null ? award.name : award.name + " · " + display(award.percent, false, true);
   async function toggle(show: boolean) {
     status = "saving";
     try {
@@ -95,7 +97,9 @@
           <div class="split">{labels[key as keyof typeof labels]}<b>{display(value, false, true)}</b></div>
         {/each}
       </div>
-      {#if reported}
+      {#if reported === "failed"}
+        <div class="panel group" data-reported="failed"><h2>{said.events}</h2><p>{list.didntLoad}</p></div>
+      {:else if reported}
         <!-- An achievement and a best are kept for good, so these two cards are of all time in every period. -->
         <div class="panel group" data-reported="achievements">
           <h2>{achievements.title}</h2><span class="hint">{w.periods[3]}</span>

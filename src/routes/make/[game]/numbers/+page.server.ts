@@ -1,3 +1,4 @@
+import { captureException } from "@sentry/sveltekit";
 import { numbers } from "../../../../features/games/games.ts";
 import { reportedNumbers, reportsOpen } from "../../../../features/kit/kit.ts";
 import { roomGame } from "../../../../features/studio/studio.ts";
@@ -9,7 +10,12 @@ export const load: PageServerLoad = async event => {
   const asked = event.url.searchParams.get("period");
   const period = asked === "28d" || asked === "12m" || asked === "all" ? asked : "7d";
   const [figures, reported] = await Promise.all([
-    numbers(game.slug, userId, period), reportsOpen(event.locals.root) ? reportedNumbers(game, period) : null,
+    numbers(game.slug, userId, period),
+    // The other numbers still show when these can't be read.
+    reportsOpen(event.locals.root) ? reportedNumbers(game, period).catch(cause => {
+      captureException(cause);
+      return "failed" as const;
+    }) : null,
   ]);
   return { menu: false, game: roomGame(game), figures, reported };
 };

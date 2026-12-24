@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
+import * as sentry from "@sentry/sveltekit";
+import { afterAll, beforeAll, beforeEach, expect, it, spyOn } from "bun:test";
 import { GAMES, MEMBERS, seed, STORE_GAMES } from "../../../scripts/seed-preview.ts";
 import { gamePage, gamesRepository, ownGameOr404 } from "../../../src/features/games/games.ts";
 import { COVERED_SINCE, makingSignals, reportedNumbers, REPORTS_A_MINUTE, SIGNALS_MAX, takeReport, type Report } from "../../../src/features/kit/kit.ts";
@@ -313,7 +314,7 @@ it("counts the events of the period, today included, and the best values of all 
   }
 }));
 
-it("names the achievement most players earned and the rarest, with the game page's percent from the 50th player on", () => inside(async () => {
+it("names the achievement most players earned and the rarest once ten people have it, with the game page's percent from the 50th player on", () => inside(async () => {
   const owner = await own(game), db = database.prisma, at = new Date(START);
   const awards = await db.gameAchievement.findMany({ where: { gameId: game.id }, orderBy: { position: "asc" } });
   const [first, five, ten] = awards.map(({ id }) => id) as [string, string, string];
@@ -325,16 +326,19 @@ it("names the achievement most players earned and the rarest, with the game page
   for (const id of players.slice(0, 40)) await play(id);
   // Until somebody earns one, neither is named.
   expect(await award()).toEqual({ most: null, rarest: null });
+  await earn(ten, players.slice(0, 9));
+  expect(await award()).toEqual({ most: "Fewer than 10", rarest: "Fewer than 10" });
   await earn(five, players.slice(0, 30));
   await earn(first, players.slice(0, 20));
-  await earn(ten, players.slice(0, 9));
   // Too few players for a percent, as on the game's page.
-  expect(await award()).toEqual({ most: { name: "A handful", percent: null }, rarest: { name: "Constellation", percent: "Fewer than 10" } });
+  expect(await award()).toEqual({ most: { name: "A handful", percent: null }, rarest: "Fewer than 10" });
   for (const id of players.slice(40)) await play(id);
-  expect(await award()).toEqual({ most: { name: "A handful", percent: 30 }, rarest: { name: "Constellation", percent: 9 } });
+  expect(await award()).toEqual({ most: { name: "A handful", percent: 30 }, rarest: "Fewer than 10" });
   const page = await gamePage(game.slug, null);
   if (page.state !== "ready") throw new Error("Missing game");
-  expect(page.achievements.find(({ title }) => title === "Constellation")?.percent).toBe(9);
+  expect(page.achievements.find(({ title }) => title === "Constellation")?.percent).toBe("few");
+  await earn(ten, players.slice(9, 10));
+  expect(await award()).toEqual({ most: { name: "A handful", percent: 30 }, rarest: { name: "Constellation", percent: 10 } });
   await db.gameAchievement.updateMany({ where: { id: { in: [five, ten] } }, data: { retired: true } });
   try {
     expect(await award()).toEqual({ most: { name: "First light", percent: 20 }, rarest: null });
@@ -358,6 +362,16 @@ it("gives Numbers what the game reported for the period it shows, and in product
     expect(reported?.events).toMatchObject([{ name: DONE.name, people: 10, times }]);
   }
   expect((await page(true)).reported === null).toBe(COVERED_SINCE === null);
+  // The other numbers still show when these can't be read, and Ruken hears of it.
+  const heard = spyOn(sentry, "captureException").mockImplementation(() => "");
+  await database.prisma.$executeRawUnsafe('ALTER TABLE "GameSignal" RENAME TO "Away"');
+  try {
+    expect(await page(false)).toMatchObject({ figures: { period: "7d" }, reported: "failed" });
+    expect(heard).toHaveBeenCalledTimes(1);
+  } finally {
+    await database.prisma.$executeRawUnsafe('ALTER TABLE "Away" RENAME TO "GameSignal"');
+    heard.mockRestore();
+  }
 }));
 
 it("shows the seed's twelve people", () => inside(async () => {
