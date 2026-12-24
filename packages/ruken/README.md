@@ -107,7 +107,9 @@ sending with `set moon-run address new-address`. For online play choose
 - Run `money` to see what you earned, when it's paid and your statements. Read one with `money statement` and the
   code at the end of its line. `money shares` says who shares your studio's money, and why someone's share waits.
 - A computer you let in before Ruken started paying can't see your money. Ruken tells you, and you run `sign-in` again.
-- You can only read here. To change your shares, how you're paid or your tax form, sign in on
+- Each line of a statement has a number. Ask about line 2 with `money ask`, the statement's code, `2` and your question.
+  A person at Ruken answers in your Studio inbox. You can ask for 90 days after a statement is final, 10 questions a day.
+- To change your shares, how you're paid or your tax form, sign in on
   ruken.io/studio/money. While that page isn't open yet, Ruken answers `This isn't here.`
 
 ## Edit your page

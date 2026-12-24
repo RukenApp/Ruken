@@ -41,7 +41,7 @@ const inputs = {
   pictures: "game", "pictures add": "game file", "pictures remove": "game position",
   "post list": "game", post: "game title body --picture --tellFollowers", "post change": "game id title body --picture --tellFollowers", "post delete": "game id",
   look: "game", "look set": "game set font order?", "look banner": "game file",
-  money: "", "money statement": "statement", "money shares": "",
+  money: "", "money statement": "statement", "money shares": "", "money ask": "statement line words",
   numbers: "game days?", playtesters: "game", "playtesters on": "game", "playtesters off": "game",
   "playtesters invite": "game --new", "playtesters yes": "game handle", "playtesters no": "game handle",
   "playtesters remove": "game handle", page: "", "page banner": "game? file", "page set": "field? value? --sections", "page photo": "file",
@@ -60,7 +60,7 @@ function tool(row) {
     optional: (token.startsWith("--") && !["--words", "--reason"].includes(token)) || token.endsWith("?"),
   }));
   const properties = Object.fromEntries(fields.map(({ key }) => [key, {
-    type: ["new", "on", "tellFollowers", "secret"].includes(key) ? "boolean" : ["position", "set"].includes(key) ? "integer"
+    type: ["new", "on", "tellFollowers", "secret"].includes(key) ? "boolean" : ["position", "set", "line"].includes(key) ? "integer"
       : key === "value" ? ["string", "boolean", "integer", "object", "array"] : "string",
   }]));
   if (row.command === "page set") Object.assign(properties, {

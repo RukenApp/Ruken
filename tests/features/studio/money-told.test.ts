@@ -45,23 +45,26 @@ it("says no amount while nobody can be paid, and to someone only an ask names", 
   expect(moneyTold({ ...page, studios: [], pay: null, asks: [ask] }, w, f)).toEqual({ says: ["Moss wants to change shares · @moss · Everyone has to say yes"], yours: null, studios: [] });
 });
 
-it("reads a statement out, with a fix's reason and what each person got", () => {
+it("reads a statement out, with a fix's reason, what each person got, and what the reader asked", () => {
   const statement: StatementPage = {
     id: "one", month: SEPTEMBER, studio: "Fern", finalOn: "2026-10-10", paid: null, coming: "2026-11-16", cents: 399,
     lines: [{ key: "sales:moss", cents: 499, sales: 1, gameId: "moss", game: "Moss Run" }, { key: "fix:one", cents: -100, says: "Counted twice", aboutPeriod: toMonth("2026-08") }],
-    people: [{ name: "Fern", you: true, percent: 60, cents: 239, way: { kind: "usdc", last4: "a1b2" }, mine: "part", waits: null }, { name: "Mia", you: false, percent: 40, cents: 160, way: null, mine: null, waits: "no-way" }],
+    mayAsk: true, questions: [{ line: "fix:one", says: "Counted when?", answer: "On August 12.", answeredOn: "2026-10-14" }, { line: "person:1", says: "Is this right?", answer: null, answeredOn: null }],
+    people: [{ key: "person:0", name: "Fern", you: true, percent: 60, cents: 239, way: { kind: "usdc", last4: "a1b2" }, mine: "part", waits: null }, { key: "person:1", name: "Mia", you: false, percent: 40, cents: 160, way: null, mine: null, waits: "no-way" }],
   };
   expect(statementTold(statement, w, f)).toEqual({
     title: "September 2026 · Fern", says: "Final on October 10. Coming on November 16.", made: "What Fern made",
-    lines: [{ says: "Extras sold · 1 sale · Moss Run · $4.99", why: null }, { says: "A fix to August 2026 · −$1.00", why: "Counted twice" }],
-    total: "Fern's money · $3.99", shared: "Shared out", below: null,
-    people: ["You (Fern) · 60% · $2.39 · USDC to your wallet, ending a1b2 · part of your share waits", "Mia · 40% · $1.60 · waits until Mia adds a bank or wallet"],
+    lines: [{ says: "Extras sold · 1 sale · Moss Run · $4.99", why: null, asked: [] },
+      { says: "A fix to August 2026 · −$1.00", why: "Counted twice", asked: ["You asked: Counted when?", "Ruken answered · October 14", "On August 12."] }],
+    total: "Fern's money · $3.99", shared: "Shared out", below: null, mayAsk: true,
+    people: [{ says: "You (Fern) · 60% · $2.39 · USDC to your wallet, ending a1b2 · part of your share waits", asked: [] },
+      { says: "Mia · 40% · $1.60 · waits until Mia adds a bank or wallet", asked: ["You asked: Is this right?", "Asked · waiting for an answer"] }],
   });
   // Nothing goes to anyone from a month below zero, and nothing is said of the pay of someone who left.
   const [you, mia] = statement.people, below: StatementPage = { ...statement, coming: null, cents: -5, people: [{ ...you!, cents: -3, way: null, mine: null }, { ...mia!, name: null, cents: -2, waits: null }] };
   expect(statementTold(below, w, f)).toMatchObject({
     says: "Final on October 10.", total: "Fern's money · −$0.05", below: "This month is below zero, so it comes off what comes in later. Nobody has to send us money.",
-    people: ["You (Fern) · 60% · −$0.03", "Someone who left · 40% · −$0.02"],
+    people: [{ says: "You (Fern) · 60% · −$0.03" }, { says: "Someone who left · 40% · −$0.02" }],
   });
 });
 

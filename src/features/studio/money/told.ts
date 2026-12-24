@@ -33,14 +33,17 @@ export function moneyTold(page: MoneyPage, w: MoneyWords, f: MoneyFormat) {
   };
 }
 
-/** One statement: its lines, its total and who got what. */
+/** One statement: its lines, its total, who got what, and what the reader asked about each of them. The terminal gives each one a number to ask by. */
 export function statementTold(page: StatementPage, w: MoneyWords, f: MoneyFormat) {
-  const { statement: s } = w, studio = page.studio ?? s.left;
+  const { statement: s, ask } = w, studio = page.studio ?? s.left;
+  const asked = (key: string) => page.questions.filter(({ line }) => line === key)
+    .flatMap(({ says, answer, answeredOn }) => [ask.yours(says), ...answer !== null && answeredOn ? [ask.answered(f.day(answeredOn)), answer] : [ask.asked]]);
   return {
     title: s.tab(f.monthYear(page.month), studio), says: statementLede(page, w, f), made: s.made(studio),
-    lines: page.lines.map(line => ({ says: joined(lineWords(line, w, f).title, line.game, f.price(line.cents)), why: line.says ?? null })),
+    lines: page.lines.map(line => ({ says: joined(lineWords(line, w, f).title, line.game, f.price(line.cents)), why: line.says ?? null, asked: asked(line.key) })),
     total: joined(s.total(studio), f.price(page.cents)), shared: s.shared, below: page.cents < 0 ? s.below : null,
-    people: page.people.map(one => joined(s.person(one.you ? s.you(one.name ?? s.left) : one.name ?? s.left, f.percent(one.percent)), f.price(one.cents), partGoes(one, !!page.paid, w))),
+    people: page.people.map(one => ({ asked: asked(one.key), says: joined(s.person(one.you ? s.you(one.name ?? s.left) : one.name ?? s.left, f.percent(one.percent)), f.price(one.cents), partGoes(one, !!page.paid, w)) })),
+    mayAsk: page.mayAsk,
   };
 }
 
