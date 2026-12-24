@@ -108,8 +108,8 @@ export interface PayPage {
   wallet: PlaceToPay | null;
   /** Where their money goes now. */
   now: "bank" | "usdc" | null;
-  /** The next payday that would pay them, once nothing stands in the way. Nobody under 18 has one. */
-  next: SetPay | null;
+  /** Their next pay, or null while no day can be promised, as on Money. */
+  next: (SetPay & { cents: number }) | null;
   /** Between the 10th and payday: that payday is made with the way it was fixed with, and a change now starts on `from`. */
   set: SetPay & { from: Day } | null;
   /** The whole wallet, only while staff ask its owner whether it is theirs. */

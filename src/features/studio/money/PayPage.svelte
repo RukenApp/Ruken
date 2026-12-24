@@ -14,15 +14,16 @@
   import { ask, HOME, inTheWay, payday, reasonOf, signInTo, type Said } from "./ask.ts";
   import FormFrame from "./FormFrame.svelte";
   import SureCard from "./SureCard.svelte";
+  import { moneyFormat } from "./written.ts";
   import "../studio.css";
 
   type Kind = "bank" | "usdc";
-  let { visit = (path: string) => location.assign(path), reload = invalidateAll, how, down = false, owed, sample }: {
+  let { visit = (path: string) => location.assign(path), reload = invalidateAll, how, down = false, sample }: {
     visit?: (path: string) => void; reload?: () => Promise<void>;
-    how: PayPage; /** Coinflow couldn't be asked about their check just now, so `how` has what it said last. */ down?: boolean; /** What the next pay comes to, already written. Left out while it isn't known. */ owed?: string;
+    how: PayPage; /** Coinflow couldn't be asked about their check just now, so `how` has what it said last. */ down?: boolean;
     /** For the catalogue: what they picked, and what the last press was answered, the form that is open, and that they finished it. */ sample?: { picked?: Kind; said?: Said; form?: string; finished?: boolean };
   } = $props();
-  const words = getWords(), { locale } = words, w = pickMoneyWords(locale), { add, ways } = w, PAY = "/studio/money/pay", ADD = "/studio/money/pay/add", TAX = "/studio/money/tax";
+  const words = getWords(), { locale } = words, w = pickMoneyWords(locale), { add, ways } = w, PAY = "/studio/money/pay", ADD = "/studio/money/pay/add", TAX = "/studio/money/tax", { price } = moneyFormat(locale);
 
   let picked = $state<string>(untrack(() => sample?.picked ?? how.now ?? "bank")), said = $state<Said | null>(untrack(() => sample?.said ?? null));
   let busy = $state(false), form = $state(untrack(() => sample?.form ?? "")), heading = $state<HTMLElement>();
@@ -174,7 +175,7 @@
         <div class="panel group">
           <h2>{ways.next}</h2>
           <div class="split">
-            <p><span class="hint">{on(how.next.day)}</span><br /><strong>{owed ? (how.next.kind === "bank" ? ways.inBank : ways.inUsdc)(owed) : (how.next.kind === "bank" ? ways.bank : ways.wallet)(how.next.last4)}</strong></p>
+            <p><span class="hint">{on(how.next.day)}</span><br /><strong>{(how.next.kind === "bank" ? ways.inBank : ways.inUsdc)(price(how.next.cents))}</strong></p>
             {@render change()}
           </div>
         </div>
