@@ -209,12 +209,12 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **What an answer is called in `PayoutCall`**: `asking` before the call, in the transaction that sets the money aside, and then `sent:<number>`, `refused:<fault>`, `short`, `seen` or `unsure`. All have `what: send`.
 - **The number of another payout is not believed.** The answer is written down and logged, and the payout stays `sending`.
 
-**What H3, J and I6 have to know from H2.**
+**What H3 and I6 have to know from H2.**
 
 - **A second try writes its own `asking` row before the call.** `settlePayout()` counts those rows: with more than one, it writes down `refused` or `short` and moves nothing. H3 also has to look for `seen` among the rows before it tries again or believes `none`.
 - **`settlePayout()` answers `kept` when nothing moved**, also for a payout that was settled meanwhile. A different number for one that has a number is then only in `PayoutCall`.
 - **H3's look-ups join `/jobs/payouts` after `sendNext()`**, and have what is left of the same 8 minutes. The one `.send(` in `payday.ts` has to serve the second tries too, because a test allows only one.
-- **A run is `done` when its last payout moves**, and that is written where it moves. H3 calls `endIfLast()` in the same way. J's purge leaves out a `ready` payout without it, so an approved run whose last person is purged stays `approved`. That holds up no later list.
+- **A run is `done` when its last payout moves**, and that is written where it moves. H3 calls `endIfLast()` in the same way. J's purge ends an approved run itself when it leaves out the last one.
 - **I6's cash-out isn't sent yet.** `payoutsDue()` takes only `makers` runs, and `setAside()` and a refusal change nothing for a payout with no person.
 
 **What Unit E2 has to know from E1.**
