@@ -27,8 +27,10 @@ it("the fake answers each question from the markers in what was written, and nev
 });
 
 it.each(["money", "key"] as const)("the fake whose %s is no good turns both calls away, whatever was written", async shut => {
-  for (const wrote of ["Great game", "[child 90] Meet me"])
-    expect([await fake(shut).look(look(wrote)), await fake(shut).glance(look(wrote))]).toEqual([{ got: shut, costMicros: 0 }, { got: shut }]);
+  for (const wrote of ["Great game", "[child 90] Meet me"]) {
+    expect(await fake(shut).look(look(wrote))).toEqual({ got: shut, costMicros: 0 });
+    expect(await fake(shut).glance(look(wrote))).toEqual({ got: shut });
+  }
 });
 
 it("the fake reads a marker from the end of a picture, and an ordinary one has none", async () => {

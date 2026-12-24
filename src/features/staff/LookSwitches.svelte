@@ -11,7 +11,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import ReasonCard from "./ReasonCard.svelte";
   import { pressTeam, WHY_LONGEST } from "./rooms/people.browser.ts";
-  import { OFF_CODES, type LookKey, type LookRow, type LooksView, type SetUpView } from "./rooms/set-up.browser.ts";
+  import { OFF_CODES, type LookKey, type LookSwitchRow, type LooksView, type SetUpView } from "./rooms/set-up.browser.ts";
   import { dayOf, timeOf, visit } from "./views.ts";
 
   export interface Sample { asking: LookKey; reason?: string; typed?: string; saving?: boolean; says?: string }
@@ -30,7 +30,7 @@
 
   const count = (n: number) => new Intl.NumberFormat(locale).format(n);
   const first = $derived(looks.first.ready ? w.ready(count(looks.first.agreed), count(looks.first.of)) : w.soFar(count(looks.first.days), count(looks.first.agreed), count(looks.first.of)));
-  const lineOf = ({ name, on, last, waits }: LookRow) => [w.switches[name].line,
+  const lineOf = ({ name, on, last, waits }: LookSwitchRow) => [w.switches[name].line,
     !on && waits.length ? w.notYet(waits.map(wait => w.waits[wait]).join(" ")) : "",
     !on && last ? setUp.offSince(`${dayOf(last.at, locale)}, ${timeOf(last.at, locale)}`, last.by ?? shell.left, last.why) : ""].filter(Boolean).join(" · ");
 

@@ -67,7 +67,7 @@ const MONEY = /^(?:credit_balance_exhausted|billing_not_active|insufficient_quot
 const TURNED_AWAY = [401, 403, 404, 429];
 
 /** The codes for a picture it couldn't open or fetch. Any other code about a picture may be a refusal. */
-const CANT_OPEN = /^(?:(?:invalid_)?image_(?:parse_error|format|url|too_(?:large|small))|(?:invalid|unsupported|empty|failed_to_download)_image(?:_\w+)?)$/;
+const CANT_OPEN = /^(?:(?:invalid_)?image_(?:parse_error|format|url|(?:file_)?too_(?:large|small)|file_not_found)|invalid_base64_image|(?:invalid|unsupported|empty|failed_to_download)_image(?:_\w+)?)$/;
 
 /** What a reply that isn't an answer means. Both kinds of 429 look alike, so the code decides. Its message is never read. */
 function failureOf(status: number, said: unknown, { pictures }: Look): "refused" | "unread" | Stopped {
@@ -80,8 +80,8 @@ function failureOf(status: number, said: unknown, { pictures }: Look): "refused"
   // `invalid_prompt` can mean a block or a bad call, and a possible refusal is never read as anything less.
   if (/policy|moderation|safety/.test(code) || code === "invalid_prompt") return "refused";
   if (CANT_OPEN.test(code)) return "unread";
-  // Only a named part of our call is our mistake.
-  if (param && !/image/.test(code + param)) return "mistake";
+  // Only a named part of our call is our mistake. `input` holds the pictures too, so with one in it that names no mistake.
+  if (param && !/image/.test(code + param) && !(pictures.length && param.startsWith("input"))) return "mistake";
   // OpenAI may block a picture and not say so. One with no reason we know goes to the owner first. Words go to staff.
   return status === 400 && pictures.length ? "refused" : "unread";
 }
