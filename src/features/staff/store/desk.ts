@@ -32,7 +32,7 @@ export async function reportsWaiting(): Promise<Count> {
     db.talkReport.groupBy({ by: ["replyId"], where: { ...active, reply: { is: { ...up, talk: up, OR: [{ parentId: null }, { parent: up }] } } }, _min }),
     db.helpReport.groupBy({ by: ["messageId"], where: { ...active, message: { hiddenAt: null } }, _min }),
   ]);
-  return countOf([...things.flat().map(({ _min: { madeAt } }) => madeAt!), ...(await creatorCases()).map(row => row.since)]);
+  return countOf([...things.flat().map(({ _min: { madeAt } }) => madeAt!), ...(await creatorCases()).filter(row => row.count > 0).map(row => row.since)]);
 }
 
 /** The pictures, banners and links that wait for a person, the posts the AI hid until one looks, and what it isn't sure about. */

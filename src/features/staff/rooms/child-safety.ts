@@ -142,7 +142,7 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
     }
     const shown = await cases.show(id, by);
     if (shown !== "done") {
-      void file.body.cancel().catch(() => {});
+      await file.body.cancel().catch(() => {});
       return empty(STATUS[shown]);
     }
     // `staffPress` makes every answer `private, no-store`.

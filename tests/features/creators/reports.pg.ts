@@ -4,6 +4,7 @@ import { POST as askAgain } from "../../../src/routes/api/appeals/+server.ts";
 import { POST as answerFlag } from "../../../src/routes/api/staff/held/[id=id]/+server.ts";
 import { answerHeldClip, clipIdOf, heldClips, ownClipPage, PERSON_WHY, sweepCreators, answerReport, creatorCase, creatorCases, deletePost, letChannelOn, reportPost, seenPosts, type PostReport } from "../../../src/features/creators/creators.ts";
 import { restOfFanLook } from "../../../src/features/looks/looks.ts";
+import { reportsWaiting } from "../../../src/features/staff/store/desk.ts";
 import { answerAppeal, appealState, askAbout, openAppeals } from "../../../src/features/staff/store/appeals.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { AppRoot } from "../../../src/lib/server/root.ts";
@@ -87,6 +88,7 @@ it("reconsiders all pending harm reports on each answer, independently for each 
   expect(await see(b)).toBeUndefined();
   await leave(a);
   expect(await see(b)).toBeDefined();
+  expect(await creatorCase(preview, b, clock)).toMatchObject({ hiding: false });
   expect(await see(c)).toBeDefined();
   expect(await creatorCases()).toHaveLength(2);
   await reportPost("second", seen, { reason: "child", note: null }, clock);
@@ -257,6 +259,66 @@ it("keeps the existing stop when an ended stream is taken down again", async () 
   await db.creatorReport.create({ data: { userId: "second", postId: id, reason: "copied", madeAt: at, changedAt: at } });
   expect(await down(id)).toBe("done");
   expect(await db.streamsStopped.count({ where: { postId: id } })).toBe(1);
+});
+
+it("edits a lone harm report in place and adds harm beside an open report on a hidden clip", async () => {
+  const id = await clip();
+  const send = (reason: string, userId = "viewer") => POST({ params: { post: id }, url: new URL(origin),
+    locals: { viewer: { userId, ageBand: "adult" }, root: preview },
+    request: new Request(origin, { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ reason }) }) } as never);
+  expect((await send("child")).status).toBe(200);
+  const original = await db.creatorReport.findFirstOrThrow();
+  expect(await creatorCase(preview, id, clock)).toMatchObject({ hiding: true });
+  expect((await send("copied")).status).toBe(200);
+  expect(await db.creatorReport.findMany()).toMatchObject([{ id: original.id, reason: "copied" }]);
+  expect(await see(id)).toBeDefined();
+  expect((await send("child", "second")).status).toBe(200);
+  expect(await see(id)).toBeUndefined();
+  expect((await send("child")).status).toBe(200);
+  expect(await db.creatorReport.count({ where: { userId: "viewer", closedAt: null } })).toBe(2);
+  expect((await send("child")).status).toBe(409);
+});
+
+it("counts distinct accounts sharing any retained address, even after a session without one", async () => {
+  const id = await clip(), expiresAt = now();
+  await db.session.createMany({ data: [null, "192.0.2.1", "192.0.2.1", "192.0.2.1"].map((ipAddress, i) => ({
+    token: "test-session-" + i, userId: i === 3 ? "second" : "viewer", expiresAt, ipAddress,
+  })) });
+  await report(id, "copied");
+  await report(id, "other", "second");
+  expect(await creatorCase(preview, id, clock)).toMatchObject({ accounts: 2, same: 2, hiding: false });
+});
+
+it("allows only the lone Owner to answer a report on their own stream and end its stop", async () => {
+  const id = await stream("twitch"), staff = await atWork(db, "creator", "owner");
+  await atWork(db, "checker", "checker");
+  await report(id, "copied");
+  const event = (body: object) => ({ params: { post: id }, url: new URL(origin), locals: { staff, viewer: { userId: "creator", ageBand: "adult" }, root },
+    request: new Request(origin, { method: "PUT", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body) }) } as never);
+  const take = () => PUT(event({ takeDown: "copied" }));
+  expect((await take()).status).toBe(404);
+  await db.staffMember.update({ where: { userId: "checker" }, data: { pausedAt: now() } });
+  const own = { ...pressBy("creator"), alone: async () => true };
+  expect(await answerReport(own, id, { leaveUp: true }, clock)).toBe("own");
+  expect(await load(event({}))).toMatchObject({ view: { own: null } });
+  expect((await take()).status).toBe(204);
+  expect(await reportsWaiting()).toEqual({ n: 0, since: null });
+  expect(await creatorCases()).toMatchObject([{ id, count: 0 }]);
+  expect(await letChannelOn(own, id, clock)).toBe("none");
+  expect((await PUT(event({ letOn: true }))).status).toBe(200);
+  expect(await db.staffRecord.count({ where: { subjectId: id, actorId: "creator", doneAlone: true } })).toBe(2);
+});
+
+it("refuses malformed decisions before quota and never locks a different upload", async () => {
+  const id = await clip(), staff = await atWork(db, "owner", "owner");
+  await report(id, "other");
+  const send = (body: object) => PUT({ params: { post: id }, url: new URL(origin), locals: { staff, viewer: { userId: "owner" }, root },
+    request: new Request(origin, { method: "PUT", headers: { origin, "content-type": "application/json" }, body: JSON.stringify(body) }) } as never);
+  for (const body of [{ lock: true }, { lock: true, round: 0 }, { takeDown: "other" }, { letOn: false }])
+    expect((await send(body)).status).toBe(400);
+  expect(await db.rateLimit.count()).toBe(0);
+  expect((await send({ lock: true, round: 2 })).status).toBe(409);
+  expect(await db.childSafetyCase.count()).toBe(0);
 });
 
 it("edits through the member route and explains duplicate harm even after the report hid the clip", async () => {

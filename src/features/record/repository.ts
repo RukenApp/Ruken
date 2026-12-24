@@ -15,6 +15,9 @@ import { stopFor } from "./stops.ts";
 
 type Tx = Prisma.TransactionClient;
 
+/** The verdict alone, for the report beside a fan clip. */
+export const callVerdict = async (id: string) => (await prisma().aiCall.findUnique({ where: { id }, select: { verdict: true } }))?.verdict ?? null;
+
 /** Writes one line in the transaction of its press, so neither can commit without the other. */
 export async function appendRecord(tx: Tx, line: NewLine): Promise<void> {
   await tx.staffRecord.create({ data: lineRow(line) });

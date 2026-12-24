@@ -9,13 +9,15 @@
   import { pickCreatorDeskWords } from "../../lib/words/creatordesk/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
-  import type { reportedCreator } from "./rooms/reports.ts";
+  import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
+  import type { ReportedCreator } from "./views.ts";
   import StaffPage from "./StaffPage.svelte";
 
   let { view, poster, onback }: {
-    view: Awaited<ReturnType<typeof reportedCreator>>; poster?: string; onback?: () => void;
+    view: ReportedCreator; poster?: string; onback?: () => void;
   } = $props();
   const { locale } = getWords(), staff = pickStaffWords(locale), { report: w, streams } = pickCreatorDeskWords(locale);
+  const { places } = pickCreatorsWords(locale);
   const title = $derived(w.title[view.kind](view.game));
   const reasons: Record<string, string> = w.reasons;
   let clear = $state(false), picking = $state(false), busy = $state(false), line = $state(""), failed = $state(false);
@@ -41,10 +43,10 @@
 
 <StaffPage {onback} title={staff.reports} room="reports" back="/staff/reports" phase={busy ? "saving" : failed ? "failed" : "ready"}>
   <h1>{title}</h1>
-  <p>{w.reported(view.accounts)} · {w.by(view.name, view.watched.toLocaleString(locale))}</p>
+  <p>{w.reported(view.accounts)} · {view.kind === "stream" && view.place ? w.streamBy(view.name, places[view.place]) : w.by(view.name, view.watched.toLocaleString(locale))}</p>
   {#if view.video}
     <ReviewClip bind:clear {poster} {title} video={view.video} caption={view.caption} />
-  {:else if view.channel}<Row icon="next" title={w.show.stream} href={view.channel} />
+  {:else if view.channel}<a href={view.channel} target="_blank" rel="noopener noreferrer">{w.show.stream}</a>
   {:else if view.kind === "stream" && view.state !== "live"}<p>{w.noFile}</p>{/if}
   <Tile title={staff.count(view.reports.length)}>
     {#each view.reports as report, i (i)}
@@ -56,7 +58,8 @@
       <p>{view.ai === "fine" ? w.fine : view.ai === "no" ? w.no : view.ai ? w.unsure : w.none}</p>
       <p>{w.today(view.today)} {view.same > 1 ? w.sameAddress(view.same) : ""}</p>
       {#if view.same > 1}<p>{w.sign}</p>{/if}
-      <p>{w.harm.before(view.prior)}</p>
+      {#if view.hiding}<p>{w.harm[view.kind]}</p>{/if}
+      {#if view.open && view.reports.some(row => row.reason === "child")}<p>{w.harm.before(view.prior)}</p>{/if}
     </Tile>
     <Tile title={staff.call}>
       {#if line}<p role="status">{line}</p>{/if}
@@ -66,8 +69,8 @@
       {:else}
         {#if view.open}
           <Button wide state={busy ? "disabled" : "rest"} onclick={() => decide({ leaveUp: true }, staff.left)}>{staff.leave}</Button>
-          <Button wide variant="plain" onclick={() => picking = !picking}>{staff.down}</Button>
-          {#if picking}
+          <Button wide variant="plain" state={busy ? "disabled" : "rest"} onclick={() => picking = !picking}>{staff.down}</Button>
+          {#if picking && !busy}
             <p>{w.downLine[view.kind]}</p>
             {#each Object.entries(w.why) as [key, why] (key)}
               {#if key !== "other"}<Row title={why.label} line={why.hint} onclick={() => decide({ takeDown: key }, staff.removed)} />{/if}
@@ -75,15 +78,15 @@
           {/if}
           {#if view.mayLock}
             <p>{w.lockLine}</p>
-            <Button wide variant="plain" onclick={() => decide({ lock: true }, w.locked)}>{w.lock}</Button>
+            <Button wide variant="plain" state={busy ? "disabled" : "rest"} onclick={() => decide({ lock: true, round: view.round }, w.locked)}>{w.lock}</Button>
           {/if}
         {:else if view.appealed}<Row icon="flag" title={w.lookAgain} href="/staff/reports/look-again" />
         {:else if view.state === "taken_down"}
-          <Button wide onclick={() => decide({ putBack: true }, w.putBackDone[view.kind])}>{w.putBack}</Button>
+          <Button wide state={busy ? "disabled" : "rest"} onclick={() => decide({ putBack: true }, w.putBackDone[view.kind])}>{w.putBack}</Button>
         {/if}
         {#if view.stopped}
           <p>{streams.line}</p>
-          <Button wide onclick={() => decide({ letOn: true }, streams.done)}>{streams.on}</Button>
+          <Button wide state={busy ? "disabled" : "rest"} onclick={() => decide({ letOn: true }, streams.done)}>{streams.on}</Button>
         {/if}
         {#if view.account}<p>{w.strike}</p><Row icon="you" title={staff.openAccount} href={view.account} />{/if}
       {/if}
@@ -93,4 +96,5 @@
 
 <style>
   article { overflow-wrap: anywhere; }
+  a { display: flex; align-items: center; min-height: var(--target-big); color: var(--pay-light); }
 </style>

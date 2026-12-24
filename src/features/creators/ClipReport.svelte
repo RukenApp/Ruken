@@ -34,8 +34,10 @@
 <ReportCard open title={r[kind]} reasons={choices.map(([, label]) => label)} bind:picked bind:other now={phase} {failure} {onclose} onsend={submit}>
   {#snippet what()}
     {#if place}
-      <p>{r.aboutStream(name, words.places[place], game)}</p>
-      <p>{r.thereLine(words.places[place])} <a href={there[place]} rel="noreferrer" target="_blank">{r.there(words.places[place])}</a></p>
+      <div>
+        <p>{r.aboutStream(name, words.places[place], game)}</p>
+        <p>{r.thereLine(words.places[place])} <a href={there[place]} rel="noreferrer" target="_blank">{r.there(words.places[place])}</a></p>
+      </div>
     {:else}<p>{r.aboutClip(name, game)}</p>{/if}
   {/snippet}
 </ReportCard>

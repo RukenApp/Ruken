@@ -52,8 +52,8 @@
     : kind === "hold" ? shown ? w.until(dayOf(shown, locale)) : w.forGood
     : kind === "strike" ? shown ? w.wasUntil(dayOf(shown, locale)) : w.warning : shown;
   /** The names of the two answers: what each does to this one. One its owner had taken off themselves only stops being kept down. */
-  const held = pickCreatorDeskWords(locale).heldClip;
-  const go = ({ kind, shown, wasOff, sentBack }: LookRow) => sentBack ? { change: held.show, keep: held.kept } : wasOff ? w.go.off : kind === "hold" && !shown ? w.go.closed
+  const { heldClip: held, lookAgain } = pickCreatorDeskWords(locale);
+  const go = ({ kind, shown, wasOff, sentBack }: LookRow) => sentBack ? { change: held.show, keep: held.kept } : kind === "fan_clip" ? lookAgain : wasOff ? w.go.off : kind === "hold" && !shown ? w.go.closed
     : kind === "photo" || kind === "banner" ? w.go.picture : kind === "page" || kind === "game" || kind === "link" || kind === "strike" || kind === "hold" ? w.go[kind] : w.go.post;
   /** What a changed call does that its button doesn't say. */
   const does = ({ kind, shown, wasOff, strike }: LookRow) => wasOff ? w.stillOff : kind === "game" ? w.gameToo : kind === "strike" ? w.strikeGone

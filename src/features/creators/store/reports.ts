@@ -4,14 +4,14 @@ import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { decided, type Decider } from "../../actions/actions.ts";
 import { REPORT_LIMITS } from "../../games/games.ts";
-import { appendRecord, chicagoDay } from "../../record/record.ts";
+import { appendRecord, callVerdict, chicagoDay } from "../../record/record.ts";
 import { gate } from "../gates.ts";
 import type { SeenPost } from "../ports.ts";
 import type { ReportAnswer } from "../reports.ts";
-import { clipIdOf, type PostReport } from "../states.ts";
+import { clipIdOf, harmHides, type OpenHarm, type PostReport } from "../states.ts";
 import { turn } from "./channels.ts";
 import { tellCreator } from "./notices.ts";
-import { postForCase, seenPosts } from "./posts.ts";
+import { openHarmOn, postForCase, seenPosts } from "./posts.ts";
 
 type Tx = Prisma.TransactionClient;
 type Case = NonNullable<Awaited<ReturnType<typeof postForCase>>>;
@@ -42,11 +42,11 @@ export function reportPost(userId: string, seen: SeenPost | NonNullable<Awaited<
     const mine = await tx.creatorReport.findMany({ where: { userId, postId } });
     if ("reportId" in seen && !mine.some(row => row.id === seen.reportId && !row.closedAt)) return "answered";
     const child = mine.find(row => row.reason === "child"), other = mine.find(row => row.reason !== "child");
-    const previous = said.reason === "child" ? child : other;
+    // A lone harm report can be corrected. A new harm report beside an ordinary one has its own row.
+    const previous = said.reason === "child" ? child : other ?? (child?.closedAt ? undefined : child);
     if (previous?.closedAt) return "answered";
     if (!["shown", "live", "ended"].includes(post.state)) return "missing";
-    if (said.reason === "child" && child && other && !other.closedAt) return "told";
-    if ("reportId" in seen && !previous) return "missing";
+    if (said.reason === "child" && child && !child.closedAt && other && !other.closedAt) return "told";
     const changedAt = new Date(clock.epochMs());
     if (previous) await tx.creatorReport.update({ where: { id: previous.id }, data: { ...said, changedAt } });
     else await tx.creatorReport.create({ data: { userId, postId, ...said, madeAt: changedAt, changedAt } });
@@ -83,7 +83,7 @@ export function answerReport(by: Decider, postId: string, answer: ReportAnswer, 
     if (!post || !await tx.creatorReport.count({ where: { postId } })) return "missing";
     const back = "putBack" in answer, why = "takeDown" in answer ? answer.takeDown : undefined;
     if (back ? post.state !== "taken_down" : !post.reports.length || !["shown", "live", "ended"].includes(post.state)) return "changed";
-    if (post.creatorUserId === by.actorId) return "own";
+    if (by.job !== "owner" && post.creatorUserId === by.actorId) return "own";
     const press = await decided(tx, by, whose(post));
     if (!press) return "own";
     const last = why ? await tx.creatorReport.findFirst({ where: { postId, closedAt: { not: null } }, orderBy: { closedAt: "desc" }, select: { closedAt: true } }) : null;
@@ -118,7 +118,7 @@ export function letChannelOn(by: Decider, postId: string, clock = systemClock) {
     const userId = first.creatorUserId;
     await turn(tx, userId);
     const post = await postForCase(tx, postId);
-    if (!post || post.creatorUserId === by.actorId) return "none";
+    if (!post || by.job !== "owner" && post.creatorUserId === by.actorId) return "none";
     const stop = await stopped(tx, postId);
     if (!stop) return "none";
     if (post.state === "locked") return "locked";
@@ -152,6 +152,7 @@ export async function creatorCases() {
   for (const { postId: id, at, post } of stops) rows.set(id, { id, kind: post.kind, game: post.game.name, since: at, count: 0, harm: false });
   for (const { postId: id, madeAt, reason, post } of reports) {
     const row = rows.get(id) ?? { id, kind: post.kind, game: post.game.name, since: madeAt, count: 0, harm: false };
+    if (!row.count) row.since = madeAt;
     row.count++;
     row.harm ||= reason === "child";
     rows.set(id, row);
@@ -160,15 +161,15 @@ export async function creatorCases() {
 }
 
 // Reconstruct the guard at submission from retained answers. Never count a repeat on an answered post.
-async function priorHides(userId: string, id: string) {
-  const [row] = await prisma().$queryRaw<{ n: number }[]>`
-    SELECT count(DISTINCT r."postId")::int AS n FROM "CreatorReport" r JOIN "CreatorPost" p ON p.id = r."postId"
-    WHERE p."creatorUserId" = ${userId} AND p.id <> ${id} AND r.reason = 'child'
+async function priorHides(userId: string, id: string, before: Date) {
+  const [row] = await prisma().$queryRaw<{ n: number; harm: OpenHarm[] }[]>`
+    SELECT count(DISTINCT r."postId")::int AS n, ${openHarmOn(Prisma.sql`ARRAY[${id}]::text[]`)} AS harm FROM "CreatorReport" r JOIN "CreatorPost" p ON p.id = r."postId"
+    WHERE p."creatorUserId" = ${userId} AND p.id <> ${id} AND r.reason = 'child' AND r."madeAt" < ${before}
       AND NOT EXISTS (SELECT 1 FROM "CreatorReport" b WHERE b."postId" = p.id AND b.reason = 'child'
         AND b."closedAt" < r."madeAt" AND b."closedAs" <> 'gone')
       AND (SELECT b."closedAs" FROM "CreatorReport" b WHERE b."userId" = r."userId" AND b.reason = 'child'
         AND b."closedAt" < r."madeAt" AND b."closedAs" <> 'gone' ORDER BY b."closedAt" DESC, b.id DESC LIMIT 1) IS DISTINCT FROM 'left_up'`;
-  return row?.n ?? 0;
+  return { prior: row?.n ?? 0, hiding: harmHides(row?.harm ?? []) };
 }
 
 export async function creatorCase(root: Parameters<typeof seenPosts>[0], id: string, clock = systemClock) {
@@ -176,8 +177,8 @@ export async function creatorCase(root: Parameters<typeof seenPosts>[0], id: str
   if (!post) return null;
   const stop = await stopped(db, id);
   const rows = await db.creatorReport.findMany({ where: { postId: id }, orderBy: { madeAt: "asc" },
-    select: { reason: true, note: true, closedAt: true, userId: true, user: { select: { createdAt: true,
-      sessions: { orderBy: { createdAt: "asc" }, take: 1, select: { ipAddress: true } } } } } });
+    select: { reason: true, note: true, madeAt: true, closedAt: true, userId: true, user: { select: { createdAt: true,
+      sessions: { where: { ipAddress: { not: null } }, select: { ipAddress: true } } } } } });
   if (!rows.length && !stop) return null;
   const open = rows.filter(row => !row.closedAt), reports = open.length ? open : rows;
   const accounts = new Map(reports.map(row => [row.userId, row.user]));
@@ -185,19 +186,22 @@ export async function creatorCase(root: Parameters<typeof seenPosts>[0], id: str
   let today = 0;
   for (const user of accounts.values()) {
     if (chicagoDay(user.createdAt).day === day) today++;
-    const ip = user.sessions[0]?.ipAddress;
-    if (ip) addresses.set(ip, (addresses.get(ip) ?? 0) + 1);
+    // Signed-out or deleted sessions aren't retained. Count each account once at each remaining address.
+    for (const ip of new Set(user.sessions.map(session => session.ipAddress))) {
+      if (ip) addresses.set(ip, (addresses.get(ip) ?? 0) + 1);
+    }
   }
   const seen = (await seenPosts(root, "reports", [id], clock)).get(id);
-  const prior = await priorHides(post.creatorUserId, id);
+  const harm = open.find(row => row.reason === "child");
+  const { prior, hiding } = harm ? await priorHides(post.creatorUserId, id, harm.madeAt) : { prior: 0, hiding: false };
   const creator = await db.user.findUniqueOrThrow({ where: { id: post.creatorUserId }, select: { name: true } });
   const days = await db.postDay.aggregate({ where: { postId: id }, _sum: { watched: true } });
   const look = post.clip && await db.aiLook.findUnique({ where: { kind_thingId: { kind: "fan_clip", thingId: clipIdOf(id, post.clip.round) } }, select: { aiCallId: true } });
-  const call = look?.aiCallId && await db.aiCall.findUnique({ where: { id: look.aiCallId }, select: { verdict: true } });
+  const ai = look?.aiCallId ? await callVerdict(look.aiCallId) : null;
   const size = post.clip?.sizes.toSorted((a, b) => a - b)[0];
   return { video: seen?.round && size ? `/media/fan/${id}/${seen.round}/${size}.mp4` : null,
     caption: seen ? post.clip?.says ?? null : null, id, kind: post.kind, game: post.game.name, state: post.state, name: creator.name, watched: Number(days._sum.watched ?? 0),
     whose: whose(post), round: post.clip?.round ?? null, stream: seen?.state === "live" ? post.stream?.channel?.name ?? null : null, place: post.stream?.place ?? null,
     appealed: await pendingAppeal(db, post), stopped: !!stop, open: !!open.length, today, accounts: accounts.size, same: Math.max(0, ...addresses.values()), prior,
-    ai: call ? call.verdict : null, reports: reports.map(({ reason, note }) => ({ reason, note })) };
+    ai, hiding, reports: reports.map(({ reason, note }) => ({ reason, note })) };
 }
