@@ -13,8 +13,9 @@ import { params } from "../../../src/params/index.ts";
 
 it("registers exactly the public answers and four topics", async () => {
   // `mpaid` is no public answer until somebody can be paid.
-  expect([...articleIds].sort()).toEqual([...articles, "mpaid" as const].sort());
-  expect(Object.keys(words.answers).sort()).toEqual([...articles, "mpaid"].sort());
+  const all: string[] = [...articles, "mpaid"].sort(), registered: string[] = [...articleIds].sort();
+  expect(registered).toEqual(all);
+  expect(Object.keys(words.answers).sort()).toEqual(all);
   expect(topicIds).toEqual(topics);
   expect(topics).toEqual(["signing-in", "playing", "buying", "making"]);
   expect(featured.length).toBeLessThanOrEqual(5);
@@ -72,7 +73,7 @@ it("says when a maker is paid only where somebody can be", async () => {
   const said = words.answers.mpaid.lines.join(" "), october = toMonth("2026-10");
   expect(said).toContain("owed $" + rulesFor(october).leastCents / 100n + ".");
   expect([paydayOf(toMonth("2026-09")), finalFrom(toMonth("2026-09"))].map(String)).toEqual(["2026-10-15", "2026-10-10"]);
-  for (const day of ["on the 15th", "before the 10th"]) expect(said).toContain(day);
+  for (const day of ["from the 15th", "before the 10th"]) expect(said).toContain(day);
 });
 
 it("keeps private contacts and deferred answers out of public Help", () => {

@@ -6,7 +6,7 @@ const w = pickMoneyWords().leaving, GOES = "It goes away on January 5.";
 const lines = (way: LastPay["way"], { cents = 35304, sharers = false, late = false, asked = false }: { cents?: number | null; sharers?: boolean; late?: boolean; asked?: boolean } = {}) =>
   lastPayLines({ cents, way, sharers, late }, "January 5", GOES, amount => `${amount} cents`, w, asked);
 const OWED = "We owe you 35304 cents. We pay it first, then delete your account.", MONEY = "There's money here that we haven't paid you.";
-const UNTIL = "You can change your mind before January 5. After that, your saves, reviews and anything you bought are gone for good.", WAIT = "Paying you can take up to 80 more days.";
+const UNTIL = "You can change your mind before January 5. After that, your saves, reviews and anything you bought are gone for good.", WAIT = "Paying you can take up to 80 more days. After that your account goes, even if we couldn't pay you.";
 
 it("says what is owed, that it is paid first, how long that can take, and what can still go wrong", () => {
   expect(lines("bank")).toEqual([OWED, UNTIL, "If your bank says no after that, we can't pay you.", WAIT]);

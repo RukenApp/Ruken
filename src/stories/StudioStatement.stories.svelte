@@ -9,7 +9,7 @@
   const mia: Person = { key: "person:0", name: "Mia", you: true, percent: 60, cents: 35304, way: { kind: "bank", last4: "4410" }, mine: null, waits: null };
   const leo: Person = { key: "person:1", name: "Leo", you: false, percent: 40, cents: 23536, way: null, mine: null, waits: "no-way" };
   const november: Page = {
-    id: "nov", month: month("2026-11"), studio: "Pixel Fern", finalOn: "2026-12-10", paid: null, coming: "2026-12-15", cents: 58840, fake: 0, people: [mia, leo], mayAsk: true, questions: [],
+    id: "nov", month: month("2026-11"), studio: "Pixel Fern", finalOn: "2026-12-10", paid: null, coming: "2026-12-15", overdue: false, cents: 58840, fake: 0, people: [mia, leo], mayAsk: true, questions: [],
     lines: [
       { key: "sales:one", cents: 64000, sales: 64, game: "Moss Garden" }, { key: "fees:one", cents: -4000, game: "Moss Garden" }, { key: "ruken:one", cents: -18000, game: "Moss Garden", percents: [30] },
       { key: "pool:one", cents: 15960, seconds: 4_464_000, game: "Moss Garden" }, { key: "fans", cents: 880, fans: 4 },
@@ -35,6 +35,7 @@
 <Story asChild name="coming"><StatementPage statement={november} /></Story>
 <Story asChild name="paid"><StatementPage statement={{ ...november, coming: null, paid: "2026-12-16" }} /></Story>
 <Story asChild name="paid to a wallet"><StatementPage statement={{ ...november, coming: null, paid: "2026-12-15", people: [{ ...mia, way: { kind: "usdc", last4: "3fA9" } }, { ...leo, waits: null }] }} /></Story>
+<Story asChild name="payday is late"><StatementPage statement={{ ...november, coming: null, overdue: true, people: [{ ...mia, way: null }, leo] }} /></Story>
 <Story asChild name="your share waits"><StatementPage statement={waits} /></Story>
 <Story asChild name="part of your share waits"><StatementPage statement={{ ...november, coming: null, paid: "2026-12-15", people: [{ ...mia, mine: "part" }, leo] }} /></Story>
 <Story asChild name="part of your share went back"><StatementPage statement={{ ...november, coming: null, paid: "2026-12-15", fake: 10000 }} /></Story>

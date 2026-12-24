@@ -1,20 +1,87 @@
 # What Ruken says about money, for you to read
 
-Every new sentence about money that a player, a maker or someone on staff can read, page by page, and then the questions that wait for you. If you have ten minutes, go to [the questions](#the-questions-that-wait-for-you).
+**Nothing is open yet.** No money moves. On the live site nobody can pay or be paid. Previews show it all with made-up money.
 
-**Nothing here is open.** No money moves. On the live site nobody can pay or be paid, and every page below answers "not found" there. Previews show all of it with made-up money.
+**Two questions matter most**, because a month that has begun keeps its rules.
 
-How to read the tables:
+1. **Who gets the money of members who paid and played nothing?** Today it's shared by everyone's hours, so one account that plays all day can move far more than it paid. I recommend sharing it like the other members' money.
+2. **Do tax and card fees come off first?** Today they do, for extras and memberships. I recommend keeping that.
+
+**Opening dates.** None is set for sharing a studio's money, for Bring a fan or for real pay. You pick each one, and read the Privacy page that same day. Real pay also waits for the last list here.
+
+**The riskiest promises**
+
+- **The 10th and the 15th.** Two live pages, the landing page and How makers are paid, promise those exact days. People press the buttons, so either can be late. The new pages say "from". I recommend the same on the live ones.
+- **"Your money is safe."** First Coinflow has to say in writing that it may hold makers' money until payday.
+- **"We pay it first, then delete your account."** After 80 days the account goes, paid or not. The card says so.
+
+**Only you can do these**
+
+- Sign with Coinflow, and get its answers in writing.
+- Pick a company for the tax forms, and ask it in writing which forms makers get and who files them.
+- Say yes to the maker agreement, the Terms and the Privacy lines.
+- Choose Ruken's own bank or wallet, and be there for the first payday.
+
+**Behind this page:** [all 15 questions](#the-questions-that-wait-for-you) · [everything only you can do](#what-only-you-can-do) · [Privacy lines](#lines-for-the-privacy-page-proposed) · what [makers](#what-makers-read), [players](#what-players-and-visitors-read) and [staff](#what-staff-read) read
+
+---
+
+## The questions that wait for you
+
+Nothing waits for these to be built. Each has what the code does today, and what I recommend.
+
+### Before the first real month
+
+A month keeps the rules it began with, so these two can't be changed for a month that has begun. A later month can start with new ones.
+
+| Question | Today | Recommended |
+|---|---|---|
+| **1. Who gets the money of members who paid and played nothing?** | It is shared by everyone's hours, as V1 did. Take 1,000 members. One $9.99 account that plays eight games all day brings their makers $40 in a month when one member in ten played nothing, and $108 when one in four did | Share it in the same proportions as the money of members who did play. With the same 1,000 members that account then brings $5 to $6. It is one step in the code |
+| **2. Do tax and card fees come off first?** You have said both: "tax and payment fees off the top", and "Ruken keeps 30% of each extras sale" | Fees come off first, for both. A $4.99 extra gives the maker $3.19 of it. A $9.99 membership puts $4.70 in the makers' pool | Keep it. Without it the maker gets $3.49 and the pool gets $4.99, Ruken pays every fee from its own part, and it loses money on a 99¢ extra. The public page about a studio's money says "Half of every membership, after tax and payment fees", as the code does today. If you choose the other way, that sentence changes with it. If you keep it, the maker agreement needs a line about fees on memberships |
+
+### To open sharing and Bring a fan
+
+| Question | Today | Recommended |
+|---|---|---|
+| **3. Which day does sharing a studio's money open?** | Shut. You approved its Privacy line on 2026-12-22: "Who shares your studio's money. We keep who shares it, each person's percent, and who said yes. Anyone can see your share on the studio's money page. We keep it after you delete your account, without your name." | Read the Privacy page as it stands on the day you open it, and say yes that same day |
+| **4. May that line get one more sentence?** We keep a no for a while, and the line doesn't say so | Missing | Yes: "If someone says no, we keep that until the ask is over and 8 days have passed, so nobody asks them again too soon." |
+| **5. Which day does Bring a fan open?** | Shut. You approved its line too: "Who brought you. If you join from a maker's link, we keep which maker it was, so we can pay them. They see how many people joined, never who." | The same: read the page and say yes on that day |
+| **6. May that line say what stays?** Who brought whom is kept after an account is deleted, without a name | The line doesn't say so | Yes: "We keep it after you delete your account, without your name." |
+| **7. Do fans count that V1 wrote down?** | No. The page says "Fans who join now count from their first payment." | Keep it. What they paid in V1 isn't in these books |
+
+### Before anyone is really paid
+
+| Question | Today | Recommended |
+|---|---|---|
+| **8. May makers under 18 be paid?** | They earn, and their money waits until they are 18. If they delete their account, the account waits for their pay only when they turn 18 by its last payday, within 80 days. Otherwise they are never paid | Pay them like anyone, to a bank of their own, once Coinflow says in writing from what age and whether a parent has to agree |
+| **9. What happens to money nobody can be paid?** Most US states have a law about it | It stays owed for good, and nothing takes it. When an account is deleted, its name, phone and bank go too, so nobody can find that person later | Ruken never keeps it or spends it. Look at the list once a year, and read the rule of the state before any of it moves |
+| **10. Is a maker who is banned for good still paid what they earned?** | It stays theirs and waits with no end | What two people call fake play goes back to the makers' pool. The rest is paid once, on the first payday 120 days after the ban, so late card disputes come off first. This isn't built |
+| **11. May makers' money wait at Coinflow from the sale to the 15th?** | No real money waits there yet, as payouts are off. Once they are on, every sale would wait there until its payday | Ask Coinflow in writing whether its licence covers this, everywhere we pay makers. Keep payouts off until it says yes |
+| **12. How long may deleting an account wait for a last pay?** Some privacy laws ask for 30 to 45 days | Up to 80 days, and the whole account stays until then | Delete most of it at once, such as photo, page, reviews, messages and phone number, and keep only what is needed to pay. This isn't built |
+| **13. Is someone still paid in the 14 days after they asked to delete?** | Yes, what they are owed from final months, once that is $25. Less than $25 still waits then, and is paid once the 14 days are over | Keep it |
+| **14. When two people call a maker's whole month fake, what goes to the makers' pool?** | The whole month: the plays' share, and also what real buyers paid for extras and what the maker's fans brought | Only the plays' share. Real sales and fan money stay with the maker, as nobody faked those. Holding only the plays already works. This part of ending a whole month isn't built |
+| **15. What happens to held money when the person it belongs to deleted their account, and the plays were real?** | It stays held for good, or two people give it to the makers' pool. It can't be paid | Treat it like any money nobody can be paid (question 9): keep it apart and never spend it. It goes to the pool only when the plays were fake |
+
+### What only you can do
+
+These need your own sign-in, your signature or your money. Until all of them are done, payouts stay off.
+
+1. **A contract with Coinflow for payouts**, with its price for each payout, ID check, refund and dispute, and with Ruken paying the payout fee.
+2. **Coinflow's answers in writing.** The list is in [section 15 of the spec](specs/2026-12-22-slice-10-maker-money-design.md#15-recommended-defaults-and-open-owner-decisions).
+3. **A company for the tax forms.** Ask it in writing which forms makers get each year and who files them.
+4. **Sales tax:** whether Coinflow or someone else works it out and pays it.
+5. **The maker agreement and the Terms:** fees, the makers' pool, the $25, shares, held money, disputes, Bring a fan, and leaving.
+6. **Ruken's own bank or wallet.** You give the bank to Coinflow. Then you choose it on the Cash out page, a second person says yes, and you say how much to keep back for running costs and refunds. With nothing saved there, nothing is kept back.
+7. **A look into the live database**, reading only: whether V1's money tables have any rows.
+8. **The first payday together:** one maker and one small amount.
+9. **A look at the new screens**, which had no drawing or changed from it: the pool's line on a statement, the box for the 6 numbers, Money questions, the plays behind held money, the frames round the bank and tax forms, a maker under 18, where Ruken's own money goes and what it keeps back, joining from a maker's link, the fees line, a late month, a late payday, the line for fans in the beta, and the card for a payout nobody can explain.
+
+## How to read the tables
 
 - The left side says when it shows. The right side has the sentences as they stand in the code, copied by a script on 2026-12-24.
 - Names, days and amounts are made up: Leo, Noor, Pixel Fern, $38.20. The real page puts the real ones there.
 - To change a sentence, say which one and what it should be. No sentence here is on a legal page yet.
-
-- [What makers read](#what-makers-read)
-- [What players and visitors read](#what-players-and-visitors-read)
-- [What staff read](#what-staff-read)
-- [Lines for the Privacy page, proposed](#lines-for-the-privacy-page-proposed)
-- [The questions that wait for you](#the-questions-that-wait-for-you)
+- The money pages answer "not found" on the live site. Settings, Numbers, the Store room, the Studio's home and inbox, and Privacy are live, and only their lines about pay are hidden there.
 
 ## What makers read
 
@@ -25,17 +92,18 @@ How to read the tables:
 | When | It says |
 |---|---|
 | The page's name, its way back, and what it says when it doesn't load or was pressed too often | Money<br>Back to Money<br>Back to Studio<br>Your money didn't load<br>Try again<br>Loading<br>You've done that a lot. Wait a little, then try again.<br>This isn't here.<br>Check your Wi-Fi or data, then try again. |
-| Under the title, for someone who can be paid | Statements are final on the 10th. We pay on the 15th, once you're owed $25. Only you, people with a share and Ruken's money staff see this. |
-| Under the title, for someone under 18 | Statements are final on the 10th. Only you, people with a share and Ruken's money staff see this. |
-| Under the title, while nobody can be paid yet | Nobody pays yet: Ruken is free in the public beta. From launch, statements are final on the 10th, and we pay on the 15th, once you're owed $25. Only you, people with a share and Ruken's money staff see this. |
+| Under the title, for someone who can be paid | Statements are final from the 10th. We pay from the 15th, once you're owed $25. Only you, people with a share and the people at Ruken who need it see this. |
+| Under the title, for someone under 18 | Statements are final from the 10th. Only you, people with a share and the people at Ruken who need it see this. |
+| Under the title, while nobody can be paid yet | Nobody pays yet: Ruken is free in the public beta. From launch, statements are final from the 10th, and we pay from the 15th, once you're owed $25. Only you, people with a share and the people at Ruken who need it see this. |
 | When there is no money yet | No money yet<br>When members buy your extras or play your games, the money shows up here. |
 | When there is no money yet and no bank either | Add a bank now, so it's ready. |
 | While staff have payday turned off | Payday is paused. Your money is safe. |
 | When a month's statement isn't final after the 10th | October's statement is late. Your money is safe, and we'll tell you when it's final. |
+| When a payday is over and their pay didn't go. The next day is named only when that payday was stopped | Payday is late. Your money is safe, and we'll tell you when it's sent. |
 | A statement isn't as it was written, so we don't show it. The sum of that year isn't shown then either | One of your statements isn't here. Something is wrong with it, and we're looking into it.<br>3 of your statements aren't here. Something is wrong with them, and we're looking into it. |
-| When the 15th is a weekend or a bank holiday | Banks are closed on the 15th, so we pay on November 16. |
-| The three boxes on top: the next pay, this month so far, and the year | Coming on November 16<br>Waiting<br>On its way<br>Paid on November 16<br>October so far<br>Final on December 10<br>Pixel Fern this year<br>Up to October |
-| In the box for this month, as only sales are counted yet | The makers' pool is added on the 10th. |
+| When the 15th is a weekend or a bank holiday | Banks are closed on the 15th, so we pay from November 16. |
+| The three boxes on top: the next pay, this month so far, and the year | Coming from November 16<br>Waiting<br>On its way<br>Paid on November 16<br>October so far<br>Final from December 10<br>Pixel Fern this year<br>Up to October |
+| In the box for this month, as only sales are counted yet | The makers' pool is added from the 10th. |
 | The same, once a 10th has passed and the month isn't final | The makers' pool is added when a month's statement is final. |
 | Under a studio, with a link to its public page | Anyone can see how Pixel Fern's money is shared, but never how much.<br>See that page |
 | The same, while the maker is under 18 | For now, only Pixel Fern's friends can see how its money is shared, but never how much. |
@@ -63,12 +131,12 @@ One card on top of the page. Only that person and staff see which one it is. The
 | They finished the form, and then we couldn't reach Coinflow | We couldn't reach Coinflow yet<br>So we don't know yet how your check went. Your money waits, and it's safe.<br>Try again |
 | There is no tax form yet | One more thing: the tax form<br>We need it before we can pay you.<br>Fill it in |
 | Something on the tax form is wrong | Your tax form needs fixing<br>Something on it isn't right. Your money waits until it's fixed.<br>Fix it |
-| They added a bank or wallet on the 10th or later | You're paid on December 15<br>Your bank or wallet came too late for November 16. Your money is safe. |
+| They added a bank or wallet on the 10th or later | You're paid from December 15<br>Your bank or wallet came too late for November 16. Your money is safe. |
 | The same, for someone owed less than $25 | Your next payday is December 15 |
 | The same, while no day is sure | Your money waits |
 | They are owed less than $25 | Paid once you're owed $25<br>You're owed $11.40 so far. It waits here until then. |
-| Coinflow refused them twice for another reason than their bank | Coinflow said no to your pay twice<br>Your money is safe with us. We ask Coinflow why, and we try again on the next payday. |
-| All is well | Coming on November 16<br>You don't have to do anything. |
+| Coinflow refused them twice for another reason than their bank | Coinflow said no to your pay twice<br>Your money is safe with us. Someone at Ruken asks Coinflow why, and we try again on the next payday. |
+| All is well | Coming from November 16<br>You don't have to do anything. |
 
 ### Money: what others in a split are told
 
@@ -105,7 +173,8 @@ Under each studio.
 
 | When | It says |
 |---|---|
-| Its name and dates | October · Pixel Fern<br>Final on November 10.<br>Coming on November 16.<br>Paid on November 16. |
+| Its name and dates | October · Pixel Fern<br>Final on November 10.<br>Coming from November 16.<br>Paid on November 16. |
+| When a payday is over and the reader's part didn't go | Payday is late. Your money is safe, and we'll tell you when it's sent. |
 | Its headings | What Pixel Fern made<br>Pixel Fern's money<br>Shared out |
 | Each line there can be | Extras sold · 3 sales<br>Tax and payment fees<br>Ruken keeps 30%<br>Makers' pool · from members who played 412 hours<br>Bring a fan · 3 fans<br>A fan got their money back<br>Taken back by a card company<br>A card company gave it back<br>A fix to October |
 | What a line says when it is opened | What it costs to take each payment, and any tax in it.<br>This is counted after tax and payment fees.<br>Each member's part goes to the games they played, by their own hours. Money from members who played nothing is shared by everyone's hours.<br>Half of what each fan you brought adds to the makers' pool.<br>Your part of that payment goes back too.<br>The person who paid asked their bank for the money back, and got it. Your part goes back too.<br>The bank changed its answer, so your part is yours again. |
@@ -247,7 +316,7 @@ On the delete card in Settings. Never while nobody can be paid.
 
 | When | It says |
 |---|---|
-| We owe them money | We owe you $38.20. We pay it first, then delete your account.<br>You can change your mind before November 16. After that, your saves, reviews and anything you bought are gone for good.<br>Paying you can take up to 80 more days. |
+| We owe them money | We owe you $38.20. We pay it first, then delete your account.<br>You can change your mind before November 16. After that, your saves, reviews and anything you bought are gone for good.<br>Paying you can take up to 80 more days. After that your account goes, even if we couldn't pay you. |
 | They earned money that isn't final | You earned money we haven't paid yet. We pay it first, then delete your account. |
 | No bank or wallet yet | Add a way to be paid first, or we can't pay you.<br>Add a way to be paid |
 | They have one, and it can still go wrong | If your bank says no after that, we can't pay you.<br>If your wallet's address is wrong, we can't pay you. |
@@ -301,10 +370,10 @@ Only where the money is pretend, in place of Coinflow's form. Real makers never 
 
 | When | It says |
 |---|---|
-| The page | How Pixel Fern's money is shared<br>ruken.io/@pixelfern/money<br>Anyone can see this page at ruken.io/@pixelfern/money. Every studio with a game out has one. It shows shares, never amounts. |
-| While the maker is under 18 | For now, only Pixel Fern's friends can see this page at ruken.io/@pixelfern/money. Every studio with a game out has one. It shows shares, never amounts. |
+| The page | How Pixel Fern's money is shared<br>ruken.io/@pixelfern/money<br>Anyone can see this page at ruken.io/@pixelfern/money. Every studio with a game out and its own page up has one. It shows shares, never amounts. |
+| While the maker is under 18 | For now, only Pixel Fern's friends can see this page at ruken.io/@pixelfern/money. Every studio with a game out and its own page up has one. It shows shares, never amounts. |
 | While nobody pays yet | Nobody pays yet: Ruken is free in the public beta. This is how it works from launch. |
-| The three pictures | When you buy an extra<br>Tax and payment fees come off first.<br>Ruken<br>When members play<br>Half of every membership goes into the makers' pool. Each member's part goes to the games they played, by how long they played each one.<br>Inside Pixel Fern |
+| The three pictures | When you buy an extra<br>Tax and payment fees come off first.<br>Ruken<br>When members play<br>Half of every membership, after tax and payment fees, goes into the makers' pool. Each member's part goes to the games they played, by how long they played each one.<br>Inside Pixel Fern |
 | Only once Bring a fan is open | A studio that brings someone new to Ruken gets half of what that member adds to the pool, for 12 months. |
 | In place of a name that isn't shown | A team member |
 
@@ -322,7 +391,7 @@ The answer is there only where makers can be paid, so the live site doesn't have
 
 | When | It says |
 |---|---|
-| Someone opens the answer | When do I get paid?<br>Once a month, on the 15th, for the month before. If banks are closed that day, we pay on the next day they're open.<br>Add a bank or a USDC wallet before the 10th, in Studio, under Money. The first time, there's an ID check and a tax form too.<br>We pay once you're owed $25. Until then, your money waits and adds up.<br>Your statement shows where the money came from, line by line.<br>We can't pay people under 18 yet. Their money is safe.<br>Open Money |
+| Someone opens the answer | When do I get paid?<br>Once a month, from the 15th, for the month before. If banks are closed that day, we pay from the next day they're open.<br>Add a bank or a USDC wallet before the 10th, in Studio, under Money. The first time, there's an ID check and a tax form too.<br>We pay once you're owed $25. Until then, your money waits and adds up.<br>Your statement shows where the money came from, line by line.<br>We can't pay people under 18 yet. Their money is safe.<br>Open Money |
 
 ### For makers
 
@@ -411,7 +480,7 @@ On each press that needs a second yes, on the room's page and on the Desk.
 | It can't close yet | October can go final from November 10.<br>An earlier month isn't final yet. Close it first.<br>We're still adding up October's play. |
 | The check is no good any more | This check is too old. Check again before you close.<br>This check is too old now. Take back the ask or say no to it, then check again.<br>The books changed since this check. Check again.<br>The books changed since this check. Take back the ask or say no to it, then check again.<br>Money moved while we checked. Try again in a minute.<br>Couldn't reach Coinflow. Try again. |
 | What the check found | Our books<br>Coinflow<br>Coinflow holds $38.20<br>Our books say it holds $38.20<br>Everything matches.<br>These don't match. Fix them first.<br>Not everything is settled yet. There's nothing to fix. |
-| Each thing that doesn't match | Payment abc123<br>The refund of payment abc123<br>Dispute abc123<br>Payment abc123: Coinflow has $4.99, and our books don't.<br>Payment abc123: our books have $4.99, and Coinflow doesn't.<br>Payment abc123: Coinflow says $4.99, and our books say $9.98.<br>Payment abc123 has waited over 14 days for its fee. Write to Coinflow. Don't add a fix line.<br>$38.20 is off, and no payment or payout explains it.<br>A payout is on its way right now. Check again in an hour.<br>And 3 more. |
+| Each thing that doesn't match | Payment abc123<br>The refund of payment abc123<br>Dispute abc123<br>Payment abc123: Coinflow has $4.99, and our books don't.<br>Payment abc123: our books have $4.99, and Coinflow doesn't.<br>Payment abc123: Coinflow says $4.99, and our books say $9.98.<br>Payment abc123 has waited over 14 days for its fee. Write to Coinflow. Don't add a fix line.<br>$38.20 is off, and no payment or payout explains it.<br>A payout is on its way right now. Check again later. It can take a day.<br>And 3 more. |
 | Named, and none of it stops a month | Known, and fine for now<br>No money is waiting, and we didn't have to guess about any payout.<br>Payments that wait for their fee: $38.20<br>Refunds that aren't in our books yet: $38.20<br>$38.20 to Noor may have left. We count it as gone.<br>$38.20 to Noor may have come back. We count it as back.<br>Ruken<br>Payout abc123<br>Fees of the payouts we count as gone: $38.20<br>Fees that came back with a payout: $38.20<br>Payouts we count as gone, with their fees: $38.20<br>Payouts we count as back, with their fees: $38.20<br>Check again to see which payouts. |
 | The Close press found more than the page showed | This check found more that waits, or that we had to guess about. Read it, then close. |
 | The question before it closes | Close October?<br>Its statements go final. This can't be undone; a mistake is fixed on next month's statement.<br>We ask Coinflow once more first. |
@@ -477,7 +546,7 @@ A card on Payday, one for each.
 | Once it is asked, and once it has its yes | You asked for $5,000.00. Nothing moves until a second person says yes.<br>Yes. $5,000.00 goes out next. It's in the record. |
 | Someone said no | Ava said no: "The servers are due on Friday." |
 | It waits to be sent, and it won't go or can't go yet | Less is ready now, so this one won't go.<br>The owner changed where Ruken's money goes, so this one won't go.<br>This one waits until Coinflow explains another payout.<br>Waits<br>Won't go |
-| Coinflow answers about another payout | Coinflow answers about another payout, so nothing can be cashed out yet. Write to Coinflow first.<br>Open that payout<br>Open that cash-out |
+| Coinflow answers about another payout | Coinflow answers about another payout, so nothing can be cashed out yet. Write to Coinflow first.<br>Open that cash-out<br>Open that payout |
 | Stopping it before it is sent. One person can | Stop this cash-out<br>Stop this cash-out?<br>It hasn't gone yet, so nothing moves. You can ask again after. Say why. This goes in the record.<br>Stop it<br>Stopped. Nothing moved.<br>It was stopped: "The servers are due on Friday." |
 | What became of it | $5,000.00 is on its way.<br>Coinflow couldn't send it. Nothing moved. Try again.<br>It came back, so it can be cashed out again.<br>Less was ready when it was time to send it. Nothing moved.<br>The owner changed where Ruken's money goes before it was sent. Nothing moved. |
 | Those before | Before<br>Nothing cashed out yet<br>$5,000.00 · Cash · November 12<br>Noor started · Ava said yes<br>Leo · done alone<br>Coinflow's fee: $0.25<br>Goes out next<br>On its way<br>Paid<br>Didn't go<br>Came back<br>Stopped |
@@ -607,56 +676,6 @@ Each line says who did it. None has a wallet's address or a bank's number in it.
 | Held money | Money we hold. If we hold some of your money, we keep how much, why, and how it ended. We keep it after you delete your account, without your name. | Nowhere |
 | Whose plays were behind held money | If we look at plays. When we hold a maker's money while we look at some plays, we keep which accounts played. No maker sees that. We keep it after you delete your account, without your name. | Nowhere |
 | Disputes | If you ask your bank for your money back. We may answer the bank through Coinflow, and say what you bought, when, and how much you played it. We keep the reason your bank gives us, what we answered, and how it ended. We keep it after you delete your account, without your name. | Nowhere |
-| Leaving with money owed | When you leave. If we still owe you money, your account stays closed until we've paid you, for up to 80 days. After that we keep the day you left, without your name, so your studio's money is shared right. | Nowhere. It also makes today's line "14 days later, your details are gone" untrue, so that one changes with it |
+| Leaving with money owed | When you leave. If we still owe you money, or others earn from your studio in a month that isn't final, your account stays closed until that is done, for up to 80 days. After that we keep the day you left, without your name, so your studio's money is shared right. | Nowhere. An account can stay up to 80 days also when nothing is owed: when a month isn't final, and others share the studio or members played its games. It also makes today's line "14 days later, your details are gone" untrue, so that one changes with it |
 
 **Recommended:** read them now, and say yes to the words. They go on the page together on the day real pay opens, with a date you give that day.
-
-## The questions that wait for you
-
-Nothing waits for these to be built. Each has what the code does today, and what I recommend.
-
-### Before the first real month
-
-A month keeps the rules it began with, so these two can't be changed afterwards.
-
-| Question | Today | Recommended |
-|---|---|---|
-| **1. Who gets the money of members who paid and played nothing?** | It is shared by everyone's hours, as V1 did. One $9.99 account that plays eight games all day can bring their makers $40 to $108 in a month | Share it in the same proportions as the money of members who did play. The same account then brings $5 to $6. It is one step in the code |
-| **2. Do tax and card fees come off first?** You have said both: "tax and payment fees off the top", and "Ruken keeps 30% of each extras sale" | Fees come off first, then 70% to the maker and 30% to Ruken. A $4.99 extra gives the maker $3.19 | Keep it. Without it a maker gets $3.49, and Ruken loses money on a 99¢ extra. The maker agreement then needs a line about fees on memberships |
-
-### To open sharing and Bring a fan
-
-| Question | Today | Recommended |
-|---|---|---|
-| **3. Which day does sharing a studio's money open?** | Shut. You approved its Privacy line on 2026-12-22: "Who shares your studio's money. We keep who shares it, each person's percent, and who said yes. Anyone can see your share on the studio's money page. We keep it after you delete your account, without your name." | Read the Privacy page as it stands on the day you open it, and say yes that same day |
-| **4. May that line get one more sentence?** We keep a no for a while, and the line doesn't say so | Missing | Yes: "If someone says no, we keep that until the ask is over and 8 days have passed, so nobody asks them again too soon." |
-| **5. Which day does Bring a fan open?** | Shut. You approved its line too: "Who brought you. If you join from a maker's link, we keep which maker it was, so we can pay them. They see how many people joined, never who." | The same: read the page and say yes on that day |
-| **6. May that line say what stays?** Who brought whom is kept after an account is deleted, without a name | The line doesn't say so | Yes: "We keep it after you delete your account, without your name." |
-| **7. Do fans count that V1 wrote down?** | No. The page says "Fans who join now count from their first payment." | Keep it. What they paid in V1 isn't in these books |
-
-### Before anyone is really paid
-
-| Question | Today | Recommended |
-|---|---|---|
-| **8. May makers under 18 be paid?** | They earn, and their money waits until they are 18. If they delete their account before that, it is never paid | Pay them like anyone, to a bank of their own, once Coinflow says in writing from what age and whether a parent has to agree |
-| **9. What happens to money nobody can be paid?** Most US states have a law about it | It stays owed for good, and nothing takes it | Ruken never keeps it or spends it. Look at the list once a year, and read the rule of the state before any of it moves |
-| **10. Is a maker who is banned for good still paid what they earned?** | It stays theirs and waits with no end | What two people call fake play goes back to the makers' pool. The rest is paid once, on the first payday 120 days after the ban, so late card disputes come off first. This isn't built |
-| **11. May makers' money wait at Coinflow from the sale to the 15th?** | Nothing is held, as payouts are off | Ask Coinflow in writing whether its licence covers this, everywhere we pay makers. Keep payouts off until it says yes |
-| **12. How long may deleting an account wait for a last pay?** Some privacy laws ask for 30 to 45 days | Up to 80 days, and the whole account stays until then | Delete most of it at once, such as photo, page, reviews, messages and phone number, and keep only what is needed to pay. This isn't built |
-| **13. Is someone still paid in the 14 days after they asked to delete?** | Yes, all they are owed from final months | Keep it |
-| **14. When two people call a maker's whole month fake, what goes to the makers' pool?** | The whole month: the plays' share, and also what real buyers paid for extras and what the maker's fans brought | Only the plays' share. Real sales and fan money stay with the maker, as nobody faked those. Holding only the plays already works. This part of ending a whole month isn't built |
-| **15. What happens to held money when the person it belongs to deleted their account, and the plays were real?** | It stays held for good, or two people give it to the makers' pool. It can't be paid | Treat it like any money nobody can be paid (question 9): keep it apart and never spend it. It goes to the pool only when the plays were fake |
-
-### What only you can do
-
-These need your own sign-in, your signature or your money. Until all of them are done, payouts stay off.
-
-1. **A contract with Coinflow for payouts**, with its price for each payout, ID check, refund and dispute, and with Ruken paying the payout fee.
-2. **Coinflow's answers in writing.** The list is in [section 15 of the spec](specs/2026-12-22-slice-10-maker-money-design.md#15-recommended-defaults-and-open-owner-decisions).
-3. **A company for the tax forms**, and someone who knows tax, to say which forms makers get each year and who files them.
-4. **Sales tax:** whether Coinflow or someone else works it out and pays it.
-5. **The maker agreement and the Terms:** fees, the makers' pool, the $25, shares, held money, disputes, Bring a fan, and leaving.
-6. **Ruken's own bank or wallet.** You give the bank to Coinflow. Then you choose it on the Cash out page, a second person says yes, and you say how much to keep back for running costs and refunds. With nothing saved there, nothing is kept back.
-7. **A look into the live database**, reading only: whether V1's money tables have any rows.
-8. **The first payday together:** one maker and one small amount.
-9. **A look at the new screens**, which had no drawing or changed from it: the pool's line on a statement, the box for the 6 numbers, Money questions, the plays behind held money, the frames round the bank and tax forms, a maker under 18, where Ruken's own money goes and what it keeps back, joining from a maker's link, the fees line, a late month, the line for fans in the beta, and the card for a payout nobody can explain.

@@ -10,7 +10,7 @@ import { pickMoneyWords } from "../../../src/lib/words/money/index.ts";
 
 const w = pickMoneyWords(), f = moneyFormat("en"), [SEPTEMBER, OCTOBER] = [toMonth("2026-09"), toMonth("2026-10")];
 const pay: OwnPay = {
-  state: "ready", cents: 8225, way: { kind: "bank", last4: "6789" }, coming: "2026-11-16", days: { next: "2026-11-16", after: "2026-12-15" }, last: null, refusedOn: null,
+  state: "ready", cents: 8225, way: { kind: "bank", last4: "6789" }, coming: "2026-11-16", overdue: false, days: { next: "2026-11-16", after: "2026-12-15" }, last: null, refusedOn: null,
   onlyWay: true, unchecked: false, fixTax: false, taxDone: true, held: [], fake: [],
 };
 const studio: MoneyPage["studios"][number] = {
@@ -18,13 +18,13 @@ const studio: MoneyPage["studios"][number] = {
   statements: [{ id: "one", month: SEPTEMBER, cents: 6684, mine: "part", paidOn: null }, { id: "two", month: toMonth("2026-08"), cents: -500, mine: "paid", paidOn: "2026-09-15" }],
 };
 const page: MoneyPage = { asks: [], studios: [studio], pay, under18: false, leastCents: 2500, paused: false, late: null, missing: [] };
-const lede = "Statements are final on the 10th. We pay on the 15th, once you're owed $25. Only you, people with a share and Ruken's money staff see this.";
+const lede = "Statements are final from the 10th. We pay from the 15th, once you're owed $25. Only you, people with a share and the people at Ruken who need it see this.";
 const ask = { id: "ask", asker: "Moss", handle: "moss", answer: null };
 
 it("says what comes and when, what each studio made and its statements", () => {
   expect(moneyTold(page, w, f)).toEqual({
-    says: [lede, "Banks are closed on the 15th, so we pay on November 16."], yours: "Coming on November 16 · $82.25 · Cash to your bank, ending 6789",
-    studios: [{ name: "Fern", made: ["October so far · $62.23 · Final on November 10", "The makers' pool is added on the 10th.", "Fern this year · $141.60 · Up to September"],
+    says: [lede, "Banks are closed on the 15th, so we pay from November 16."], yours: "Coming from November 16 · $82.25 · Cash to your bank, ending 6789",
+    studios: [{ name: "Fern", made: ["October so far · $62.23 · Final from November 10", "The makers' pool is added from the 10th.", "Fern this year · $141.60 · Up to September"],
       statements: [{ id: "one", says: "September 2026 · part of your share waits · $66.84" }, { id: "two", says: "August 2026 · paid September 15 · −$5.00" }] }],
   });
 });
@@ -38,6 +38,12 @@ it("says first what waits for an answer, and then what is in the way", () => {
       "August 2026 · We looked, and the plays weren't real. $5.00 went back to the makers' pool."],
     yours: "Waiting · $10.00",
   });
+});
+
+it("says that a payday is late, with the next day when there is one", () => {
+  const late = "Payday is late. Your money is safe, and we'll tell you when it's sent.", told = (coming: string | null) => moneyTold({ ...page, pay: { ...pay, overdue: true, coming } }, w, f);
+  expect(told(null)).toMatchObject({ says: [lede, late], yours: "Waiting · $82.25" });
+  expect(told("2026-12-15")).toMatchObject({ says: [lede, late], yours: "Coming from December 15 · $82.25 · Cash to your bank, ending 6789" });
 });
 
 it("gives each reason money is held in words, and never the key it is kept as", () => {
@@ -57,19 +63,20 @@ it("says no amount while nobody can be paid, and to someone only an ask names", 
 
 it("reads a statement out, with a fix's reason, what each person got, and what the reader asked", () => {
   const statement: StatementPage = {
-    id: "one", month: SEPTEMBER, studio: "Fern", finalOn: "2026-10-10", paid: null, coming: "2026-11-16", cents: 399, fake: 0,
+    id: "one", month: SEPTEMBER, studio: "Fern", finalOn: "2026-10-10", paid: null, coming: "2026-11-16", overdue: false, cents: 399, fake: 0,
     lines: [{ key: "sales:moss", cents: 499, sales: 1, gameId: "moss", game: "Moss Run" }, { key: "fix:one", cents: -100, says: "Counted twice", aboutPeriod: toMonth("2026-08") }],
     mayAsk: true, questions: [{ line: "fix:one", says: "Counted when?", answer: "On August 12.", answeredOn: "2026-10-14" }, { line: "person:1", says: "Is this right?", answer: null, answeredOn: null }],
     people: [{ key: "person:0", name: "Fern", you: true, percent: 60, cents: 239, way: { kind: "usdc", last4: "a1b2" }, mine: "part", waits: null }, { key: "person:1", name: "Mia", you: false, percent: 40, cents: 160, way: null, mine: null, waits: "no-way" }],
   };
   expect(statementTold(statement, w, f)).toEqual({
-    title: "September 2026 · Fern", says: "Final on October 10. Coming on November 16.", made: "What Fern made",
+    title: "September 2026 · Fern", says: "Final on October 10. Coming from November 16.", made: "What Fern made",
     lines: [{ says: "Extras sold · 1 sale · Moss Run · $4.99", why: null, asked: [] },
       { says: "A fix to August 2026 · −$1.00", why: "Counted twice", asked: ["You asked: Counted when?", "Ruken answered · October 14", "On August 12."] }],
     total: "Fern's money · $3.99", shared: "Shared out", below: null, fake: null, held: null, mayAsk: true,
     people: [{ says: "You (Fern) · 60% · $2.39 · USDC to your wallet, ending a1b2 · part of your share waits", asked: [] },
       { says: "Mia · 40% · $1.60 · waits until Mia adds a bank or wallet", asked: ["You asked: Is this right?", "Asked · waiting for an answer"] }],
   });
+  expect(statementTold({ ...statement, coming: null, overdue: true }, w, f).says).toBe("Final on October 10. Payday is late. Your money is safe, and we'll tell you when it's sent.");
   // What was asked about money that isn't held any more is on no line, so it comes after everyone.
   expect(statementTold({ ...statement, questions: [...statement.questions, { line: "held:one", says: "Which plays?", answer: "Those of October 3.", answeredOn: "2026-10-15" }] }, w, f).held).toEqual({
     title: "Held money", asked: ["You asked: Which plays?", "Ruken answered · October 15", "Those of October 3."] });

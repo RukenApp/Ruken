@@ -230,8 +230,10 @@ export interface OwnPay {
   /** From final months. Below zero when they owe it back. */
   cents: number;
   way: WayEnd | null;
-  /** The day it comes. Null while something is in the way of that. */
+  /** The first day it can come. Null while something is in the way of that. */
   coming: Day | null;
+  /** The payday that should have brought it is over, and it wasn't sent. */
+  overdue: boolean;
   /** The payday that comes next, and the one after it, or null while none can be promised. Nobody under 18 is given either. */
   days: { next: Day; after: Day | null } | null;
   /** The last pay that left, while nothing newer is owed. `on` is the day it arrived, or the payday it is on its way for, while that isn't over. None while nobody knows whether it went. */
@@ -290,6 +292,8 @@ export interface StatementPage {
   /** The reader's own part: the day it came, or comes. None while something is in the way, or there is nothing to pay. */
   paid: Day | null;
   coming: Day | null;
+  /** The payday that should have brought it is over, and it wasn't sent. */
+  overdue: boolean;
   /** `game` is the game's name, on the lines one made. `percents` is what Ruken kept of that game's sales, on its line. More than one only when the rates changed. */
   lines: (MoneyLine<number> & { game?: string; percents?: number[] })[];
   cents: number;

@@ -82,7 +82,7 @@ Built, shut: production answers `404` for every address here until Ruken can pay
 | **SharesEditor** (`#shares`, `#sharesyes`) | `/studio/money/shares`, `/studio/money/shares/<ask>` | `SharesPage` to ask, and `ShareAskPage` to answer: old and new shares side by side. It counts from the next month, once everyone said yes |
 | **BringAFan** (`#bringfan`) | `/studio/money/fans`, and the link itself, `/join/@<name>` | `FansPage` and `FansCard` |
 | **SplitView** (`#splitview`) | `/@<name>/money` | the public page: whose shares, and no amount |
-| Money rows in **StudioInbox** (`#inbox`) | `/studio/inbox` | `notices.ts`: a final statement, pay that was sent, a bank that said no, a changed way, held money, shares and an answer |
+| Money rows in **StudioInbox** (`#inbox`) | `/make/inbox` | `notices.ts`: a final statement, pay that was sent, a bank that said no, a changed way, held money, shares and an answer |
 
 What someone earned also stands in the Store room and in Numbers. The terminal, its AI tools and the API read the same money and change none of it.
 
@@ -191,7 +191,7 @@ stateDiagram-v2
   checking --> addPay: didn't work (.payfail), or Coinflow is down (.cfdown)
   checking --> needsTax: saved, "One more thing: the tax form"
   needsTax --> ready: Sign and send (#tax, United States or somewhere else)
-  ready --> paid: paid on the 15th
+  ready --> paid: paid from the 15th
   paid --> ready: next month
 ```
 

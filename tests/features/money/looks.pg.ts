@@ -40,7 +40,9 @@ beforeEach(async () => {
   await empty(db, "PayRun", "PayoutWay", "PayoutPerson", "AccountHold", "StaffAsk", "StaffSwitch");
 });
 
-const MARCH = toMonth("2027-03"), EARLY = new Date("2027-03-20T12:00:00Z"), ELEVENTH = new Date("2027-04-11T16:00:00Z"), PAYDAY = new Date("2027-04-15T16:00:00Z");
+const MARCH = toMonth("2027-03"), APRIL = toMonth("2027-04"), EARLY = new Date("2027-03-20T12:00:00Z"), ELEVENTH = new Date("2027-04-11T16:00:00Z"), PAYDAY = new Date("2027-04-15T16:00:00Z");
+/** When April's list is made, and its payday. The 15th of May 2027 is a Saturday. */
+const NEXT_LIST = new Date("2027-05-11T16:00:00Z"), NEXT_PAYDAY = new Date("2027-05-17T16:00:00Z");
 /** So many hours after the first ones were sent. */
 const after = (hours: number) => new Date(PAYDAY.getTime() + hours * 3_600_000), at = (now: Date) => new TestClock(now.toISOString());
 const root = { auth: { production: false } } as never;
@@ -56,16 +58,21 @@ async function payee() {
 }
 /** March is final with $30 for each of so many people, and two people agreed to its list. */
 async function agreed(count = 1) {
-  const people: string[] = [], askId = "ask" + ++made;
+  const people: string[] = [];
   for (let n = 0; n < count; n++) people.push(await payee());
   await books.final(MARCH, ...people.map((id): [string, number] => [id, 3000]));
+  return { runId: await listAt(ELEVENTH), people };
+}
+/** Two people agree to a list for the newest final month, then. Answers its id. */
+async function listAt(now: Date) {
+  const askId = "ask" + ++made;
   const { runId } = await asRequest(db, () => inLedger(async tx => {
-    const built = await buildPayday(tx, askId, "staff", { readyCents: 10_000_00, heardAt: ELEVENTH }, at(ELEVENTH));
-    await tx.staffAsk.create({ data: { id: askId, kind: "payday", why: "March is final.", askedById: "staff", askedAt: ELEVENTH, answer: "yes", answeredById: "second", answeredAt: ELEVENTH } });
-    await approvePayday(tx, askId, built, { userId: "second", alone: false }, at(ELEVENTH));
+    const built = await buildPayday(tx, askId, "staff", { readyCents: 10_000_00, heardAt: now }, at(now));
+    await tx.staffAsk.create({ data: { id: askId, kind: "payday", why: "The month is final.", askedById: "staff", askedAt: now, answer: "yes", answeredById: "second", answeredAt: now } });
+    await approvePayday(tx, askId, built, { userId: "second", alone: false }, at(now));
     return built;
   }));
-  return { runId, people };
+  return runId;
 }
 
 const port = (): Payouts => ({
@@ -824,10 +831,14 @@ describe("a thousand orders of crash, retry, late answer, stop, pause and hold",
     const chance = (percent: number) => next(100) < percent, pick = <T>(list: readonly T[]) => list[next(list.length)]!;
     /** What the provider has, by our key. Once it is `calm` it answers every look, and what it says doesn't change any more. */
     const theirs = new Map<string, Says>(), ENDS = ["paid", "paid", "failed", "returned"] as const;
-    let calm = false, now = PAYDAY;
+    // Five days late, so that what is lost here is still asked about each day after April's payday: that goes on for 30 days.
+    let calm = false, now = after(5 * 24);
     const lost = (): Promise<Said> => chance(50) ? Promise.reject(new Error("no answer")) : Promise.resolve({ unsure: true });
 
+    /** The provider never says a word about these. They count as lost, and are owed again. */
+    const mute = new Set<string>();
     onSend = one => {
+      if (mute.has(one.key)) return lost();
       const has = theirs.has(one.key);
       // It has this key already, and its answer to that isn't always the same.
       if (has) return pick<() => Said | Promise<Said>>([() => ({ seen: true }), () => ({ short: true }), () => ({ refused: "other" }), lost, () => sent(one)])();
@@ -851,6 +862,7 @@ describe("a thousand orders of crash, retry, late answer, stop, pause and hold",
     };
 
     const { runId, people } = await agreed(100), runState = async () => (await db.payRun.findUniqueOrThrow({ where: { id: runId } })).state;
+    for (const { id } of await db.payout.findMany({ select: { id: true } })) if (chance(10)) mute.add(id);
     /** What staff can do meanwhile. Payday is on again for the last ones. */
     async function staff(round: number) {
       if (round === 10 || round < 10 && chance(20)) {
@@ -914,5 +926,84 @@ describe("a thousand orders of crash, retry, late answer, stop, pause and hold",
     await quietly(() => day(new Date(now.getTime() + 24 * 3_600_000)));
     expect(await books.accounts()).toEqual(leftNow());
     expect([await db.payout.count({ where: { state: { in: ["ready", "sending"] } } }), await runState()]).toEqual([0, stopped ? "stopped" : "done"]);
-  }, 180_000);
+
+    // April has $30 more for each of them, and a list of its own. Everyone on it gets what they are owed of both months, and what was lost is in that.
+    await books.final(APRIL, ...people.map((id): [string, number] => [id, 3000]));
+    add("studios:2027-04", 300_000);
+    for (const userId of people) add(`maker:${userId}:payable`, -3000);
+    onSend = one => { theirs.set(one.key, "paid"); return sent(one); };
+    const second = await listAt(NEXT_LIST);
+    await quietly(async () => { for (const hours of [0, 1, 2]) await hour(new Date(NEXT_PAYDAY.getTime() + hours * 3_600_000)); });
+    const again = await db.payout.findMany({ where: { runId: second } });
+    for (const { id, userId, state: stands, sentCents } of again) {
+      expect([stands, sentCents], id).toEqual(["paid", -expected[`maker:${userId}:payable`]!]);
+      add(`maker:${userId}:payable`, sentCents!);
+      add("coinflow:held", -sentCents! - 25);
+      add("platform:costs", 25);
+    }
+    expect(await books.accounts()).toEqual(leftNow());
+
+    // Then the provider finds the ones that were lost, and they did arrive. Whoever was paid again has that money twice, so it comes off what they earn next.
+    const late = payouts.filter(({ id }) => mute.has(id)).filter(({ state: stands }) => stands === "failed"), twice = late.filter(one => again.some(({ userId }) => userId === one.userId));
+    if (!stopped) expect(twice.length).toBeGreaterThan(0);
+    for (const { id, userId } of late) {
+      theirs.set(id, "paid");
+      hold(userId, "failed", 3000);
+      hold(userId, "paid", -3000);
+      add("coinflow:held", -25);
+      add("platform:costs", 25);
+    }
+    await quietly(() => day(new Date(NEXT_PAYDAY.getTime() + 24 * 3_600_000)));
+    expect(await books.accounts()).toEqual(leftNow());
+    expect(await db.payout.count({ where: { id: { in: late.map(({ id }) => id) }, state: "paid" } })).toBe(late.length);
+    expect(twice.map(({ userId }) => expected[`maker:${userId}:payable`])).toEqual(twice.map(() => 3000));
+  }, 240_000);
+});
+
+describe("one that counted as lost and arrived after all", () => {
+  /** Nobody hears of the first one for two days, so it is owed again, and March gets a second list. */
+  async function lost() {
+    const { people: [userId] } = await agreed(), account = `maker:${userId}:payable`;
+    onSend = unsure;
+    await quietly(async () => { await hour(PAYDAY); for (let n = 1; n <= 45; n++) await hour(after(n)); await hour(after(46.1)); });
+    const first = await theOne();
+    expect(first).toMatchObject({ state: "failed", reason: "not-sent", run: { state: "stopped" } });
+    onSend = sent;
+    return { userId: userId!, account, first: first.id, second: await listAt(after(48)) };
+  }
+  const onList = (runId: string) => db.payout.findFirstOrThrow({ where: { runId } });
+  /** The provider says this of the first one, and that any other was paid. */
+  const says = (first: string, status: Says | "none") => { onFind = key => key === first && status === "none" ? NONE : { id: "co:" + key, status: key === first ? status as Says : "paid" }; };
+
+  it("isn't paid a second time when that is known before the next list goes out", async () => {
+    const { first, second } = await lost();
+    says(first, "paid");
+    await day(after(49));
+    expect(await whereMoneyIs()).toBe("gone");
+    sends = [];
+    await hour(after(50));
+    expect([sends, (await onList(second)).state, (await onList(second)).reason]).toEqual([[], "left_out", "nothing"]);
+    expect(await whereMoneyIs()).toBe("gone");
+  });
+
+  it("comes off what they earn next when they were paid again meanwhile, and nobody is asked to send it back", async () => {
+    const { userId, account, first, second } = await lost();
+    says(first, "none");
+    await hour(after(49));
+    await hour(after(50));
+    expect([(await onList(second)).state, await whereMoneyIs()]).toEqual(["paid", "gone"]);
+    says(first, "paid");
+    await day(after(72));
+    expect((await db.payout.findMany({ select: { state: true } })).map(({ state }) => state)).toEqual(["paid", "paid"]);
+    // Both are gone, and they owe the $30 of one of them.
+    expect(await books.accounts()).toEqual({ "studios:2027-03": 3000, "coinflow:held": -6000, [account]: 3000 });
+    // Known for good: asked again, nothing more happens.
+    await day(after(96));
+    expect((await books.accounts())[account]).toBe(3000);
+    // April made them $60, so its payday brings $30.
+    await books.final(APRIL, [userId, 6000]);
+    const next = await listAt(NEXT_LIST);
+    await hour(NEXT_PAYDAY);
+    expect([(await onList(next)).sentCents, (await books.accounts())[account]]).toEqual([3000, undefined]);
+  });
 });

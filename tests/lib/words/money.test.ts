@@ -49,7 +49,7 @@ it("has a card for the person and a reason for staff in every state a pay can be
 it("tells someone whose bank or wallet came too late that this payday pays nothing", () => {
   const late = money.pay["next-time"];
   expect([late.title("January 15"), late.small("January 15"), late.line("December 15")]).toEqual([
-    "You're paid on January 15", "Your next payday is January 15", "Your bank or wallet came too late for December 15. Your money is safe.",
+    "You're paid from January 15", "Your next payday is January 15", "Your bank or wallet came too late for December 15. Your money is safe.",
   ]);
   expect(money.ways.set("December 15", "cash to your bank", "January 15")).toBe("December 15 is already set: cash to your bank. A change now starts on January 15.");
 });
@@ -80,7 +80,7 @@ it("speaks of no bank, wallet, tax form or Coinflow while nobody can be paid", (
   // Money shows both of these at once, so only the first says that nobody pays.
   expect(money.pay.off.line).toBe("From launch, you earn when members buy your extras or play your games.");
   expect([money.page.off("$25"), money.split.today, desk.off]).toEqual([
-    "Nobody pays yet: Ruken is free in the public beta. From launch, statements are final on the 10th, and we pay on the 15th, once you're owed $25. Only you, people with a share and Ruken's money staff see this.",
+    "Nobody pays yet: Ruken is free in the public beta. From launch, statements are final from the 10th, and we pay from the 15th, once you're owed $25. Only you, people with a share and the people at Ruken who need it see this.",
     "Nobody pays yet: Ruken is free in the public beta. This is how it works from launch.",
     "Nobody pays on Ruken yet, so there's nothing to press here.",
   ]);
@@ -103,7 +103,7 @@ it("uses the words the spec proposed", () => {
     "We owe you $353.04. We pay it first, then delete your account.", "Add a way to be paid first, or we can't pay you.", "If your bank says no after that, we can't pay you.",
     "Tax and payment fees", "A fan got their money back", "Taken back by a card company", "A card company gave it back", "A fix to October", "Makers' pool · from members who played 1,240 hours",
     "Each member's part goes to the games they played, by their own hours. Money from members who played nothing is shared by everyone's hours.",
-    "The makers' pool is added on the 10th.", "Anyone can see your name and your share on Pixel Fern's money page, but never how much.", "A team member", "Fans who join now count from their first payment.",
+    "The makers' pool is added from the 10th.", "Anyone can see your name and your share on Pixel Fern's money page, but never how much.", "A team member", "Fans who join now count from their first payment.",
     "We're asking Coinflow about this one.", "We're asking Coinflow about your last pay.",
   ]);
   expect(money.split.playLine).toEndWith("Each member's part goes to the games they played, by how long they played each one.");
@@ -112,6 +112,11 @@ it("uses the words the spec proposed", () => {
 it("says the same of an ask that is over to everyone in it, and names nobody", () => {
   // It also ends when someone in it closes their account. Then nobody took it back, and their share can change.
   expect(money.answer.gone).toBe("This ask is over. It changed nothing.");
+});
+
+it("promises a maker no payday that depends on somebody at Ruken, and says when one is late", () => {
+  for (const { at, text } of makers) expect(text, at).not.toMatch(/(final|pay|paid|added|coming) on the 1[05]th|^coming on/i);
+  expect([money.page.overdue, money.statement.overdue]).toEqual(["Payday is late. Your money is safe, and we'll tell you when it's sent.", money.page.overdue]);
 });
 
 it("sends money a bank refused on the next payday they can be paid on, never at once", () => {
