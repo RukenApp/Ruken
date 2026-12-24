@@ -1433,7 +1433,7 @@ async function main() {
   } else if (!target.local) {
     console.log(`::warning::No CLOUDFLARE_API_TOKEN: the sample rows are written, but no file was put in ${PREVIEW_BUCKET}.`);
   }
-  console.log(`Seeded ${games.length} games, ${CLIPS.length} clips, ${MAKERS.length} makers, ${MEMBERS.length} members, ${STAFF_PEOPLE.length + 2} staff, ${MOD_PEOPLE.length} moderation, ${STORE_PEOPLE.length + STORE_PLAYERS.length} store and ${MONEY_PEOPLE.length + MONEY_PLAYERS.length} money accounts.`);
+  console.log(`Seeded ${games.length} games, ${CLIPS.length} clips, ${MAKERS.length} makers, ${MEMBERS.length} members, ${STAFF_PEOPLE.length + 2} staff, ${MOD_PEOPLE.length} moderation, ${STORE_PEOPLE.length + STORE_PLAYERS.length} store, ${MONEY_PEOPLE.length + MONEY_PLAYERS.length} money and ${CREATOR_PEOPLE.length} creator accounts.`);
 }
 
 if (process.argv[1] !== undefined && fileURLToPath(import.meta.url) === process.argv[1]) await main();

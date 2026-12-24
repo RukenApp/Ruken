@@ -22,14 +22,16 @@ export const CREATORS = [
 ] as const;
 const [fern, reed, wren] = CREATORS;
 const states = ["draft", "making", "waiting", "failed", "sent_back", "shown", "taken_down", "deleted"] as const;
+// Draft, waiting and failure fixtures use past dates to stay outside today's countsOf() limits and recent cardsOf() queries.
+// Background sweeps on a shared preview may advance them. A rerun preserves those changes.
 export const FAN_CLIPS = states.map((state, index) => ({
   id: idOf(state), state, creatorUserId: state === "draft" ? wren.id : index % 2 ? fern.id : reed.id,
   createdAt: new Date(Date.UTC(2026, 7, 10 + index, 18)),
 }));
 type Clip = typeof FAN_CLIPS[number];
-const channels = [
-  { place: "twitch", name: "reed_ended", creatorUserId: reed.id, stopped: false },
-  { place: "kick", name: "fern_ended", creatorUserId: fern.id, stopped: true },
+export const CHANNELS = [
+  { id: idOf("twitch"), postId: idOf("twitchstream"), place: "twitch", name: "reed_ended", creatorUserId: reed.id, stopped: false },
+  { id: idOf("kick"), postId: idOf("kickstream"), place: "kick", name: "fern_ended", creatorUserId: fern.id, stopped: true },
 ] as const;
 
 // The maker sample runs for 16 seconds. The two catalogue samples are too short for a fan clip.
@@ -85,9 +87,8 @@ async function makeClip(tx: Prisma.TransactionClient, gameId: string, clip: Clip
 }
 
 // The database requires a live start. Close both streams before commit so a reader can never see one live.
-async function makeStream(tx: Prisma.TransactionClient, gameId: string, channel: typeof channels[number]) {
-  const { place, name, creatorUserId, stopped } = channel;
-  const channelId = idOf(place), postId = idOf(place + "stream");
+async function makeStream(tx: Prisma.TransactionClient, gameId: string, channel: typeof CHANNELS[number]) {
+  const { id: channelId, postId, place, name, creatorUserId, stopped } = channel;
   const linkedAt = new Date("2026-08-18T12:00:00Z"), startedAt = new Date("2026-08-19T14:00:00Z");
   const seenAt = new Date("2026-08-19T14:29:00Z"), endedAt = new Date("2026-08-19T14:30:00Z");
   await tx.creatorChannel.create({ data: {
@@ -109,7 +110,7 @@ export async function seedCreators(db: PrismaClient, gameId: string, offGameId: 
     if (await tx.creatorPost.findUnique({ where: { id: idOf("shown") } })) return;
     const at = new Date("2026-08-20T12:00:00Z");
     for (const clip of FAN_CLIPS) await makeClip(tx, gameId, clip, file);
-    for (const channel of channels) await makeStream(tx, gameId, channel);
+    for (const channel of CHANNELS) await makeStream(tx, gameId, channel);
     await tx.creatorMark.createMany({ data: (["like", "save", "repost"] as const).map(kind => ({
       userId: reed.id, postId: idOf("shown"), kind, at,
     })) });
@@ -142,7 +143,7 @@ export async function seedCreatorMoney(db: PrismaClient, players: readonly { id:
     const gameId = moneyGame("lantern");
     await tx.playerBrought.createMany({ data: [
       { gameId, playerUserId: players[0]!.id, postId: idOf("shown"), at: new Date("2026-08-16T17:00:00Z") },
-      { gameId, playerUserId: players[4]!.id, postId: idOf("twitchstream"), at: new Date("2026-08-19T14:10:00Z") },
+      { gameId, playerUserId: players[4]!.id, postId: CHANNELS[0].postId, at: new Date("2026-08-19T14:10:00Z") },
     ] });
   });
 
