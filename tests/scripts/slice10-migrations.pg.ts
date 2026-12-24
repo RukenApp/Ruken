@@ -32,7 +32,7 @@ const appendOnly = ["MoneyIn", "MoneyBack", "StudioLine", "MonthCheck", "SplitVe
 /** What a month's statement is made of, so a final month takes no more of it. */
 const untilFinal = ["MoneyIn", "MoneyBack", "StudioLine"];
 /** The functions these files add, each a guard that names its trigger when it refuses. */
-const guards = ["MoneyBack_turns", "SplitVersion_whole"];
+const guards = ["MoneyBack_turns", "SplitVersion_whole", "PayoutWay_fixed", "Payout_person", "Payout_written_once", "MoneyHold_whole"];
 const enums: Record<string, string[]> = {
   MoneyInKind: ["extra", "membership"],
   MoneyBackKind: ["refund", "dispute", "reversed"],
@@ -184,6 +184,15 @@ function rules(): Rule[] {
   /** Someone with a payout still `sending`, and theirs in the next payday's run. */
   const nextRun = (payout: Change) => withNeeds("Payout") + row("PayRun", { id: "'r2'", period: "'2027-05'" })
     + row("Payout", { id: "'2'", runId: "'r2'", providerId: "'p-2'", ...payout });
+  /** A hold and its parts, checked as COMMIT does. */
+  const hold = (...parts: number[]) => withNeeds("MoneyHold") + parts.map((cents, i) =>
+    row("MoneyHoldPart", { userId: ["'maker'", "'player'"][i]!, cents: String(cents) })).join("") + "SET CONSTRAINTS ALL IMMEDIATE;";
+  /** A row that went in, and then a change to it. */
+  const changed = (table: string, from: Change, to: Change) => `${withNeeds(table, from)} UPDATE "${table}" SET ${set(to)};`;
+  const edits: Change[] = [{ id: "'w-2'" }, { userId: "'player'" }, { kind: "'usdc'", token: "NULL", address: "'a'", network: "'solana'" }, { token: "'t-2'" },
+    { last4: "'0000'" }, { country: "'US'" }, { addedAt: "now() + interval '1 day'" }];
+  /** Ruken's own cash-out, and its payouts. */
+  const own = (...payouts: Change[]) => cashOut("'r'", "approved") + payouts.map(payout => row("Payout", { userId: "NULL", ...payout })).join("");
   /** One payment and its turns. */
   const turns = (...all: [turn: number, kind: string][]) => withNeeds("MoneyIn")
     + all.map(([turn, kind]) => row("MoneyBack", { id: `'${turn}'`, turn: String(turn), kind: `'${kind}'` })).join("");
@@ -261,13 +270,26 @@ function rules(): Rule[] {
     twice("Payout", "runId_userId_key", { id: "'2'", state: "'failed'", providerId: "'p-2'" }, { id: "'2'", userId: "'player'", providerId: "'p-2'" }),
     ...["ready", "sending"].map((state): Rule => ["Payout_open_key", nextRun(inState("Payout", state)), nextRun({ ...inState("Payout", state), userId: "'player'" })]),
     ["Payout_open_key", nextRun({}), nextRun({ state: "'sent'" })],
-    ["Payout_ruken_key", beside("Payout", { id: "'2'", userId: "NULL", providerId: "'p-2'" }) + row("Payout", { id: "'3'", userId: "NULL", providerId: "'p-3'" }),
-      beside("Payout", { id: "'2'", userId: "NULL", providerId: "'p-2'" })],
+    ["Payout_ruken_key", own({}, { id: "'2'", providerId: "'p-2'" }), own({})],
+    ["Payout_person", withNeeds("Payout", { userId: "NULL" }), withNeeds("Payout")],
+    ["Payout_person", own({ userId: "'maker'" }), own({})],
+    // What was sent stays as it was written, and a payout that turns out to have gone still gets what it lacked.
+    ["Payout_written_once", changed("Payout", {}, { state: "'sent'", sentCents: "35303" }), changed("Payout", {}, { state: "'sent'", sentCents: "35304" })],
+    ["Payout_written_once", changed("Payout", {}, { state: "'sent'", providerId: "'p-2'" }), changed("Payout", { providerId: "NULL" }, { state: "'sent'", providerId: "'p-2'" })],
+    ["Payout_written_once", changed("Payout", {}, { state: "'failed'", providerId: "NULL" }), changed("Payout", {}, { state: "'failed'" })],
+    ["Payout_written_once", changed("Payout", { state: "'failed'", providerId: "NULL" }, { state: "'sent'", providerId: "'p'", sentCents: "1" }),
+      changed("Payout", { state: "'failed'", providerId: "NULL" }, { state: "'sent'", providerId: "'p'" })],
+    ...edits.map((edit): Rule => ["PayoutWay_fixed", changed("PayoutWay", {}, edit),
+      changed("PayoutWay", {}, { refusedAt: "now()", confirmAskedAt: "now()", confirmedAt: "now()" })]),
+    ...["count", "totalCents"].map(column => check("PayRun", "totals", { [column]: "0" }, { [column]: "1" })),
     twice("Payout", "providerId_key", { id: "'2'", userId: "'player'" }, { id: "'2'", userId: "'player'", providerId: "'p-2'" }),
     twice("PayoutPerson", "pkey", {}, { userId: "'player'" }),
     twice("MoneyHoldPart", "pkey", {}, { userId: "'player'" }),
     twice("MoneyLeaving", "pkey", {}, { userId: "'player'" }),
     // 99, 101, and a split that nobody shares. The first and the last are caught at the split, the first row that was added.
+    ["MoneyHold_whole", hold(41199), hold(41200)],
+    ["MoneyHold_whole", hold(41199, 2), hold(41199, 1)],
+    ["MoneyHold_whole", hold(), hold(41200)],
     ["SplitVersion_whole", split(60, 39), split(60, 40)],
     ["SplitVersion_whole", split(60, 41), split(60, 39, 1)],
     ["SplitVersion_whole", split(), split(100)],
@@ -365,11 +387,13 @@ it("adds only new objects, refuses to drop rows, restores empty tables exactly a
       await expect(undone(full, `TRUNCATE "${table}" CASCADE`)).rejects.toThrow(`${table} is append-only`);
     }
 
-    // A share added later, on its own, breaks the 100 too.
-    await expect(undone(full, `${withNeeds("SplitShare")} SET CONSTRAINTS ALL IMMEDIATE; SET CONSTRAINTS ALL DEFERRED;
-      ${row("SplitShare", { userId: "'maker'", percent: "1" })} SET CONSTRAINTS ALL IMMEDIATE;`)).rejects.toMatchObject({ constraint: "SplitShare_whole" });
+    // A part added later, on its own, breaks the whole too.
+    for (const [table, more] of [["SplitShare", { userId: "'player'", percent: "1" }], ["MoneyHoldPart", { userId: "'player'", cents: "1" }]] as const)
+      await expect(undone(full, `${withNeeds(table, { userId: "'maker'" })} SET CONSTRAINTS ALL IMMEDIATE; SET CONSTRAINTS ALL DEFERRED;
+        ${row(table, more)} SET CONSTRAINTS ALL IMMEDIATE;`)).rejects.toMatchObject({ constraint: `${table}_whole` });
     // And COMMIT is what checks it.
-    await expect(full.query(withNeeds("SplitVersion"))).rejects.toMatchObject({ constraint: "SplitVersion_whole" });
+    for (const table of ["SplitVersion", "MoneyHold"])
+      await expect(full.query(withNeeds(table))).rejects.toMatchObject({ constraint: `${table}_whole` });
 
     // What came in, went back, was checked or was agreed is never changed or removed.
     await full.query(tables.map(table => row(table)).join(""));

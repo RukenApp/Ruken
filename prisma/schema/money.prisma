@@ -638,7 +638,8 @@ enum MoneyHoldState {
 
 /// A bank or a wallet someone is paid to. `token` is the provider's name for a bank account and `address` a wallet's whole address;
 /// neither goes in a log. Deleted at the purge, so a payout names its way by a plain id.
-/// SQL: CHECK "PayoutWay_way_check" (a bank has a token only, a wallet an address and a network only).
+/// SQL: CHECK "PayoutWay_way_check" (a bank has a token only, a wallet an address and a network only),
+/// and "PayoutWay_fixed" refuses any change but to `refusedAt`, `confirmAskedAt` and `confirmedAt`: a new way is a new row.
 model PayoutWay {
   id             String        @id @default(cuid(2))
   userId         String
@@ -672,7 +673,7 @@ model PayoutPerson {
 }
 
 /// One payday's list, or one cash-out of Ruken's own money. `askId` is the StaffAsk, and `listHash` covers who, how much and where.
-/// SQL: partial unique indexes "PayRun_makers_key" (a month has one payday that isn't `stopped`) and "PayRun_ruken_key" (one open
+/// SQL: CHECK "PayRun_totals_check" (both above zero); partial unique indexes "PayRun_makers_key" (a month has one payday that isn't `stopped`) and "PayRun_ruken_key" (one open
 /// cash-out); triggers let it change only when `state` moves, and refuse DELETE and TRUNCATE.
 model PayRun {
   id          String      @id @default(cuid(2))
@@ -698,7 +699,8 @@ model PayRun {
 /// `wayId` is a PayoutWay, or a RukenWay on a cash-out.
 /// SQL: partial unique indexes "Payout_open_key" (one `ready` or `sending` for a person) and "Payout_ruken_key" (one for a cash-out);
 /// CHECKs "Payout_cents_check", "Payout_sentCents_check" (from `sending` on, and never more than listed) and
-/// "Payout_providerId_check"; triggers let it change only when `state` moves along the drawn moves, and refuse DELETE and TRUNCATE.
+/// "Payout_providerId_check"; triggers let it change only when `state` moves along the drawn moves, and refuse DELETE and TRUNCATE;
+/// "Payout_written_once" keeps `sentCents` and `providerId` once they are set, and "Payout_person" gives a makers' run's payout a person.
 model Payout {
   id         String      @id @default(cuid(2))
   runId      String
@@ -739,7 +741,7 @@ model PayoutCall {
 }
 
 /// Money of one studio's month that waits while someone looks at the plays behind it. `says` is what the maker reads.
-/// SQL: CHECK "MoneyHold_cents_check"; triggers let it change only when `state` leaves `held`, and refuse DELETE and TRUNCATE.
+/// SQL: CHECK "MoneyHold_cents_check"; "MoneyHold_whole" checks at COMMIT that its parts add up to it; triggers let it change only when `state` leaves `held`, and refuse DELETE and TRUNCATE.
 model MoneyHold {
   id           String         @id @default(cuid(2))
   studioUserId String
@@ -761,7 +763,8 @@ model MoneyHold {
   @@index([studioUserId, period])
 }
 
-/// What one sharer's part of a hold is. Added, never changed or deleted. SQL: CHECK "MoneyHoldPart_cents_check".
+/// What one sharer's part of a hold is. Added, never changed or deleted. SQL: CHECK "MoneyHoldPart_cents_check",
+/// and "MoneyHoldPart_whole" checks at COMMIT that the parts add up to the hold.
 model MoneyHoldPart {
   holdId String
   userId String
