@@ -41,6 +41,9 @@ export async function askWith(id: string): Promise<Ask | null> {
   return row && askOf(row);
 }
 
+/** The newest ask of a kind, answered or not, or null when there never was one. */
+export const newestAsk = async (kind: string, db: AskTx = prisma()) => (await db.staffAsk.findFirst({ where: { kind }, orderBy: [{ askedAt: "desc" }, { id: "desc" }], select: { id: true } }))?.id ?? null;
+
 /** Each yes that closed one of these accounts for good, the newest first: what was asked, who said yes, and whether they were alone. */
 export const closedWith = (accounts: string[]) => prisma().staffAsk.findMany({
   where: { kind: "ban", answer: "yes", subjectKind: "account", subjectId: { in: accounts } }, orderBy: [{ answeredAt: "desc" }, { id: "desc" }],
@@ -141,6 +144,8 @@ export type Settle = {
   lock?: (tx: AskTx, about: string) => Promise<void>;
   /** Whether this person may give it, and if so whether they are alone. Null is no. */
   seat: (tx: AskTx) => Promise<{ doneAlone: boolean } | null>;
+  /** Throws when what was asked for can't be done any more. It comes before the numbers, so none are used up. */
+  still?: (tx: AskTx) => Promise<void>;
   /** The six numbers a yes needs that can let money leave. They are used up with it. */
   code?: TypedCode;
   /** Does what was asked for. It runs last, and nothing is kept when it throws. */
@@ -148,7 +153,7 @@ export type Settle = {
   /** `run` keeps the line itself, for what is only done once somebody outside has answered. */
   lineLater?: boolean;
 };
-async function settleIn(tx: AskTx, ask: Ask, by: By, { answer, action, room, detail, lock, seat, run, lineLater }: Settle, numbers?: (tx: AskTx) => ReturnType<typeof freshCode>) {
+async function settleIn(tx: AskTx, ask: Ask, by: By, { answer, action, room, detail, lock, seat, still, run, lineLater }: Settle, numbers?: (tx: AskTx) => ReturnType<typeof freshCode>) {
   await lock?.(tx, ask.about);
   if (!await stillOnStaff(tx, by.staff, accountOf(ask.subject))) return "missing" as const;
   const may = await seat(tx);
@@ -157,9 +162,10 @@ async function settleIn(tx: AskTx, ask: Ask, by: By, { answer, action, room, det
     // One that somebody answered meanwhile uses up no numbers.
     const open = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "StaffAsk" WHERE id = ${ask.id} AND answer IS NULL FOR UPDATE`;
     if (!open.length) return "answered" as const;
-    const no = await numbers(tx);
-    if (no) return no;
   }
+  await still?.(tx);
+  const no = await numbers?.(tx);
+  if (no) return no;
   const at = new Date(systemClock.epochMs());
   const { count } = await tx.staffAsk.updateMany({ where: { id: ask.id, answer: null }, data: { answer, answeredById: by.staff.userId, answeredAt: at, ...may } });
   if (!count) return "answered" as const;

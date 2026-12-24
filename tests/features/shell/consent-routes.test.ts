@@ -87,7 +87,7 @@ it.each(["/settings/people", "/settings/friends", "/settings/video", "/make/page
 
 it.each([
   "/held", "/staff/sign-in", "/staff/desk", "/staff/find", "/staff/accounts/[id=id]", "/staff/reports/page/[handle]",
-  "/staff/held", "/staff/safety", "/staff/record", "/staff/set-up", "/staff/ai", "/staff/money", "/staff/money/close", "/staff/money/disputes", "/staff/money/disputes/[dispute=id]", "/staff/money-held", "/staff/money-held/plays", "/staff/owner", "/staff/people",
+  "/staff/held", "/staff/safety", "/staff/record", "/staff/set-up", "/staff/ai", "/staff/money", "/staff/money/close", "/staff/money/disputes", "/staff/money/disputes/[dispute=id]", "/staff/money/fix", "/staff/money-held", "/staff/money-held/plays", "/staff/owner", "/staff/people",
   "/staff/people/[id=id]", "/staff/first-week", "/staff/practice", "/staff/how", "/staff/how/[page]",
 ])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
 

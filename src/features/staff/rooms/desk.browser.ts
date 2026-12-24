@@ -5,7 +5,7 @@ import type { Shut } from "../../looks/looks.browser.ts";
 import type { Stopped } from "../../record/record.browser.ts";
 import type { Rest } from "../finding.ts";
 import type { Room } from "../jobs.ts";
-import type { FinalAsk, GiveBackAsk, HoldAsk, RefundAsk, SwitchAsk } from "./asks.browser.ts";
+import type { FinalAsk, FixAsk, GiveBackAsk, HoldAsk, RefundAsk, SwitchAsk } from "./asks.browser.ts";
 import type { Looks } from "./owner.browser.ts";
 
 /** One line of Waiting now: how many things wait in a room, and since when the oldest has. `of` is what the AI's count is out of. */
@@ -15,7 +15,7 @@ export interface DeskView {
   /** What waits, for the rooms this person may open. One with nothing in it is left out. */
   rows: DeskRow[];
   /** What this person can say yes or no to: new sign-ups back on, and refunds, which Money has no other room for. */
-  asks: (RefundAsk | SwitchAsk | FinalAsk | GiveBackAsk | HoldAsk)[];
+  asks: (RefundAsk | SwitchAsk | FinalAsk | GiveBackAsk | FixAsk | HoldAsk)[];
   /** Why the Ask box waits, or null while it answers. */
   rest: Rest | null;
   /** The Owner is away, as the person looking has to know it: it is them, they cover, or they ask who does. */

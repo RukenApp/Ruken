@@ -77,6 +77,8 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/staff/money/disputes": { jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
   "/staff/money/disputes/[dispute=id]": { params: dispute, jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
   "/api/staff/money/disputes/[dispute=id]": { params: dispute, jobs: ["owner", "lead", "money"], tick: "money", press: { fight: "They played it." } },
+  "/staff/money/fix": { jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
+  "/api/staff/money/fixes": { jobs: ["owner", "lead", "money"], tick: "money", press: { against: "books", cents: 25, why: "A fee was wrong.", look: true } },
   // A Checker holds money and sees none of the rest, and the money tick doesn't open what they hold.
   "/staff/money-held": { jobs: ["owner", "lead", "checker", "money"] },
   "/staff/money-held/plays": { jobs: ["owner", "lead", "checker", "money"] },
@@ -202,7 +204,7 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.gameReport.count(), await db.pageReport.count(), await db.pageTakedown.count(), await db.reviewReport.count(), await db.helpReport.count(), await db.gameReview.count(),
     await db.staffRecord.count(), await db.staffNote.count(), await db.staffMember.findMany({ orderBy: { userId: "asc" } }), await db.staffAssignment.count(), await db.commandReceipt.count(), await db.accountStrike.count(), await db.accountHold.count(),
     await db.aiSpotCheck.count(), Number((await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).limitMicros),
-    await db.staffAsk.findMany({ orderBy: { id: "asc" } }), await db.staffAway.count(), await db.bannedPhone.count(), await db.gameStoreOff.count(), await db.moneyDispute.findMany(), await db.moneyHold.findMany(),
+    await db.staffAsk.findMany({ orderBy: { id: "asc" } }), await db.staffAway.count(), await db.bannedPhone.count(), await db.gameStoreOff.count(), await db.moneyDispute.findMany(), await db.disputeFight.count(), await db.moneyHold.findMany(),
     await db.appeal.findMany({ orderBy: { id: "asc" } }),
   ]);
   const before = await rows();

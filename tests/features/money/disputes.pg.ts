@@ -5,7 +5,7 @@ import { runMoneyDay } from "../../../src/features/money/daily.ts";
 import { fightDispute, giveDisputeBack } from "../../../src/features/money/disputes.ts";
 import type { ProviderDispute, Takings } from "../../../src/features/money/ports.ts";
 import { agreeToGiveBack, canGiveBack, DisputeOver, NoDisputes, postDisputes } from "../../../src/features/money/store/disputes.ts";
-import { FIX_ASK, ODD_MONEY } from "../../../src/features/money/store/fixes.ts";
+import { FIX_ASK, GIVE_BACK_ASK, ODD_MONEY } from "../../../src/features/money/store/fixes.ts";
 import { postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
 import { inLedger, postEntry } from "../../../src/features/money/store/ledger.ts";
 import { asRequest, booksIn, moneyDay, stoppingAt, takingsSaying } from "../../support/books.ts";
@@ -423,8 +423,12 @@ describe("the days a lost payment was for", () => {
 });
 
 describe("an answer", () => {
-  const clock = new TestClock(NOW.toISOString());
-  const fight = (id: string, answer: Said = "done", on = root) => asRequest(db, () => fightDispute(on, id, "They played it.", clock, says([], answer)));
+  let clock: TestClock;
+  beforeEach(() => { clock = new TestClock(NOW.toISOString()); });
+  const now = () => new Date(clock.epochMs());
+  /** `listed` is what the provider has when it is asked about an answer from before. */
+  const fight = (id: string, answer: Said = "done", { on = root, listed = [] as Awaited<ReturnType<Takings["disputes"]>> } = {}) => asRequest(db, () => fightDispute(on, id, "They played it.", clock, says(listed, answer)));
+  const claims = async () => (await db.disputeFight.findMany({ orderBy: [{ at: "asc" }, { id: "asc" }] })).map(({ state }) => state);
   const giveBack = (id: string, answer: Said = "done", on = root) => asRequest(db, () => giveDisputeBack(on, id, says([], answer)));
   /** The second yes, as the staff's transaction does it. `then` is what comes after it there. */
   const yes = (id: string, then?: () => void) => asRequest(db, () => inLedger(async tx => { await agreeToGiveBack(tx, id, NOW); then?.(); }));
@@ -436,44 +440,78 @@ describe("an answer", () => {
   }
   const BACK = { giveBack: true };
 
-  it("to fight goes to the provider first, and is written once it has it", async () => {
-    const { sale, id } = await opened(), before = await ours(sale);
-    for (const answer of ["unsure", "too-late"] as const) {
-      expect(await fight(id, answer)).toBe(answer);
-      expect(await ours(sale)).toEqual(before);
-    }
+  it("to fight is claimed before the provider is asked, and is an answer once it has it", async () => {
+    const { sale, id } = await opened(), before = await ours(sale), open = { listed: [dispute(sale)] };
+    expect(await fight(id, "too-late")).toBe("too-late");
     const lostCall = { ...says([]), answer: () => Promise.reject(new Error("no answer")) };
     expect(await asRequest(db, () => fightDispute(root, id, "They played it.", clock, lostCall))).toBe("unsure");
-    expect(await ours(sale)).toEqual(before);
-    expect(await fight(id)).toBe("done");
-    expect(await ours(sale)).toMatchObject({ state: "answered", answer: "fight", answeredAt: NOW, turn: 0, endedAt: null });
-    expect(asked).toEqual(Array(3).fill(["dp-" + sale, { fight: "They played it." }]));
+    // The call can still be on its way for a minute. After that the provider says that it never had it.
+    expect(await fight(id, "done", open)).toBe("sending");
+    expect([await ours(sale), await claims(), asked.length]).toEqual([before, ["too_late", "unsure"], 1]);
+    clock.advance(60_000);
+    expect(await fight(id, "done", open)).toBe("done");
+    expect(await ours(sale)).toMatchObject({ state: "answered", answer: "fight", answeredAt: now(), turn: 0, endedAt: null });
+    expect([(await claims()).sort(), asked]).toEqual([["done", "never", "too_late"], Array(2).fill(["dp-" + sale, { fight: "They played it." }])]);
     // The same press again asks nobody, and the daily job never sends an answer to fight.
-    expect(await fight(id)).toBe("done");
+    expect(await fight(id)).toBe("over");
     await run([dispute(sale)]);
-    expect([asked.length, await books.accounts()]).toEqual([3, BOOKS.open]);
+    expect([asked.length, await books.accounts()]).toEqual([2, BOOKS.open]);
   });
 
-  it("to fight that the provider took, after the dispute moved on here, says so and is logged", async () => {
-    // Meanwhile the daily job wrote that it was answered, or won, or two people agreed to give it back.
-    const meanwhile: ((opened: { sale: string; id: string }) => Promise<unknown>)[] = [({ sale }) => run([dispute(sale, "answered")]), ({ sale }) => run([dispute(sale, "won")]), ({ id }) => yes(id)];
-    for (const then of meanwhile) {
-      const one = await opened(), log = spyOn(console, "error").mockImplementation(() => {});
-      let after: unknown;
-      const slow: Takings = { ...says([]), answer: async () => { await then(one); after = await ours(one.sale); return "done"; } };
-      try {
-        expect(await asRequest(db, () => fightDispute(root, one.id, "They played it.", clock, slow))).toBe("moved");
-        expect(log.mock.calls.flat().join()).toContain(one.id);
-      } finally { log.mockRestore(); }
-      expect(await ours(one.sale)).toEqual(after as Awaited<ReturnType<typeof ours>>);
+  it("to fight that nobody was sure of is the answer once the provider says it has one", async () => {
+    // Its press died, or got no sure answer. Then the next press hears of it, or the daily job does.
+    for (const dies of [true, false]) for (const daily of [true, false]) {
+      const { sale, id } = await opened(), at = now(), listed = [dispute(sale, "answered")];
+      if (dies) await db.disputeFight.create({ data: { disputeId: id, at } });
+      else await fight(id, "unsure");
+      asked = [];
+      clock.advance(60_000);
+      if (daily) await run(listed);
+      expect(await fight(id, "done", { listed })).toBe("over");
+      expect([await ours(sale), asked]).toMatchObject([{ state: "answered", answer: "fight", answeredAt: at }, []]);
+      expect((await db.disputeFight.findFirstOrThrow({ where: { disputeId: id } })).state).toBe("done");
     }
   });
 
-  it("to fight pressed twice at one moment is one answer", async () => {
-    const { sale, id } = await opened();
-    const slow: Takings = { ...says([]), answer: async () => { await fight(id); return "done"; } };
+  it("goes nowhere while the provider doesn't say what it has, or the bank has decided", async () => {
+    const { sale, id } = await opened(), before = await ours(sale);
+    await fight(id, "unsure");
+    asked = [];
+    clock.advance(60_000);
+    for (const listed of [{ down: true } as const, [], [{ unread: true } as const]]) expect(await fight(id, "done", { listed })).toBe("unknown");
+    for (const state of ["won", "lost"] as const) expect(await fight(id, "done", { listed: [dispute(sale, state)] })).toBe("over");
+    expect([await ours(sale), await claims(), asked]).toEqual([before, ["unsure"], []]);
+  });
+
+  it("to fight that the provider took, after the dispute ended here, says so and is logged", async () => {
+    const one = await opened(), log = spyOn(console, "error").mockImplementation(() => {});
+    let after: unknown;
+    const slow: Takings = { ...says([]), answer: async () => { await run([dispute(one.sale, "won")]); after = await ours(one.sale); return "done"; } };
+    try {
+      expect(await asRequest(db, () => fightDispute(root, one.id, "They played it.", clock, slow))).toBe("moved");
+      expect(log.mock.calls.flat().join()).toContain(one.id);
+    } finally { log.mockRestore(); }
+    expect(await ours(one.sale)).toEqual(after as Awaited<ReturnType<typeof ours>>);
+  });
+
+  it("to fight holds the dispute until the provider answers, so nobody else fights it or gives it back", async () => {
+    const { sale, id } = await opened(), heard: unknown[] = [];
+    const slow: Takings = { ...says([]), answer: async () => {
+      heard.push(await fight(id), await yes(id).catch((error: DisputeOver) => error.sending));
+      // The daily job can hear of it before the press does.
+      await run([dispute(sale, "answered")]);
+      return "done";
+    } };
     expect(await asRequest(db, () => fightDispute(root, id, "They played it.", clock, slow))).toBe("done");
-    expect(await ours(sale)).toMatchObject({ state: "answered", answer: "fight" });
+    expect([heard, asked, await claims()]).toEqual([["sending", true], [], ["done"]]);
+    expect(await ours(sale)).toMatchObject({ state: "answered", answer: "fight", answeredAt: NOW });
+  });
+
+  it("to fight isn't sent while giving it back waits for a second yes, and `also` is kept with the claim or neither is", async () => {
+    const { id } = await opened(), stop = () => Promise.reject(new Error("stopped"));
+    await expect(asRequest(db, () => fightDispute(root, id, "They played it.", clock, says([]), stop))).rejects.toThrow("stopped");
+    await db.staffAsk.create({ data: { kind: GIVE_BACK_ASK, subjectKind: "dispute", subjectId: id, why: "They never opened it.", askedById: await books.person(), askedAt: NOW } });
+    expect([await fight(id), asked, await claims()]).toEqual(["asked", [], []]);
   });
 
   it("to give back asks nobody when the second code is wrong", async () => {
@@ -529,7 +567,7 @@ describe("an answer", () => {
 
   it("goes nowhere while money is off", async () => {
     const { id } = await opened(), off = { auth: { production: true } } as never;
-    expect([await fight(id, "done", off), await giveBack(id, "done", off), asked]).toEqual(["missing", "missing", []]);
+    expect([await fight(id, "done", { on: off }), await giveBack(id, "done", off), asked]).toEqual(["missing", "missing", []]);
   });
 
   it("is never asked for while the ledger is held", async () => {

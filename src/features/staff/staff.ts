@@ -21,5 +21,6 @@ export * from "./rooms/refunds.ts";
 export * from "./rooms/money.ts";
 export * from "./rooms/close.ts";
 export * from "./rooms/disputes.ts";
+export * from "./rooms/fixes.ts";
 export * from "./rooms/holds.ts";
 export * from "./rooms/plays.ts";

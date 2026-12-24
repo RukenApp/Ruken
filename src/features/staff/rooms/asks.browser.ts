@@ -6,10 +6,11 @@ import type { HoldReason } from "../../money/money.browser.ts";
 import type { RefundReason } from "./refunds.browser.ts";
 import type { MonthBooks, MonthSeen } from "./close.browser.ts";
 import type { Losing } from "./disputes.browser.ts";
+import type { FixSeen } from "./fixes.browser.ts";
 import type { Asked, Standing } from "./safety.browser.ts";
 
-/** The kinds of ask someone can answer. Each has its line in `KINDS` in asks.ts, and its words under the name here: those about money in the words of the money rooms. */
-export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit", sign_ups: "sign_ups", buying: "buying", money_final: "month", money_give_back: "give_back", money_hold_paid: "hold_paid", money_hold_fake: "hold_fake" } as const;
+/** The kinds of ask someone can answer. Each has its line in `KINDS` in asks.ts, and its words under the name here: those about money in the words of the money rooms. A fix has three, and `fixWords()` picks. */
+export const ASK_WORDS = { ban: "for_good", refund: "refund", ai_limit: "ai_limit", sign_ups: "sign_ups", buying: "buying", money_final: "month", money_give_back: "give_back", money_fix: "fix_books", money_hold_paid: "hold_paid", money_hold_fake: "hold_fake" } as const;
 export type AskKind = keyof typeof ASK_WORDS;
 /** The longest why of an ask, and of a no to one. Both go in the record. */
 export const ASK_WHY_LONGEST = 500;
@@ -45,11 +46,13 @@ export interface SwitchAsk extends Waiting { kind: (typeof SECOND_YES)[number] }
 export interface FinalAsk extends Waiting { kind: "money_final"; month: string; seen: MonthSeen; books: MonthBooks }
 /** A dispute to give back, by its id, and what that takes from each place. The name in `about` is who paid. */
 export interface GiveBackAsk extends Waiting { kind: "money_give_back"; dispute: string; cents: number; losing: Losing | null }
+/** A mistake to put right, and all that does. The name in `about` is the maker's. */
+export interface FixAsk extends Waiting { kind: "money_fix"; cents: number; fix: FixSeen }
 /** Held money to pay after all, or to give to the makers' pool, by the hold's id. The name in `about` is its game's, or its studio's when all of a month is held. `says` is the reason they read, and null once it isn't held. `note` is what whoever held it wrote for staff. */
 export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; says: HoldReason | null; note: string | null; accounts: HeldAccount[] }
 /** An account a hold was for, without its name: when it was made, and what it brought. */
 export interface HeldAccount { made: string; cents: number }
-export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk | FinalAsk | GiveBackAsk | HoldAsk;
+export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk | FinalAsk | GiveBackAsk | FixAsk | HoldAsk;
 
 /** How long an answer about money is waited for. It takes its turn in the books, which can be 10 seconds, and a month that goes final may take 60 after that. */
 export const MONEY_WAIT_MS = 75_000;

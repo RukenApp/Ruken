@@ -14,8 +14,8 @@ export interface DisputeCase {
 }
 
 const WITH_PAYMENT = { moneyIn: true } as const;
-async function casesOf(rows: (MoneyDispute & { moneyIn: { kind: MoneyInKind; sourceId: string; gameId: string | null; makerUserId: string | null; at: Date } })[]): Promise<DisputeCase[]> {
-  const ids = (kind: MoneyInKind) => rows.filter(({ moneyIn }) => moneyIn.kind === kind).map(({ moneyIn }) => moneyIn.sourceId), db = prisma();
+async function casesOf(rows: (MoneyDispute & { moneyIn: { kind: MoneyInKind; sourceId: string; gameId: string | null; makerUserId: string | null; at: Date } })[], db: LedgerTx = prisma()): Promise<DisputeCase[]> {
+  const ids = (kind: MoneyInKind) => rows.filter(({ moneyIn }) => moneyIn.kind === kind).map(({ moneyIn }) => moneyIn.sourceId);
   const [sales, charges] = await Promise.all([
     db.extraPurchase.findMany({ where: { id: { in: ids("extra") } }, select: { id: true, userId: true, extra: { select: { name: true } }, game: { select: { name: true } } } }),
     db.membershipCharge.findMany({ where: { id: { in: ids("membership") } }, select: { id: true, userId: true, periodEnd: true } }),
@@ -39,9 +39,9 @@ export async function disputeCases(now: Date): Promise<DisputeCase[]> {
   ]);
   return casesOf(all.flat());
 }
-export async function disputeCase(id: string): Promise<DisputeCase | null> {
-  const row = await prisma().moneyDispute.findUnique({ where: { id }, include: WITH_PAYMENT });
-  return row && (await casesOf([row]))[0]!;
+export async function disputeCase(id: string, db: LedgerTx = prisma()): Promise<DisputeCase | null> {
+  const row = await db.moneyDispute.findUnique({ where: { id }, include: WITH_PAYMENT });
+  return row && (await casesOf([row], db))[0]!;
 }
 /** The disputes that still need Ruken's answer, by their ids. */
 export const disputesToAnswer = async () => (await prisma().moneyDispute.findMany({ where: { state: "open" }, select: { id: true } })).map(({ id }) => id);

@@ -657,15 +657,15 @@ describe("the preview seed, on Postgres", () => {
     } });
     expect(checks.map(({ period }) => period)).toEqual(["2026-08", "2026-09"]);
     expect(asks).toEqual([final(checks[0]!), { ...alone, kind: "money_payday", payload: {} },
-      { ...alone, kind: "money_fix", payload: { makerUserId: moneyId("acorn"), cents: -1000, about: "2026-08", says: "We paid you for a sale in August that was only a test." } }, final(checks[1]!)]);
+      { ...both, kind: "money_fix", subjectKind: "money_fix", subjectId: "fix-" + moneyId("acorn"), payload: { makerUserId: moneyId("acorn"), cents: -1000, about: "2026-08", says: "We paid you for a sale in August that was only a test.", first: [moneyId("acorn")] } }, final(checks[1]!)]);
     // Each has its two lines in the record, the ask before the yes, as the staff's rooms keep them.
     const lines = (await db.query(`SELECT "actorId", job::text, action, room, "subjectId", why, detail FROM "StaffRecord" WHERE room = 'money' ORDER BY at, id`)).rows;
-    const by = (ask: typeof asks[number], done: string, detail: object | null = null) => [
-      { actorId: "seed-staff-money", job: "money", action: "ask.make", room: "money", subjectId: ask.subjectId, why: whys[ask.kind], detail: null },
+    const by = (ask: typeof asks[number], done: string, detail: object | null = null, asked: object | null = null) => [
+      { actorId: "seed-staff-money", job: "money", action: "ask.make", room: "money", subjectId: ask.subjectId, why: whys[ask.kind], detail: asked },
       { actorId: "seed-staff-owner", job: "owner", action: done, room: "money", subjectId: ask.subjectId, why: null, detail },
     ];
     const whys: Record<string, string> = { money_final: "It agrees with Coinflow.", money_payday: "August's pay.", money_fix: "A test sale was paid." };
-    expect(lines).toEqual([...by(asks[0], "month.final", { check: checks[0]!.id }), ...by(asks[1], "payday.approve"), ...by(asks[2], "money.fix"), ...by(asks[3], "month.final", { check: checks[1]!.id })]);
+    expect(lines).toEqual([...by(asks[0], "month.final", { check: checks[0]!.id }), ...by(asks[1], "payday.approve"), ...by(asks[2], "money.fix", { cents: -1000 }, { cents: -1000 }), ...by(asks[3], "month.final", { check: checks[1]!.id })]);
     // The month, and then who, how much and which way: what H2's list is made of.
     const list = ["2026-08", `["${moneyId("kite")}",4445,"${moneyId("waykite")}"]`].join("\n");
     expect((await db.query(`SELECT "listHash" FROM "PayRun"`)).rows).toEqual([{ listHash: createHash("sha256").update(list).digest("hex") }]);

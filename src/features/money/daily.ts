@@ -20,8 +20,8 @@ const POSTS: readonly Step[] = [["payments", postPayments, 4], ["refunds", postR
  * this job and the purge after it 15 minutes together, so nothing begins after 8.
  */
 const STEPS: readonly Step[] = [...POSTS, ["play", rollUpPlay, 8], ["months", closeMonths, 8]];
-/** The steps where two people can settle what doesn't fit with a fix. */
-const SETTLED = ["payments", "refunds", "disputes"];
+/** The steps where a fix settles what doesn't fit for good. A dispute can change after its fix, so `postDisputes()` says itself which are settled. */
+const SETTLED = ["payments", "refunds"];
 
 /** How long the provider gets for one answer. This only stops waiting: a real adapter must cancel its own call by then, or the call keeps its connection. */
 const CALL_MS = 20_000;
