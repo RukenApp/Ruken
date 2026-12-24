@@ -67,7 +67,26 @@ The Studio lives at `/make`, not at the proposed `/studio`.
 
 A change to an extra or an achievement that is out waits beside it, and players keep the old one until a person at Ruken says yes. One that was sent back shows why, in the room, on its page and in the Studio inbox. The terminal, its AI tools and the API do all of it too.
 
-**Drawn, not built:** **BundleMaker**, **SaleMaker**, prices in other countries (`.ctryp`), the Godot package and every other engine's, `Saves on every device`, and what the maker earned (Slice 10). [Section 14.2 of the Slice 9 spec](../specs/2026-12-22-slice-9-store-design.md#142-scope-rulings-drawn-or-planned-and-not-built-here) says where each goes.
+**Drawn, not built:** **BundleMaker**, **SaleMaker**, prices in other countries (`.ctryp`), the Godot package and every other engine's, and `Saves on every device`. What the maker earned came with Slice 10. [Section 14.2 of the Slice 9 spec](../specs/2026-12-22-slice-9-store-design.md#142-scope-rulings-drawn-or-planned-and-not-built-here) says where each goes.
+
+## What Slice 10 built
+
+Built, shut: production answers `404` for every address here until Ruken can pay people. Sharing and Bring a fan each have a gate of their own as well. Previews run all of it on made-up money.
+
+| Drawn | Address | Built as |
+|---|---|---|
+| **MoneyPage** (`#money`) | `/studio/money` | `MoneyPage`: an ask that waits for you, your own pay and what is in its way, then each studio whose money you share, with its open months, its statements, and what is held. Two people who share a studio each see their own pay, and of the other only that their share waits, or that it waits until they add a bank or wallet |
+| **Statement** (`#statement`) | `/studio/money/statements/<statement>`, and `/file` | `StatementPage`: each line with how it was worked out, `LineAsk` beside it, how the total was shared, and Save as a file |
+| **PayoutSetup**, **PayoutChoice** (`#addpay`, `#cashout`, `.pwp`) | `/studio/money/pay`, `/studio/money/pay/add` | `PayPage`, `AddWay` and `SureCard`: a bank in Coinflow's own form or a USDC wallet, after a password or a code |
+| `#tax` | `/studio/money/tax` | `TaxPage`: where someone pays tax, then the form at whoever files it |
+| **SharesEditor** (`#shares`, `#sharesyes`) | `/studio/money/shares`, `/studio/money/shares/<ask>` | `SharesPage` to ask, and `ShareAskPage` to answer: old and new shares side by side. It counts from the next month, once everyone said yes |
+| **BringAFan** (`#bringfan`) | `/studio/money/fans`, and the link itself, `/join/@<name>` | `FansPage` and `FansCard` |
+| **SplitView** (`#splitview`) | `/@<name>/money` | the public page: whose shares, and no amount |
+| Money rows in **StudioInbox** (`#inbox`) | `/studio/inbox` | `notices.ts`: a final statement, pay that was sent, a bank that said no, a changed way, held money, shares and an answer |
+
+What someone earned also stands in the Store room and in Numbers. The terminal, its AI tools and the API read the same money and change none of it.
+
+**Drawn, not built:** **CreatorPool**, **CreatorEarnings** and **CreatorStatement** (Slice 10a), and `Remind` with its text (Slice 11). [Section 14.2 of the Slice 10 spec](../specs/2026-12-22-slice-10-maker-money-design.md#142-scope-rulings-drawn-or-planned-and-not-built-here) says where each goes.
 
 ## State machines
 
@@ -176,9 +195,9 @@ stateDiagram-v2
   paid --> ready: next month
 ```
 
-- Each person on the team has their own way to be paid and their own tax form; a share waits until its person is set up, and an Owner can remind them (`#money.reminded`).
+- Each person on the team has their own way to be paid and their own tax form; a share waits until its person is set up. An Owner can remind them (`#money.reminded`) once Slice 11 sends texts.
 - Changing shares or the creator pool is asked of everyone and needs every yes (`#shares.asked`, `#sharesyes`, `#cpool.leoask`); it can be taken back while it waits.
-- A statement line can be asked about (`.lineqp`); the ask goes to Ruken's help.
+- A statement line can be asked about (`.lineqp`); the ask goes to staff's own room for it, and the answer comes to the Studio inbox.
 - Creator earnings use the same PayoutChoice, PayoutSetup and tax form (`.cr`), on their own pages (`#c-earn`, `#c-stmt`).
 
 ### Creator studio
@@ -210,5 +229,5 @@ Streams: link Twitch or Kick by saying yes on their site (`#c-link.lkwait`), the
 ## Not drawn or not settled
 
 - Studio draws a studio's address as `ruken.io/cloudhop` with no @; the owner picked the @ shape (card, 2026-12-12 06:59 UTC), so these screens are to be redrawn as `ruken.io/@cloudhop`.
-- The money in the middle is planned as USDC with payouts as cash, Bitcoin or Solana (owner, 2026-12-06 20:20 and 20:55 UTC); the mockup draws Cash and USDC only. Revisit at slice 10, as the owner said.
+- Settled by Slice 10: money is paid as cash to a bank or as USDC to a wallet, and as nothing else (owner, 2026-12-12 04:59 UTC). What holding it as USDC costs is in Coinflow's contract, which nobody has yet.
 - The owner's Twilio registration for texts (slice 11) is outside this map.

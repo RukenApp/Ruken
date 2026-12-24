@@ -8,7 +8,7 @@ A real company's back office for a very small team, which may be one person. The
 
 ## What is built
 
-Slice 8 built these rooms, and Slice 9 added to them. The server asks who may open a room on every read and every press.
+Slice 8 built these rooms, and Slices 9 and 10 added to them. The server asks who may open a room on every read and every press.
 
 | Room | Address | Opens for |
 |---|---|---|
@@ -17,7 +17,7 @@ Slice 8 built these rooms, and Slice 9 added to them. The server asks who may op
 | Owner | `/staff/owner` | the Owner |
 | Child safety | `/staff/child-safety` | the Owner |
 | To check | `/staff/games` | Owner, Lead, Checker |
-| Money, only where there is a payment provider, with what makers ask about a statement | `/staff/money`, `/staff/money/questions` | Owner, Lead, Money, Read only |
+| Money, only where there is a payment provider | `/staff/money`, and under it `/close`, `/payday`, `/people`, `/disputes`, `/disputes/<dispute>`, `/fix`, `/payments/<payment>`, `/questions` | Owner, Lead, Money, Read only |
 | Held payouts, only where there is a payment provider | `/staff/money-held` | Owner, Lead, Checker, Money |
 | The plays behind a share, only where there is a payment provider | `/staff/money-held/plays` | Owner, Lead, Checker, Money |
 | Reports, with asks to look again | `/staff/reports`, `/staff/reports/look-again` | Owner, Lead, Checker |
@@ -39,7 +39,15 @@ A tick adds one room's powers to a job: To check, Reports and safety, Help, Mone
 - One game's store can be turned off with a why and on again, on the game's case in To check and on its reports. The games whose store is off are over the list of reports, for whoever may turn one on again. What people bought stays theirs.
 - An account shows whether someone is a member and how many extras they bought. Which ones comes after a why.
 
-**Drawn, not built yet:** the rest of Money, Help, Law, Tell people, Numbers, countries, editing the rule book, fan clips, verified ticks, age checks, AccessCheck, SideBySide, the staff game page beyond the case in To check, the payment page, a text to staff (when they are added, or sign in somewhere new), and the AI's account summaries and drafted answers. Section 14.2 of the spec says where each one goes.
+**What Slice 10 added.** All of it is built and shut: production has no payment provider, so it has neither room, and every address of them answers `404`.
+
+- Money says where the money went, and leads to closing a month, Payday, Who can be paid, disputes, a fix of the books and what makers ask about a statement. One payment has a page of its own. It names who paid at once only when there is a dispute, and otherwise after a why.
+- Money that goes out, comes back or puts the books right takes two people, and the second types the six numbers of their code app. Someone who is truly alone at work can do it alone, and the Record says `done alone`. Nobody says yes to their own money while someone else can.
+- Held payouts is a room of its own, so a Checker sees it and nothing else of Money. One person can hold money. Paying it after all, or giving it to the makers' pool, takes two.
+- Set up turns payouts off for everyone with one press and a why. Turning them on again needs a second yes.
+- Read only sees Money and presses nothing. Help sees none of it.
+
+**Drawn, not built yet:** Ruken's own cash-out (Unit I6), Help, Law, Tell people, Numbers, countries, editing the rule book, fan clips, verified ticks, age checks, AccessCheck, SideBySide, the staff game page beyond the case in To check, a text to staff (when they are added, or sign in somewhere new), and the AI's account summaries and drafted answers. Section 14.2 of the spec says where each one goes.
 
 **Built, off on the live site:** the AI (its findings, its hide, its send-backs, the Ask box and the morning brief), refunds (built whole, with a made-up provider on previews), buying and the store's switches, and the place for an outside check of pictures, which has no service behind it. Each waits for its own card or slice. Until then people decide everything. New pictures and banners show at once, and links are checked by Ruken's own rules about the address.
 
@@ -104,7 +112,7 @@ One account has one job. The same screens are drawn for each (add the class to a
 | Lead | Sam (`.vsam`) | every room but Owner; can press the switches; second yes |
 | Checker | Theo (`.vtheo`) | To check, Reports, Held, Safety, Our AI's weekly checks, Look up; no money |
 | Checker, first week | Rae (`.vrae`) | the same, but every call is looked over by someone else until "work alone" |
-| Money | Noor (`.vnoor`) | Look up; answers an ask for a refund; Money. Cash-outs come with slice 10 |
+| Money | Noor (`.vnoor`) | Look up; answers an ask for a refund; Money and Held payouts. Ruken's cash-out comes with Unit I6 |
 | Help | Kai (`.vkai`) | Look up; gives back one payment alone, and asks Money for a second. The Help room comes with slice 11 |
 | Read only | Lena, the accountant | sees the whole Record and Money; presses nothing |
 
@@ -173,11 +181,11 @@ stateDiagram-v2
   done --> [*]
 ```
 
-Used today by: closing an account for good, a refund that needs Money, a higher AI limit, turning new sign-ups, buying or payouts back on, closing a month, giving money back on a dispute, a fix of the books, what Coinflow answered about a payout nobody can explain, and payday (`#payrun`: "Pay $18,931.14 to 471 people?"). The rest of the drawing waits for its slices: letting a held payout go (`#heldpay`), cashing out Ruken's share, closing many accounts for good, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
+Used today by: closing an account for good, a refund that needs Money, a higher AI limit, turning new sign-ups, buying or payouts back on, closing a month, giving money back on a dispute, a fix of the books, what Coinflow answered about a payout nobody can explain, payday (`#payrun`: "Pay $18,931.14 to 471 people?"), and what becomes of held money: paying it after all, or giving it to the makers' pool (`#heldpay`). The rest of the drawing waits for its slices: cashing out Ruken's share, closing many accounts for good, a notice to everyone, letting a staff member start and say yes to money, publishing the members' numbers.
 
 ### A payout that looks wrong
 
-The AI may hold it (`.held`) and say what it saw (fake play, many accounts on one phone, many refund asks on one card). A person clears it ("Why is it real play?") or confirms it was fake; letting the money go needs the second yes. The maker is told and can ask for another look.
+As drawn, the AI may hold it (`.held`) and say what it saw. As built, a person holds it and the AI has no part: `Look at these first` on Payday points at three plain counts, and the plays behind a share show which accounts it came from. A person clears it or confirms it was fake, and either needs the second yes. Everyone with a part of it reads why in Money, and can ask about it there.
 
 ### A help chat
 
