@@ -263,7 +263,7 @@ A line holds: `at`; `actor` (`person`, `ai` or `system`); `actorId` and the job 
 
 `/staff/record` (`#record` with `.bymoney`, `.byai`, `.bylook`, `.signins`, `.found`, `.rnone`, `.rempty`, `.exported`): the lines, newest first, 50 at a time with `LoadMore`; `Chips` for presses, AI, look-ups and sign-ins; a `SearchField` that finds a staff member by name, a game by its whole name or address, a member by `@address`, and what was done by its words (`took down`), each through an index; `Save as a file`, which answers a CSV of the lines on the screen and writes its own line. The save sends the first and last line it holds, and answers `409` when the lines between are no longer the same.
 
-"The owner, Leads and Read only see the whole record; everyone else sees only their own lines" (owner's card, 2026-12-12 05:42 UTC). The rule is applied in the repository's `where`, and tested on the response. One kind of line is the Owner's alone, even for the person who wrote it: an answer to an ask to look again at harm to a child (section 4.3).
+"The owner, Leads and Read only see the whole record; everyone else sees only their own lines" (owner's card, 2026-12-12 05:42 UTC). The rule is applied in the repository's `where`, and tested on the response. Two kinds of line are the Owner's alone, on the screen and in the file: an answer to an ask to look again at harm to a child (section 4.3), even for the person who wrote it, and a lock for harm to a child that no person made. Both are always written.
 
 Not built: `By money` has nothing to show before Slice 10. The members' numbers to publish (`.pubq`, `.published`) wait for Numbers (section 14.2).
 
@@ -357,8 +357,8 @@ The Studio inbox is carried by `packages/ruken/parity/inbox.json`, whose three r
 | `page_report_left_up`, `page_report_taken_down` | each reporter | false |
 | `page_taken_down`, `page_back` | the page's owner | false |
 | `picture_refused`, `picture_back`, `link_refused`, `link_back` | the owner of the picture or link | false |
-| `post_hidden`, `post_back` | the writer of the post | false |
-| `message_taken_down` | the player or the maker who wrote a help message; the writer of a review, a maker's answer, a talk or a reply that a person took down | false |
+| `post_hidden`, `post_back` | the writer of the post. `post_hidden` never has a reason, because a person hasn't decided yet | false |
+| `message_taken_down` | the player or the maker who wrote a help message; the writer of a review, a maker's answer, a talk or a reply that a person took down, or kept hidden after the AI hid it | false |
 | `strike`, `hold`, `hold_lifted` | the person | false |
 | `message_report_left_up`, `message_report_taken_down` | the maker who reported | **true** |
 | `appeal_changed`, `appeal_kept` | the person who asked | **true** when the appeal's subject is a game; false for every other subject |
@@ -539,9 +539,9 @@ The map leaves these to this spec. `sure` is 0 to 100.
 
 "On reports the staff AI acts alone only in the safe direction: it may hide a clearly bad post until a person looks, never ban, delete or give strikes" (owner's card, 2026-12-12 04:41 UTC).
 
-All of these must hold: the switch `ai_auto_hide` is on; the post is a review, an answer, a talk or a reply; it has at least one open report; `Decisions` answered `no` with `sure` of 95 or more; the post is not already hidden. Then the post's own repository hides it with `hiddenById` null, which its CHECK allows, and a `HeldPost` row and an `AiCall` line are written in the same transaction. The writer of the post is told `post_hidden`, through `tell` in that transaction.
+All of these must hold: the switch `ai_auto_hide` is on; the post is a review, an answer, a talk or a reply; it has at least one open report; `Decisions` answered `no` with `sure` of 95 or more; the post is not already hidden. Then the post's own repository hides it with `hiddenById` null, which its CHECK allows, and a `HeldPost` row and an `AiCall` line are written in the same transaction. The writer of the post is told `post_hidden`, with no reason, through `tell` in that transaction.
 
-The post then waits in `/staff/held`. A person presses `Keep it hidden`, which is the ordinary take-down with its outcomes, or `Put it back`, a new `restore` in `reviews` and `talks` that clears the three `hidden` columns and is allowed only for a post with an open `HeldPost`.
+The post then waits in `/staff/held`. A person presses `Keep it hidden`, which is the ordinary take-down with its outcomes and tells the writer `message_taken_down` with the reason, or `Put it back`, a new `restore` in `reviews` and `talks` that clears the three `hidden` columns and is allowed only for a post with an open `HeldPost`.
 
 With the `off` adapter this never happens: `off` answers `unsure`. It is built and proved with the `fake`.
 
