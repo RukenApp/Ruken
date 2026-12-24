@@ -331,7 +331,7 @@ A maker lists what a game may report: a stat (`Best time`, lower or higher is be
 
 ### 4.5 The note
 
-`PlayNote.svelte` **(new, in `play`)**: one line at the top edge, never over the middle, never taking the focus, gone after 5 seconds, `role="status"`. An achievement: `12%` big, its name, `12% of players have it`; below 50 players `New` and `New game, so no numbers yet`. An extra just bought: `Frog Island is yours`. Two at once wait their turn, and all of them wait while the game is paused. A press on the note goes to the game under it, and Ruken's tab is drawn over it. It loads when a game first reports something, because the store's words come with it.
+`PlayNote.svelte` **(new, in `play`)**: one line at the top edge, never over the middle, never taking the focus, gone after 5 seconds, `role="status"`. An achievement: `12%` big, its name, `12% of players have it`; below 50 players `New` and `New game, so no numbers yet`. An extra just bought: `Frog Island is yours`. Two at once wait their turn, and all of them wait while the game is paused. A press on the note goes to the game under it, and Ruken's tab is drawn over it. It loads when the first note arrives, because the store's words come with it. A report the connection held back is answered only once it is back, so the note's file can come then too.
 
 ### 4.6 A retired achievement
 
@@ -557,6 +557,7 @@ static/kit.js                                   new
 src/params/extrastep.ts, awardstep.ts           new
 src/features/games/codes.ts                     new: the code's shape, and a code made from a name
 src/features/play/PlayNote.svelte               new
+src/lib/play-beat.ts                            new: how often a page says it is still played, for the play screen and Privacy
 src/features/kit/                               new
   kit.ts, kit.browser.ts, ports.ts, repository.ts
   reports.ts       what a game reports, kept or not
@@ -662,7 +663,7 @@ Each rule has a mutation that makes it fail.
 |---|---|---|---|
 | `/feed` first load | about 126,700 B | 128,000 B (`FEED_SCRIPT_LIMIT`, unchanged); no unit of this slice takes it past 127,000 B | Rule 2. The unit prints the number; the expected change is 0 B |
 | `/g/[slug]` first load | 189,889 B | **193,189 B** | The tile only. The server writes its words, so the store's words file isn't loaded. The store page is its own route; the buy card loads on the tap |
-| `/play/[slug]` first load | 160,673 B | **163,373 B** | The bridge and the reporter only. The note loads when a game first reports something, Extras and the buy card on the tap |
+| `/play/[slug]` first load | 160,673 B | **163,373 B** | The bridge and the reporter only. The note loads when the first one arrives, Extras and the buy card on the tap |
 | `/kit.js` | — | **2,048 B** gzip | Unit test |
 | Time to a playable game | — | no request added before the frame's address is known | The owned codes are streamed |
 | Game page server work | — | one query, beside the others; none while buying is `off` | `.pg.ts` counts queries |

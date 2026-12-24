@@ -249,6 +249,22 @@ it("keeps tap-only cards and their words out of the feed's first load", () => {
   visit("src/routes/feed/+page.svelte");
 });
 
+it("the legal pages bring no code of a game, its page or its store", () => {
+  const source = new Set(files("src")), visited = new Set<string>();
+  function visit(path: string) {
+    if (visited.has(path)) return;
+    visited.add(path);
+    expect(path).not.toMatch(/^src\/features\/(?:play|games|kit|store|feed)\//);
+    for (const from of staticImports(path)) {
+      const to = target(path, from);
+      const next = to && [to, to + ".ts", to + "/index.ts"].find(file => source.has(file));
+      if (next) visit(next);
+    }
+  }
+  for (const page of ["privacy", "terms", "cookies"]) visit(`src/routes/${page}/+page.svelte`);
+  expect([...visited]).toContain("src/features/pages/long-read.ts");
+});
+
 it("only repositories, and the team's store for receipted, import receipted or recordOutcomes", () => {
   for (const path of files("src")) {
     if (path.endsWith("/repository.ts")) continue;
