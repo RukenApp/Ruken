@@ -58,7 +58,9 @@ async function runSteps(steps: readonly Step[], day: Omit<MoneyDay, "hasTime">, 
 export async function runMoneyDay(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, takings: Takings = takingsOf(root), callMs = CALL_MS) {
   if (!moneyOn(root)) return { idle: true as const };
   const began = clock.epochMs(), now = new Date(began);
-  return runSteps(STEPS, { takings: timed(takings, callMs), now, answered: new Set() }, until => clock.epochMs() - began < until * 60_000);
+  const { did, failed } = await runSteps(STEPS, { takings: timed(takings, callMs), now, answered: new Set() }, until => clock.epochMs() - began < until * 60_000);
+  // Written out, so that whoever reads the answer may ask for `failed` also when nothing was asked.
+  return { did, failed };
 }
 
 /** How long a check posts what is new, because someone waits for it. A payment with no answer by then counts as one that waits for its fee. */
