@@ -1,9 +1,12 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout, spyOn } from "bun:test";
+import { readFileSync } from "node:fs";
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
 import type { Viewer } from "../../../src/features/accounts/accounts.ts";
 import { CLIP_BYTES } from "../../../src/features/creators/limits.ts";
 import type { PostState, SeenPost } from "../../../src/features/creators/ports.ts";
-import { clearUnsent, countPost, deletePost, sendClip, startClip, takePosts } from "../../../src/features/creators/posts.ts";
+import { clearUnsent, countPost, deletePost, fanClipsToEncode, sendClip, startClip, takePosts } from "../../../src/features/creators/posts.ts";
+import { recordEncoding, toMake } from "../../../src/features/creators/store/encoding.ts";
+import { clipLook, deleteLadderOf, failedMarkOf, factsKeyOf } from "../../../src/features/games/ladders.ts";
 import { countsOf, type LockPost } from "../../../src/features/creators/store/posts.ts";
 import { restLooks, setAiLimit, startAgain } from "../../../src/features/record/record.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -120,6 +123,71 @@ async function fill(who: Viewer, count: number) {
   await db.creatorPost.createMany({ data: ids.map(id => ({ id, kind: "clip" as const, state: "draft" as const, creatorUserId: who.userId, gameId, createdAt: now() })) });
   await db.fanClip.createMany({ data: ids.map(postId => ({ postId, ...file, uploads: 1, round: 1, cameAt: now() })) });
 }
+
+const recover = () => inside(() => fanClipsToEncode(files, clock));
+
+it("sends the exact key once and records a final failure only once, including the notice the limit reads", async () => {
+  const who = await person(), id = await draft(who), key = `fan/${id}/1/original.mp4`, keys: string[] = [];
+  const production = { ...root, auth: { ...root.auth, production: true },
+    encoder: { async line(name: string) { keys.push(name); }, async stream() { throw new Error("Wrong line"); } } };
+  await came(id);
+  expect(await keep(who, id, "Hello")).toBe("kept");
+  expect(keys).toEqual([]);
+  expect(await send(who, id, "Hello", production)).toBe("sent");
+  expect(await send(who, id, "Hello", production)).toBe("changed");
+  await Promise.all(later);
+  expect(keys).toEqual([key]);
+  expect(await recover()).toContain(key);
+  const mark = (why?: string) => files.put(failedMarkOf(key), new TextEncoder().encode(JSON.stringify({ tries: 3, at: clock.epochMs(), why })));
+  await mark();
+  expect(await recover()).toContain(key);
+  expect(await stateOf(id)).toBe("making");
+  await mark("ours");
+  await Promise.all([recover(), recover()]);
+  expect(await stateOf(id)).toBe("failed");
+  expect(await clipOf(id)).toMatchObject({ tries: 3, failed: "ours" });
+  expect(await db.creatorNotice.findMany({ where: { postId: id }, select: { kind: true, why: true } })).toEqual([{ kind: "failed", why: "ours" }]);
+  expect((await countsOf(db, who.userId, now())).ours).toBe(true);
+  expect(await recover()).not.toContain(key);
+});
+
+it("makes a preview sample, waits for its look, then restores a shown clip without a second look", async () => {
+  const who = await person(), id = await draft(who), key = `fan/${id}/1/original.mp4`;
+  await came(id);
+  await files.put(key, readFileSync("src/stories/clips/tall.mp4"));
+  expect(await send(who, id)).toBe("sent");
+  await Promise.all(later);
+  expect(await files.head(factsKeyOf(key))).not.toBeNull();
+  expect(await recover()).not.toContain(key);
+  expect(await stateOf(id)).toBe("waiting");
+  expect(await clipOf(id)).toMatchObject({ sizes: [240, 360], tries: 1, durationMs: 15_000, encodedAt: now() });
+  expect(await clipLook(files, key)).not.toBeNull();
+  await to(id, "shown", "locked");
+  await db.fanClip.update({ where: { postId: id }, data: { encodedAt: null } });
+  await deleteLadderOf(files, key);
+  expect(await recover()).not.toContain(key);
+  await db.creatorPost.update({ where: { id }, data: { state: "shown", lockedAt: null } });
+  expect(await recover()).toContain(key);
+  await files.put(factsKeyOf(key), new TextEncoder().encode(JSON.stringify({ width: 360, height: 640, durationMs: 20_000, hasAudio: false, sizes: [240, 360] })));
+  expect(await recover()).not.toContain(key);
+  expect([await stateOf(id), (await clipOf(id)).encodedAt, await files.head(key)]).toEqual(["shown", now(), null]);
+});
+
+it("a result for a deleted or replaced clip changes nothing, even when the replacement is making", async () => {
+  const who = await person(), id = await sent(who);
+  const find = async () => (await inside(toMake)).find(row => row.postId === id);
+  const first = (await find())!;
+  await to(id, "failed");
+  await came(id);
+  expect(await find()).toBeUndefined();
+  expect(await send(who, id)).toBe("sent");
+  await inside(() => recordEncoding(first, 3, "ours", now()));
+  expect([await stateOf(id), (await clipOf(id)).failed]).toEqual(["making", null]);
+  const second = (await find())!;
+  await drop(who, id);
+  await inside(() => recordEncoding(second, 1, "too_slow", now()));
+  expect([await stateOf(id), await db.creatorNotice.count({ where: { postId: id } })]).toEqual(["deleted", 0]);
+});
 
 it("lets each person post of what they may see, and says no more than one word", async () => {
   const adult = await person(), teen = await person("under18"), child = await person("under16"), unknown = await person("under16", null);

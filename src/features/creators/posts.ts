@@ -2,7 +2,9 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import type { Viewer } from "../accounts/accounts.ts";
+import { dropClipLook, encoderOf, failureOf, fanFacts, LADDER_TRIES } from "../games/games.ts";
 import { aiStops, looksOn } from "../record/record.ts";
+import { originalOf } from "./files.ts";
 import { gate, SINCE } from "./gates.ts";
 import { CLIP_BYTES, UNSENT_MS } from "./limits.ts";
 import { notBuilt } from "./not-built.ts";
@@ -10,6 +12,7 @@ import type { PostCard, SeenPost } from "./ports.ts";
 import type { Asker } from "./states.ts";
 import { addDraft, addToDay, dropOwn, dropUnsent, saveClip, unsentSince, type LockPost } from "./store/posts.ts";
 import { saveTaking, uploadsStopped } from "./store/settings.ts";
+import { recordEncoding, toMake } from "./store/encoding.ts";
 
 // Posting a fan clip, and reading posts for a page. Unit A5, and B4 the reads.
 
@@ -46,9 +49,17 @@ export async function startClip(root: AppRoot, viewer: Viewer, { game, bytes, ty
 export async function sendClip(root: AppRoot, viewer: Viewer, postId: string, wanted: { says: string | null; send: boolean },
   clock: Clock = systemClock): Promise<"kept" | "sent" | "missing" | "changed" | { problem: NoClip }> {
   const now = new Date(clock.epochMs()), poster = { ...viewer, young: mayYoung(root, clock) };
-  if (!wanted.send || await canBeLookedAt(root, now)) return saveClip(poster, postId, wanted, now);
-  const kept = await saveClip(poster, postId, { ...wanted, send: false }, now);
-  return kept === "kept" ? { problem: "break" } : kept;
+  const stopped = wanted.send && !await canBeLookedAt(root, now);
+  const saved = await saveClip(poster, postId, { ...wanted, send: wanted.send && !stopped }, now);
+  if (saved === "kept" && stopped) return { problem: "break" };
+  if (typeof saved === "string" || "problem" in saved) return saved;
+  // This exact upload was sent. The hourly job picks it up if the request ends before the line hears.
+  const key = originalOf(postId, saved.round, saved.type);
+  root.runInBackground(async () => {
+    try { await encoderOf(root).line(key); }
+    catch { console.error("A sent fan clip was left for the hourly job"); }
+  });
+  return "sent";
 }
 
 /** A file that didn't go says only whose it is, as an error of the store can hold more. The hourly job takes what is left. */
@@ -90,8 +101,34 @@ export async function countPost(seen: SeenPost, what: "watched" | "played", cloc
   if (seen.as === "anyone") await addToDay(seen.post, what, new Date(clock.epochMs()));
 }
 
-/** The clips whose sizes aren't made, as the hourly job puts them on their line. */
-export const fanClipsToEncode: (files: FileStore, clock?: Clock) => Promise<string[]> = notBuilt;
+/** Record what finished and put the rest back on the line. Only the line knows if a third try is still running. */
+export async function fanClipsToEncode(files: FileStore, clock: Clock = systemClock): Promise<string[]> {
+  const keys: string[] = [];
+  for (const clip of await toMake()) {
+    const key = originalOf(clip.postId, clip.round, clip.type);
+    try {
+      const facts = await fanFacts(files, key);
+      const failure = facts ? null : await failureOf(files, key);
+      const tries = facts?.tries ?? failure?.tries ?? clip.tries;
+      const now = new Date(clock.epochMs());
+      if (facts) {
+        if (await recordEncoding(clip, tries, facts, now) && clip.state !== "making") {
+          // Back from a lock. Its owner already answered and no look needs the original.
+          await dropClipLook(files, key);
+          await files.delete(key);
+        }
+      } else if (failure?.why || !failure && clip.state === "making" && clip.tries >= LADDER_TRIES) {
+        await recordEncoding(clip, tries, failure?.why ?? "ours", now);
+      } else if (await files.head(key)) {
+        if (tries > clip.tries && tries < LADDER_TRIES) await recordEncoding(clip, tries, null, now);
+        keys.push(key);
+      } else if (clip.state === "making") {
+        await recordEncoding(clip, tries, "ours", now);
+      }
+    } catch { console.error("A fan clip could not be recorded"); }
+  }
+  return keys;
+}
 
 /** One post, for its own address. Null when they can't see it, whatever the reason. */
 export const postForAddress: (root: AppRoot, asker: Asker, postId: string, clock?: Clock) => Promise<PostCard | null> = notBuilt;

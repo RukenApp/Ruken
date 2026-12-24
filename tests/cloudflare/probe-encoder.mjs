@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, fork } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -168,7 +168,8 @@ async function sendFan(port, clip, limit = 600_000) {
   const body = Buffer.from(await response.arrayBuffer()), ran = existsSync(runs) ? readFileSync(runs, "utf8").trim().split("\n").map(Number) : [];
   for (const pid of ran) assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
   // It cleans up once its answer has gone.
-  while (readdirSync(work).length) await sleep(20);
+  for (let i = 0; i < 250 && readdirSync(work).length; i++) await sleep(20);
+  assert.deepEqual(readdirSync(work), []);
   return { status: response.status, refused: response.headers.get("x-refused"), ran: ran.length, body };
 }
 
@@ -185,7 +186,7 @@ async function fanClips(port) {
   const made = (seconds, still = false) => {
     ffmpeg("-f", "lavfi", "-i", still ? "color=size=320x180:rate=1" : "testsrc2=size=320x180:rate=8", ...(still ? [] : ["-f", "lavfi", "-i", "sine=sample_rate=48000"]),
       "-t", String(seconds), "-c:v", "libx264", "-preset", "ultrafast",
-      "-metadata", "title=private-fixture", "-metadata", "location=+12.3400+056.7800/", source);
+      "-metadata", "title=private-fixture", "-metadata", "location=+12.3400+056.7800/", "-metadata", "creation_time=2024-02-03T04:05:06Z", source);
     return readFileSync(source);
   };
   /**
@@ -204,6 +205,10 @@ async function fanClips(port) {
     assert.equal(readdirSync(join(dir, "look")).length, 21);
     for (const name of ["240.mp4", "poster.jpg", "look/001.jpg", "look/sound.m4a"]) for (const word of ["private-fixture", "+12.3400"])
       assert(!readFileSync(join(dir, name)).includes(word));
+    for (const name of ["240.mp4", "look/sound.m4a"]) {
+      const { streams, format } = probe(join(dir, name));
+      for (const { tags } of [format, ...streams]) assert.equal(tags?.creation_time, undefined);
+    }
 
     assert.deepEqual(await sendFan(port, new TextEncoder().encode("This is no video.")), no("unreadable", 0));
     assert.deepEqual(await sendFan(port, made(14)), no("too_short", 0));
@@ -226,6 +231,28 @@ async function fanClips(port) {
   }
 }
 
+/**
+ * Manual measurement only. Mount a local test recording read-only at /minute in the image and pass --minute
+ * after `node --input-type=module -`. Count the files that stay after the look separately from the transfer.
+ * @param {number} port
+ */
+async function minute(port) {
+  const clip = readFileSync("/minute"), started = performance.now();
+  const { status, body } = await sendFan(port, clip);
+  const elapsedMs = Math.round(performance.now() - started);
+  assert.equal(status, 200);
+  const dir = mkdtempSync(join(tmpdir(), "minute-"));
+  try {
+    execFileSync("tar", ["-xz", "-C", dir], { input: body });
+    const { durationMs } = JSON.parse(readFileSync(join(dir, "facts.json"), "utf8"));
+    assert(Math.abs(durationMs - 60_000) <= 500);
+    const kept = readdirSync(dir).filter(name => name !== "look").reduce((size, name) => size + statSync(join(dir, name)).size, 0);
+    console.log({ durationMs, elapsedMs, originalBytes: clip.length, transferBytes: body.length, keptBytes: kept });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
 const server = fork("server.ts", [], { execArgv: [], env: { ...process.env, PORT: "0", TMPDIR: work, PATH: bin + delimiter + (process.env.PATH ?? "") } });
 const startup = new AbortController();
 try {
@@ -236,6 +263,7 @@ try {
     }),
   ]);
   startup.abort();
+  if (process.argv.includes("--minute")) await minute(port);
   for (const side of [360, 720, 1080]) {
     for (const upright of [false, true]) await fixture(port, side, upright, true);
   }

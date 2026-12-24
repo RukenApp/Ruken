@@ -3,6 +3,7 @@ import { CALENDAR_ZONE, chicagoDayOf } from "../../lib/clock.ts";
 import { seededNumber } from "../../lib/random.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { fileIdOf } from "../../lib/files/file-id.ts";
+import { LATER } from "../../lib/files/removals.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
@@ -509,8 +510,7 @@ async function deleteBut(files: Pick<FileStore, "delete" | "deleteAll" | "list">
   if (isFolder) for (const made of ["mp4", "hls"]) await files.deleteAll(`${name}${made}/`);
   for (const key of isFolder ? await files.list(name) : [name]) if (!stays.has(key)) await files.delete(key);
 }
-/** Where it is written down which files still have to go. No game's id is that short, and no address serves it. */
-export const LATER = "undo/later/";
+export { LATER };
 /**
  * Deletes files and whole folders that a game has no more. What must stay for now (`mustStay`) is written down first, so the hourly job
  * deletes it once nothing needs it (`finishRemovals`), and a clip among it gets no new sizes.
