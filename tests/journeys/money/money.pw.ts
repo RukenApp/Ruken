@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { player } from "../../support/feed-actions.ts";
 import { openApp, pageRoot } from "../../support/phone.ts";
@@ -37,6 +38,35 @@ test("someone who shares a studio's money sees the studio's and only their own p
     expect(await page.content()).not.toContain("82.25");
     await checkPage(page);
   } finally { await wilhelmina.out(); }
+});
+
+test("a statement adds up and saves as a file", async ({ page }) => {
+  const cents = (amounts: string[]) => amounts.reduce((all, amount) => all + Math.round(Number(amount.replace("−", "-").replace(/[$,]/g, "")) * 100), 0);
+  const lantern = await signInAs(page, "lantern");
+  try {
+    await openApp(page, "/studio/money");
+    await page.getByRole("link", { name: "Open September 2026" }).click();
+    await waitForState(page.locator('[data-statement="ready"]'), "ready");
+    await waitForState(pageRoot(page), "ready");
+    await expect(page.locator("h1")).toHaveText("September 2026");
+    await expect(page.locator("[data-total]")).toContainText("$66.84");
+    expect(cents(await page.locator("[data-line] strong").allTextContents())).toBe(6684);
+    expect(cents(await page.locator("[data-shared] li strong").allTextContents())).toBe(6684);
+    await checkPage(page);
+
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("button", { name: "Save as a file" }).click()]);
+    expect(download.suggestedFilename()).toBe("ruken-money-2026-09.csv");
+    await expect(page.getByText("Saved to your files.")).toBeVisible();
+    const lines = readFileSync(await download.path(), "utf8").trim().split("\r\n").slice(1), at = lines.findIndex(line => line.startsWith('"Test Lantern Workshop\'s money"'));
+    const sums = lines.map(line => /,(-?\d+\.\d\d),/.exec(line)![1]!);
+    expect([sums[at], cents(sums.slice(0, at)), cents(sums.slice(at + 1))]).toEqual(["66.84", 6684, 6684]);
+  } finally { await lantern.out(); }
+
+  // Whoever has no part in it is told what they are told of an address that never was.
+  const path = new URL(page.url()).pathname, kite = await signInAs(page, "kite");
+  try {
+    for (const one of [path, path + "/file"]) expect((await page.request.get(one)).status()).toBe(404);
+  } finally { await kite.out(); }
 });
 
 test("a maker with nothing yet sees no money and nothing to fill in", async ({ page }, info) => {

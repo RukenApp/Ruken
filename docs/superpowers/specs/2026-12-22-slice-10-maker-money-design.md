@@ -230,7 +230,10 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **Nothing here offers a bank until the page is given E2's address** (`pay` on `MoneyPage`). The join gives it in `src/routes/studio/money/+page.svelte`, and then the card's button and `How you're paid` appear. The tax form's row comes with E2 too.
 - **`paused` reads the `payouts` switch** that I3 will write, as H2 does.
 - **`/studio` and all under it ask for consent by one rule** in `consent-routes.ts`, which every page loads. So later units only add their addresses to its test.
-- The statement and its file are a branch of their own, on top of this one. Until then a statement's row has no `Open`.
+- **A statement and its file are on a branch of their own**, on top of the first. The file is here and not in F3, because F1's journey saves it. `statementPage()` answers null for an address that never was and for someone else's statement, and both are `404`.
+- **A statement says a day only as Money does.** `Paid on` is the day the reader's own part arrived, from the first pay after that month, and `Coming on` needs a next pay that nothing is in the way of. The reader's own way stands under their name, and `your share waits` while something is in the way. Of the others it has only the two words, and never that they were paid.
+- **A line is opened for what it means.** A game's name is on its lines only when the statement has more than one game. `Ask` comes with F2, and `data-statement="late"` with it.
+- **The file has the page's lines, its total and each person's part.** Its amounts are plain numbers, so a spreadsheet can add them up. It uses the same cells as the staff record's file (`src/lib/csv.ts`). A stranger who asks for it gets `401`, because a sign-in page would be saved as the file.
 
 **What Unit L adds to sections 9 and 10.**
 

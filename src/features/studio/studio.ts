@@ -7,6 +7,7 @@ export { tally, unanswered } from "./extras.ts";
 export { awardTally, isFresh, nextStep } from "./awards.ts";
 export { kitSetUp } from "./kit-lines.ts";
 export { moneyFormat } from "./money/written.ts";
+export { statementFile } from "./money/statement-file.ts";
 
 export function gameRows(games: Awaited<ReturnType<typeof makerGames>>, clock = systemClock): GameRow[] {
   return games.map(game => {

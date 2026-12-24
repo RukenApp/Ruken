@@ -277,6 +277,24 @@ export interface MoneyPage {
   late: Month | null;
 }
 
+/** One studio's month as one of those who share it reads it. */
+export interface StatementPage {
+  id: string;
+  month: Month;
+  studio: string | null;
+  finalOn: Day | null;
+  /** The reader's own part: the day it came, or comes. None while something is in the way, or there is nothing to pay. */
+  paid: Day | null;
+  coming: Day | null;
+  /** `game` is the game's name, on the lines one made. */
+  lines: (MoneyLine<number> & { game?: string })[];
+  cents: number;
+  /** Ruken's percent of an extra, by the rates this month kept. More than one only when the rates changed. */
+  rukenPercents: number[];
+  /** `way` is only the reader's own. `stuck`: the reader's part waits. */
+  people: { name: string | null; you: boolean; percent: number; cents: number; way: WayEnd | null; stuck: boolean; waits: PaidPerson["waits"] }[];
+}
+
 function plain(cents: bigint): number {
   if (!Number.isSafeInteger(Number(cents))) throw new RangeError("An amount is too large to write down exactly");
   return Number(cents);

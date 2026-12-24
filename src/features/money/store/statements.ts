@@ -5,7 +5,7 @@ import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { heldAt, isAdultOn } from "../../accounts/accounts.ts";
 import { addMonths, finalFrom, monthOf, paidNext, paydayOf, toMonth, type Month } from "../calendar.ts";
 import {
-  sharePool, statementOf, studioTotals, type MoneyPage, type MonthFacts, type OwnPay, type PaidPerson, type StatementDocument, type StudioMoney, type StudioMonth, type WayEnd,
+  sharePool, statementOf, studioTotals, type MoneyPage, type MonthFacts, type OwnPay, type PaidPerson, type StatementDocument, type StatementPage, type StudioMoney, type StudioMonth, type WayEnd,
 } from "../month.ts";
 import { payState, wayFor, type Payee, type PayState, type SavedWay } from "../pay-state.ts";
 import { rulesFor } from "../rules.ts";
@@ -216,6 +216,10 @@ export async function moneyRow(userId: string, clock: Clock = systemClock): Prom
 const payoutsOf = (userId: string) => prisma().payout.findMany({ where: { userId, run: { kind: "makers" }, state: { in: ["sending", "sent", "paid", "failed", "returned"] } },
   orderBy: [{ run: { period: "desc" } }, { createdAt: "desc" }], select: { state: true, cents: true, sentCents: true, wayId: true, paidAt: true, run: { select: { period: true } } } });
 
+/** Whether staff stopped every payday. */
+const isPaused = async () => (await prisma().staffSwitch.findUnique({ where: { name: "payouts" }, select: { off: true } }))?.off ?? false;
+const wayEnd = (id: string) => prisma().payoutWay.findUnique({ where: { id }, select: { kind: true, last4: true } });
+
 async function ownPay(userId: string, one: Paid, payouts: Awaited<ReturnType<typeof payoutsOf>>, paused: boolean, clock: Clock): Promise<OwnPay> {
   const db = prisma(), month = paidNext(clock.epochMs()), payday = paydayOf(month), today = chicagoDayOf(clock.epochMs());
   const state = payState(one, month), { ways, owedCents, under18 } = one, end = (way?: WayEnd | null) => way ? { kind: way.kind, last4: way.last4 } : null;
@@ -229,7 +233,7 @@ async function ownPay(userId: string, one: Paid, payouts: Awaited<ReturnType<typ
     coming: state === "ready" && !paused && !late ? payday : null, days: under18 ? null : { next: payday, after: paydayOf(addMonths(month, 1)) },
     last: last ? {
       cents: last.sentCents ?? last.cents, arrived: !!last.paidAt, on: last.paidAt ? chicagoDayOf(last.paidAt.getTime()) : sentFor && sentFor >= today ? sentFor : null,
-      way: end(await db.payoutWay.findUnique({ where: { id: last.wayId }, select: { kind: true, last4: true } })),
+      way: await wayEnd(last.wayId),
     } : null,
     refusedOn: refusedAt ? no ? paydayOf(toMonth(no.run.period)) : chicagoDayOf(refusedAt.getTime()) : null,
     onlyWay: ways.length === 1, unchecked: one.check === "none", fixTax: one.tax === "fix",
@@ -278,6 +282,29 @@ export async function moneyPage(userId: string, clock: Clock = systemClock): Pro
     };
   });
   const late = studios.flatMap(studio => studio.open).filter(one => one.final === null).map(one => one.month).sort()[0] ?? null;
-  const paused = (await db.staffSwitch.findUnique({ where: { name: "payouts" }, select: { off: true } }))?.off ?? false;
+  const paused = await isPaused();
   return { ...page, studios, pay: await ownPay(userId, me, payouts, paused, clock), under18: me.under18, paused, late };
+}
+
+/** One statement, for its maker and everyone it shared something out to. Null for anyone else, as if there were none. */
+export async function statementPage(id: string, userId: string, clock: Clock = systemClock): Promise<StatementPage | null> {
+  const db = prisma(), pays = paidNext(clock.epochMs());
+  const row = await db.statement.findFirst({ where: { id, ...readableBy(userId) }, select: { document: true, totalsHash: true, ledgerPeriod: { select: { finalAt: true } } } });
+  if (!row) return null;
+  const { month, makerUserId, lines, cents, people, rates } = readStatement(row), finalAt = row.ledgerPeriod.finalAt, ids = people.map(person => person.userId);
+  const payees = await payeesOf([...new Set([userId, ...ids])], clock), names = await namesOf([...ids, makerUserId]);
+  const games = new Map((await db.game.findMany({ where: { id: { in: lines.flatMap(({ gameId }) => gameId ?? []) } }, select: { id: true, name: true } })).map(game => [game.id, game.name]));
+  // The first pay after a month has everything they were still owed of it.
+  const sent = await db.payout.findMany({ where: { userId: { in: ids }, state: "paid", run: { kind: "makers", period: { gte: month } } }, orderBy: { run: { period: "asc" } }, select: { userId: true, wayId: true, paidAt: true } });
+  const me = payees.get(userId)!, own = await ownPay(userId, me, [], await isPaused(), clock), mine = people.find(person => person.userId === userId)?.cents ?? 0;
+  const paid = mine > 0 ? sent.find(payout => payout.userId === userId) : undefined, coming = mine > 0 && !paid ? own.coming : null;
+  return {
+    id, month, studio: names.get(makerUserId) ?? null, finalOn: finalAt && chicagoDayOf(finalAt.getTime()), paid: paid?.paidAt ? chicagoDayOf(paid.paidAt.getTime()) : null, coming,
+    lines: lines.map(line => ({ ...line, ...(line.gameId && games.has(line.gameId) && { game: games.get(line.gameId)! }) })), cents,
+    rukenPercents: [...new Set(rates.map(({ extraPercent }) => 100 - extraPercent))],
+    people: await Promise.all(people.toSorted(bySize).map(async ({ userId: one, percent, cents }) => {
+      const you = one === userId, open = cents > 0 && !sent.some(payout => payout.userId === one), waits = open ? waitsOf(payees.get(one), pays) : null;
+      return { name: names.get(one) ?? null, you, percent, cents, way: !you ? null : paid ? await wayEnd(paid.wayId) : coming ? own.way : null, stuck: you && waits !== null, waits: you ? null : waits };
+    })),
+  };
 }

@@ -25,3 +25,4 @@ export { default as KitPage } from "./KitPage.svelte";
 export type { KitSetUp, MySignal } from "./kit-lines.ts";
 export { default as StudioInbox } from "./StudioInbox.svelte";
 export { default as MoneyPage } from "./money/MoneyPage.svelte";
+export { default as StatementPage } from "./money/StatementPage.svelte";

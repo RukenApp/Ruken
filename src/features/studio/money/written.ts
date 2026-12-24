@@ -1,6 +1,6 @@
 import { localeOf, makeFormat } from "../../../lib/words/format.ts";
 import type { MoneyWords } from "../../../lib/words/money/index.ts";
-import type { MoneyPage, WayEnd } from "../../money/money.browser.ts";
+import type { MoneyPage, StatementPage, WayEnd } from "../../money/money.browser.ts";
 
 /** Amounts, days and months as the money pages write them. A payday is a day already, so no time zone may move it. */
 export function moneyFormat(language: string) {
@@ -23,6 +23,22 @@ export function moneyFormat(language: string) {
 export type MoneyFormat = ReturnType<typeof moneyFormat>;
 
 export const wayIn = ({ kind, last4 }: WayEnd, { ways }: MoneyWords) => (kind === "bank" ? ways.bank : ways.wallet)(last4);
+
+const HOUR = 3600;
+/** What a statement calls one of its lines, and what it says when it is opened. */
+export function lineWords({ key, sales = 0, seconds = 0, fans = 0, says, aboutPeriod }: StatementPage["lines"][number], rukenPercents: readonly number[],
+  { statement: { lines, more } }: MoneyWords, { percent, monthYear, list }: MoneyFormat): { title: string; more?: string } {
+  const kind = key.split(":")[0] as keyof typeof lines;
+  switch (kind) {
+    case "sales": return { title: lines.sales(sales) };
+    case "ruken": return { title: lines.ruken(list(rukenPercents.map(percent))), more: more.ruken };
+    // Under an hour is an hour: there is money for it.
+    case "pool": return { title: lines.pool(Math.max(1, Math.round(seconds / HOUR))), more: more.pool };
+    case "fans": return { title: lines.fans(fans), more: more.fans };
+    case "fix": return { title: lines.fix(aboutPeriod ? monthYear(aboutPeriod) : ""), more: says };
+    default: return { title: lines[kind], more: more[kind] };
+  }
+}
 
 /** The one card on top: what is in the way of someone's pay, and the word on the button that helps. Null when nothing is. */
 export function payCard({ pay, leastCents }: Pick<MoneyPage, "pay" | "leastCents">, { pay: w }: MoneyWords, { price, round, day }: MoneyFormat): { title: string; line: string; go?: string } | null {

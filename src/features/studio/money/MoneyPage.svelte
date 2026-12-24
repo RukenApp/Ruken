@@ -151,7 +151,10 @@
             {#if studio.statements.length}
               <ul>
                 {#each older.has(studio.id) ? studio.statements : studio.statements.slice(0, FIRST) as statement (statement.id)}
-                  <li class="line"><span>{said(statement)}</span><strong>{f.price(statement.cents)}</strong></li>
+                  <li class="line opens">
+                    <span>{said(statement)}</span><strong>{f.price(statement.cents)}</strong>
+                    <a href={resolve("/studio/money/statements/[statement=id]", { statement: statement.id })} aria-label={w.statements.openOne(f.monthYear(statement.month))}>{w.statements.open}</a>
+                  </li>
                 {/each}
               </ul>
               {#if studio.statements.length > FIRST && !older.has(studio.id)}<div><Button variant="quiet" onclick={() => older.add(studio.id)}>{w.statements.older}</Button></div>{/if}
@@ -170,6 +173,7 @@
   h3 { margin: 0; font: var(--weight-strong) var(--text-lg) / var(--line-tight) var(--font-text); }
   ul { display: grid; margin: 0; padding: 0; list-style: none; }
   .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-4); padding-block: var(--space-2); }
+  .opens { grid-template-columns: minmax(0, 1fr) auto auto; }
   li + li { border-top: var(--thin-line) solid var(--wash); }
   .line strong { font-variant-numeric: tabular-nums; }
   li > strong { text-align: right; }

@@ -1,4 +1,5 @@
 import { listingReasons, reasonsFor, type Fix } from "../checks/checks.browser.ts";
+import { csvCell, csvFile } from "../../lib/csv.ts";
 import type { StaffWords } from "../../lib/words/staff/index.ts";
 import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
@@ -117,13 +118,6 @@ export function codesFor(typed: string, w: StaffWords) {
   };
 }
 
-const FORMULA = /(^|[;,\t])([\s"']*)(?=[=+\-@＝＋－＠])/g;
-/**
- * One cell. A spreadsheet runs a cell that starts with one of these signs, so each gets an apostrophe before it. That goes
- * for one after a semicolon or a comma too, because a spreadsheet set up for another language may split there.
- */
-const cell = (value: string) => '"' + value.replace(/[\p{Cc}\u2028\u2029]+/gu, " ").replace(FORMULA, "$1$2'").replaceAll('"', '""') + '"';
-
 /** The lines as a file for a spreadsheet, with the words the screen has. */
 export function fileOf(lines: RoomLine[], w: StaffWords) {
   const { columns } = w.record, names = Object.keys(columns) as (keyof typeof columns)[];
@@ -131,6 +125,5 @@ export function fileOf(lines: RoomLine[], w: StaffWords) {
     const { said, ...rest } = told(line, w), row = { ...rest, at: line.at, action: said };
     return names.map(name => row[name]);
   });
-  // The mark at the start tells Excel the letters are UTF-8.
-  return "\uFEFF" + [names.map(name => columns[name]), ...rows].map(row => row.map(cell).join(",") + "\r\n").join("");
+  return csvFile([names.map(name => columns[name]), ...rows].map(row => row.map(csvCell)));
 }
