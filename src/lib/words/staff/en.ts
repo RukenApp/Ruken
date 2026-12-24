@@ -305,12 +305,20 @@ export const words = {
     last: (name: string) => `You're a different person from ${name}, so your answer is the last one.`,
     yours: "You made the first call, so someone else has to look.",
     solo: "You made the first call. It's just you, so look again with fresh eyes.",
-    change: "Change the call", keep: "Keep the call", changing: "Change the first call?", keeping: "Keep the first call?", hint: "Say why. We tell them either way. " + inRecord,
+    // What each answer does, by what they ask about. `off` is a page or game they had taken off themselves, which stays off.
+    go: {
+      page: { change: "Put the page back up", keep: "Keep it down" }, game: { change: "Put the game back up", keep: "Keep it down" },
+      off: { change: "Let them put it back up", keep: "Keep it down" }, post: { change: "Put it back up", keep: "Keep it down" },
+      picture: { change: "Let them pick it again", keep: "Keep it out" }, link: { change: "Let the link show", keep: "Keep it out" },
+      strike: { change: "Take the strike away", keep: "Keep the strike" }, hold: { change: "Lift the suspension", keep: "Keep the suspension" },
+      closed: { change: "Open the account again", keep: "Keep it closed" },
+    },
+    changing: "Change the first call?", keeping: "Keep the first call?", hint: "Say why. We tell them either way. " + inRecord,
     changed: "Changed. We told them.", kept: "Kept. We told them.", none: "Nobody is asking us to look again.",
     // Asks this person can't answer, because they made the first call.
     allOthers: "for someone else", others: (n: number) => `${n} for someone else`,
     was: "What it was", until: (day: string) => `Off until ${day}`, warning: "A warning", wasUntil: (day: string) => `A strike that paused them until ${day}`, forGood: "Gone for good", noted: "What we wrote then", say: "Say why",
-    noPicture: "We deleted the picture when we said no. If you change the call, they can pick it again.",
+    noPicture: "We deleted the picture when we said no, so it can't come back by itself.",
     opens: "Their account opens again.", strikeToo: "The strike goes too.", strikeGone: "The strike goes, so it won't count toward the next one.", gameToo: "The game goes back on Ruken.", gameLost: "Changes that waited for a check are gone, and it no longer asks for playtesters.", stillOff: "It was already off Ruken when we took it down, so it stays off until they put it back.", numberToo: "Their account opens again, and so does their phone number.",
   },
   held: {
