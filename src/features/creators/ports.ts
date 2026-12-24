@@ -43,7 +43,8 @@ export interface PostCard {
   /** When people could first see it. */
   at: Date | null;
   about: { says: string | null; durationMs: number | null; sizes: number[] } |
-    { place: Place; channel: string; startedAt: Date; endedAt: Date | null; title: string | null; watching: number | null };
+    // Its channel's name, and when it began there. Both are null once its creator unlinks that.
+    { place: Place; channel: string | null; startedAt: Date | null; endedAt: Date | null; title: string | null; watching: number | null };
 }
 /** A post in the feed. `after` is the clip it follows, and is in its key, so no other item can have the same one. */
 export interface PlacedPost {
@@ -53,14 +54,19 @@ export interface PlacedPost {
 }
 
 export type Place = "twitch" | "kick";
+/**
+ * What Ruken asks Twitch or Kick. None of these calls rejects, and each has an answer within `PLACE_WAIT_MS`: what goes wrong is `down`, which
+ * changes nothing. `streamsOf()` sees to that for every place. Only where streams are off does each of them throw, at once.
+ */
 export interface Streams {
   readonly name: "off" | "fake" | Place;
   signIn(state: string, challenge: string): URL;
   /** `said-no`: the person pressed no there. `stale`: the code is used, late or not ours, so they start again. */
   who(code: string, verifier: string): Promise<{ id: string; name: string } | "said-no" | "stale" | "down">;
-  /** One answer for each id asked. `gone`: the place no longer has this channel. */
-  live(ids: readonly string[]): Promise<ReadonlyMap<string, Live | "not-live" | "gone"> | "down">;
+  /** One answer for each id asked. `gone`: the place no longer has this channel. `down`: no answer, also when only this id was left out. */
+  live(ids: readonly string[]): Promise<ReadonlyMap<string, Live | "not-live" | "gone" | "down">>;
   /** The channel's own page, and the player for a frame on `host`. No frame: the place's player isn't used. */
   pages(name: string, host: string): { channel: URL; frame: URL | null };
 }
-export type Live = { name: string; startedAt: Date; title: string; watching: number | null; grownUps: "yes" | "no" | "unknown" };
+/** `title`: null when there is none, or only spaces. */
+export type Live = { name: string; startedAt: Date; title: string | null; watching: number | null; grownUps: "yes" | "no" | "unknown" };
