@@ -34,7 +34,8 @@ async function gameFor(tx: Tx, { userId, ageBand, young }: Poster, where: { slug
   if (!person) return { problem: "game" };
   if (!person.adultOn || ageBand !== "adult" && !young) return { problem: "age" };
   const game = await tx.game.findFirst({
-    where: { ...where, state: "live", livePullId: { not: null }, ageRating: { in: visibleAges({ ageBand }) }, maker: notApart(userId) },
+    // One that was accepted and comes out later isn't out, also for whoever tests it.
+    where: { ...where, state: "live", livePullId: { not: null }, OR: [{ releasedAt: null }, { releasedAt: { lte: now } }], ageRating: { in: visibleAges({ ageBand }) }, maker: notApart(userId) },
     select: { id: true, fanClipsOff: { select: { gameId: true } } },
   });
   return !game ? { problem: "game" } : game.fanClipsOff ? { problem: "off" } : { id: game.id };

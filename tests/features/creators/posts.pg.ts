@@ -106,6 +106,11 @@ it("lets each person post of what they may see, and says no more than one word",
   expect(await start({ ...adult, userId: maker })).toEqual({ id: expect.any(String) });
 
   for (const game of ["test-draft", "no-such-game"]) expect(await start(adult, { game })).toEqual(no("game"));
+  // One that comes out later.
+  const { releasedAt } = await db.game.findUniqueOrThrow({ where: { slug } });
+  await db.game.update({ where: { slug }, data: { releasedAt: new Date(clock.epochMs() + 1000) } });
+  expect(await start(adult)).toEqual(no("game"));
+  await db.game.update({ where: { slug }, data: { releasedAt } });
   const held = await person(), leaving = await person(), blocks = await person(), blocked = await person();
   await db.accountHold.create({ data: { userId: held.userId, kind: "for_good", reason: "scam", fromAt: now(), madeById: "staff" } });
   await db.user.update({ where: { id: leaving.userId }, data: { status: "pending_deletion" } });
