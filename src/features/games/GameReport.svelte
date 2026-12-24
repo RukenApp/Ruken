@@ -7,7 +7,7 @@
 
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
-  import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { waitOrLeave } from "../../lib/machines/budget.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import Button from "../../lib/ui/Button.svelte";
@@ -49,7 +49,7 @@
     phase = method === "GET" ? "loading" : "sending";
     try {
       const response = await fetch("/api/games/" + game.slug + "/report", {
-        method, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
+        method, signal: waitOrLeave(controller.signal),
         ...(method === "POST" && { headers: { "content-type": "application/json" },
           body: JSON.stringify({ reason: codes.find(code => labels[code] === picked), note: other }) }),
       });

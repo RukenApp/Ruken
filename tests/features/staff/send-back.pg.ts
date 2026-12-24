@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, seed, STUDIO_GAMES } from "../../../scripts/seed-preview.ts";
 import { createChecks } from "../../../src/features/checks/checks.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
@@ -18,7 +18,7 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 setDefaultTimeout(120_000);
 const rae = "rae", kim = "kim", waiting = STUDIO_GAMES.find(({ state }) => state === "waiting")!, live = GAMES[0], maker = waiting.makerUserId;
 const DAY = 86_400_000, ADS = "Catch stars. [clearly bad: ads]", NEW_FILES = "seed-pull-new-files";
-let database: TestDatabase, db: TestDatabase["prisma"], clock: TestClock;
+let seeded: TestDatabase, database: TestDatabase, db: TestDatabase["prisma"], clock: TestClock;
 const root = (decisions: Decisions) => ({ ai: { decisions, writer: createOffWriter() }, files: new MemoryFileStore(),
   play: { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" } });
 
@@ -41,11 +41,15 @@ const stateOf = (slug: string) => checks(c => c.makerState(maker, slug));
 const notices = () => db.moderationNotice.findMany({ where: { userId: maker }, select: { kind: true, studio: true } });
 const lines = (subjectId: string) => db.staffRecord.findMany({ where: { subjectId }, orderBy: [{ at: "asc" }, { action: "asc" }], select: { actor: true, actorId: true, action: true, aiCallId: true, detail: true } });
 
+beforeAll(async () => {
+  seeded = await startTestDatabase();
+  await seed(seeded.prisma as unknown as PrismaClient);
+}, 60_000);
+afterAll(async () => { await seeded?.stop(); });
 beforeEach(async () => {
-  database = await startTestDatabase();
+  database = await startTestDatabase(seeded);
   db = database.prisma;
   clock = new TestClock(new Date().toISOString());
-  await seed(db as unknown as PrismaClient);
   for (const id of [rae, kim]) {
     await db.user.create({ data: { id, name: id, email: id + "@example.test", staffAssignments: { create: rolesOf("checker").map(role => ({ role })) } } });
     await atWork(db, id, "checker");

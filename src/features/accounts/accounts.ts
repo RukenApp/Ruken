@@ -22,7 +22,8 @@ import { makeAccount, removeHalfMadeAccount } from "./sign-up-account.ts";
 import * as computers from "./computer-keys.ts";
 
 export * from "./accounts.browser.ts";
-export { closable, closeForGood, heldAt, lockComputers, staffRolesOf, undoHold, undoStrike, type StandingRefusal } from "./repository.ts";
+export { textCountryOpenThenForget } from "./opening-text.ts";
+export { forgetOldSignInTries, closable, closeForGood, heldAt, lockComputers, staffRolesOf, undoHold, undoStrike, type StandingRefusal } from "./repository.ts";
 export * from "./cookies.ts";
 export * from "./forward.ts";
 export { PUBLIC_AUTH_PATHS, CLIENT_IP_HEADER, PUBLIC_ROUTE_HEADER } from "./auth.ts";
@@ -71,21 +72,30 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       body: JSON.stringify(body),
     }));
   }
+  /**
+   * Work that must reach its end once it has begun, even when the person closes the sheet and the browser drops the request.
+   * The right code makes the account and the password is saved after it, so stopping between them would leave half an account.
+   */
+  function finishAnyway<T>(work: () => Promise<T>) {
+    return new Promise<T>((done, failed) => root.runInBackground(() => work().then(done, failed)));
+  }
   async function checkSignUp(number: string, browser: string, code: string, address: string) {
     if (!(await limiter.hit(`api:signup:${address}`, { max: 10, windowMs: 900_000 })).allowed) return "many" as const;
     const kept = await takePending(pending, { number, browser });
     if (!kept || await rows.isTaken(number, bannedPhoneKey(secret))) return "old" as const;
-    const response = await postPhone("verify", address, { phoneNumber: number, code });
-    if (!response.ok) return codeFailure(response);
-    const { user } = await response.json();
-    try {
-      await makeAccount(pending, { userId: user.id, number, ...kept });
-    } catch {
-      await removeHalfMadeAccount(db, user.id);
-      return "failed" as const;
-    }
-    root.runInBackground(() => root.texter.codeUsed(number));
-    return { cookies: response.headers.getSetCookie(), adult: isAdultOn(kept.adultOn, clock) };
+    return finishAnyway(async () => {
+      const response = await postPhone("verify", address, { phoneNumber: number, code });
+      if (!response.ok) return codeFailure(response);
+      const { user } = await response.json();
+      try {
+        await makeAccount(pending, { userId: user.id, number, ...kept });
+      } catch {
+        await removeHalfMadeAccount(db, user.id);
+        return "failed" as const;
+      }
+      root.runInBackground(() => root.texter.codeUsed(number));
+      return { cookies: response.headers.getSetCookie(), adult: isAdultOn(kept.adultOn, clock) };
+    });
   }
   return {
     auth,

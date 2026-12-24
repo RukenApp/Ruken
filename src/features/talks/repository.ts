@@ -335,30 +335,33 @@ export function talksOf(viewer: Reader, slug: string, sort: Sort, offset = 0, cl
 
 async function talkPage(viewer: Reader, slug: string, sort: Sort, offset: number, clock: Clock, studio: boolean) {
   const db = prisma();
-  const game = await db.game.findFirst({ where: { slug, ...live(viewer) }, select: gameFields });
+  const reader = studio ? null : viewer?.userId ?? null;
+  const [game, { muted }] = await Promise.all([
+    db.game.findFirst({ where: { slug, ...live(viewer) }, select: gameFields }), apartOf(reader),
+  ]);
   if (!game) return null;
   const makerId = game.makerUserId;
   if (studio && viewer?.userId !== makerId) return null;
-  const reader = studio ? null : viewer?.userId ?? null;
-  const { muted } = await apartOf(reader);
   // Busy needs only the newest eligible timestamp per topic, using the (talkId, madeAt) index.
   const last = studio || sort !== "busy" ? sql`t."lastReplyAt"` : sql`(
     SELECT r."madeAt" ${countedReplies(reader)} ORDER BY r."madeAt" DESC LIMIT 1
   )`;
   const where = { gameId: game.id, ...readable(studio ? null : viewer), ...(sort === "maker" && { userId: makerId }) };
-  const total = await db.talk.count({ where });
   // Busy orders by the start time when there are no replies. Prisma cannot order by COALESCE.
-  const ids = await db.$queryRaw<{ id: string }[]>(Prisma.sql`
+  const [total, ids] = await Promise.all([db.talk.count({ where }), db.$queryRaw<{ id: string }[]>(Prisma.sql`
     SELECT t.id FROM "Talk" t JOIN "User" u ON u.id = t."userId"
     WHERE t."gameId" = ${game.id} AND (t."hiddenAt" IS NULL OR t."userId" = ${reader}) AND u.status = 'active'
       AND ${apartSql(reader, Prisma.sql`u.id`)} AND u.id <> ALL(${[...muted]}::text[])
       AND (${sort !== "maker"} OR t."userId" = ${makerId})
     ORDER BY CASE WHEN ${sort === "busy"} THEN t."pinnedAt" END DESC NULLS LAST,
       CASE WHEN ${sort === "busy"} THEN COALESCE(${last}, t."madeAt") ELSE t."madeAt" END DESC,
-      t.id DESC LIMIT ${pageSize + 1} OFFSET ${offset}`);
-  const rows = await db.talk.findMany({ where: { ...where, id: { in: ids.slice(0, pageSize).map(r => r.id) } },
-    select: { ...fields(viewer), ...topic } });
-  if (!studio) await adjustCounts(rows, reader);
+      t.id DESC LIMIT ${pageSize + 1} OFFSET ${offset}`)]);
+  const shown = ids.slice(0, pageSize).map(r => r.id);
+  const [rows, counts] = await Promise.all([
+    db.talk.findMany({ where: { ...where, id: { in: shown } }, select: { ...fields(viewer), ...topic } }),
+    studio ? null : replyCounts(shown, reader),
+  ]);
+  if (counts) adjustCounts(rows, counts);
   const order = ids.map(r => r.id);
   rows.sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
   return { total, talks: rows.map(row => show(row, viewer, makerId, clock)), next: next(offset, ids.length) };
@@ -367,11 +370,12 @@ async function talkPage(viewer: Reader, slug: string, sort: Sort, offset: number
 // Restricted replies leave neither a number nor a timestamp behind. Ordinary
 // blocks and mutes never affect stored aggregates. A talk we took down shows no replies.
 type Counted = { id: string; replyCount: number; lastReplyAt: Date | null };
-async function adjustCounts(rows: (Counted & { hiddenAt: Date | null })[], reader: string | null) {
-  if (!rows.length) return;
-  const counts = await prisma().$queryRaw<Counted[]>(sql`
+async function replyCounts(ids: string[], reader: string | null) {
+  return ids.length ? prisma().$queryRaw<Counted[]>(sql`
     SELECT r."talkId" AS id, count(*)::int AS "replyCount", max(r."madeAt") AS "lastReplyAt"
-    ${countedReplies(reader, rows.map(row => row.id))} GROUP BY r."talkId"`);
+    ${countedReplies(reader, ids)} GROUP BY r."talkId"`) : [];
+}
+function adjustCounts(rows: (Counted & { hiddenAt: Date | null })[], counts: Counted[]) {
   const byId = new Map(counts.map(row => [row.id, row]));
   for (const row of rows) {
     const result = row.hiddenAt ? undefined : byId.get(row.id);
@@ -389,7 +393,7 @@ export async function thread(viewer: Reader, id: string, clock = systemClock) {
   const row = await prisma().talk.findFirst({ where: { id, ...readable(viewer), user: await audience(viewer), game: live(viewer) },
     select: { ...fields(viewer), ...topic, game: { select: gameFields } } });
   if (!row) return null;
-  await adjustCounts([row], viewer?.userId ?? null);
+  adjustCounts([row], await replyCounts([row.id], viewer?.userId ?? null));
   const { game, ...post } = row;
   return { game: { slug: game.slug, name: game.name }, ...show(post, viewer, game.makerUserId, clock) };
 }

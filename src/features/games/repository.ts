@@ -101,13 +101,12 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
   const { name, makerUserId, ageRating: age } = game;
   const maker = makerUserId === "ruken-custodian" ? "Ruken" : game.maker.makerPage?.name ?? game.maker.name;
   if (game.state !== "live") return { state: "gone", name, maker, removed: game.state === "taken_down" };
-  const other = await db.game.findMany({
+  const [other, counts] = await Promise.all([db.game.findMany({
     where: { makerUserId, slug: { not: slug }, state: "live", ageRating: { in: ages },
       OR: [{ releasedAt: null }, { releasedAt: { lte: now } }] },
     orderBy: [{ releasedAt: "desc" }, { slug: "asc" }],
     select: { name: true, slug: true, clips: { ...clip, take: 1 } },
-  });
-  const counts = await playersOf(game.id, now);
+  }), playersOf(game.id, now)]);
   const media: Media[] = game.clips.map(({ key, ladder, durationMs }) => ({
     kind: "video", folder: folder(key), ladder, label: name, poster: folder(key) + "poster.jpg", length: duration(durationMs ?? 0),
     src: folder(key) + String(ladder.find(size => size >= 720) ?? ladder.at(-1)) + ".mp4",
