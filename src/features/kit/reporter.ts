@@ -5,6 +5,7 @@ import type { Earned } from "./ports.ts";
 /** A game that names more achievements than this in one play isn't reporting any, and gets no more requests. */
 export const MOST_CODES = 200;
 const LONGEST_WAIT_MS = 60_000;
+type Say = ReturnType<typeof import("./sender.ts").createSender>;
 
 const post = (body: object): Promise<Response | null> => fetch("/api/play/report", {
   method: "POST", keepalive: true, headers: { "content-type": "application/json" },
@@ -18,16 +19,25 @@ const pause = (ms: number) => new Promise<void>(resolve => {
   window.addEventListener("online", go);
 });
 
+/** How long until the same is sent again, or 0 when the answer settles it. */
+export const retryIn = (answer: Response | null, failures: number) => answer && answer.status !== 429 && answer.status < 500 ? 0
+  : Number(answer?.headers.get("retry-after")) * 1000 || Math.min(LONGEST_WAIT_MS, 2000 * 2 ** failures);
+
 /**
  * Sends each achievement a play reports, once and one at a time, so a game that says a thing on every frame makes one
  * request. What can't be sent is kept and sent again. The server keeps an achievement once, so sending again is safe when an
  * answer was lost. It goes on after the play screen has closed, for as long as something waits.
+ * `takes` says which of the rest this play sends. What sends them comes with the first one.
  */
 export function createReporter({ id: session, token }: { id: string; token: string }, tell: (note: GameNote) => void,
-  { send, wait } = { send: post, wait: pause }) {
+  takes: { stats: boolean; events: boolean } = { stats: false, events: false }, { send, wait } = { send: post, wait: pause }) {
   const heard = new Set<string>();
   const unsent: string[] = [];
   let sending = false, over = false;
+  let sender: Promise<Say> | undefined;
+  // One that didn't come is asked for again, and what the game said meanwhile waits for it.
+  const load = (): Promise<Say> =>
+    import("./sender.ts").then(({ createSender }) => createSender({ session, token }, { send, wait }), () => wait(2000).then(load));
 
   async function drain() {
     if (sending) return;
@@ -35,9 +45,10 @@ export function createReporter({ id: session, token }: { id: string; token: stri
     let failures = 0;
     while (unsent.length) {
       const answer = await send({ session, token, kind: "achievement", code: unsent[0] });
-      if (!answer || answer.status === 429 || answer.status >= 500) {
-        const asked = Number(answer?.headers.get("retry-after")) * 1000;
-        await wait(asked || Math.min(LONGEST_WAIT_MS, 2000 * 2 ** failures++));
+      const again = retryIn(answer, failures);
+      if (again || !answer) {
+        failures++;
+        await wait(again);
         continue;
       }
       failures = 0;
@@ -60,6 +71,9 @@ export function createReporter({ id: session, token }: { id: string; token: stri
       heard.add(code);
       unsent.push(code);
       void drain();
+    },
+    say(code: string, stat?: number) {
+      if (stat === undefined ? takes.events : takes.stats) void (sender ??= load()).then(say => say(code, stat));
     },
   };
 }

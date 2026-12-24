@@ -91,5 +91,5 @@
 {#if data.gate}
   <GrownUpGate {...data.gate} onclose={back} onplay={() => invalidateAll()} />
 {:else if data.play}
-  {#key data.play.session.id}<PlayScreen {...data.play} reporter={createReporter} playFrom={page.state.playFrom} onback={back} />{/key}
+  {#key data.play.session.id}<PlayScreen {...data.play} reporter={data.reports && ((session, tell) => createReporter(session, tell, data.reports))} playFrom={page.state.playFrom} onback={back} />{/key}
 {/if}

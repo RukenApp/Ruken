@@ -3,19 +3,20 @@ import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { codeFrom, GameError, isCode, percentOf, playersOf, type MakerGame, type NumbersPeriod } from "../games/games.ts";
 import { line } from "./making.ts";
-import type { Report, SignalKind } from "./ports.ts";
-import { achievementsFor, changingSignals, countEvent, eventTotals, keepBest, listedSignal, signalsFor, statTotals, type WhichSignal } from "./repository.ts";
+import { SIGNALS_MAX } from "./limits.ts";
+import type { Signals } from "./ports.ts";
+import { achievementsFor, changingSignals, countEvent, eventTotals, keepBest, listedSignals, signalsFor, statTotals, type WhichSignal } from "./repository.ts";
 
 const w = pickSellingWords("en"), { few } = pickMakerWords("en").numbers;
-/** The most stats and events a game lists, together. A stopped one keeps its numbers, so it counts too. */
-export const SIGNALS_MAX = 20;
 
-/** Keeps a stat or an event for the person playing. One the maker never listed, or has stopped, leaves nothing. */
-export async function keepSignal(gameId: string, userId: string, report: Extract<Report, { kind: SignalKind }>, clock: Clock) {
-  const listed = await listedSignal(gameId, report.kind, report.code);
-  if (!listed) return;
-  if (report.kind === "stat") await keepBest(listed, userId, report.value, new Date(clock.epochMs()));
-  else await countEvent(listed.id, userId, chicagoDayOf(clock.epochMs()));
+/** Keeps stats and events for the person playing. One the maker never listed, or has stopped, leaves nothing. */
+export async function keepSignals(gameId: string, userId: string, { stats, events }: Signals, clock: Clock) {
+  const now = clock.epochMs();
+  for (const signal of await listedSignals(gameId)) {
+    const range = signal.kind === "stat" && stats.get(signal.code), times = signal.kind === "event" && events.get(signal.code);
+    if (range) await keepBest(signal, userId, signal.lowerIsBetter ? range[0] : range[1], new Date(now));
+    if (times) await countEvent(signal.id, userId, chicagoDayOf(now), times);
+  }
 }
 
 /** What a maker lets their game report. Nobody else sees it, so nobody at Ruken checks it. While reports aren't `open` (`reportsOpen`), none is added. */

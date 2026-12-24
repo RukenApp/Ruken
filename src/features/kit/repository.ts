@@ -22,9 +22,9 @@ export async function keepAchievement(achievementId: string, userId: string, ear
 
 export const earnersOf = (achievementId: string) => prisma().playerAchievement.count({ where: { achievementId } });
 
-/** The stat or event a game means by a code, unless its maker never listed it or has stopped it. */
-export const listedSignal = (gameId: string, kind: SignalKind, code: string) =>
-  prisma().gameSignal.findFirst({ where: { gameId, kind, code, stopped: false }, select: { id: true, lowerIsBetter: true } });
+/** Every stat and event a game may report now. One its maker stopped isn't among them. */
+export const listedSignals = (gameId: string) =>
+  prisma().gameSignal.findMany({ where: { gameId, stopped: false }, select: { id: true, kind: true, code: true, lowerIsBetter: true } });
 
 /** Keeps a person's best value and when it was. The second of two at once waits for the first and is held against it, so the better one stays. */
 export async function keepBest({ id, lowerIsBetter }: { id: string; lowerIsBetter: boolean }, userId: string, value: number, at: Date) {
@@ -34,11 +34,11 @@ export async function keepBest({ id, lowerIsBetter }: { id: string; lowerIsBette
     WHERE CASE WHEN ${lowerIsBetter} THEN EXCLUDED.best < "PlayerStat".best ELSE EXCLUDED.best > "PlayerStat".best END`;
 }
 
-/** Counts an event once more for a person and a day. */
-export async function countEvent(signalId: string, userId: string, day: string) {
+/** Counts an event so many times more for a person and a day. */
+export async function countEvent(signalId: string, userId: string, day: string, times: number) {
   await prisma().$executeRaw`
-    INSERT INTO "PlayerEvent" ("signalId", "userId", day, times) VALUES (${signalId}, ${userId}, ${day}::date, 1)
-    ON CONFLICT ("signalId", "userId", day) DO UPDATE SET times = "PlayerEvent".times + 1`;
+    INSERT INTO "PlayerEvent" ("signalId", "userId", day, times) VALUES (${signalId}, ${userId}, ${day}::date, ${times})
+    ON CONFLICT ("signalId", "userId", day) DO UPDATE SET times = "PlayerEvent".times + EXCLUDED.times`;
 }
 
 interface Totals { id: string; code: string; name: string; stopped: boolean; people: number }

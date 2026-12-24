@@ -309,11 +309,11 @@ A code is `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 40 letters (`src/features/games/co
 
 ### 4.3 Reporting
 
-`POST /api/play/report` takes the play session's id and token, the kind, the code and, for a stat, a value.
+`POST /api/play/report` takes the play session's id and token and the kind: an achievement with its code, or `signals`, the stats and events a game said since the last report.
 
-- The strict Origin guard, then the shape and 1,000 bytes at most, then a signed-in viewer. The beat's exemption from Origin is not widened. It needs no `Idempotency-Key`: an achievement and a best value are kept once, whatever is sent twice. An event counts each time it comes, so a page doesn't send one again when it never heard the answer. `value` goes with a stat and with nothing else.
+- The strict Origin guard, then the shape and 3,000 bytes at most, then a signed-in viewer. The beat's exemption from Origin is not widened. It needs no `Idempotency-Key`: an achievement and a best value are kept once, whatever is sent twice. An event counts each time it comes, so a page doesn't send one again when it never heard the answer. In `signals`, `stats` holds each code's lowest and highest value and `events` how many times each happened, up to 1,000: at most 20 codes of each, and a report with anything else in it is refused whole.
 - `provenSession(input)` **(new, in `sessions.ts`)** is the token check `recordBeat()` does today, moved into one place and also returning `gameId`, `userId` and `basis`. The session's person must be the viewer. **The game and the person come from that row and never from the message.**
-- Limits, keyed on the session once its token is proven, so nobody can use up another person's: 60 achievements, 60 stats and 60 events a minute.
+- Limits, keyed on the session once its token is proven, so nobody can use up another person's: 60 achievements and 60 reports of `signals` a minute.
 - A play that ended answers `410`; another person's, an unknown one or a wrong token `404`.
 - **Closed until Privacy covers it.** Privacy, the switch "Shows what people like" and Cookies don't speak of achievements, scores or events yet. `COVERED_SINCE` in `src/features/kit/covered.ts` is the UTC day they first do, and `null` until then. While it is `null`, production answers every report `204` and keeps nothing (`reportsOpen`), no maker can add a stat or an event or send an achievement, and no page offers one. A preview is open. It is a constant in the code and not a setting, changed in the same commit as the legal words, and `tests/features/kit/covered.test.ts` fails when one changes without the other.
 - A code the maker has not listed for that game answers `204`, the same as one kept.
@@ -336,6 +336,14 @@ A maker lists what a game may report: a stat (`Best time`, lower or higher is be
 - **`Most earned` and `Rarest`** are the achievements that most and fewest players earned, without the retired ones, with the percent of the game page, from the 50th player on. Below that there is no percent, and when under 10 people earned it it reads `Fewer than 10`. Until somebody has earned one there is neither, and with one achievement there is no rarest.
 
 **The known limit.** A maker can take one total from another: the 28 days less the 7 days, or today's less yesterday's. The difference can be about a group under 10, or about one person. It holds no name, only that somebody did a thing the maker named. Closing it needs rounded totals or fixed weeks, which make every number less useful, so it stays unless the owner wants otherwise.
+
+**What the page sends.** `sender.ts` gathers what a game says and sends it every ten seconds, and at once when the page is hidden. The reporter loads it with the first stat or event, so a play that says none brings none of it. The server alone knows which way is better, so each stat goes as its lowest and its highest value.
+
+- After a `429` everything waits as long as `Retry-After` says and goes again. Later values join it, so the last best one is never lost.
+- After an answer that was lost, or a `5xx`, the stats go again and the events don't: they may have been counted.
+- With no connection nothing is sent, and all of it waits.
+- The page server says what a play sends (`reports`): nothing while production is closed, no stats or events in a test play, and events only with the yes. The server decides all of it again.
+- A page that is closed sends what waits once. If that fails it is gone, as what a game says in its last moment may be.
 
 ### 4.5 The note
 
@@ -682,7 +690,7 @@ Each rule has a mutation that makes it fail.
 |---|---|---|---|
 | `/feed` first load | about 126,700 B | 128,000 B (`FEED_SCRIPT_LIMIT`, unchanged); no unit of this slice takes it past 127,000 B | Rule 2. The unit prints the number; the expected change is 0 B |
 | `/g/[slug]` first load | 189,889 B | **193,189 B** | The tile only. The server writes its words, so the store's words file isn't loaded. The store page is its own route; the buy card loads on the tap |
-| `/play/[slug]` first load | 160,673 B | **163,373 B** | The bridge and the reporter only. The note loads when the first one arrives, Extras and the buy card on the tap |
+| `/play/[slug]` first load | 160,673 B | **163,373 B** | The bridge and the reporter only. The note loads when the first one arrives, what sends stats and events with the first of them, Extras and the buy card on the tap |
 | `/kit.js` | — | **2,048 B** gzip | Unit test |
 | Time to a playable game | — | no request added before the frame's address is known | The owned codes and the store are two queries of the page's own, beside the reviews; one while buying is `off` |
 | Game page server work | — | one query, beside the others; none while buying is `off` | `.pg.ts` counts queries |
@@ -804,7 +812,8 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | **L2** | The Achievements room, three questions, one achievement, the kit page, their browser commands with `send`; while `reportsOpen` says no, neither the room nor the kit page offers an achievement, a stat or an event | K2 | 850; rooms / kit page | stories; the code copied is the code the server takes; every guide line runs with no kit loaded; journey |
 | **M3** | The test context on `/make/[game]/play` | L2 | 350 | no request leaves the page on a test buy; no row after it; it works while buying is `off` |
 | **N1** | `signals.ts`: list, add, stop and `reportedNumbers`; `covered.ts`; the two kinds on `/api/play/report` | F, L1 | 500 | no row in production until Privacy covers it; no row without the yes, or with one from before; 20 a game; 9 people show `Fewer than 10` and 10 a number; the best value under two at once |
-| **N2** | What a game says as a stat or an event sent from the play page: `reporter.ts`, `GameFrame.svelte`, `PlayScreen.svelte`, which send achievements alone until then; adding and stopping them on the kit page and with `ruken kit`; `Most earned`, `Rarest`, stats and events in Numbers; none of it offered while `reportsOpen` says no | N1, M3 | 600 | the play page's budget; an event whose answer was lost is not sent again; parity; journey |
+| **N2a** | What a game says as a stat or an event sent from the play page: `sender.ts`, `reporter.ts`, the `signals` kind on `/api/play/report`, and one line each in `GameFrame.svelte` and `PlayScreen.svelte` | N1, G | 500 | the play page's budget; an event whose answer was lost is not sent again; the highest and lowest value kept at the limit; nothing from a test play; journey |
+| **N2** | Adding and stopping them on the kit page and with `ruken kit`; `Most earned`, `Rarest`, stats and events in Numbers; none of it offered while `reportsOpen` says no | N2a, M3 | 600 | parity; journey |
 | **O** | `buying` in `/staff/set-up` with `StaffAsk`, and the routes handing it on; `GameStoreOff` and its press; two rows on the account page | M3, H | 700; switch / one store | off stops a purchase already on the card and a retry; back on needs a second person; `404` without the power |
 | **P** | The Privacy, switch and Cookies lines of decision 27 with the owner's one legal version, with `COVERED_SINCE` set in the same commit; `features.md` whole; `plan.md` ticks; `map/play.md`, `map/game.md`, `map/studio.md`; the last seed pass; section 13 in full | H, I2, N, O | 500 | every journey on a line; `signed.test.ts` untouched and green; `covered.test.ts` green |
 
@@ -814,20 +823,20 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 |---|---|
 | `prisma/`, `tests/scripts/rollback/`, `tests/scripts/slice9-migrations.pg.ts`, `tests/support/migrations.ts` | A |
 | `tests/architecture.test.ts` | B1; then J, K1, L1, M1, M2, K2, L2, M3 (their own names on rule 3's list and nothing else) |
-| The barrels: `src/features/store/store.ts`, `store.browser.ts`, `src/features/kit/kit.ts`, `kit.browser.ts` | B1; D adds `tileOf`, `pageOf` and `failedStore` to `store.browser.ts`, for the stories; N adds `covered.ts` to `kit.ts` |
+| The barrels: `src/features/store/store.ts`, `store.browser.ts`, `src/features/kit/kit.ts`, `kit.browser.ts` | B1; D adds `tileOf`, `pageOf` and `failedStore` to `store.browser.ts`, for the stories; N adds `covered.ts` and `limits.ts` to `kit.ts` |
 | `src/features/store/ports.ts`, `payments.ts`, `fake-payments.ts`, `take-home.ts`; `src/features/games/codes.ts`, `games.ts`, `games.browser.ts` | B1; E1 adds `BuyAsk` and `Bought`, what the card sends and is told, to `ports.ts` |
 | `src/lib/words/store/`, `src/lib/words/selling/` | B1; a later unit changes a word only with the review saying so |
 | `scripts/seed-store.ts`, `scripts/seed-preview.ts`, `tests/scripts/seed.pg.ts`, `seed.test.ts` | B2, P |
 | `static/kit.js`, `src/features/play/bridge.ts`, `tests/support/sample-game/`, `src/features/gamefiles/scan.ts`, `fake-github.ts`; `tests/features/play/local-gate.ts`, `bridge.test.ts`, `kit.test.ts`, `tests/features/gamefiles/scan.test.ts`, `tests/journeys/play.pw.ts`, `play-edges.pw.ts`, `store/kit.pw.ts`, `site/store-budget.pw.ts` | C |
 | `src/features/play/play.browser.ts`, `ports.ts` | C, F, G (the type of `play-store`) |
-| `src/features/play/GameFrame.svelte` | C, F, G, M1 |
-| `src/features/play/PlayScreen.svelte` | C (the ready lines), F, G, M3 |
-| `src/routes/play/[slug]/` | F, G, O |
-| `src/features/play/sessions.ts`, `repository.ts`, `play.ts`, `PlayNote.svelte` | F |
+| `src/features/play/GameFrame.svelte` | C, F, G, N2a, M1 |
+| `src/features/play/PlayScreen.svelte` | C (the ready lines), F, G, N2a, M3 |
+| `src/routes/play/[slug]/` | F, G, N2a, O |
+| `src/features/play/sessions.ts`, `repository.ts`, `play.ts`, `PlayNote.svelte` | F; N2a has `startPlay` answer why someone may play |
 | `src/routes/api/play/report/`, `src/features/kit/reports.ts`, `reporter.ts` | F, N |
 | `src/features/kit/repository.ts` | F, L1, M1, M2, L2, N |
 | `src/features/kit/making.ts` | L1, M1, M2, L2 |
-| `src/features/kit/signals.ts`, `covered.ts` (P sets its day) | N |
+| `src/features/kit/signals.ts`, `sender.ts`, `limits.ts`, `covered.ts` (P sets its day) | N |
 | `src/features/play/PlayCard.svelte`, `asks.ts`, `src/features/store/ExtrasList.svelte`; `src/stories/PlayExtrasStage.svelte` | G. G also has `tests/journeys/play.pw.ts` and `store/kit.pw.ts` pass over `ruken:owned`, one line each |
 | `src/routes/api/games/[slug]/extras/` | G, O |
 | `src/features/store/rows.ts` | D, E2 |
@@ -1013,7 +1022,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
 23. **`Most of what you pay goes to Pixel Fern` is left out.** It is false for a 99¢ extra, where the maker gets 46¢. If the owner wants the line, it can show from $1.99 up.
 24. **Buying off doesn't stop joining the free beta.** `sign_ups` does that.
 25. **One game's store off uses the `reports` power**, so Checkers have it: the mockup ties it to reports.
-26. **Limits**: 10 purchases a minute for each person; 60 achievements, stats and events a minute each for a play; 20 kit messages a second; 60 maker changes a minute; 10 membership changes an hour.
+26. **Limits**: 10 purchases a minute for each person; 60 achievements, and 60 reports of stats and events, a minute for a play; 20 kit messages a second; 60 maker changes a minute; 10 membership changes an hour.
 27. **Proposed words** (Gate 6):
     - The Store room, while buying is `off`: `Players will see your store when buying opens.`
     - A lost answer: `We couldn't tell if that went through. Check again to finish it: you won't pay twice.`, with `Check again` and `Checking`

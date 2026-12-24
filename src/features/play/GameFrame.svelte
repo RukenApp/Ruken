@@ -6,9 +6,9 @@
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  let { frameUrl, title, paused, onready, onearn, onbuy, onloaded, onfailed }: {
+  let { frameUrl, title, paused, onready, onearn, onsay, onbuy, onloaded, onfailed }: {
     frameUrl: string; title: string; paused: boolean;
-    onready: (sound?: boolean) => void; onearn?: (code: string) => void; onbuy?: (code: string) => void; onloaded: () => void; onfailed: () => void;
+    onready: (sound?: boolean) => void; onearn?: (code: string) => void; onsay?: (code: string, stat?: number) => void; onbuy?: (code: string) => void; onloaded: () => void; onfailed: () => void;
   } = $props();
   let frame = $state<HTMLIFrameElement>();
   let mounted = $state(false);
@@ -29,6 +29,8 @@
   function message(event: MessageEvent) {
     const said = bridge?.read(event);
     if (said?.type === "ruken:achievement") onearn?.(said.code);
+    if (said?.type === "ruken:event") onsay?.(said.code);
+    if (said?.type === "ruken:stat") onsay?.(said.code, said.value);
     if (said?.type === "ruken:buy") onbuy?.(said.code);
     if (said?.type !== "ruken:ready") return;
     ready = true;

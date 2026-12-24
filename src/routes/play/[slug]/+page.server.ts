@@ -2,6 +2,7 @@ import { captureException } from "@sentry/sveltekit";
 import { reviewsOf } from "../../../features/reviews/reviews.ts";
 import { error, redirect } from "@sveltejs/kit";
 import { checkResult, gamePage } from "../../../features/games/games.ts";
+import { countsFor, reportsOpen, saidYesToEvents } from "../../../features/kit/kit.ts";
 import { playtests } from "../../../features/playtest/playtest.ts";
 import { playerFor } from "../../../features/play/play.ts";
 import { ownedCodes, storeOf, storePaymentsOf } from "../../../features/store/store.ts";
@@ -43,7 +44,9 @@ export const load: PageServerLoad = async ({ locals, params, url, parent, setHea
     // Null is no store. One that couldn't be read may have something. A season that is over is in the store only to say so.
     const unread = store === undefined, some = unread || store?.rows.some(row => row.owned || row.paying || !row.over);
     const { extras, whole } = pickStoreWords(languages).playing;
-    return { ...screen, play, score: result?.score, owned, extras: some ? { title: extras, whole, unread } : undefined };
+    // What the page need send of what this game says. The server decides again when it comes.
+    const counts = countsFor(play.basis), reports = reportsOpen(root) ? { stats: counts, events: counts && saidYesToEvents(locals.consent) } : undefined;
+    return { ...screen, play, reports, score: result?.score, owned, extras: some ? { title: extras, whole, unread } : undefined };
   }
   switch (play.refused) {
     case "sign-in":
