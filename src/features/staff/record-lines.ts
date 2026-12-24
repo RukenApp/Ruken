@@ -66,7 +66,8 @@ const ASKS: readonly string[] = ["ask.make", "ask.refuse", "ask.take_back", "ref
 /** What a line about an ask says was asked for, or undefined for any other line. `about` is the person, or the amount of a limit. */
 export function askedFor({ action, room }: Pick<RoomLine, "action" | "room">, about: string, w: StaffWords) {
   const kind = ASKS.includes(action) ? own(ASKED_IN, room) : undefined;
-  return kind && w.record.asks[kind](about);
+  const asked = kind && w.record.asks[kind];
+  return typeof asked === "function" ? asked(about) : asked;
 }
 
 const own = <T>(rows: Record<string, T>, key: string): T | undefined => Object.hasOwn(rows, key) ? rows[key] : undefined;

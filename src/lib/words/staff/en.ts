@@ -489,7 +489,7 @@ export const words = {
     // What a second yes was asked for. The keys are the kinds of ask.
     asks: {
       ban: (about: string) => `close the account of ${about} for good`, refund: (about: string) => `refund ${about}`,
-      ai_limit: (amount: string) => `raise the AI limit to ${amount}`, sign_ups: () => "turn new sign-ups back on",
+      ai_limit: (amount: string) => `raise the AI limit to ${amount}`, sign_ups: "turn new sign-ups back on",
     },
     // One sentence for each kind of line. `who` is the person, and `about` is the thing or person the line is about. `about` can be
     // "someone who left", so nothing is said to be its own with an 's.
