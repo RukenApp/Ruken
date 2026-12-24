@@ -10,12 +10,12 @@ const stories = Object.values(entries).filter(entry => entry.title === "Studio/A
 /** Where each story stands, and its main button. */
 const SHOWS: Record<string, [at: string, main: string]> = {
   "yours to answer": ["mine-to-answer", "Yes, that's fine"], "yours to answer, once people are paid": ["mine-to-answer", "Yes, that's fine"], "losing a share": ["mine-to-answer", "Yes, that's fine"],
-  "ten people with long names": ["mine-to-answer", "Yes, that's fine"], "you said yes": ["yes", "Back to Studio"], "you said yes, with ten people": ["yes", "Back to Studio"], "you said no": ["no", "Back to Studio"],
-  "changing an answer": ["mine-to-answer", "Yes, that's fine"], "everyone said yes": ["agreed", "Back to Studio"], "everyone said yes long ago": ["agreed", "Back to Studio"], "an answer that came too late": ["agreed", "Back to Studio"],
+  "ten people with long names": ["mine-to-answer", "Yes, that's fine"], "you said yes": ["yes", "Back to Money"], "you said yes, with ten people": ["yes", "Back to Money"], "you said no": ["no", "Back to Money"],
+  "changing an answer": ["mine-to-answer", "Yes, that's fine"], "everyone said yes": ["agreed", "Back to Money"], "everyone said yes long ago": ["agreed", "Back to Money"], "an answer that came too late": ["agreed", "Back to Money"],
   "newer shares took their place": ["agreed", "Back to Studio"], "two people with one name": ["yes", "Ask again"], "you asked again, and someone had changed their answer": ["yes", "Ask again"],
   "taken back": ["taken-back", "Back to Studio"], "a yes that didn't send": ["mine-to-answer", "Try again"], "a no that didn't send": ["mine-to-answer", "Yes, that's fine"], "too many answers": ["mine-to-answer", "Yes, that's fine"],
-  "signed out": ["mine-to-answer", "Sign in"], "you asked": ["yes", "Back to Studio"], "you asked, and someone said no": ["yes", "Ask again"], "you asked, and two said no": ["yes", "Ask again"], "you asked, someone said no, and you can change it": ["yes", "Ask again"],
-  "you asked, and it didn't send": ["yes", "Back to Studio"], "you asked, and everyone said yes": ["agreed", "Back to Studio"], "you took it back": ["taken-back", "Back to Studio"],
+  "signed out": ["mine-to-answer", "Sign in"], "you asked": ["yes", "Back to Money"], "you asked, and someone said no": ["yes", "Ask again"], "you asked, and two said no": ["yes", "Ask again"], "you asked, someone said no, and you can change it": ["yes", "Ask again"],
+  "you asked, and it didn't send": ["yes", "Back to Money"], "you asked, and everyone said yes": ["agreed", "Back to Money"], "you took it back": ["taken-back", "Back to Money"],
 };
 
 const studio = (page: Page) => page.locator("[data-ask]");
@@ -138,6 +138,15 @@ test("takes someone whose account went on hold to the page that says so", async 
   await answers(page, 403);
   await button(page, "Yes, that's fine").click();
   await expect(page).toHaveURL(/\/held$/);
+});
+
+test("goes back to Money only for whoever it opens for", async ({ page }) => {
+  for (const [name, path, words] of [["yours to answer", "/studio/money", "Back to Money"], ["everyone said yes long ago", "/studio/money", "Back to Money"], ["you took it back", "/studio/money", "Back to Money"],
+    ["newer shares took their place", "/studio", "Back to Studio"], ["taken back", "/studio", "Back to Studio"]] as const) {
+    await open(page, name);
+    await expect(studio(page).getByRole("link"), name).toHaveText(words);
+    await expect(studio(page).getByRole("link"), name).toHaveAttribute("href", path);
+  }
 });
 
 test("says that an ask is over when it is gone by the time they answer", async ({ page }) => {

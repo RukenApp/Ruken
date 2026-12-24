@@ -83,7 +83,7 @@
 </script>
 
 <section class="studio rk-solid" data-share-form data-state={busy ? "busy" : problem ? "failed" : "ready"}>
-  <a href={resolve(HOME)}><Icon name="back" />{w.studio}</a>
+  <a href={resolve(HOME)}><Icon name="back" />{w.back}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{edit.title}</h1>
     <p>{edit.line(studio)}</p>

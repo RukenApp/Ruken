@@ -121,7 +121,7 @@
 {#snippet change()}{#if !(young && bank)}<Button variant="quiet" onclick={goAdd}>{bank ? ways.changeBank : ways.changeWallet}</Button>{/if}{/snippet}
 
 <section class="studio rk-solid" data-pay={how.state} data-state={busy ? "busy" : problem ? "failed" : saved ? "saved" : "ready"}>
-  <a href={resolve(HOME)}><Icon name="back" />{w.studio}</a>
+  <a href={resolve(HOME)}><Icon name="back" />{w.back}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{ways.title}</h1>
     {#if !young}<p class="hint">{ways.line}</p>{/if}
