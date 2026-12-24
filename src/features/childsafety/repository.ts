@@ -5,7 +5,7 @@ import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { decided, type Decider } from "../actions/actions.ts";
 import { clipIdOf, fanHoldOf, postForCase } from "../creators/creators.ts";
-import { deleteLadderOf, fileIdOf, gameOfFile, holdGame, holdGameOf, isClipKey, ladderFolderOf, roomFor } from "../games/games.ts";
+import { deleteLadderOf, fileIdOf, gameOfFile, holdGame, holdGameOf, isClipKey, ladderFolderOf, lookFolderOf, roomFor } from "../games/games.ts";
 import { appendRecord, takeFile, tell, wasShown, type GameFrom, type Press } from "../record/record.ts";
 import { bringBack, keepLocked, keepWords, quarantine } from "./move.ts";
 import type { AiLock, CaseRow, LockRoom, PostFacts, SafetyCase, SafetyFacts, SafetyKind, Taken } from "./ports.ts";
@@ -223,7 +223,10 @@ async function takeAway(files: FileStore, found: { kind: string; key: string; lo
       await keepLocked(files, { key: folder + Math.max(...sizes) + ".mp4", lockedKey: found.lockedKey }, stillHeld(tx));
     }
     await stillHeld(tx)();
-    await deleteLadderOf(files, found.key);
+    if (copied(found.facts)?.taken) {
+      // An older upload's look stays until its case has an answer. No playable size stays with it.
+      for (const key of await files.list(ladderFolderOf(found.key))) if (!key.startsWith(lookFolderOf(found.key))) await files.delete(key);
+    } else await deleteLadderOf(files, found.key);
     if (original) {
       await stillHeld(tx)();
       await files.delete(found.key);

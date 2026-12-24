@@ -63,9 +63,17 @@ describe("cloudflare/worker.ts", () => {
       ["http://ruken.internal/jobs/decision-day", "POST", "Bearer example"],
       ["http://ruken.internal/jobs/sweep-commands", "POST", "Bearer example"],
       ["http://ruken.internal/jobs/payouts", "POST", "Bearer example"],
+      ["http://ruken.internal/jobs/creators", "POST", "Bearer example"],
       ["http://ruken.internal/jobs/staff-ai", "POST", "Bearer example"],
       ["http://ruken.internal/jobs/look-posts", "POST", "Bearer example"],
     ]);
+  });
+
+  it("cancels an unread job response even when it failed", async () => {
+    let cancelled = false;
+    appFetch.mockImplementationOnce(() => new Response(new ReadableStream({ cancel() { cancelled = true; } }), { status: 500 }));
+    await expect(worker.default.scheduled({ cron: "0 * * * *" }, {}, {})).rejects.toThrow("/jobs/encode-clips answered 500");
+    expect(cancelled).toBe(true);
   });
 
   it("fails a cron nobody set a line for, so a new trigger cannot quietly do nothing", async () => {

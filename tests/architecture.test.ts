@@ -1165,6 +1165,11 @@ describe("the store, the kit, the money and creators", () => {
     /** The functions that find posts for nobody who looks at them, as `path name`, and why. A unit that writes one adds it here. */
     const FOR_NOBODY: Record<string, string> = {
       [creators + "store/leaving.ts closeCreator"]: "hold a departing creator's posts and preserve those with a case",
+      [creators + "store/leaving.ts forgetOld"]: "remove expired stream titles and audience counts",
+      [creators + "store/leaving.ts endOldStops"]: "check the stream is not locked before ending a closed account's stop",
+      [creators + "store/leaving.ts dueChannels"]: "find unlinked channels with nothing left to decide",
+      [creators + "store/leaving.ts sweepChannel"]: "lock a channel's stream posts before detaching the channel",
+      [creators + "store/leaving.ts abandoned"]: "find old uploads that no look or case still needs",
       [posts + " postForCase"]: "hold the post before its case and keep only the facts needed for the lock",
       [creators + "store/encoding.ts toMake"]: "sent rounds that still need sizes, for the hourly job",
       [creators + "store/encoding.ts recordEncoding"]: "hold the post to record its sizes or tell its creator of a failure",
