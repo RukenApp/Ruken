@@ -89,7 +89,7 @@ const CHECK_MS = 60_000;
 /**
  * Posts what is new, asks the provider what it has for a month that has closed, and writes down how that compares with the books.
  * Nothing is written when the provider can't say, also of a single payment. No lock is held while it is asked, so money can move
- * meanwhile. Then what it said is about another moment, and all of it is asked once more. When that happens twice, nobody can say.
+ * meanwhile. Then what it said is about another moment, and all of it is asked once more. When that happens twice it answers `moved`, and a later press can say.
  */
 export async function checkMonth(root: Pick<AppRoot, "auth">, month: Month, byId: string, {
   clock = systemClock, takings = takingsOf(root), payouts = payoutsOf(root), callMs = CALL_MS,
@@ -112,5 +112,5 @@ export async function checkMonth(root: Pick<AppRoot, "auth">, month: Month, byId
     if (answer !== "moved") return answer;
   }
   console.error("A month can't be checked: money moved both times the provider was asked");
-  return { problem: "down" as const };
+  return { problem: "moved" as const };
 }
