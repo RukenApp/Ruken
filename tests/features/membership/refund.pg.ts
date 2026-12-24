@@ -51,6 +51,12 @@ async function before(userId: string, at: Date) {
   const { id } = await charge(userId, "old-" + userId, new Date(+at - DAY), at);
   await db.membershipRefund.create({ data: { id: "refund-" + userId, chargeId: id, userId, cents: 999, at } });
 }
+/** Staff send one payment back. */
+async function sendBack({ port, rows, clock }: ReturnType<typeof setUp>, userId: string, chargeId: string) {
+  expect(await db.$transaction(tx => startRefund(tx, { userId, chargeId, line: { at: now, actor: "system", action: "refund.done", room: "find", subjectKind: "account", subjectId: userId } }))).toBeNull();
+  expect(await finishRefund(port, chargeId, rows, clock)).toBe("refunded");
+  return (await kept(userId)).membership;
+}
 const kept = async (userId: string) => ({
   started: await db.membershipRefundIntent.findMany({ where: { charge: { userId } } }),
   refunds: await db.membershipRefund.findMany({ where: { userId } }),
@@ -160,23 +166,46 @@ it("one of two payments for the same days goes back and they stay a member, unti
     await member(userId);
     await charge(userId, "again-" + userId, new Date(+now - 36e5), until);
   };
-  const { clock, rows, port, service } = setUp(), stays = { result: { ...refunded.result, stays: true as const } };
-  const staff = async (userId: string, chargeId: string) => {
-    expect(await db.$transaction(tx => startRefund(tx, { userId, chargeId, line: { at: now, actor: "system", action: "refund.done", room: "find", subjectKind: "account", subjectId: userId } }))).toBeNull();
-    expect(await finishRefund(port, chargeId, rows, clock)).toBe("refunded");
-    return (await kept(userId)).membership.state;
-  };
+  const set = setUp(), { service } = set, stays = { result: { ...refunded.result, stays: true as const } };
   await again("twice");
   expect(await service.mine("twice")).toEqual({ ...paid, stays: true });
   // A press whose answer was lost is sent again, and finds it.
   for (let i = 0; i < 2; i++) expect(await service.refund("twice")).toEqual(stays);
   expect(await service.mine("twice")).toEqual({ ...paid, back: 0 });
   expect((await kept("twice")).refunds).toHaveLength(1);
-  expect(await staff("twice", "again-twice")).toBe("ended");
+  expect(await sendBack(set, "twice", "again-twice")).toMatchObject({ state: "ended" });
 
   await again("twice-by-staff");
-  expect(await staff("twice-by-staff", "charge-twice-by-staff")).toBe("active");
-  expect(await staff("twice-by-staff", "again-twice-by-staff")).toBe("ended");
+  expect(await sendBack(set, "twice-by-staff", "charge-twice-by-staff")).toMatchObject({ state: "active", currentPeriodEnd: until });
+  expect(await sendBack(set, "twice-by-staff", "again-twice-by-staff")).toMatchObject({ state: "ended" });
+});
+
+it.each([["a renewal paid early", until], ["a payment that ran longer", new Date(+now - 36e5)]] as const)("the days of %s go back with it, and the days still paid for stay", async (what, periodStart) => {
+  const set = setUp(), later = new Date(+until + 30 * DAY);
+  for (const state of ["active", "canceling"] as const) {
+    const userId = [what.replaceAll(" ", "-"), state].join("-"), cancelAt = state === "canceling" ? later : null;
+    await member(userId, { state, currentPeriodEnd: later, cancelAt });
+    await charge(userId, "more-" + userId, periodStart, later);
+    expect(await sendBack(set, userId, "more-" + userId)).toMatchObject({ state, currentPeriodEnd: until, cancelAt: cancelAt && until });
+    expect(await set.service.mine(userId)).toMatchObject({ state: state === "active" ? "paid" : state, until: until.toISOString() });
+  }
+});
+
+it("a refund gives nobody more days than they had", async () => {
+  const set = setUp(), userId = "shorter", soon = new Date(+now + DAY);
+  // A cancel after a failed payment can end sooner than the days that were paid for.
+  await member(userId, { state: "canceling", currentPeriodEnd: soon, cancelAt: soon });
+  await charge(userId, "more-" + userId, new Date(+now - 36e5), until);
+  expect(await sendBack(set, userId, "more-" + userId)).toMatchObject({ state: "canceling", currentPeriodEnd: soon, cancelAt: soon });
+});
+
+it("finishes a refund that was started when it kept one line and not a list", async () => {
+  const { clock, rows, port } = setUp(), userId = "one-line", chargeId = "charge-" + userId;
+  await member(userId);
+  const line = { at: now.toISOString(), actor: "system", action: "refund.done", room: "find", subjectKind: "account", subjectId: userId, detail: { cents: 999 } };
+  const { id } = await db.membershipRefundIntent.create({ data: { chargeId, line, askedAt: now } });
+  expect(await finishRefund(port, chargeId, rows, clock)).toBe("refunded");
+  expect(await kept(userId)).toMatchObject({ started: [], refunds: [{ id, chargeId, cents: 999 }], lines: [{ actor: "system", action: "refund.done", at: now, detail: { cents: 999 } }], membership: { state: "ended" } });
 });
 
 it("the hourly run tries every refund, says when one still has no answer, and forgets none while refunds are off", async () => {

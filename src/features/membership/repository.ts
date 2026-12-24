@@ -164,9 +164,18 @@ export function membershipRepository(db = prisma()) {
       }
       await tx.membershipRefund.create({ data: { id, chargeId, userId, cents, at } });
       for (const one of [{ ...first!, at }, ...staff(others, "refund.also")]) await appendRecord(tx, one);
-      // An older payment, or one from before they joined again free, leaves today's membership alone. So does one of two for the same days.
-      if (!covers(charge, at) || await tx.membershipCharge.count({ where: { userId, membershipRefunds: { none: {} }, periodStart: { lte: at }, periodEnd: { gt: at } } })) return;
-      await tx.premiumMembership.updateMany({ where: { userId, isBetaFree: false, state: { not: "ended" } }, data: { state: "ended", cancelAt: at } });
+      // A payment whose days are over leaves today's membership alone, and none touches one they joined again free.
+      if (charge.periodEnd <= at) return;
+      const membership = { userId, isBetaFree: false, state: { not: "ended" } } as const;
+      const paid = await tx.membershipCharge.findMany({ where: { userId, membershipRefunds: { none: {} }, periodEnd: { gt: at } }, orderBy: { periodEnd: "desc" }, select: { periodStart: true, periodEnd: true } });
+      if (!paid.some(one => covers(one, at))) {
+        await tx.premiumMembership.updateMany({ where: membership, data: { state: "ended", cancelAt: at } });
+        return;
+      }
+      // Another payment covers today, so they stay a member for the days still paid for, and never for longer than they had.
+      const until = paid[0]!.periodEnd;
+      await tx.premiumMembership.updateMany({ where: { ...membership, currentPeriodEnd: { gt: until } }, data: { currentPeriodEnd: until } });
+      await tx.premiumMembership.updateMany({ where: { ...membership, cancelAt: { gt: until } }, data: { cancelAt: until } });
     }),
 
     /** What the fake provider knows: its payments that have not gone back, the newest first, and one of them by its own id. */
