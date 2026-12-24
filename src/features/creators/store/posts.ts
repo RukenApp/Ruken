@@ -14,7 +14,9 @@ type Tx = Prisma.TransactionClient;
 /**
  * Locks a post as possible harm to a child, in the transaction it is given, which holds the post. Only `childsafety` has one, and it is above
  * `creators`. It writes rows and nothing else. Whoever hands it over has the file copied once the answer has gone, and the hourly job tries again
- * what failed: a delete that takes longer, or fails, would tell its creator that somebody reported the clip.
+ * what failed: a delete that takes longer, or fails, would tell its creator that somebody reported the clip. For the same reason it takes no
+ * `MakerPage`, as `holdPage()` does, and no `User` `FOR UPDATE`: the post is held already, and a lock that holds a page and then waits for the post
+ * would never end. Every other lock of a fan clip takes the post first (section 8.1 of the Slice 10a spec).
  */
 export type LockPost = (tx: Tx, postId: string, now: Date) => Promise<void>;
 /** Who posts, and whether somebody under 18 may. */
@@ -93,13 +95,13 @@ function overLimit(now: Counts, { adds, keeps }: { adds: boolean; keeps: boolean
   return now.everybody >= LIMITS.everybodyADay || !now.shown && now.newPeople >= LIMITS.newPeopleADay ? "busy" : null;
 }
 
-/** Makes a draft. Their empty one of the same game is given back instead while it still has its place, so a second press uses up nothing. */
+/** Makes a draft. Their empty one for the same file and game is given back instead while it still has its place, so a second press uses up nothing. */
 export const addDraft = (poster: Poster, { game, bytes, type }: { game: string; bytes: number; type: string }, now: Date) => prisma().$transaction(async tx => {
   await takeTurns(tx, poster.userId);
   const found = await gameFor(tx, poster, { slug: game }, now);
   if ("problem" in found) return found;
   const empty = await tx.creatorPost.findFirst({
-    where: { creatorUserId: poster.userId, gameId: found.id, kind: "clip", state: "draft", createdAt: { gt: new Date(now.getTime() - EMPTY_DRAFT_MS) }, clip: { uploads: 0 } },
+    where: { creatorUserId: poster.userId, gameId: found.id, kind: "clip", state: "draft", createdAt: { gt: new Date(now.getTime() - EMPTY_DRAFT_MS) }, clip: { uploads: 0, type, bytes } },
     orderBy: { createdAt: "desc" }, select: { id: true },
   });
   const problem = overLimit(await countsOf(tx, poster.userId, now, empty?.id), { adds: !empty, keeps: !empty });
