@@ -1,5 +1,5 @@
 import { prisma } from "../../lib/server/db.ts";
-import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { ladderFolderOf, visibleAges, testPlayPullId } from "../games/games.ts";
@@ -57,10 +57,10 @@ export function playRepository(db = prisma(), follow?: (at: Date) => Prisma.Sql)
       return db.$transaction(async (tx) => {
         // Serialize simultaneous beacons for the same session without updating any history. A game can be open from before
         // its player was suspended, so the same read asks that too, as `heldAt` in accounts does.
-        const [session] = await tx.$queryRaw<{ held: boolean; follow: boolean }[]>`
+        const [session] = await tx.$queryRaw<{ held: boolean; follow: boolean }[]>(Prisma.sql`
           SELECT EXISTS (SELECT 1 FROM "AccountHold" h WHERE h."userId" = s."userId" AND h."liftedAt" IS NULL
             AND (h.until IS NULL OR h.until > ${data.receivedAt})) AS held, (${follow?.(data.receivedAt) ?? false})::boolean AS follow
-          FROM "PlaySession" s WHERE s.id = ${data.sessionId} FOR UPDATE OF s`;
+          FROM "PlaySession" s WHERE s.id = ${data.sessionId} FOR UPDATE OF s`);
         if (session?.held) return "over";
         const last = await tx.playBeat.findFirst({
           where: { sessionId: data.sessionId }, orderBy: { receivedAt: "desc" }, select: { receivedAt: true },

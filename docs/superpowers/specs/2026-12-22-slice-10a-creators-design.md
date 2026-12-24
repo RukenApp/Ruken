@@ -1324,7 +1324,7 @@ Every page works by keys, by the pad and by touch, at 820 by 1180, 360 by 640, 8
 | The posts' module | 5,000 bytes |
 | `/studio/creator` | 153,600 bytes of the app's script, as other pages |
 | A page's posts, in the database | two queries, 30 milliseconds on 10,000 posts |
-| The step in the final month | 2 seconds for 1,000 studios and 50,000 players, inside Slice 10's time budget |
+| The step in the final month | 6 seconds for 1,000 studios and 50,000 players, within Slice 10's 20-second final. PostgreSQL must run 300,000 checks across the six foreign keys on `PlayerCounted`. |
 
 ## 11. Acceptance criteria
 

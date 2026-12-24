@@ -253,7 +253,7 @@ it("closes joining, for someone halfway too, until a second person says yes", as
   expect([await desk("owner"), await desk("lead"), await desk("checker")]).toEqual([["sign_ups"], [], []]);
   expect((await answer(asked.asks[0]!.id, { do: "yes" }, "owner")).status).toBe(200);
   expect((await join("signup")).outcome).toBe("nobday");
-  expect(await room()).toMatchObject({ asks: [], switches: [{ name: "sign_ups", off: null }, {}, {}, {}, {}, {}, {}] });
+  expect(await room()).toMatchObject({ asks: [], switches: [{ name: "sign_ups", off: null }, {}, {}, {}, {}, {}, {}, { name: "live_streams", off: null }] });
   expect((await lines()).map(([action, who, , , alone]) => [action, who, alone])).toEqual([
     ["switch.off", "job-lead", false], ["ask.make", "job-lead", false], ["switch.on", "job-owner", false]]);
 });

@@ -514,7 +514,7 @@ it("checks address shapes before queries and requires a strict Origin check on e
         const index = statements.findIndex(s => ts.isIfStatement(s) && shape.test(s.expression.getText(file)) &&
           ts.isReturnStatement(s.thenStatement) && /\b404\b/.test(s.thenStatement.getText(file)));
         expect(index, `${path} ${method} needs a ${param} guard`).toBeGreaterThanOrEqual(0);
-        for (const statement of statements.slice(0, index))
+        for (const statement of statements.slice(0, index).filter(node => !gateLines(path).includes(node.getText(file))))
           expect(statement.getText(file), path).not.toMatch(/\bawait\b|\bparams\b|\b(?:slug|handle)\b/);
       }
       if (!origin || !mutation.test(method)) return;
@@ -1201,6 +1201,9 @@ describe("the store, the kit, the money and creators", () => {
 
     /** The functions that find posts for nobody who looks at them, as `path name`, and why. A unit that writes one adds it here. */
     const FOR_NOBODY: Record<string, string> = {
+      [creators + "store/settings.ts takesFans"]: "read only the maker's switch for this game",
+      [creators + "store/cards.ts watchedOf"]: "aggregate views only for posts already signed for this viewer",
+      [posts + " fromLock"]: "apply the Owner's decision to the locked post and its reports",
       [creators + "store/own.ts ownFacts"]: "details of own clips after canSee, restricted again by creator id",
       [creators + "store/own.ts clipsLeft"]: "only game and day to delete an own clip with uploads shut",
       [creators + "store/leaving.ts closeCreator"]: "hold a departing creator's posts and preserve those with a case",

@@ -47,7 +47,9 @@ test("no creator script or question before moving, then one fan clip after five 
   });
   await openApp(page);
   await waitForState(current(page).locator(".clip"), "playing");
-  expect(await bytes()).toBeLessThan(FEED_SCRIPT_LIMIT);
+  const total = await bytes();
+  console.log({ bytesWithPad: total });
+  expect(total).toBeLessThan(FEED_SCRIPT_LIMIT);
   expect(questions()).toBe(0);
   expect((await Promise.all(scripts)).join("")).not.toContain("/api/creators/watched");
   await move(page, 1);
@@ -120,4 +122,6 @@ test("a failed posts module leaves the next game playable", async ({ page }) => 
   await expect.poll(() => blocked).toBe(true);
   await move(page, 2);
   await waitForState(current(page).locator(".clip"), "playing");
+  // Other chunks of the same import can still be passing through route.fetch when the clip starts.
+  await page.unrouteAll({ behavior: "wait" });
 });

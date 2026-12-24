@@ -34,7 +34,7 @@ export const onAirAtBeat = (userId: string) => (at: Date) => Prisma.sql`
 /** Repeated after a place answers. A beat before a long absence cannot keep a stream up. */
 async function eligible(tx: Tx, { userId, gameId, session }: Playing, clock: Clock) {
   const now = new Date(clock.epochMs()), fresh = new Date(+now - LONGEST_COUNTED_GAP_MS);
-  const [row] = await tx.$queryRaw<{ adultOn: Date | null; harm: OpenHarm[] }[]>`
+  const [row] = await tx.$queryRaw<{ adultOn: Date | null; harm: OpenHarm[] }[]>(Prisma.sql`
     SELECT u."adultOn", ${openHarmOn(Prisma.sql`ARRAY(SELECT p.id FROM "CreatorPost" p
       WHERE p."creatorUserId" = u.id AND p.kind = 'stream')`)} AS harm
     FROM "User" u JOIN "Game" g ON g.id = ${gameId}
@@ -46,7 +46,7 @@ async function eligible(tx: Tx, { userId, gameId, session }: Playing, clock: Clo
       AND NOT EXISTS (SELECT FROM "StaffSwitch" w WHERE w.name = ${STREAMS_SWITCH} AND w.off)
       AND NOT EXISTS (SELECT FROM "StreamsStopped" s WHERE s."userId" = u.id AND s."endedAt" IS NULL)
       AND (SELECT b.attentive AND b."receivedAt" >= ${fresh} FROM "PlayBeat" b
-        WHERE b."sessionId" = ${session} ORDER BY b."receivedAt" DESC LIMIT 1)`;
+        WHERE b."sessionId" = ${session} ORDER BY b."receivedAt" DESC LIMIT 1)`);
   return !!row && isAdultOn(row.adultOn, clock) && !harmHides(row.harm);
 }
 

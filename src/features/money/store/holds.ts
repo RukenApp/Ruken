@@ -30,9 +30,10 @@ async function owedBy(tx: LedgerTx, people: readonly string[]) {
   const holds = new Map(held.map(({ id, period, studioUserId, creator }) => [id, ofMonth(period, creator?.studioUserId ?? studioUserId, !!creator)]));
   /** A hold comes off the month it is of, and goes back to it. What is of no month is only in the sum. */
   function lineOf(key: string, amount: bigint): OwedLine {
-    const [kind, id = "", studio = ""] = key.split(":"), cents = -amount;
+    const [kind, id = "", part = ""] = key.split(":"), cents = -amount;
     if (kind === "payout") return { payout: id, cents };
-    return { of: kind === "release" || kind === "creators" ? ofMonth(id, studio, kind === "creators") : holds.get(id) ?? "", cents };
+    if (kind === "hold" && part === "fake") return { of: "", cents };
+    return { of: kind === "release" || kind === "creators" ? ofMonth(id, part, kind === "creators") : holds.get(id) ?? "", cents };
   }
   const lines = Map.groupBy(rows, ({ account }) => accounts.get(account)!);
   return new Map(people.map(userId => [userId, stillOwed((lines.get(userId) ?? []).map(({ amount, entry }) => lineOf(entry.idempotencyKey, amount)))]));

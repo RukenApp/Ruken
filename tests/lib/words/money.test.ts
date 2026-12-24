@@ -139,6 +139,8 @@ it("leaves out what the owner cut, what isn't approved, and any amount or time w
   for (const { at, text } of makers) expect(text, at).not.toMatch(/\b(in|within) (\d|an? )/i);
 });
 
-it("names creators in one line only, which nobody meets before a studio can ask about its creator pool", () => {
-  expect([...makers, ...staff].filter(({ text }) => /\bcreators?\b/i.test(text)).map(({ at }) => at)).toEqual(["money.shares.wrong.pool"]);
+it("names creators only in the pool and creator hold explanations", () => {
+  expect([...makers, ...staff].filter(({ text }) => /\bcreators?\b/i.test(text)).map(({ at }) => at)).toEqual([
+    "money.held.creator", "money.shares.wrong.pool", "moneydesk.hold.creators", "moneydesk.hold.source", "moneydesk.hold.creatorTwo",
+  ]);
 });

@@ -22,6 +22,7 @@ for (const story of stories)
     await expect(studio(page).locator(".button.main:visible")).toHaveText(shares ? ["Share your link"] : []);
     for (const { viewport } of Object.values(LAYOUTS)) {
       await page.setViewportSize(viewport);
+      await storyHasSettled(page);
       expect(await studio(page).locator("h1, h2, h3, p, span, strong, .button, .copy").evaluateAll(all => all.filter(one => {
         const { left, right, width } = one.getBoundingClientRect();
         return width > 0 && (left < 0 || right > innerWidth + 1 || one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).display !== "inline");

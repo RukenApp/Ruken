@@ -11,8 +11,15 @@ export const RESERVED_GAME_SLUGS = new Set(["new", "github", "page", "inbox", "p
 export const MADE_WITH = ["custom_web", "godot", "unity", "unreal", "gamemaker", "bevy", "other"];
 
 export class GameError extends Error {
-  constructor(message: string, readonly status = 400, readonly question?: string, readonly suggestion?: string) {
+  readonly status: number;
+  readonly question?: string;
+  readonly suggestion?: string;
+
+  constructor(message: string, status = 400, question?: string, suggestion?: string) {
     super(message);
+    this.status = status;
+    this.question = question;
+    this.suggestion = suggestion;
   }
 }
 

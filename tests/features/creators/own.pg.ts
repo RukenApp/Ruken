@@ -89,7 +89,7 @@ it("with every gate shut the tile and home stay only for Delete and Unlink", asy
     expect((await inside(async () => press(event("other", id)))).status).toBe(404);
     const refused = await inside(async () => press(event(userId, id, true, "https://elsewhere.test")));
     expect(refused.status).toBe(403);
-    expect(refused.headers.get("cache-control")).toBe("no-store");
+    expect(refused.headers.get("cache-control")).toBe(press === unlink ? "private, no-store" : "no-store");
     expect((await inside(async () => press(event(userId, id)))).status).toBe(204);
     expect((await inside(async () => press(event(userId, id)))).status).toBe(404);
   }

@@ -46,14 +46,10 @@
   }
   .add, .placeholder { display: grid; place-content: center; justify-items: center; }
   .add { padding: var(--space-2); gap: var(--space-3); background: var(--pg-card); border-radius: var(--radius-field); text-align: center; color: var(--pg-text); font-weight: var(--weight-strong); text-decoration: none; }
-  .add span { display: grid; place-items: center; width: var(--target-big); height: var(--target-big); border-radius: var(--radius-box); background: var(--pay); color: var(--chalk); }
+  .add span { display: grid; place-items: center; width: var(--target-big); height: var(--target-big); border-radius: var(--radius-box); background: var(--pg-main); color: var(--chalk); }
+  :global([data-themed="true"]) .add span { color: var(--pg-bg); }
   .clips :global(a.row) { color: var(--pg-text); }
   .clips :global(a.row .line) { color: var(--pg-soft); }
-  .grid :global(a.game) { overflow: hidden; }
-  .grid :global(a.game .words) {
-    position: absolute; inset: auto 0 0; padding: var(--space-7) var(--space-3) var(--space-3);
-    background: linear-gradient(transparent, var(--felt-deep)); text-shadow: var(--glass-ink);
-  }
-  .grid :global(a.game .words span) { color: var(--chalk); white-space: normal; overflow-wrap: anywhere; }
+  .grid :global(a.game), .grid :global(a.game .words span) { color: var(--pg-text); }
   .placeholder { color: var(--chalk); }
 </style>

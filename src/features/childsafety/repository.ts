@@ -294,16 +294,6 @@ export const settleCase = (id: string, files: FileStore, clock: Clock = systemCl
 
 /** Holds a person's page as a lock does, before any case about them, so no picture of theirs is locked or decided meanwhile. */
 export const holdPage = (tx: Tx, userId: string) => tx.$queryRaw<{ id: string }[]>`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
-/**
- * The same for someone who may have no page, whose words can be locked all the same: then it holds their account, and after it a
- * page made meanwhile.
- */
-async function holdPerson(tx: Tx, userId: string) {
-  if ((await holdPage(tx, userId)).length) return;
-  await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
-  await holdPage(tx, userId);
-}
-
 /** Holds a maker as every lock does (`clearCase`), whether or not they have a page. A game is held after it. */
 async function holdMaker(tx: Tx, userId: string) {
   await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR KEY SHARE`;
@@ -467,8 +457,10 @@ export async function clearCase(id: string, files: FileStore, clock: Clock = sys
   const lockedKey = await db.$transaction(async tx => {
     const about = await tx.childSafetyCase.findUnique({ where: { id }, select: { uploaderId: true, key: true } });
     if (!about) return null;
+    // Match purgeOne: hold the account before its creator posts and page, even when no page exists.
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${about.uploaderId} FOR UPDATE`;
     await creatorCase(tx, id);
-    await holdPerson(tx, about.uploaderId);
+    await holdPage(tx, about.uploaderId);
     const times = await tx.$queryRaw<{ id: string; due: boolean | null }[]>`
       SELECT id, "clearsAt" <= now() AS due FROM "ChildSafetyCase" WHERE "uploaderId" = ${about.uploaderId} OR key = ${about.key} ORDER BY id FOR UPDATE`;
     const cases = await tx.childSafetyCase.findMany({ where: { OR: [{ uploaderId: about.uploaderId }, { key: about.key }] } });

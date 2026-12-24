@@ -388,9 +388,10 @@ DECLARE
 BEGIN
     SELECT player."moneyInId" INTO invalid_payment
         FROM inserted player
-        LEFT JOIN "MoneyIn" paid ON paid."id" = player."moneyInId" AND paid."kind" = 'membership'
-        LEFT JOIN "MembershipCharge" charge ON charge."id" = paid."sourceId" AND charge."userId" = player."playerUserId"
-        WHERE charge."id" IS NULL LIMIT 1;
+        WHERE NOT EXISTS (
+            SELECT FROM "MoneyIn" paid JOIN "MembershipCharge" charge ON charge."id" = paid."sourceId"
+            WHERE paid."id" = player."moneyInId" AND paid."kind" = 'membership' AND charge."userId" = player."playerUserId"
+        );
     IF FOUND THEN
         RAISE EXCEPTION 'payment % is not a membership payment of the player who is counted by it', invalid_payment
             USING ERRCODE = 'check_violation', CONSTRAINT = TG_NAME;

@@ -6,11 +6,14 @@ import { notApart } from "../../people/people.ts";
 
 export const takesFans = async (gameId: string) => !await prisma().fanClipsOff.findUnique({ where: { gameId } });
 
-export const fanGame = (slug: string, viewer: Viewer | null, now: Date) => prisma().game.findFirst({
-  where: { slug, state: "live", livePullId: { not: null }, ageRating: { in: visibleAges(viewer) }, maker: notApart(viewer?.userId ?? null),
-    OR: [{ releasedAt: null }, { releasedAt: { lte: now } }] },
-  select: { id: true, makerUserId: true, fanClipsOff: { select: { gameId: true } } },
-});
+export async function fanGame(slug: string, viewer: Viewer | null, now: Date) {
+  const game = await prisma().game.findFirst({
+    where: { slug, state: "live", livePullId: { not: null }, ageRating: { in: visibleAges(viewer) }, maker: notApart(viewer?.userId ?? null),
+      OR: [{ releasedAt: null }, { releasedAt: { lte: now } }] },
+    select: { id: true, makerUserId: true, fanClipsOff: { select: { gameId: true } } },
+  });
+  return game && { id: game.id, makerUserId: game.makerUserId, on: !game.fanClipsOff };
+}
 
 // The switches of creators: a maker's for one game, and staff's for every new fan clip.
 

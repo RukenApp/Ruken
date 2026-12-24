@@ -9,6 +9,8 @@ test("the local form needs no app script, and only a linked player's beat follow
   try {
     await openApp(page, "/studio/creator/streams");
     await page.getByRole("button", { name: /Link Twitch/ }).click();
+    await expect(page.locator("form").getByRole("button", { name: "Say no" })).toBeVisible();
+    await expect(page.locator("script")).toHaveCount(0);
     await page.getByRole("button", { name: "Say no" }).click();
     await waitForState(pageRoot(page), "ready");
     await expect(page.getByText("You said no on Twitch, so nothing is linked.")).toBeVisible();
@@ -30,7 +32,12 @@ test("the local form needs no app script, and only a linked player's beat follow
     }
     expect(await firstBeat()).toEqual([204, false, "/api/play/beat"]);
     await db.creatorChannel.create({ data: { userId, place: "twitch", placeUserId: userId, name: "test", linkedAt: new Date() } });
+    const redirect = page.waitForResponse(response => new URL(response.url()).pathname === "/api/play/beat");
+    const follow = page.waitForRequest(request => new URL(request.url()).pathname === "/api/creators/on-air");
     expect(await firstBeat()).toEqual([204, true, "/api/creators/on-air"]);
+    expect((await redirect).status()).toBe(307);
+    expect((await follow).method()).toBe("POST");
+    expect((await follow).postData()).toBe((await redirect).request().postData());
   } finally {
     try {
       await db.creatorChannel.updateMany({ where: { userId, unlinkedAt: null }, data: { unlinkedAt: new Date() } });

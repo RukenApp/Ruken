@@ -11,6 +11,7 @@ import { createFakeDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books.ts";
 import { twoBack } from "../../support/closed-month.ts";
+import { empty } from "../../support/empty.ts";
 import { codeApps, numbersNow, sealKey, wrongNumbers } from "../../support/code-app.ts";
 import { finalMonth, goesFinal, heldOf, shared } from "../../support/final-month.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
@@ -87,6 +88,7 @@ async function asked(id: string, how: "pay" | "fake" = "pay") {
 async function creatorPay() {
   const books = booksIn(db), month = twoBack(), at = "fern-plays";
   await books.clear();
+  await empty(db, "PoolAsk", "PlayerBrought");
   const studio = await books.person(), game = await books.game(studio), creator = await books.person(), player = await books.person();
   await db.makerPage.deleteMany({ where: { handle: at } });
   await db.makerPage.create({ data: { userId: studio, handle: at, name: "Fern" } });

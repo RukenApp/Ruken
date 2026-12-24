@@ -127,7 +127,7 @@ describe("what the seed puts in", () => {
     const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES, ...HELP_THREADS, ...HELP_MESSAGES, ...MOD_ADDRESSED, ...CASE_PEOPLE, WEEK_PERSON,
       ...STORE_PEOPLE, ...EXTRAS, ...EXTRA_DRAFTS, RETIRED, ACHIEVEMENT_DRAFT, RACE_EXTRA, ...RACE_AWARDS, ...MONEY_PEOPLE, ...MONEY_EXTRAS,
       ...CREATORS, ...FAN_CLIPS];
-    expect(new Set(rows.map(row => row.id)).size).toBe(130);
+    expect(new Set(rows.map(row => row.id)).size).toBe(134);
     for (const { id } of rows) expect(match(id), id).toBe(true);
   });
 
@@ -213,7 +213,7 @@ describe("what the seed puts in", () => {
       expected.push(root + "original.mp4");
       if (["draft", "making", "failed"].includes(state)) continue;
       for (const name of ["240.mp4", "360.mp4", "poster.jpg", "facts.json"]) expected.push(folder + name);
-      if (state === "waiting") expected.push(folder + "look/001.jpg", folder + "look/sound.m4a");
+      if (state === "waiting") expected.push(...Array.from({ length: 16 }, (_, i) => folder + "look/" + String(i + 1).padStart(3, "0") + ".jpg"), folder + "look/sound.m4a");
     }
     for (const clip of [...CLIPS, HELD_CLIP]) {
       if (clip.gameId === "seed-game-cloud") continue;

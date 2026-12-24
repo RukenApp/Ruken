@@ -37,8 +37,8 @@ const root = (production = false) => ({
   auth: { production, baseURL: url.origin, secret: "test only" }, files: new MemoryFileStore(),
   looker: createOffLooker(), runInBackground: () => {}, privateFeed: () => null,
 });
-const event = (userId: string | null, on: unknown = true, production = false, origin = url.origin) => ({
-  url, params: { slug, game: slug }, cookies: { get: () => undefined }, setHeaders: () => {},
+const event = (userId: string | null, on: unknown = true, production = false, origin = url.origin, address: string = slug) => ({
+  url, params: { slug: address, game: slug }, cookies: { get: () => undefined }, setHeaders: () => {},
   parent: async () => ({ game: await gamePage(slug, null), languages: ["en"] }),
   locals: { viewer: userId ? { userId, ageBand: "adult", name: userId } : null, consent: { analytics: false }, root: root(production) },
   request: new Request(url, { method: "PUT", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ on }) }),
@@ -88,4 +88,20 @@ it("empty, the newest twelve, hidden for both kinds and back again without notif
     else expect(await tile()).toBeNull();
     expect(await db.creatorNotice.count()).toBe(notices);
   }
+}));
+
+it("rejects an invalid slug before querying the game", async () => {
+  const response = await GET(event(null, true, false, url.origin, "not/a/slug"));
+  expect([response.status, response.headers.get("cache-control")]).toEqual([404, "private, no-store"]);
+});
+
+it("leaves the maker setting and public tile untouched when the maker hits the limit", () => inside(async () => {
+  const key = "api:make:" + makerUserId, data = { count: 60, lastRequest: BigInt(Date.now()) };
+  const before = await tile();
+  expect(await makerLoad(event(makerUserId))).toMatchObject({ fans: { on: true } });
+  await db.rateLimit.upsert({ where: { key }, create: { key, ...data }, update: data });
+  const response = await PUT(event(makerUserId, false));
+  expect([response.status, response.headers.get("cache-control")]).toEqual([429, "private, no-store"]);
+  expect(await makerLoad(event(makerUserId))).toMatchObject({ fans: { on: true } });
+  expect((await tile())?.clips.map(clip => clip.post)).toEqual(before?.clips.map(clip => clip.post));
 }));

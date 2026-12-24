@@ -1,6 +1,6 @@
 <!-- Full-screen Reels examples with the real overlay and a local clip. -->
 <script lang="ts">
-  import { FeedClip, FeedEnd, FeedOverlay, SoundCue } from "../features/feed/feed.browser.ts";
+  import { creatorPosts, FeedClip, FeedEnd, FeedOverlay, SoundCue } from "../features/feed/feed.browser.ts";
   import TopRow from "../lib/ui/TopRow.svelte";
   import Tabs from "../lib/ui/Tabs.svelte";
   import IconButton from "../lib/ui/IconButton.svelte";
@@ -8,7 +8,6 @@
   import ShareCard from "../lib/ui/ShareCard.svelte";
   import SignInAskCard from "../lib/ui/SignInAskCard.svelte";
   import Stage from "./Stage.svelte";
-  import CreatorInfo from "../features/feed/CreatorInfo.svelte";
   import wide from "./clips/wide.mp4";
   import tall from "./clips/ladder/tall/240.mp4";
 
@@ -58,7 +57,13 @@
       <div class="video">
         <FeedClip {item} active ahead={false} next={noop} failure={noop} playing={noop} now={failed ? "failed" : undefined} />
       </div>
-      <FeedOverlay {item} {failed} {volume} press={noop} move={noop} info={fan ? CreatorInfo : undefined} />
+      {#if fan}
+        {#await creatorPosts() then posts}
+          <FeedOverlay {item} {failed} {volume} press={noop} move={noop} info={posts.Info} />
+        {/await}
+      {:else}
+        <FeedOverlay {item} {failed} {volume} press={noop} move={noop} />
+      {/if}
     {/if}
     <MenuBar current="feed" overClip />
   </div>

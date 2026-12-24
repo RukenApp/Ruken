@@ -27,7 +27,7 @@ export async function gameFans(root: Root, viewer: Viewer | null, slug: string, 
   if (!gate(root, "/api/games/[slug]/fan-clips")) return null;
   const game = await fanGame(slug, viewer, new Date(systemClock.epochMs()));
   if (!game) return null;
-  const mine = game.makerUserId === viewer?.userId, on = !game.fanClipsOff;
+  const mine = game.makerUserId === viewer?.userId, { on } = game;
   if (!mine && !on) return null;
   const cards = on ? await postsOfGame(root, viewer && await person(viewer), [game.id], MOST) : [];
   const clips = cards.flatMap(({ seen, creator }) => seen.kind === "clip" && seen.files === "signed"

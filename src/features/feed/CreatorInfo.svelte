@@ -16,7 +16,6 @@
   const words = pickCreatorsWords(getWords().locale), w = words.feed;
   const post = $derived(item.post!), creator = $derived(post.creator);
   const pending = $derived(item.pending?.follow);
-  const profile = (handle: string) => resolve("/[handle=at]", { handle: "@" + handle });
 
   // Measure playback, not wall time. Ignore seeks, stalls, other videos and time under a covering screen.
   $effect(() => {
@@ -44,14 +43,14 @@
     <span class="faceplate"><Face name={creator.name} src={creator.photo ?? undefined} />
       <span role="img" aria-label={post.stream ? w.liveNow : w.fanClip}><Icon name="camera" size="small" /></span>
     </span>
-    {#if creator.handle}<a href={profile(creator.handle)} aria-label={w.who(creator.name)}>{creator.name}</a>{:else}<strong>{creator.name}</strong>{/if}
+    {#if creator.handle}<a href={resolve("/[handle=at]", { handle: "@" + creator.handle })} aria-label={w.who(creator.name)}>{creator.name}</a>{:else}<strong>{creator.name}</strong>{/if}
     {#if creator.handle && !creator.mine}
       <FollowButton overClip following={!!item.maker?.following} state={pending === "failed" ? "failed" : pending ? "saving" : "rest"} onclick={() => press("follow")} />
     {/if}
   </div>
   <h1><Button variant="plain" onclick={() => press("game")}><span>{item.name}</span></Button></h1>
   {#if post.by}
-    {#if post.by.handle}<a href={profile(post.by.handle)}>{words.clip.by(post.by.name)}</a>{:else}<span>{words.clip.by(post.by.name)}</span>{/if}
+    {#if post.by.handle}<a href={resolve("/[handle=at]", { handle: "@" + post.by.handle })}>{words.clip.by(post.by.name)}</a>{:else}<span>{words.clip.by(post.by.name)}</span>{/if}
   {/if}
   {#if post.stream}<strong>{post.stream.live ? w.liveNow : w.was(creator.name, words.places[post.stream.place])}</strong>{/if}
   {#if !failed && post.says}<p>{post.says}</p>{/if}
@@ -80,6 +79,7 @@
     .info :global(.play) { min-height: var(--target-small); }
   }
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
+    .info { gap: var(--feed-gap); font-size: var(--text-md); }
     strong, p { font-size: var(--text-lg); }
     .who :global(.face) { width: var(--face); height: var(--face); }
     .info :global(.follow) { padding-inline: var(--space-4); font-size: var(--text-md); }

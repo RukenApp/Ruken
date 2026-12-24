@@ -22,7 +22,7 @@ export async function gamesToPost(viewer: Viewer, query: string, slug?: string, 
   const games = await db.game.findMany({
     where: { state: "live", livePullId: { not: null }, OR: [{ releasedAt: null }, { releasedAt: { lte: now } }],
       ageRating: { in: visibleAges(viewer) }, maker: notApart(viewer.userId),
-      ...slug ? { slug } : ids ? { id: { in: ids } } : { name: { contains: query, mode: "insensitive" as const } },
+      ...slug ? { slug } : ids ? { id: { in: ids } } : { name: { contains: query.replace(/[\\%_]/g, "\\$&"), mode: "insensitive" as const } },
     },
     select: { id: true, slug: true, name: true, maker: { select: { name: true, makerPage: { select: { name: true } } } }, fanClipsOff: { select: { gameId: true } },
       clips: { where: { ladder: { isEmpty: false } }, orderBy: [{ position: "asc" }, { shape: "asc" }], take: 1, select: { key: true } } },

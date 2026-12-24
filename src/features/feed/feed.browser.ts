@@ -1,6 +1,7 @@
 export { default as SearchPage } from "./SearchPage.svelte";
 export type { Found } from "./ports.ts";
 export { default as FeedScreen } from "./FeedScreen.svelte";
+export const creatorPosts = () => import("./creator-posts.ts");
 export { default as ClipInfo } from "./ClipInfo.svelte";
 export { default as FeedEnd } from "./FeedEnd.svelte";
 export type { FirstPage } from "./item-list.ts";

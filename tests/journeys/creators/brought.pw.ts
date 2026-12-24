@@ -77,7 +77,7 @@ test("Play in the feed, signed out, keeps the clip through sign-in", async ({ pa
     await page.getByLabel(words.field.phone, { exact: true }).fill(phone);
     await page.getByLabel(words.gettingIn.password).and(page.locator("input")).fill(password);
     await button(words.gettingIn.signIn).click();
-    await joinsAndPlays(play);
+    await joinsAndPlays();
     expect((await db.postDay.aggregate({ where: { postId: post }, _sum: { played: true } }))._sum.played).toBe(1);
   } finally { await cleanup(); }
 });

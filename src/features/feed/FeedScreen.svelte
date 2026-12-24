@@ -7,7 +7,6 @@
   import { page } from "$app/state";
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import { loader } from "../../lib/machines/loader.ts";
-  import { undo } from "../actions/actions.browser.ts";
   import { command, startCommand } from "../../lib/machines/command.ts";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
@@ -63,6 +62,11 @@
   async function posts(source?: FeedPage) {
     try {
       const api = extra ?? await import("./creator-posts.ts");
+      // Publish the shared clip and its controls together, before the pager can snap to the first game.
+      if (first?.posts?.length && fresh === first) {
+        list = append(emptyList<FeedClip>(), api.together(first));
+        fresh = null;
+      }
       extra = api;
       unavailable = false;
       if (source) {
@@ -73,10 +77,6 @@
   }
   $effect(() => {
     if (data.first?.posts?.length && !extra) void posts();
-    if (extra && first?.posts && fresh === first) {
-      list = append(emptyList<FeedClip>(), extra.together(first));
-      fresh = null;
-    }
   });
   const received = $derived(finite && data.first ? append(emptyList<FeedClip>(), extra?.together(data.first) ?? data.first) : null);
   let tabIndex = $state(0);
@@ -124,7 +124,7 @@
     index = Math.min(Math.max(0, saved.index), saved.items.length - 1);
     const ready = !extra && saved.items.some(c => c.post) ? posts() : Promise.resolve();
     void ready.then(async () => {
-      if (unavailable) index -= saved.items.slice(0, index).filter(c => c.post).length;
+      if (unavailable) index = Math.min(index - saved.items.slice(0, index).filter(c => c.post).length, Math.max(0, visible.length - 1));
       await tick();
       pager?.restore(index);
     });
@@ -207,7 +207,7 @@
     close();
     actions.dismiss();
     const task = startCommand(async id => {
-      const response = undoId ? await undo(undoId)
+      const response = undoId ? await (await import("../actions/actions.browser.ts")).undo(undoId)
         : await (await import("../sends/sends.browser.ts")).removeFromYourTurn(slug, id);
       return response.ok && (await response.json())[undoId ? "undone" : "removed"] === true;
     });

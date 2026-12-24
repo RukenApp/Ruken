@@ -37,7 +37,8 @@ export async function keepAppeal(tx: Tx, ask: { userId: string; subjectKind: str
 }
 
 class Refused {
-  constructor(readonly status: Refusal) {}
+  readonly status: Refusal;
+  constructor(status: Refusal) { this.status = status; }
 }
 
 /** A committed replay costs no quota. A concurrent insert waits for the winning transaction. */

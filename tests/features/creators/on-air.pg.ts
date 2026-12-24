@@ -30,12 +30,12 @@ afterAll(async () => { await database?.stop(); });
 type Reply = Live | "down" | "not-live" | "gone";
 async function player(started = "2027-06-01T12:00:00Z") {
   const clock = new TestClock(started), now = () => new Date(clock.epochMs());
-  const userId = crypto.randomUUID();
+  const userId: string = crypto.randomUUID();
   await db.user.create({ data: { id: userId, name: "Test", email: userId + "@example.test", adultOn: new Date("2000-01-01") } });
   const link = (place: Place) => db.creatorChannel.create({ data: { userId, place, placeUserId: userId, linkedAt: now(), name: "test" } });
   const channel = await link("twitch");
   async function start(gameId = "game") {
-    const passId = randomBytes(16).toString("base64url"), session = crypto.randomUUID(), token = crypto.randomUUID();
+    const passId = randomBytes(16).toString("base64url"), session = crypto.randomUUID(), token: string = crypto.randomUUID();
     const shared = { userId, gameId, pullId: gameId === "game" ? "pull" : "other" };
     await db.playPass.create({ data: { id: passId, ...shared, madeAt: now(), expiresAt: new Date(+now() + 3600_000) } });
     await db.playSession.create({ data: { id: session, ...shared, startedAt: now(), passId, basis: "member", tokenHash: createHash("sha256").update(token).digest("hex") } });
