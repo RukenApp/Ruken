@@ -974,6 +974,7 @@ These have no journey on purpose, because each would change the books that every
 - Which post goes after which clip, over 1,000 seeds: `tests/features/creators/feed-posts.test.ts`.
 - The ranker's page and cursor stay as they are, a first page brings no post itself, and Followed: `tests/features/feed/posts.test.ts`.
 - Who sees a post, what its card says, what a list of one's own can ask, and what the reading costs: `tests/features/creators/cards.pg.ts`.
+- `/c/<post>` opens the feed with that post first, is one missing page for every post somebody can't see, and names no creator in a link's preview: `tests/features/creators/post-page.pg.ts`. No answer under it is for search engines: `tests/features/shell/host.test.ts`.
 
 ## Public pages
 

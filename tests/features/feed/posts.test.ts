@@ -142,6 +142,24 @@ describe("the posts for a page that is on the screen", () => {
   });
 });
 
+describe("one post by its address", () => {
+  const lead = view("a", FOR_ADULTS, { marks: { ...none, saves: 2 } }), liveGameBySlug = async (slug: string) => (await many.liveGames()).find(game => game.slug === slug) ?? null;
+
+  it("puts it before a first page that stays as it is, with its game's own picture beside it", async () => {
+    const asked: unknown[] = [], { posts } = port({ one: async (...what) => { asked.push(what); return lead; } }), deps = { ...many, posts, liveGameBySlug };
+    const found = (await createFeedService(deps).pageForPost("a", undefined, "ana", "adult"))!, fresh = await createFeedService(deps).page(null, undefined, "ana", "adult");
+    expect(asked).toEqual([[{ userId: "ana", ageBand: "adult" }, "a"]]);
+    expect(found.page).toEqual({ ...fresh, posts: [found.lead] });
+    expect(found.lead).toMatchObject({ id: "post.a", key: "c.a~", after: null, slug: FOR_ADULTS, marks: { saves: 2 } });
+    expect(found.picture).toBe(`https://media.test/clips/mp4/${FOR_ADULTS}-wide/poster.jpg`);
+  });
+
+  it("is null when they can't see it, when its game isn't out, and while nothing is open", async () => {
+    const service = (posts: FeedPosts | null) => createFeedService({ ...many, posts, liveGameBySlug });
+    for (const posts of [port().posts, port({ one: async () => view("a", "gone") }).posts, null]) expect(await service(posts).pageForPost("a")).toBeNull();
+  });
+});
+
 describe("creators' posts in Followed", () => {
   const followed = async (makers: string[], views: PostView[]) => {
     const asked: (readonly string[])[] = [], { posts } = port({ ofPeople: async (_, ids) => { asked.push(ids); return views; } });

@@ -285,12 +285,16 @@ export function createFeedService(deps: FeedServiceDeps) {
     return { ranker: "open", health: await open.health() };
   }
 
-  function offered(game: ListedGame, ageBand: ListAge): ListedGame[] {
-    if (!canList(game.ageRating, ageBand)) return [];
-    const ready = (clip: EncodedClip) => clip.ladder.length > 0;
-    const upright = game.clips.upright.filter(ready);
-    const wide = game.clips.wide.filter(ready);
-    return upright.length || wide.length ? [{ ...game, clips: { upright, wide } }] : [];
+  /** The game with only the clips whose sizes are made. */
+  function ready(game: ListedGame): ListedGame {
+    const made = (clip: EncodedClip) => clip.ladder.length > 0;
+    return { ...game, clips: { upright: game.clips.upright.filter(made), wide: game.clips.wide.filter(made) } };
+  }
+
+  function offered(listed: ListedGame, ageBand: ListAge): ListedGame[] {
+    if (!canList(listed.ageRating, ageBand)) return [];
+    const game = ready(listed);
+    return game.clips.upright.length || game.clips.wide.length ? [game] : [];
   }
 
   async function candidates(ageBand: ListAge, viewerId?: string | null) {
@@ -738,6 +742,23 @@ export function createFeedService(deps: FeedServiceDeps) {
     makePage(null, asking, viewerId, ageBand, slug);
 
   /**
+   * A first page of Fresh with one post before it, and its game's own picture, which a link's preview shows. Null when this person can't see
+   * that post, whatever the reason. Who can is decided with the post, so a grown-up opens one of a game for grown-ups, which no list has.
+   */
+  async function pageForPost(postId: string, asking: Asking = CROWD, viewerId: string | null = null, ageBand: ListAge = null): Promise<{ page: FeedPage; lead: FeedPost; picture: string | null } | null> {
+    const playing = deps.playingNow?.(), view = await deps.posts?.one(viewerId === null ? null : readerOf(viewerId, ageBand), postId);
+    const found = view && await deps.liveGameBySlug?.(view.slug);
+    if (!view || !found) return null;
+    const game = ready(found), makerIds = [game.makerUserId];
+    const [page, makers, followed] = await Promise.all([
+      makePage(null, asking, viewerId, ageBand), deps.makersOf(makerIds), viewerId === null ? undefined : deps.followedAmong?.(viewerId, makerIds),
+    ]);
+    if (!page) return null;
+    const lead = postOf(`c.${view.post.id}~`, null, view, game, makers.get(game.makerUserId), !!followed?.has(game.makerUserId), viewerId), { upright, wide } = selection(game, 0);
+    return { page: withPlaying({ ...page, posts: [lead] }, [game], playing), lead, picture: source(wide ?? upright, false)?.poster ?? null };
+  }
+
+  /**
    * The games with these names, in the order asked for, as a visitor who isn't signed in may see them. A name whose game
    * is not out, was taken down, is 18+, has no clip or has a paused maker is left out. It never asks a ranker, and reads
    * no plays and no marks.
@@ -755,7 +776,7 @@ export function createFeedService(deps: FeedServiceDeps) {
     });
   }
 
-  return { page, pageForSlug, postsPage, followedPage, yourTurnPage, shown, health, clipHint };
+  return { page, pageForSlug, pageForPost, postsPage, followedPage, yourTurnPage, shown, health, clipHint };
 }
 
 export type FeedService = ReturnType<typeof createFeedService>;
