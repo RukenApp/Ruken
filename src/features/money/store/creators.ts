@@ -30,7 +30,7 @@ function reachedBy(tx: LedgerTx, month: Month, makers: string[]) {
       WHERE r.reason = 'child' AND r."closedAt" IS NULL
         AND NOT EXISTS (SELECT FROM "CreatorReport" b WHERE b."postId" = r."postId" AND b.reason = 'child' AND b."closedAs" <> 'gone')
         AND (SELECT b."closedAs" FROM "CreatorReport" b WHERE b."userId" = r."userId" AND b.reason = 'child' AND b."closedAs" <> 'gone'
-          ORDER BY b."closedAt" DESC LIMIT 1) IS DISTINCT FROM 'left_up'
+          ORDER BY b."closedAt" DESC, b."id" DESC LIMIT 1) IS DISTINCT FROM 'left_up'
     ), played AS (
       SELECT b."gameId", b."playerUserId", b."postId", g."makerUserId" AS "studioUserId", p."creatorUserId", p."kind"::text,
         d."day", d."seconds", paid.*, sum(d."seconds") OVER (PARTITION BY b."gameId", b."playerUserId" ORDER BY d."day") AS total

@@ -393,8 +393,45 @@ it("keeps back only what an open hold left, and takes a partial fake finding off
 it("reserves no refund that can never be taken after a maker is gone", async () => {
   await earned();
   await leaving(maker, "2027-03-31");
+  expect(await due(clockAt(10))).toBe(188n);
   await refund();
   expect(await due()).toBe(188n);
+});
+
+it("after paid days end a refund waits only for the part outside an open hold", async () => {
+  await earned();
+  await ready(3000);
+  await hold(50);
+  await refund();
+  expect(await owed(creator)).toBe(3138);
+  expect(await due()).toBe(3000n);
+});
+
+it("cancelling a refund request after the last paid day releases the wait", async () => {
+  await earned();
+  await db.membershipRefundIntent.create({ data: { chargeId: charge, line: {}, askedAt: new Date(back) } });
+  expect(await due()).toBe(0n);
+  await db.membershipRefundIntent.delete({ where: { chargeId: charge } });
+  expect(await due()).toBe(188n);
+});
+
+it("one payment returned settles two games independently", async () => {
+  const second = await books.game(maker), other = await books.person();
+  player = await books.person();
+  charge = await books.charge(paid, { userId: player });
+  for (const [gameId, who] of [[game, creator], [second, other]] as const) {
+    const postId = await shownClip(db as unknown as PrismaClient, who, gameId);
+    await db.playerBrought.create({ data: { playerUserId: player, gameId, postId, at: new Date(paid) } });
+    await books.played(player, gameId, "2027-03-13", 900);
+  }
+  await asRequest(db, () => postPayments(moneyDay(takingsSaying(), at(APRIL, 10))));
+  await finish(MARCH);
+  expect([await owed(creator), await owed(other)]).toEqual([47, 47]);
+  await refund();
+  await finish(APRIL);
+  const { id } = await db.moneyBack.findFirstOrThrow();
+  expect(await db.creatorLine.count({ where: { refId: id, kind: "player_back", cents: 47 } })).toBe(2);
+  expect([await owed(creator), await owed(other)]).toEqual([0, 0]);
 });
 
 it("leaves a person without a counted player byte-equal through somebody else's refund", async () => {

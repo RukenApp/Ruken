@@ -73,22 +73,22 @@ export async function postCreatorLines(tx: LedgerTx, period: Month, at: Date): P
 export async function payWaits(tx: LedgerTx, people: string[], now: Date): Promise<Map<string, bigint>> {
   const waits = new Map<string, bigint>();
   if (!people.length) return waits;
-  type Waiting = Omit<Player, "studioUserId" | "gameId" | "playerUserId"> & { active: boolean; held: number };
+  type Waiting = Omit<Player, "studioUserId" | "gameId" | "playerUserId"> & { held: number };
   const players = await tx.$queryRaw<Waiting[]>(Prisma.sql`
-    SELECT p."creatorUserId", p.cents, lines.*, holds.*, c."periodEnd" > ${now} AS active
+    SELECT p."creatorUserId", p.cents, lines.*, holds.*
     FROM "PlayerCounted" p JOIN "LedgerPeriod" prior ON prior.period = p.period AND prior.state = 'final'
     JOIN "MoneyIn" m ON m.id = p."moneyInId"
     JOIN "MembershipCharge" c ON c.id = m."sourceId"
     ${PARTS}
     WHERE p."creatorUserId" = ANY(${people}) AND p.cents > 0
-      AND (c."periodEnd" > ${now} OR (${HERE} AND (
-        NOT ${stood()}
+      AND p.cents - lines.elsewhere - lines.taken > 0 AND ${HERE}
+      AND (c."periodEnd" > ${now} OR NOT ${stood()}
         OR EXISTS (SELECT FROM "MembershipRefund" r WHERE r."chargeId" = c.id)
         OR EXISTS (SELECT FROM "MembershipRefundIntent" i WHERE i."chargeId" = c.id)
-      )))`);
+      )`);
   for (const player of players) {
-    const { creatorUserId, active, held, taken } = player;
-    const cents = settlePlayer(player, true) - taken - (active ? held : 0);
+    const { creatorUserId, held, taken } = player;
+    const cents = Math.max(0, settlePlayer(player, true) - taken - held);
     if (cents > 0) waits.set(creatorUserId, (waits.get(creatorUserId) ?? 0n) + BigInt(cents));
   }
   return waits;
