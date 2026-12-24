@@ -68,7 +68,7 @@
   p { margin: 0; font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); }
   .switches { display: grid; gap: var(--space-2); }
   .note { color: var(--sage); font-size: var(--text-sm); }
-  .switches :global(.rk-switch-row) { background: var(--felt-raised); border-radius: var(--radius-field); padding-inline: var(--space-3); }
+  .switches :global([role="switch"]) { background: var(--felt-raised); border-radius: var(--radius-field); padding-inline: var(--space-3); }
   dl { display: grid; gap: var(--space-3); margin: 0; }
   dl div { border-top: var(--line) solid var(--wash); padding-top: var(--space-2); }
   dt { font: var(--weight-strong) var(--text-md) / 1.3 var(--font-text); }

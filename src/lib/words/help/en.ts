@@ -84,6 +84,8 @@ export const words = {
     { title: "4. Wait for a person to look", lines: ["A person checks every game. Your game's page in Studio says when you'll hear. If we send it back, it says what to fix. Fix it and send it again."] },
     { title: "5. Players find it", lines: ["Once it's live, your game has its own link, like ruken.io/g/your-game. Press See it on Ruken to get it."] },
   ],
+  // Step 4 once Ruken's AI looks at a game first (src/features/pages/check.ts).
+  aiFirst: { title: "4. Wait to hear", lines: ["Our AI looks first and turns down only the obvious noes, such as a game that doesn't start or has ads. A person plays everything else. Your game's page in Studio says when you'll hear. If we send it back, it says what to fix. Fix it and send it again."] },
   later: "Change it later", change: "Open your game in Studio to change anything. A person checks the change, and players keep playing the old version while you wait. You can take your game off Ruken at any time.",
   fixes: "If Ruken can't start your game", fix: [maker.gameFiles.noFolder, maker.gameFiles.noIndex, "Replace links and files stored with Git LFS with the files themselves."],
   github: ["Make a free account on GitHub.", "Make a new repository. That's GitHub's word for a place that keeps one game. Give it your game's name.", "Upload your game's files, everything in the folder that has index.html in it. GitHub takes up to 100 files at a time. If you have more, upload them in a few goes.", "Save it. GitHub calls this “Commit changes”.", "Come back to Ruken and choose Connect GitHub."],

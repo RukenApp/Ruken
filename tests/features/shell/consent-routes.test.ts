@@ -34,7 +34,7 @@ it("classifies every page and endpoint, including server-only routes", () => {
 it.each([
   ["/(public)", "show"], ["/(public)/about", "show"], ["/(public)/help/topic/[topic=topic]", "show"], ["/(public)/news/[article]", "show"],
   ["/(public)/how-we-choose", "show"], ["/(public)/for-makers", "show"], ["/(public)/how-makers-are-paid", "show"], ["/(public)/news", "show"],
-  ["/(public)/press", "show"], ["/[...missing]", "show"], ["/(public)/cookies", "defer"], ["/(public)/privacy", "defer"],
+  ["/(public)/press", "show"], ["/(missing)/[...missing=stray]", "show"], ["/(missing)/[bare=bare]", "show"], ["/(public)/cookies", "defer"], ["/(public)/privacy", "defer"],
   ["/(public)/unknown", undefined], ["/unknown/(public)", undefined],
 ] as const)("answers %s as its address, whatever group it is in", (id, answer) => {
   expect(consentRoute(id)).toBe(answer);

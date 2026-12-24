@@ -25,8 +25,9 @@ export function feedRepository(clock: Clock = systemClock): FeedRepository & {
 } {
   const db = prisma();
 
-  async function games(slug: string | null, soon = false): Promise<ListedGame[]> {
+  async function games(slugs: readonly string[] | null, soon = false): Promise<ListedGame[]> {
     const now = new Date(clock.epochMs());
+    const wanted = slugs && [...slugs];
     type Row = Omit<ListedGame, "clips"> & { clips: (EncodedClip & { shape: "upright" | "wide" })[] | null };
     const rows = await db.$queryRaw<Row[]>`
       SELECT g.id, g."publicId", g.slug, g.name, g."oneLine", g."makerUserId", g."ageRating"::text,
@@ -47,7 +48,7 @@ export function feedRepository(clock: Clock = systemClock): FeedRepository & {
       WHERE g.state = 'live' AND g."ageRating" IS NOT NULL AND g."oneLine" IS NOT NULL
         AND CASE WHEN ${soon} THEN g."releasedAt" > ${now}
                  ELSE (g."releasedAt" IS NULL OR g."releasedAt" <= ${now}) END
-        AND (${slug}::text IS NULL OR g.slug = ${slug})
+        AND (${wanted}::text[] IS NULL OR g.slug = ANY(${wanted}::text[]))
       ORDER BY g.id`;
     return rows.map(({ clips, ...game }) => {
       const byShape: ListedGame["clips"] = { upright: [], wide: [] };
@@ -64,6 +65,15 @@ export function feedRepository(clock: Clock = systemClock): FeedRepository & {
       FROM "MakerPage" p JOIN "User" u ON u.id = p."userId"
       WHERE p."userId" = ANY(${[...userIds]}::text[])`;
     return new Map(rows.map(({ userId, ...maker }) => [userId, maker]));
+  }
+
+  // A pause leaves the account's status `active`: only its hold says so. A hold with no end is a ban.
+  async function unpausedAmong(userIds: readonly string[]) {
+    const running = { liftedAt: null, OR: [{ until: null }, { until: { gt: new Date(clock.epochMs()) } }] };
+    const rows = await db.user.findMany({
+      where: { id: { in: [...userIds] }, status: "active", holds: { none: running } }, select: { id: true },
+    });
+    return new Set(rows.map((row) => row.id));
   }
 
   async function markCounts(gameIds: readonly string[]) {
@@ -145,8 +155,9 @@ export function feedRepository(clock: Clock = systemClock): FeedRepository & {
     },
     discovery, soonGames: () => games(null, true),
     liveGames: () => games(null),
-    liveGameBySlug: async (slug) => (await games(slug))[0] ?? null,
-    makersOf, markCounts, memberBeatsByGame, playDays,
+    liveGameBySlug: async (slug) => (await games([slug]))[0] ?? null,
+    liveGamesBySlug: (slugs) => games(slugs),
+    makersOf, unpausedAmong, markCounts, memberBeatsByGame, playDays,
   };
 }
 
