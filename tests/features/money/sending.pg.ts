@@ -58,7 +58,7 @@ const list = (askId = "ask" + ++made) => asRequest(db, () => inLedger(async tx =
 const stop = (id: string) => asRequest(db, () => inLedger(tx => stopPayday(tx, { id }, "The bank is closed.", "stopper", at(PAYDAY))));
 const moves = (...lines: LedgerLine[]) => asRequest(db, () => inLedger(async tx => {
   await tx.ledgerPeriod.createMany({ data: { period: "2027-04" }, skipDuplicates: true });
-  await postEntry(tx, { key: "fix:" + ++made, period: toMonth("2027-04"), kind: "correction", lines });
+  await postEntry(tx, { key: `fix:${++made}`, period: toMonth("2027-04"), kind: "correction", lines });
 }));
 const paused = (off: boolean) => db.staffSwitch.upsert({ where: { name: "payouts" }, create: { name: "payouts", off, why: "", byId: "staff", at: PAYDAY }, update: { off } });
 
@@ -331,7 +331,7 @@ describe("what happens meanwhile", () => {
   it.each<[Said, PayoutState]>([[{ sent: "co" }, "sent"], [{ refused: "other" }, "failed"], [{ short: true }, "failed"]])("settles %p after a Stop, and the list stays stopped", async (said, state) => {
     const { runId } = await agreed([await payee(), 3000], [await payee(), 3000]);
     await hour(async () => { await stop(runId); return said; });
-    expect([sends.length, await states()]).toEqual([1, [state, "left_out"].sort()]);
+    expect([sends.length, await states()]).toEqual([1, [state, "left_out" as const].sort()]);
     expect(await db.payRun.findUniqueOrThrow({ where: { id: runId } })).toMatchObject({ state: "stopped", why: "The bank is closed." });
   });
 
