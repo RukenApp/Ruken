@@ -1172,6 +1172,7 @@ describe("the store, the kit, the money and creators", () => {
       [creators + "store/leaving.ts abandoned"]: "find old uploads that no look or case still needs",
       [posts + " postForCase"]: "hold the post before its case and keep only the facts needed for the lock",
       [creators + "store/encoding.ts toMake"]: "sent rounds that still need sizes, for the hourly job",
+      [creators + "store/encoding.ts releaseRebuilt"]: "release playback after the sizes commit unless another lock won",
       [creators + "store/encoding.ts recordEncoding"]: "hold the post to record its sizes or tell its creator of a failure",
       [posts + " countsOf"]: "how many clips there are, for the limits", [posts + " addDraft"]: "a creator's own empty draft, given back instead of a second", [posts + " holdOwn"]: "a creator's own clip, by their id, for what they do with it",
       [posts + " takesFile"]: "an upload, of the person's own post, which answers a number and nothing of the post",

@@ -1,4 +1,5 @@
 import { systemClock, type Clock } from "../../../lib/clock.ts";
+import type { FileStore } from "../../../lib/files/store.ts";
 import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
@@ -14,14 +15,15 @@ import { afterLock, canSee, factsOf, type Asker, type PostRows, type Why } from 
 import { STREAMS_SWITCH } from "./settings.ts";
 
 type Tx = Prisma.TransactionClient;
+type Settle = (files: FileStore) => Promise<void>;
 /**
  * Locks a post as possible harm to a child, in the transaction it is given, which holds the post. Only `childsafety` has one, and it is above
- * `creators`. It writes rows and nothing else. Whoever hands it over has the file copied once the answer has gone, and the hourly job tries again
+ * `creators`. It writes rows and returns the file move for after the delete commits. The hourly job tries again
  * what failed: a delete that takes longer, or fails, would tell its creator that somebody reported the clip. For the same reason it takes no
  * `MakerPage`, as `holdPage()` does, and no `User` `FOR UPDATE`: the post is held already, and a lock that holds a page and then waits for the post
  * would never end. Every other lock of a fan clip takes the post first (section 8.1 of the Slice 10a spec).
  */
-export type LockPost = (tx: Tx, postId: string, now: Date) => Promise<void>;
+export type LockPost = (tx: Tx, postId: string, now: Date) => Promise<void | Settle>;
 /** Who posts, and whether somebody under 18 may. */
 type Poster = Pick<Viewer, "userId" | "ageBand"> & { young: boolean };
 
@@ -191,14 +193,14 @@ export const saveClip = (poster: Poster, postId: string, { says, send }: { says:
  * Null when there is nothing to delete. One that somebody reported as possible harm to a child, with no answer yet, is locked first, and all
  * of it or nothing is saved: the database refuses the row below for a clip that `lock` left unlocked.
  */
-export const dropOwn = (userId: string, postId: string, lock: LockPost, now: Date) => prisma().$transaction(async (tx): Promise<"all" | "but_look" | "none" | null> => {
+export const dropOwn = (userId: string, postId: string, lock: LockPost, now: Date) => prisma().$transaction(async (tx): Promise<"all" | "but_look" | "none" | Settle | null> => {
   const own = await holdOwn(tx, userId, postId);
   if (!own) return null;
   const open = { postId, closedAt: null }, harm = own.state !== "locked" && await tx.creatorReport.count({ where: { ...open, reason: "child" } }) > 0;
-  if (harm) await lock(tx, postId, now);
   if (harm || own.state === "locked") {
+    const settle = harm ? await lock(tx, postId, now) : undefined;
     await tx.lockedPostDeleted.create({ data: { postId, at: now } });
-    return "none";
+    return typeof settle === "function" ? settle : "none";
   }
   await tx.creatorPost.update({ where: { id: postId }, data: { state: "deleted" } });
   await tx.fanClip.update({ where: { postId }, data: { says: null } });

@@ -26,7 +26,7 @@ import { bannedPhoneKey, staffSealKey } from "../src/lib/server/keys.ts";
 import { isMadeUpNumber } from "../src/lib/server/text.ts";
 import { seal } from "../src/features/staff/seal.ts";
 import { pickStaffWords } from "../src/lib/words/staff/index.ts";
-import { lockReportedPost } from "../src/features/childsafety/fan-clips.ts";
+import { lockReportedPost } from "../src/features/childsafety/childsafety.ts";
 import { closeCreator } from "../src/features/creators/store/leaving.ts";
 import { purgePreviewAccounts } from "../src/features/accounts/accounts.ts";
 import { leavers } from "../src/features/money/store/leaving.ts";

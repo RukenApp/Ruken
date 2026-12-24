@@ -13,7 +13,7 @@ import type { Asker, Person } from "./states.ts";
 import { cardsOf } from "./store/cards.ts";
 import { addDraft, addToDay, dropOwn, dropUnsent, saveClip, unsentSince, type LockPost } from "./store/posts.ts";
 import { saveTaking, uploadsStopped } from "./store/settings.ts";
-import { recordEncoding, toMake } from "./store/encoding.ts";
+import { recordEncoding, releaseRebuilt, toMake } from "./store/encoding.ts";
 
 // Posting a fan clip, and reading posts for a page. Unit A5, and B4 the reads.
 
@@ -80,7 +80,8 @@ async function dropFiles(files: FileStore, postId: string, keepLook: boolean) {
  */
 export async function deletePost({ files, runInBackground }: Pick<AppRoot, "files" | "runInBackground">, userId: string, postId: string, lock: LockPost, clock: Clock = systemClock): Promise<boolean> {
   const goes = await dropOwn(userId, postId, lock, new Date(clock.epochMs()));
-  if (goes === "all" || goes === "but_look") runInBackground(() => dropFiles(files, postId, goes === "but_look").catch((error: unknown) => { stayed("Files of a deleted clip", postId, error); }));
+  if (typeof goes === "function") runInBackground(() => goes(files));
+  else if (goes === "all" || goes === "but_look") runInBackground(() => dropFiles(files, postId, goes === "but_look").catch((error: unknown) => { stayed("Files of a deleted clip", postId, error); }));
   return goes !== null;
 }
 /** Lets go of what nobody sent within a day: drafts, and new clips in the place of another. The hourly job calls it (unit A8). One that fails stops no other. */
@@ -118,9 +119,11 @@ export async function fanClipsToEncode(files: FileStore, clock: Clock = systemCl
       if (facts) {
         if (await recordEncoding(clip, tries, facts, now) && clip.state !== "making") {
           // Back from a lock. Its owner already answered and no look needs the original.
-          await files.delete(fanHoldOf(key));
-          await dropClipLook(files, key);
-          await files.delete(key);
+          await releaseRebuilt(clip, async () => {
+            await dropClipLook(files, key);
+            await files.delete(key);
+            await files.delete(fanHoldOf(key));
+          });
         }
       } else if (failure?.why || !failure && clip.state === "making" && clip.tries >= LADDER_TRIES) {
         if (clip.state !== "making") {

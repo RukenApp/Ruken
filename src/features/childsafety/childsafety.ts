@@ -3,29 +3,38 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Decider } from "../actions/actions.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
-import { fanHoldOf, gate } from "../creators/creators.ts";
+import { fanHoldOf, gate, type LockPost } from "../creators/creators.ts";
 import { encoderOf } from "../games/games.ts";
-import { lockCreatorPost, reportCreatorCase, restorePost, type Rest } from "./fan-clips.ts";
+import { lockCreatorPost, lockReported, reportCreatorCase, restorePost, type Rest } from "./fan-clips.ts";
 import { keepTaken } from "./move.ts";
 import type { AiLock, Taken } from "./ports.ts";
 import { clearCase, isCopy, mendReturn, openTaken, reportFromGame, returnToGame, safetyRows, settleCase, startReturn } from "./repository.ts";
 
 export type * from "./ports.ts";
-export { fanDestination, lockFanClip, lockReportedPost } from "./fan-clips.ts";
+export { fanDestination, lockFanClip } from "./fan-clips.ts";
 export { keepWords, TAKEN } from "./move.ts";
 export { closeCase, closeWords, copiesOf, everLocked, holdPage, isAi, isGameFile, isLocked, lastLock, lockedAmong, lockedPost, lockedWriter, lockEnds, lockGameFile, lockWords, MOVING, newId, openCase, postsNotHeld, reportCase, reportedToo, safetyRows, uploaderOf, wasTaken, wordsLocked } from "./repository.ts";
 
-/**
- * Finishes the move of one case's file, or of every one that isn't finished. A move that fails is only tried again later: the
- * file is locked and unserved without it. What went wrong stays out of the error, which could hold a key.
- */
-export async function settleCases(files: FileStore, only?: string) {
-  for (const id of only ? [only] : await safetyRows().unsettled()) {
-    try {
-      await settleCase(id, files);
-    } catch { captureException(new Error("The move of a locked file isn't finished")); }
+/** A failed move stays on the hourly list. Until the hold reached the store an old signed address may still work. */
+async function settleOne(files: FileStore, id: string) {
+  try {
+    await settleCase(id, files);
+    return "done" as const;
+  } catch {
+    captureException(new Error("The move of a locked file isn't finished"));
+    return "waits" as const;
   }
 }
+
+export async function settleCases(files: FileStore, only?: string) {
+  for (const id of only ? [only] : await safetyRows().unsettled()) await settleOne(files, id);
+}
+
+/** Return work to run after the delete commits, so no file operation delays the creator's answer. */
+export const lockReportedPost: LockPost = async (tx, postId, at) => {
+  const id = await lockReported(tx, postId, at);
+  if (id) return (files: FileStore) => settleCases(files, id);
+};
 
 /**
  * Opens a case about what its owner took away before our AI could lock it, so nothing they do in time keeps it from the Owner. `sent` is
@@ -63,7 +72,7 @@ export async function reportGameFile(caseId: string, number: string, by: Decider
 /** A press waits for the move. A failed move stays on the hourly list. */
 export async function lockFanPost(id: string, round: number | null, by: Decider, root: Pick<AppRoot, "auth" | "looks" | "files">, clock = systemClock) {
   const locked = await lockCreatorPost(id, round, by, root.looks.postLockSince, clock);
-  if (locked.result === "done") await settleCases(root.files, locked.caseId);
+  if (locked.result === "done") return settleOne(root.files, locked.caseId);
   return locked.result;
 }
 
@@ -82,7 +91,7 @@ export async function returnFanClip(id: string, gone: boolean, by: Decider, root
 
 export async function reportFanPost(id: string, number: string, by: Decider, files: FileStore, clock = systemClock) {
   const result = await reportCreatorCase(id, number, by, new Date(clock.epochMs()));
-  if (result === "done") await settleCases(files, id);
+  if (result === "done") return settleOne(files, id);
   return result;
 }
 

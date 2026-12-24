@@ -140,6 +140,10 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
     }
   }
   const shown = await cases.show(id, by);
+  if (shown !== "done") {
+    void file.body.cancel().catch(() => {});
+    return empty(STATUS[shown]);
+  }
   // `staffPress` makes every answer `private, no-store`.
-  return shown === "done" ? new Response(file.body, { headers: { "content-type": type, "x-content-type-options": "nosniff" } }) : empty(STATUS[shown]);
+  return new Response(file.body, { headers: { "content-type": type, "x-content-type-options": "nosniff" } });
 };

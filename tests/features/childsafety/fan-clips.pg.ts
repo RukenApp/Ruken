@@ -1,10 +1,11 @@
 import { afterAll, beforeAll, beforeEach, expect, it as test, setDefaultTimeout } from "bun:test";
 import { readFileSync } from "node:fs";
 import type { Decider } from "../../../src/features/actions/actions.ts";
-import { lockFanClip, lockFanPost, lockReportedPost, lockTaken, mendReturns, reportFanPost, returnFanClip, safetyRows, settleCases } from "../../../src/features/childsafety/childsafety.ts";
+import { fanDestination, lockFanClip, lockFanPost, lockReportedPost, lockTaken, mendReturns, reportFanPost, returnFanClip, safetyRows, settleCases } from "../../../src/features/childsafety/childsafety.ts";
 import { clearCase } from "../../../src/features/childsafety/repository.ts";
-import { clipIdOf, deletePost, fanClipsToEncode, fileAddress, originalOf, seenPosts, type ClipType } from "../../../src/features/creators/creators.ts";
-import { factsKeyOf, ladderFolderOf } from "../../../src/features/games/games.ts";
+import { clipIdOf, deletePost, fanClipsToEncode, fanHoldOf, fileAddress, originalOf, seenPosts, type ClipType } from "../../../src/features/creators/creators.ts";
+import { releaseRebuilt, toMake } from "../../../src/features/creators/store/encoding.ts";
+import { factsKeyOf, ladderFolderOf, lookFolderOf } from "../../../src/features/games/games.ts";
 import { restOfFanLook } from "../../../src/features/looks/looks.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
@@ -121,6 +122,58 @@ for (const type of ["video/mp4", "video/webm", "video/quicktime"] as const) {
   });
 }
 
+it("keeps a signed URL blocked when an old rebuild writes after a second lock", async () => {
+  const { id, key, folder } = await shown(), visit = await signed(id);
+  await lock(id);
+  await release((await held(subject(id))).id);
+  const [attempt] = await toMake({ post: id, round: 1 });
+  expect(await lock(id)).toBe("done");
+  await files.put(folder + "240.mp4", sample);
+  await releaseRebuilt(attempt!, () => files.delete(fanHoldOf(key)));
+  expect(await files.head(fanHoldOf(key))).not.toBeNull();
+  expect(await visit()).toBe(404);
+});
+
+it("does not acknowledge a completed lock before the hold is stored", async () => {
+  const { id, key } = await shown(), visit = await signed(id), put = files.put.bind(files);
+  files.put = async (name, data) => {
+    if (name === fanHoldOf(key)) throw new Error("unavailable");
+    await put(name, data);
+  };
+  expect(await lock(id)).toBe("waits");
+  expect((await held(subject(id))).settledAt).toBeNull();
+  files.put = put;
+  await settleCases(files);
+  expect(await visit()).toBe(404);
+});
+
+it("reads the destination without waiting for an unrelated write lock on the post", async () => {
+  const { id } = await shown();
+  await lock(id);
+  const found = await held(subject(id));
+  await db.$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "CreatorPost" WHERE id = ${id} FOR NO KEY UPDATE`;
+    expect(await fanDestination(found.id, restOfFanLook)).toBe("shown");
+  });
+});
+
+it("repairs a crash after recording sizes for a clip shown 91 days ago with no look left", async () => {
+  const { id, key, at } = await shown();
+  expect(+at).toBeLessThanOrEqual(Date.now() - 91 * 86400_000);
+  await lock(id);
+  await release((await held(subject(id))).id);
+  await drain();
+  const still = lookFolderOf(key) + "001.jpg";
+  await files.put(still, bytes("private"));
+  await db.fanClip.update({ where: { postId: id }, data: { encodedAt: new Date(), sizes: [240, 360] } });
+  expect(await db.aiLook.count()).toBe(0);
+  await mendReturns(files);
+  expect(await files.head(still)).toBeNull();
+  expect(await files.head(key)).toBeNull();
+  expect(await files.head(fanHoldOf(key))).toBeNull();
+  expect(await post(id)).toMatchObject({ shownAt: at, state: "shown" });
+});
+
 it("keeps the original first and finishes an interrupted move without serving it", async () => {
   const { id, key, folder } = await shown("video/webm", true), visit = await signed(id);
   const drop = files.delete.bind(files);
@@ -164,7 +217,12 @@ for (const first of ["staff", "delete"]) {
     const staff = () => lockFanPost(id, 1, checker, { files, auth: root.auth, looks: { ...root.looks, postLockSince: "2026-01-01" } });
     if (first === "staff") expect(await staff()).toBe("done");
     expect(await remove(id)).toBe(true);
-    if (first === "delete") expect(await staff()).toBe("gone");
+    if (first === "delete") {
+      expect(await staff()).toBe("gone");
+      expect(tasks).toHaveLength(1);
+      await drain();
+      expect((await held(subject(id))).settledAt).not.toBeNull();
+    }
     expect(await mine(id)).toBeUndefined();
     await settleCases(files);
     expect(await db.childSafetyCase.count()).toBe(1);
@@ -236,6 +294,19 @@ const passes = (id: string, days: number) => db.$transaction(async tx => {
   await tx.$executeRaw`ALTER TABLE "ChildSafetyCase" DISABLE TRIGGER USER`;
   await tx.childSafetyCase.update({ where: { id }, data: { notHarmAt: new Date(notHarmAt!.getTime() - ms), clearsAt: new Date(clearsAt!.getTime() - ms) } });
   await tx.$executeRaw`ALTER TABLE "ChildSafetyCase" ENABLE TRIGGER USER`;
+});
+
+it("clears a kept clip's hold with its case after seven days", async () => {
+  const { id, key } = await shown();
+  await lock(id);
+  const found = await held(subject(id));
+  await remove(id);
+  expect(await release(found.id, true)).toBe("kept");
+  expect(await files.head(fanHoldOf(key))).not.toBeNull();
+  await passes(found.id, 7);
+  await clearCase(found.id, files);
+  expect(await files.head(fanHoldOf(key))).toBeNull();
+  expect(await files.head(found.lockedKey)).toBeNull();
 });
 
 it("keeps the only copy after eight days of encoder trouble and clears it once the sizes are back", async () => {
@@ -319,6 +390,18 @@ it("lets only the owner open the case and plays an MP4 kept at a WebM key before
   expect(response.status).toBe(200);
   expect(response.headers.get("content-type")).toBe("video/mp4");
   expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array(sample));
-  expect(await (await press(admin, { do: "not-harm", gone: false }, id)).json()).toEqual({ result: "back" });
+  // The same owner answers in another tab while a second viewing is opening.
+  const get = files.get.bind(files);
+  let cancelled = false;
+  files.get = async (name, range) => {
+    files.get = get;
+    const file = await get(name, range);
+    if (!file) throw new Error("Missing case copy");
+    await file.body.cancel();
+    expect(await (await press(admin, { do: "not-harm", gone: false }, id)).json()).toEqual({ result: "back" });
+    return { file: file.file, body: new ReadableStream<Uint8Array>({ cancel() { cancelled = true; } }) };
+  };
+  expect((await press(admin, { do: "show" }, id)).status).toBe(409);
+  expect(cancelled).toBe(true);
   expect(tasks).toHaveLength(1);
 });

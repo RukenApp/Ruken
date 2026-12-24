@@ -117,7 +117,11 @@ async function encode(request: IncomingMessage, response: ServerResponse): Promi
     await writeFile(join(outDir, "facts.json"), JSON.stringify(facts));
     response.writeHead(200, { "content-type": "application/gzip" });
     const tar = spawn("tar", ["-cz", "-C", outDir, "."], { signal, killSignal: "SIGKILL", stdio: ["ignore", "pipe", "ignore"] });
-    const closed = new Promise<number | null>(resolve => tar.once("close", resolve));
+    const closed = new Promise<number | null>(resolve => {
+      tar.once("close", resolve);
+      // Failed to spawn. Once a process exists, even an abort error must wait for close.
+      tar.once("error", () => { if (tar.pid === undefined) resolve(null); });
+    });
     tar.on("error", problem => tar.stdout.destroy(problem));
     try {
       await pipeline(tar.stdout, response, { signal });

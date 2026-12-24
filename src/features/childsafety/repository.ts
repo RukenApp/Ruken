@@ -5,7 +5,7 @@ import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { decided, type Decider } from "../actions/actions.ts";
 import { clipIdOf, fanHoldOf, postForCase } from "../creators/creators.ts";
-import { deleteLadderOf, fileIdOf, gameOfFile, holdGame, holdGameOf, isClipKey, ladderFolderOf, lookFolderOf, roomFor } from "../games/games.ts";
+import { deleteLadderOf, dropClipLook, fileIdOf, gameOfFile, holdGame, holdGameOf, isClipKey, ladderFolderOf, lookFolderOf, roomFor } from "../games/games.ts";
 import { appendRecord, takeFile, tell, wasShown, type GameFrom, type Press } from "../record/record.ts";
 import { bringBack, keepLocked, keepWords, quarantine } from "./move.ts";
 import type { AiLock, CaseRow, LockRoom, PostFacts, SafetyCase, SafetyFacts, SafetyKind, Taken } from "./ports.ts";
@@ -231,7 +231,7 @@ async function takeAway(files: FileStore, found: { kind: string; key: string; lo
       await stillHeld(tx)();
       await files.delete(found.key);
     }
-    await files.delete(fanHoldOf(found.key));
+    // The encoder may still be writing sizes from before this lock. Only a completed return can release playback.
     return;
   }
   await quarantine(files, found, stillHeld(tx));
@@ -250,11 +250,8 @@ export async function closeCase(tx: Tx, id: string, files: FileStore, press: Pre
   if (await tx.childSafetyCase.count({ where: { key: found.key, reportedAt: { not: null } } })) return "already";
   if (back && found.settledAt) return "again";
   if (back) {
-    if (found.kind === "fan_clip") {
-      await takeAway(files, found, tx);
-      // Even an old signed address must wait for the *database* to record the new sizes.
-      await keepWords(files, fanHoldOf(found.key), "held");
-    } else await keepLocked(files, found, stillHeld(tx));
+    if (found.kind === "fan_clip") await takeAway(files, found, tx);
+    else await keepLocked(files, found, stillHeld(tx));
     await bringBack(files, found, stillHeld(tx));
   } else if (!isLost(found)) await takeAway(files, found, tx);
   await keepNotHarm(tx, id, press, at, back);
@@ -341,6 +338,7 @@ export function lockGameFile(key: string, by: Decider | AiLock, room: LockRoom, 
   });
 }
 
+export const creatorRead = <T>(run: (db: Tx) => Promise<T>) => run(prisma());
 /** Acquire the post before its case, including during repair and clearing. */
 export const creatorTransaction = <T>(run: (tx: Tx) => Promise<T>) => prisma().$transaction(run, MOVING);
 export const streamCase = (key: string) => key.startsWith("words/stream/");
@@ -352,10 +350,10 @@ async function casePost(tx: Tx, found: Subject, hold = true) {
   if (post.clip) return clipIdOf(post.id, post.clip.round) === found.subjectId ? post : null;
   return post.stream && streamCase(found.key) ? post : null;
 }
-export async function creatorCase(tx: Tx, id: string) {
+export async function creatorCase(tx: Tx, id: string, hold = true) {
   const found = await tx.childSafetyCase.findUnique({ where: { id } });
   if (!found || found.kind !== "fan_clip" && !streamCase(found.key)) return null;
-  const post = copied(found.facts)?.taken ? null : await casePost(tx, found);
+  const post = copied(found.facts)?.taken ? null : await casePost(tx, found, hold);
   return { found, post };
 }
 
@@ -429,8 +427,9 @@ async function putBackMissing(tx: Tx, files: FileStore, found: Subject & { locke
     if (!post?.clip || post.state === "locked" || copied(found.facts)?.taken) return false;
     if (post.clip.encodedAt) {
       // The encoder could have stopped after recording the sizes but before releasing the files.
-      await files.delete(fanHoldOf(found.key));
+      await dropClipLook(files, found.key);
       await files.delete(found.key);
+      await files.delete(fanHoldOf(found.key));
       return false;
     }
     if (!await files.head(found.key)) {
@@ -482,6 +481,8 @@ export async function clearCase(id: string, files: FileStore, clock: Clock = sys
     if (!times.find(one => one.id === id)?.due || cases.some(other => other.id !== id && !other.notHarmAt)) return null;
     // A slow encoder can keep the backup, never the person's details or the right to report late.
     const waitForSizes = await putBackMissing(tx, files, found);
+    if (found.kind === "fan_clip" && !waitForSizes && !await casePost(tx, found))
+      await files.delete(fanHoldOf(found.key));
     await tx.childSafetyCase.update({ where: { id }, data: { facts: {}, settledAt: null } });
     await appendRecord(tx, { actor: "system", at: new Date(clock.epochMs()), action: "child_safety.clear", room: "child_safety", subjectKind: "child_safety", subjectId: id });
     return waitForSizes ? null : found.lockedKey;

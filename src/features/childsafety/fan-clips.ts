@@ -4,7 +4,7 @@ import { decided, type Decider } from "../actions/actions.ts";
 import { afterLock, clipIdOf, fromLock, originalOf, postForCase, toLock, type ClipType, type LockPost, type RestOfLook } from "../creators/creators.ts";
 import { appendRecord, type Press } from "../record/record.ts";
 import type { AiLock } from "./ports.ts";
-import { closeCase, closeWords, creatorCase, creatorTransaction, openCase, reportCase } from "./repository.ts";
+import { closeCase, closeWords, creatorCase, creatorRead, creatorTransaction, openCase, reportCase } from "./repository.ts";
 
 type Tx = Parameters<LockPost>[0];
 type Post = NonNullable<Awaited<ReturnType<typeof postForCase>>>;
@@ -41,13 +41,13 @@ export function lockFanClip(subjectId: string, uploaderId: string, { aiCallId }:
   });
 }
 
-/** The caller hands this to deletion or purge and settles the files after the response. */
-export const lockReportedPost: LockPost = async (tx, postId, at) => {
+/** The purge and delete both open the case under the post lock. */
+export async function lockReported(tx: Tx, postId: string, at: Date) {
   const post = await postForCase(tx, postId);
   if (!post || post.state === "locked" || post.state === "deleted") return;
   if (!post.reports.some(one => one.reason === "child")) throw new Error("Missing open child report");
-  await lock(tx, post, { by: "system" }, at);
-};
+  return lock(tx, post, { by: "system" }, at);
+}
 
 /** A staff press must name the upload they saw and an open report. The owner can act directly. */
 export function lockCreatorPost(id: string, round: number | null, by: Decider, postLockSince: string | null, clock: Clock = systemClock) {
@@ -76,8 +76,8 @@ async function restOf(tx: Tx, post: Post, thingId: string, rest: Rest): Promise<
 
 /** The confirmation and the press use the same rule. The press checks for deletion again. */
 export function fanDestination(id: string, rest: Rest) {
-  return creatorTransaction(async tx => {
-    const about = await creatorCase(tx, id);
+  return creatorRead(async tx => {
+    const about = await creatorCase(tx, id, false);
     if (!about?.post) return "deleted" as const;
     const { post, found } = about;
     const answer = await restOf(tx, post, found.subjectId, rest);

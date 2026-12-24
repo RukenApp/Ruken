@@ -52,3 +52,12 @@ export const recordEncoding = ({ postId, round, state }: Pending, tries: number,
     }
     return count === 1;
   });
+
+/** A new lock can win between committing the sizes and releasing playback. Never remove its marker or its source. */
+export const releaseRebuilt = ({ postId, round }: Pending, release: () => Promise<void>) => prisma().$transaction(async tx => {
+  const held = await tx.$queryRaw<{ id: string }[]>`
+    SELECT p.id FROM "CreatorPost" p JOIN "FanClip" c ON c."postId" = p.id
+    WHERE p.id = ${postId} AND p.state IN ('shown', 'sent_back', 'taken_down')
+      AND c.round = ${round} AND c."encodedAt" IS NOT NULL FOR NO KEY UPDATE OF p`;
+  if (held.length) await release();
+});
