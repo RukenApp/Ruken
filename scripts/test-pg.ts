@@ -15,7 +15,7 @@ if (files.length === 0) {
 }
 // The first test database runs every migration, and the others are copies of it. Made here, it is ready before any test's
 // time starts. Otherwise the four processes would each run every migration at the same moment, and keep only one.
-await (await startTestDatabase()).stop();
+if (process.env.TEST_DATABASE_URL) await (await startTestDatabase()).stop();
 // Each file has databases of its own, so four processes share the files out. GitHub's machine has four processors.
 const { status, error } = spawnSync(process.execPath, ["test", "--parallel=4", ...files, ...process.argv.slice(2)], { stdio: "inherit" });
 if (error) throw error;
