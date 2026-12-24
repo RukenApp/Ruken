@@ -1,10 +1,10 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { runMoneyDay } from "../../../src/features/money/daily.ts";
-import { postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
+import { OlderBooks, postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
 import { inLedger, LedgerClash, postEntry, type LedgerEntry } from "../../../src/features/money/store/ledger.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import { POST } from "../../../src/routes/jobs/money/+server.ts";
-import { asRequest, booksIn, stoppingAt, takingsSaying } from "../../support/books.ts";
+import { asRequest, booksIn, moneyDay, stoppingAt, takingsSaying } from "../../support/books.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -22,9 +22,9 @@ beforeEach(async () => { await books.clear(); });
 
 const NOW = new Date("2027-04-12T09:17:00Z");
 type Takings = ReturnType<typeof takingsSaying>;
-const payments = (takings: Takings = takingsSaying(), on = db) => asRequest(on, () => postPayments({ takings, now: NOW }));
-const refunds = (takings: Takings = takingsSaying(), { now = NOW, on = db } = {}) => asRequest(on, () => postRefunds({ takings, now }));
-const did = (counted: object) => ({ posted: 0, waiting: 0, odd: [], failed: 0, ...counted });
+const payments = (takings: Takings = takingsSaying(), on = db) => asRequest(on, () => postPayments(moneyDay(takings, NOW)));
+const refunds = (takings: Takings = takingsSaying(), { now = NOW, on = db } = {}) => asRequest(on, () => postRefunds(moneyDay(takings, now)));
+const did = (counted: object) => ({ posted: 0, waiting: 0, odd: [], failed: 0, left: 0, ...counted });
 
 describe("the ledger", () => {
   const entry = (more: Partial<LedgerEntry>): LedgerEntry => ({ key: "k", period: toMonth("2027-03"), kind: "correction", lines: [["coinflow:held", 5n], ["platform:costs", -5n]], ...more });
@@ -182,17 +182,27 @@ describe("refunds", () => {
     expect(await db.studioLine.findMany({ where: { kind: "fan_back" } })).toMatchObject([{ makerUserId: maker, period: "2027-04", refId: back!.id, cents: -235 }]);
   });
 
-  it("charges nobody who has left", async () => {
-    for (const [lastDay, status, charged] of [["2027-04-12", "active", true], ["2027-04-11", "active", false], [null, "deleted", false]] as const) {
+  it("takes no more from a maker past their last day than they are still owed, and nothing from one who is gone", async () => {
+    // A fan's part of 235. It is still owed while March isn't final. After that, `owed` is all there is.
+    for (const { lastDay, status = "active", owed, taken } of [
+      { lastDay: "2027-04-12", owed: 0, taken: 235 }, { lastDay: "2027-04-11", taken: 235 }, { lastDay: "2027-04-11", owed: 100, taken: 100 },
+      { lastDay: "2027-04-11", owed: 0, taken: 0 }, { status: "deleted", owed: 100, taken: 0 },
+    ] as { lastDay?: string; status?: "active" | "deleted"; owed?: number; taken: number }[]) {
       await books.clear();
-      const { maker, id } = await brought();
+      const { maker, id } = await brought(), says = `${lastDay} ${status} ${owed}`;
+      if (owed !== undefined) await db.ledgerPeriod.update({ where: { period: "2027-03" }, data: { state: "final", finalAt: NOW } });
+      if (owed) await asRequest(db, () => inLedger(async tx => {
+        await tx.ledgerPeriod.create({ data: { period: "2027-04" } });
+        await postEntry(tx, { key: "owed", period: toMonth("2027-04"), kind: "correction", lines: [["platform:costs", BigInt(owed)], [`maker:${maker}:payable`, -BigInt(owed)]] });
+      }));
       await db.user.update({ where: { id: maker }, data: { status } });
       if (lastDay) await db.moneyLeaving.create({ data: { userId: maker, lastDay: new Date(lastDay), at: NOW } });
       await books.refund(id, "2027-04-10T12:00:00Z");
       await refunds();
-      const from = await books.accounts("refund:refund-" + id);
-      expect(from, `${lastDay} ${status}`).toEqual({ "coinflow:held": -999, "pool:premium:2027-04": 235, "platform:revenue:premium": 470, ...(charged ? { "studios:2027-04": 235, "platform:costs": 59 } : { "platform:costs": 294 }) });
-      expect(await db.studioLine.count({ where: { kind: "fan_back" } })).toBe(charged ? 1 : 0);
+      expect(await books.accounts("refund:refund-" + id), says).toEqual({
+        "coinflow:held": -999, "pool:premium:2027-04": 235, "platform:revenue:premium": 470, "platform:costs": 294 - taken, ...(taken && { "studios:2027-04": taken }) });
+      expect(await db.moneyBack.findMany(), says).toMatchObject([{ makersCents: 235, fanCents: taken, lostCents: 294 - taken }]);
+      expect((await db.studioLine.findMany({ where: { kind: "fan_back" } })).map(({ cents }) => cents), says).toEqual(taken ? [-taken] : []);
     }
   });
 
@@ -263,6 +273,48 @@ describe("the daily job", () => {
     const answer = await job();
     expect([answer.status, await answer.json()]).toEqual([500, { did: { refunds: did({}) }, failed: ["payments"] }]);
     expect(await books.entries()).toEqual({});
+  });
+
+  it("posts nothing on books that hold an entry and no payment", async () => {
+    await asRequest(db, () => inLedger(async tx => {
+      await tx.ledgerPeriod.create({ data: { period: "2027-03" } });
+      await postEntry(tx, { key: "paid:older", period: toMonth("2027-03"), kind: "payment", lines: [["coinflow:held", 5n], ["platform:costs", -5n]] });
+    }));
+    await books.charge("2027-03-05T12:00:00Z");
+    expect(await payments().catch(error => error)).toBeInstanceOf(OlderBooks);
+    expect(await books.entries()).toEqual({ "paid:older": "2027-03" });
+  });
+
+  /** The job by a clock that moves only when `asked` moves it, with 20 ms for each answer. */
+  const run = (takings: Takings, clock = new TestClock("2027-04-12T09:17:00Z")) => asRequest(db, () => runMoneyDay(root as never, clock, takings, { runMs: 8 * 60_000, callMs: 20 }));
+
+  it("still answers when the provider never does, and posts the payment the next day", async () => {
+    await books.charge("2027-03-05T12:00:00Z");
+    expect(await run(takingsSaying({}, () => new Promise(() => {})))).toEqual({ did: { payments: did({ failed: 1 }), refunds: did({}) }, failed: ["payments"] });
+    expect(await books.entries()).toEqual({});
+    expect(await run(takingsSaying())).toMatchObject({ did: { payments: did({ posted: 1 }) }, failed: [] });
+  });
+
+  it("begins nothing after 8 minutes, says how many are left, and goes on the next day", async () => {
+    const first = await books.charge("2027-03-05T12:00:00Z");
+    for (const day of ["06", "07", "08"]) await books.charge(`2027-03-${day}T12:00:00Z`);
+    await run(takingsSaying(), new TestClock("2027-04-11T09:17:00Z"));
+    await books.refund(first, "2027-03-09T12:00:00Z");
+    for (const day of ["10", "11", "12"]) await books.charge(`2027-03-${day}T12:00:00Z`);
+    const clock = new TestClock("2027-04-12T09:17:00Z"), slow = takingsSaying({}, async () => clock.advance({ minutes: 4 }));
+    expect(await run(slow, clock)).toEqual({ did: { payments: did({ posted: 2, left: 1 }), refunds: did({ left: 1 }) }, failed: [] });
+    expect(await run(takingsSaying())).toEqual({ did: { payments: did({ posted: 1 }), refunds: did({ posted: 1 }) }, failed: [] });
+  });
+
+  it("names the step that found something that doesn't fit, and logs its id and why", async () => {
+    const maker = await books.person(), sale = await books.sale(await books.game(maker), maker, "2027-03-06T12:00:00Z");
+    const twice = await books.charge("2027-03-07T12:00:00Z", { paymentId: "pay-" + sale }), log = spyOn(console, "error").mockImplementation(() => {});
+    try {
+      expect(await run(takingsSaying())).toMatchObject({ did: { payments: did({ posted: 1, odd: [{ id: twice, why: "clash" }] }) }, failed: ["payments"] });
+      expect(log.mock.calls).toEqual([[`${twice} doesn't fit the books: clash`]]);
+    } finally {
+      log.mockRestore();
+    }
   });
 
   it("never asks the provider while it holds the ledger", async () => {
