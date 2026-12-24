@@ -5,6 +5,7 @@ import { seed } from "../../../scripts/seed-preview.ts";
 import { storeId } from "../../../scripts/seed-store.ts";
 import type { Viewer } from "../../../src/features/accounts/accounts.ts";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { home, owned, ownedRow } from "../../../src/features/you/you.ts";
 import { ownedCodes } from "../../../src/features/store/store.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -158,7 +159,7 @@ it("keeps what was bought after its maker's account is deleted, and the game sti
   const clock = new TestClock(now.toISOString()), { prisma } = database;
   await requestDeletion({ prisma, clock }, maker);
   clock.advance(15 * 86_400_000);
-  expect(await purgeDueAccounts({ prisma, clock, files: new MemoryFileStore(), secret: "test-secret-that-is-long-enough" })).toBe(1);
+  expect(await purgeDueAccounts({ prisma, clock, files: new MemoryFileStore(), secret: "test-secret-that-is-long-enough", money: leavers(false, clock, prisma) })).toBe(1);
   expect(await prisma.game.findUniqueOrThrow({ where: { id: frog } })).toMatchObject({ makerUserId: "ruken-custodian", state: "live" });
   expect((await prisma.gameExtra.findUniqueOrThrow({ where: { id: storeId("island") } })).offAt).not.toBeNull();
   expect((await owned(buyer, true, now))!.rows).toMatchObject([

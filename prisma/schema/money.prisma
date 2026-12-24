@@ -514,9 +514,9 @@ model ShareAsk {
   split  SplitVersion?
 }
 
-/// One person an ask touches, with the share they would have and their answer. 0 percent is someone who loses theirs. Deleted when
-/// the ask is taken back. SQL: CHECKs "SharePart_percent_check" (0 to 100)
-/// and "SharePart_answered_check" (an answer has its time).
+/// One person an ask touches, with the share they would have and their answer. 0 percent is someone who loses theirs. Once
+/// the ask is taken back nobody sees them, and they are deleted: a no on the 8th day after it, the rest on the day after the ask.
+/// SQL: CHECKs "SharePart_percent_check" (0 to 100) and "SharePart_answered_check" (an answer has its time).
 model SharePart {
   askId      String
   userId     String
@@ -727,8 +727,8 @@ model Payout {
   @@index([state, sendingAt])
 }
 
-/// One question to the provider about a payout, written before it is asked and again with its answer, or an answer two people
-/// entered. Added, never changed or deleted.
+/// One question to the provider about a payout, or an answer two people entered. A send is written before it is asked and again with its
+/// answer, and a look only with its answer. Each row of a payout is later than the one before it. Added, never changed or deleted.
 model PayoutCall {
   id       String         @id @default(cuid(2))
   payoutId String

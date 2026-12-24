@@ -821,6 +821,49 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `ruken kit`, `kit add` and `kit stop`, which asks for the code first, and the API: `tests/api/v1-cli.pg.ts`. The AI tools send the same: `tests/packages/ruken-parity.test.ts`.
 - None can be added in production until Privacy covers it, two at once, and another maker's game: `tests/features/kit/signals.pg.ts` and `making.pg.ts`. Studio's commands ask for the page's own address, a signed-in maker and their own game first: `tests/features/kit/maker-api.test.ts`.
 
+## Maker money (slice 10)
+
+### E2. How someone is paid
+
+- `tests/journeys/money/pay.pw.ts` › `a maker adds a bank after their password`
+- `tests/journeys/money/pay.pw.ts` › `a maker adds a wallet and sees it twice`
+- `tests/journeys/money/pay.pw.ts` › `a maker sends the tax form`
+- Every state at the four layouts with one main button, a whole wallet at 360 pixels, Coinflow down and back, `Try this bank again`, where a code went, the tax form from empty to done, and what each press sends: the stories of `Studio/How you're paid`, checked by `tests/stories/studio-money-pay.pw.ts` and the catalogue.
+- While nobody can be paid, every pay page and command answers `404` to everyone and sends no text: `tests/features/money/pay-routes.test.ts`. It also holds the origin, sign-in and shape of each command, and that the pretend form goes back only to Ruken.
+- A slip in a wallet's address, by its own checksum: `tests/features/money/wallet-address.test.ts`. Which payday is set, and with what: `tests/features/money/pay-page.test.ts`. A wallet is whole only for its owner, and only while staff ask about it: `tests/features/money/ways.pg.ts`.
+- Which way a code went, by text, by email or not at all: `tests/features/accounts/pay-proof.pg.ts`.
+- Privacy says what is kept of how someone is paid only where someone can be: `tests/features/pages/moved.test.ts`.
+
+### D2. Answering an ask for shares
+
+- `tests/journeys/money/share-ask.pw.ts` › `someone says no, is asked again a week later, and says yes on another device`
+- `tests/journeys/money/share-ask.pw.ts` › `an ask that is taken back is gone for the person who was asked`
+- Every state at the four layouts with one main button and no amount, old and new shares next to each other, ten people with long names, a no that only whoever asked reads, and what each press sends: the stories of `Studio/An ask for shares`, checked by `tests/stories/studio-share-ask.pw.ts` and the catalogue.
+- `404` for a stranger, and for everyone while nobody has asked; two devices of one person; an answer that comes after the last yes or a take-back; the limit of 20 presses an hour: `tests/features/money/share-ask-routes.pg.ts`. The origin, the sign-in and the shape of a press: `tests/features/money/share-ask-routes.test.ts`.
+
+### D3. Sharing a studio's money
+
+- Shut in production until the owner's date: nobody can ask, no studio has a public split page, and Privacy doesn't have the line. The gate is `SHARES_SINCE` in `src/features/money/shares.ts`, checked by `tests/features/money/shares-open.test.ts`, with the Privacy line letter for letter.
+- `tests/journeys/money/shares.pw.ts` › `two people agree new shares and they start next month`
+- `tests/journeys/money/shares.pw.ts` › `one no keeps the old shares`
+- `tests/journeys/money/split.pw.ts` › `anyone sees shares and no amounts`
+- The public split page, `/@…/money`, at the four layouts, with ten people with long names and with someone whose name isn't shown: the stories of `Pages/How a studio's money is shared`, checked by `tests/stories/split-page.pw.ts` and the catalogue. Who may open it, and the whole of what its data holds: `tests/features/money/split-page.pg.ts`. Whose names it shows: `tests/features/money/shares.pg.ts`.
+- The form in every state at the four layouts with one main button, and the two parts that Money places, `ShareAsks` and `SharesCard`: the stories of `Studio/Who gets a share`, checked by `tests/stories/studio-shares.pw.ts` and the catalogue. Where Money places the two parts: `tests/stories/studio-money.pw.ts`.
+- Who may ask, what is wrong with an ask, a changed ask that takes the old one's place, an ask that ends when someone in it closes their account, and what each person sees of it: `tests/features/money/shares.pg.ts` and `tests/features/money/shares-routes.pg.ts`. The first also holds that someone new isn't asked again for 7 days after a no and someone who shares not before the next day, that someone who doesn't answer is asked once a day, that a maker asks at most 5 new people a day, that only a friend or a sharer asks someone under 18, that a block ends an ask, that `Ask again` keeps to the rules of a new ask, and that a name stays off the page after an 18th birthday until that person says yes to it. That blocking someone does so from their page, and that the block stands when the ask can't be ended: `tests/features/people/limits.pg.ts`. The origin, the sign-in and the shape of a press: `tests/features/money/shares-routes.test.ts`.
+
+### F1. Money
+
+- `tests/journeys/money/money.pw.ts` › `a maker sees what they earned and when it's paid`
+- `tests/journeys/money/money.pw.ts` › `someone who shares a studio's money sees the studio's and only their own pay`
+- `tests/journeys/money/money.pw.ts` › `a statement adds up and saves as a file`
+- `tests/journeys/money/money.pw.ts` › `a maker with nothing yet sees no money, and can add a bank or share already`
+- `tests/journeys/site/money-budget.pw.ts` › `Money's script stays within its limit over the Studio's home`
+- Who gets in, what each of them reads to the cent, the two words that are all anyone is told of someone else's pay, someone only an ask names, a late statement, a paused payday and the last pay: `tests/features/money/money-page.pg.ts`. The same file has who may read one statement, and what of the others in it.
+- A statement's lines when they are opened, a fix, a month below zero, two games, and a file that didn't save, at the four layouts: the stories of `Studio/Statement`, checked by `tests/stories/studio-statement.pw.ts` and the catalogue.
+- What is in the file, to the cent, and no cell that a spreadsheet would run: `tests/features/studio/statement-file.test.ts`.
+- Every state of the page and of a pay at the four layouts, that no day is promised while something is in the way or to someone under 18, and no bank offered before there is a page for it: the stories of `Studio/Money`, checked by `tests/stories/studio-money.pw.ts` and the catalogue.
+- While nobody can be paid, `/studio/money`, a statement and its file answer `404` to everyone: `tests/features/money/money-routes.test.ts`.
+
 ## Public pages
 
 - The frame round every public page: `src/features/pages/frame/`, drawn by `src/routes/(public)/+layout.svelte`. Its stories: `tests/stories/public.pw.ts`.

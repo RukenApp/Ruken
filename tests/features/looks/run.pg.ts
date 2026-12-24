@@ -4,6 +4,7 @@ import { GAMES, MAKERS, seed } from "../../../scripts/seed-preview.ts";
 import { purgeDueAccounts } from "../../../src/features/accounts/deletion.ts";
 import { beginDeletion, cancelDeletion, finishDeletion } from "../../../src/features/accounts/repository.ts";
 import { lookSoon, sweepLooks } from "../../../src/features/looks/looks.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { appendRecord, looksOn, setAiLimit, wantLook } from "../../../src/features/record/record.ts";
 import { deletePost, editTalk, startTalk, talkRepository } from "../../../src/features/talks/talks.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -390,7 +391,7 @@ describe("while the AI looks", () => {
     const by = await person(), id = await post("[child 90] Meet me", { by }), found = now();
     await withHarmHeld(id, async mend => {
       await beginDeletion(db, by, null, clock.epochMs() - 1, now());
-      const request = await db.deletionRequest.findFirstOrThrow({ where: { userId: by } }), purge = () => finishDeletion(db, request.id, by, now(), "test");
+      const request = await db.deletionRequest.findFirstOrThrow({ where: { userId: by } }), purge = () => finishDeletion(db, request.id, by, now(), "test", [], leavers(false, clock, db).closeMoney);
       expect([await purge(), await hiddenOf("reply", id), (await db.user.findUniqueOrThrow({ where: { id: by } })).status]).toEqual(["waits", { hiddenAt: found, hiddenById: null }, "pending_deletion"]);
       await mend();
       clock.advance(hour);
@@ -406,7 +407,7 @@ describe("while the AI looks", () => {
     await withHarmHeld(id, async (mend, raised) => {
       const day = 24 * hour;
       await beginDeletion(db, by, null, clock.epochMs(), new Date(clock.epochMs() + 14 * day));
-      const purge = () => purgeDueAccounts({ prisma: db, clock, files, secret: "test" }), before = raised().length, news = () => raised().slice(before);
+      const purge = () => purgeDueAccounts({ prisma: db, clock, files, secret: "test", money: leavers(false, clock, db) }), before = raised().length, news = () => raised().slice(before);
       const line = "Error: An account can't be deleted: something that could harm a child has had no case for over a day";
       clock.advance(15 * day);
       expect([await purge(), news()]).toEqual([0, []]);
@@ -709,7 +710,7 @@ describe.each(KINDS)("a %s", kind => {
       .toEqual([{ actor: "ai", action: "child_safety.lock", subjectKind: kind, subjectId: id, detail: { case: locked!.id } }]);
     await beginDeletion(db, by, null, clock.epochMs() - 1, now());
     const request = await db.deletionRequest.findFirstOrThrow({ where: { userId: by } });
-    await finishDeletion(db, request.id, by, now(), "test");
+    await finishDeletion(db, request.id, by, now(), "test", [], leavers(false, clock, db).closeMoney);
     await sweep();
     expect([await hiddenOf(kind, id), await copy(), (await cases(id)).length, await db.aiLook.count()]).toEqual([null, words, 1, 0]);
   });

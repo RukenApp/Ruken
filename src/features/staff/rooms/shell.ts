@@ -5,7 +5,8 @@ import { createChecks } from "../../checks/checks.ts";
 import { safetyRows } from "../../childsafety/childsafety.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { GameError, slugProblem } from "../../games/games.ts";
-import { may, roomAddress, ROOMS, roomsOf, type Power, type Room, type Subject } from "../jobs.ts";
+import { moneyOn } from "../../money/money.ts";
+import { isMoney, may, roomAddress, ROOMS, roomsOf, type Power, type Room, type Subject } from "../jobs.ts";
 import type { Shell } from "./shell.browser.ts";
 import { isStaffAccount, STAFF_HEADERS } from "./sign-in.ts";
 
@@ -21,13 +22,16 @@ export type Access = ReturnType<typeof access>;
 function access({ locals, params }: Event, power: Power) {
   const { staff, viewer } = locals;
   if (!staff || !viewer || !may(staff.job, staff.ticks, power)) throw missing();
+  // Nobody pays on Ruken yet where this is, so there is no such address.
+  const open = (power: Power) => !isMoney(power) || moneyOn(locals.root);
+  if (!open(power)) throw missing();
   const { slug } = params;
   if (slug !== undefined && slugProblem(slug)) throw missing();
   return {
-    staff, viewer, power, userId: staff.userId, slug: slug ?? "", checks: createChecks(locals.root), ai: locals.root.ai, pictures: locals.root.pictures, looker: locals.root.looker, looks: locals.root.looks,
+    staff, viewer, power, open, userId: staff.userId, slug: slug ?? "", checks: createChecks(locals.root), ai: locals.root.ai, pictures: locals.root.pictures, looker: locals.root.looker, looks: locals.root.looks,
     /** Stops here unless this person also has `power`, over the account the press is about when it has one. */
     needs(power: Power, on?: Subject) {
-      if (!may(staff.job, staff.ticks, power, on)) throw missing();
+      if (!open(power) || !may(staff.job, staff.ticks, power, on)) throw missing();
     },
   };
 }
@@ -68,13 +72,13 @@ export async function staffPress(event: PressEvent, power: Power, run: PressRun,
 }
 
 /** The frame round every staff page. `pages` are the staff addresses there are, so a room shows once it has a page. */
-export const shellOf = (pages: readonly string[]) => async ({ staff, viewer }: Access): Promise<Shell> => {
+export const shellOf = (pages: readonly string[]) => async ({ staff, viewer, open }: Access): Promise<Shell> => {
   const waiting = may(staff.job, staff.ticks, ROOMS.child_safety) ? await safetyRows().waiting() : null;
   const first = (id: Room) => Number(!!waiting && id === "child_safety");
   return {
     name: viewer.name, job: staff.job, firstWeek: staff.firstWeek, ticked: !!staff.ticks.length, unreported: waiting && { ...waiting, now: systemClock.epochMs() },
     // A first week is over once they work alone. Its addresses still open, for a page that was kept.
-    rooms: roomsOf(staff.job, staff.ticks).filter(id => staff.firstWeek || id !== "first_week" && id !== "practice").map(id => ({ id, href: roomAddress(id) })).filter(({ href }) => pages.includes(href))
+    rooms: roomsOf(staff.job, staff.ticks).filter(id => staff.firstWeek || id !== "first_week" && id !== "practice").map(id => ({ id, href: roomAddress(id) })).filter(({ id, href }) => pages.includes(href) && open(ROOMS[id]))
       .sort((a, b) => first(b.id) - first(a.id)),
   };
 };

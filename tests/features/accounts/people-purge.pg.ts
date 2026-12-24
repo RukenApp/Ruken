@@ -1,5 +1,6 @@
 import { expect, it } from "bun:test";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase } from "./database.ts";
@@ -9,7 +10,7 @@ it("deletes the banner before the page and purges limits in both directions", as
   const clock = new TestClock("2026-12-01T12:00:00Z");
   const madeAt = new Date(clock.epochMs());
   const files = new MemoryFileStore();
-  const deps = { prisma, clock, files, secret: "test-secret-that-is-long-enough" };
+  const deps = { prisma, clock, files, secret: "test-secret-that-is-long-enough", money: leavers(false, clock, prisma) };
   const bannerKey = "pages/banners/0123456789abcdef.jpg";
   try {
     await prisma.user.createMany({ data: ["member", "friend", "other"].map(id => ({

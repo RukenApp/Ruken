@@ -25,7 +25,7 @@ for (const file of readdirSync(folder).filter(name => name.endsWith(".drives.ts"
 const origin = "https://example.test", jobs = POWERS.every_job;
 const root = { files, auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
-  ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, looker: { name: "fake" }, looks: { saidKey: new Uint8Array(32), postLockSince: "2027-01-31" } };
+  ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, runInBackground: (task: () => Promise<void>) => void task(), pictures: { name: "off" }, links: { name: "local" }, looker: { name: "fake" }, looks: { saidKey: new Uint8Array(32), postLockSince: "2027-01-31" } };
 
 /** Every row of every table, but the counters a limit keeps, which count a refused press too. */
 async function everything(db: TestDatabase["prisma"]) {
@@ -81,7 +81,7 @@ describe("a staff press", () => {
   }
 
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes " + drive.action, drive })))("$n $name", async ({ drive }) => {
-    const { press, action, make, again, same, alone, later, room, limit, status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
+    const { press, action, make, again, same, alone, later, room, limit, also = [], status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
     const { params, body, stale, subject, why, detail, aiCallId } = await make(db, {});
     const before = await everything(db), allowed = jobs.filter(job => may(job, [], power)), who = by ?? allowed.at(-1)!, actorId = "job-" + who;
 
@@ -104,7 +104,8 @@ describe("a staff press", () => {
     const response = await send(drive, params, who, body, once);
     expect([response.status, response.headers.get("cache-control")]).toEqual([status, "private, no-store"]);
     const lines = () => db.staffRecord.findMany({ where: { id: { notIn: seen } } });
-    const written = await lines();
+    const all = await lines(), written = all.filter(line => line.action === action);
+    expect(all.filter(line => line.action !== action).map(line => line.action).sort()).toEqual(also.toSorted());
     expect(written).toEqual([{
       id: expect.any(String), at: expect.any(Date), actor: "person", actorId, job: who, action, room: room ?? (press.includes("/games/") ? "games" : "reports"),
       subjectKind: subject?.kind ?? null, subjectId: subject?.id ?? null, why: why ?? null, doneAlone: false, aiCallId: aiCallId ?? null, detail: detail ?? null,
@@ -116,13 +117,13 @@ describe("a staff press", () => {
     if (again) return;
     await send(drive, params, who, body, once);
     expect(same ? [status] : [404, 409]).toContain((await send(drive, params, who, body)).status);
-    expect(await lines()).toHaveLength(1);
+    expect(await lines()).toHaveLength(1 + also.length);
     expect(await everything(db)).toEqual(after);
   });
 
   /** Someone whose job doesn't have the power, and the tick that gives it or opens more of the room. No tick gives the rest. */
   const TICKED: Partial<Record<Power, [StaffJob, Tick[]]>> = {
-    to_check: ["read_only", ["to_check"]], reports: ["read_only", ["safety"]], look_up: ["read_only", ["help"]], refund: ["read_only", ["help"]], refund_yes: ["read_only", ["money"]], every_job: ["checker", ["record"]] };
+    to_check: ["read_only", ["to_check"]], reports: ["read_only", ["safety"]], look_up: ["read_only", ["help"]], refund: ["read_only", ["help"]], refund_yes: ["read_only", ["money"]], money_see: ["checker", ["money"]], money_move: ["read_only", ["money"]], every_job: ["checker", ["record"]] };
   const LOST: Record<string, (userId: string) => Promise<unknown>> = {
     "is taken off staff": userId => db.staffMember.update({ where: { userId }, data: { endedAt: new Date() } }),
     "is paused": userId => db.staffMember.update({ where: { userId }, data: { pausedAt: new Date() } }),

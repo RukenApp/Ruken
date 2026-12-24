@@ -4,24 +4,14 @@ import { LONGEST_COUNTED_GAP_MS, PLAY_SESSION_LIFE_MS } from "../../play/play.ts
 import { addDays, addMonths, monthOfDay, startOf, toMonth, type Day } from "../calendar.ts";
 import { rulesFor } from "../rules.ts";
 import { nothingYet, type Counted, type MoneyDay } from "./incoming.ts";
-import { inLedger, type LedgerTx } from "./ledger.ts";
+import { inLedger } from "./ledger.ts";
+import { daysMissing } from "./months.ts";
 
 // Each finished Chicago day's play, added up once into one row for each member and game. A month is shared from these rows, so it
 // never reads a play. A beat is stamped by the server's clock, so a day that is over gains none.
 
 /** A run that is behind adds up this many days, so one run stays short. */
 const MOST_DAYS = 40;
-
-/** The days before `end` that play wasn't added up for, from `start` on, or from the day of the first membership payment when that is later. */
-export async function daysMissing(tx: LedgerTx, start: Day | null, end: Day): Promise<Day[]> {
-  const { _min: { paidAt } } = await tx.membershipCharge.aggregate({ _min: { paidAt: true } });
-  if (!paidAt) return [];
-  const first = chicagoDayOf(paidAt.getTime()), from = start && start > first ? start : first, missing: Day[] = [];
-  const done = await tx.playDayRun.findMany({ where: { day: { gte: new Date(from), lt: new Date(end) } }, select: { day: true } });
-  const had = new Set(done.map(({ day }) => day.toISOString().slice(0, 10)));
-  for (let day = from; day < end; day = addDays(day, 1)) if (!had.has(day)) missing.push(day);
-  return missing;
-}
 
 /**
  * Adds up every finished day that wasn't yet, oldest first, also one nobody played on. A closed month gets no more days. A day that

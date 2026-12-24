@@ -1,6 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "bun:test";
 import pg from "pg";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { finishDeletion } from "../../../src/features/accounts/repository.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -68,7 +69,7 @@ async function addSale(tx: Tx, checkoutId: string, makerUserId: string) {
 const salesOf = (checkoutId: string) => db.extraPurchase.findMany({ where: { checkoutId } });
 const stateOf = async (id: string) => (await db.extraCheckout.findUnique({ where: { id } }))?.state;
 
-const purge = () => purgeDueAccounts({ prisma: db, clock, files, secret: SECRET });
+const purge = () => purgeDueAccounts({ prisma: db, clock, files, secret: SECRET, money: leavers(false, clock, db) });
 async function due(userId: string) {
   await requestDeletion({ prisma: db, clock }, userId);
   clock.advance(15 * DAY_MS);
@@ -177,7 +178,7 @@ describe("a buyer leaves", () => {
     let finished!: ReturnType<typeof finishDeletion>;
     await db.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${buyer} FOR UPDATE`;
-      finished = finishDeletion(db, request.id, buyer, new Date(clock.epochMs()), SECRET);
+      finished = finishDeletion(db, request.id, buyer, new Date(clock.epochMs()), SECRET, [], leavers(false, clock, db).closeMoney);
       void finished.catch(() => {});
       await waits(1);
       // The deletion has the account now. A lock that also stopped rows naming the person would hold this one for ever.

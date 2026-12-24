@@ -18,7 +18,9 @@ export type Fix = { cents: number } & ({ makerUserId: string; about: Month; says
 export type FixProblem = "early" | "nothing" | "month" | "gone" | "owed";
 export class FixRefused extends Error {
   override readonly name = "FixRefused";
-  constructor(readonly problem: FixProblem) { super(problem); }
+  // Written out, because plain Node runs the preview's seed and can't read a field in the parameters.
+  readonly problem: FixProblem;
+  constructor(problem: FixProblem) { super(problem); this.problem = problem; }
 }
 
 /** Why a fix can't be made now, or null. For the one who asks, and again with the yes. Only under the ledger's lock. */
@@ -47,8 +49,12 @@ export async function addFix(tx: LedgerTx, askId: string, fix: Fix, now: Date): 
   } });
 }
 
+/** The ask for a payday. */
+export const PAYDAY_ASK = "money_payday";
 /** The ask for a fix. One about a payment, a refund or a dispute that doesn't fit the books has it as its subject: this kind, and the id the daily job named. */
 export const FIX_ASK = "money_fix";
+/** The ask to make a month final. It is about that month, and keeps all that `checkMonth()` answered. */
+export const FINAL_ASK = "money_final";
 export const ODD_MONEY = "money_odd";
 
 /** Which of these rows a fix settled, by the ids the daily job names them by. The yes to a fix about one is what settles it, so nothing else is written. */

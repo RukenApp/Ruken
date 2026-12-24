@@ -1,5 +1,6 @@
 import { error, redirect } from "@sveltejs/kit";
 import { accountsOf } from "../../features/accounts/accounts.ts";
+import { lastPayOf, moneyOn } from "../../features/money/money.ts";
 import { appealOnHold } from "../../features/staff/staff.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -8,8 +9,9 @@ export const load: PageServerLoad = async ({ locals, request, setHeaders }) => {
   const { held, root, consent } = locals;
   if (!held) redirect(303, "/feed");
   setHeaders({ "cache-control": "private, no-store" });
-  const [{ date, maker }, look] = await Promise.all([accountsOf(root).settings(held.userId, consent, root.placeOf(request).country), appealOnHold(held.userId)]);
-  return { held: { ...held.held, look }, leaving: { date, maker }, menu: false, topRow: false };
+  const [{ date, maker }, look, lastPay] = await Promise.all([accountsOf(root).settings(held.userId, consent, root.placeOf(request).country), appealOnHold(held.userId),
+    lastPayOf(moneyOn(root), held.userId)]);
+  return { held: { ...held.held, look }, leaving: { date, maker, lastPay }, menu: false, topRow: false };
 };
 
 export const actions: Actions = {

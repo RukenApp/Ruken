@@ -4,6 +4,7 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import type { RateLimiter } from "../../lib/server/rate-limit.ts";
 import { CLIENT_IP_HEADER, type Auth } from "./auth.ts";
+import type { CodeWent } from "./changed-hands.ts";
 import { codesPausedFor, countWrongCode, hitPasswordChangeLimit } from "./auth-limits-plugin.ts";
 import { clearSignInFailures, recordWrongPassword, reserveSignInAttempt } from "./sign-in-guards.ts";
 import { repository, type AccountDatabase } from "./repository.ts";
@@ -20,7 +21,7 @@ const TEN_MINUTES = 600_000;
 const BANK_FORM = 3_600_000;
 
 type Who = Pick<Viewer, "userId" | "sessionId">;
-type Answer = { outcome: string } | { outcome: string; proof: string };
+type Answer = { outcome: string } | { outcome: string; proof: string } | { outcome: string; end: string };
 
 interface Dependencies {
   db: AccountDatabase;
@@ -30,9 +31,11 @@ interface Dependencies {
   limiter: RateLimiter;
   send: (path: "request-password-reset", address: string, body: object) => Promise<Response>;
   codeFailure: (response: Response) => Promise<string>;
+  /** Which way the last code went, once it has gone. */
+  codeWent: () => Promise<CodeWent>;
 }
 
-export function credentials({ db, clock, root, auth, limiter, send, codeFailure }: Dependencies) {
+export function credentials({ db, clock, root, auth, limiter, send, codeFailure, codeWent }: Dependencies) {
   const { secret, production, baseURL } = root.auth;
   const rows = repository(db, clock);
   const guards = { db, clock, secret };
@@ -107,10 +110,16 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure 
    * settings address runs whatever step it is sent, and nobody can be paid in production yet.
    */
   const pay = {
+    /** A code answers which way it went: `sent` to the phone with this `end`, `emailed`, or `unsent` when it waits for help. Forgot-password says none of it, to anyone. */
     async sure(who: Who, address: string, said: { password: string } | { text: true } | { code: string }): Promise<Answer> {
       const proofs = await proofsOf(who);
       if (!proofs || proofs === "gone") return { outcome: proofs ?? "failed" };
-      if ("text" in said) return textCode(proofs.number, address);
+      if ("text" in said) {
+        const asked = await textCode(proofs.number, address);
+        if (asked.outcome !== "sent") return asked;
+        const went = await codeWent();
+        return went === "text" ? { outcome: "sent", end: proofs.number.slice(-4) } : { outcome: went === "email" ? "emailed" : went === "help" ? "unsent" : "failed" };
+      }
       const wrong = "code" in said ? await consume(proofs.number, said.code, true) : await wrongPassword(proofs, said.password, address);
       return wrong && wrong !== "ok" ? { outcome: wrong } : proofs.grant("pay");
     },

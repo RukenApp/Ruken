@@ -10,7 +10,7 @@ const takeBack = "Take it back";
 const findOut = "Find out what happened, then add a fix line.";
 const askYes = "Ask for a second yes";
 const cantUndo = "This can't be undone.";
-const finalFor = "This can't be undone; a mistake is fixed on next month's statement.";
+const goesFinal = "Its statements go final. This can't be undone; a mistake is fixed on next month's statement.";
 const noAnswer = "Coinflow didn't answer. Try again.";
 const nothingMoved = "Nothing moved.";
 // Someone suspended, under 18 or with no bank waits longer than the next one.
@@ -39,12 +39,14 @@ export const words = {
     started: (name: string, when: string) => `${name} started it ${when}`, yes: (name: string, when: string) => `${name} said yes ${when}`,
     you: (when: string) => `You started it ${when}`, waiting: "Waiting for a second yes. Nothing changes until then.", askYes, takeBack, back,
     moved: "This changed since it was asked. Look again, then ask again.", takenBack: "Taken back. Nothing changed.",
+    /** No answer came in time, and the ask isn't open any more. */
+    late: "This was answered. It took longer than usual.",
     /** What each ask says. Who answers must have the right job, and can't be the one who asked. */
     asks: {
       payday: { ask: (who: string, amount: string, n: number) => `${who}: pay ${amount} to ${people(n)}?`, yes: "Yes, pay everyone", no: "No, don't pay yet",
         does: (day: string) => `Nothing goes out before ${day}. Anyone who runs payday can stop it, but not a payout that's already on its way.` },
       month: { ask: (who: string, month: string) => `${who}: close ${month}?`, yes: "Yes, close it", no: "No, not yet",
-        does: (n: number) => `${areFinal(n)} after this. ${finalFor}` },
+        does: goesFinal },
       hold_paid: { ask: (who: string, name: string, amount: string) => `${who}: pay ${name}'s held ${amount}?`, yes: "Yes, pay it", no: "No, keep holding",
         does: owedAgain },
       hold_fake: { ask: (who: string, name: string, amount: string) => `${who}: send ${name}'s held ${amount} back to the makers' pool?`, yes: "Yes, it was fake play", no: "No, keep holding",
@@ -65,19 +67,25 @@ export const words = {
   ruken: {
     state: { open: (month: string) => `${month} · not closed yet`, closed: (month: string) => `${month} · waits to go final`, final: (month: string, day: string) => `${month} · final since ${day}` },
     year: "This year", none: "No money yet", noneLine: "It shows here once someone pays.", save: "Save as a file", failed: "The numbers didn't load",
-    in: "Money in", keeps: "Ruken keeps", keepsLine: "After tax and payment fees", keepsWhy: (percent: string) => `Half of what memberships leave, and ${percent} of what extras leave.`,
+    in: "Money in", keeps: "Ruken keeps", keepsLine: "After tax, payment and payout fees, refunds, disputes and fixes", keepsWhy: (percent: string) => `Half of what memberships leave, and ${percent} of what extras leave.`,
     owed: "Owed to makers", paidOn: (day: string) => `Paid on ${day}`, soFar: (paid: string, owed: string) => `Paid so far ${paid} · still owed ${owed}`,
-    went: "Where the money went", makers: "Makers", own: "Ruken", fees: "Tax and payment fees", costs: "Lost fees and payout fees",
+    went: "Where the money went", makers: "Makers", own: "Ruken", fees: "Tax and payment fees", costs: "Lost fees and payout fees", again: "Given back a second time", fixed: "Fixes to Ruken's books",
     memberships: "Memberships", half: "half of what's left goes to the makers' pool", extras: (n: number) => `Extras sold · ${n.toLocaleString("en-US")}`, share: (percent: string) => `Ruken keeps ${percent} of what's left`,
-    given: "Refunds and disputes", back: (amount: string) => `${amount} back to members`, disputed: (amount: string) => `${amount} in dispute`,
-    later: (amount: string) => `${amount} from longer payments waits until their last day`,
+    given: "Refunds and disputes", back: (amount: string) => `${amount} back to the people who paid`, turned: (amount: string) => `${amount} came back from disputes we lost before`,
+    disputed: (amount: string) => `${amount} in dispute`, earlier: (amount: string) => `${amount} still in dispute from earlier`,
+    // A payment for longer than a month is put aside, and then shared out or given back.
+    aside: (amount: string) => `${amount} from longer payments was put aside until their last day`,
+    split: (amount: string) => `${amount} from longer payments is counted now that their last day has passed`,
+    freed: (amount: string) => `${amount} that was put aside went back to the people who paid`,
+    onward: (amount: string) => `${amount} of the makers' pool wasn't shared out. It goes into next month's.`,
+    brought: (amount: string) => `${amount} of what makers are owed came from last month's pool.`,
     rooms: {
       payday: (day: string) => `Payday, ${day}`, held: "Held payouts", disputes: "Refunds and disputes", people: "Who can be paid", close: (month: string) => `Close ${month}`,
       cashOut: "Cash out Ruken's share", questions: "Money questions", fix: "Add a fix line",
     },
     lines: {
       asked: "Waits for a second yes", yours: "Needs your yes", none: "Nothing waiting", held: (n: number, amount: string) => `${n.toLocaleString("en-US")} held · ${amount}`,
-      disputes: (n: number) => `${some(n, "dispute", "disputes")} to answer`, cant: (n: number, amount: string) => `${people(n)} can't be paid yet · ${amount}`,
+      disputes: (n: number) => `${some(n, "dispute", "disputes")} to answer`, cant: (n: number, amount: string) => `${people(n)} can't be paid yet · ${amount}`, due: "Ready to check and close", early: (day: string) => `Can close from ${day}`,
       ready: (amount: string) => `${amount} ready`, questions: (n: number) => `${some(n, "question", "questions")} to answer`, closed: (day: string) => `Final since ${day}`,
     },
     // What the books couldn't take in, and what to do about each. `why` and `todo` have the same keys.
@@ -100,25 +108,38 @@ export const words = {
     noRefund: "Extras and season passes are never refunded. Only membership is.", missing: "This payment isn't here.",
   },
   close: {
-    title: (month: string) => `Close ${month}`, waits: (day: string) => `Statements go final once these agree, from ${day}.`, done: (day: string) => `Closed on ${day}. Statements are final.`,
-    early: (month: string, day: string) => `${month} can go final from ${day}.`, first: (month: string) => `${month} isn't final yet. Close it first.`, days: (month: string) => `We're still adding up ${month}'s play.`,
-    check: "Check it against Coinflow", again: "Check again", checking: "Checking…", checked: (when: string) => `Checked ${when}`, none: "Not checked yet", old: "This check is too old. Check again before you close.", down: "Couldn't reach Coinflow. Try again.",
-    ours: "Our books", theirs: "Coinflow", came: (amount: string) => `${amount} in`, holds: (amount: string) => `Coinflow holds ${amount}`, should: (amount: string) => `Our books say it holds ${amount}`,
-    agrees: "Everything matches.", differs: "These don't match. Fix them first.", less: (amount: string) => `${amount} less than our books`, more: (amount: string) => `${amount} more than our books`,
+    room: "Close a month", title: (month: string) => `Close ${month}`, waits: (day: string) => `Statements go final once these agree, from ${day}.`, done: (day: string) => `Closed on ${day}. Statements are final.`,
+    early: (month: string, day: string) => `${month} can go final from ${day}.`, first: "An earlier month isn't final yet. Close it first.", days: (month: string) => `We're still adding up ${month}'s play.`,
+    check: "Check it against Coinflow", again: "Check again", checking: "Checking…", checked: (when: string) => `Checked ${when}`, none: "Not checked yet", old: "This check is too old. Check again before you close.", oldAsk: "This check is too old now. Take back the ask or say no to it, then check again.", down: "Couldn't reach Coinflow. Try again.",
+    moved: "Money moved while we checked. Try again in a minute.", since: "The books changed since this check. Check again.", sinceAsk: "The books changed since this check. Take back the ask or say no to it, then check again.",
+    /** The check that the Close press makes found more to know than the one that was read. */
+    news: "This check found more that waits, or that we had to guess about. Read it, then close.",
+    ours: "Our books", theirs: "Coinflow", holds: (amount: string) => `Coinflow holds ${amount}`, should: (amount: string) => `Our books say it holds ${amount}`,
+    agrees: "Everything matches.", differs: "These don't match. Fix them first.",
+    /** Over a list with nothing in it that anyone here can fix. */
+    waitsFirst: "Not everything is settled yet. There's nothing to fix.",
     differ: {
-      theirs: (id: string, amount: string) => `${id}: Coinflow has ${amount}, and our books don't.`, ours: (id: string, amount: string) => `${id}: our books have ${amount}, and Coinflow doesn't.`,
-      amount: (id: string, theirs: string, ours: string) => `${id}: Coinflow says ${theirs}, and our books say ${ours}.`, fee: (id: string) => `${id} has waited over 14 days for its fee. Write to Coinflow. Don't add a fix line.`,
+      /** What it is, by its number. A refund goes by the number of its payment. */
+      payment: (id: string) => `Payment ${id}`, refund: (id: string) => `The refund of payment ${id}`, dispute: (id: string) => `Dispute ${id}`,
+      theirs: (what: string, amount: string) => `${what}: Coinflow has ${amount}, and our books don't.`, ours: (what: string, amount: string) => `${what}: our books have ${amount}, and Coinflow doesn't.`,
+      amount: (what: string, theirs: string, ours: string) => `${what}: Coinflow says ${theirs}, and our books say ${ours}.`, fee: (what: string) => `${what} has waited over 14 days for its fee. Write to Coinflow. Don't add a fix line.`,
       balance: (amount: string) => `${amount} is off, and no payment or payout explains it.`, sending: "A payout is on its way right now. Check again in an hour.",
+      more: (n: number) => `And ${n.toLocaleString("en-US")} more.`,
     },
-    // Named, and none of them stops a month.
+    // Named, and none of them stops a month. Both people read these before the second yes.
     fine: {
-      title: "Known, and fine for now", fee: (n: number, amount: string) => `${some(n, "payment waits", "payments wait")} for a fee · ${amount}`,
-      sending: (amount: string) => `A payout of ${amount} may have left. We're asking Coinflow.`, stuck: (amount: string) => `A payout of ${amount} may have come back. We're asking Coinflow.`,
+      title: "Known, and fine for now", none: "No money is waiting, and we didn't have to guess about any payout.", fee: (amount: string) => `Payments that wait for their fee: ${amount}`, back: (amount: string) => `Refunds that aren't in our books yet: ${amount}`,
+      gone: (amount: string, who: string) => `${amount} to ${who} may have left. We count it as gone.`, cameBack: (amount: string, who: string) => `${amount} to ${who} may have come back. We count it as back.`,
+      ruken: "Ruken", number: (id: string) => `Payout ${id}`, goneFees: (amount: string) => `Fees of the payouts we count as gone: ${amount}`, backFees: (amount: string) => `Fees that came back with a payout: ${amount}`,
+      // A page that is opened again has only what was written down of the check, and that names no payout.
+      allGone: (amount: string) => `Payouts we count as gone, with their fees: ${amount}`, allBack: (amount: string) => `Payouts we count as back, with their fees: ${amount}`, which: "Check again to see which payouts.",
     },
-    go: (month: string) => `Close ${month}`, ask: (month: string) => `Close ${month}?`, line: (n: number) => `${some(n, "statement goes", "statements go")} final. ${finalFor}`,
-    asked: "Waiting for a second yes. Nothing is final until then.", closed: (month: string, n: number) => `${month} is closed. ${areFinal(n)}.`, by: (first: string, second: string) => `${first} asked and ${second} said yes`, byOne: (name: string) => `${name} · done alone`,
-    failed: "It didn't add up, so nothing went final. Check again.", later: "Found something later? Add a fix line to the next statement.",
-    file: "File for the accountant", fileLine: "It has ids and amounts, and no names.", fileName: (month: string) => `ruken-${month}.csv`, saved: (file: string) => `File saved: ${file}.`, past: "Past months", pastLine: (day: string) => `Closed ${day}`, noPast: "No month is closed yet.",
+    go: (month: string) => `Close ${month}`, ask: (month: string) => `Close ${month}?`, line: goesFinal, once: "We ask Coinflow once more first.",
+    asked: "Waiting for a second yes. Nothing is final until then.", closed: (month: string, n: number) => `${month} is closed. ${areFinal(n)}.`, saidYes: (month: string) => `${month} is closed. Its statements are final.`, by: (first: string, second: string) => `${first} asked and ${second} said yes`, byOne: (name: string) => `${name} · done alone`,
+    failed: "It didn't add up, so nothing went final. Someone has to look at the books.", later: "Found something later? Add a fix line to the next statement.",
+    file: "Save the books as a file", fileLine: "It has ids and amounts, and no names.", fileEarly: "You can save a month's books once it's final.", fileName: (month: string) => `ruken-books-${month}.csv`,
+    columns: { day: "Day", what: "What", id: "Id", payment: "Payment", paid: "Paid, US dollars", fee: "Card fee, US dollars", account: "Account", moved: "Moved, US dollars" },
+    past: "Past months", pastLine: (day: string) => `Closed ${day}`, noPast: "No month is closed yet.",
   },
   disputes: {
     title: "Refunds and disputes", line: "A dispute is a bank asking for money back for a member.", none: "No disputes", noneLine: "No bank is asking for money back.",
@@ -204,7 +225,7 @@ export const words = {
     /** Staff read why. The keys are what `payState()` answers. */
     why: {
       off: "Payouts aren't on", suspended: "Suspended", "in-flight": "We're asking Coinflow about their last pay", owes: "Below zero", nothing: "Nothing owed", "under-18": "Under 18", "no-way": "No bank or wallet", "bank-no": "Bank or wallet said no last payday",
-      confirm: "New wallet not confirmed", checking: "Coinflow is checking them", "check-no": "Coinflow couldn't check who they are", tax: "No tax form, or one to fix", "next-time": "Bank or wallet came on or after the 10th", small: "Under the least we pay", ready: "Ready",
+      confirm: "New wallet not confirmed", checking: "Coinflow is checking them", "check-no": "Coinflow couldn't check who they are", tax: "No tax form, or one to fix", "next-time": "Bank or wallet came on or after the 10th", small: "Under the least we pay", "pay-no": "Coinflow said no twice, so ask it why", ready: "Ready",
     },
     /** For `check-no`, when Coinflow never checked them. */
     notChecked: "Coinflow hasn't checked who they are yet",
@@ -235,11 +256,10 @@ export const words = {
   /** Money rights for one person on staff. */
   tick: {
     line: "Start payday and cash out, say yes to money, and refunds", ask: (name: string) => `Let ${name} start and say yes to money?`,
-    does: (name: string) => `${name} could start payday and cash out, and be the second yes on someone else's. Nobody can say yes to money they started.`, yes: (name: string) => `Yes, let ${name}`,
+    does: (name: string) => `${name} could start payday and cash out, and be the second yes on someone else's. Nobody can say yes to money they started, unless they're the only one who can.`, yes: (name: string) => `Yes, let ${name}`,
   },
   /** One sentence for each money line in the Record, in the shape of `record.did` in ../staff. No line holds an amount or an address. */
   did: {
-    checked: (who: string, month: string) => `${who} checked ${month} against Coinflow`, askedMonth: (who: string, month: string) => `${who} asked to close ${month}`, closed: (who: string, month: string) => `${who} said yes to closing ${month}`,
     started: (who: string, day: string) => `${who} started payday for ${day}`, approved: (who: string, day: string) => `${who} said yes to payday for ${day}`, stopped: (who: string, day: string) => `${who} stopped payday for ${day}`,
     looked: (who: string, about: string) => `${who} asked Coinflow about the pay of ${about}`, askedSaid: (who: string, about: string) => `${who} put in what Coinflow said about the pay of ${about}`, said: (who: string, about: string) => `${who} said yes to what Coinflow said about the pay of ${about}`,
     confirm: (who: string, about: string) => `${who} asked ${about} to confirm a new wallet`, held: (who: string, about: string) => `${who} held money of ${about}`, askedPay: (who: string, about: string) => `${who} asked to pay the held money of ${about}`, askedFake: (who: string, about: string) => `${who} asked to send the held money of ${about} back to the pool`,
@@ -247,6 +267,6 @@ export const words = {
     fought: (who: string, about: string) => `${who} answered a dispute of ${about}`, askedGive: (who: string, about: string) => `${who} asked to give back the disputed money of ${about}`, gave: (who: string, about: string) => `${who} gave back the disputed money of ${about}`,
     askedFix: (who: string, about: string) => `${who} asked for a fix line for ${about}`, fixed: (who: string, about: string) => `${who} said yes to a fix line for ${about}`, askedBooks: (who: string) => `${who} asked to fix Ruken's books`, booksFixed: (who: string) => `${who} said yes to a fix of Ruken's books`,
     askedCash: (who: string) => `${who} asked to cash out Ruken's share`, cashed: (who: string) => `${who} said yes to a cash-out`, kept: (who: string) => `${who} changed what Ruken keeps back`, way: (who: string) => `${who} changed where Ruken's money goes`,
-    answered: (who: string, about: string) => `${who} answered a money question of ${about}`, payment: (who: string) => `${who} opened a payment`, file: (who: string, month: string) => `${who} saved the accountant's file for ${month}`,
+    answered: (who: string, about: string) => `${who} answered a money question of ${about}`, payment: (who: string) => `${who} opened a payment`,
   },
 };

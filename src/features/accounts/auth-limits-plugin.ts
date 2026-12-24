@@ -18,7 +18,9 @@ import { hashNumber } from "./phone.ts";
 // only from several addresses at once, as better-auth allows each one 5 an hour.
 //
 // They count any number typed in, with or without an account, and refuse it the same way, so a limit reached says
-// nothing about who has an account. The key holds the keyed hash of the number (`hashNumber`), never the number.
+// nothing about who has an account. Only someone with an account can ask for a code while signed in ("Is it you?" before
+// how they're paid changes, and "Forgot it?" in Settings), so those asks have the same limits under keys of their own:
+// counted together, forgot password would answer "too many tries" to a stranger just where someone has an account. The key holds the keyed hash of the number (`hashNumber`), never the number.
 //
 // This must be the first plugin with a "before" hook on these paths: a request refused here should not use up one of
 // the number's ten password guesses (sign-in pause).
@@ -137,6 +139,8 @@ export async function hitPasswordChangeLimit(
 export interface AuthLimitsOptions extends WrongCodeDeps {
   /** The header auth.ts trusts for the client address. Every route overwrites it. */
   clientIpHeader: string;
+  /** The header on a request from someone who is signed in, about their own number. Nothing from outside keeps it. */
+  signedInHeader: string;
 }
 
 /** The number a request names, or undefined when the body has none (the endpoint's own validation refuses that). */
@@ -146,7 +150,7 @@ function numberOf(body: unknown): string | undefined {
 }
 
 export function authLimitsPlugin(options: AuthLimitsOptions): BetterAuthPlugin {
-  const { limiter, secret, clientIpHeader } = options;
+  const { limiter, secret, clientIpHeader, signedInHeader } = options;
   return {
     id: "auth-number-limits",
     // Limits nothing: it matches no path. better-auth deletes rows of the shared table that are older than the longest
@@ -163,10 +167,11 @@ export function authLimitsPlugin(options: AuthLimitsOptions): BetterAuthPlugin {
 
             const numberKey = hashNumber(number, secret);
             const clientAddress = ctx.headers?.get(clientIpHeader) ?? "unknown";
+            const path = ctx.path + (ctx.headers?.has(signedInHeader) ? ":signed-in" : "");
             for (const limit of limits) {
               const key = limit.perClientAddress
-                ? `api:auth:${ctx.path}:${clientAddress}:${numberKey}`
-                : `api:auth:${ctx.path}:${numberKey}${limit.suffix === undefined ? "" : `:${limit.suffix}`}`;
+                ? `api:auth:${path}:${clientAddress}:${numberKey}`
+                : `api:auth:${path}:${numberKey}${limit.suffix === undefined ? "" : `:${limit.suffix}`}`;
               const result = await limiter.hit(key, limit.rule);
               if (!result.allowed) {
                 throw new APIError("TOO_MANY_REQUESTS", {

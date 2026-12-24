@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bun:test";
 import { runMoneyDay } from "../../../src/features/money/daily.ts";
 import { OlderBooks, postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
-import { inLedger, LedgerClash, postEntry, type LedgerEntry } from "../../../src/features/money/store/ledger.ts";
+import { inLedger, LedgerClash, postEntries, postEntry, type LedgerEntry } from "../../../src/features/money/store/ledger.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import { POST } from "../../../src/routes/jobs/money/+server.ts";
 import { asRequest, booksIn, moneyDay, stoppingAt, takingsSaying } from "../../support/books.ts";
@@ -37,6 +37,17 @@ describe("the ledger", () => {
     expect(await post({ lines: lines.toReversed() })).toBe("already");
     const kept = await db.journalLine.findMany({ select: { account: true, amount: true, makerUserId: true }, orderBy: { account: "asc" } });
     expect(kept).toEqual([{ account: "coinflow:held", amount: 5n, makerUserId: null }, { account: `maker:${maker}:payable`, amount: -5n, makerUserId: maker }]);
+  });
+
+  it("posts many at once, each with its own lines, and only the new ones", async () => {
+    await post();
+    const more = [entry({}), entry({ key: "fix:two", lines: [["coinflow:held", 7n], ["platform:costs", -7n]] }), entry({ key: "fix:none", lines: [] }), entry({ key: "fix:three", lines: [["coinflow:held", -2n], ["platform:costs", 2n]] })];
+    const all = (entries: LedgerEntry[]) => asRequest(db, () => inLedger(tx => postEntries(tx, entries)));
+    expect(await all(more)).toBe(2);
+    expect([await books.accounts("fix:two"), await books.accounts("fix:three"), await all(more)]).toEqual([{ "coinflow:held": 7, "platform:costs": -7 }, { "coinflow:held": -2, "platform:costs": 2 }, 0]);
+    // One that clashes keeps all of them out.
+    await expect(all([entry({ key: "fix:four" }), entry({ key: "fix:two" })])).rejects.toBeInstanceOf(LedgerClash);
+    expect(Object.keys(await books.entries()).sort()).toEqual(["fix:k", "fix:three", "fix:two"]);
   });
 
   it("refuses one key with other lines, and lines that don't add up to zero", async () => {

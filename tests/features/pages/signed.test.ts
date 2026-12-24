@@ -5,6 +5,8 @@ import { COOKIES_CHANGED, PRIVACY_CHANGED, TERMS_CHANGED } from "../../../src/fe
 const dates = [TERMS_CHANGED, PRIVACY_CHANGED, COOKIES_CHANGED];
 
 it("accepts approval earlier on the same UTC day, but requires a new yes after a later edit", () => {
+  // Days of its own, so the pages can move without it.
+  const dates = [new Date("2026-12-19T12:00:00Z"), new Date("2026-12-20T12:00:00Z")];
   const approval = "2026-12-20T09:00:00Z";
   expect(isSignedForLegal(approval, dates)).toBe(true);
   expect(isSignedForLegal(approval, [new Date("2026-12-21T12:00:00Z"), ...dates])).toBe(false);

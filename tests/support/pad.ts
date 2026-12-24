@@ -168,7 +168,7 @@ export async function padTo(page: Page, target: Locator): Promise<void> {
 /**
  * Checks the pad reaches every control the Tab key reaches on this screen: it walks Tab once round to list them, then
  * from the first press moves the pad's focus every way from every control it has reached, and fails naming any that
- * no move ever landed on.
+ * no move ever landed on. A frame marked `data-no-pad` is left out: it holds a page that takes no gamepad.
  */
 export async function padReachesEverything(page: Page): Promise<void> {
   // The pad is read by the page's script, so a press before it has started is not seen.
@@ -249,8 +249,9 @@ export async function padReachesEverything(page: Page): Promise<void> {
   }
   const missed = await page.evaluate(
     (ids) =>
-      ids.map((id) => {
+      ids.flatMap((id) => {
         const one = document.querySelector<HTMLElement>(`[data-tab-stop="${id}"]`);
+        if (one?.matches("iframe[data-no-pad]")) return [];
         return one === null
           ? id
           : (one.getAttribute("aria-label") ?? one.innerText).trim() || one.outerHTML.slice(0, 400);

@@ -9,6 +9,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickMoneyDeskWords } from "../../lib/words/moneydesk/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import type { StaffJob } from "./jobs.ts";
   import { pressTeam, type PersonView } from "./rooms/people.browser.ts";
@@ -114,7 +115,8 @@
       <p class="hint">{w.canLine}</p>
       <div>
         {#each changes ? now.ticks : has as one (one.room)}
-          {@const { name, line } = words.ticks[one.room]}
+          {@const { name } = words.ticks[one.room]}
+          {@const line = one.room === "money" && now.pays ? pickMoneyDeskWords(locale).tick.line : words.ticks[one.room].line}
           {#if one.state === "inJob" || !changes}<div class="has"><span><b>{name}</b><small>{line + ". " + ticked(one)}</small></span><Icon name="check" /></div>
           {:else}
             <div data-do="tick-{one.room}">

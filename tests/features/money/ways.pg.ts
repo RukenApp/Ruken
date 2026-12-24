@@ -6,6 +6,7 @@ import { readPayouts, readTaxForms } from "../../../src/features/money/answers.t
 import type { Payouts, TaxForms } from "../../../src/features/money/ports.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import { payState } from "../../../src/features/money/pay-state.ts";
+import { payPage, taxForm } from "../../../src/features/money/pay-page.ts";
 import { markWay, waysOf } from "../../../src/features/money/store/ways.ts";
 import { payWays } from "../../../src/features/money/ways.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -17,7 +18,8 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 // How a person says where their money goes (slice 10, section 6.3), on a real database and with the fakes behind the ports.
 
 const password = "eight123", ip = "192.0.2.1", back = "/studio/money/pay", MINUTE = 60_000;
-const WALLET = "0x8b41D2c7aE90F35b6C1d7E24a9B05f6Ce1d83fA9", OTHER = "0x1111D2c7aE90F35b6C1d7E24a9B05f6Ce1d87Bc2";
+// Three of the addresses EIP-55 is published with.
+const WALLET = "0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed", OTHER = "0xfB6916095ca1df60bB79Ce92cE3Ea74c37c5d359", THIRD = "0xdbF03B407c01E7cD3CBea99509d93f8DDDC8C6FB";
 const root = {
   auth: { baseURL: "http://localhost:5173", secret: "test-secret-long-enough-for-better-auth", production: false },
   mailer: createSinkMailer(), texter: createFakeTexter(), runInBackground: (task: () => Promise<void>) => void task(),
@@ -41,11 +43,11 @@ async function request<T>(work: () => Promise<T>): Promise<T> {
 }
 
 type Ports = { payouts?: Partial<Payouts>; taxForms?: Partial<TaxForms> };
-/** Someone with a password and two sessions, at this time. `ports` answer in place of the fakes. */
-async function person(time = "2026-12-01T18:00:00Z", ports: Ports = {}) {
+/** Someone with a password and two sessions, at this time. `ports` answer in place of the fakes, and `adultOn` is their 18th birthday. */
+async function person(time = "2026-12-01T18:00:00Z", ports: Ports = {}, adultOn: Date | null = new Date("2020-01-01T00:00:00Z")) {
   const clock = new TestClock(time), userId = "payee" + ++made, expiresAt = new Date("2030-01-01T00:00:00Z");
   await db.user.create({ data: {
-    id: userId, name: userId, email: userId + "@test.ruken.invalid", phoneNumber: "+131255501" + String(made).padStart(2, "0"), phoneNumberVerified: true,
+    id: userId, name: userId, email: userId + "@test.ruken.invalid", phoneNumber: "+131255501" + String(made).padStart(2, "0"), phoneNumberVerified: true, adultOn,
     accounts: { create: { providerId: "credential", accountId: userId, password: hash } },
     sessions: { create: [userId, userId + "-other"].map(id => ({ id, token: id, expiresAt })) },
   } });
@@ -103,15 +105,15 @@ it("saves nothing without a proof, or with an old one, another session's, anothe
 
 it("saves a wallet whole for payday, and answers with its end and the payday it is for", async () => {
   const { userId, wallet, rows } = await person();
-  expect(await wallet(` ${WALLET} `)).toEqual({ outcome: "saved", kind: "usdc", last4: "3fA9", from: "2026-12-15" });
-  expect(await rows()).toMatchObject([{ userId, kind: "usdc", address: WALLET, network: "Base", token: null, last4: "3fA9", refusedAt: null }]);
+  expect(await wallet(` ${WALLET} `)).toEqual({ outcome: "saved", kind: "usdc", last4: "eAed", from: "2026-12-15" });
+  expect(await rows()).toMatchObject([{ userId, kind: "usdc", address: WALLET, network: "Base", token: null, last4: "eAed", refusedAt: null }]);
   const [shown] = await request(() => waysOf(userId));
   expect(Object.keys(shown ?? {}).sort()).toEqual(["addedAt", "confirmAskedAt", "confirmedAt", "id", "kind", "last4", "network", "refusedAt"]);
 });
 
 it("takes nothing that isn't an address on the network it names, and doesn't count it as a change", async () => {
   const { who, run, proof, wallet, rows } = await person(), sure = await proof();
-  for (let i = 0; i < 2; i++) for (const address of [undefined, null, 7, "", "hello", WALLET.slice(0, -1), WALLET + "0", WALLET.slice(2), WALLET.replace("8", "g"), "0x" + "0".repeat(40), `${WALLET}\n${OTHER}`])
+  for (let i = 0; i < 2; i++) for (const address of [undefined, null, 7, "", "hello", WALLET.slice(0, -1), WALLET + "0", WALLET.slice(2), WALLET.replace("5", "g"), WALLET.replace("5", "6"), WALLET.replace("aAeb", "AAeb"), "0x" + "0".repeat(40), `${WALLET}\n${OTHER}`])
     expect(await run(ways => ways.saveWallet(who, { address, proof: sure })), String(address)).toEqual({ outcome: "address" });
   expect(await rows()).toEqual([]);
   expect(await wallet(WALLET)).toMatchObject({ outcome: "saved" });
@@ -123,7 +125,7 @@ it("counts a way saved at the last moment before the 10th for this payday, and o
   // The one from before stays, so this payday still has a way to go.
   early.clock.advance(1);
   expect(await early.wallet(OTHER)).toMatchObject({ outcome: "saved", from: "2027-01-15" });
-  expect((await early.rows()).map(({ last4 }) => last4)).toEqual(["3fA9", "7Bc2"]);
+  expect((await early.rows()).map(({ last4 }) => last4)).toEqual(["eAed", "d359"]);
 });
 
 it("adds the bank the provider has, once, however often its form is finished", async () => {
@@ -158,7 +160,7 @@ it("changes nothing while the provider is down, and picks up where it was once i
     const sure = await proof();
     expect(await run(ways => ways.openBank(who, { back, proof: sure }))).toEqual({ outcome: "down" });
     expect(await run(ways => ways.openTax(who, { where: "us", back, proof: sure }))).toEqual({ outcome: "down" });
-    expect(await run(ways => ways.look(who))).toEqual({ outcome: "down" });
+    expect(await run(ways => ways.look(who))).toEqual({ outcome: "down", check: true, tax: true });
     up = true;
     const opened = await form();
     up = false;
@@ -179,13 +181,15 @@ it("doesn't use a refused bank again until they say to try it again, whatever a 
   await one.wallet(WALLET);
   await db.payoutWay.update({ where: { id: first.id }, data: { refusedAt: new Date(one.clock.epochMs()) } });
   one.clock.advance(MINUTE);
-  expect(await one.again(first.id)).toEqual({ outcome: "refused" });
+  // It says which one, so the press that tries it again can name it.
+  const no = { outcome: "refused", kind: "bank", last4: "4410", way: first.id } as const;
+  expect(await one.again(first.id)).toEqual(no);
   // The form was left unfinished, so the provider answers with the bank it has. The wallet stays their choice.
-  expect(await one.finish(await one.form())).toEqual({ outcome: "refused" });
+  expect(await one.finish(await one.form())).toEqual(no);
   expect((await one.rows()).map(({ kind, refusedAt }) => [kind, !!refusedAt])).toEqual([["bank", true], ["usdc", false]]);
   // Only a plain yes is one, and it needs the proof every change does.
   const sure = await one.proof();
-  for (const tryAgain of ["true", 1, {}]) expect(await one.run(ways => ways.useAgain(one.who, { way: first.id, proof: sure, tryAgain }))).toEqual({ outcome: "refused" });
+  for (const tryAgain of ["true", 1, {}]) expect(await one.run(ways => ways.useAgain(one.who, { way: first.id, proof: sure, tryAgain }))).toMatchObject({ outcome: "refused" });
   expect(await one.run(ways => ways.useAgain(one.who, { way: first.id, proof: "", tryAgain: true }))).toEqual({ outcome: "expired" });
   // The press is a new row, and the refused one stays as it was.
   expect(await one.again(first.id, true)).toMatchObject({ outcome: "saved", kind: "bank", last4: "4410" });
@@ -205,7 +209,7 @@ it("saves nothing when a form is left and their only bank said no, but does save
   await mark(first!.id, { refusedAt: at });
   one.clock.advance(MINUTE);
   check = "waiting";
-  expect(await one.finish(await one.form())).toEqual({ outcome: "refused" });
+  expect(await one.finish(await one.form())).toMatchObject({ outcome: "refused" });
   expect((await one.rows()).map(({ id, refusedAt }) => [id, refusedAt])).toEqual([[first!.id, at]]);
   // What the provider said about the ID check is kept all the same.
   expect(await db.payoutPerson.findUnique({ where: { userId: one.userId } })).toMatchObject({ check: "waiting" });
@@ -221,13 +225,13 @@ it("never lets a bank form that is finished late, or left unfinished, undo a lat
   one.clock.advance(MINUTE);
   await one.wallet(WALLET);
   one.clock.advance(MINUTE);
-  expect(await one.finish(first)).toEqual({ outcome: "older" });
+  const [old] = await one.rows(), older = { outcome: "older", kind: "bank", last4: "4410", way: old!.id } as const;
+  expect(await one.finish(first)).toEqual(older);
   const unfinished = await one.form();
-  expect(await one.finish(unfinished)).toEqual({ outcome: "older" });
+  expect(await one.finish(unfinished)).toEqual(older);
   expect((await one.shown()).map(({ kind }) => kind)).toEqual(["usdc", "bank"]);
 
   // Going back to it is a press of its own, and then the form has nothing to add.
-  const [old] = await one.rows();
   expect(await one.again(old!.id)).toMatchObject({ outcome: "saved", kind: "bank" });
   expect(await one.finish(unfinished)).toMatchObject({ outcome: "saved", kind: "bank" });
   expect((await one.shown()).map(({ kind }) => kind)).toEqual(["bank", "usdc", "bank"]);
@@ -244,13 +248,13 @@ it("marks every row of a bank that said no, so no later payday uses it", async (
   // The payout was listed with the first row, and the newest is the one January would use.
   expect(await mark(first!.id, { refusedAt: at })).toBe(true);
   expect((await one.rows()).map(({ kind, refusedAt }) => [kind, refusedAt])).toEqual([["bank", at], ["usdc", null], ["bank", at]]);
-  expect(await one.again(first!.id)).toEqual({ outcome: "refused" });
-  const payee = { off: false, onHold: false, inFlight: false, owedCents: 5000n, under18: false, check: "passed", tax: "done", leaving: false } as const;
+  expect(await one.again(first!.id)).toMatchObject({ outcome: "refused" });
+  const payee = { off: false, onHold: false, inFlight: false, owedCents: 5000n, under18: false, check: "passed", tax: "done", leaving: false, refusedTwice: false } as const;
   expect(payState({ ...payee, ways: await one.shown() }, toMonth("2026-12"))).toBe("bank-no");
 
   // The form changes nothing about it. "Try this bank again" starts afresh, and a second word about the old payout doesn't move the day of the first.
   one.clock.advance(MINUTE);
-  expect(await one.finish(await one.form())).toEqual({ outcome: "refused" });
+  expect(await one.finish(await one.form())).toMatchObject({ outcome: "refused" });
   expect(payState({ ...payee, ways: await one.shown() }, toMonth("2026-12"))).toBe("bank-no");
   await one.again(first!.id, true);
   expect(payState({ ...payee, ways: await one.shown() }, toMonth("2026-12"))).toBe("ready");
@@ -272,7 +276,7 @@ it("sees a refusal that is being written while they go back to that bank", async
     void going.catch(() => {});
     await waiting();
   }, { timeout: 30_000 });
-  expect(await going).toEqual({ outcome: "refused" });
+  expect(await going).toMatchObject({ outcome: "refused" });
   expect(await one.rows()).toHaveLength(2);
 });
 
@@ -305,7 +309,7 @@ it("dates a way when it is saved and not when it was pressed, and always after t
   expect(await saving).toMatchObject({ outcome: "saved", from: "2027-01-15" });
   expect(await save(OTHER)).toMatchObject({ outcome: "saved" });
   const now = one.clock.epochMs();
-  expect((await one.shown()).map(({ last4, addedAt }) => [last4, +addedAt])).toEqual([["7Bc2", now + 1], ["3fA9", now]]);
+  expect((await one.shown()).map(({ last4, addedAt }) => [last4, +addedAt])).toEqual([["d359", now + 1], ["eAed", now]]);
 });
 
 it("goes back to a wallet of their own only, and a question about it stays open", async () => {
@@ -320,7 +324,7 @@ it("goes back to a wallet of their own only, and a question about it stays open"
   one.clock.advance(MINUTE);
   const proof = await one.proof(), use = (way: unknown) => one.run(ways => ways.useAgain(one.who, { way, proof }));
   for (const way of [theirs.id, "nothing", undefined]) expect(await use(way), String(way)).toEqual({ outcome: "missing" });
-  expect(await use(mine.id)).toMatchObject({ outcome: "saved", last4: "3fA9" });
+  expect(await use(mine.id)).toMatchObject({ outcome: "saved", last4: "eAed" });
   const latest = (await one.rows()).at(-1);
   expect(latest).toMatchObject({ address: WALLET, confirmAskedAt: asked, confirmedAt: null });
   expect(latest?.id).not.toBe(mine.id);
@@ -341,6 +345,48 @@ it("confirms the wallet they were shown, when someone asked, and no one else's",
   expect((await one.rows())[0]?.confirmedAt).toBeNull();
   expect(await confirm(one)).toEqual({ outcome: "confirmed" });
   expect((await one.rows())[0]?.confirmedAt).toEqual(new Date(one.clock.epochMs()));
+});
+
+it("shows a wallet whole only to its owner, and only while staff ask about it", async () => {
+  const one = await person(), two = await person(), page = (by: typeof one) => request(() => payPage(by.userId, by.clock));
+  await one.wallet(WALLET);
+  await two.wallet(OTHER);
+  const [way] = await one.rows();
+  expect(JSON.stringify(await page(one))).not.toContain(WALLET);
+  await db.payoutWay.update({ where: { id: way!.id }, data: { confirmAskedAt: new Date(one.clock.epochMs()) } });
+  expect((await page(one)).ask).toEqual({ way: way!.id, address: WALLET, first: true });
+  expect((await page(two)).ask).toBeNull();
+  const proof = await one.proof();
+  expect(await one.run(ways => ways.confirm(one.who, { way: way!.id, proof }))).toEqual({ outcome: "confirmed" });
+  expect(await page(one)).toMatchObject({ ask: null, state: "check-no", now: "usdc", bank: null, wallet: { way: way!.id, kind: "usdc", last4: "eAed", refused: false } });
+});
+
+it("opens no form that asks who they are, and promises no payday, before they are 18", async () => {
+  const opened: string[] = [];
+  const ports: Ports = {
+    payouts: { bankForm: async (_, back) => { opened.push("bank"); return { url: "https://example.test" + back }; } },
+    taxForms: { form: async () => { opened.push("tax"); return { url: "https://example.test/tax" }; } },
+  };
+  // One turns 18 on 5 December. The other never said when they were born.
+  const teen = await person(undefined, ports, new Date("2026-12-05T00:00:00Z")), unknown = await person(undefined, ports, null);
+  const tries = async (one: typeof teen) => {
+    const proof = await one.proof();
+    return [await one.run(ways => ways.openBank(one.who, { back, proof })), await one.run(ways => ways.openTax(one.who, { where: "us", back, proof }))].map(({ outcome }) => outcome);
+  };
+  const page = (one: typeof teen) => request(() => payPage(one.userId, one.clock));
+  for (const one of [teen, unknown]) {
+    expect(await tries(one)).toEqual(["young", "young"]);
+    // A wallet asks nobody who they are, so it can be saved already.
+    expect(await one.wallet(WALLET)).toMatchObject({ outcome: "saved" });
+    expect(await page(one)).toMatchObject({ state: "under-18", now: "usdc", next: null, set: null });
+    expect(await request(() => taxForm(one.userId, one.clock))).toEqual({ state: "none", where: null, young: true });
+  }
+  expect(opened).toEqual([]);
+  expect(await db.payoutPerson.count({ where: { userId: { in: [teen.userId, unknown.userId] } } })).toBe(0);
+  teen.clock.advance(6 * 86_400_000);
+  expect((await page(teen)).state).toBe("check-no");
+  expect(await tries(teen)).toEqual(["form", "form"]);
+  expect(opened).toEqual(["bank", "tax"]);
 });
 
 it("changes nothing for a session that was ended, or an account that is leaving, while the provider was asked", async () => {
@@ -381,6 +427,7 @@ it("keeps pay going while a changed tax form is checked, and stops it only for o
   for (const [says, kept] of [["none", "none"], ["done", "done"], ["none", "done"], ["fix", "fix"], ["done", "done"]] as const) {
     state = says;
     expect(await run(ways => ways.look(who)), says).toEqual({ outcome: "known", check: "none", tax: kept, taxWhere: "other" });
+    expect(await request(() => taxForm(who.userId)), says).toEqual({ state: kept, where: "other", young: false });
   }
 });
 
@@ -394,7 +441,7 @@ it("reads back what the test form wrote, through the same press as a real form",
   expect(await rows()).toHaveLength(1);
   await mark(first!.id, { refusedAt: new Date() });
   expect(await fill()).toEqual({ outcome: "saved" });
-  expect(await finish(opened)).toEqual({ outcome: "refused" });
+  expect(await finish(opened)).toMatchObject({ outcome: "refused" });
   expect(await rows()).toHaveLength(1);
   expect(await again(first!.id, true)).toMatchObject({ outcome: "saved", kind: "bank", last4: "0001" });
   expect((await rows()).map(({ token, refusedAt }) => [token, !!refusedAt])).toEqual([["fake-bank:refused", true], ["fake-bank:refused", false]]);
@@ -404,13 +451,13 @@ it("reads back what the test form wrote, through the same press as a real form",
 it("takes ten changes an hour", async () => {
   const { who, clock, run, proof, rows } = await person(), sure = await proof(), save = (address: string) => run(ways => ways.saveWallet(who, { address, proof: sure }));
   for (let i = 0; i < 10; i++) { clock.advance(1); expect(await save(i % 2 ? WALLET : OTHER)).toMatchObject({ outcome: "saved" }); }
-  expect(await save(WALLET.replace("8b", "9c"))).toEqual({ outcome: "many" });
+  expect(await save(THIRD)).toEqual({ outcome: "many" });
   expect(await rows()).toHaveLength(10);
   // Nor is a bank form opened that could save an eleventh.
   expect(await run(ways => ways.openBank(who, { back, proof: sure }))).toEqual({ outcome: "many" });
   clock.advance(60 * MINUTE);
   const fresh = await proof();
-  expect(await run(ways => ways.saveWallet(who, { address: WALLET.replace("8b", "9c"), proof: fresh }))).toMatchObject({ outcome: "saved" });
+  expect(await run(ways => ways.saveWallet(who, { address: THIRD, proof: fresh }))).toMatchObject({ outcome: "saved" });
 });
 
 it("counts a bank as a change once it is saved, and forms that are opened and finished on their own", async () => {

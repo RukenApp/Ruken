@@ -4,12 +4,14 @@ export * from "./sums.ts";
 export * from "./calendar.ts";
 export * from "./rules.ts";
 export * from "./month.ts";
+export * from "./went.ts";
 export * from "./split.ts";
 export * from "./pay-state.ts";
 export * from "./daily.ts";
 export * from "./payday.ts";
 export * from "./shares.ts";
 export * from "./ways.ts";
+export * from "./pay-page.ts";
 export * from "./questions.ts";
 export * from "./fans.ts";
 export * from "./holds.ts";
@@ -25,7 +27,13 @@ export * from "./store/fixes.ts";
 export * from "./store/shares.ts";
 // What saves or changes a way asks for no proof, so only ways.ts may have it.
 export { checksOf, markWay, waysOf, type KeptWay, type Payer, type ShownWay } from "./store/ways.ts";
-export * from "./store/payday.ts";
+// What sets a payout's money aside or settles it is for payday.ts alone.
+export {
+  approvePayday, buildPayday, PaydayRefused, peopleOwed, stopPayday, whoIsPaid, type AgreedList, type PaydayList, type PaydayPerson, type PaydayProblem, type PersonOwed,
+} from "./store/payday.ts";
+export {
+  coinflowSaid, unexplained, WrittenRefused, writtenProblem, type Stands, type Unexplained, type WrittenAnswer, type WrittenProblem,
+} from "./store/looks.ts";
 export * from "./store/holds.ts";
 export * from "./store/desk.ts";
 export * from "./store/cash-out.ts";

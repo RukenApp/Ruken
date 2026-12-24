@@ -1,6 +1,7 @@
-import type { Takings } from "../../src/features/money/ports.ts";
 import { addDays, addMonths, toMonth } from "../../src/features/money/calendar.ts";
+import type { Takings } from "../../src/features/money/ports.ts";
 import type { MoneyDay } from "../../src/features/money/store/incoming.ts";
+import { inLedger, postEntry } from "../../src/features/money/store/ledger.ts";
 import { chicagoDayOf } from "../../src/lib/clock.ts";
 import { databasePerRequest, type PrismaClient } from "../../src/lib/server/db.ts";
 import type { PlayBasis } from "../../src/lib/server/generated/prisma/client.ts";
@@ -18,15 +19,15 @@ export async function asRequest<T>(db: PrismaClient, work: () => Promise<T>): Pr
   return result;
 }
 
-/** The database, but the nth row a transaction adds never gets there, as when the run stops right before it. */
-export function stoppingAt(db: PrismaClient, nth: number): PrismaClient {
+/** The database, but the nth row a transaction adds never gets there, as when the run stops right before it. `times` is how many in a row don't. */
+export function stoppingAt(db: PrismaClient, nth: number, times = 1): PrismaClient {
   let added = 0;
   const over = <T extends object>(whole: T, get: (name: string, value: unknown) => unknown): T => new Proxy({} as T, { get(_, name) {
     const value: unknown = Reflect.get(whole, name), own = typeof value === "function" ? value.bind(whole) : value;
     return typeof name === "string" ? get(name, own) : own;
   } });
   const stops = (tx: object) => over(tx, (_, table) => typeof table !== "object" || !table ? table : over(table, (asks, ask) =>
-    /^create/.test(asks) && typeof ask === "function" ? (...input: unknown[]) => ++added === nth ? Promise.reject(new Error("stopped")) : ask(...input) : ask));
+    /^create/.test(asks) && typeof ask === "function" ? (...input: unknown[]) => ++added >= nth && added < nth + times ? Promise.reject(new Error("stopped")) : ask(...input) : ask));
   return over(db, (name, value) => name !== "$transaction" ? value
     : (work: (tx: object) => Promise<unknown>, options?: { maxWait?: number; timeout?: number }) => db.$transaction(tx => work(stops(tx)), options));
 }
@@ -35,16 +36,16 @@ export function booksIn(db: PrismaClient) {
   let made = 0;
   const email = (id: string) => id + "@test.ruken.invalid";
   return {
-    clear: () => empty(db, "StudioLine", "MoneyIn", "LedgerPeriod", "ExtraPurchase", "MembershipCharge", "MoneyLeaving", "MoneyHold", "PlayPass", "PlayDay", "PlayDayRun", "MonthCheck", "ShareAsk", "PayRun"),
+    clear: () => empty(db, "StudioLine", "MoneyIn", "LedgerPeriod", "ExtraCheckout", "MembershipCharge", "MoneyLeaving", "MoneyHold", "PlayPass", "PlayDay", "PlayDayRun", "MonthCheck", "ShareAsk", "PayRun"),
     async person(id = "person" + ++made) {
       await db.user.upsert({ where: { id }, create: { id, name: id, email: email(id) }, update: {} });
       return id;
     },
-    /** A game with one extra, at $4.99. Both have the same id. */
+    /** A game with one extra, at $4.99. Both have the same id. Books that were cleared and begun again find the game of before, and its maker is this one. */
     async game(makerUserId: string) {
       const n = ++made, id = "game" + n, publicId = "books" + [...String(n).padStart(5, "0")].map(digit => "abcdefghij"[Number(digit)]).join("");
-      await db.game.create({ data: { id, publicId, slug: id, makerUserId, name: "A game" } });
-      await db.gameExtra.create({ data: { id, gameId: id, code: "hat", kind: "keep", name: "Hat", says: "A hat.", priceCents: PRICE, version: 1, position: 0, acceptedAt: new Date(0) } });
+      await db.game.upsert({ where: { id }, create: { id, publicId, slug: id, makerUserId, name: "A game" }, update: { makerUserId } });
+      await db.gameExtra.createMany({ data: { id, gameId: id, code: "hat", kind: "keep", name: "Hat", says: "A hat.", priceCents: PRICE, version: 1, position: 0, acceptedAt: new Date(0) }, skipDuplicates: true });
       return id;
     },
     /** Someone new buys a game's extra. */
@@ -97,6 +98,16 @@ export function booksIn(db: PrismaClient) {
     async close(...months: string[]) {
       for (const period of months) await db.ledgerPeriod.upsert({ where: { period }, create: { period, state: "closed" }, update: { state: "closed" } });
     },
+    /** A month that is final, with what each studio's share-out gave someone. One person can get more than one. */
+    async final(period: string, ...got: [userId: string, cents: number][]) {
+      await asRequest(db, () => inLedger(async tx => {
+        await tx.ledgerPeriod.createMany({ data: { period }, skipDuplicates: true });
+        for (const [at, [userId, cents]] of got.entries()) await postEntry(tx, { key: `release:${period}:studio${at}`, period: toMonth(period), kind: "release",
+          lines: [[`studios:${period}`, BigInt(cents)], [`maker:${userId}:payable`, -BigInt(cents)]] });
+      }));
+      await this.close(period);
+      await db.ledgerPeriod.update({ where: { period }, data: { state: "final", finalAt: new Date(0) } });
+    },
     /** What each account holds, in cents, but for those at 0. Of one entry, or of all. */
     async accounts(key?: string) {
       const rows = await db.journalLine.groupBy({ by: ["account"], where: key ? { entry: { idempotencyKey: key } } : {}, _sum: { amount: true } });
@@ -112,7 +123,7 @@ export function booksIn(db: PrismaClient) {
 }
 
 /** One run of the daily job, with all the time it needs. */
-export const moneyDay = (takings: Takings, now: Date): MoneyDay => ({ takings, now, hasTime: () => true, answered: new Set() });
+export const moneyDay = (takings: Takings, now: Date): MoneyDay => ({ takings, now, hasTime: () => true, answered: new Map(), refundFees: new Map() });
 
 /** The fake's fee, 2.9% and 30 cents, unless a test says something else of a payment. */
 export const takingsSaying = (costs: Record<string, Awaited<ReturnType<Takings["costs"]>>> = {}, asked?: () => Promise<void>): Takings => ({

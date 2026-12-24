@@ -8,8 +8,9 @@ import { blot, namesOf } from "../../record/record.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { may } from "../jobs.ts";
 import { askWith, closedWith, makeAsk, settleAsk, stillOnStaff, takeStanding } from "../repository.ts";
-import { ASK_WHY_LONGEST } from "./asks.browser.ts";
-import { banAsks, checkBan, kindOf, KINDS, seatOf } from "./asks.ts";
+import { moneyOn } from "../../money/money.ts";
+import { ASK_WHY_LONGEST, type CodeProblem } from "./asks.browser.ts";
+import { banAsks, checkBan, isCodeProblem, kindOf, KINDS, noCode, seatOf, typedCode, yesTo } from "./asks.ts";
 import { LIFT_WHY_LONGEST, STRIKE_NOTE_LONGEST, type Asked, type Decided, type Refused, type SafetyRow, type SafetyView, type Standing } from "./safety.browser.ts";
 import { pressOf } from "./record.ts";
 import { refundRoom } from "./refunds.ts";
@@ -90,13 +91,14 @@ export async function safetyRoom(access: Access): Promise<SafetyView> {
 }
 
 /** Runs an ask or an answer. A refusal that says why comes with the account it is about as it is now, so the next press is about that. */
-async function asked(access: Access, about: string | null, press: () => Promise<"missing" | "answered" | "waiting" | null>, refunds?: Refunds) {
+async function asked(access: Access, about: string | null, press: () => Promise<"missing" | "answered" | "waiting" | CodeProblem | null>, refunds?: Refunds) {
   const now = async (): Promise<Asked> => ({ standing: about && may(access.staff.job, access.staff.ticks, "reports") ? await standingOf(access, about) : null,
     ...about && refunds && { refund: await refundRoom(access, about, refunds) } });
   let says: string;
   try {
     const no = await press();
     if (no === "missing") return empty(404);
+    if (isCodeProblem(no)) return noCode(no);
     if (!no) return Response.json(await now());
     says = secondYes[no === "waiting" ? "already" : "answered"];
   } catch (cause) {
@@ -128,21 +130,18 @@ export const answerAsk: PressRun = async (access, fields, { params, locals }) =>
   const { staff, userId } = access, ask = await askWith(params.id ?? ""), name = ask && kindOf(ask.kind);
   if (!ask || !name) return empty(404);
   const kind = KINDS[name], can = (power: typeof kind.ask) => may(staff.job, staff.ticks, power);
-  if (!can(kind.ask) && !can(kind.yes)) return empty(404);
-  const { do: act } = fields, why = act === "no" ? typedIn(fields.why, ASK_WHY_LONGEST) : undefined;
-  if (act !== "yes" && act !== "no" && act !== "take-back" || !only(fields, "do", ...act === "no" ? ["why"] : []) || act === "no" && !why) return empty(400);
+  if (!can(kind.ask) && !can(kind.yes) || kind.money && !moneyOn(locals.root)) return empty(404);
+  const { do: act } = fields, numbers = act === "yes" && !!kind.money?.code, code = numbers ? typedCode(fields.code, locals.root) : undefined, why = act === "no" ? typedIn(fields.why, ASK_WHY_LONGEST) : undefined;
+  if (act !== "yes" && act !== "no" && act !== "take-back" || !only(fields, "do", ...act === "no" ? ["why"] : [], ...numbers ? ["code"] : []) || act === "no" && !why || code === null) return empty(400);
   if (!(await takeStanding(userId)).allowed) throw new GameError(words.limited, 429);
   const { room } = kind, by = { staff, press: { ...pressOf(access), why: why ?? undefined } };
-  const seat = async (tx?: Parameters<typeof seatOf>[3]) => {
-    const seat = await seatOf(staff, ask, name, tx);
-    return seat === "second" || seat === "alone" ? { doneAlone: seat === "alone" } : null;
-  };
+  const yes = yesTo(access, ask, name, locals.root), { seat, money } = yes;
   // What a no or a take-back was about is in the line when no account is.
   const detail = ask.subject ? undefined : kind.detail?.(ask);
   const settle = () => settleAsk(ask, act === "yes" && kind.why ? { staff, press: { ...by.press, why: kind.why(ask) } } : by, act === "yes"
-    ? { answer: "yes", action: kind.did, room, detail: kind.detail?.(ask), lock: kind.lock, seat, run: (tx, at, line) => kind.run(tx, ask, at, locals.root, userId, line), lineLater: !!kind.finish }
-    : act === "no" ? { answer: "no", action: "ask.refuse", room, detail, seat }
-    : { answer: "taken_back", action: "ask.take_back", room, detail, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null });
+    ? { ...yes, code }
+    : act === "no" ? { answer: "no", action: "ask.refuse", room, detail, money, seat }
+    : { answer: "taken_back", action: "ask.take_back", room, detail, money, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null });
   return asked(access, ask.subject?.kind === "account" ? ask.about : null, async () => {
     const no = await settle();
     // A yes that was kept and never finished is finished by the next one, which is then told that it was answered, or that it failed.

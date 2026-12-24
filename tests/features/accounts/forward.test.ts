@@ -34,6 +34,12 @@ describe("forwardToAuth", () => {
     expect(await response.text()).toBe("198.51.100.7");
   });
 
+  it("takes off what only our own server may say, that someone is signed in", async () => {
+    const handler = vi.fn((request: Request) => Promise.resolve(new Response(String(request.headers.has("x-ruken-signed-in")))));
+    const request = new Request("http://localhost:5173/api/auth/get-session", { headers: { "x-ruken-signed-in": "1" } });
+    expect(await (await forwardToAuth(handler, request, "198.51.100.7")).text()).toBe("false");
+  });
+
   it("marks the request as coming through the public route, whatever the client sent", async () => {
     const handler = vi.fn((request: Request) =>
       Promise.resolve(new Response(request.headers.get("x-ruken-public-route"))),

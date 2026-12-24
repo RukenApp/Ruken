@@ -66,6 +66,11 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/ai/again": { ...owner, press: { what: "staff" } },
   "/api/staff/ai/switches/[name]": { params: { name: "ai_looks" }, ...owner, press: { off: false } },
   "/api/staff/ai/ask": { jobs, press: { question: "How many reports are open?" } },
+  "/staff/money": { jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
+  "/staff/money/close": { jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
+  "/api/staff/money/months/[month=month]/check": { params: { month: "2026-11" }, jobs: ["owner", "lead", "money"], tick: "money", press: { last: null } },
+  "/api/staff/money/months/[month=month]/file": { params: { month: "2026-11" }, jobs: ["owner", "lead", "money", "read_only"], tick: "money", press: { save: true } },
+  "/api/staff/money/months/[month=month]/final": { params: { month: "2026-11" }, jobs: ["owner", "lead", "money"], tick: "money", press: { check: "any", saw: [], alone: false } },
   "/staff/owner": owner,
   "/api/staff/owner/away": { ...owner, press: { do: "away", from: "2030-01-01", until: "2030-01-08", cover: "job-lead" } },
   "/staff/set-up": { jobs: ["owner", "lead"], tick: "set_up" },
@@ -222,7 +227,7 @@ it.each([["owner", "owner"], ["head_curator", "lead"], ["curator", "checker"], [
     // What the room list shows them, against every room that has a page.
     const pages = Object.keys(ADDRESSES);
     let listed: string[] = [], alone: string[] = [];
-    const list = async (firstWeek: boolean) => (await shellOf(pages)({ staff: { ...staff, firstWeek }, viewer: { name: id } } as never)).rooms.map(({ href }) => href);
+    const list = async (firstWeek: boolean) => (await shellOf(pages)({ staff: { ...staff, firstWeek }, viewer: { name: id }, open: () => true } as never)).rooms.map(({ href }) => href);
     await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => {
       listed = await list(true);
       alone = await list(false);
