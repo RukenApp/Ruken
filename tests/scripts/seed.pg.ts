@@ -744,7 +744,7 @@ describe("the preview seed, on Postgres", () => {
     const rows = (await db.query(`SELECT p.id, p."userId", p.state::text, p.cents, p."sentCents" AS sent, p.reason, p."providerId" AS number, w."refusedAt" IS NOT NULL AS marked, (SELECT array_agg(c.answer ORDER BY c.at) FROM "PayoutCall" c WHERE c."payoutId"=p.id) AS answers,
       (SELECT array_agg(substr(e."idempotencyKey", length(p.id) + 9)) FROM "JournalEntry" e WHERE e."idempotencyKey" LIKE 'payout:' || p.id || ':%') AS keys
       FROM "Payout" p JOIN "PayRun" r ON r.id=p."runId" JOIN "PayoutWay" w ON w.id=p."wayId" WHERE r.period='2026-09'`)).rows as { id: string; userId: string; keys: string[] | null }[];
-    const of = (code: string) => { const { id, userId, keys, ...row } = rows.find(({ userId }) => userId === moneyId(code))!; return { row, number: "fake:payout:" + id, keys: [...keys ?? []].sort() }; };
+    const of = (code: string) => { const { id, keys, ...row } = rows.find(({ userId }) => userId === moneyId(code))!; return { row, number: "fake:payout:" + id, keys: [...keys ?? []].sort() }; };
     const went = (code: string, cents: number) => ({ cents, sent: cents, number: of(code).number });
     expect(rows).toHaveLength(5);
     expect(of("juniper")).toMatchObject({ row: { ...went("juniper", 2730), state: "paid", reason: null, marked: false, answers: ["asking", "sent:" + of("juniper").number, "paid"] }, keys: ["cost", "sent", "start"] });

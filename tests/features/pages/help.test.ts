@@ -13,7 +13,7 @@ import { params } from "../../../src/params/index.ts";
 
 it("registers exactly the public answers and four topics", async () => {
   // `mpaid` is no public answer until somebody can be paid.
-  expect([...articleIds].sort()).toEqual([...articles, "mpaid"].sort());
+  expect([...articleIds].sort()).toEqual([...articles, "mpaid" as const].sort());
   expect(Object.keys(words.answers).sort()).toEqual([...articles, "mpaid"].sort());
   expect(topicIds).toEqual(topics);
   expect(topics).toEqual(["signing-in", "playing", "buying", "making"]);
@@ -76,6 +76,6 @@ it("says when a maker is paid only where somebody can be", async () => {
 });
 
 it("keeps private contacts and deferred answers out of public Help", () => {
-  const { mpaid: _, ...open } = words.answers;
+  const open = { ...words.answers, mpaid: undefined };
   expect(JSON.stringify({ ...words, answers: open })).not.toMatch(/@|\d{3}[) -]+\d{3}-\d{4}|npx ruken|inbox|ask ruken|text help|did this help|refund|extras|when do i get paid|cancel my membership/i);
 });

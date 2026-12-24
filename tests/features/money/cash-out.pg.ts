@@ -76,7 +76,7 @@ const ask = (cents: number, { wayId = "bank", now = NOW, held = heard(now) }: { 
 });
 const yes = (askId: string, by = { userId: "money", alone: false }, now = NOW) => ledger(async tx => {
   await approveCashOut(tx, askId, by, at(now));
-  await tx.staffAsk.update({ where: { id: askId }, data: { answer: "yes", answeredById: by.userId, answeredAt: now } });
+  await tx.staffAsk.update({ where: { id: askId }, data: { answer: "yes", answeredById: by.userId, answeredAt: now, doneAlone: by.alone } });
 });
 const agreed = async (cents: number, how?: Parameters<typeof ask>[1]) => {
   const askId = await ask(cents, how);
