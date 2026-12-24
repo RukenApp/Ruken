@@ -27,8 +27,8 @@ const root = { files: new MemoryFileStore(), looks: { postLockSince: null }, aut
   ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, looker: { name: "off" }, uses: {} };
 const member = "seed-member-one";
 const { slug } = GAMES[0], waiting = STUDIO_GAMES.find(({ slug }) => slug === "test-waiting")!.slug;
-/** A dispute of the books, and held money. Their ids are made with them. */
-const dispute = { dispute: "" }, held = { hold: "" };
+/** A dispute of the books, its payment, and held money. Their ids are made with them. */
+const dispute = { dispute: "" }, payment = { payment: "" }, held = { hold: "" };
 const HELD = "heldpicture0000000000000", CASE = "childsafetycase000000000", ASK = "asktoclose00000000000000", LOOK = "asktolookagain0000000000";
 const review = REVIEWS[0].id, answer = HELP_MESSAGES.find(({ fromMaker }) => fromMaker)!.id;
 
@@ -85,6 +85,7 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/money/payouts/[payout=id]": { params: { payout: "seednopayout000xxxxxxxxx" }, jobs: ["owner", "lead", "money"], tick: "money", press: { look: true } },
   "/staff/money/people": { jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
   "/api/staff/money/people/[id=id]/confirm": { params: { id: member }, jobs: ["owner", "lead", "money"], tick: "money", press: { ask: true } },
+  "/staff/money/payments/[payment=id]": { params: payment, jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
   // A Checker holds money and sees none of the rest, and the money tick doesn't open what they hold.
   "/staff/money-held": { jobs: ["owner", "lead", "checker", "money"] },
   "/staff/money-held/plays": { jobs: ["owner", "lead", "checker", "money"] },
@@ -143,6 +144,7 @@ beforeAll(async () => {
   for (const { id, job, ticks } of people) await db.user.create({ data: { id, name: id, email: id + "@example.test",
     staffAssignments: { create: rolesOf(job, ticks).map(role => ({ role })) } } });
   dispute.dispute = (await disputed(db)).id;
+  payment.payment = (await db.moneyDispute.findUniqueOrThrow({ where: { id: dispute.dispute } })).moneyInId;
   held.hold = (await db.moneyHold.create({ data: { studioUserId: member, period: "2026-11", cents: 100, says: "Because.", byId: "job-checker", at, parts: { create: { userId: member, cents: 100 } } } })).id;
   const by = { userId: "job-help", madeAt: at, changedAt: at, reason };
   await db.gameReport.create({ data: { ...by, gameId: GAMES[0].id } });

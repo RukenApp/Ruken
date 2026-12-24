@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, DisputeCase, Disputes, FixForm, HeldMoney, HeldPlays, MonthClose, Payday, RukenMoney, WhoCanBePaid, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type FixAsk, type FixSeen, type FixView, type GiveBackAsk, type Losing, type MoneySpan, type MoneyView, type MonthSeen, type PaydayAsk, type PaydayRow, type PaydayState, type PaydayView, type PayRow, type HoldAsk, type HeldMoneyRow, type HoldsView, type LostPay, type SaidAsk, type PlaysAccount, type PlaysGame, type PlaysView, type LookRow, type WhoRow, type WhoView } from "../features/staff/staff.browser.ts";
+  import { Desk, DisputeCase, Disputes, FixForm, HeldMoney, HeldPlays, MonthClose, Payday, PaymentPage, RukenMoney, WhoCanBePaid, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type FixAsk, type FixSeen, type FixView, type GiveBackAsk, type Losing, type MoneySpan, type MoneyView, type MonthSeen, type PaydayAsk, type PaydayRow, type PaydayState, type PaydayView, type PayRow, type HoldAsk, type HeldMoneyRow, type HoldsView, type LostPay, type SaidAsk, type PlaysAccount, type PlaysGame, type PlaysView, type LookRow, type PaymentView, type WhoRow, type WhoView } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const onback = () => {};
   const november: MoneySpan = { month: "2026-11", state: "final", finalOn: "2026-12-10", paidOn: "2026-12-15", percent: 30, in: 3_397_788, memberships: 1_998_000, extras: 1_399_788, sold: 2_812, back: 8_991, turned: 0, disputed: 499, earlier: 0, aside: 0, split: 0, freed: 0,
@@ -31,7 +31,7 @@
   const disputes = (rows: DisputeRow[], more: Partial<DisputesView> = {}): DisputesView => ({ rows, coming: [], sure: true, refunds: noRefunds, asks: [], ...more });
   const ofExtra: Losing = { month: "2026-12", maker: { name: "Marsh Co.", cents: 319 }, pool: 0, later: 0, tax: 0, ruken: 136, costs: 44, again: false };
   const ofMembership: Losing = { month: "2026-12", maker: { name: "Pixel Fern", cents: 100 }, pool: 370, later: 0, tax: 0, ruken: 470, costs: 59, again: false };
-  const dispute = (more: Partial<DisputeView> = {}): DisputeView => ({ now, id: "one", name: "tomtom", cents: 499, thing: "Swamp Pass", game: "Bog Bash", state: "open", by: "2026-12-20T18:00:00Z", reason: "I didn't get what I paid for", paidAt: "2026-12-09T18:00:00Z", played: 21_600,
+  const dispute = (more: Partial<DisputeView> = {}): DisputeView => ({ now, id: "one", payment: "paid", name: "tomtom", cents: 499, thing: "Swamp Pass", game: "Bog Bash", state: "open", by: "2026-12-20T18:00:00Z", reason: "I didn't get what I paid for", paidAt: "2026-12-09T18:00:00Z", played: 21_600,
     answer: null, answered: null, losing: ofExtra, fee: 0, turned: false, can: true, own: false, alone: false, ask: null, ...more });
   const fought = { state: "answered", answer: "fight", answered: { at: "2026-12-10T17:00:00Z", who: "Ava", words: "The member bought Swamp Pass on 9 December. It unlocked at once and they have played 6 hours with it since." } } as const;
   const giveBack = (seat: AskSeat): GiveBackAsk => ({ kind: "money_give_back", id: "ask", about: { id: "", name: "tomtom" }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "They never opened the game.", at: "2026-12-10T17:50:00Z", seat, code: true, dispute: "one", cents: 499, losing: ofExtra });
@@ -84,6 +84,9 @@
   const who = (tabs: Partial<WhoView["tabs"]> = {}, more: Partial<WhoView> = {}): WhoView => ({ month: "2026-11", next: "2026-12", least: 2_500, opens: true, holds: true, owes: [], ...more,
     tabs: { cant, small: [owedTo("kit", "Kit", 940, "small")], held: [owedTo("fern", "Pixel Fern", 32_000, "ready")], ready: canBePaid, gone: [owedTo("left", null, 1_250, "no-way")], ...tabs } });
   const crowded = who({ ready: Array.from({ length: 60 }, (_, n) => owedTo("r" + n, "Maker " + (n + 1), 60_000 - n * 100, "ready")) });
+  const payment = (more: Partial<PaymentView> = {}): PaymentView => ({ now, id: "seedpaid0000000000000001", number: "pay_7Hq2mXc90", at: "2026-12-09T18:00:00Z", thing: "Swamp Pass", game: "Bog Bash", cents: 499, tax: 0, fee: 44, ruken: 136, studio: { id: "marsh", name: "Marsh Co.", cents: 319, month: "2026-12" }, pool: null, aside: false,
+    back: null, dispute: null, buyer: { id: "tomtom", name: "tomtom", own: false }, opens: true, law: false, ...more });
+  const ofMember = { thing: null, game: null, cents: 999, fee: 59, ruken: 470, pool: 370, studio: { id: "fern", name: "Pixel Fern", cents: 100, month: "2026-12" } };
 </script>
 
 <Story asChild name="RukenMoney last month"><RukenMoney {onback} {view} /></Story>
@@ -295,3 +298,17 @@
 <Story asChild name="WhoCanBePaid somebody is below zero"><WhoCanBePaid {onback} {onagain} view={who({}, { owes: [owedTo("acorn", "Acorn Labs", -1_000, "owes")] })} /></Story>
 <Story asChild name="WhoCanBePaid read only"><WhoCanBePaid {onback} {onagain} view={who({ ready: canBePaid.map(one => ({ ...one, ask: false })) }, { opens: false, holds: false })} tab="ready" /></Story>
 <Story asChild name="WhoCanBePaid no month is final"><WhoCanBePaid {onback} {onagain} view={who({ cant: [], small: [], held: [], ready: [], gone: [] }, { month: null, next: "2026-11" })} /></Story>
+
+<Story asChild name="PaymentPage an extra"><PaymentPage {onback} view={payment()} /></Story>
+<Story asChild name="PaymentPage an extra with tax"><PaymentPage {onback} view={payment({ tax: 41, ruken: 124, studio: { id: "marsh", name: "Marsh Co.", cents: 290, month: "2026-12" } })} /></Story>
+<Story asChild name="PaymentPage a dispute to answer"><PaymentPage {onback} view={payment({ dispute: { id: "one", state: "open", by: "2026-12-20T18:00:00Z" } })} /></Story>
+<Story asChild name="PaymentPage a dispute that was won"><PaymentPage {onback} view={payment({ dispute: { id: "one", state: "won", by: "2026-12-20T18:00:00Z" } })} /></Story>
+<Story asChild name="PaymentPage a dispute that was lost"><PaymentPage {onback} view={payment({ dispute: { id: "one", state: "lost", by: "2026-12-20T18:00:00Z" }, back: { kind: "dispute", at: "2026-12-10T17:00:00Z", month: "2026-12", studio: 319 } })} /></Story>
+<Story asChild name="PaymentPage a membership"><PaymentPage {onback} view={payment({ ...ofMember, studio: null, pool: 470 })} /></Story>
+<Story asChild name="PaymentPage a membership somebody brought"><PaymentPage {onback} view={payment(ofMember)} /></Story>
+<Story asChild name="PaymentPage a membership that went back"><PaymentPage {onback} view={payment({ ...ofMember, back: { kind: "refund", at: "2026-12-10T17:00:00Z", month: "2026-12", studio: 100 } })} /></Story>
+<Story asChild name="PaymentPage a year put aside"><PaymentPage {onback} view={payment({ ...ofMember, cents: 9_999, fee: 320, ruken: 4_839, pool: 4_840, studio: null, aside: true })} /></Story>
+<Story asChild name="PaymentPage the buyer left"><PaymentPage {onback} view={payment({ buyer: null })} /></Story>
+<Story asChild name="PaymentPage read only"><PaymentPage {onback} view={payment({ opens: false })} /></Story>
+<Story asChild name="PaymentPage asking why"><PaymentPage {onback} view={payment()} sample={{ phase: "asking", why: "money" }} /></Story>
+<Story asChild name="PaymentPage after the why"><PaymentPage {onback} view={payment()} sample={{ phase: "open", why: "money", details: { phone: "+1 ••• ••• 0142", extras: [], places: [] } }} /></Story>

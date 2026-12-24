@@ -44,6 +44,8 @@ export interface DisputesView {
 }
 export type DisputeView = Disputed & {
   now: number;
+  /** The payment it is about, by our own id. */
+  payment: string;
   game: string | null;
   /** The bank's own word for why. */
   reason: string;

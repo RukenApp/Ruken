@@ -6,7 +6,7 @@ import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
 const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
-const stories = Object.values(entries).filter(entry => entry.title === "Staff" && /^(?:WhoCanBePaid|Payday look) /.test(entry.name));
+const stories = Object.values(entries).filter(entry => entry.title === "Staff" && /^(?:WhoCanBePaid|PaymentPage|Payday look) /.test(entry.name));
 
 async function open(page: Page, name: string) {
   await page.goto(storyPath(stories.find(story => story.name === name)!.id));
@@ -55,4 +55,15 @@ test("finds somebody by name, and only in a long list", async ({ page }) => {
   await expect(page.locator("[data-person]")).toHaveCount(50);
   await page.getByRole("textbox", { name: "Search by name" }).fill("MAKER 12");
   await expect(page.locator("[data-person]")).toHaveCount(1);
+});
+
+test("opens a buyer's account only after a why", async ({ page }) => {
+  await open(page, "PaymentPage an extra");
+  await expect(page.getByRole("link", { name: "Open their account" })).toHaveCount(0);
+  await open(page, "PaymentPage after the why");
+  await expect(page.getByRole("link", { name: "Open their account" })).toHaveAttribute("href", "/staff/accounts/tomtom");
+  await open(page, "PaymentPage read only");
+  await expect(page.locator("[data-why-gate]")).toHaveCount(0);
+  await open(page, "PaymentPage a dispute to answer");
+  await expect(page.getByRole("link", { name: "Open the dispute" })).toHaveAttribute("href", "/staff/money/disputes/one");
 });

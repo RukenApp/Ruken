@@ -68,7 +68,7 @@ Only here:
 | **WhyGate** | personal details stay hidden until the staff member says why they need them; the why goes in the record | `.whyq`, `.whypick`, `.seen` |
 | **StaffNote** | a note on an account, a game or a payment, seen only by staff | `.noteq`, `.noted` |
 | **GamePage** (staff) | a game: versions, what changed a lot, reports, store, where it is, why it's down, who looks after it | `#game1` |
-| **PaymentPage** | one payment: who and what, dispute, notes | `#pay1` |
+| **PaymentPage** | one payment: what it was for, where each part of it went, its dispute, Coinflow's number, and who paid, whose account opens only after a why. Staff's notes and the card aren't built | `#pay1` |
 | **SecondYes** | an ask that waits for a second person: "<name> asks: ...?" with Yes and No, and who can't answer it (never the asker) | `.asked`, `.yes2`, `.no2`, `.confirmask` |
 | **ReasonCard** | a question card that needs a reason picked or typed before its button works | `.backp`, `.offq`, `.outq`, `.holdq` |
 | **Payday** | this payday: how they asked to be paid, two people every time, stopped, the ones that didn't go through, one that nobody can explain (ask Coinflow again, and what it answered), all of them, and the lists before it. "Look at these first" is three plain counts and no AI: a game played mostly by new accounts, a wallet saved just before the 10th, and pay over five times the last | `#payrun` |

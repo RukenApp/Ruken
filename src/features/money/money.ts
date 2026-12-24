@@ -45,3 +45,4 @@ export * from "./store/leaving.ts";
 export * from "./store/odd.ts";
 export * from "./store/paydays.ts";
 export * from "./store/who-paid.ts";
+export * from "./store/payments.ts";
