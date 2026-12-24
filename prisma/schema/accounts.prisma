@@ -337,7 +337,7 @@ model ComputerSignIn {
 }
 
 /// SQL checks the two-letter country code and E.164 number. A row goes once its one text has been sent, and when the
-/// person deletes their account. `notifiedAt` is set just before the text is sent, so it is never sent twice.
+/// person changes their number or deletes their account. `notifiedAt` is set just before the text is sent, so it is never sent twice.
 model CountryWaitlist {
   id          String    @id @default(cuid(2))
   countryCode String

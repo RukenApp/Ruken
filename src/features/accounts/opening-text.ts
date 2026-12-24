@@ -1,13 +1,15 @@
 import type { Clock } from "../../lib/clock.ts";
-import { TextError, textFailureCode, type Texter } from "../../lib/server/text.ts";
+import { TextError, TextNotSetUp, textFailureCode, type Texter } from "../../lib/server/text.ts";
 import { claimOpeningText, forgetWaiting, returnOpeningText, type AccountDatabase, type CountryWaiting } from "./repository.ts";
 
 /** Twilio said no, or was never asked. After any other failure the text may still have gone. */
-const surelyNotSent = (error: unknown) => error instanceof TextError && (error.responseCode < 500 || error.responseCode === 503);
+const surelyNotSent = (error: unknown) => error instanceof TextError && (error.responseCode < 500 || error instanceof TextNotSetUp);
 
 /**
  * Sends the one text promised by "Tell me when", then deletes the number. Nothing sends that text yet. Whatever does must
  * call this for each number, and never the texter itself.
+ *
+ * Before the first of these texts is ever sent, the Privacy page must say that Ruken keeps this list of numbers, and why.
  *
  * - "texted": it went, and the number is gone.
  * - "not-sent": it surely didn't go. The number waits, and can be tried again.

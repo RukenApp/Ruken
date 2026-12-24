@@ -91,12 +91,14 @@ export function repository(db: AccountDatabase, clock: Clock) {
         return await db.$transaction(async tx => {
           // A ban holds this row until it has kept the number that is on it and ended the session asked for below.
           await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${viewer.userId} FOR UPDATE`;
-          return !!(await tx.user.updateMany({
+          const { count } = await tx.user.updateMany({
             where: { id: viewer.userId, phoneNumber: old, status: "active",
               accounts: { some: { providerId: "credential", password: hash } },
               sessions: { some: { id: viewer.sessionId, expiresAt: { gt: now } } } },
             data: { phoneNumber, phoneNumberVerified: true, phoneConfirmedAt: now },
-          })).count;
+          });
+          if (count) await tx.countryWaitlist.deleteMany({ where: { phoneNumber: old } });
+          return count > 0;
         });
       } catch (error) {
         if (isUniqueViolation(error)) return false;

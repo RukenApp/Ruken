@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it, spyOn } from "bun:test";
 import { textCountryOpenThenForget } from "../../../src/features/accounts/accounts.ts";
-import { TextError, type TextMessage, type TextResult } from "../../../src/lib/server/text.ts";
+import { TextError, TextNotSetUp, type TextMessage, type TextResult } from "../../../src/lib/server/text.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "./database.ts";
 
@@ -45,7 +45,7 @@ it("sends one text when several runs take the same number", async () => {
 
 it.each([
   ["Twilio says no", () => Promise.reject(new TextError(400, 21610))],
-  ["texting isn't set up", () => Promise.reject(new TextError(503, null))],
+  ["texting isn't set up", () => Promise.reject(new TextNotSetUp())],
   ["the number may not be texted here", () => Promise.resolve({ sent: false, why: "allowlist" } as const)],
 ])("keeps the number and can try again when %s", async (_, answer) => {
   expect((await text(answer)).results).toEqual(["not-sent"]);
@@ -57,6 +57,7 @@ it.each([
 it.each([
   ["no answer came", () => Promise.reject(new TypeError("network"))],
   ["Twilio broke", () => Promise.reject(new TextError(500, null))],
+  ["Twilio is too busy", () => Promise.reject(new TextError(503, null))],
 ])("keeps the number but never texts it again when %s", async (_, answer) => {
   expect((await text(answer)).results).toEqual(["unsure"]);
   expect(await kept()).toBe(1);

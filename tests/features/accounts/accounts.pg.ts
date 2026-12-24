@@ -213,6 +213,10 @@ it("binds phone changes to a password and session, and resets by code without lo
       password: await (await service.auth().$context).password.hash(password) } },
     sessions: { create: [{ id, token: id, expiresAt }, { id: "another", token: "another", expiresAt }] },
   } });
+  // Both wait for Ruken to open in a country. Only the number this person leaves behind is forgotten.
+  const elsewhere = "+13125550194";
+  await db.countryWaitlist.createMany({ data: [phoneNumber, elsewhere].map(phoneNumber => ({ countryCode: "GB", phoneNumber })) });
+  const waiting = () => db.countryWaitlist.findMany({ where: { phoneNumber: { in: [phoneNumber, elsewhere] } }, select: { phoneNumber: true }, orderBy: { phoneNumber: "asc" } });
   const viewer = { userId: id, sessionId: id, name: "Dana", handle: null, ageBand: "adult",
     ageVerified: false, isMember: false, isStaff: false } as const;
   const run = (step: string, input: Record<string, string>, sessionId = id) =>
@@ -229,7 +233,9 @@ it("binds phone changes to a password and session, and resets by code without lo
   const code = texter.last(phone)?.code;
   if (!code) throw new Error("No phone code");
   expect((await run("confirm", { proof, country, phone, code: code === "000000" ? "111111" : "000000" })).outcome).toBe("wrong");
+  expect(await waiting()).toHaveLength(2);
   expect((await run("confirm", { proof, country, phone, code })).outcome).toBe("saved");
+  expect(await waiting()).toEqual([{ phoneNumber: elsewhere }]);
   await Promise.all(tasks);
   expect(texter.last(phoneNumber)?.body).toContain("phone number changed");
   expect((await run("phone", { proof, country, phone: phoneNumber })).outcome).toBe("expired");
