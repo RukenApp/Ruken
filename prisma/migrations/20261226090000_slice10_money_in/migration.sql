@@ -89,6 +89,7 @@ CREATE TABLE "MonthCheck" (
     "oursCents" BIGINT NOT NULL,
     "theirsCents" BIGINT NOT NULL,
     "waitingCents" BIGINT NOT NULL,
+    "waitingBackCents" BIGINT NOT NULL,
     "goneCents" BIGINT NOT NULL,
     "backCents" BIGINT NOT NULL,
     "entries" INTEGER NOT NULL,
