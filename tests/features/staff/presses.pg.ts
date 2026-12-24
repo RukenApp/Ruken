@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it, setDefaultTimeout } from "bun:test";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { readdirSync } from "node:fs";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { may, POWERS, rolesOf, type Power, type StaffJob, type Tick } from "../../../src/features/staff/jobs.ts";
@@ -7,6 +7,7 @@ import { codeAt } from "../../../src/features/staff/totp.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { codeApps, sealKey } from "../../support/code-app.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -25,7 +26,7 @@ for (const file of readdirSync(folder).filter(name => name.endsWith(".drives.ts"
 const origin = "https://example.test", jobs = POWERS.every_job;
 /** What a press leaves for after its answer. Here it is over before `send` gives the answer back. */
 const later: Promise<void>[] = [];
-const root = { files, runInBackground: (task: () => Promise<void>) => { later.push(task()); }, auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, play: {
+const root = { files, runInBackground: (task: () => Promise<void>) => { later.push(task()); }, auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, staff: { sealKey }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, looker: { name: "fake" }, looks: { saidKey: new Uint8Array(32), postLockSince: "2027-01-31" } };
 
@@ -71,6 +72,9 @@ describe("a staff press", () => {
   });
   afterAll(async () => { await database?.stop(); });
 
+  // One person of each job makes every press here, which is more than anyone may in 10 minutes.
+  beforeEach(async () => { await db.rateLimit.deleteMany({ where: { key: { contains: ":job" } } }); });
+
   async function send({ press }: Drive, params: object, job: string | null, body: object, key = crypto.randomUUID(), from = origin, ticks: Tick[] = []) {
     const [method, id] = press.split(" ") as [string, string];
     const route = await import(`../../../src/routes${id}/+server.ts`);
@@ -102,7 +106,7 @@ describe("a staff press", () => {
     // Look up and the account page say to wait in words only.
     if (!limit) expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
     await db.rateLimit.delete({ where: { key } });
-    if (!later) await withoutLines(db, async () => { await expect(send(drive, params, who, body)).rejects.toThrow("no line today"); });
+    if (!later) await withoutLines(db, async () => { await expect(send(drive, params, who, body)).rejects.toThrow(drive.hides ?? "no line today"); });
     expect(await everything(db)).toEqual(before);
 
     const seen = (await db.staffRecord.findMany({ select: { id: true } })).map(({ id }) => id), start = Date.now(), once = crypto.randomUUID();
@@ -126,9 +130,6 @@ describe("a staff press", () => {
     expect(await everything(db)).toEqual(after);
   });
 
-  /** A few people make every press here, which is more than anyone may in that time. */
-  const unlimited = () => db.rateLimit.deleteMany({ where: { key: { contains: ":job" } } });
-
   /** Someone whose job doesn't have the power, and the tick that gives it or opens more of the room. No tick gives the rest. */
   const TICKED: Partial<Record<Power, [StaffJob, Tick[]]>> = {
     to_check: ["read_only", ["to_check"]], reports: ["read_only", ["safety"]], look_up: ["read_only", ["help"]], refund: ["read_only", ["help"]], refund_yes: ["read_only", ["money"]], money_see: ["checker", ["money"]], money_move: ["read_only", ["money"]], every_job: ["checker", ["record"]] };
@@ -142,7 +143,6 @@ describe("a staff press", () => {
   };
   it.each(drives.map((drive, n) => ({ n, name: drive.press + " writes no " + drive.action, drive })))("$n $name when who presses loses their place half way through", async ({ drive }) => {
     const { press, action, make, status = 200, by } = drive, power = presses.find(row => row.press === press)!.lines[action] as Power;
-    await unlimited();
     const byJob: [StaffJob, Tick[]] = [by ?? jobs.filter(job => may(job, [], power)).at(-1)!, []], byTick = TICKED[power];
     const { params, body } = await make(db, {}), bytes = new TextEncoder().encode(JSON.stringify(body)), half = bytes.length >> 1;
     /** Sends half a body, runs `meanwhile` once the server has asked for the rest, then sends that. */
@@ -168,6 +168,8 @@ describe("a staff press", () => {
       }
       // A tick more takes nothing away.
       const [job, ticks] = byTick ?? byJob;
+      // Their app was reset above when nobody has it by a tick.
+      if ("code" in body) await codeApps(db, "job" + job);
       expect((await halves(job, ticks, userId => atWork(db, userId, job, [...new Set<Tick>([...ticks, "money"])]))).status).toBe(status);
     } finally {
       for (const [job] of [byJob, byTick ?? byJob]) {
@@ -181,7 +183,6 @@ describe("a staff press", () => {
 
   const cases = drives.flatMap(drive => (drive.own ?? []).map(whose => ({ drive, whose })));
   it.each(cases.map(({ drive, whose }, n) => ({ n, name: drive.action + " on their own as its " + whose, drive, whose })))("$n nobody does $name unless nobody else can", async ({ drive, whose }) => {
-    await unlimited();
     const { params, body, subject } = await drive.make(db, { [whose]: "jobchecker" }), before = await everything(db);
     const refused = await send(drive, params, "checker", body);
     expect([refused.status, await refused.text()]).toEqual([404, ""]);

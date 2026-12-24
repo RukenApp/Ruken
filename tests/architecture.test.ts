@@ -253,19 +253,19 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
 
 /** What the feed loads, at once or behind a tap, that it may not. */
 const feedStrays = (changed?: Source) => reach(["src/features/feed/feed.browser.ts"], imports, changed).filter(path => outsideFeed.test(path) ||
-  /^src\/(features\/(kit|store|money|playtest|profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(store|selling|money|moneydesk|maker|staff|site|legal|help|inbox|gethelp|public|makerpages|company))\//.test(path));
+  /^src\/(features\/(kit|store|money|playtest|profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(store|selling|money|moneypages|moneydesk|maker|staff|site|legal|help|inbox|gethelp|public|makerpages|company))\//.test(path));
 
 /** What a person who opens the feed waits for: nothing in it is behind a tap. */
 const FIRST_LOAD = ["src/features/feed/feed.browser.ts", "src/routes/+layout.svelte", "src/routes/feed/+layout.svelte", "src/routes/feed/+page.svelte"];
 const firstLoadStrays = (changed?: Source) => reach(FIRST_LOAD, staticImports, changed).filter(path => outsideFeed.test(path) ||
-  /^src\/(?:features\/(?:kit|store|money|sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:store|selling|money|moneydesk|actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff|public|makerpages|company))\//.test(path));
+  /^src\/(?:features\/(?:kit|store|money|sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:store|selling|money|moneypages|moneydesk|actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff|public|makerpages|company))\//.test(path));
 
 it("the feed never loads the store, the kit, the money or their words, at first or behind a tap", () => {
   expect(feedStrays()).toEqual([]);
   expect(firstLoadStrays()).toEqual([]);
   const barrel = "src/features/feed/feed.browser.ts", screen = "src/features/feed/FeedScreen.svelte";
   const banned = ["../kit/kit.browser.ts", "../store/store.browser.ts", "../../lib/words/store/index.ts", "../../lib/words/selling/index.ts",
-    "../money/money.browser.ts", "../../lib/words/money/index.ts", "../../lib/words/moneydesk/index.ts"];
+    "../money/money.browser.ts", "../../lib/words/money/index.ts", "../../lib/words/moneypages/index.ts", "../../lib/words/moneydesk/index.ts"];
   const added = banned.flatMap(from => [plus(barrel, `export * from "${from}";`), plus(screen, `<script>import * as one from "${from}";</script>`)]);
   const tapped = banned.map(from => plus(barrel, `export const later = () => import("${from}");`));
   const harmless = plus(barrel, 'export * from "../../lib/clock.ts";');
@@ -291,6 +291,58 @@ function inBrowser([changed, text]: Source = [""]) {
   });
   return loaded;
 }
+
+it("Money and statements leave the secondary money words to their own pages", () => {
+  const studio = "src/features/studio/money/", words = "src/lib/words/money/";
+  const pages = [studio + "MoneyPage.svelte", studio + "StatementPage.svelte"];
+  const starts = [...files(words), ...pages];
+  function strays(changed?: Source) {
+    return reach(starts, (path, source) => {
+      if (!path.startsWith(studio) && !path.startsWith(words)) return [];
+      return running(path, source ?? readFileSync(path, "utf8"));
+    }, changed).filter(path => path.startsWith("src/lib/words/moneypages/"));
+  }
+  expect(strays()).toEqual([]);
+  proves(strays, [
+    plus(words + "index.ts", 'export * from "../moneypages/index.ts";'),
+    ...pages.map(path => plus(path, '<script>import "$lib/words/moneypages/index.ts";</script>')),
+    plus(studio + "written.ts", 'const later = () => import("../../../lib/words/moneypages/index.ts");'),
+  ], [
+    plus(studio + "written.ts", 'import type { MoneyPageWords } from "$lib/words/moneypages/index.ts";'),
+    plus("src/features/money/money.browser.ts", 'export * from "../../lib/words/moneypages/index.ts";'),
+  ]);
+});
+
+it("the money browser barrel and studio money pages keep Temporal out of their first load", () => {
+  const barrel = "src/features/money/money.browser.ts";
+  const pages = ["src/routes/studio/money/+page.svelte", "src/routes/studio/money/statements/[statement=id]/+page.svelte"];
+  const cache = new Map<string, string[]>();
+  function strays(changed?: Source) {
+    const wrong: string[] = [];
+    reach([barrel, ...pages], (path, source) => {
+      let from = cache.get(path);
+      if (!from || source !== undefined) {
+        const text = source ?? readFileSync(path, "utf8");
+        const scripts = path.endsWith(".svelte") ? [...text.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/g)].map(m => m[1]!) : [text];
+        from = scripts.flatMap(script => parse(path, script).statements.flatMap(node => {
+          if (!ts.isImportDeclaration(node) && !ts.isExportDeclaration(node)) return [];
+          if (ts.isImportDeclaration(node) ? node.importClause?.isTypeOnly : node.isTypeOnly) return [];
+          return node.moduleSpecifier && ts.isStringLiteral(node.moduleSpecifier) ? [node.moduleSpecifier.text] : [];
+        }));
+        if (source === undefined) cache.set(path, from);
+      }
+      if (from.includes("@js-temporal/polyfill")) wrong.push(path);
+      return from;
+    }, changed);
+    return wrong;
+  }
+  expect(strays()).toEqual([]);
+  proves(strays, [
+    plus(barrel, 'export * from "./calendar.ts";'),
+    plus("src/features/money/questions.ts", 'import { addDays } from "./calendar.ts";'),
+    ...pages.map(path => plus(path, '<script>import { Temporal } from "@js-temporal/polyfill";</script>')),
+  ], [plus(barrel, 'export type { Day } from "./calendar.ts";')]);
+});
 
 it("zod, which reads what comes from outside, stays on the server", () => {
   const strays = (changed?: Source) => [...inBrowser(changed)].filter(([, from]) => from.some(name => /^zod(?:\/|$)/.test(name))).map(([path]) => path);
@@ -716,17 +768,70 @@ it("keeps the video choice on device and the reverse block private", () => {
   }
 });
 
+/** Whether this gives a piece of SQL: Prisma's own `sql`, `join`, `raw` or `empty`, either side of a choice, one of several, what a function answers, or a name in `pieces`. */
+function isPiece(node: ts.Node | undefined, pieces: ReadonlySet<string>): boolean {
+  const is = (one: ts.Node | undefined) => isPiece(one, pieces);
+  if (!node) return false;
+  if (ts.isIdentifier(node)) return pieces.has(node.text);
+  if (ts.isTaggedTemplateExpression(node)) return /^(?:Prisma\.)?sql$/.test(node.tag.getText());
+  if (ts.isCallExpression(node)) return /^Prisma\.(?:sql|join|raw)$/.test(node.expression.getText()) || is(node.expression);
+  if (ts.isPropertyAccessExpression(node)) return node.getText() === "Prisma.empty" || is(node.expression);
+  if (ts.isElementAccessExpression(node) || ts.isParenthesizedExpression(node) || ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isNonNullExpression(node)) return is(node.expression);
+  if (ts.isConditionalExpression(node)) return is(node.whenTrue) || is(node.whenFalse);
+  if (ts.isBinaryExpression(node)) return is(node.left) || is(node.right);
+  if (ts.isObjectLiteralExpression(node)) return node.properties.some(one => ts.isPropertyAssignment(one) && is(one.initializer));
+  if (ts.isArrowFunction(node) && !ts.isBlock(node.body)) return is(node.body);
+  if (!ts.isArrowFunction(node) && !ts.isFunctionExpression(node) && !ts.isFunctionDeclaration(node)) return false;
+  let gives = false;
+  (function visit(at: ts.Node) {
+    if (ts.isReturnStatement(at)) gives ||= is(at.expression);
+    else if (!ts.isFunctionLike(at)) ts.forEachChild(at, visit);
+  })(node.body!);
+  return gives;
+}
+/** The names a file gives to pieces of SQL. `known` holds those that other files give out, and one it loads counts too. */
+function piecesIn(file: ts.SourceFile, known: ReadonlySet<string> = new Set()): Set<string> {
+  const names = new Set<string>();
+  for (let before = -1; before < names.size;) {
+    before = names.size;
+    (function visit(node: ts.Node) {
+      if (ts.isImportSpecifier(node) && known.has((node.propertyName ?? node.name).text)) names.add(node.name.text);
+      if ((ts.isVariableDeclaration(node) || ts.isParameter(node)) && ts.isIdentifier(node.name) &&
+        (/^Prisma\.Sql$/.test(node.type?.getText() ?? "") || isPiece(node.initializer, names))) names.add(node.name.text);
+      if (ts.isFunctionDeclaration(node) && node.name && node.body && isPiece(node, names)) names.add(node.name.text);
+      ts.forEachChild(node, visit);
+    })(file);
+  }
+  return names;
+}
 /** The queries that take a piece of SQL for a value. Prisma puts pieces together only inside its own `sql`, and sends any other as text. */
-function piecesAsValues(source: string): string[] {
-  const pieces = [...source.matchAll(/\b(?:const|let) (\w+)[^=\n]*= (?:Prisma\.)?sql`|\b(?:const|let) (\w+)[^=\n]*= \{[^;]*?Prisma\.sql`/g)].map(([, one, many]) => one ?? many);
-  return [...source.matchAll(/\$(?:queryRaw|executeRaw)(?:<(?:[^`(])*>)?`([^`]*)`/g)].flatMap(([, query]) =>
-    [...query!.matchAll(/\$\{(\w+)/g)].map(([, name]) => name!).filter(name => pieces.includes(name)));
+function piecesAsValues(file: ts.SourceFile, known?: ReadonlySet<string>): string[] {
+  const pieces = piecesIn(file, known), found: string[] = [];
+  (function visit(node: ts.Node) {
+    if (ts.isTaggedTemplateExpression(node) && /\.\$(?:queryRaw|executeRaw)$/.test(node.tag.getText()) && ts.isTemplateExpression(node.template))
+      for (const { expression } of node.template.templateSpans) if (isPiece(expression, pieces)) found.push(expression.getText());
+    ts.forEachChild(node, visit);
+  })(file);
+  return found;
 }
 it("puts pieces of SQL together only inside Prisma's own sql", () => {
-  for (const path of files("src", /\.ts$/)) expect(piecesAsValues(readFileSync(path, "utf8")), path).toEqual([]);
-  expect(piecesAsValues("const OLD = Prisma.sql`x`; db.$queryRaw<Row[]>`SELECT 1 WHERE ${OLD}`")).toEqual(["OLD"]);
-  expect(piecesAsValues("const TABLE: Of = {\n a: Prisma.sql`x` }; tx.$executeRaw`SELECT 1 FROM ${TABLE[kind]}`")).toEqual(["TABLE"]);
-  expect(piecesAsValues("const OLD = Prisma.sql`x`; db.$queryRaw(Prisma.sql`SELECT 1 WHERE ${OLD} AND id = ${id}`)")).toEqual([]);
+  // Only a file that names Prisma can make one, and only a file that asks in SQL can use one wrongly.
+  const sources = files("src", /\.ts$/).map(path => ({ path, source: readFileSync(path, "utf8") }));
+  const known = new Set(sources.filter(({ source }) => source.includes("Prisma.")).flatMap(({ path, source }) => {
+    const file = parse(path, source), names = piecesIn(file);
+    return file.statements.flatMap(one => !ts.canHaveModifiers(one) || !ts.getModifiers(one)?.some(({ kind }) => kind === ts.SyntaxKind.ExportKeyword) ? []
+      : ts.isVariableStatement(one) ? one.declarationList.declarations.map(({ name }) => name.getText()) : ts.isFunctionDeclaration(one) && one.name ? [one.name.text] : []).filter(name => names.has(name));
+  }));
+  expect(known.has("OF_NOW")).toBe(true);
+  for (const { path, source } of sources) if (/\$(?:queryRaw|executeRaw)/.test(source)) expect(piecesAsValues(parse(path, source), known), path).toEqual([]);
+
+  const wrong = (source: string, given: string[] = []) => piecesAsValues(parse("src/features/money/store/one.ts", source), new Set(given));
+  expect(wrong("const OLD = Prisma.sql`x`; db.$queryRaw<Row[]>`SELECT 1 WHERE ${OLD}`")).toEqual(["OLD"]);
+  expect(wrong("const TABLE: Of = {\n a: Prisma.sql`x` }; tx.$executeRaw`SELECT 1 FROM ${TABLE[kind]}`")).toEqual(["TABLE[kind]"]);
+  expect(wrong('import { OF_NOW as now } from "./months.ts"; db.$queryRaw`SELECT 1 WHERE ${now} AND id = ${id}`', ["OF_NOW"])).toEqual(["now"]);
+  expect(wrong("const at = (month: Month) => Prisma.sql`x`; db.$queryRaw`SELECT 1 WHERE ${at(month)} AND ${Prisma.join(ids)} AND ${on ? Prisma.sql`y` : Prisma.empty}`")).toHaveLength(3);
+  expect(wrong("function at(column: Prisma.Sql) { return Prisma.sql`x`; } db.$queryRaw`SELECT 1 WHERE ${at(b)}`")).toEqual(["at(b)"]);
+  expect(wrong("const OLD = Prisma.sql`x`; db.$queryRaw(Prisma.sql`SELECT 1 WHERE ${OLD} AND id = ${id}`); db.$queryRaw`SELECT ${`${id}`}, ${ids.join()}`")).toEqual([]);
 });
 
 it("keeps the record directly above the shell, with only library dependencies", () => {
@@ -992,13 +1097,13 @@ describe("the store, the kit and the money", () => {
 
   /** A bank's token and a wallet's address are read only where someone is paid or sees their own, and by the fakes. */
   function whereToPay([path, source]: Source): string[] {
-    if (!path.startsWith(money + "store/") || ["ways", "payday", "fake-rows"].some(name => path === `${money}store/${name}.ts`)) return [];
+    if (!path.startsWith(money + "store/") || ["ways", "payday", "cash-out", "fake-rows"].some(name => path === `${money}store/${name}.ts`)) return [];
     // A read that names no columns brings them all.
     return [...code(path, source).matchAll(/\b(?:address|token)\b|\b(?:payoutWay|rukenWay)\s*\.\s*find\w+\((?![^;]*\bselect\b)[^;]*|\bpayoutWays\s*:\s*(?:true\b|\{(?![^;]*\bselect\b)[^;]*)/g)]
       .map(([found]) => `${path} reads where someone is paid: ${found}`);
   }
 
-  it("only the ways and the payday read an address or a token", () => {
+  it("only the ways, the payday and the cash-out read an address or a token", () => {
     expect(all().flatMap(whereToPay)).toEqual([]);
     const desk = money + "store/desk.ts";
     proves(whereToPay, [
@@ -1140,7 +1245,10 @@ describe("every staff page and press checks a power", () => {
     const lines = new Map(presses.map(({ press, lines, byKind }) => [press, byKind ? ["every_job"] : Object.values(lines)]));
     for (const path of routes) for (const [name, power] of Object.entries(powersOf(path))) {
       const wanted = lines.get(name + " " + addressOf(path))?.filter(known => Object.hasOwn(POWERS, known)) ?? [];
-      if (wanted.length) expect(wanted, `${path} ${name} and its row in the press manifest`).toContain(power);
+      // The address of a press about money asks for a money power (below), so one that is the owner's alone asks for the owner first thing inside.
+      const inside = wanted.join() === "owner" && power.startsWith("money_") ? /, "money_\w+", (\w+)\)/.exec(readFileSync(path, "utf8"))?.[1] : undefined;
+      if (inside) expect(files("src/features/staff/rooms").some(file => new RegExp(`export const ${inside}: PressRun = async [^\\n]*\\n  access\\.needs\\("owner"\\);`).test(readFileSync(file, "utf8"))), `${path} ${name} asks for the owner first`).toBe(true);
+      else if (wanted.length) expect(wanted, `${path} ${name} and its row in the press manifest`).toContain(power);
       const room = name === "load" && roomAt(addressOf(path));
       if (room && Object.hasOwn(ROOMS, room)) expect(power, path + " and its room").toBe(ROOMS[room as keyof typeof ROOMS]);
     }

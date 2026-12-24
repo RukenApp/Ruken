@@ -86,13 +86,17 @@ async function everything(...but: string[]) {
   return Object.fromEntries(rows.map(({ name, hash }) => [name, hash]));
 }
 
+// Nobody looks over a press about money: what moves any has a second yes, or was one person's who was alone with it.
+const ofMoney = [/^payday\./, /^payout\./, /^hold\./, /^dispute\./, /^money\./];
+
 it("knows for every line a press writes whether it is a call to look over", () => {
   // Work on the team, the door, the record, the queue and the settings. Nobody looks those over. An ask waits for a second
-  // person's answer, and that answer is the call. A month is closed by two people.
+  // person's answer, and that answer is the call. Money that goes, a fix and a closed month take two people, held money waits for two
+  // more, and an answer to the bank or to a maker, a check of a month, or what Ruken keeps back from its own cash-out, moves none.
   // Only the Owner sees what is locked, so nobody looks over a lock.
-  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\.(?:make|take_back)$/, /^account\.(?:open|miss|details|note)$/, /^record\.save$/, /^practice\.call$/, /^(?:game|listing)\.look$/, /^report\.take$/, /^child_safety\./, /^refund\.ask$/, /^month\./, /^owner\./];
+  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\.(?:make|take_back)$/, /^account\.(?:open|miss|details|whose|note)$/, /^record\.save$/, /^practice\.call$/, /^(?:game|listing)\.look$/, /^report\.take$/, /^child_safety\./, /^refund\.ask$/, /^(?:month|dispute|money|hold|question|cash_out)\./, /^owner\./];
   const actions = [...new Set(presses.flatMap(({ lines }) => Object.keys(lines)))];
-  expect(actions.filter(action => CALLS.includes(action) === others.some(other => other.test(action)))).toEqual([]);
+  expect(actions.filter(action => CALLS.includes(action) === [...others, ...ofMoney].some(other => other.test(action)))).toEqual([]);
 });
 
 it("lists each call to look over, and keeps what was said about it once", async () => {

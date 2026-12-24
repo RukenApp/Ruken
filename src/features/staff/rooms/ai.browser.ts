@@ -52,10 +52,12 @@ export interface OurAiView {
 
 /** The most a month's limit can be: a million dollars. */
 export const MOST_CENTS = 100_000_000;
-/** The amount somebody typed, like 50 or $1,200.50, in cents. Null when it is no amount, or too much. */
-export function centsIn(typed: string): number | null {
-  const [, whole, part = ""] = /^\$?\s?(\d{1,3}(?:,\d{3})+|\d{1,7})(?:\.(\d{1,2}))?$/.exec(typed.trim()) ?? [];
+/** The most a payout can be, and so a cash-out and what is kept back: a little over 21 million dollars, as the database has 31 bits for its cents. */
+export const MOST_PAYOUT_CENTS = 2 ** 31 - 1;
+/** The amount somebody typed, like 50 or $1,200.50, in cents. Null when it is no amount, or more than `most`. */
+export function centsIn(typed: string, most = MOST_CENTS): number | null {
+  const [, whole, part = ""] = /^\$?\s?(\d{1,3}(?:,\d{3})+|\d{1,8})(?:\.(\d{1,2}))?$/.exec(typed.trim()) ?? [];
   if (!whole) return null;
   const cents = Number(whole.replaceAll(",", "")) * 100 + Number(part.padEnd(2, "0"));
-  return cents <= MOST_CENTS ? cents : null;
+  return cents <= most ? cents : null;
 }

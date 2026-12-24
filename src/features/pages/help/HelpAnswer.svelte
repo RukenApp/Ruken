@@ -8,13 +8,13 @@
   import { makeFormat } from "../../../lib/words/format.ts";
   import AnswerLinks from "./AnswerLinks.svelte";
   import { aiLooksFirst } from "../check.ts";
-  import { byTopic, changed, topicOf, type Article } from "./articles.ts";
+  import { byTopic, changed, isOpen, topicOf, type Article } from "./articles.ts";
   import "./help.css";
 
-  let { article, from = null, aiFirst = aiLooksFirst }: { article: Article; from?: string | null; aiFirst?: boolean } = $props();
+  let { article, from = null, aiFirst = aiLooksFirst, pays = false }: { article: Article; from?: string | null; aiFirst?: boolean; pays?: boolean } = $props();
   const w = pickHelpWords(getWords().locale);
   const topic = $derived(topicOf(article, from));
-  const related = $derived(byTopic[topic].filter(id => id !== article &&
+  const related = $derived(byTopic[topic].filter(id => id !== article && isOpen(id, pays) &&
     !(article === "get-your-game-on-ruken" && (id === "github" || id === "record-screen"))));
   const answer = $derived(w.answers[article]);
   const date = $derived(changed[article]);

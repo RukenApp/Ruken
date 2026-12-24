@@ -2,13 +2,15 @@ import { createHash } from "node:crypto";
 import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import { addMonths, finalFrom, monthOf, paidNext, paydayOf, toMonth, type Day, type Month } from "../calendar.ts";
+import { asksUntil, addMonths, finalFrom, monthOf, paidNext, paydayOf, toMonth, type Day, type Month } from "../calendar.ts";
+import { reasonHeld } from "../holds.ts";
 import {
-  sharePool, statementOf, studioTotals, type MoneyPage, type MonthFacts, type OwnPay, type StatementDocument, type StatementPage, type StudioMoney, type StudioMonth, type Waits, type WayEnd,
+  sharePool, statementOf, studioTotals, type MoneyPage, type MonthFacts, type OwnPay, type SharesWaiting, type StatementDocument, type StatementPage, type StudioMoney, type StudioMonth, type Waits, type WayEnd,
 } from "../month.ts";
 import { payState, wayFor, type PayState } from "../pay-state.ts";
+import { heldKey, personKey, type HeldAsk, type LineQuestion } from "../questions.ts";
 import { rulesFor } from "../rules.ts";
-import { bySize } from "../shares.ts";
+import { bySize, type SharesOnMoney } from "../shares.ts";
 import { CUSTODIAN } from "./incoming.ts";
 import { postEntries, postEntry, type LedgerEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 import { fansSoFar, poolOf } from "./months.ts";
@@ -33,9 +35,11 @@ export class FinalRefused extends Error {
 export class MonthDoesNotAddUp extends Error {
   override readonly name = "MonthDoesNotAddUp";
 }
-/** A statement isn't the one that was written. */
+/** A statement isn't the one that was written. `statement` is its id, when whoever read it knew that. */
 export class StatementChanged extends Error {
   override readonly name = "StatementChanged";
+  readonly statement: string | null;
+  constructor(statement: string | null = null) { super(statement ?? ""); this.statement = statement; }
 }
 
 const DAY_MS = 864e5;
@@ -60,10 +64,25 @@ const hashOf = (facts: unknown) => createHash("sha256").update(JSON.stringify(fa
   : part)).digest("hex");
 
 /** A statement as it was written. It throws `StatementChanged` when it isn't that any more. */
-export function readStatement({ document, totalsHash }: { document: Prisma.JsonValue; totalsHash: string }): StatementDocument {
-  if (hashOf(document) !== totalsHash) throw new StatementChanged();
+export function readStatement({ id, document, totalsHash }: { id?: string; document: Prisma.JsonValue; totalsHash: string }): StatementDocument {
+  if (hashOf(document) !== totalsHash) throw new StatementChanged(id);
   return document as unknown as StatementDocument;
 }
+/** The statements that aren't as they were written, by id: the same one can be read more than once. */
+export type Changed = Map<string, StatementChanged>;
+/** Reads each by itself, so one that isn't as it was written hides no other. That one goes in `changed`. */
+export function readEach<Row extends { id: string } & Parameters<typeof readStatement>[0]>(rows: readonly Row[], changed: Changed) {
+  return rows.flatMap(row => {
+    try { return [{ id: row.id, ...readStatement(row) }]; }
+    catch (cause) {
+      if (!(cause instanceof StatementChanged)) throw cause;
+      changed.set(row.id, cause);
+      return [];
+    }
+  });
+}
+/** Everyone a statement names, also when it isn't as it was written: that keeps nobody from being told whose money it is. */
+export const namedIn = (document: Prisma.JsonValue) => ((document as unknown as Partial<StatementDocument> | null)?.people ?? []).map(({ userId }) => userId);
 
 /** What a final month came to: how many studios have a statement, and what all of them add up to. */
 async function sharedOut(tx: LedgerTx, month: Month) {
@@ -140,28 +159,37 @@ async function shareOutStudios(tx: LedgerTx, month: Month, studios: readonly Stu
   ] })));
 }
 
-/** What a day can be promised by: the month that is paid next, its list when there is one, whether payday is paused, and the oldest month whose statement is late. */
-interface Payday { month: Month; listId: string | null; paused: boolean; late: Month | null }
+/** What a day can be promised by: the month that is paid next, its list when there is one, whether payday is paused, the oldest month whose
+ * statement is late, and the month whose payday is over while no later month is final: its list, and whether every list it had was stopped. */
+interface Payday { month: Month; listId: string | null; paused: boolean; late: Month | null; over: { month: Month; listId: string | null; stopped: boolean } | null }
 async function paydayNow(clock: Clock): Promise<Payday> {
   const db = prisma(), now = clock.epochMs(), month = paidNext(now), before = addMonths(monthOf(now), -1);
   const due = chicagoDayOf(now) > finalFrom(before) ? before : addMonths(before, -1);
   const late = await db.ledgerPeriod.findFirst({ where: { period: { lte: due }, state: { not: "final" } }, orderBy: { period: "asc" }, select: { period: true } });
-  const list = await db.payRun.findFirst({ where: { kind: "makers", period: month, state: { not: "stopped" } }, select: { id: true } });
-  return { month, listId: list?.id ?? null, paused: await isPaused(db), late: late && toMonth(late.period) };
+  const past = addMonths(month, -1), both = { in: [past, month] }, final = (await db.ledgerPeriod.findMany({ where: { period: both, state: "final" }, select: { period: true } })).map(({ period }) => period);
+  const lists = await db.payRun.findMany({ where: { kind: "makers", period: both }, select: { id: true, period: true, state: true } });
+  const listOf = (of: Month) => lists.find(({ period, state }) => period === of && state !== "stopped")?.id ?? null, listId = listOf(past);
+  // Once the next month is final its payday pays what this one didn't.
+  const over = final.join() === past ? { month: past, listId, stopped: !listId && lists.some(({ period }) => period === past) } : null;
+  return { month, listId: listOf(month), paused: await isPaused(db), late: late && toMonth(late.period), over };
 }
 
 /**
  * The month whose payday pays someone, or null when no day can be promised: something is in the way of their pay, payday is paused, or a
  * statement is late, and no later month can go final before that one. Once a payday has its list, whoever isn't on it is paid on the next one.
+ * `overdue`: a payday that is over should have paid them. It can still go out any day, so none is named, unless it was stopped: then the next one is.
  */
-async function paidWith(userId: string, one: PersonOwed, { month, listId, paused, late }: Payday): Promise<Month | null> {
-  if (paused || late || payState(one, month) !== "ready") return null;
-  return !listId || await prisma().payout.count({ where: { runId: listId, userId, state: "ready" } }) ? month : addMonths(month, 1);
+async function paidWith(userId: string, one: PersonOwed, { month, listId, paused, late, over }: Payday): Promise<{ pays: Month | null; overdue: boolean }> {
+  if (paused || late || payState(one, month) !== "ready") return { pays: null, overdue: false };
+  const waitsOn = async (runId: string | null) => !runId || await prisma().payout.count({ where: { runId, userId, state: "ready" } }) > 0;
+  const overdue = !!over && payState(one, over.month) === "ready" && await waitsOn(over.listId);
+  if (overdue && !over.stopped) return { pays: null, overdue };
+  return { pays: await waitsOn(listId) ? month : addMonths(month, 1), overdue };
 }
 
 /** Someone's next pay, in cents, its day, and the bank or wallet it goes to, as things are now. Null when no day can be promised. */
 export async function nextPay(userId: string, clock: Clock = systemClock): Promise<{ cents: number; on: Day; way: WayEnd } | null> {
-  const one = (await payeesOf([userId], clock)).get(userId), month = one && await paidWith(userId, one, await paydayNow(clock));
+  const one = (await payeesOf([userId], clock)).get(userId), month = one && (await paidWith(userId, one, await paydayNow(clock))).pays;
   if (!one || !month) return null;
   const { kind, last4 } = wayFor(one.ways, month)!;
   return { cents: Number(one.owedCents), on: paydayOf(month), way: { kind, last4 } };
@@ -175,8 +203,30 @@ function waitsOf(one: PersonOwed | undefined, month: Month): Waits {
   return state === "no-way" ? "no-way" : STUCK.includes(state) ? "waits" : null;
 }
 
-/** The statements someone may read: their own studio's, and any that shared something out to them. */
-const readableBy = (userId: string) => ({ OR: [{ makerUserId: userId }, { document: { path: ["people"], array_contains: [{ userId }] } }] }) satisfies Prisma.StatementWhereInput;
+/**
+ * What is in the way of the pay of each of the others in a studio, whose lines `ids` are. Nothing is said of someone who left, or of someone
+ * who is only asked: they have no part yet.
+ */
+const waitsIn = (ids: readonly string[], { people }: SharesOnMoney["studios"][number], userId: string, payees: ReadonlyMap<string, PersonOwed>, month: Month): Waits[] => ids.map((one, at) => {
+  const person = people[at];
+  return one === userId || !person?.name || !person.percent && !person.next ? null : waitsOf(payees.get(one), month);
+});
+
+/** Who shares each studio's money, and why the others' shares wait. `on` and `open` are as in `moneyPage`: while nobody can be paid, nothing waits. */
+export async function sharesWaiting(userId: string, { on, open }: { on: boolean; open: boolean }, clock: Clock = systemClock): Promise<SharesWaiting> {
+  const { asks, studios, whose } = await sharesOnMoney(userId, open, clock), payees = on ? await payeesOf([...new Set(whose.flatMap(({ ids }) => ids))], clock) : null;
+  return { asks, studios: studios.map((studio, at) => ({ ...studio, waits: payees ? waitsIn(whose[at]!.ids, studio, userId, payees, paidNext(clock.epochMs())) : [] })) };
+}
+
+/** The statements someone may read: their own studio's, and any that shared something out to them. For one that is known already. For all of them ask `statementsFor`, which an index answers. */
+export const readableBy = (userId: string) => ({ OR: [{ makerUserId: userId }, { document: { path: ["people"], array_contains: [{ userId }] } }] }) satisfies Prisma.StatementWhereInput;
+/** All of those, with the studio and the day each was final. `Statement_document_idx` answers this and no other way of asking, so nothing here reads a document. */
+export const statementsFor = (userId: string) => prisma().$queryRaw<{ id: string; makerUserId: string; finalAt: Date | null }[]>`
+  SELECT s."id", s."makerUserId", p."finalAt" FROM "Statement" s JOIN "LedgerPeriod" p ON p."period" = s."period"
+  WHERE s."makerUserId" = ${userId} OR s."document" @> ${JSON.stringify({ people: [{ userId }] })}::jsonb`;
+/** What a page that also counts the news has read already, so it is read once. */
+export interface HomeReads { shared: ReturnType<typeof sharedWith>; written: Promise<Awaited<ReturnType<typeof statementsFor>>> }
+export const homeReads = (userId: string, on: boolean, clock: Clock): HomeReads => ({ shared: sharedWith(userId, clock), written: on ? statementsFor(userId) : Promise.resolve([]) });
 
 /** The other studios whose money someone shared in a month that isn't final yet. They may share it no more, and what they earned then is still to come. */
 async function sharedBefore(userId: string, clock: Clock): Promise<string[]> {
@@ -188,11 +238,10 @@ async function sharedBefore(userId: string, clock: Clock): Promise<string[]> {
 }
 
 /** Whose money someone may see, their own studio first, and the open asks that name them. While money is off nothing is read of what V1 left: `on` is `moneyOn(root)`. */
-async function studiosFor(userId: string, on: boolean, clock: Clock) {
+async function studiosFor(userId: string, on: boolean, clock: Clock, reads: HomeReads = homeReads(userId, on, clock)) {
   const db = prisma();
   const [{ studios, asks }, games, before, written] = await Promise.all([
-    sharedWith(userId, clock), db.game.count({ where: { makerUserId: userId, state: { not: "thrown_away" } } }), on ? sharedBefore(userId, clock) : [],
-    on ? db.statement.findMany({ where: readableBy(userId), distinct: ["makerUserId"], select: { makerUserId: true } }) : [],
+    reads.shared, db.game.count({ where: { makerUserId: userId, state: { not: "thrown_away" } } }), on ? sharedBefore(userId, clock) : [], reads.written,
   ]);
   const makers = new Set([...games ? [userId] : [], ...studios, ...before, ...written.map(({ makerUserId }) => makerUserId)]);
   return { asks, makers: [...makers].sort((a, b) => Number(b === userId) - Number(a === userId)), hasStatement: written.length > 0 };
@@ -221,26 +270,69 @@ export async function moneyOpens(userId: string, clock: Clock = systemClock): Pr
   return asks.length + makers.length > 0;
 }
 /** The line about Money on the Studio's home, or null for someone Money doesn't open for. `on` is `moneyOn(root)`. */
-export async function moneyRow(userId: string, on: boolean, clock: Clock = systemClock): Promise<{ asked: boolean; soFar: { month: Month; cents: number } | null } | null> {
-  const { asks, makers: [first], hasStatement } = await studiosFor(userId, on, clock), asked = asks.some(({ answer }) => answer === null);
+export async function moneyRow(userId: string, on: boolean, clock: Clock = systemClock, reads?: HomeReads): Promise<{ asked: boolean; soFar: { month: Month; cents: number } | null } | null> {
+  const { asks, makers: [first], hasStatement } = await studiosFor(userId, on, clock, reads), asked = asks.some(({ answer }) => answer === null);
   if (!first) return asks.length ? { asked, soFar: null } : null;
   const now = (await soFarOf([first], userId, await splitsOf([first]), clock))(first).find(({ month }) => month === monthOf(clock.epochMs()));
   return { asked, soFar: now && (now.cents || hasStatement) ? { month: now.month, cents: now.cents } : null };
 }
 
+/** Every state of a payout that was sent, whatever became of it. */
+const WENT = ["sending", "sent", "paid", "failed", "returned"] as const;
 /** Every payout someone was sent, the newest first. */
-const payoutsOf = (userId: string) => prisma().payout.findMany({ where: { userId, run: { kind: "makers" }, state: { in: ["sending", "sent", "paid", "failed", "returned"] } },
-  orderBy: [{ run: { period: "desc" } }, { createdAt: "desc" }], select: { state: true, reason: true, cents: true, sentCents: true, wayId: true, paidAt: true, createdAt: true, run: { select: { period: true } } } });
-/** Their parts of what a person looks at, or looked at and found to be fine, the oldest first. */
-const heldFor = (userId: string) => prisma().moneyHoldPart.findMany({ where: { userId, cents: { gt: 0 }, hold: { state: { in: ["held", "paid"] } } }, orderBy: { hold: { at: "asc" } },
-  select: { cents: true, hold: { select: { id: true, says: true, state: true, studioUserId: true, period: true, endedAt: true } } } });
-/** Whether part of what a studio's month gave someone hasn't gone out: it is held, or it was let go after their last pay was listed. */
-const partWaits = (parts: Awaited<ReturnType<typeof heldFor>>, paid: readonly { createdAt: Date }[], maker: string, month: Month) =>
-  parts.some(({ hold }) => hold.studioUserId === maker && hold.period === month && (hold.state === "held" || !paid.some(({ createdAt }) => hold.endedAt && createdAt >= hold.endedAt)));
+const payoutsOf = (userId: string) => prisma().payout.findMany({ where: { userId, run: { kind: "makers" }, state: { in: [...WENT] } },
+  orderBy: [{ run: { period: "desc" } }, { createdAt: "desc" }], select: { state: true, reason: true, cents: true, sentCents: true, wayId: true, paidAt: true, sendingAt: true, endedAt: true, createdAt: true, run: { select: { period: true } } } });
+/** Their parts of what a person looks at, or looked at and ended, the oldest first. */
+const heldFor = (userId: string) => prisma().moneyHoldPart.findMany({ where: { userId, cents: { gt: 0 } }, orderBy: { hold: { at: "asc" } },
+  select: { cents: true, hold: { select: { id: true, says: true, state: true, studioUserId: true, period: true, at: true, endedAt: true } } } });
+type HeldPart = Awaited<ReturnType<typeof heldFor>>[number];
+const sumOf = (parts: readonly { cents: number }[]) => parts.reduce((all, { cents }) => all + cents, 0);
+/** A payout as a month asks about it. */
+interface Went { state: string; createdAt: Date; sendingAt: Date | null; endedAt: Date | null; run: { period: string } }
+/** Whether a payout can't have what a hold let go: it was listed or sent while that was held, or before it was let go. */
+const without = ({ createdAt, sendingAt }: Went, { at, endedAt }: Pick<HeldPart["hold"], "at" | "endedAt">) =>
+  !endedAt || (sendingAt ?? createdAt) < endedAt || createdAt >= at && createdAt < endedAt;
+/**
+ * The payout that paid someone's money of a month, or what a hold let go of it, of all that were ever sent to them. The first one listed after the month was final has all
+ * they were owed of it, so a later one pays nothing of it while that one is still on its way. When that one came back, only one listed since then has that money.
+ */
+function paidWithin<One extends Went>(payouts: readonly One[], month: Month, letGo?: Pick<HeldPart["hold"], "at" | "endedAt">): One | undefined {
+  let back: Date | null = null;
+  for (const one of payouts.toSorted((a, b) => a.createdAt.getTime() - b.createdAt.getTime())) {
+    if (one.run.period < month || back && one.createdAt < back || letGo && without(one, letGo)) continue;
+    if (one.state !== "failed" && one.state !== "returned") return one.state === "paid" ? one : undefined;
+    back = one.endedAt;
+  }
+  return undefined;
+}
+/**
+ * What became of the `mine` cents a studio's month gave someone. `waits`: it is held, or it was let go and no pay has brought it yet. `fake`: it went back to the pool.
+ * `paid`: the pay that brought the rest, if one did. When all of that was held once, it is the pay after the last of it was let go, and not one before.
+ */
+function partsOf<One extends Went>(mine: number, parts: readonly HeldPart[], payouts: readonly One[], maker: string, month: Month) {
+  const its = parts.filter(({ hold }) => hold.studioUserId === maker && hold.period === month), letGo = its.filter(({ hold }) => hold.state === "paid" && paidWithin(payouts, month, hold));
+  const fake = sumOf(its.filter(({ hold }) => hold.state === "fake")), waits = sumOf(its.filter(part => part.hold.state !== "fake" && !letGo.includes(part))), rest = mine - waits - fake;
+  // A month whose whole part is held or went back was paid by nothing, whatever they were paid after it.
+  return { waits, fake, paid: rest > 0 ? paidWithin(payouts, month, sumOf(letGo) < rest ? undefined : letGo.at(-1)?.hold) : undefined };
+}
+/** For how many days Money says that some of theirs went back to the pool. The statement always says it. */
+const FAKE_SHOWN = 90;
+/** Someone's own questions about a statement, the oldest first. */
+const askedBy = (userId: string) => ({ where: { userId }, orderBy: [{ askedAt: "asc" }, { id: "asc" }], select: { lineKey: true, says: true, answer: true, answeredAt: true } }) satisfies Prisma.Statement$questionsArgs;
+const asRead = ({ lineKey, says, answer, answeredAt }: { lineKey: string; says: string; answer: string | null; answeredAt: Date | null }): LineQuestion => ({ line: lineKey, says, answer, answeredOn: answeredAt && chicagoDayOf(answeredAt.getTime()) });
+const stillAsks = (finalAt: Date | null, clock: Clock) => !!finalAt && chicagoDayOf(clock.epochMs()) <= asksUntil(chicagoDayOf(finalAt.getTime()));
+/** What someone may ask, and asked, about each of their parts that are held, by the hold. One whose month has no statement yet isn't there. */
+async function asksOfHeld(userId: string, parts: Awaited<ReturnType<typeof heldFor>>, clock: Clock): Promise<Map<string, HeldAsk>> {
+  const holds = parts.flatMap(({ hold }) => hold.state === "held" ? hold : []);
+  const rows = holds.length ? await prisma().statement.findMany({ where: { AND: [readableBy(userId), { OR: holds.map(({ studioUserId, period }) => ({ makerUserId: studioUserId, period })) }] },
+    select: { id: true, makerUserId: true, period: true, ledgerPeriod: { select: { finalAt: true } }, questions: askedBy(userId) } }) : [];
+  return new Map(holds.flatMap(({ id, studioUserId, period }) => rows.filter(row => row.makerUserId === studioUserId && row.period === period).map(row =>
+    [id, { statement: row.id, mayAsk: stillAsks(row.ledgerPeriod.finalAt, clock), questions: row.questions.filter(({ lineKey }) => lineKey === heldKey(id)).map(asRead) }] as const)));
+}
 const wayEnd = (id: string) => prisma().payoutWay.findUnique({ where: { id }, select: { kind: true, last4: true } });
 
 async function ownPay(userId: string, one: PersonOwed, payouts: Awaited<ReturnType<typeof payoutsOf>>, held: Awaited<ReturnType<typeof heldFor>>, payday: Payday, clock: Clock): Promise<OwnPay> {
-  const { month } = payday, pays = await paidWith(userId, one, payday), today = chicagoDayOf(clock.epochMs());
+  const { month } = payday, { pays, overdue } = await paidWith(userId, one, payday), today = chicagoDayOf(clock.epochMs());
   const state = payState(one, month), { ways, owedCents, under18 } = one, end = (way?: WayEnd | null) => way ? { kind: way.kind, last4: way.last4 } : null;
   const last = owedCents === 0n ? payouts.find(({ state }) => state === "sending" || state === "sent" || state === "paid") : undefined;
   // Nobody knows yet whether one that is `sending` went, so it has no day.
@@ -248,14 +340,15 @@ async function ownPay(userId: string, one: PersonOwed, payouts: Awaited<ReturnTy
   const no = payouts.find(({ state, reason }) => (state === "failed" || state === "returned") && (reason === "bank" || reason === "wallet"));
   return {
     state, cents: Number(owedCents), way: end(state === "ready" ? wayFor(ways, pays ?? month) : ways[0]),
-    coming: pays ? paydayOf(pays) : null, days: under18 ? null : { next: paydayOf(month), after: payday.paused || payday.late ? null : paydayOf(addMonths(month, 1)) },
+    coming: pays ? paydayOf(pays) : null, overdue, days: under18 ? null : { next: paydayOf(month), after: payday.paused || payday.late ? null : paydayOf(addMonths(month, 1)) },
     last: last ? {
       cents: last.sentCents ?? last.cents, arrived: !!last.paidAt, on: last.paidAt ? chicagoDayOf(last.paidAt.getTime()) : sentFor && sentFor >= today ? sentFor : null,
       way: await wayEnd(last.wayId),
     } : null,
     refusedOn: refusedAt ? no ? paydayOf(toMonth(no.run.period)) : chicagoDayOf(refusedAt.getTime()) : null,
     onlyWay: ways.length === 1, unchecked: one.check === "none", fixTax: one.tax === "fix", taxDone: one.tax === "done",
-    held: held.filter(({ hold }) => hold.state === "held").map(({ cents, hold: { id, says } }) => ({ id, says, cents })),
+    held: held.filter(({ hold }) => hold.state === "held").map(({ cents, hold: { id, says } }) => ({ id, says: reasonHeld(says), cents })),
+    fake: held.filter(({ hold }) => hold.state === "fake" && hold.endedAt && clock.epochMs() - hold.endedAt.getTime() < FAKE_SHOWN * 86_400_000).map(({ cents, hold: { id, period } }) => ({ id, cents, month: toMonth(period) })),
   };
 }
 
@@ -267,64 +360,73 @@ async function ownPay(userId: string, one: PersonOwed, payouts: Awaited<ReturnTy
 export async function moneyPage(userId: string, { on, open: mayAsk }: { on: boolean; open: boolean }, clock: Clock = systemClock): Promise<MoneyPage | null> {
   const db = prisma(), now = clock.epochMs(), month = monthOf(now), pays = paidNext(now), year = month.slice(0, 5);
   const { asks, studios: shared, whose } = await sharesOnMoney(userId, mayAsk, clock), sharesOf = new Map(whose.map(({ id, ids }, at) => [id, { ids, shares: shared[at]! }]));
-  const rows = !on ? [] : await db.statement.findMany({ where: readableBy(userId), orderBy: { period: "desc" }, select: { id: true, document: true, totalsHash: true } });
-  const written = Map.groupBy(rows.map(row => ({ id: row.id, ...readStatement(row) })), ({ makerUserId }) => makerUserId);
-  const makers = [...new Set([...sharesOf.keys(), ...on ? await sharedBefore(userId, clock) : [], ...written.keys()])].sort((a, b) => Number(b === userId) - Number(a === userId));
-  const page = { asks, studios: [], pay: null, under18: false, leastCents: Number(rulesFor(month).leastCents), paused: false, late: null };
+  const rows = !on ? [] : await db.statement.findMany({ where: { id: { in: (await statementsFor(userId)).map(({ id }) => id) } }, orderBy: { period: "desc" }, select: { id: true, makerUserId: true, document: true, totalsHash: true } });
+  // Only one that isn't as it was written is missing. Its studio is still here, and says no sum of the year it is in.
+  const changed: Changed = new Map(), written = Map.groupBy(readEach(rows, changed), ({ makerUserId }) => makerUserId);
+  const makers = [...new Set([...sharesOf.keys(), ...on ? await sharedBefore(userId, clock) : [], ...rows.map(({ makerUserId }) => makerUserId)])].sort((a, b) => Number(b === userId) - Number(a === userId));
+  const page = { asks, studios: [], pay: null, under18: false, leastCents: Number(rulesFor(month).leastCents), paused: false, late: null, missing: [...changed.keys()] };
   if (!makers.length) return asks.length ? page : null;
 
   const splits = await splitsOf(makers), open = await soFarOf(makers, userId, splits, clock), payouts = on ? await payoutsOf(userId) : [];
   const inYear = await db.statement.groupBy({ by: ["makerUserId"], where: { makerUserId: { in: makers }, period: { startsWith: year } }, _count: { _all: true } });
   const payees = await payeesOf([...new Set([userId, ...on ? whose.flatMap(({ ids }) => ids) : []])], clock), names = await namesOf(makers);
-  const me = { ...payees.get(userId)!, off: !on, ...!on && { owedCents: 0n } }, stuck = waitsOf(me, pays) !== null, paid = payouts.filter(({ state }) => state === "paid").reverse(), held = on ? await heldFor(userId) : [], payday = await paydayNow(clock);
+  const me = { ...payees.get(userId)!, off: !on, ...!on && { owedCents: 0n } }, stuck = waitsOf(me, pays) !== null, held = on ? await heldFor(userId) : [], payday = await paydayNow(clock);
 
   const studios = makers.map((id): StudioMoney => {
     const statements = written.get(id) ?? [], seen = sharesOf.get(id), shares = seen?.shares ?? null, these = statements.filter(one => one.month.startsWith(year));
     return {
       name: names.get(id) ?? null, yours: id === userId, open: open(id), shares,
-      // Nothing is said of the pay of someone who left, or of someone who is only asked: they have no part yet.
-      waits: (seen?.ids ?? []).map((one, at) => {
-        const person = shares?.people[at];
-        return one === userId || !person?.name || !person.percent && !person.next ? null : waitsOf(payees.get(one), pays);
-      }),
+      waits: seen ? waitsIn(seen.ids, seen.shares, userId, payees, pays) : [],
       // Someone who came later in the year doesn't see what the studio made before that, and so not the sum either.
       year: these[0] && these.length === inYear.find(({ makerUserId }) => makerUserId === id)?._count._all ? { cents: these.reduce((all, { cents }) => all + cents, 0), upTo: these[0].month } : null,
       statements: statements.map(one => {
-        const mine = one.people.find(person => person.userId === userId)?.cents ?? 0, part = partWaits(held, paid, id, one.month);
-        const sent = mine > 0 && !part ? paid.find(({ run }) => run.period >= one.month) : undefined;
-        return { id: one.id, month: one.month, cents: one.cents, mine: sent ? "paid" : mine > 0 && stuck ? "waits" : part ? "part" : "final", paidOn: sent?.paidAt ? chicagoDayOf(sent.paidAt.getTime()) : null };
+        const mine = one.people.find(person => person.userId === userId)?.cents ?? 0, { waits, fake, paid } = partsOf(mine, held, payouts, id, one.month);
+        // Nothing with a part that is held, or that went back, reads as paid.
+        const sent = waits || fake ? undefined : paid;
+        return { id: one.id, month: one.month, cents: one.cents, mine: sent ? "paid" : fake && !waits ? "fake" : mine > 0 && stuck ? "waits" : waits ? "part" : "final", paidOn: sent?.paidAt ? chicagoDayOf(sent.paidAt.getTime()) : null };
       }),
     };
   });
-  const pay = await ownPay(userId, me, payouts, held, payday, clock), theirs = studios.flatMap(studio => studio.open).filter(one => one.final === null).map(one => one.month).sort()[0];
+  const heldAsks = await asksOfHeld(userId, held, clock), own = await ownPay(userId, me, payouts, held, payday, clock);
+  const pay = { ...own, held: own.held.map(one => ({ ...one, ...heldAsks.has(one.id) && { ask: heldAsks.get(one.id)! } })) }, theirs = studios.flatMap(studio => studio.open).filter(one => one.final === null).map(one => one.month).sort()[0];
   // A month they made nothing in is why their pay waits too.
   const late = theirs ?? (pay.state === "ready" || pay.state === "next-time" ? payday.late : null);
   return { ...page, studios, pay, under18: me.under18, paused: on && payday.paused, late: on ? late : null };
 }
 
+/** The lines of each statement, with the name of each one's game and what Ruken kept of its sales. It asks the database twice, however many statements there are. */
+export async function linesOf(statements: readonly StatementDocument[]): Promise<StatementPage["lines"][]> {
+  if (!statements.length) return [];
+  const db = prisma(), used = await db.moneyIn.groupBy({ by: ["makerUserId", "period", "gameId", "rules"], where: { kind: "extra", OR: statements.map(({ makerUserId, month }) => ({ makerUserId, period: month })) }, orderBy: { rules: "asc" } });
+  const ids = [...new Set(statements.flatMap(({ lines }) => lines.flatMap(({ gameId }) => gameId ?? [])))], games = new Map((await db.game.findMany({ where: { id: { in: ids } }, select: { id: true, name: true } })).map(game => [game.id, game.name]));
+  return statements.map(({ month, makerUserId, lines, rates }) => {
+    const sold = used.filter(one => one.makerUserId === makerUserId && one.period === month);
+    const percentsOf = (game?: string) => [...new Set(sold.filter(({ gameId }) => gameId === game).flatMap(({ rules }) => rates.filter(({ number }) => number === rules).map(({ extraPercent }) => 100 - extraPercent)))];
+    return lines.map(line => ({ ...line, ...(line.gameId && games.has(line.gameId) && { game: games.get(line.gameId)! }), ...(line.key.startsWith("ruken:") && { percents: percentsOf(line.gameId) }) }));
+  });
+}
+
 /** One statement, for its maker and everyone it shared something out to. Null for anyone else, as if there were none. */
 export async function statementPage(id: string, userId: string, clock: Clock = systemClock): Promise<StatementPage | null> {
   const db = prisma(), pays = paidNext(clock.epochMs());
-  const row = await db.statement.findFirst({ where: { id, ...readableBy(userId) }, select: { document: true, totalsHash: true, ledgerPeriod: { select: { finalAt: true } } } });
+  const row = await db.statement.findFirst({ where: { id, ...readableBy(userId) }, select: { id: true, document: true, totalsHash: true, ledgerPeriod: { select: { finalAt: true } }, questions: askedBy(userId) } });
   if (!row) return null;
-  const { month, makerUserId, lines, cents, people, rates } = readStatement(row), finalAt = row.ledgerPeriod.finalAt, ids = people.map(person => person.userId), now = monthOf(clock.epochMs());
+  const written = readStatement(row), { month, makerUserId, cents, people } = written, finalAt = row.ledgerPeriod.finalAt, ids = people.map(person => person.userId), now = monthOf(clock.epochMs());
   // Someone who shares it no more reads what was written then, and nothing about the others today.
   const splits = await splitsOf([makerUserId]), shares = makerUserId === userId || [now, addMonths(now, 1)].some(of => splits(makerUserId, of).some(share => share.userId === userId));
-  const used = await db.moneyIn.findMany({ where: { kind: "extra", makerUserId, period: month }, distinct: ["gameId", "rules"], orderBy: { rules: "asc" }, select: { gameId: true, rules: true } });
-  const percentsOf = (game?: string) => [...new Set(used.filter(({ gameId }) => gameId === game).flatMap(({ rules }) => rates.filter(({ number }) => number === rules).map(({ extraPercent }) => 100 - extraPercent)))];
   const payees = await payeesOf([...new Set([userId, ...ids])], clock), names = await namesOf([...ids, makerUserId]);
-  const games = new Map((await db.game.findMany({ where: { id: { in: lines.flatMap(({ gameId }) => gameId ?? []) } }, select: { id: true, name: true } })).map(game => [game.id, game.name]));
-  // The first pay after a month has everything they were still owed of it.
-  const sent = await db.payout.findMany({ where: { userId: { in: ids }, state: "paid", run: { kind: "makers", period: { gte: month } } }, orderBy: { run: { period: "asc" } }, select: { userId: true, wayId: true, paidAt: true, createdAt: true } });
+  const sent = Map.groupBy(await db.payout.findMany({ where: { userId: { in: ids }, state: { in: [...WENT] }, run: { kind: "makers", period: { gte: month } } },
+    select: { userId: true, state: true, wayId: true, paidAt: true, sendingAt: true, endedAt: true, createdAt: true, run: { select: { period: true } } } }), ({ userId }) => userId), sentTo = (one: string) => sent.get(one) ?? [];
   const held = await heldFor(userId), me = payees.get(userId)!, own = await ownPay(userId, me, [], held, await paydayNow(clock), clock), mine = people.find(person => person.userId === userId)?.cents ?? 0;
-  const paid = mine > 0 ? sent.find(payout => payout.userId === userId) : undefined, coming = mine > 0 && !paid ? own.coming : null;
-  const part = partWaits(held, sent.filter(payout => payout.userId === userId), makerUserId, month);
+  const { paid, ...gone } = partsOf(mine, held, sentTo(userId), makerUserId, month), unpaid = mine > gone.waits + gone.fake && !paid, coming = unpaid ? own.coming : null;
+  const finalOn = finalAt && chicagoDayOf(finalAt.getTime());
   return {
-    id, month, studio: names.get(makerUserId) ?? null, finalOn: finalAt && chicagoDayOf(finalAt.getTime()), paid: paid?.paidAt ? chicagoDayOf(paid.paidAt.getTime()) : null, coming,
-    lines: lines.map(line => ({ ...line, ...(line.gameId && games.has(line.gameId) && { game: games.get(line.gameId)! }), ...(line.key.startsWith("ruken:") && { percents: percentsOf(line.gameId) }) })), cents,
-    people: await Promise.all(people.toSorted(bySize).map(async ({ userId: one, percent, cents }) => {
-      const you = one === userId, open = cents > 0 && !sent.some(payout => payout.userId === one), waits = open && (you || shares && names.get(one)) ? waitsOf(payees.get(one), pays) : null;
-      return { name: names.get(one) ?? null, you, percent, cents, way: !you ? null : paid ? await wayEnd(paid.wayId) : coming ? own.way : null, mine: !you ? null : waits ? "waits" : part ? "part" : null, waits: you ? null : waits };
+    id, month, studio: names.get(makerUserId) ?? null, finalOn, paid: paid?.paidAt ? chicagoDayOf(paid.paidAt.getTime()) : null, coming, overdue: unpaid && own.overdue,
+    lines: (await linesOf([written]))[0]!, cents, fake: gone.fake,
+    mayAsk: stillAsks(finalAt, clock), questions: row.questions.map(asRead),
+    people: await Promise.all(people.map((person, at) => ({ ...person, key: personKey(at) })).sort(bySize).map(async ({ key, userId: one, percent, cents }) => {
+      const you = one === userId, open = (you ? mine > gone.fake : cents > 0) && !(you ? paid : paidWithin(sentTo(one), month)), waits = open && (you || shares && names.get(one)) ? waitsOf(payees.get(one), pays) : null;
+      return { key, name: names.get(one) ?? null, you, percent, cents, way: !you ? null : paid ? await wayEnd(paid.wayId) : coming ? own.way : null, mine: !you ? null : waits ? "waits" : gone.waits ? "part" : null, waits: you ? null : waits };
     })),
   };
 }

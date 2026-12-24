@@ -2,8 +2,10 @@ import { listingReasons, reasonsFor, type Fix } from "../checks/checks.browser.t
 import { csvCell, csvFile } from "../../lib/csv.ts";
 import type { StaffWords } from "../../lib/words/staff/index.ts";
 import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
+import { pickMoneyDeskWords } from "../../lib/words/moneydesk/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { dollars, monthOf, pageReasons } from "./views.ts";
+import { pickMoneyWords } from "../../lib/words/money/index.ts";
+import { dayOf, dollars, monthOf, pageReasons } from "./views.ts";
 import type { RecordLine, RecordShow } from "../record/record.browser.ts";
 import { SECOND_YES } from "./rooms/asks.browser.ts";
 
@@ -11,14 +13,18 @@ import { SECOND_YES } from "./rooms/asks.browser.ts";
 
 /** A line as the server hands it out. It has names and codes, and no id but its own. */
 export type RoomLine = Pick<RecordLine, "id" | "at" | "actor" | "actorName" | "job" | "action" | "room" | "why" | "doneAlone"> & {
-  /** `name` is the person or game, the game a post is on, a switch's key, or a month as 2026-11. It is null when that is gone. */
+  /** `name` is the person or game, the game a post is on, a switch's key, a month as 2026-11, or a payday as 2026-12-15. It is null when that is gone. */
   about: { kind: string; name: string | null } | null;
   /** The job or the tick a line about the team gave or took, as its code. */
   gave?: string;
   /** What was said about someone's call. False is also the Owner's coming back. */
   agreed?: boolean;
-  /** The limit a line about the AI's limit set, or was about. */
+  /** The limit a line about the AI's limit set, or was about, or the money that a hold took. */
   cents?: number;
+  /** How many accounts brought held money, or 0 for a whole share. */
+  accounts?: number;
+  /** Which end of a hold was asked for. */
+  end?: "pay" | "fake";
   /** The codes picked as reasons, each with the part of a game it is about when it was sent back. */
   reasons: { code: string; part?: string }[];
 };
@@ -48,7 +54,7 @@ export const DID = {
   "report.take": "took", "record.save": "file",
   sign_in: "signedIn", "sign_in.sign_out": "signedOut", "sign_in.wrong_code": "wrongCode", "sign_in.locked": "locked",
   "sign_in.lost_phone": "lostPhone", "sign_in.set_up": "setUp", "sign_in.reset": "ownerReset",
-  "account.open": "opened", "account.miss": "missed", "account.details": "looked", "account.note": "note", "account.strike": "strike", "account.hold": "suspended", "account.lift": "lifted", "account.ban": "gone",
+  "account.open": "opened", "account.miss": "missed", "account.details": "looked", "account.whose": "askedWho", "account.note": "note", "account.strike": "strike", "account.hold": "suspended", "account.lift": "lifted", "account.ban": "gone",
   "ask.make": "asked", "ask.refuse": "saidNo", "ask.take_back": "tookBack",
   "appeal.change": "changedCall", "appeal.keep": "keptCall", "held.show": "letShow", "held.keep_out": "keptOut",
   "child_safety.lock": "lockedHarm", "child_safety.open": "caseOpened", "child_safety.show": "caseShown", "child_safety.report": "caseReported",
@@ -58,21 +64,25 @@ export const DID = {
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
   "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned", "staff.look_over": "agreed",
   "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.also": "refundToo", "refund.refused": "refundNo", "refund.ask": "asked", "owner.away": "away",
-  "month.check": "monthChecked", "month.file": "savedBooks", "month.final": "monthClosed",
+  "month.check": "monthChecked", "month.file": "savedBooks", "month.final": "monthClosed", "dispute.fight": "disputeFought", "dispute.give_back": "disputeGiven", "money.fix": "moneyFixed", "money.confirm": "walletAsked", "payday.approve": "paydayYes", "payday.stop": "paydayStopped", "payout.look": "payoutAsked", "payout.said": "payoutSaid", "hold.make": "moneyHeld", "hold.pay": "moneyLetGo", "hold.fake": "moneyFake", "question.answer": "moneyAnswered",
+  "cash_out.approve": "cashedOut", "cash_out.stop": "cashOutStopped", "cash_out.way": "rukenWay", "cash_out.keep": "rukenKept",
 } as const satisfies Record<string, keyof StaffWords["record"]["did"]>;
 /** The other sentence of an action that can be a yes or a no. */
 const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "ai.spot_check": "disagreedAi", "staff.look_over": "disagreed", "owner.away": "home" };
+/** The sentence of an action that says something else when it was done in the money room. */
+const IN_MONEY: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "account.whose": "askedPayer" };
 
 type Asked = keyof StaffWords["record"]["asks"];
 /**
  * The kind of ask a line in each room is about, as `KINDS` says. An ask in Set up is about a switch, whose name is its kind. A room for money has
- * more than one kind, so what it is about tells which.
+ * more than one kind, so what it is about tells which. A fix has the same words in every line. Held money has two, and the line itself says which. `money_hold` is for one that doesn't.
  */
-export const ASKED_IN: Readonly<Record<string, Asked>> = { safety: "ban", find: "refund", ai: "ai_limit" }, ASKED_ABOUT: Readonly<Record<string, Asked>> = { month: "money_final" };
+export const ASKED_IN: Readonly<Record<string, Asked>> = { safety: "ban", find: "refund", ai: "ai_limit" }, ASKED_ABOUT: Readonly<Record<string, Asked>> = { month: "money_final", dispute: "money_give_back", payday: "money_payday", payout: "money_said", hold: "money_hold", cash_out: "money_cash_out", ruken_way: "money_way" };
+const HOLD_ENDS = { pay: "money_hold_paid", fake: "money_hold_fake" } as const satisfies Record<string, Asked>;
 const ASKS: readonly string[] = ["ask.make", "ask.refuse", "ask.take_back", "refund.ask"];
 /** What a line about an ask says was asked for, or undefined for any other line. `about` is the person, or the amount of a limit. */
-export function askedFor({ action, room, about: thing }: Pick<RoomLine, "action" | "room"> & Partial<Pick<RoomLine, "about">>, about: string, w: StaffWords) {
-  const kind = ASKS.includes(action) ? own(ASKED_ABOUT, thing?.kind ?? "") ?? own(ASKED_IN, room) ?? SECOND_YES.find(name => thing?.kind === "switch" && thing.name === name) : undefined;
+export function askedFor({ action, room, about: thing, end }: Pick<RoomLine, "action" | "room" | "end"> & Partial<Pick<RoomLine, "about">>, about: string, w: StaffWords) {
+  const kind = ASKS.includes(action) ? (end && HOLD_ENDS[end]) ?? own(ASKED_ABOUT, thing?.kind ?? "") ?? own(ASKED_IN, room) ?? SECOND_YES.find(name => thing?.kind === "switch" && thing.name === name) : undefined;
   const asked = kind && w.record.asks[kind];
   return typeof asked === "function" ? asked(about) : asked;
 }
@@ -90,7 +100,7 @@ function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords, ki
   }
   if (kind === "extra" || kind === "achievement") return listingReasons(kind).find(reason => reason.code === code)?.staff;
   // A page has the reasons members pick from, and a strike a list of its own. The same code can say something else about another thing.
-  const first = kind === "page" ? pageReasons(w.locale) : kind === "account" ? w.standing.reasons : {};
+  const first = kind === "page" ? pageReasons(w.locale) : kind === "account" ? w.standing.reasons : kind === "hold" ? pickMoneyWords(w.locale).held.reasons : {};
   return own<string>(first, code) ?? own(w.reasons, code) ?? own(w.held.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);
 }
 
@@ -99,13 +109,13 @@ export function told(line: RoomLine, w: StaffWords) {
   const r = w.record, { about } = line;
   const who = line.actor === "person" ? line.actorName ?? w.shell.left : w.shell[line.actor];
   // A switch is named by its key, and a month by its number.
-  const name = about?.kind === "switch" ? own<{ title: string }>({ ...w.setUp.switches, ...w.setUp.looks.switches }, about.name ?? "")?.title ?? null
-    : about?.kind === "month" && about.name ? monthOf(about.name + "-15", w.locale) : about?.name ?? null;
+  const name = about?.kind === "switch" ? own<{ title: string }>({ ...w.setUp.switches, ...w.setUp.looks.switches, payouts: pickMoneyDeskWords(w.locale).payouts }, about.name ?? "")?.title ?? null
+    : about?.kind === "month" && about.name ? monthOf(about.name + "-15", w.locale) : about?.kind === "payday" && about.name ? dayOf(about.name, w.locale) : about?.name ?? null;
   const amount = line.cents === undefined ? null : dollars(line.cents, w.locale);
-  const subject = amount !== null ? line.action === "ai.limit" ? amount : r.limitOf(amount) : !about ? "" : (own(r.about, about.kind) ?? r.about.other)(name);
-  const did = line.agreed === false && DISAGREED[line.action] || own(DID, line.action), sentence = did && r.did[did];
+  const subject = amount !== null && about?.kind === "hold" ? r.heldOf(amount, name ?? r.about.account(null), line.accounts ?? 0) : amount !== null ? line.action === "ai.limit" ? amount : r.limitOf(amount) : !about ? line.room === "money" ? r.about.money(null) : "" : (own(r.about, about.kind) ?? r.about.other)(name);
+  const did = line.agreed === false && DISAGREED[line.action] || line.room === "money" && own(IN_MONEY, line.action) || own(DID, line.action), sentence = did && r.did[did];
   // An action with no sentence yet shows its own name, so no line is ever left out.
-  const said = !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, askedFor(line, amount ?? subject, w) ?? subject);
+  const said = !sentence ? who + " · " + line.action : typeof sentence === "string" ? sentence : sentence(who, askedFor(line, about ? subject : amount ?? subject, w) ?? subject);
   const gave = line.gave && (own<{ name: string }>(w.ticks, line.gave) ?? own<{ name: string }>(w.jobs, line.gave))?.name;
   return {
     who, about: subject,
@@ -127,7 +137,7 @@ export function codesFor(typed: string, w: StaffWords) {
   if (words === " " || typed.startsWith("@")) return { actions: [], kinds: [] };
   const says = (...texts: string[]) => texts.some(text => plain(text).includes(words));
   return {
-    actions: Object.entries(DID).filter(([code, key]) => says(code, ...[key, DISAGREED[code]].flatMap(one => {
+    actions: Object.entries(DID).filter(([code, key]) => says(code, ...[key, DISAGREED[code], IN_MONEY[code]].flatMap(one => {
       const said = one && did[one];
       return !said ? [] : typeof said === "string" ? said : said("", "");
     }))).map(([code]) => code),

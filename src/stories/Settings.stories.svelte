@@ -2,11 +2,13 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { settingsScreen, linkComputerPage, type Settings } from "../features/accounts/accounts.browser.ts";
   import { loadMembershipSettings, type Mine } from "../features/membership/membership.browser.ts";
-  import { LastPayLines } from "../features/money/money.browser.ts";
+  import { loadLastPayLines } from "../features/money/money.browser.ts";
   import { FriendsSee as friendsSeeScreen } from "../features/people/people.browser.ts";
   import { VideoQuality } from "../features/you/you.browser.ts";
+  import { pickMoneyPageWords } from "../lib/words/moneypages/index.ts";
   import { pickPeopleWords } from "../lib/words/people/index.ts";
   import { pickMakerWords } from "../lib/words/maker/index.ts";
+  import { pickProfileWords } from "../lib/words/profiles/index.ts";
   import { pickStoreWords } from "../lib/words/store/index.ts";
   import { words } from "../lib/words/en.ts";
   import AppShell from "../lib/ui/AppShell.svelte";
@@ -15,6 +17,7 @@
   const LinkComputerPage = (await linkComputerPage()).default;
   const Membership = await loadMembershipSettings();
   const FriendsSee = await friendsSeeScreen();
+  const LastPayLines = await loadLastPayLines();
   const values = { playing: true, played: true, earned: true };
   const { video, list, friendsSee } = pickPeopleWords();
   const { studio } = pickMakerWords();
@@ -38,7 +41,7 @@
       computers: [{ id: "desk", name: "Studio laptop", lastUsedAt: date }],
     },
   };
-  const ask = { name: "Studio laptop", code: "ABCD-EFGH", seconds: 14, from: "Lisbon, Portugal", warning: null };
+  const ask = { name: "Studio laptop", code: "ABCD-EFGH", seconds: 14, from: "Lisbon, Portugal", warning: null, reads: null };
 </script>
 
 <Story asChild name="settings"><AppShell><SettingsScreen {visit} {settings} membershipLabel={membership.title} membershipValue={membership.now} peopleLabel={list.title} peopleValue={list.count(4)} games={3} gamesLabel={studio.mine} friendsLabel={friendsSee.title} videoLabel={video.title} videoValue={video.auto} /></AppShell></Story>
@@ -48,6 +51,7 @@
 <Story asChild name="settings deleting, others share"><AppShell><SettingsScreen {visit} settings={{...settings, deleting: true}}>{#snippet lastPay(day: string)}<LastPayLines lastPay={{ cents: null, way: "nothing", sharers: true, late: true }} {day} asked />{/snippet}</SettingsScreen></AppShell></Story>
 <Story asChild name="settings kept"><AppShell><SettingsScreen {visit} {settings} gamesLabel={studio.add} kept /></AppShell></Story>
 <Story asChild name="sname"><AppShell><SettingsScreen {visit} {settings} section="name" /></AppShell></Story>
+<Story asChild name="sname, with a fan link"><AppShell><SettingsScreen {visit} settings={{...settings, addressNote: pickProfileWords().pageEditor.fanLink}} section="name" /></AppShell></Story>
 <Story asChild name="sphone sppw"><AppShell><SettingsScreen {visit} {settings} section="phone" /></AppShell></Story>
 <Story asChild name="sphone"><AppShell><SettingsScreen {visit} {settings} section="phone" sample="phone" /></AppShell></Story>
 <Story asChild name="scode"><AppShell><SettingsScreen {visit} {settings} section="phone" sample="confirm" /></AppShell></Story>
@@ -75,6 +79,7 @@
 <Story asChild name="feedme pnope"><AppShell><SettingsScreen {visit} settings={{...settings, parent:"no"}} section="feed" /></AppShell></Story>
 <Story asChild name="LinkComputerPage"><AppShell><LinkComputerPage {ask} /></AppShell></Story>
 <Story asChild name="LinkComputerPage warning"><AppShell><LinkComputerPage ask={{...ask, warning: words.linkComputer.warning("Texas, US")}} /></AppShell></Story>
+<Story asChild name="LinkComputerPage reads money, warning"><AppShell><LinkComputerPage ask={{...ask, warning: words.linkComputer.warning("Texas, US"), reads: pickMoneyPageWords().computer.reads}} /></AppShell></Story>
 <Story asChild name="LinkComputerPage manual"><AppShell><LinkComputerPage ask={null} /></AppShell></Story>
 <Story asChild name="LinkComputerPage approved"><AppShell><LinkComputerPage {ask} result="yes" /></AppShell></Story>
 <Story asChild name="LinkComputerPage refused"><AppShell><LinkComputerPage {ask} result="no" /></AppShell></Story>

@@ -9,32 +9,32 @@
   import Toast from "../../../lib/ui/Toast.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
-  import type { StatementPage } from "../../money/money.browser.ts";
-  import { lineWords, moneyFormat } from "./written.ts";
+  import { heldId, QUESTION_DAYS, type StatementPage } from "../../money/money.browser.ts";
+  import type { About } from "./ask.ts";
+  import Asked from "./Asked.svelte";
+  import Asking from "./Asking.svelte";
+  import { lineTitle, lineWords, moneyFormat, partGoes, statementLede } from "./written.ts";
   import "../studio.css";
 
   type Saved = "saved" | "failed" | null;
-  let { statement, trying = false, onretry, sample = null }: {
+  let { statement, trying = false, onretry, onasked = async () => {}, sample = null }: {
     /** Null when it didn't load. */
-    statement: StatementPage | null; trying?: boolean; onretry?: () => void;
+    statement: StatementPage | null; trying?: boolean; onretry?: () => void; /** Reads the statement again, with the question that was just sent. */ onasked?: () => Promise<void>;
     /** For the catalogue: what became of the last file. */
     sample?: Saved;
   } = $props();
-  const { locale } = getWords(), all = pickMoneyWords(locale), { statement: w } = all, f = moneyFormat(locale);
+  const { locale } = getWords(), all = pickMoneyWords(locale), { statement: w, ask } = all, f = moneyFormat(locale);
   let saving = $state(false), saved = $state<Saved>(untrack(() => sample));
+  /** The line someone asks about, while its card is open. */
+  let about = $state.raw<About>(), heading = $state<HTMLElement>();
 
   const name = (person: string | null) => person ?? w.left;
-  /** A game's name is only needed when there is more than one. */
-  const games = $derived(new Set(statement?.lines.flatMap(({ game }) => game ?? [])).size > 1);
-  const lede = $derived(statement ? [
-    statement.finalOn && w.final(f.day(statement.finalOn)), statement.paid ? w.paid(f.day(statement.paid)) : statement.coming && w.coming(f.day(statement.coming)),
-  ].filter(Boolean).join(" ") : "");
-  /** Where someone's part went, goes, or why it waits. */
-  function goes({ name: who, way, mine, waits }: StatementPage["people"][number]) {
-    if (waits) return (waits === "no-way" ? all.others.noWay : all.others.waits)(name(who));
-    return [way && (way.kind === "bank" ? statement?.paid ? w.paidBank : w.toBank : statement?.paid ? w.paidWallet : w.toWallet)(way.last4), mine && w[mine]].filter(Boolean).join(" · ");
-  }
+  /** A game's name is only needed when there is more than one. One whose name is gone counts too. */
+  const games = $derived(new Set(statement?.lines.flatMap(({ gameId, game }) => gameId ?? game ?? [])).size > 1);
 
+  const asked = (key: string) => statement?.questions.filter(({ line }) => line === key) ?? [];
+  /** Held money that isn't held any more is on no other page, so what was asked about it is here. */
+  const held = $derived(statement?.questions.filter(({ line }) => heldId(line)) ?? []);
   async function save() {
     if (!statement || saving) return;
     saving = true;
@@ -51,6 +51,12 @@
   }
 </script>
 
+{#snippet go(line: string, title: string, cents: number)}
+  {#if statement?.mayAsk && asked(line).every(({ answer }) => answer !== null)}
+    <Button variant="link" aria-label={ask.about(title)} onclick={() => about = { statement: statement.id, line, title, amount: f.price(cents) }}>{ask.go}</Button>
+  {/if}
+{/snippet}
+
 <section class="studio rk-solid" data-statement={statement ? "ready" : "failed"} data-state={!statement ? "failed" : saving ? "busy" : "ready"}>
   <div class="split">
     <a href={resolve("/studio/money")}><Icon name="back" />{all.back}</a>
@@ -61,15 +67,15 @@
     <FailedState title={w.failed} line={all.connection} {trying} {onretry} />
   {:else}
     <div class="group">
-      <h1>{f.monthYear(statement.month)}</h1>
-      <p class="hint">{lede}</p>
+      <h1 bind:this={heading} tabindex="-1">{f.monthYear(statement.month)}</h1>
+      <p class="hint">{statementLede(statement, all, f)}</p>
     </div>
     <div class="panel group">
       <h2>{w.made(name(statement.studio))}</h2>
       <ul>
         {#each statement.lines as line (line.key)}
           {@const { title, more } = lineWords(line, all, f)}
-          <li data-line="plain">
+          <li class="asks" data-line="plain">
             {#snippet inside()}
               <span>{title}{#if games && line.game}<span class="hint game">{line.game}</span>{/if}</span>
               <strong>{f.price(line.cents)}</strong>
@@ -80,31 +86,47 @@
                 <p class="hint">{more}</p>
               </details>
             {:else}<div class="line">{@render inside()}</div>{/if}
+            {@render go(line.key, games ? lineTitle(line, all, f) : title, line.cents)}
+            <Asked questions={asked(line.key)} />
           </li>
         {/each}
         <li class="line total" data-total><strong>{w.total(name(statement.studio))}</strong><strong>{f.price(statement.cents)}</strong></li>
       </ul>
+      {#if statement.finalOn && !statement.mayAsk}<p class="hint">{ask.late(QUESTION_DAYS)}</p>{/if}
     </div>
     <div class="panel group" data-shared>
       <h2>{w.shared}</h2>
       {#if statement.cents < 0}<p class="hint">{w.below}</p>{/if}
       <ul>
-        {#each statement.people as person, at (at)}
-          {@const where = goes(person)}
-          <li class="line">
-            <div>
-              <span>{w.person(person.you ? w.you(name(person.name)) : name(person.name), f.percent(person.percent))}</span>
-              {#if where}<p class="hint">{where}</p>{/if}
+        {#each statement.people as person (person.key)}
+          {@const where = partGoes(person, !!statement.paid, all)}
+          {@const title = w.person(person.you ? w.you(name(person.name)) : name(person.name), f.percent(person.percent))}
+          <li class="asks">
+            <div class="line">
+              <div>
+                <span>{title}</span>
+                {#if where}<p class="hint">{where}</p>{/if}
+              </div>
+              <strong>{f.price(person.cents)}</strong>
             </div>
-            <strong>{f.price(person.cents)}</strong>
+            {@render go(person.key, title, person.cents)}
+            <Asked questions={asked(person.key)} />
           </li>
         {/each}
       </ul>
+      {#if statement.fake}<p data-fake>{all.held.fake(f.price(statement.fake))}</p>{/if}
       <div><Button variant="quiet" state={saving ? "busy" : saved === "failed" ? "failed" : "rest"} busyWord={w.saving} onclick={save}><Icon name="dl" size="small" />{w.save}</Button></div>
     </div>
+    {#if held.length}
+      <div class="panel group" data-asked-held>
+        <h2>{ask.heldMoney}</h2>
+        <Asked questions={held} />
+      </div>
+    {/if}
   {/if}
 </section>
 
+<Asking bind:about {onasked} heading={() => heading} />
 {#if saved}
   {#key saved}<!-- Only the browser knows when the file is there. --><Toast message={saved === "saved" ? w.saving : w.saveFailed} kind={saved === "saved" ? "plain" : "note"} stays={sample !== null} />{/key}
 {/if}
@@ -114,6 +136,9 @@
   ul { display: grid; margin: 0; padding: 0; list-style: none; }
   li + li { border-top: var(--thin-line) solid var(--wash); }
   .line { display: grid; grid-template-columns: minmax(0, 1fr) auto var(--icon-small); align-items: center; gap: var(--space-2) var(--space-3); min-height: var(--target-small); padding-block: var(--space-2); }
+  /* What is asked about a line stands under it, and the way to ask at its end. */
+  .asks { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
+  .asks :global(.button.link) { min-width: var(--target-small); }
   .line strong:last-of-type { text-align: right; font-variant-numeric: tabular-nums; }
   [data-shared] .line { grid-template-columns: minmax(0, 1fr) auto; }
   .game { display: block; }

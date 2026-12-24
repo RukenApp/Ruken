@@ -5,9 +5,26 @@
   import { FriendsSee, PeopleList } from "../../../features/people/people.browser.ts";
   import { VideoQuality } from "../../../features/you/you.browser.ts";
   import { settingsScreen } from "../../../features/accounts/accounts.browser.ts";
+  import { LazyLastPayLines } from "../../../features/money/money.browser.ts";
+  import Button from "../../../lib/ui/Button.svelte";
+  import Card from "../../../lib/ui/Card.svelte";
+  import Spinner from "../../../lib/ui/Spinner.svelte";
+  import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
+  import { getWords } from "../../../lib/ui/words.ts";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
-  const loadMoney = () => import("../../../features/money/money.browser.ts");
+  const words = getWords();
+  let screenTries = $state(0);
+  function retryScreen() {
+    screenTries++;
+    void giveLostFocus(() => document.querySelector<HTMLDialogElement>("dialog[open]"));
+  }
+  const known = $derived(data.lastPay);
+  let payReady = $state(false);
+  $effect.pre(() => {
+    void [data.section, known];
+    payReady = false;
+  });
 </script>
 
 {#if data.section === "people"}
@@ -32,13 +49,29 @@
 {:else if data.section === "video"}
   <VideoQuality onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))} />
 {:else}
-  {@const known = data.lastPay}
-  {#await Promise.all([settingsScreen(), known ? loadMoney() : null]) then [screen, money]}
-    {#snippet lastPay(day: string)}
-      {#if known && money}<money.LastPayLines lastPay={known} {day} onfirst={path => location.assign(path)} />{/if}
-    {/snippet}
-    {#key data.settings}
-      <screen.default settings={data.settings} eventsOf={data.eventsOf} section={data.section} lastPay={known ? lastPay : undefined} />
-    {/key}
-  {/await}
+  {#key screenTries}
+    {#await settingsScreen()}
+      <Card open look="solid" title={words.feed.settings} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
+        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}>
+        <Spinner />
+      </Card>
+    {:then screen}
+      {#snippet lastPay(day: string)}
+        {#if known}
+          {#key known}
+            <LazyLastPayLines lastPay={known} {day} onfirst={path => location.assign(path)} onready={ready => { payReady = ready; }} />
+          {/key}
+        {/if}
+      {/snippet}
+      {#key data.settings}
+        <screen.default settings={data.settings} eventsOf={data.eventsOf} section={data.section} deleteReady={!known || payReady} lastPay={known ? lastPay : undefined} />
+      {/key}
+    {:catch}
+      <Card open look="solid" title={words.feed.settings} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
+        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}>
+        <p role="alert">{words.buy.loadFailedLine}</p>
+        <Button wide onclick={retryScreen}>{words.common.tryAgain}</Button>
+      </Card>
+    {/await}
+  {/key}
 {/if}

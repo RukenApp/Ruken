@@ -14,7 +14,7 @@
   const young = { ...none, state: "under-18" as const };
   const page = { visit, reload }, add = { ...page, network: "Base", stands: ready };
   const tax = { state: "none" as const, where: null, young: false }, taxDone = { state: "done" as const, where: "us" as const, young: false };
-  const said = (outcome: string) => ({ outcome, kind: "bank" as const, last4: "4410", way: "bank-1", from: "2027-01-15" });
+  const said = (outcome: string) => ({ outcome, kind: "bank" as const, last4: "4410", way: "bank-1", from: "2027-01-15", told: true });
 </script>
 
 <Story asChild name="paid to a bank"><PayPage {...page} {how} /></Story>
@@ -56,6 +56,7 @@
 <Story asChild name="add, checking"><AddWay {...add} sample={{ step: "checking" }} /></Story>
 <Story asChild name="add, saving a wallet"><AddWay {...add} wallet sample={{ step: "checking", typed: address }} /></Story>
 <Story asChild name="add, saved"><AddWay {...add} sample={{ step: "saved", said: said("saved") }} /></Story>
+<Story asChild name="add, saved again"><AddWay {...add} sample={{ step: "saved", said: { ...said("saved"), told: false } }} /></Story>
 <Story asChild name="add, saved a wallet"><AddWay {...add} wallet sample={{ step: "saved", said: { ...said("saved"), kind: "usdc", last4: "eAed" } }} /></Story>
 <Story asChild name="add, saved before the tax form"><AddWay {...add} stands={{ ...ready, state: "tax", tax: "none" }} sample={{ step: "saved", said: said("saved") }} /></Story>
 <Story asChild name="add, saved before the tax form is fixed"><AddWay {...add} stands={{ ...ready, state: "tax", tax: "fix" }} sample={{ step: "saved", said: said("saved") }} /></Story>

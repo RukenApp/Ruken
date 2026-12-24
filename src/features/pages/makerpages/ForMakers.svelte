@@ -14,7 +14,7 @@
   import phone from "./art/feed-phone.jpg";
   import type { SentBackNotes } from "./notes.ts";
 
-  let { notes, aiFirst = aiLooksFirst }: { notes: SentBackNotes; aiFirst?: boolean } = $props();
+  let { notes, aiFirst = aiLooksFirst, fans = false }: { notes: SentBackNotes; aiFirst?: boolean; /** Makers have links that bring them fans. */ fans?: boolean } = $props();
   const { makers: w, looks } = pickMakerPagesWords(getWords().locale);
   const look = $derived(aiFirst ? looks.ai : looks.person);
   const steps = $derived([w.join, w.add, w.try, { title: w.wait.title, detail: `${look} ${w.wait.detail}` }, w.out]);
@@ -41,6 +41,7 @@
     <Idea title={w.paid} way={{ label: w.seePaid, href: "/how-makers-are-paid" }}>
       <Ticks lines={w.ways} />
       <p>{w.fees}</p>
+      {#if fans}<p>{w.fan}</p>{/if}
     </Idea>
     <Idea title={w.how}><Steps {steps} /></Idea>
   </div>

@@ -316,6 +316,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/help.pw.ts` › `How the feed works opens at its old address and says what Ruken never does`
 - `tests/journeys/help.pw.ts` › `an answer that does not exist shows the way back to Help`
 - `tests/journeys/help.pw.ts` › `every link on Help goes somewhere`
+- `When do I get paid?` is there only where makers can be paid, so production answers `404` for it and its search finds nothing: `tests/features/pages/help.test.ts`.
 
 ## One address (slice 6)
 
@@ -837,11 +838,68 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 ## Maker money (slice 10)
 
+All of it is built and shut. In production the three outside services are `off` in the code, so every page and command that is only about money answers `404` there, both jobs do nothing, and no row about money is written. Settings, Numbers, the Store room, the Studio's home and inbox, the delete card and Privacy are live, and only their lines about pay are hidden there: `tests/features/money/shut.pg.ts` walks them all with production's own settings. Sharing and Bring a fan have a gate of their own each, below. Previews run on made-up money, from `scripts/seed-money.ts`.
+
+These have no journey on purpose, because each would change the books that every other journey reads: closing a month, holding money, a payday, a fix, answering a bank, Ruken's cash-out and the `payouts` switch. The tests in `tests/features/staff` press each of them on a database of their own.
+
+### A and L. The tables, the made-up money and the size of a month
+
+- The migrations only add, run on a database with rows in it, and can be taken back: `tests/scripts/slice10-migrations.pg.ts`.
+- The preview's money, once and the same after a second run, its books adding up, and refused anywhere but on this computer and the preview: `tests/scripts/seed.pg.ts` and `tests/scripts/seed.test.ts`. It has two final months and a closed one, a maker for each thing that can stand between someone and their pay, August's payday with a payout nobody can find, September's stopped half way with one paid, one refused and one sent back, held money, a dispute with an ask to give it back, a question, and one cash-out by Ruken that arrived.
+- A month of 500 studios and 50,000 rows of play goes final in under 20 seconds: `tests/features/money/final-budget.pg.ts`.
+
+### B1 to B3. The rules of the money
+
+- Who may send money and who may settle it, that nothing else posts in the books, and that no outside service is reached from anywhere but its own file, each with a change that breaks it: `tests/architecture.test.ts`. That all three are `off` in production and throw when asked: `tests/features/money/adapters.test.ts`.
+- How a payment is split to the cent, months and days in Chicago with both clock changes, the promised percents and when they can change: `tests/features/money/sums.test.ts`, `calendar.test.ts` and `rules.test.ts` beside it.
+- How the members' pool goes by each member's own play, what fans, refunds and longer payments do to it, and a statement: `tests/features/money/month.test.ts`. Ten thousand made-up months lose no cent: `tests/features/money/made-up-months.test.ts`.
+- Whether someone can be paid, or the first reason why not: `tests/features/money/pay-state.test.ts`. Whose share counts from when: `tests/features/money/split.test.ts`.
+
+### C1 to C4. The books, from a payment to a statement
+
+- One month from its rows of sales, memberships and play to one person's pay, adding up at each step: `tests/features/money/whole-month.pg.ts`.
+- Every cent somewhere after each of many random acts of makers and staff: `tests/features/money/adds-up.pg.ts`. A payout that came back, held money, a fix and a dispute, two at a time: `tests/features/money/pairs.pg.ts`.
+- Payments and refunds, each once, also from two jobs at once or after a stop half way: `tests/features/money/incoming.pg.ts`. Play added up by day: `tests/features/money/play-days.pg.ts`. Closing a month: `tests/features/money/months.pg.ts`.
+- The check against what the provider holds, and a final month with its statements: `tests/features/money/final.pg.ts`.
+- Disputes that are opened, won, lost and turned round, and a fix: `tests/features/money/disputes.pg.ts` and `tests/features/money/fixes.pg.ts`.
+- The daily and the hourly job, who may start them and when: `tests/features/checks/jobs.test.ts` and `tests/cloudflare/worker.test.ts`.
+
+### H1 to H3. Paying people
+
+- The list, the second yes and Stop: `tests/features/money/payday.pg.ts`. Sending each person's once, also when two runs meet or one stops half way, and stopping by itself when something looks wrong: `tests/features/money/sending.pg.ts`.
+- What became of a payout, asked again until it is known, and the answer that two people enter when nobody can explain it: `tests/features/money/looks.pg.ts` and `looks.test.ts` beside it. A thousand random orders of crash, retry, late answer, stop, pause and hold, and then the next month's list for the same people, lose nobody's money and send one payout only once: the same file. One that counted as lost, was paid again and arrived after all comes off what that person earns next, and is asked about for 30 days.
+
+### J. Closing an account with money
+
+- An account stays until its last pay went or can't, for a limited time, and what is deleted then: `tests/features/money/leaving.pg.ts`, `tests/features/money/last-pay.test.ts` and `tests/features/accounts/has-money.pg.ts`.
+
+### E1. Banks and wallets
+
+- A proof before anything is saved, which one a payday uses, one that was refused and one that staff ask about: `tests/features/money/ways.pg.ts`.
+
+### I1 to I7. Ruken's money rooms
+
+- `tests/journeys/staff/money.pw.ts` › `a Money person sees what came in and one payment`
+- `tests/journeys/staff/money.pw.ts` › `a Checker opens held money and its maker reads why`
+- `tests/journeys/staff/money.pw.ts` › `Help can't open the money rooms`
+- Who may open and press what: `tests/features/staff/powers.pg.ts` and `tests/features/staff/presses.pg.ts`. The second yes, the six numbers, someone alone, and nobody saying yes to their own money: `tests/features/staff/money-asks.pg.ts`.
+- Where the money went, for a month and a year: `tests/features/staff/ruken-money.pg.ts` and `tests/features/money/went.test.ts`.
+- Cashing out Ruken's own share. What is ready, to the cent: `tests/features/money/cash-out.test.ts`. The ask, the yes, the send, stopping it and where it goes: `tests/features/money/cash-out.pg.ts` and `tests/features/staff/cash-out-room.pg.ts`. The page in each state: `tests/stories/cash-out.pw.ts`.
+- Closing a month: `tests/features/staff/close-month.pg.ts`. Disputes: `tests/features/staff/disputes-room.pg.ts`. A fix: `tests/features/staff/fixes-room.pg.ts`.
+- Holding money, letting it go and the plays behind it: `tests/features/staff/holds-room.pg.ts`, `tests/features/staff/plays-room.pg.ts`, `tests/features/money/holds.pg.ts` and `tests/stories/held-plays.pw.ts`.
+- Payday, a payout nobody can explain, and the `payouts` switch: `tests/features/staff/payday-room.pg.ts` and `tests/features/staff/switches.pg.ts`.
+- Who can be paid, asking someone about a new wallet, and one payment with who paid behind a why: `tests/features/staff/who-paid.pg.ts`, `tests/features/staff/payments.pg.ts` and `tests/stories/who-paid.pw.ts`.
+- Every state at the four layouts: the stories in `src/stories/StaffMoney.stories.svelte`, checked by the catalogue, and with axe by `tests/stories/staff-money.pw.ts` where `AXE_PATH` is set.
+
 ### E2. How someone is paid
 
 - `tests/journeys/money/pay.pw.ts` › `a maker adds a bank after their password`
 - `tests/journeys/money/pay.pw.ts` › `a maker adds a wallet and sees it twice`
 - `tests/journeys/money/pay.pw.ts` › `a maker sends the tax form`
+- `tests/journeys/money/pay.pw.ts` › `a maker adds a bank with the keyboard alone`
+- `tests/journeys/money/pay.pw.ts` › `a maker adds a wallet with the keyboard alone`
+- `tests/journeys/money/pay.pw.ts` › `a maker adds a wallet with a gamepad alone`
+- A bank can't be added with a gamepad alone, because Coinflow's form is a page of theirs. The page says so: `tests/stories/studio-money-pay.pw.ts`.
 - Every state at the four layouts with one main button, a whole wallet at 360 pixels, Coinflow down and back, `Try this bank again`, where a code went, the tax form from empty to done, and what each press sends: the stories of `Studio/How you're paid`, checked by `tests/stories/studio-money-pay.pw.ts` and the catalogue.
 - While nobody can be paid, every pay page and command answers `404` to everyone and sends no text: `tests/features/money/pay-routes.test.ts`. It also holds the origin, sign-in and shape of each command, and that the pretend form goes back only to Ruken.
 - A slip in a wallet's address, by its own checksum: `tests/features/money/wallet-address.test.ts`. Which payday is set, and with what: `tests/features/money/pay-page.test.ts`. A wallet is whole only for its owner, and only while staff ask about it: `tests/features/money/ways.pg.ts`.
@@ -860,6 +918,8 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Shut in production until the owner's date: nobody can ask, no studio has a public split page, and Privacy doesn't have the line. The gate is `SHARES_SINCE` in `src/features/money/shares.ts`, checked by `tests/features/money/shares-open.test.ts`, with the Privacy line letter for letter.
 - `tests/journeys/money/shares.pw.ts` › `two people agree new shares and they start next month`
 - `tests/journeys/money/shares.pw.ts` › `one no keeps the old shares`
+- `tests/journeys/money/shares.pw.ts` › `two people share with the keyboard alone`
+- `tests/journeys/money/shares.pw.ts` › `two people share with a gamepad alone`
 - `tests/journeys/money/split.pw.ts` › `anyone sees shares and no amounts`
 - The public split page, `/@…/money`, at the four layouts, with ten people with long names and with someone whose name isn't shown: the stories of `Pages/How a studio's money is shared`, checked by `tests/stories/split-page.pw.ts` and the catalogue. Who may open it, and the whole of what its data holds: `tests/features/money/split-page.pg.ts`. Whose names it shows: `tests/features/money/shares.pg.ts`.
 - The form in every state at the four layouts with one main button, and the two parts that Money places, `ShareAsks` and `SharesCard`: the stories of `Studio/Who gets a share`, checked by `tests/stories/studio-shares.pw.ts` and the catalogue. Where Money places the two parts: `tests/stories/studio-money.pw.ts`.
@@ -876,7 +936,46 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - A statement's lines when they are opened, a fix, a month below zero, two games, and a file that didn't save, at the four layouts: the stories of `Studio/Statement`, checked by `tests/stories/studio-statement.pw.ts` and the catalogue.
 - What is in the file, to the cent, and no cell that a spreadsheet would run: `tests/features/studio/statement-file.test.ts`.
 - Every state of the page and of a pay at the four layouts, that no day is promised while something is in the way or to someone under 18, and no bank offered before there is a page for it: the stories of `Studio/Money`, checked by `tests/stories/studio-money.pw.ts` and the catalogue.
-- While nobody can be paid, `/studio/money`, a statement and its file answer `404` to everyone: `tests/features/money/money-routes.test.ts`.
+- While nobody can be paid, a statement and its file answer `404` to everyone, and so does `/studio/money` until shares or Bring a fan open: `tests/features/money/money-routes.test.ts`.
+
+### F2. Asking about a line
+
+- `tests/journeys/money/questions.pw.ts` › `a maker asks about a line and reads Ruken's answer`
+- Who may ask and about what, 90 days to the day, ten a day, one at a time about a line, two at once also for the last of the day, and that everyone sees only their own: `tests/features/money/questions.pg.ts` and `tests/features/money/questions.test.ts`.
+- Asking about held money while it is held, only by whoever has a part in it, and where the answer is once somebody has looked: `tests/features/money/questions.pg.ts` and the stories of `Studio/Money`, checked by `tests/stories/studio-money.pw.ts`.
+- What staff read of each one with the asked line marked and its game named, those about their own money last, its one answer also from two at once, the room shut in production, a record line without the question or the answer, and that nobody answers about their own money while someone else can: `tests/features/staff/money-questions.pg.ts`.
+- The buttons, what was asked and answered under its line, and the card with each reason a question wasn't kept: the stories of `Studio/Statement` and `Cards/Ask about a line`, checked by `tests/stories/studio-statement.pw.ts` and the catalogue.
+- Asking from the terminal by the line's number: `tests/api/v1-money.pg.ts` and `tests/packages/ruken-parity.test.ts`. A computer that was let in before money opened asks nothing: `tests/api/v1-money-keys.pg.ts`. Shut while the pages are: `tests/features/money/money-routes.test.ts`.
+
+### F3. What someone earned, in the Store room and Numbers
+
+- Each person's own part of each extra, for the days Numbers shows and the same time before them, a lost dispute and one turned round, two extras that add up to what the statement gives, a game that never sold anything or was off for a while, someone with no share, and both rooms while nobody can be paid or when it can't be read: `tests/features/money/earned.pg.ts`.
+- What a row says, also of an extra whose money isn't counted yet: `tests/features/studio/extras.test.ts` and `tests/stories/studio-store.pw.ts`. The card in Numbers at the four layouts: `tests/stories/studio-numbers.pw.ts` and the catalogue.
+
+### K2. Money in the terminal and the API
+
+- No journey changes. Whoever's key it is reads their own money, a statement and who shares, with `npx ruken money`, its AI tools and the API, and never anyone else's: `tests/api/v1-money.pg.ts`. The commands and the tools ask the same, and none of them, nor a route, changes who gets money or where it goes: `tests/packages/ruken-parity.test.ts`.
+- What it says in each state, from the same words as the pages, why someone's share waits, and that it is shut while the pages are: `tests/features/studio/money-told.test.ts` and `tests/features/money/money-routes.test.ts`.
+- A computer that was let in before money opened reads none of it, and the page that lets one in says that it can: `tests/features/money/adapters.test.ts`, `tests/features/accounts/computer-keys.pg.ts` and `tests/stories/looks.pw.ts`.
+- `page set address` says that the Bring a fan link changes with it: `tests/api/v1-cli.pg.ts`.
+
+### K1. Money in the Studio inbox
+
+- Asking about a line, above, ends in the Studio inbox: the home counts the answer, and its row opens the statement.
+- A final statement, pay that was sent, a bank that said no, a changed way, a wallet or a tax form to look at, held money and what came of it, an ask for shares, new shares and an answer. Each once and only to whose it is, none to someone with no share, no reason to anyone else, gone once it isn't true, 90 days of news, the filters, and nothing in production. What stops a pay is told also with nothing owed and while another is on its way. The home counts the same without opening a statement, and neither asks the database more for ten statements than for one. When one kind can't be read the others still show: `tests/features/money/news.pg.ts`.
+- What each row says and where it leads: `tests/features/studio/money-notices.test.ts`. How they stand beside the rest, and when they don't load: the stories of `Studio/Adding a game`, checked by `tests/stories/studio-inbox.pw.ts` and the catalogue.
+- A saved bank or wallet says that the Studio inbox has it too, only when it does: `tests/features/money/ways.pg.ts` and `tests/stories/studio-money-pay.pw.ts`.
+
+### G. Bring a fan
+
+- Shut in production until the owner's date: no maker has a link, a join keeps nothing of who brought anyone, and Privacy, For makers and the split page say nothing of it. The gate is `FANS_SINCE` in `src/features/money/fans.ts`, checked by `tests/features/money/fans-open.test.ts`, with the Privacy line and the owner's line for makers letter for letter.
+- `tests/journeys/money/fans.pw.ts` › `a fan joins from a maker's link and the maker sees one more`
+- `tests/journeys/money/fans.pw.ts` › `someone who was a member already doesn't count`
+- Whose link is whose, who counts and who doesn't, the maker's own link, a maker who left, is banned or is suspended, one under 18, V1's members, an address nobody has, two joins at once, and the whole of what a maker is told: `tests/features/money/fans.pg.ts`. What they brought is what their statements say, to the cent, through a refund and a lost dispute that is turned round: `tests/features/money/final.pg.ts`.
+- What a new address does to a maker's link, said where they change it, on their page and in Settings: `tests/features/money/fans-open.test.ts`, `tests/features/money/fans.pg.ts` and the stories `address, with a fan link` and `sname, with a fan link`.
+- No address goes to PostHog, a maker's link neither: `tests/features/shell/analytics.test.ts`.
+- The page and the card that Money places, at the four layouts with a long name, what each state says, and the link on the clipboard: the stories of `Studio/Bring a fan`, checked by `tests/stories/studio-fans.pw.ts` and the catalogue. Money has the card under the maker's own studio, and only while makers have links: `tests/stories/studio-money.pw.ts` and `tests/features/money/money-page.pg.ts`.
+- The join page from a maker's link: the stories of `Membership/Join`, checked by the same test.
 
 ## Public pages
 

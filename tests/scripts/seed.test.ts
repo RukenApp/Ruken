@@ -123,7 +123,7 @@ describe("what the seed puts in", () => {
   it("gives every route-addressed fixture a fixed id the router accepts", () => {
     const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES, ...HELP_THREADS, ...HELP_MESSAGES, ...MOD_ADDRESSED, ...CASE_PEOPLE, WEEK_PERSON,
       ...STORE_PEOPLE, ...EXTRAS, ...EXTRA_DRAFTS, RETIRED, ACHIEVEMENT_DRAFT, RACE_EXTRA, ...RACE_AWARDS, ...MONEY_PEOPLE, ...MONEY_EXTRAS];
-    expect(new Set(rows.map(row => row.id)).size).toBe(119);
+    expect(new Set(rows.map(row => row.id)).size).toBe(123);
     for (const { id } of rows) expect(match(id), id).toBe(true);
   });
 
@@ -134,8 +134,8 @@ describe("what the seed puts in", () => {
       "makerAgreement", "wishlistMail", "journalEntry", "gameReviewPart", "textSent", "decisionDay", "decisionOutcome",
       "staffRecord", "aiCall", "staffNote", "staffLookOver", "moderationNotice", "bannedPhone",
       "extraPurchase", "listingCheck", "membershipCharge", "membershipRefund",
-      "journalLine", "playDay", "playDayRun", "poolRun", "poolShare", "statement", "moneyIn", "moneyBack", "studioLine", "moneyDispute", "monthCheck",
-      "shareAsk", "sharePart", "splitVersion", "splitShare", "payRun", "payout", "payoutCall", "moneyHold", "moneyHoldPart",
+      "journalLine", "playDay", "playDayRun", "poolRun", "poolShare", "statement", "moneyIn", "moneyBack", "studioLine", "moneyDispute", "disputeFight", "monthCheck",
+      "shareAsk", "sharePart", "splitVersion", "splitShare", "payRun", "payout", "payoutCall", "moneyHold", "moneyHoldPart", "moneyHoldCover", "moneyHoldAccount",
     ];
     const mutation = new RegExp(String.raw`\b(${delegates.join("|")})\s*\.\s*(update|delete)(Many)?\s*\(`, "g");
     expect(source.match(mutation) ?? []).toEqual([]);

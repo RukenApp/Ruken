@@ -66,7 +66,7 @@ it("only analytics, the video setting and a delete still owed touch device stora
   expect(sources.sort().filter((file) => /\b(localStorage|sessionStorage|indexedDB|caches)\b/.test(readFileSync("src/" + file, "utf8"))))
     // Video quality is an explicit device preference, like language, independent of analytics consent.
     // A delete that didn't finish is remembered only until it has.
-    .toEqual(["features/shell/analytics.ts", "features/shell/forget-events.ts", "lib/files/video-quality.ts"]);
+    .toEqual(["features/shell/analytics-storage.ts", "features/shell/forget-events.ts", "lib/files/video-quality.ts"]);
 });
 
 it.each([
@@ -79,7 +79,7 @@ it.each([
   expect(consentRoute(id)).toBe("machine");
 });
 
-it.each(["/studio/money/pay", "/studio/money/pay/add", "/studio/money/tax", "/studio/money/shares", "/studio/money/shares/[ask=id]", "/[handle=at]/money"])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
+it.each(["/studio/money/pay", "/studio/money/pay/add", "/studio/money/tax", "/studio/money/shares", "/studio/money/shares/[ask=id]", "/studio/money/fans", "/[handle=at]/money", "/join", "/join/done", "/join/[handle=at]"])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
 
 it.each(["/settings/people", "/settings/friends", "/settings/video", "/make/page/banner", "/make/page/sections"])(
   "shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"),
@@ -87,11 +87,11 @@ it.each(["/settings/people", "/settings/friends", "/settings/video", "/make/page
 
 it.each([
   "/held", "/staff/sign-in", "/staff/desk", "/staff/find", "/staff/accounts/[id=id]", "/staff/reports/page/[handle]",
-  "/staff/held", "/staff/safety", "/staff/record", "/staff/set-up", "/staff/ai", "/staff/money", "/staff/money/close", "/staff/owner", "/staff/people",
+  "/staff/held", "/staff/safety", "/staff/record", "/staff/set-up", "/staff/ai", "/staff/money", "/staff/money/close", "/staff/money/disputes", "/staff/money/disputes/[dispute=id]", "/staff/money/fix", "/staff/money/payday", "/staff/money/people", "/staff/money/cash-out", "/staff/money/questions", "/staff/money/payments/[payment=id]", "/staff/money-held", "/staff/money-held/plays", "/staff/owner", "/staff/people",
   "/staff/people/[id=id]", "/staff/first-week", "/staff/practice", "/staff/how", "/staff/how/[page]",
 ])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
 
-it.each(["/staffing", "/studios", "/newsroom", "/held/other"])("does not know %s, which only starts like a page it knows", id => {
+it.each(["/staffing", "/studios", "/newsroom", "/held/other", "/joined"])("does not know %s, which only starts like a page it knows", id => {
   expect(consentRoute(id)).toBeUndefined();
 });
 

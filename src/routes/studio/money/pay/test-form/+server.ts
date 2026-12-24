@@ -1,6 +1,6 @@
 import { payoutsOf, payWays } from "../../../../../features/money/money.ts";
 import { readTestForm, testFormPage } from "../../../../../features/studio/studio.ts";
-import { pickMoneyWords } from "../../../../../lib/words/money/index.ts";
+import { pickMoneyPageWords } from "../../../../../lib/words/moneypages/index.ts";
 import type { RequestHandler } from "./$types";
 
 const noStore = { "cache-control": "private, no-store" };
@@ -22,7 +22,7 @@ function kindOf(url: URL) {
 
 export const GET: RequestHandler = ({ locals, url }) => {
   const kind = kindOf(url);
-  return shut(locals) ?? (backOf(url) && kind ? new Response(testFormPage(pickMoneyWords(), kind), { headers: page }) : none(404));
+  return shut(locals) ?? (backOf(url) && kind ? new Response(testFormPage(pickMoneyPageWords(), kind), { headers: page }) : none(404));
 };
 
 export const POST: RequestHandler = async ({ request, url, locals }) => {
@@ -30,7 +30,7 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
   const no = shut(locals), back = backOf(url), kind = kindOf(url), { root, viewer } = locals;
   if (no || !viewer || !back || !kind) return no ?? none(404);
   const form = await request.formData().catch(() => null), said = form && readTestForm(form, kind);
-  if (!said) return new Response(testFormPage(pickMoneyWords(), kind, true), { status: 400, headers: page });
+  if (!said) return new Response(testFormPage(pickMoneyPageWords(), kind, true), { status: 400, headers: page });
   if (said !== "leave") await payWays(root).fillTestForm({ userId: viewer.userId, sessionId: viewer.sessionId }, said);
   return new Response(null, { status: 303, headers: { ...noStore, location: back } });
 };

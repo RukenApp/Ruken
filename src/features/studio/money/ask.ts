@@ -1,4 +1,4 @@
-import type { MoneyWords } from "../../../lib/words/money/index.ts";
+import type { MoneyPageWords } from "../../../lib/words/moneypages/index.ts";
 import { localeOf } from "../../../lib/words/format.ts";
 import type { PayPage, ShareAskView } from "../../money/money.browser.ts";
 
@@ -14,6 +14,8 @@ export interface Said {
   kind?: "bank" | "usdc"; last4?: string; way?: string;
   /** That payday, or the day someone can be asked for shares again. */
   from?: string;
+  /** The Studio inbox says it too. */
+  told?: boolean;
   /** Who said no to shares, and can't be asked again yet. */
   names?: (string | null)[];
   /** The ask that was made, or the one to look at first. */
@@ -21,6 +23,9 @@ export interface Said {
   /** The ask for shares, as it is after the press. */
   ask?: ShareAskView;
 }
+
+/** What someone asks about: a line of a statement, or money that is held, which counts to its month's statement. */
+export interface About { statement: string; line: string; /** It in words. */ title: string; /** What the line says it is. */ amount?: string; held?: boolean }
 
 /** Money, where these pages go back to for whoever it opens for. */
 export const HOME = "/studio/money";
@@ -44,7 +49,7 @@ export async function ask(method: "POST" | "PUT", path: string, body: object): P
 }
 
 /** Why something wasn't saved, in words. */
-export const reasonOf = ({ outcome }: Said, w: MoneyWords) =>
+export const reasonOf = ({ outcome }: Said, w: MoneyPageWords) =>
   outcome === "many" ? w.limited : outcome === "gone" ? w.add.gone : outcome === "missing" ? w.missing : w.ways.failed;
 
 /** A payday is a day already, so no time zone may move it: "January 15". */
@@ -53,7 +58,7 @@ export const payday = (day: string, language: string) =>
 
 export type Standing = Pick<PayPage, "state" | "check" | "tax">;
 /** What still stands in the way of a pay, once there is a bank or a wallet for it. */
-export function inTheWay({ state, check, tax }: Standing, { pay }: MoneyWords, first = false): { title: string; line: string; go?: string } | null {
+export function inTheWay({ state, check, tax }: Standing, { pay }: MoneyPageWords, first = false): { title: string; line: string; go?: string } | null {
   const { confirm, checking, "check-no": no } = pay;
   switch (state) {
     case "under-18": return pay["under-18"];

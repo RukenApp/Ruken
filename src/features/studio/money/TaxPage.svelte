@@ -9,7 +9,7 @@
   import Icon from "../../../lib/ui/Icon.svelte";
   import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
-  import { pickMoneyWords } from "../../../lib/words/money/index.ts";
+  import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
   import type { TaxForm } from "../../money/money.browser.ts";
   import { ask, HOME, reasonOf, signInTo, type Said } from "./ask.ts";
   import FormFrame from "./FormFrame.svelte";
@@ -21,7 +21,7 @@
     form: TaxForm;
     /** For the catalogue: a done form that they change, the form that is open, what the last press was answered, and that a change of it may not have been sent. */ sample?: { change?: boolean; url?: string; said?: Said; kept?: boolean };
   } = $props();
-  const words = getWords(), w = pickMoneyWords(words.locale), { tax } = w;
+  const words = getWords(), w = pickMoneyPageWords(words.locale), { tax } = w;
 
   let where = $state<string>(untrack(() => form.where ?? "us")), changing = $state(untrack(() => !!sample?.change));
   let url = $state(untrack(() => sample?.url ?? "")), said = $state<Said | null>(untrack(() => sample?.said ?? null));

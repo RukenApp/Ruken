@@ -10,4 +10,4 @@
 </script>
 
 <PageHead title={w.title} description={w.description} path="/for-makers" />
-<ForMakers notes={data.notes} />
+<ForMakers notes={data.notes} fans={data.fans} />

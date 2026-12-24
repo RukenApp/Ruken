@@ -68,7 +68,8 @@ export function membershipOf(root: Pick<AppRoot, "auth" | "payments">, rows = me
       const row = await rows.own(userId), now = clock.epochMs();
       return { result: refundedOf(row, new Date(now)) ?? mineOf(row, now, canRefund) };
     },
-    async joinBeta(userId: string, body: unknown) {
+    /** `broughtBy` is the maker whose link they join from, as the caller looked them up. */
+    async joinBeta(userId: string, body: unknown, broughtBy: string | null = null) {
       if (!body || typeof body !== "object" || Array.isArray(body)) return null;
       const { idempotencyKey, next } = body as Record<string, unknown>;
       if (idempotencyKey !== undefined && (typeof idempotencyKey !== "string" || !/^[\w-]{1,128}$/.test(idempotencyKey))) return null;
@@ -77,7 +78,7 @@ export function membershipOf(root: Pick<AppRoot, "auth" | "payments">, rows = me
       const key = idempotencyKey ?? makeId();
       const destination = await rows.complete({
         userId, provider: "beta", providerSessionId: "beta:" + userId + ":" + key,
-        providerSubscriptionId: "beta:sub:" + userId + ":" + key,
+        providerSubscriptionId: "beta:sub:" + userId + ":" + key, broughtBy,
         returnTo: safeNext(typeof next === "string" ? next : null),
       }, new Date(clock.epochMs()));
       if (!destination) return { ok: false, reason: "unavailable" } as const;

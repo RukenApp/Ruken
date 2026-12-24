@@ -624,7 +624,7 @@ export function exchangeComputerKey(db: AccountDatabase, id: string, userId: str
 export function computerByHash(db: AccountDatabase, keyHash: string, now: Date) {
   return db.computerKey.findUnique({
     where: { keyHash },
-    select: { id: true, userId: true, lastUsedAt: true,
+    select: { id: true, userId: true, createdAt: true, lastUsedAt: true,
       user: { select: { status: true, holds: { ...longestHold(now), select: { id: true } } } } },
   });
 }

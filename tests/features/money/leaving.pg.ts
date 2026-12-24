@@ -255,7 +255,7 @@ describe("someone with money still to come", () => {
     ["play by a member who paid", ({ game }) => plays(game, "2027-03-10")],
     ["a fan they brought", async ({ id }) => {
       const userId = await books.person();
-      await db.membershipStart.create({ data: { checkoutIntentId: "intent_" + userId, providerSubscriptionId: "sub_" + userId, userId, plan: "monthly", startedAt: at, broughtByUserId: id, arrivalPath: "/join", arrivedAt: at } });
+      await db.membershipStart.create({ data: { checkoutIntentId: "intent_" + userId, provider: "fake", providerSubscriptionId: "sub_" + userId, userId, plan: "monthly", startedAt: at, broughtByUserId: id, arrivalPath: "/join", arrivedAt: at } });
       await books.charge("2027-03-06T12:00:00Z", { userId });
     }],
     ["a share of what another studio sold", async ({ id }) => {

@@ -3,6 +3,7 @@ import type { AppRoot } from "../../../lib/server/root.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
+import { moneyOn } from "../../money/money.ts";
 import { shutOut } from "../../looks/looks.ts";
 import { aiStops, LOOK_SWITCHES, looksOn, namesOf } from "../../record/record.ts";
 import { healthOf } from "../../shell/health.ts";
@@ -37,6 +38,9 @@ export async function upNow({ askDatabase, ai, pictures, links }: Root, looks: S
     decisions: of(ai.decisions), writer: of(ai.writer), pictures: pictures.name === "off" ? "unchecked" : of(pictures), links: of(links), looks } };
 }
 
+/** Whether a switch is here at all. Where nobody can be paid there are no payouts to turn off. */
+const isHere = (name: string, root: Room) => name !== "payouts" || moneyOn(root);
+
 /** The switches for new posts, what each still waits for, and how the time before hiding goes. */
 async function looksNow({ staff }: Access, { looker }: Room): Promise<LooksView> {
   const at = new Date(systemClock.epochMs()), rows = await lookSwitches(looker, at), nameOf = await namesOf(rows.flatMap(({ row }) => row?.byId ?? []));
@@ -46,7 +50,7 @@ async function looksNow({ staff }: Access, { looker }: Room): Promise<LooksView>
 
 export async function setUpRoom(access: Access, root: Room): Promise<SetUpView> {
   const off = await switchedOff(), asks = await switchAsks(access);
-  return { up: await upNow(root, await checksUp(root, new Date(systemClock.epochMs()))), asks, sells: storePaymentsOf(root).name !== "off", solo: access.staff.solo, looks: await looksNow(access, root), switches: SWITCHES.map(name => {
+  return { up: await upNow(root, await checksUp(root, new Date(systemClock.epochMs()))), asks, sells: storePaymentsOf(root).name !== "off", solo: access.staff.solo, looks: await looksNow(access, root), switches: SWITCHES.filter(name => isHere(name, root)).map(name => {
     const row = off.find(one => one.name === name);
     return { name, off: row ? { at: row.at, by: row.by, why: row.why } : null };
   }) };
@@ -66,12 +70,12 @@ async function roomAfter(access: Access, root: Room, no: "missing" | "changed" |
 }
 
 /**
- * Turns one thing off for everyone, with a reason, or back on. New sign-ups and buying come back only when a second person says
+ * Turns one thing off for everyone, with a reason, or back on. New sign-ups, buying and payouts come back only when a second person says
  * yes, so that press asks, and nothing changes yet.
  */
 export const pressSwitch: PressRun = async (access, fields, { params, locals }) => {
   const { staff } = access, name = params.name ?? "";
-  if (!isSwitch(name)) return empty(404);
+  if (!isSwitch(name) || !isHere(name, locals.root)) return empty(404);
   const asks = fields.off === false ? SECOND_YES.find(one => one === name) : undefined, order = orderOf(fields, !!asks);
   if (!order) return empty(400);
   const { off, why } = order, limited = await tooMany(access), by = { staff, press: pressOf(access) };

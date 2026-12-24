@@ -62,7 +62,7 @@ test("Help and the legal pages open in the public frame for a member, with the w
 });
 
 test("the legal pages say every word they said before they moved", async ({ page }) => {
-  const paid: readonly string[] = [legal.privacy.shares, ...legal.privacy.paid];
+  const paid: readonly string[] = [legal.privacy.shares, legal.privacy.fans, ...legal.privacy.paid];
   for (const [path, name] of [["/terms", "terms"], ["/privacy", "privacy"], ["/cookies", "cookies"],
     ["/legal/maker-agreement", "maker-agreement"]] as const) {
     const answer = await page.request.get(path);

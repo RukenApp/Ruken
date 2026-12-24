@@ -3,6 +3,14 @@ import { expect, test } from "@playwright/test";
 import { words as w } from "../../src/lib/words/makerpages/en.ts";
 import { storyHasSettled, storyPath } from "./support/story.ts";
 
+test("For makers says what bringing a fan gives, only where makers can", async ({ page }) => {
+  for (const [story, times] of [["today", 0], ["with-fans", 1]] as const) {
+    await page.goto(storyPath("pages-choose-and-makers--for-makers-" + story));
+    await storyHasSettled(page);
+    await expect(page.locator("#the-page").getByText(w.makers.fan, { exact: true }), story).toHaveCount(times);
+  }
+});
+
 for (const who of ["person", "ai"] as const) {
   const look = who === "ai" ? "later" : "today";
   const other = who === "ai" ? "person" : "ai";

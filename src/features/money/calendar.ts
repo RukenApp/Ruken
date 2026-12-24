@@ -1,28 +1,21 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { chicagoStartOf } from "../../lib/chicago-day.ts";
 import { chicagoDayOf } from "../../lib/clock.ts";
+import { monthOfDay, toMonth, type Day, type Month } from "./month-text.ts";
+import { QUESTION_DAYS } from "./questions.ts";
+export * from "./month-text.ts";
 
 // The money calendar: Chicago days and months, US bank holidays, and the dates of a month. Days and months are text that sorts
 // in time order, so `<` compares them.
-
-/** A calendar month in Chicago, such as 2027-03. Only `toMonth` and the functions here make one, so a day can't pass for it. */
-export type Month = string & { readonly isMonth: true };
-/** A calendar day in Chicago, such as 2027-03-31. */
-export type Day = string;
-
-export const isMonth = (text: string): text is Month => /^\d{4}-(0[1-9]|1[0-2])$/.test(text);
-
-export function toMonth(text: string): Month {
-  if (!isMonth(text)) throw new RangeError(`"${text}" is not a month such as 2027-03`);
-  return text;
-}
 
 const date = (day: Day) => Temporal.PlainDate.from(day);
 
 export const addDays = (day: Day, days: number): Day => date(day).add({ days }).toString();
 export const addMonths = (month: Month, months: number) => toMonth(Temporal.PlainYearMonth.from(month).add({ months }).toString());
 
-export const monthOfDay = (day: Day) => toMonth(day.slice(0, 7));
+/** The last day to ask about a statement. */
+export const asksUntil = (finalOn: Day): Day => addDays(finalOn, QUESTION_DAYS);
+
 /** The month a moment is in, in Chicago. The last hours of a month there are already the next month in UTC. */
 export const monthOf = (epochMs: number) => monthOfDay(chicagoDayOf(epochMs));
 
@@ -31,6 +24,19 @@ export function startOf(day: Day): Date {
   const start = chicagoStartOf(day);
   if (!start) throw new RangeError(`"${day}" is not a day such as 2027-03-31`);
   return start;
+}
+
+/**
+ * The maker a payment's fan part goes to, or null. Only the link a member's first membership ever started from counts, never
+ * their own, and only for a payment less than `months` months after their first one, by Chicago days. `months` is the
+ * `Rules.fanMonths` the payment keeps.
+ */
+export function bringerOf(member: { userId: string; starts: readonly { startedAt: Date; broughtBy: string | null }[]; firstPaidAt: Date },
+  paidAt: Date, months: number): string | null {
+  const [first] = member.starts.toSorted((a, b) => a.startedAt.getTime() - b.startedAt.getTime());
+  if (!first?.broughtBy || first.broughtBy === member.userId) return null;
+  const ends = Temporal.PlainDate.from(chicagoDayOf(member.firstPaidAt.getTime())).add({ months }).toString();
+  return chicagoDayOf(paidAt.getTime()) < ends ? first.broughtBy : null;
 }
 
 const MONDAY = 1, THURSDAY = 4, SATURDAY = 6, SUNDAY = 7;

@@ -34,6 +34,7 @@
 <Story asChild name="banner being checked"><PageRoom profile={held} room="banner" /></Story>
 <Story asChild name="banner refused"><PageRoom profile={refused} room="banner" /></Story>
 <Story asChild name="address"><PageRoom {profile} room="address" /></Story>
+<Story asChild name="address, with a fan link"><PageRoom {profile} room="address" fans /></Story>
 <Story asChild name="address taken"><PageRoom {profile} room="address"
   initial={{ problem: makerPage.taken, suggestions: ["pixelfern1", "pixelfern2", "pixelfern3"] }} /></Story>
 <Story asChild name="name"><PageRoom {profile} room="name" /></Story>

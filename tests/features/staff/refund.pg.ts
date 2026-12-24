@@ -8,7 +8,7 @@ import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { twoPayments } from "../../support/charges.ts";
-import { atWork } from "../../support/press.ts";
+import { atWork, LEFT } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 // The refund rule through its own route, on the real database and the fake payments.
@@ -207,6 +207,23 @@ it("gives nothing back on a yes when the member's account was deleted since", as
   expect(await kept(id)).toEqual(before);
   // It can still be answered no, so it doesn't wait for ever.
   expect((await answer(money, ask, { do: "no", why: "They left." })).status).toBe(200);
+});
+
+it.each([["was ended", { endedAt: new Date() }], ["was paused", { pausedAt: new Date() }], ["has another job", { job: "checker" }]] as const)("gives nothing back on a yes once whoever asked %s, and somebody else can ask again", async (_, gone) => {
+  const id = await member(), help = await atWork(db, kai, "help"), money = await atWork(db, noor, "money"), ask = await asking(help, id);
+  await db.staffMember.update({ where: { userId: kai }, data: gone });
+  const no = await answer(money, ask, { do: "yes" });
+  expect([no.status, no.says, no.refund?.waits, await refunds(id)]).toEqual([409, LEFT, null, []]);
+  expect(await kept(id)).toMatchObject({ asks: [{ answer: "taken_back", answeredById: noor }], lines: [{ action: "refund.done" }, { action: "refund.ask" }] });
+  expect(await db.staffRecord.findFirst({ where: { subjectId: id, action: "ask.take_back" } })).toMatchObject({ actorId: noor, why: LEFT });
+  const other = await press(await atWork(db, theo, "help"), id, order(id, { step: "ask" }));
+  expect([other.status, (await answer(money, other.said.waits!.id, { do: "yes" })).status, (await refunds(id)).length]).toEqual([200, 200, 1]);
+});
+
+it("gives it back when whoever asked has another job that can ask for it too", async () => {
+  const id = await member(), help = await atWork(db, kai, "help"), money = await atWork(db, noor, "money"), ask = await asking(help, id);
+  await atWork(db, kai, "lead");
+  expect([(await answer(money, ask, { do: "yes" })).status, (await refunds(id)).length]).toEqual([200, 1]);
 });
 
 it("lets someone with the Money tick alone answer, though they can't look anyone up", async () => {

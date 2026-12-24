@@ -47,7 +47,7 @@ it("shows anyone the shares, and holds nothing else about anyone", async () => {
   expect(await asRequest(db, () => answerShares(said.asked, other, "yes", then()))).toBe("agreed");
   // The whole of it, so an amount, an id or a sharer's address could not slip in.
   const page = { handle: studio, split: { studio: "Page of " + studio, friends: false, shares: [{ name: "Page of " + studio, percent: 60 }, { name: "Page of " + other, percent: 40 }] },
-    extraPercent: 70, paid: true, title: "Money", backTo: "/@" + studio };
+    extraPercent: 70, paid: true, fans: true, title: "Money", backTo: "/@" + studio };
   for (const viewer of [null, studio, other]) expect(await open(studio, viewer)).toEqual(page);
 });
 

@@ -652,6 +652,9 @@ test("Accounts/Settings gives the link location only once and shows the command 
   await expect(dialog.getByText("Lisbon, Portugal", { exact: false })).toHaveCount(1);
   await expect(dialog.getByRole("alert")).toContainText("You're in Texas, US.");
   await expect(dialog).not.toContainText("`");
+  await expect(dialog).not.toContainText("what you earn");
+  await open(page, "LinkComputerPage reads money, warning", { width: 360, height: 540 });
+  await expect(dialog.getByText("It can see what you earn too.", { exact: true })).toBeVisible();
 });
 
 async function checkCardPress(page: Page, input: "mouse" | "touch") {

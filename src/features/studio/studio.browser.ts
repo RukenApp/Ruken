@@ -26,6 +26,8 @@ export type { KitSetUp, MySignal } from "./kit-lines.ts";
 export { default as StudioInbox } from "./StudioInbox.svelte";
 export { default as MoneyPage } from "./money/MoneyPage.svelte";
 export { default as StatementPage } from "./money/StatementPage.svelte";
+/** Only for the catalogue: a statement loads its card once someone asks. */
+export const loadLineAsk = () => import("./money/LineAsk.svelte").then(module => module.default);
 export { moneyFormat } from "./money/written.ts";
 export { default as PayPage } from "./money/PayPage.svelte";
 export { default as AddWay } from "./money/AddWay.svelte";
@@ -34,3 +36,5 @@ export { default as ShareAskPage } from "./money/ShareAskPage.svelte";
 export { default as SharesPage } from "./money/SharesPage.svelte";
 export { default as SharesCard } from "./money/SharesCard.svelte";
 export { default as ShareAsks } from "./money/ShareAsks.svelte";
+export { default as FansPage } from "./money/FansPage.svelte";
+export { default as FansCard } from "./money/FansCard.svelte";

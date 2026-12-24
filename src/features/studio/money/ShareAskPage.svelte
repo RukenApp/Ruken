@@ -7,17 +7,17 @@
   import Icon from "../../../lib/ui/Icon.svelte";
   import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
-  import { pickMoneyWords } from "../../../lib/words/money/index.ts";
+  import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
   import type { AskedSharer, ShareAskView, ShareReply } from "../../money/money.browser.ts";
   import { ask as send, HOME, payday, signInTo } from "./ask.ts";
   import "../studio.css";
 
   let { visit = (path: string) => location.assign(path), ask: loaded, begun = false, paid = false, open = false, sample }: {
     visit?: (path: string) => void;
-    ask: ShareAskView; /** The month its shares start in has come. */ begun?: boolean; /** Someone can be paid by now. */ paid?: boolean; /** Whoever asked may change what they ask for. */ open?: boolean;
+    ask: ShareAskView; /** The month its shares start in has come. */ begun?: boolean; /** Someone can be paid by now. */ paid?: boolean; /** Shares are open: there is a public page, and whoever asked may change what they ask for. */ open?: boolean;
     /** For the catalogue: what they pressed last, and what it was answered. */ sample?: { pressed?: ShareReply; outcome?: string; changing?: boolean };
   } = $props();
-  const words = getWords(), { locale } = words, w = pickMoneyWords(locale), { answer, shares } = w, { waiting } = shares;
+  const words = getWords(), { locale } = words, w = pickMoneyPageWords(locale), { answer, shares } = w, { waiting } = shares;
   const percents = new Intl.NumberFormat(locale, { style: "percent" }), list = new Intl.ListFormat(locale);
 
   /** The ask as the page got it, and after a press as the answer brings it: what the others said meanwhile is in there too. */
@@ -115,8 +115,12 @@
       </ul>
     </div>
   {:else if at === "mine-to-answer" && !ask.stuck}
-    <p class="hint">{own?.percent ? seen : answer.lose}</p>
-    {#if own?.percent && !ask.adult}<p class="hint">{shares.seen.member}</p>{/if}
+    {#if !own?.percent}<p class="hint">{answer.lose}</p>
+    <!-- While shares are shut nobody can see a split, so the page says nothing of who can. -->
+    {:else if open}
+      <p class="hint">{seen}</p>
+      {#if !ask.adult}<p class="hint">{shares.seen.member}</p>{/if}
+    {/if}
   {/if}
   <div class="note" class:none={!line}>
     {#if !ask.yours && !ask.stuck && (at === "yes" || at === "no")}<Icon name="check" />{/if}

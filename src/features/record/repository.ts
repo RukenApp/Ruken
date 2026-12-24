@@ -27,6 +27,9 @@ export async function lastDone(tx: Tx, action: string, about?: { kind: string; i
 /** Which lines about these actions these people have, and when: enough to count them without reading what they say. */
 export const linesBy = (people: string[], actions: readonly string[]) =>
   prisma().staffRecord.findMany({ where: { actor: "person", actorId: { in: people }, action: { in: [...actions] } }, select: { id: true, at: true, actorId: true } });
+/** What was written down as why each of these things had this done to it. The newest counts. */
+export const whysOf = async (action: string, subjectKind: string, ids: string[]) => new Map((!ids.length ? [] : await prisma().staffRecord.findMany({
+  where: { action, subjectKind, subjectId: { in: ids } }, orderBy: { at: "asc" }, select: { subjectId: true, why: true } })).map(({ subjectId, why }) => [subjectId!, why]));
 /** Who wrote the newest of these lines about a thing, or null when there is none. */
 export const newestActor = async (db: Tx, subject: { subjectKind: string; subjectId: string }, actions: string[]) =>
   (await db.staffRecord.findFirst({ where: { ...subject, action: { in: actions } }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { actor: true } }))?.actor ?? null;
@@ -140,7 +143,7 @@ export async function namesOf(ids: (string | null)[]) {
 }
 
 const signIns = { OR: [{ action: "sign_in" }, { action: { startsWith: "sign_in." } }] };
-const lookUps = { action: { in: ["account.open", "account.miss", "account.details", "report.post.open"] } };
+const lookUps = { action: { in: ["account.open", "account.miss", "account.details", "account.whose", "report.post.open"] } };
 const shown: Record<RecordShow, Prisma.StaffRecordWhereInput> = {
   presses: { actor: { not: "ai" }, NOT: [signIns, lookUps] }, ai: { actor: "ai" }, look_ups: lookUps, sign_ins: signIns,
 };

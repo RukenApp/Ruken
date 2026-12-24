@@ -4,6 +4,8 @@ import { toMonth, type Month } from "../../../src/features/money/calendar.ts";
 import { checkMonth } from "../../../src/features/money/daily.ts";
 import { sharePool } from "../../../src/features/money/month.ts";
 import type { Payouts, Takings } from "../../../src/features/money/ports.ts";
+import { postDisputes } from "../../../src/features/money/store/disputes.ts";
+import { fansOf } from "../../../src/features/money/store/fans.ts";
 import { FIX_ASK, ODD_MONEY } from "../../../src/features/money/store/fixes.ts";
 import { postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
 import { inLedger, postEntry } from "../../../src/features/money/store/ledger.ts";
@@ -11,6 +13,7 @@ import { closeMonths, poolOf, type Difference } from "../../../src/features/mone
 import { finalProblem, makeFinal, readStatement } from "../../../src/features/money/store/statements.ts";
 import type { PayoutState } from "../../../src/lib/server/generated/prisma/client.ts";
 import { asRequest, booksIn, moneyDay, stoppingAt, takingsSaying } from "../../support/books.ts";
+import { empty } from "../../support/empty.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -24,7 +27,11 @@ beforeAll(async () => {
   books = booksIn(db);
 }, 60_000);
 afterAll(async () => { await database?.stop(); });
-beforeEach(async () => { await books.clear(); });
+beforeEach(async () => {
+  await books.clear();
+  // A fix of an earlier test would settle this one's dispute.
+  await empty(db, "StaffAsk");
+});
 
 const root = { auth: { production: false } } as Parameters<typeof checkMonth>[0];
 const MARCH = toMonth("2027-03"), NOW = "2027-04-10T18:00:00Z", HOUR = 3600;
@@ -507,6 +514,49 @@ describe("making a month final", () => {
     expect(await final(now, { month: april })).toEqual({ studios: 0, cents: 0 });
     expect(await db.poolRun.findUnique({ where: { period: "2027-04" } })).toMatchObject({ poolCents: -470n, carryCents: -470n });
     expect(await books.accounts("carry:2027-04")).toEqual({ "pool:premium:2027-04": -470, "pool:premium:2027-05": 470 });
+  });
+
+  it("shows a maker the same of their fans as their statements, through a refund and a lost dispute that is turned round", async () => {
+    const maker = await books.person(), game = await books.game(maker), [stays, refunded, disputed] = [await member(), await member(), await member()];
+    for (const { userId } of [stays, refunded, disputed]) {
+      await books.brought(userId, maker, "2027-03-05T18:00:00Z");
+      await hours(userId, game, 1);
+    }
+    /** What Bring a fan says of each month, the newest first, and that it is what the statements add up to. */
+    const says = async () => {
+      const made = await db.statement.findMany({ where: { makerUserId: maker }, orderBy: { period: "desc" } }), { months } = (await asRequest(db, () => fansOf(maker)))!;
+      expect(months as object[]).toEqual(made.map(readStatement).map(({ month, lines }) => ({ month,
+        cents: lines.filter(({ key, gameId }) => key === "fans" || /^(fan|dispute)-back:/.test(key) && !gameId).reduce((all, { cents }) => all + cents, 0) })));
+      return Object.fromEntries(months.map(({ month, cents }) => [month, cents]));
+    };
+    const provider = (state: "lost" | "won", now: string) => asRequest(db, () => postDisputes(moneyDay({ ...takingsSaying(), disputes: async () => [{
+      id: "dp", paymentId: "pay-" + disputed.id, cents: 999, feeCents: 0, reason: "fraudulent", openedAt: new Date("2027-04-11T12:00:00Z"), respondBy: new Date("2027-05-11T12:00:00Z"), state,
+    }] }, new Date(now))));
+    /** Closes a month and makes it final. The provider's list isn't what this is about, so its check is written down as one that agreed. */
+    const finish = async (period: string, closes: string, at: string) => {
+      await close([period], closes);
+      const none = { oursCents: 0n, theirsCents: 0n, waitingCents: 0n, waitingBackCents: 0n, goneCents: 0n, backCents: 0n };
+      await db.monthCheck.create({ data: { ...none, period, entries: await db.journalEntry.count({ where: { period } }), differences: [], agrees: true, byId: "staff", at: new Date(at) } });
+      await final(at, { month: toMonth(period) });
+    };
+    await post();
+    expect(await says()).toEqual({});
+    await finish("2027-03", "2027-04-08T09:17:00Z", NOW);
+    expect(await says()).toEqual({ "2027-03": 705 });
+
+    // Both parts go back in April, which is open, so the page says nothing of it yet.
+    await books.refund(refunded.id, "2027-04-12T08:00:00Z");
+    await giveBack("2027-04-12T09:17:00Z");
+    await provider("lost", "2027-04-12T09:17:00Z");
+    expect(await db.studioLine.count({ where: { makerUserId: maker, kind: "fan_back", period: "2027-04", cents: -235 } })).toBe(2);
+    expect(await says()).toEqual({ "2027-03": 705 });
+    await finish("2027-04", "2027-05-08T09:17:00Z", "2027-05-10T18:00:00Z");
+    expect(await says()).toEqual({ "2027-04": -470, "2027-03": 705 });
+
+    await provider("won", "2027-05-12T09:17:00Z");
+    expect(await says()).toEqual({ "2027-04": -470, "2027-03": 705 });
+    await finish("2027-05", "2027-06-08T09:17:00Z", "2027-06-10T18:00:00Z");
+    expect(await says()).toEqual({ "2027-05": 235, "2027-04": -470, "2027-03": 705 });
   });
 
   it("keeps all of it or none, wherever it stops", async () => {

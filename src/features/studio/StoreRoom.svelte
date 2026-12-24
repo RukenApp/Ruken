@@ -13,9 +13,10 @@
   import { LOOKS, rowOf, type Closed, type MyExtra } from "./extras.ts";
   import "./studio.css";
 
-  let { visit = (path: string) => location.assign(path), slug, name, extras, closed }: {
+  let { visit = (path: string) => location.assign(path), slug, name, extras, yours = {}, closed }: {
     visit?: (path: string) => void;
     slug: string; name: string; /** Null when they didn't load. */ extras: MyExtra[] | null;
+    /** What each made its maker in cents, by its id. One with nothing to say isn't in it. */ yours?: Record<string, number>;
     closed: Closed;
   } = $props();
   const { locale } = getWords(), w = pickSellingWords(locale);
@@ -51,7 +52,7 @@
     <p class="hint">{w.store.line(name)}</p>
     <div class="panel extras">
       {#each extras as extra (extra.id)}
-        {@const row = rowOf(extra, w, locale)}
+        {@const row = rowOf(extra, w, locale, yours[extra.id])}
         <div data-listing={LOOKS[extra.state][0]}>
           {#snippet picture()}<img src={extra.picture} alt="" />{/snippet}
           {#snippet line()}

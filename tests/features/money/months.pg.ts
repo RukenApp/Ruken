@@ -257,6 +257,15 @@ describe("what a month's pool is shared by", () => {
     expect(shares.carryCents).toBe(0n);
   });
 
+  it("takes no fan's part for someone V1 had already, also when V1 kept who brought them", async () => {
+    const maker = await books.person(), [old, now] = [await member("2027-03-05"), await member("2027-03-05")], at = new Date("2026-03-05T18:00:00Z");
+    await db.membershipStart.create({ data: { checkoutIntentId: "v1", userId: old.userId, provider: "stripe", stripeSubscriptionId: "sub_v1", plan: "monthly", startedAt: at, broughtByUserId: maker, arrivalPath: "/join", arrivedAt: at } });
+    await books.brought(old.userId, maker, "2027-03-05T18:00:00Z");
+    await books.brought(now.userId, maker, "2027-03-05T18:00:00Z");
+    await run(postPayments, NOW);
+    expect(Object.fromEntries((await pool("2027-03")).payments.map(({ userId, broughtBy }) => [userId, broughtBy]))).toEqual({ [old.userId]: null, [now.userId]: maker });
+  });
+
   it("leaves out a payment given back in its month, and keeps one given back after it, with no fan's part", async () => {
     const [soon, late, kept] = [await member("2027-03-05"), await member("2027-03-05"), await member("2027-03-05")];
     const maker = await books.person(), game = await books.game(maker), dayOf = { [soon.userId]: "2027-03-06", [late.userId]: "2027-03-07", [kept.userId]: "2027-03-08" };

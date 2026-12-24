@@ -1,7 +1,7 @@
 import { captureException } from "@sentry/sveltekit";
 import { withReasons } from "../../../../features/checks/checks.ts";
 import { makingExtras } from "../../../../features/store/store.ts";
-import { editable, storeClosed } from "../../studio.server.ts";
+import { earnedPerExtra, editable, storeClosed } from "../../studio.server.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async event => {
@@ -9,7 +9,8 @@ export const load: PageServerLoad = async event => {
   const page = { menu: false, slug, name };
   try {
     const extras = await withReasons(game, await makingExtras(event.locals.root.files, game).list());
-    return { ...page, extras, closed: await storeClosed(event.locals, game) };
+    const [closed, yours] = await Promise.all([storeClosed(event.locals, game), earnedPerExtra(event.locals, game, extras)]);
+    return { ...page, extras, yours, closed };
   } catch (cause) {
     captureException(cause);
     return { ...page, extras: null, closed: null };

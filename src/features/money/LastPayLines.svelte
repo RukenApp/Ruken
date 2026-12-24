@@ -4,13 +4,13 @@
   import Button from "../../lib/ui/Button.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { makeFormat } from "../../lib/words/format.ts";
-  import { pickMoneyWords } from "../../lib/words/money/index.ts";
+  import { pickMoneyPageWords } from "../../lib/words/moneypages/index.ts";
   import { lastPayLines, type LastPay } from "./last-pay.ts";
 
   let { lastPay, day, asked = false, onfirst }: {
     lastPay: LastPay; /** When the 14 days end, as the card writes it. */ day: string; /** The 14 days run already. */ asked?: boolean; /** Goes to what they can do first. */ onfirst?: (path: string) => void;
   } = $props();
-  const words = getWords(), money = pickMoneyWords(words.locale), w = money.leaving, format = makeFormat({ language: words.locale });
+  const words = getWords(), money = pickMoneyPageWords(words.locale), w = money.leaving, format = makeFormat({ language: words.locale });
   const goes = $derived(`${words.settings.goes(day)} ${words.settings.lost}`);
   const presses: Partial<Record<LastPay["way"], { text: string; path: string }>> = {
     none: { text: w.add, path: "/studio/money/pay" }, tax: { text: w.tax, path: "/studio/money/tax" }, confirm: { text: w.yours, path: "/studio/money/pay" },

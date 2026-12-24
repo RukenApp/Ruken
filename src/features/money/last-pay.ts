@@ -1,4 +1,4 @@
-import type { MoneyWords } from "../../lib/words/money/index.ts";
+import type { MoneyPageWords } from "../../lib/words/moneypages/index.ts";
 
 /** The longest an account waits for a last pay. The longest honest wait is 79 days: a month that began on the last day, its payday missed, and the next one. */
 export const MOST_DAYS = 80;
@@ -22,7 +22,7 @@ export interface LastPay {
  * The card's lines, in order. Only someone who can be paid, or can still see to it, is told that we pay first. `asked` is during the 14
  * days, when they have to keep the account to do anything.
  */
-export function lastPayLines({ cents, way, sharers, late }: LastPay, day: string, goes: string, price: (cents: number) => string, w: MoneyWords["leaving"], asked = false): string[] {
+export function lastPayLines({ cents, way, sharers, late }: LastPay, day: string, goes: string, price: (cents: number) => string, w: MoneyPageWords["leaving"], asked = false): string[] {
   // "Then" in the first is the day the account goes away, so nothing comes between the two.
   const shared = sharers ? [w.sharers] : [], others = late ? [...shared, w.late(MOST_DAYS)] : shared, first = cents === null ? w.earned : w.owed(price(cents)), wait = w.wait(MOST_DAYS);
   switch (way) {

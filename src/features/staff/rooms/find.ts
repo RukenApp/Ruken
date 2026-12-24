@@ -63,7 +63,7 @@ export const lookFor: PressRun = async (access, { q }) => {
 };
 
 /** May say the law is why. */
-const lawful = ({ staff }: Access) => staff.job === "owner" || staff.job === "lead";
+export const lawful = ({ staff }: Access) => staff.job === "owner" || staff.job === "lead";
 
 /** Opens an account, which is a look and is written down. */
 export async function accountRoom(access: Access, id: string, refunds: Refunds, sells: boolean): Promise<AccountView> {

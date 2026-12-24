@@ -15,4 +15,4 @@
 </script>
 
 <svelte:head><title>{pickMoneyWords(getWords().locale).title}</title></svelte:head>
-<MoneyPage page={data.page} pay={data.on ? "/studio/money/pay" : ""} open={data.open} {trying} onretry={retry} />
+<MoneyPage page={data.page} pay={data.on ? "/studio/money/pay" : ""} open={data.open} fans={data.fans} {trying} onretry={retry} onasked={() => invalidate("studio:money")} />

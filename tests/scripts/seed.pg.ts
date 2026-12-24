@@ -21,8 +21,11 @@ import { MONEY_DISPUTE, MONEY_LOGINS, moneyId } from "../../scripts/seed-money.t
 import { takingsOf } from "../../src/features/money/adapters.ts";
 import { toMonth } from "../../src/features/money/calendar.ts";
 import { checkMonth } from "../../src/features/money/daily.ts";
+import { fakePayouts } from "../../src/features/money/fake-payouts.ts";
 import { PAY_STATES, payState } from "../../src/features/money/pay-state.ts";
+import { readyNow } from "../../src/features/money/store/cash-out.ts";
 import { postDisputes } from "../../src/features/money/store/disputes.ts";
+import { fakeRows } from "../../src/features/money/store/fake-rows.ts";
 import { readStatement } from "../../src/features/money/store/statements.ts";
 import type { PrismaClient as AppClient } from "../../src/lib/server/db.ts";
 import { asRequest, moneyDay } from "../support/books.ts";
@@ -51,7 +54,7 @@ const STORE_TABLES = [
 const MONEY_TABLES = [
   "LedgerPeriod", "JournalEntry", "JournalLine", "PlayDayRun", "PlayDay", "PoolRun", "PoolShare", "Statement", "MoneyIn", "MoneyBack", "StudioLine",
   "MoneyDispute", "MonthCheck", "ShareAsk", "SharePart", "SplitVersion", "SplitShare", "PayoutWay", "PayoutPerson", "PayRun", "Payout", "PayoutCall",
-  "MoneyHold", "MoneyHoldPart",
+  "MoneyHold", "MoneyHoldPart", "MoneyHoldCover", "StatementQuestion", "RukenWay", "RukenReserve",
 ] as const;
 // The tables the seed writes, and the test-data mark each row carries.
 const TABLES = [
@@ -110,7 +113,7 @@ const snapshot = async (client = db) => {
     StaffMember: ["userId"], StaffTick: ["userId", "room"], StaffCodeApp: ["userId"], AiSpotCheck: ["aiCallId"],
     AiBudget: ["month"], BannedPhone: ["phoneHash"], PlayerStat: ["signalId", "userId"], PlayerEvent: ["signalId", "userId", "day"], GameStoreOff: ["gameId"], StaffSwitch: ["name"], StaffLookOver: ["recordId"], StaffPractice: ["userId", "caseRef"],
     LedgerPeriod: ["period"], PlayDayRun: ["day"], PoolRun: ["period"], SharePart: ["askId", "userId"], SplitShare: ["versionId", "userId"],
-    PayoutPerson: ["userId"], MoneyHoldPart: ["holdId", "userId"],
+    PayoutPerson: ["userId"], MoneyHoldPart: ["holdId", "userId"], MoneyHoldCover: ["holdId"],
   };
   for (const table of TABLES) {
     const key = (keys[table] ?? ["id"]).map(column => `"${column}"`).join(", ");
@@ -523,7 +526,7 @@ describe("the preview seed, on Postgres", () => {
       .toEqual([{ changedById: "seed-staff-owner", spent: 0, open: true }]);
     expect((await db.query(`SELECT name, off FROM "StaffSwitch"`)).rows).toEqual([{ name: "ai_game_check", off: false }]);
     expect((await db.query(`SELECT kind, "subjectId" FROM "StaffAsk" WHERE answer IS NULL ORDER BY kind`)).rows)
-      .toEqual([{ kind: "ban", subjectId: "seed-mod-held" }, { kind: "refund", subjectId: caseReported }]);
+      .toEqual([{ kind: "ban", subjectId: "seed-mod-held" }, { kind: "money_give_back", subjectId: moneyId("dispute") }, { kind: "refund", subjectId: caseReported }]);
     // Money's yes sends back a payment the preview's refunds know, and only a second refund asks.
     const { payload } = (await db.query(`SELECT payload FROM "StaffAsk" WHERE kind='refund'`)).rows[0];
     expect((await db.query(`SELECT c.id AS payment, c.cents, 'asked' AS reason FROM "MembershipCharge" c WHERE c."userId"=$1 AND c.provider='fake'
@@ -632,11 +635,11 @@ describe("the preview seed, on Postgres", () => {
     // October's sales and memberships wait to be shared.
     const accounts = Object.fromEntries((await db.query(`SELECT account, sum(amount)::int AS cents FROM "JournalLine" GROUP BY account HAVING sum(amount) <> 0`)).rows
       .map(({ account, cents }) => [account, cents]));
-    expect(accounts).toMatchObject({ "studios:2026-10": -11_340, "pool:premium:2026-10": -2350, "payouts:sending": -4445, "bank:disputed": 1999, [`held:${moneyId("holdcomet")}`]: -452 });
+    expect(accounts).toMatchObject({ "studios:2026-10": -11_340, "pool:premium:2026-10": -2350, "payouts:sending": -4445, "bank:disputed": 1999, "platform:drawn": 10_000, [`held:${moneyId("holdcomet")}`]: -452 });
     const owed = (code: string) => 0 - (accounts[`maker:${moneyId(code)}:payable`] ?? 0);
     expect(Object.fromEntries(MONEY_PEOPLE.map(({ handle }) => handle.slice("test-money-".length)).map(code => [code, owed(code)]))).toEqual({
       lantern: 8225, wilhelmina: 5483, kite: 3059, harbor: 2749, acorn: -362, pebble: 0, ansel: 1375, bartholomew: 1375, cleo: 1374, dorian: 1374, esme: 1374,
-      florian: 1374, greta: 1100, hugo: 1099, ines: 550,
+      florian: 1374, greta: 1100, hugo: 1099, ines: 550, juniper: 0, koa: 2650, linnea: 2648,
     });
   });
 
@@ -648,28 +651,37 @@ describe("the preview seed, on Postgres", () => {
     expect(rows).toEqual([1, 2, 3, 4, 5, 6].map(n => ({ userId: "seed-money-player-" + n, state: "ended", last: true, cancelled: n !== 2, back: n === 2 ? true : null, same: true })));
   });
 
-  it("asks in the shapes the staff's rooms write: a fix, a payday whose list has the hash of a real one, and two final months with their check", async () => {
+  it("asks in the shapes the staff's rooms write: a fix, two paydays, of which August's list has the hash of a real one, two final months with their check, money to give back that waits for a yes, and Ruken's own bank and cash-out", async () => {
     const asks = (await db.query(`SELECT kind, "subjectKind", "subjectId", payload, "askedById", answer::text, "answeredById", "doneAlone" FROM "StaffAsk" WHERE kind LIKE 'money%' ORDER BY "askedAt", id`)).rows;
-    const both = { askedById: "seed-staff-money", answer: "yes", answeredById: "seed-staff-owner", doneAlone: false }, alone = { ...both, subjectKind: null, subjectId: null };
+    const both = { askedById: "seed-staff-money", answer: "yes", answeredById: "seed-staff-owner", doneAlone: false };
     const checks = (await db.query(`SELECT id, period, "oursCents"::int AS cents FROM "MonthCheck" ORDER BY period`)).rows as { id: string; period: string; cents: number }[];
     const final = ({ id, period, cents }: typeof checks[number]) => ({ ...both, kind: "money_final", subjectKind: "month", subjectId: period, payload: {
       id, agrees: true, differences: [], oursCents: cents, theirsCents: cents, waitingCents: 0, waitingBackCents: 0, goneCents: 0, backCents: 0, waitingPayments: [], waitingRefunds: [], gone: [], back: [], first: [],
     } });
     expect(checks.map(({ period }) => period)).toEqual(["2026-08", "2026-09"]);
-    expect(asks).toEqual([final(checks[0]!), { ...alone, kind: "money_payday", payload: {} },
-      { ...alone, kind: "money_fix", payload: { makerUserId: moneyId("acorn"), cents: -1000, about: "2026-08", says: "We paid you for a sale in August that was only a test." } }, final(checks[1]!)]);
-    // Each has its two lines in the record, the ask before the yes, as the staff's rooms keep them.
+    const [{ buyer }] = (await db.query(`SELECT p."userId" AS buyer FROM "MoneyDispute" d JOIN "MoneyIn" m ON m.id=d."moneyInId" JOIN "ExtraPurchase" p ON p.id=m."sourceId"`)).rows;
+    expect(asks).toEqual([final(checks[0]!), { ...both, kind: "money_payday", subjectKind: "payday", subjectId: "2026-09-15", payload: { first: [] } },
+      { ...both, kind: "money_fix", subjectKind: "money_fix", subjectId: "fix-" + moneyId("acorn"), payload: { makerUserId: moneyId("acorn"), cents: -1000, about: "2026-08", says: "We paid you for a sale in August that was only a test.", first: [moneyId("acorn")] } }, final(checks[1]!),
+      { ...both, kind: "money_payday", subjectKind: "payday", subjectId: "2026-10-15", payload: { first: [] } },
+      { ...both, answer: null, answeredById: null, kind: "money_give_back", subjectKind: "dispute", subjectId: moneyId("dispute"), payload: { cents: 1999, first: [buyer, moneyId("kite")] } },
+      // An answered ask keeps no more of a bank than its last four.
+      { ...both, askedById: "seed-staff-owner", answeredById: "seed-staff-money", kind: "money_way", subjectKind: "ruken_way", subjectId: "bank", payload: { last4: "7781", first: [] } },
+      { ...both, kind: "money_cash_out", subjectKind: "cash_out", subjectId: "ruken", payload: { cents: 10_000, first: [] } }]);
+    // Each that was answered has its two lines in the record, the ask before the yes, as the staff's rooms keep them. The one that waits has its first, and September's payday was stopped after its yes.
     const lines = (await db.query(`SELECT "actorId", job::text, action, room, "subjectId", why, detail FROM "StaffRecord" WHERE room = 'money' ORDER BY at, id`)).rows;
-    const by = (ask: typeof asks[number], done: string, detail: object | null = null) => [
-      { actorId: "seed-staff-money", job: "money", action: "ask.make", room: "money", subjectId: ask.subjectId, why: whys[ask.kind], detail: null },
+    const by = (ask: typeof asks[number], done: string, detail: object | null = null, asked: object | null = null) => [
+      { actorId: "seed-staff-money", job: "money", action: "ask.make", room: "money", subjectId: ask.subjectId, why: ask === asks[4] ? "September's pay." : whys[ask.kind], detail: asked },
       { actorId: "seed-staff-owner", job: "owner", action: done, room: "money", subjectId: ask.subjectId, why: null, detail },
     ];
-    const whys: Record<string, string> = { money_final: "It agrees with Coinflow.", money_payday: "August's pay.", money_fix: "A test sale was paid." };
-    expect(lines).toEqual([...by(asks[0], "month.final", { check: checks[0]!.id }), ...by(asks[1], "payday.approve"), ...by(asks[2], "money.fix"), ...by(asks[3], "month.final", { check: checks[1]!.id })]);
+    const whys: Record<string, string> = { money_final: "It agrees with Coinflow.", money_payday: "August's pay.", money_fix: "A test sale was paid.", money_give_back: "The card's owner never made this payment.", money_cash_out: "Ruken's own share." };
+    expect(lines).toEqual([...by(asks[0], "month.final", { check: checks[0]!.id }), ...by(asks[1], "payday.approve"), ...by(asks[2], "money.fix", { cents: -1000 }, { cents: -1000 }), ...by(asks[3], "month.final", { check: checks[1]!.id }), ...by(asks[4], "payday.approve"),
+      { actorId: "seed-staff-money", job: "money", action: "payday.stop", room: "money", subjectId: "2026-10-15", why: "One bank said no. We look at that first.", detail: { leftOut: 2, sending: 0 } }, by(asks[5], "", null, { cents: 1999 })[0]!,
+      { actorId: "seed-staff-owner", job: "owner", action: "ask.make", room: "money", subjectId: "bank", why: "Where Ruken's money goes.", detail: null }, { actorId: "seed-staff-money", job: "money", action: "cash_out.way", room: "money", subjectId: "bank", why: null, detail: null },
+      { actorId: "seed-staff-owner", job: "owner", action: "cash_out.keep", room: "money", subjectId: "ruken", why: null, detail: { costs: 3000, back: 2000 } }, ...by(asks[7], "cash_out.approve", { cents: 10_000 }, { cents: 10_000 })]);
     // The month, and then who, how much and which way: what H2's list is made of.
     const list = ["2026-08", `["${moneyId("kite")}",4445,"${moneyId("waykite")}"]`].join("\n");
-    expect((await db.query(`SELECT "listHash" FROM "PayRun"`)).rows).toEqual([{ listHash: createHash("sha256").update(list).digest("hex") }]);
-    expect((await db.query(`SELECT "idempotencyKey" AS key, kind::text, period FROM "JournalEntry" WHERE "idempotencyKey" ~ '^(hold|payout):' ORDER BY 1`)).rows).toEqual([
+    expect((await db.query(`SELECT "listHash" FROM "PayRun" WHERE period='2026-08'`)).rows).toEqual([{ listHash: createHash("sha256").update(list).digest("hex") }]);
+    expect((await db.query(`SELECT "idempotencyKey" AS key, kind::text, period FROM "JournalEntry" WHERE "idempotencyKey" LIKE 'hold:%' OR "idempotencyKey" LIKE $1 ORDER BY 1`, [`payout:${moneyId("payoutkite")}:%`])).rows).toEqual([
       { key: `hold:${moneyId("holdcomet")}`, kind: "correction", period: "2026-10" }, { key: `payout:${moneyId("payoutkite")}:start`, kind: "transfer", period: "2026-09" },
     ]);
   });
@@ -677,8 +689,8 @@ describe("the preview seed, on Postgres", () => {
   it("gives each studio a statement of both final months, with every kind of line the store and the pool make", async () => {
     const rows = (await db.query(`SELECT "makerUserId", period, document, "totalsHash" FROM "Statement"`)).rows;
     const read = new Map(rows.map(row => [`${row.period} ${row.makerUserId}`, readStatement(row)])), of = (period: string, code: string) => read.get(`${period} ${moneyId(code)}`)!;
-    const totals = (period: string) => ["lantern", "kite", "harbor", "acorn"].map(code => of(period, code).cents);
-    expect([rows.length, totals("2026-08"), totals("2026-09")]).toEqual([8, [7476, 4445, 7591, 638], [6684, 3059, 6153, -1000]]);
+    const totals = (period: string) => ["lantern", "kite", "harbor", "acorn", "juniper"].map(code => of(period, code).cents);
+    expect([rows.length, totals("2026-08"), totals("2026-09")]).toEqual([10, [7476, 4445, 7591, 638, 4014], [6684, 3059, 6153, -1000, 4014]]);
     const september = of("2026-09", "lantern"), comet = "seed-money-comet", lantern = "seed-money-lantern";
     expect(september.people).toEqual([{ userId: moneyId("lantern"), percent: 60, cents: 4010 }, { userId: moneyId("wilhelmina"), percent: 40, cents: 2674 }]);
     expect(september.lines.map(({ key, cents }) => [key.split(":")[0] === "fan-back" ? "fan-back" : key, cents])).toEqual([
@@ -703,9 +715,9 @@ describe("the preview seed, on Postgres", () => {
     const now = await states("2026-10", "2026-11-15");
     expect(now).toEqual(Object.fromEntries(Object.entries({
       lantern: "ready", wilhelmina: "ready", kite: "in-flight", harbor: "no-way", acorn: "owes", pebble: "nothing", ansel: "bank-no", bartholomew: "confirm", cleo: "checking",
-      dorian: "check-no", esme: "tax", florian: "next-time", greta: "suspended", hugo: "under-18", ines: "small",
+      dorian: "check-no", esme: "tax", florian: "next-time", greta: "suspended", hugo: "under-18", ines: "small", juniper: "nothing", koa: "bank-no", linnea: "bank-no",
     }).map(([code, state]) => [moneyId(code), state])));
-    // `pay-no` takes two lists that refused someone, and the seed has one payday.
+    // `pay-no` takes two lists that refused someone for more than their bank, and no list here did.
     expect([...new Set([...Object.values(now), "off", "pay-no"])].sort()).toEqual([...PAY_STATES].sort());
     expect(await states("2040-10", "2040-11-15")).toEqual(now);
     for (const { kind, token, address } of ways) expect(kind === "bank" ? token : address).toMatch(kind === "bank" ? /^fake-bank:/ : /^0x5eed0{20}/);
@@ -713,17 +725,42 @@ describe("the preview seed, on Postgres", () => {
     expect(Math.max(...MONEY_PEOPLE.map(({ name }) => name.length))).toBe(40);
   });
 
-  it("has one dispute to answer, one held part, one payout nobody can find and one ask about shares", async () => {
+  it("has one dispute to answer, one held part, one payout nobody can find, one ask about shares and one question about a statement", async () => {
     expect((await db.query(`SELECT d.state::text, d.cents, d."feeCents", m."gameId", m."cents" AS paid FROM "MoneyDispute" d JOIN "MoneyIn" m ON m.id=d."moneyInId"`)).rows)
       .toEqual([{ state: "open", cents: 1999, feeCents: 1500, gameId: "seed-money-kite", paid: 1999 }]);
-    expect((await db.query(`SELECT h.state::text, h.period, h."gameId", h.cents, array_agg(p.cents ORDER BY p.cents) AS parts FROM "MoneyHold" h JOIN "MoneyHoldPart" p ON p."holdId"=h.id GROUP BY h.id`)).rows)
-      .toEqual([{ state: "held", period: "2026-09", gameId: "seed-money-comet", cents: 452, parts: [181, 271] }]);
+    expect((await db.query(`SELECT h.state::text, h.period, h."gameId", h.cents, c.cents AS covered, array_agg(p.cents ORDER BY p.cents) AS parts FROM "MoneyHold" h JOIN "MoneyHoldPart" p ON p."holdId"=h.id JOIN "MoneyHoldCover" c ON c."holdId"=h.id GROUP BY h.id, c.cents`)).rows)
+      .toEqual([{ state: "held", period: "2026-09", gameId: "seed-money-comet", cents: 452, covered: 452, parts: [181, 271] }]);
     expect((await db.query(`SELECT p.state::text, p."userId", p.cents, r.state::text AS run, r."startsOn"::text AS day, (SELECT array_agg(c.answer ORDER BY c.at) FROM "PayoutCall" c WHERE c."payoutId"=p.id) AS answers
-      FROM "Payout" p JOIN "PayRun" r ON r.id=p."runId"`)).rows)
+      FROM "Payout" p JOIN "PayRun" r ON r.id=p."runId" WHERE r.period='2026-08'`)).rows)
       .toEqual([{ state: "sending", userId: moneyId("kite"), cents: 4445, run: "approved", day: "2026-09-15", answers: ["asking", "seen"] }]);
     expect((await db.query(`SELECT "studioUserId", state::text FROM "ShareAsk" ORDER BY "askedAt"`)).rows).toEqual([
-      { studioUserId: moneyId("lantern"), state: "agreed" }, { studioUserId: moneyId("harbor"), state: "agreed" }, { studioUserId: moneyId("harbor"), state: "agreed" }, { studioUserId: moneyId("kite"), state: "open" },
+      { studioUserId: moneyId("lantern"), state: "agreed" }, { studioUserId: moneyId("harbor"), state: "agreed" }, { studioUserId: moneyId("harbor"), state: "agreed" }, { studioUserId: moneyId("juniper"), state: "agreed" }, { studioUserId: moneyId("kite"), state: "open" },
     ]);
+    expect((await db.query(`SELECT q."userId", q."lineKey" AS line, q."answeredAt" AS answered, s.period FROM "StatementQuestion" q JOIN "Statement" s ON s.id=q."statementId"`)).rows)
+      .toEqual([{ userId: moneyId("harbor"), line: "pool:seed-money-harbor", answered: null, period: "2026-09" }]);
+  });
+
+  it("stopped September's payday half way: one was paid, one was refused, one came back, and whoever is left can be on a new list", async () => {
+    const rows = (await db.query(`SELECT p.id, p."userId", p.state::text, p.cents, p."sentCents" AS sent, p.reason, p."providerId" AS number, w."refusedAt" IS NOT NULL AS marked, (SELECT array_agg(c.answer ORDER BY c.at) FROM "PayoutCall" c WHERE c."payoutId"=p.id) AS answers,
+      (SELECT array_agg(substr(e."idempotencyKey", length(p.id) + 9)) FROM "JournalEntry" e WHERE e."idempotencyKey" LIKE 'payout:' || p.id || ':%') AS keys
+      FROM "Payout" p JOIN "PayRun" r ON r.id=p."runId" JOIN "PayoutWay" w ON w.id=p."wayId" WHERE r.period='2026-09'`)).rows as { id: string; userId: string; keys: string[] | null }[];
+    const of = (code: string) => { const { id, keys, ...row } = rows.find(({ userId }) => userId === moneyId(code))!; return { row, number: "fake:payout:" + id, keys: [...keys ?? []].sort() }; };
+    const went = (code: string, cents: number) => ({ cents, sent: cents, number: of(code).number });
+    expect(rows).toHaveLength(5);
+    expect(of("juniper")).toMatchObject({ row: { ...went("juniper", 2730), state: "paid", reason: null, marked: false, answers: ["asking", "sent:" + of("juniper").number, "paid"] }, keys: ["cost", "sent", "start"] });
+    expect(of("koa")).toMatchObject({ row: { cents: 2650, sent: 2650, number: null, state: "failed", reason: "bank", marked: true, answers: ["asking", "refused:bank"] }, keys: ["refused", "start"] });
+    expect(of("linnea")).toMatchObject({ row: { ...went("linnea", 2648), state: "returned", reason: "bank", marked: true, answers: ["asking", "sent:" + of("linnea").number, "returned"] }, keys: ["cost", "returned:1", "sent", "start"] });
+    for (const code of ["lantern", "wilhelmina"]) expect(of(code)).toMatchObject({ row: { sent: null, number: null, state: "left_out", reason: "stopped", marked: false, answers: null }, keys: [] });
+    expect((await db.query(`SELECT state::text, count, "startsOn"::text AS day, "createdById" AS by FROM "PayRun" WHERE period='2026-09'`)).rows).toEqual([{ state: "stopped", count: 5, day: "2026-10-15", by: "seed-staff-money" }]);
+  });
+
+  it("cashed out some of Ruken's own share once, to a made-up bank, and it arrived", async () => {
+    expect((await db.query(`SELECT p.state::text, p."userId", p."sentCents" AS sent, p."providerId" = 'fake:payout:' || p.id AS number, r.state::text AS run, r."startsOn"::text AS day, w.kind::text AS kind, w.token, w.last4,
+      (SELECT array_agg(split_part(c.answer, ':', 1) ORDER BY c.at) FROM "PayoutCall" c WHERE c."payoutId"=p.id) AS answers,
+      (SELECT array_agg(substr(e."idempotencyKey", length(p.id) + 9) || ' ' || e.period ORDER BY e."idempotencyKey") FROM "JournalEntry" e WHERE e."idempotencyKey" LIKE 'payout:' || p.id || ':%') AS keys
+      FROM "Payout" p JOIN "PayRun" r ON r.id=p."runId" JOIN "RukenWay" w ON w.id=p."wayId" WHERE r.kind='ruken'`)).rows).toEqual([{
+      state: "paid", userId: null, sent: 10_000, number: true, run: "done", day: "2026-10-23", kind: "bank", token: "fake-bank:ruken", last4: "7781", answers: ["asking", "sent", "paid"], keys: ["cost 2026-10", "sent 2026-10", "start 2026-10"],
+    }]);
   });
 
   it("preserves every row including updatedAt when it runs again", async () => {
@@ -841,12 +878,12 @@ describe("the preview seed, on Postgres", () => {
     await changed(`UPDATE "MediaCheck" SET state='shown' WHERE kind='photo' AND state='held'`);
     await changed(`DELETE FROM "PageLink" WHERE id=(SELECT key FROM "MediaCheck" WHERE kind='link' AND state='held')`);
     await changed(`UPDATE "MediaCheck" SET state='refused' WHERE kind='link' AND state='held'`);
-    // Standing: everyone let back in, an ask answered, an appeal decided, and the notices swept.
+    // Standing: everyone let back in, the asks that waited answered, an appeal decided, and the notices swept.
     await changed(`UPDATE "AccountHold" SET "liftedAt"=now(), "liftedById"='seed-staff-owner'`);
     await changed(`UPDATE "AccountStrike" SET "liftedAt"=now(), "liftedById"='seed-staff-owner'`);
     await changed(`DELETE FROM "BannedPhone"`);
     await changed(`DELETE FROM "ModerationNotice"`);
-    await changed(`UPDATE "StaffAsk" SET answer='no', "answeredById"='seed-staff-owner', "answeredAt"=now()`);
+    await changed(`UPDATE "StaffAsk" SET answer='no', "answeredById"='seed-staff-owner', "answeredAt"=now() WHERE answer IS NULL`);
     await changed(`UPDATE "Appeal" SET decision='changed', "decidedById"='seed-staff-owner', "decidedAt"=now() WHERE decision IS NULL`);
     // The desk: a switch off, a new limit, a suggestion taken and its page rewritten.
     await changed(`UPDATE "StaffSwitch" SET off=true, why='It broke.'`);
@@ -969,6 +1006,18 @@ describe("the preview seed, on Postgres", () => {
     const db = prisma as unknown as AppClient, root = { auth: { production: false } } as Parameters<typeof checkMonth>[0], now = "2026-12-28T18:00:00Z";
     for (const month of ["2026-08", "2026-09", "2026-10"])
       expect(await asRequest(db, () => checkMonth(root, toMonth(month), "seed-staff-money", { clock: at(now) })), month).toMatchObject({ agrees: true, differences: [] });
+
+    // $225.03 from two final months, less what Acorn owes, what was cashed out, what is kept back and 25 cents for each of 17 payouts.
+    const { books, ready } = await asRequest(db, () => readyNow());
+    expect([books.earned - books.spent, books.lost, books.owing, books.drawn, books.fees, ready]).toEqual([22_503n, 0n, 362n, 10_000n, 425n, { readyCents: 6716n, lessCents: 0n, shortCents: 0n }]);
+    const own = await prisma.payout.findFirstOrThrow({ where: { run: { kind: "ruken" } } });
+    expect(await asRequest(db, () => fakePayouts(fakeRows).find(own.id))).toMatchObject({ status: "paid" });
+
+    // The fake says of each payout how it stands here already, so a look in a preview changes none.
+    for (const [code, says] of [["juniper", { status: "paid" }], ["koa", { none: true }], ["linnea", { status: "returned", reason: "bank" }], ["kite", { none: true }]] as const) {
+      const { id } = await prisma.payout.findFirstOrThrow({ where: { userId: moneyId(code) } });
+      expect(await asRequest(db, () => fakePayouts(fakeRows).find(id)), code).toMatchObject(says);
+    }
 
     // The seed writes its dispute itself. The provider naming that one again changes nothing, and the job writes another just like it.
     const ours = await prisma.moneyDispute.findFirstOrThrow(), { paymentId } = await prisma.moneyIn.findUniqueOrThrow({ where: { id: ours.moneyInId } });

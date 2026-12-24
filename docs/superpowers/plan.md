@@ -193,14 +193,20 @@ A tick here means written and joined on one branch. **Nothing of Slice 9 is on `
 - **The Slice 9 end:** the fresh walk, the design round and the owner's own walk.
 
 **Slice 10: Maker money** (V1 roadmap slice 5, money model)
-- [ ] Splits: who shares a game's money and in what shares. Asking, the public page and the Privacy line are shut in production by one gate, `SHARES_SINCE`, until the owner gives the day. After Units F1 and D3 are joined, F1's Money page places D3's `ShareAsks` first and one `SharesCard` for each studio, and the journey finds the ask from the Studio's home. In the join with Unit J, `hasMoney()` keeps E1's version, which counts any share in someone else's studio, and `accounts.ts` keeps what E1 and D2 changed
-- [ ] The ledger, the members' pool by play time, monthly statements: half of every membership goes into that pool; Ruken keeps 30% of each extras sale (owner, 2026-12-11 19:33 UTC)
-- [ ] Connect your bank, what you're owed, payouts through Coinflow ($25 minimum; to a bank where Coinflow pays out, else USDC to a wallet; owner card 2026-12-05 17:25 UTC), the staff money screens with a second person
-- [ ] The public split page and questions about a line
-- [ ] Bring a fan: a maker who brings a new member gets half of that member's makers' share for the member's first 12 months, whatever they play (V1 promise, back by owner card 2026-12-12 02:54 UTC; on the landing's maker page band)
-- [ ] Money held as USDC in the middle; Ruken and each maker pick how they cash out: cash to a bank or USDC to a wallet (owner, 2026-12-06 20:20 and 20:55 UTC; bank or USDC only, no Bitcoin or Solana, 2026-12-12 04:59 UTC). Crypto payments stay. How it works is looked into when this slice starts, not before (owner: "no research now")
-- [ ] Ruken's own money on the staff side: how the business is doing (money in, Ruken's share, what's owed to makers and creators, payouts, Ruken's cash-out) (owner, 2026-12-06 21:28 UTC)
-- [ ] The money screens (drawn 2026-12-12, mockup step 4): add a bank or a crypto wallet through Coinflow, the tax form, one month's statement, the public split page, a question about a line, the cash-out choice; statements final on the 10th, paid on the 15th from $25
+- [x] Splits: who shares a studio's money and in what shares (by studio, as the mockup draws it, not by game). Asking, the public page and the Privacy line are shut in production by one gate, `SHARES_SINCE`, until the owner gives the day. After Units F1 and D3 are joined, F1's Money page places D3's `ShareAsks` first and one `SharesCard` for each studio, and the journey finds the ask from the Studio's home. In the join with Unit J, `hasMoney()` keeps E1's version, which counts any share in someone else's studio, and `accounts.ts` keeps what E1 and D2 changed
+- [x] The ledger, the members' pool by play time, monthly statements: half of every membership goes into that pool; Ruken keeps 30% of each extras sale (owner, 2026-12-11 19:33 UTC)
+- [x] Connect your bank, what you're owed, payouts through Coinflow ($25 minimum; to a bank where Coinflow pays out, else USDC to a wallet; owner card 2026-12-05 17:25 UTC), the staff money screens with a second person
+- [x] The public split page and questions about a line
+- [x] Bring a fan: a maker who brings a new member gets half of that member's makers' share for the member's first 12 months, whatever they play (V1 promise, back by owner card 2026-12-12 02:54 UTC; on the landing's maker page band)
+- [x] Money held as USDC in the middle; Ruken and each maker pick how they cash out: cash to a bank or USDC to a wallet (owner, 2026-12-06 20:20 and 20:55 UTC; bank or USDC only, no Bitcoin or Solana, 2026-12-12 04:59 UTC). Crypto payments stay. How it works is looked into when this slice starts, not before (owner: "no research now")
+- [x] Ruken's own money on the staff side: how the business is doing (money in, Ruken's share, what's owed to makers and creators, payouts, Ruken's cash-out) (owner, 2026-12-06 21:28 UTC)
+- [x] The money screens (drawn 2026-12-12, mockup step 4): add a bank or a crypto wallet through Coinflow, the tax form, one month's statement, the public split page, a question about a line, the cash-out choice; statements final on the 10th, paid on the 15th from $25
+
+A tick here means built, and shut. **No money moves anywhere: nothing of Slice 10 is on `main`, and in production Coinflow's three doors are `off` in the code, so every money page there answers `404`.** What still waits:
+- **The tests:** the whole suite on the joined branch, in both browsers and at the four layouts, with axe, and then the design reviews of the new screens.
+- **The owner:** the first page of `docs/superpowers/owner-money-read.md`, and the questions and words behind it. The Privacy lines there are proposals until then, and no legal date moves before.
+- **Real money:** the contract with Coinflow, who files the tax forms, and a first small payout, each with the owner's own yes (section 15 of the spec).
+- **The Slice 10 end:** the fresh walk, the design round and the owner's own walk.
 
 **Slice 10a: Creators** (owner, 2026-12-06 20:50 to 21:09 UTC; drawn too early in commit `fb90f54` and taken out again; drawn again on 2026-12-11 except creator pay, see topic 14)
 - [ ] Names used everywhere: game makers are **makers**, players are **members**, people who post fan clips or stream Ruken games live are **creators** (owner, 20:50 UTC)
@@ -570,13 +576,13 @@ V1 was read from `RukenApp/RukenAppV1` at `main` (archived): its last roadmap (`
 | Feature | Slice | Mockup |
 |---|---|---|
 | Making an extra on one short form; staff check it, playing to see it unlocks (makers' sales 5.5) | 9 | Drawn: studio `#x-kind` `#x-more` `#x-price` `#x-one`. The staff's check is built from the library without a drawing |
-| Splits: who shares a game's money and in what shares (makers' sales 5.6) | 10 | Drawn 2026-12-12 (mockup step 4, studio money screens; was: Needs) |
-| The ledger, the members' pool by play time, monthly statements (V1 slice 5, done in V1's code); 50% of each membership goes into the pool, Ruken keeps 30% of extras sales (owner, 2026-12-11 19:33 UTC) | 10 | Drawn 2026-12-12 (mockup step 4, studio money screens; was: Needs (the statement); the maker deal says "Half of every membership") |
-| Connect your bank, what you're owed, payouts through Coinflow, $25 minimum (V1 slice 5 E to K; Coinflow, not Stripe Connect, owner card 2026-12-05) | 10 | Drawn 2026-12-12 (mockup step 4, studio money screens; was: Part: studio `#money` `#shares`; adding a bank or wallet, the tax form and a statement still to draw) |
-| Money held as USDC in the middle; Ruken and makers cash out to a bank or as USDC (owner, 2026-12-06 20:20 and 20:55 UTC; bank or USDC only, 2026-12-12 04:59 UTC) | 10 | Drawn 2026-12-12 (mockup step 4, studio money screens; was: Needs; looked into when slice 10 starts) |
-| The public split page and questions about a line (V1 slice 5) | 10 | Drawn 2026-12-12 (mockup step 4, studio money screens; was: Needs) |
-| Bring a fan: half of a brought member's makers' share goes to the maker who brought them, for 12 months (owner card 2026-12-12 02:54 UTC) | 10 | Drawn 2026-12-12 (mockup step 4, studio money screens; was: Part: landing line only; the link and statement line still need drawing) |
-| Ruken's own money for staff: how the business is doing (owner, 2026-12-06 21:28 UTC) | 10 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs) |
+| Splits: who shares a studio's money and in what shares (makers' sales 5.6) | 10 | Drawn 2026-12-12 (mockup step 4, studio money screens; was: Needs). Built, shut |
+| The ledger, the members' pool by play time, monthly statements (V1 slice 5, done in V1's code); 50% of each membership goes into the pool, Ruken keeps 30% of extras sales (owner, 2026-12-11 19:33 UTC) | 10 | Drawn 2026-12-12 (mockup step 4, studio money screens; was: Needs (the statement); the maker deal says "Half of every membership"). Built, shut |
+| Connect your bank, what you're owed, payouts through Coinflow, $25 minimum (V1 slice 5 E to K; Coinflow, not Stripe Connect, owner card 2026-12-05) | 10 | Drawn 2026-12-12 (mockup step 4, studio money screens; was: Part: studio `#money` `#shares`; adding a bank or wallet, the tax form and a statement still to draw). Built, shut |
+| Money held as USDC in the middle; Ruken and makers cash out to a bank or as USDC (owner, 2026-12-06 20:20 and 20:55 UTC; bank or USDC only, 2026-12-12 04:59 UTC) | 10 | Drawn 2026-12-12 (mockup step 4, studio money screens; was: Needs; looked into when slice 10 starts). Built, shut |
+| The public split page and questions about a line (V1 slice 5) | 10 | Drawn 2026-12-12 (mockup step 4, studio money screens; was: Needs). Built, shut |
+| Bring a fan: half of a brought member's makers' share goes to the maker who brought them, for 12 months (owner card 2026-12-12 02:54 UTC) | 10 | Drawn 2026-12-12 (mockup step 4, studio money screens; was: Part: landing line only; the link and statement line still need drawing). Built, shut |
+| Ruken's own money for staff: how the business is doing (owner, 2026-12-06 21:28 UTC) | 10 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs). Built, shut |
 
 ### Topic 11: Staff
 
@@ -587,7 +593,7 @@ V1 was read from `RukenApp/RukenAppV1` at `main` (archived): its last roadmap (`
 | AI review: an AI plays each game and says yes or no; staff see only appeals (RukenPrivate AI review) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs (the appeal screens)). Built: asks to look again, and the AI's finding, off until Gate 3. Not built: an AI that plays a game. A person plays every game that gets in (owner, 2026-12-22) |
 | Reports queue; take down a game or page; suspend an account; remove a review, each with a reason (main design 5.5; apps spec) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs). Built |
 | Photos and banners checked for nudity and violence; links checked against an unsafe-sites list (apps spec) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs (the held states)). Built: Ruken's own link rules, the Held queue, and locking a picture that could harm a child. Not built, Gate 3: the picture check and the unsafe-sites list. Pictures and banners show at once (owner, 2026-12-22) |
-| Every staff action recorded; money actions need a second person (main design 5.5) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs). Built: the Record, and the second yes for a refund that needs Money. Payouts come with Slice 10 |
+| Every staff action recorded; money actions need a second person (main design 5.5) | 8 | Drawn 2026-12-12 (mockup step 4, `staff.html`; was: Needs). Built: the Record, and the second yes for a refund that needs Money. Built, shut: a month, a hold's end, a payday, a fix and money given back (Slice 10) |
 | A deleted maker's games stay up, handed to their studio or to Ruken if nobody takes them (owner 19:29 UTC 12-06) | 3 | Drawn (profile Delete card) |
 
 ### Topic 12: Texts, help and Ruken's own pages

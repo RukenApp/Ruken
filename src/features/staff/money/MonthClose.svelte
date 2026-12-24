@@ -91,6 +91,8 @@
   }
 </script>
 
+{#snippet fix()}<div><Row icon="edit" title={desk.ruken.rooms.fix} href="/staff/money/fix" /></div>{/snippet}
+
 <StaffPage {onback} title={month ? w.title(named(month.month)) : w.room} tab={w.room} room="money" back="/staff/money" phase={saving ? "saving" : asking || answering ? "asking" : month ? "ready" : "empty"} blocked={asking}>
   {#if month}
     {@const { books, ask } = month}
@@ -100,6 +102,7 @@
         <Tile title={w.closed(named(month.month), month.statements)}>
           {#if month.by}<p>{byLine(month.by)}</p>{/if}
           <p class="hint">{w.later}</p>
+          {#if shown.can}{@render fix()}{/if}
           <Button wide variant="quiet" state={saving === "file" ? "busy" : "rest"} busyWord={words.record.saving} onclick={save}><Icon name="dl" size="small" />{w.file}</Button>
           <p class="hint">{w.fileLine}</p>
         </Tile>
@@ -119,6 +122,7 @@
           <p role="status" data-agrees={check && !check.differences.length}><b>{!check || saving === "check" ? "" : !check.differences.length ? w.agrees : onlyWaits(check.differences) ? w.waitsFirst : w.differs}</b></p>
           {#if check}
             {#if check.differences.length}<ul>{#each check.differences as one, i (i)}<li>{differs(one)}</li>{/each}</ul>{/if}
+            {#if shown.can && !onlyWaits(check.differences)}{@render fix()}{/if}
             <!-- An ask shows what its own check saw. -->
             {#if !ask}<MonthSeen seen={check} agrees={!check.differences.length} again={month.state === "closed" && shown.can} />{/if}
           {/if}

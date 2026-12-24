@@ -3,7 +3,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitResult, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
-import { FINAL_ASK, inLedger } from "../../money/money.ts";
+import { FINAL_ASK, inLedger, keepBack, reserveNow, RUKEN, stopPayday } from "../../money/money.ts";
 import { appendRecord, blot, type Detail, type NewLine, type Press } from "../../record/record.ts";
 import { freshCode, isRight, stillOnStaff, type Presser, type TypedCode } from "../repository.ts";
 
@@ -23,7 +23,9 @@ export const takeMonth = (userId: string): Promise<RateLimitResult> =>
 export type AskTx = Prisma.TransactionClient;
 /** What an ask is about, or null when its kind says it all, like the one AI limit. */
 type Subject = { kind: string; id: string } | null;
-/** An ask. `answer` is null while it waits. `about` is its subject's id, or empty. `payload` is what its kind needs to do what was asked. It holds codes and ids, and nothing personal. */
+/**
+ * An ask. `answer` is null while it waits. `about` is its subject's id, or empty. `payload` is what its kind needs to do what was asked. It holds codes and ids, and nothing personal, but for a new
+ * place for Ruken's money: that one has the wallet's address or the bank's token until it is answered, and then only its last four. */
 export type Ask = { id: string; kind: string; subject: Subject; about: string; why: string; payload: Record<string, unknown>; askedById: string; askedAt: Date; answer: string | null };
 const COLUMNS = { id: true, kind: true, subjectKind: true, subjectId: true, why: true, payload: true, askedById: true, askedAt: true, answer: true } as const;
 const askOf = ({ subjectKind, subjectId, payload, ...row }: Prisma.StaffAskGetPayload<{ select: typeof COLUMNS }>): Ask =>
@@ -41,6 +43,9 @@ export async function askWith(id: string): Promise<Ask | null> {
   return row && askOf(row);
 }
 
+/** The newest ask of a kind, answered or not, or null when there never was one. */
+export const newestAsk = async (kind: string, db: AskTx = prisma()) => (await db.staffAsk.findFirst({ where: { kind }, orderBy: [{ askedAt: "desc" }, { id: "desc" }], select: { id: true } }))?.id ?? null;
+
 /** Each yes that closed one of these accounts for good, the newest first: what was asked, who said yes, and whether they were alone. */
 export const closedWith = (accounts: string[]) => prisma().staffAsk.findMany({
   where: { kind: "ban", answer: "yes", subjectKind: "account", subjectId: { in: accounts } }, orderBy: [{ answeredAt: "desc" }, { id: "desc" }],
@@ -51,6 +56,10 @@ export const closedWith = (accounts: string[]) => prisma().staffAsk.findMany({
 export const finalWith = (months: string[]) => prisma().staffAsk.findMany({
   where: { kind: FINAL_ASK, answer: "yes", subjectKind: "month", subjectId: { in: months } }, select: { subjectId: true, askedById: true, answeredById: true, doneAlone: true },
 });
+/** Who answered an ask, and how. */
+export const yesOn = (id: string) => prisma().staffAsk.findUnique({ where: { id }, select: { answer: true, answeredById: true, answeredAt: true, doneAlone: true } });
+/** The same of each of these asks. */
+export const answersTo = (ids: readonly string[]) => prisma().staffAsk.findMany({ where: { id: { in: [...ids] } }, select: { id: true, answer: true, answeredById: true, doneAlone: true } });
 /** What the check said that two people agreed to when they made a month final, with each payout it took as gone or back. */
 export async function agreedCheck(month: string): Promise<{ id: string } & object | null> {
   const ask = await prisma().staffAsk.findFirst({ where: { kind: FINAL_ASK, answer: "yes", subjectKind: "month", subjectId: month }, select: COLUMNS }), payload = ask && askOf(ask).payload;
@@ -68,8 +77,33 @@ const lineOf = ({ staff, press }: By, at: Date, about: Subject, rest: { action: 
   const said = { actor: "person" as const, ...press, actorId: staff.userId, at, ...rest };
   return about ? { ...said, subjectKind: about.kind, subjectId: about.id } : said;
 };
+/** Stops a payday, by one person, with its line. Answers false for someone who left staff meanwhile, and throws when that list has ended. */
+export const keepStop = ({ staff, press }: By, { id, day, why }: { id: string; day: string; why: string }) => inLedger(async tx => {
+  if (!await stillOnStaff(tx, staff)) return false;
+  const at = new Date(systemClock.epochMs()), said = blot(why, at), { leftOut, sending } = await stopPayday(tx, { id }, said, staff.userId);
+  await appendRecord(tx, lineOf({ staff, press: { ...press, why: said } }, at, { kind: "payday", id: day }, { action: "payday.stop", room: "money", detail: { leftOut, sending } }));
+  return true;
+});
+/** Stops a cash-out by Ruken that wasn't sent yet, by one person, with its line. It answers and throws as `keepStop()` does. */
+export const keepCashOutStop = ({ staff, press }: By, { id, cents, why }: { id: string; cents: number; why: string }) => inLedger(async tx => {
+  if (!await stillOnStaff(tx, staff)) return false;
+  const at = new Date(systemClock.epochMs()), said = blot(why, at);
+  await stopPayday(tx, { id }, said, staff.userId);
+  await appendRecord(tx, lineOf({ staff, press: { ...press, why: said } }, at, { kind: "cash_out", id: RUKEN }, { action: "cash_out.stop", room: "money", detail: { cents } }));
+  return true;
+});
+/** Changes what Ruken keeps back, by one person, with its line. The same amounts again change nothing. Answers false for someone who left staff meanwhile. */
+export const keepReserve = ({ staff, press }: By, { costsCents, backCents }: { costsCents: number; backCents: number }) => inLedger(async tx => {
+  if (!await stillOnStaff(tx, staff)) return false;
+  const at = new Date(systemClock.epochMs()), was = await reserveNow(tx), now = { costsCents: BigInt(costsCents), backCents: BigInt(backCents) };
+  if (was.costsCents === now.costsCents && was.backCents === now.backCents) return true;
+  await keepBack(tx, now, staff.userId, at);
+  await appendRecord(tx, lineOf({ staff, press }, at, { kind: "ruken_reserve", id: RUKEN }, { action: "cash_out.keep", room: "money", detail: { costs: costsCents, back: backCents } }));
+  return true;
+});
 type By = { staff: Presser; press: Press };
-type NewAsk = { kind: string; subject: Subject; why: string; room: string; detail?: Detail };
+/** `detail` is what its line keeps, and can come from what the ask itself remembers. */
+type NewAsk = { kind: string; subject: Subject; why: string; room: string; detail?: Detail | ((payload: Prisma.InputJsonObject) => Detail) };
 /** Locks what the ask is about, says what it has to remember, and throws when it can't be asked. `id` is the ask's own. */
 type Check = (tx: AskTx, at: Date, id: string) => Promise<Prisma.InputJsonObject>;
 /** What an ask about money remembers. `first` is everyone whose money it is, so that nobody says yes to their own while someone else can. It is empty for a whole month, a payday's list and Ruken's own. */
@@ -91,7 +125,7 @@ async function askIn<No extends string = never>(tx: AskTx, by: By, ask: NewAsk, 
   const payload = await check(tx, at, id);
   if (await waits()) return "waiting" as const;
   const made = askOf(await tx.staffAsk.create({ data: { id, ...about, why: blot(why, at), payload, askedById: by.staff.userId, askedAt: at }, select: COLUMNS }));
-  await appendRecord(tx, lineOf(by, at, subject, { action: "ask.make", room, detail }));
+  await appendRecord(tx, lineOf(by, at, subject, { action: "ask.make", room, detail: typeof detail === "function" ? detail(payload) : detail }));
   return made;
 }
 /** Asks for a second yes. One thing has one open ask of a kind, so the same press sent twice is one ask. */
@@ -141,6 +175,8 @@ export type Settle = {
   lock?: (tx: AskTx, about: string) => Promise<void>;
   /** Whether this person may give it, and if so whether they are alone. Null is no. */
   seat: (tx: AskTx) => Promise<{ doneAlone: boolean } | null>;
+  /** Throws when what was asked for can't be done any more. It comes before the numbers, so none are used up. */
+  still?: (tx: AskTx) => Promise<void>;
   /** The six numbers a yes needs that can let money leave. They are used up with it. */
   code?: TypedCode;
   /** Does what was asked for. It runs last, and nothing is kept when it throws. */
@@ -148,7 +184,7 @@ export type Settle = {
   /** `run` keeps the line itself, for what is only done once somebody outside has answered. */
   lineLater?: boolean;
 };
-async function settleIn(tx: AskTx, ask: Ask, by: By, { answer, action, room, detail, lock, seat, run, lineLater }: Settle, numbers?: (tx: AskTx) => ReturnType<typeof freshCode>) {
+async function settleIn(tx: AskTx, ask: Ask, by: By, { answer, action, room, detail, lock, seat, still, run, lineLater }: Settle, numbers?: (tx: AskTx) => ReturnType<typeof freshCode>) {
   await lock?.(tx, ask.about);
   if (!await stillOnStaff(tx, by.staff, accountOf(ask.subject))) return "missing" as const;
   const may = await seat(tx);
@@ -157,11 +193,14 @@ async function settleIn(tx: AskTx, ask: Ask, by: By, { answer, action, room, det
     // One that somebody answered meanwhile uses up no numbers.
     const open = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "StaffAsk" WHERE id = ${ask.id} AND answer IS NULL FOR UPDATE`;
     if (!open.length) return "answered" as const;
-    const no = await numbers(tx);
-    if (no) return no;
   }
+  await still?.(tx);
+  const no = await numbers?.(tx);
+  if (no) return no;
   const at = new Date(systemClock.epochMs());
-  const { count } = await tx.staffAsk.updateMany({ where: { id: ask.id, answer: null }, data: { answer, answeredById: by.staff.userId, answeredAt: at, ...may } });
+  // Nobody has to read where Ruken's money would go any more. `run` still has it from `ask`.
+  const { bank, usdc, ...left } = ask.payload, payload = bank === undefined && usdc === undefined ? undefined : left as Prisma.InputJsonObject;
+  const { count } = await tx.staffAsk.updateMany({ where: { id: ask.id, answer: null }, data: { answer, answeredById: by.staff.userId, answeredAt: at, payload, ...may } });
   if (!count) return "answered" as const;
   const line = lineOf({ ...by, press: { ...by.press, ...may } }, at, ask.subject, { action, room, detail });
   if (!lineLater) await appendRecord(tx, line);

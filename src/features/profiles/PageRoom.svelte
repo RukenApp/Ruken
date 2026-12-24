@@ -23,7 +23,8 @@
   import { PHOTO_MAX_BYTES, photoProblem } from "./photo.ts";
   import type { EditorPage, EditorProblem, EditorRoom } from "./ports.ts";
 
-  let { profile, room, themes = [], shown, initial }: {
+  let { profile, room, themes = [], fans = false, shown, initial }: {
+    /** Makers have links that bring them fans. */ fans?: boolean;
     shown?: "busy" | "saved";
     profile: EditorPage; room: EditorRoom; themes?: { id: number; look: PageLook | null }[]; initial?: EditorProblem;
   } = $props();
@@ -190,6 +191,7 @@
     {:else if room === "address"}
       <TextField name="value" label={w.rooms.address} bind:value={address} disabled={saving}
         hint={w.address(address)} oninput={() => issue = undefined} autocomplete="username" />
+      {#if fans && profile.maker}<p data-fan-link>{w.fanLink}</p>{/if}
       {#each issue?.suggestions ?? [] as suggestion (suggestion)}
         <Button variant="quiet" onclick={() => { address = suggestion; issue = undefined; }}>@{suggestion}</Button>
       {/each}

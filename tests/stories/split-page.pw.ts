@@ -36,7 +36,7 @@ test("says who gets what of an extra, and what each person inside the studio get
 });
 
 test("says who can see it, and only friends can while the maker is under 18", async ({ page }) => {
-  const rest = " can see this page at ruken.io/@pixelfern/money. Every studio with a game out has one. It shows shares, never amounts.";
+  const rest = " can see this page at ruken.io/@pixelfern/money. Every studio with a game out and its own page up has one. It shows shares, never amounts.";
   for (const [name, who] of [["two people", "Anyone"], ["a maker under 18", "For now, only Pixel Fern's friends"]] as const) {
     await open(page, name);
     await expect(split(page).getByText(who + rest, { exact: true }), name).toBeVisible();
@@ -49,4 +49,12 @@ test("says that nobody pays yet, until someone can be paid", async ({ page }) =>
   await expect(today).toBeVisible();
   await open(page, "once people are paid");
   await expect(today).toHaveCount(0);
+});
+
+test("says what a studio that brings someone gets, only where it can", async ({ page }) => {
+  const line = split(page).getByText("A studio that brings someone new to Ruken gets half of what that member adds to the pool, for 12 months.", { exact: true });
+  await open(page, "two people");
+  await expect(line).toHaveCount(0);
+  await open(page, "once makers can bring fans");
+  await expect(line).toBeVisible();
 });

@@ -11,14 +11,13 @@ const show = new Set([
   "/legal/maker-agreement", "/", "/[handle=at]", "/[handle=at]/money",
   "/feed", "/feed/followed", "/feed/your-turn", "/g/[slug]",
   "/me", "/search", "/sign-in",
-  "/sign-up", "/forgot-password", "/sign-out", "/join",
-  "/join/pay", "/join/done",
+  "/sign-up", "/forgot-password", "/sign-out",
 ]);
 
 export function consentRoute(routeId: string): "show" | "defer" | "machine" | undefined {
   // A group such as (public) is in the id, but not in the address.
   const id = routeId.replace(/\/\([^/]+\)/g, "") || "/";
-  if (/^\/(inbox|make\/(inbox|page)|settings|news|staff|studio)(\/|$)/.test(id)) return "show";
+  if (/^\/(inbox|join|make\/(inbox|page)|settings|news|staff|studio)(\/|$)/.test(id)) return "show";
   if (show.has(id) || id.startsWith("/me/") || id.startsWith("/g/[slug]/")) return "show";
   if (id === "/cookies" || id === "/privacy" || id === "/play/[slug]" || id.startsWith("/parent/")) return "defer";
   if (id === "/robots.txt" || id === "/sitemap.xml") return "machine";

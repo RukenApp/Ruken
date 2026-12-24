@@ -105,7 +105,7 @@ it("saves nothing without a proof, or with an old one, another session's, anothe
 
 it("saves a wallet whole for payday, and answers with its end and the payday it is for", async () => {
   const { userId, wallet, rows } = await person();
-  expect(await wallet(` ${WALLET} `)).toEqual({ outcome: "saved", kind: "usdc", last4: "eAed", from: "2026-12-15" });
+  expect(await wallet(` ${WALLET} `)).toEqual({ outcome: "saved", kind: "usdc", last4: "eAed", from: "2026-12-15", told: true });
   expect(await rows()).toMatchObject([{ userId, kind: "usdc", address: WALLET, network: "Base", token: null, last4: "eAed", refusedAt: null }]);
   const [shown] = await request(() => waysOf(userId));
   expect(Object.keys(shown ?? {}).sort()).toEqual(["addedAt", "confirmAskedAt", "confirmedAt", "id", "kind", "last4", "network", "refusedAt"]);
@@ -135,7 +135,7 @@ it("adds the bank the provider has, once, however often its form is finished", a
   const form = proofIn(opened);
   // The form took longer than the proof that opened it lasts.
   one.clock.advance(40 * MINUTE);
-  const saved = { outcome: "saved", kind: "bank", last4: "4410", from: "2026-12-15" } as const;
+  const saved = { outcome: "saved", kind: "bank", last4: "4410", from: "2026-12-15", told: true } as const;
   expect(await Promise.all([one.finish(form), one.finish(form)])).toEqual([saved, saved]);
   expect(await one.finish(form)).toEqual(saved);
   expect(await one.rows()).toMatchObject([{ kind: "bank", token: "bank-token-1", address: null, network: null, last4: "4410", country: "US" }]);

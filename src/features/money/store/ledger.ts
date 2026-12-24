@@ -44,11 +44,15 @@ export const inLedger = <T>(work: (tx: LedgerTx) => Promise<T>): Promise<T> => p
 
 /**
  * The month something posts into: its own while that is open, and the earliest open one after that. Months close in order, so every
- * month up to the last closed one is closed, also one with no row. Only under the ledger's lock.
+ * month up to the last closed one is closed, also one with no row. It writes nothing, so a page may ask too.
  */
+export async function monthFor(db: LedgerTx, month: Month): Promise<Month> {
+  const closed = await db.ledgerPeriod.findFirst({ where: { state: { not: "open" } }, orderBy: { period: "desc" }, select: { period: true } });
+  return closed && closed.period >= month ? addMonths(toMonth(closed.period), 1) : month;
+}
+/** The same month, with its row made when it has none. Only under the ledger's lock. */
 export async function openMonth(tx: LedgerTx, month: Month): Promise<Month> {
-  const closed = await tx.ledgerPeriod.findFirst({ where: { state: { not: "open" } }, orderBy: { period: "desc" }, select: { period: true } });
-  const period = closed && closed.period >= month ? addMonths(toMonth(closed.period), 1) : month;
+  const period = await monthFor(tx, month);
   await tx.ledgerPeriod.createMany({ data: { period }, skipDuplicates: true });
   return period;
 }

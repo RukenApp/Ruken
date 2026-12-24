@@ -1,6 +1,6 @@
 import { localeOf, makeFormat } from "../../../lib/words/format.ts";
 import type { MoneyWords } from "../../../lib/words/money/index.ts";
-import type { MoneyPage, StatementPage, WayEnd } from "../../money/money.browser.ts";
+import type { AskedLine, MoneyPage, SharesOnMoney, StatementPage, StudioMoney, Waits, WayEnd } from "../../money/money.browser.ts";
 
 /** Amounts, days and months as the money pages write them. A payday is a day already, so no time zone may move it. */
 export function moneyFormat(language: string) {
@@ -15,7 +15,7 @@ export function moneyFormat(language: string) {
     price: dollars,
     /** A round amount: "$25". */
     round: (cents: number) => dollars(cents).replace(/\.00$/, ""),
-    day: date({ month: "long", day: "numeric" }), month: date({ month: "long" }), monthYear: date({ month: "long", year: "numeric" }),
+    day: date({ month: "long", day: "numeric" }), dayYear: date({ dateStyle: "long" }), month: date({ month: "long" }), monthYear: date({ month: "long", year: "numeric" }),
     percent: (percent: number) => new Intl.NumberFormat(locale, { style: "percent" }).format(percent / 100),
     list: (names: readonly string[]) => new Intl.ListFormat(locale).format(names),
   };
@@ -39,6 +39,9 @@ export function lineWords({ key, sales = 0, seconds = 0, fans = 0, says, aboutPe
     default: return { title: lines[kind], more: more[kind] };
   }
 }
+
+/** A line with its game. Two games can each have a line of the same name, so whoever asks about one, answers or reads the answer sees which. */
+export const lineTitle = (line: StatementPage["lines"][number], words: MoneyWords, f: MoneyFormat) => [lineWords(line, words, f).title, line.game].filter(Boolean).join(" · ");
 
 /** The one card on top: what is in the way of someone's pay, and the word on the button that helps. Null when nothing is. */
 export function payCard({ pay, leastCents }: Pick<MoneyPage, "pay" | "leastCents">, { pay: w }: MoneyWords, { price, round, day }: MoneyFormat): { title: string; line: string; go?: string } | null {
@@ -65,12 +68,67 @@ export function payCard({ pay, leastCents }: Pick<MoneyPage, "pay" | "leastCents
 }
 
 /** Whether there is nothing to show yet: nothing made, nothing owed and no statement. */
-export const isEmpty = ({ pay, studios }: MoneyPage) => !!pay && !pay.cents && !pay.last && !pay.held.length
+export const isEmpty = ({ pay, studios }: MoneyPage) => !!pay && !pay.cents && !pay.last && !pay.held.length && !pay.fake.length
   && studios.every(({ statements, open }) => !statements.length && open.every(({ cents }) => !cents));
+
+/** Nobody can be paid, or there is nothing to show yet. Then no amount is shown. */
+export const nothingYet = (page: MoneyPage) => page.pay?.state === "off" || isEmpty(page);
+
+/** The line under Money's title. */
+export const moneyLede = ({ pay, under18, leastCents }: MoneyPage, { page: w }: MoneyWords, { round }: MoneyFormat) =>
+  pay?.state === "off" ? w.off(round(leastCents)) : under18 ? w.young : w.line(round(leastCents));
+
+/** What is owed to the reader, or their last pay when nothing newer is. */
+export function ownPart(page: MoneyPage, { page: w }: MoneyWords, { day }: MoneyFormat): { label: string; cents: number; way: WayEnd | null } | null {
+  if (!page.pay || nothingYet(page)) return null;
+  const { state, cents, coming, last, way } = page.pay;
+  if (cents > 0) return { label: coming ? w.coming(day(coming)) : w.waiting, cents, way: coming ? way : null };
+  return last && { label: !last.on ? state === "in-flight" ? w.waiting : w.sent : (last.arrived ? w.paid : w.coming)(day(last.on)), cents: last.cents, way: last.way };
+}
+
+/** What holds up everyone's pay, statements that can't be shown, and a payday that isn't the 15th. */
+export function moneyNotes(page: MoneyPage, { page: w }: MoneyWords, { day, month }: MoneyFormat): { says: string; late?: boolean }[] {
+  const { paused, under18, late, missing, pay } = page, coming = pay?.coming;
+  return [
+    ...paused && !under18 && !nothingYet(page) ? [{ says: w.paused }] : [], ...late ? [{ says: w.late(month(late)), late: true }] : [], ...pay?.overdue ? [{ says: w.overdue }] : [], ...missing.length ? [{ says: w.missing(missing.length) }] : [],
+    ...coming && !coming.endsWith("-15") ? [{ says: w.moved(day(coming)) }] : [],
+  ];
+}
+
+/** A statement's month, and what became of the reader's part of it. */
+export const statementSays = ({ month, mine, paidOn }: StudioMoney["statements"][number], { statements: w }: MoneyWords, { day, monthYear }: MoneyFormat) =>
+  mine === "paid" && paidOn ? w.paid(monthYear(month), day(paidOn)) : w[mine === "paid" ? "final" : mine](monthYear(month));
+
+/** When a statement was final, and when the reader's part of it came or comes. */
+export const statementLede = ({ finalOn, paid, coming, overdue }: StatementPage, { statement: w }: MoneyWords, { day }: MoneyFormat) =>
+  [finalOn && w.final(day(finalOn)), paid ? w.paid(day(paid)) : coming && w.coming(day(coming)), overdue && w.overdue].filter(Boolean).join(" ");
+
+/** Why the share of someone else waits. */
+export const shareWaits = (why: NonNullable<Waits>, name: string | null, { others, statement: { left } }: MoneyWords) => (why === "no-way" ? others.noWay : others.waits)(name ?? left);
+
+/** Where someone's part of a statement went, goes, or why it waits. */
+export function partGoes({ name, way, mine, waits }: StatementPage["people"][number], paid: boolean, words: MoneyWords): string {
+  const { statement: w } = words;
+  if (waits) return shareWaits(waits, name, words);
+  return [way && (way.kind === "bank" ? paid ? w.paidBank : w.toBank : paid ? w.paidWallet : w.toWallet)(way.last4), mine && w[mine]].filter(Boolean).join(" · ");
+}
+
+/** Why a question about a line wasn't kept: how many days there are to ask, and how many questions fit in one. */
+export const askProblem = (why: Exclude<AskedLine, "sent">, { ask }: MoneyWords, days: number, most: number) => why === "asked" ? ask.asked : why === "late" ? ask.late(days) : ask.many(most);
+
+/** Nobody but the maker shares their money. */
+export const isAlone = ({ yours, people }: SharesOnMoney["studios"][number]) => yours && people.length === 1 && people[0]!.you;
+
+/** Whether a studio's shares stand, wait for an answer or start later. */
+export function sharesStand(studio: SharesOnMoney["studios"][number], { shares: w }: MoneyWords, { day }: MoneyFormat): string {
+  const starts = studio.from && day(studio.from + "-01");
+  if (studio.ask) return starts ? w.both(starts) : w.oldStay;
+  return starts ? w.soon(starts) : isAlone(studio) ? w.alone : w.agreed;
+}
 
 /** The page's `data-state`. */
 export function moneyState(page: MoneyPage | null): "nothing" | "coming" | "owed" | "paused" | "failed" {
   if (!page) return "failed";
-  if (!page.pay || page.pay.state === "off" || isEmpty(page)) return "nothing";
+  if (!page.pay || nothingYet(page)) return "nothing";
   return page.paused ? "paused" : page.pay.coming ? "coming" : "owed";
 }

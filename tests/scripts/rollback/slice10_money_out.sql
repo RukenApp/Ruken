@@ -1,4 +1,4 @@
--- Slice 10 goes back newest first: this file, then `slice10_money_shares`, then `slice10_money_in`. None of them touches a money table
+-- Slice 10 goes back newest first: `slice10_money_reads`, `slice10_held_accounts`, `slice10_dispute_fight`, this file, then `slice10_money_shares`, then `slice10_money_in`. None of them touches a money table
 -- that was here before, so once a real entry is posted the way back is the older Worker, and the journal keeps what happened.
 BEGIN;
 

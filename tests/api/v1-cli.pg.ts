@@ -474,6 +474,14 @@ It is waiting for review.
   expect(await cli("playtesters invite moon-run --new")).not.toBe(invite);
   expect(await cli("playtesters off moon-run")).toContain("off");
   expect(await cli("page set name Moon Maker")).toContain("Moon Maker");
+  // Another address is another Bring a fan link, for someone who makes games. Nothing else says so.
+  const moved = "Your Bring a fan link changes with your address.";
+  expect(await cli("page set about Small games")).not.toContain(moved);
+  expect(await cli("page set address player.two")).toContain(moved);
+  expect(await cli("page set address player.one")).toContain(moved);
+  // A key gets 120 calls in a minute, and a person takes longer over all this than the test does.
+  const aMinuteLater = () => db.prisma.rateLimit.deleteMany({ where: { key: "api:v1:" + userId } });
+  await aMinuteLater();
   expect(await cli("page colours")).toContain("#");
   expect(await cli("page photo " + picture)).toContain("Photo: added");
   expect(await cli("page photo remove")).toContain("Photo: none");
@@ -542,8 +550,7 @@ It is waiting for review.
   expect(await db.prisma.gameClip.count({ where: { gameId, encodedAt: { not: null } } })).toBe(2);
   const again = await staff({ do: "look" });
   expect((await staff({ do: "accept", seen: again.seen })).says).toBe("Moon Run is live.");
-  // A key gets 120 calls in a minute, and a person takes longer over all this than the test does.
-  await db.prisma.rateLimit.deleteMany({ where: { key: "api:v1:" + userId } });
+  await aMinuteLater();
   const askAgain = (body: object) => dispatch(jsonRequest(origin + "/api/v1/games/" + slug + "/appeal", "POST", body, "Bearer " + key));
   expect((await askAgain({ words: "Nobody took it down." })).status).toBe(409);
   await staff({ do: "take-down", reason: "It copies another game." });
@@ -912,7 +919,10 @@ it("refuses a reserved page address from the API and the CLI, and keeps one the 
   for (const handle of ["held", "HELD"]) {
     const answer = await save(handle, holderKey);
     expect(answer.status).toBe(200);
-    expect(await answer.json()).toMatchObject({ handle: "held" });
+    const saved = await answer.json();
+    expect(saved).toMatchObject({ handle: "held" });
+    // They make no games, so nobody joins from a link of theirs.
+    expect(saved).not.toHaveProperty("note");
   }
   expect((await save("staff", holderKey)).status).toBe(400);
   expect(await handleOf(holder)).toBe("held");

@@ -1,16 +1,17 @@
 <!-- Linktree, studio.html#splitview: how a studio's money is shared, for anyone, and never how much. -->
 <script lang="ts">
   import { getWords } from "../../lib/ui/words.ts";
-  import { pickMoneyWords } from "../../lib/words/money/index.ts";
+  import { pickMoneyPageWords } from "../../lib/words/moneypages/index.ts";
   import type { PublicSplit } from "./shares.ts";
 
-  let { handle, split, extraPercent, paid = false }: {
+  let { handle, split, extraPercent, paid = false, fans = false }: {
     handle: string;
     split: PublicSplit;
     /** The makers' part of an extra, in percent. The rest is Ruken's. */ extraPercent: number;
     /** Someone can be paid by now. */ paid?: boolean;
+    /** Makers can bring members, and get a part of what those add. */ fans?: boolean;
   } = $props();
-  const { locale } = getWords(), w = pickMoneyWords(locale).split, percents = new Intl.NumberFormat(locale, { style: "percent" });
+  const { locale } = getWords(), w = pickMoneyPageWords(locale).split, percents = new Intl.NumberFormat(locale, { style: "percent" });
   const sale = $derived([{ name: split.studio, percent: extraPercent }, { name: w.ruken, percent: 100 - extraPercent }]);
 </script>
 
@@ -29,7 +30,7 @@
     {#if !paid}<p class="hint">{w.today}</p>{/if}
   </div>
   <div class="panel"><h2>{w.extra}</h2>{@render rows(sale)}<p class="hint">{w.fees}</p></div>
-  <div class="panel"><h2>{w.play}</h2><p class="hint">{w.playLine}</p></div>
+  <div class="panel"><h2>{w.play}</h2><p class="hint">{w.playLine}</p>{#if fans}<p class="hint">{w.fan}</p>{/if}</div>
   <div class="panel" data-inside><h2>{w.inside(split.studio)}</h2>{@render rows(split.shares)}</div>
 </section>
 

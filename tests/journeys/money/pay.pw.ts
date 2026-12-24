@@ -1,5 +1,7 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { player } from "../../support/feed-actions.ts";
+import { handOn, type Hand } from "../../support/hands.ts";
+import { plugInPad } from "../../support/pad.ts";
 import { openApp, pageRoot } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
@@ -147,3 +149,52 @@ test("a maker sends the tax form", async ({ page }, info) => {
     await expect(page.locator("[data-pay]")).toHaveAttribute("data-pay", "ready");
   } finally { await finish(); }
 });
+
+test("a maker adds a bank with the keyboard alone", async ({ page }, info) => {
+  const { db, id, password, finish } = await payee(page, info, "806"), keys = handOn(page, "keys");
+  try {
+    await openApp(page, "/studio/money/pay/add");
+    await waitForState(pageRoot(page), "ready");
+    await keys.press(button(page, "Open Coinflow's form"));
+    await keys.type(page.getByLabel("Your password"), password);
+    await keys.press(button(page, "Go on"));
+    await way(page, "form");
+    // Tab goes into the frame. A gamepad can't, and the page says so to whoever holds one (tests/stories/studio-money-pay.pw.ts).
+    const end = page.frameLocator("iframe").getByLabel("The last 4 numbers of a made-up bank");
+    await keys.type(end, "4410");
+    await page.keyboard.press("Enter");
+    await way(page, "saved");
+    expect(await db.payoutWay.findMany({ where: { userId: id } })).toMatchObject([{ kind: "bank", last4: "4410" }]);
+  } finally { await finish(); }
+});
+
+async function walletWith(hand: Hand, area: string, page: Page, info: TestInfo) {
+  // All small, so it has no checksum, and quick to type one key at a time.
+  const { db, id, password, finish } = await payee(page, info, area), at = handOn(page, hand), plain = "0x" + "1".repeat(38) + "2a";
+  try {
+    if (hand === "pad") await plugInPad(page);
+    await openApp(page, "/studio/money/pay/add");
+    await waitForState(pageRoot(page), "ready");
+    const wallet = page.getByRole("radio", { name: "A USDC wallet" });
+    if (hand === "keys") {
+      // The two are one stop for Tab, and the arrows go between them.
+      await at.to(page.getByRole("radio", { name: "A bank" }));
+      await page.keyboard.press("ArrowRight");
+      await expect(wallet).toBeFocused();
+    }
+    await at.press(wallet);
+    await way(page, "address");
+    await at.type(page.getByLabel("Your USDC wallet address"), plain);
+    await at.press(button(page, "Save"));
+    await way(page, "twice");
+    await at.press(button(page, "Yes, that's mine"));
+    await at.type(page.getByLabel("Your password"), password);
+    await at.press(page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }));
+    await way(page, "saved");
+    expect(await db.payoutWay.findMany({ where: { userId: id } })).toMatchObject([{ kind: "usdc", address: plain, last4: "112a" }]);
+  } finally { await finish(); }
+}
+
+test("a maker adds a wallet with the keyboard alone", async ({ page }, info) => { await walletWith("keys", "818", page, info); });
+
+test("a maker adds a wallet with a gamepad alone", async ({ page }, info) => { await walletWith("pad", "819", page, info); });

@@ -10,7 +10,7 @@ import { may, roomsOf, type Power } from "../jobs.ts";
 import { askLimit, careWaiting, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, purgeWaits, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
 import { resting, restAfter, spotsLeft } from "./ai.ts";
 import { looksToAnswer } from "./appeals.ts";
-import { banAsks, finalAsks, limitAsks, refundAsks, switchAsks } from "./asks.ts";
+import { banAsks, cashOutAsks, finalAsks, fixAsks, giveBackAsks, holdAsks, limitAsks, paydayAsks, refundAsks, saidAsks, switchAsks, wayAsks } from "./asks.ts";
 import { QUESTION_LONGEST, type AskAnswer, type DeskRow, type DeskView } from "./desk.browser.ts";
 import { looksLately, lostToOwner } from "./owner.ts";
 import { refusal } from "./record.ts";
@@ -83,7 +83,7 @@ export async function deskRoom(access: Access): Promise<DeskView> {
   const { staff } = access, now = new Date(systemClock.epochMs());
   const rows = await Promise.all(COUNTS.filter(({ power }) => may(staff.job, staff.ticks, power))
     .map(async ({ id, href, count }): Promise<DeskRow> => ({ id, href, ...await count(access, now) })));
-  return { now: now.getTime(), rows: rows.filter(({ n }) => n), asks: answers([...await switchAsks(access), ...await refundAsks(access), ...await finalAsks(access)]), rest: await askRests(access, now),
+  return { now: now.getTime(), rows: rows.filter(({ n }) => n), asks: answers([...await switchAsks(access), ...await refundAsks(access), ...await finalAsks(access), ...await giveBackAsks(access), ...await fixAsks(access), ...await paydayAsks(access), ...await holdAsks(access), ...await saidAsks(access), ...await cashOutAsks(access), ...await wayAsks(access)]), rest: await askRests(access, now),
     away: await awayFor(access, now), watch: await watchFor(access, now), solo: staff.solo };
 }
 

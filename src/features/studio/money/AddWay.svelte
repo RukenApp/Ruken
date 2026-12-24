@@ -9,9 +9,9 @@
   import FieldError from "../../../lib/ui/FieldError.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import TextArea from "../../../lib/ui/TextArea.svelte";
-  import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
+  import { giveFocus, giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
-  import { pickMoneyWords } from "../../../lib/words/money/index.ts";
+  import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
   import { ask, HOME, inTheWay, payday, reasonOf, signInTo, type Said, type Standing } from "./ask.ts";
   import FormFrame from "./FormFrame.svelte";
   import SureCard from "./SureCard.svelte";
@@ -25,7 +25,7 @@
     stands: Standing;
     /** For the catalogue: the step it is at, and what the last press was answered. */ sample?: { step?: Step; typed?: string; said?: Said; sure?: Said | true };
   } = $props();
-  const words = getWords(), { locale } = words, w = pickMoneyWords(locale), { add, ways } = w, PAY = "/studio/money/pay", TAX = "/studio/money/tax";
+  const words = getWords(), { locale } = words, w = pickMoneyPageWords(locale), { add, ways } = w, PAY = "/studio/money/pay", TAX = "/studio/money/tax";
 
   let isWallet = $state(untrack(() => wallet)), step = $state<Step>(untrack(() => sample?.step ?? (wallet ? "address" : "pick")));
   let typed = $state(untrack(() => sample?.typed ?? "")), wrong = $state(false), said = $state<Said | null>(untrack(() => sample?.said ?? null));
@@ -49,7 +49,8 @@
   const top = () => step === "twice" ? yours : heading;
   function show(next: Step) {
     step = next;
-    void giveLostFocus(top);
+    // Safari gives a pressed button no focus, so the title has it from the wait before this step.
+    void giveLostFocus(top).then(() => { if (document.activeElement === heading) giveFocus(top()); });
   }
   function pick(id: string) {
     isWallet = id === "wallet";
@@ -166,6 +167,7 @@
       {:else}
         <EmptyState icon="check" title={add.saved} line={(said?.kind === "usdc" ? add.walletFrom : add.bankFrom)(payday(said?.from ?? "", locale), said?.last4 ?? "")} />
       {/if}
+      {#if said?.told}<p class="hint">{add.told}</p>{/if}
       {#if blocked?.go && stands.state === "tax"}
         <Button onclick={() => visit(TAX)}>{blocked.go}</Button>
         <Button variant="quiet" onclick={() => visit(PAY)}>{add.later}</Button>

@@ -1,0 +1,38 @@
+[
+  {
+    "id": "money",
+    "browser": "Read what you earned, when it is paid and your statements. Changes nothing",
+    "command": "money",
+    "mcp": "show_money",
+    "endpoint": "GET /api/v1/money",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "money-statement",
+    "browser": "Read one month's statement, by the code at the end of its line in show_money. Changes nothing",
+    "command": "money statement",
+    "mcp": "show_statement",
+    "endpoint": "GET /api/v1/money/statements/<statement>",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "money-shares",
+    "browser": "Read who shares your studios' money. Changes nothing",
+    "command": "money shares",
+    "mcp": "show_shares",
+    "endpoint": "GET /api/v1/money/shares",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "money-ask",
+    "browser": "Ask about one line of a statement, by its number in show_statement. A person at Ruken answers in the Studio inbox",
+    "command": "money ask",
+    "mcp": "ask_about_money",
+    "endpoint": "POST /api/v1/money/questions",
+    "actions": [],
+    "built": true
+  }
+]

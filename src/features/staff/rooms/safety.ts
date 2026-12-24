@@ -7,10 +7,11 @@ import { refundsOf, type Refunds } from "../../membership/membership.ts";
 import { blot, namesOf } from "../../record/record.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { may } from "../jobs.ts";
-import { askWith, closedWith, makeAsk, settleAsk, stillOnStaff, takeStanding } from "../repository.ts";
+import { askWith, closedWith, makeAsk, settleAsk, stillHere, stillOnStaff, takeStanding, type AskTx } from "../repository.ts";
 import { moneyOn } from "../../money/money.ts";
 import { ASK_WHY_LONGEST, type CodeProblem } from "./asks.browser.ts";
-import { banAsks, checkBan, isCodeProblem, kindOf, KINDS, noCode, seatOf, typedCode, yesTo } from "./asks.ts";
+import { askerGone, banAsks, checkBan, endsWithAsker, isCodeProblem, kindOf, KINDS, noCode, seatOf, typedCode, yesTo } from "./asks.ts";
+import { listIn } from "./payday.ts";
 import { LIFT_WHY_LONGEST, STRIKE_NOTE_LONGEST, type Asked, type Decided, type Refused, type SafetyRow, type SafetyView, type Standing } from "./safety.browser.ts";
 import { pressOf } from "./record.ts";
 import { refundRoom } from "./refunds.ts";
@@ -31,11 +32,12 @@ export async function standingOf(access: Pick<Access, "staff" | "userId">, id: s
 }
 
 /** Words that were typed, or null for anything Postgres can't keep or that is longer than its box. */
-const typedIn = (value: unknown, longest: number) =>
+export const typedIn = (value: unknown, longest: number) =>
   typeof value === "string" && !value.includes("\0") && value.trim().length <= longest ? value.trim() : null;
 /** More than can run at once. */
 const MOST_HOLDS = 20;
-const only = (fields: Record<string, unknown>, ...names: string[]) =>
+/** Whether a body has these fields and no other. */
+export const only = (fields: Record<string, unknown>, ...names: string[]) =>
   Object.keys(fields).length === names.length && names.every(name => Object.hasOwn(fields, name));
 
 /** What was pressed, or null when it is not one of the three. Only a strike and a suspension have a reason from the list. */
@@ -132,17 +134,31 @@ export const answerAsk: PressRun = async (access, fields, { params, locals }) =>
   const kind = KINDS[name], can = (power: typeof kind.ask) => may(staff.job, staff.ticks, power);
   if (!can(kind.ask) && !can(kind.yes) || kind.money && !moneyOn(locals.root)) return empty(404);
   const { do: act } = fields, numbers = act === "yes" && !!kind.money?.code, code = numbers ? typedCode(fields.code, locals.root) : undefined, why = act === "no" ? typedIn(fields.why, ASK_WHY_LONGEST) : undefined;
-  if (act !== "yes" && act !== "no" && act !== "take-back" || !only(fields, "do", ...act === "no" ? ["why"] : [], ...numbers ? ["code"] : []) || act === "no" && !why || code === null) return empty(400);
+  const saw = act === "yes" && kind.money?.list ? listIn(fields.list) : undefined;
+  if (act !== "yes" && act !== "no" && act !== "take-back" || !only(fields, "do", ...act === "no" ? ["why"] : [], ...numbers ? ["code"] : [], ...saw ? ["list"] : []) || act === "no" && !why || code === null || saw === null) return empty(400);
   if (!(await takeStanding(userId)).allowed) throw new GameError(words.limited, 429);
   const { room } = kind, by = { staff, press: { ...pressOf(access), why: why ?? undefined } };
-  const yes = yesTo(access, ask, name, locals.root), { seat, money } = yes;
+  const yes = yesTo(access, ask, name, locals.root, saw), { seat, money } = yes;
   // What a no or a take-back was about is in the line when no account is.
   const detail = ask.subject ? undefined : kind.detail?.(ask);
+  const { over } = kind, run = over && ((tx: AskTx) => over(tx, ask, userId, why ?? null));
   const settle = () => settleAsk(ask, act === "yes" && kind.why ? { staff, press: { ...by.press, why: kind.why(ask) } } : by, act === "yes"
     ? { ...yes, code }
-    : act === "no" ? { answer: "no", action: "ask.refuse", room, detail, money, seat }
-    : { answer: "taken_back", action: "ask.take_back", room, detail, money, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null });
+    : act === "no" ? { answer: "no", action: "ask.refuse", room, detail, money, seat, run }
+    : { answer: "taken_back", action: "ask.take_back", room, detail, money, run, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null });
   return asked(access, ask.subject?.kind === "account" ? ask.about : null, async () => {
+    // Only for someone whose yes would count. Anybody else is refused below, as ever.
+    const asks = act === "yes" && ask.answer === null && endsWithAsker(name) && ["second", "alone"].includes(await seatOf(staff, ask, name)) && await stillHere(staff);
+    const takeBack = (why: string, still: (tx: AskTx) => Promise<boolean>) => settleAsk(ask, { staff, press: { ...by.press, why } }, { answer: "taken_back", action: "ask.take_back", room, detail, money, run,
+      seat: async tx => await still(tx) ? { doneAlone: false } : null });
+    const gone = asks ? await askerGone(ask, name) : null;
+    // Somebody can have put whoever asked back to work since, or answered it. Then this yes goes on as any other.
+    if (gone && !await takeBack(gone, async tx => !!await askerGone(ask, name, tx))) throw new GameError(gone, 409);
+    const ends = asks ? await kind.before?.(ask, locals.root) : null;
+    if (ends) {
+      await takeBack(ends, async () => true);
+      throw new GameError(ends, 409);
+    }
     const no = await settle();
     // A yes that was kept and never finished is finished by the next one, which is then told that it was answered, or that it failed.
     const said = act === "yes" && (!no || no === "answered" && (await askWith(ask.id))?.answer === "yes");

@@ -1,8 +1,8 @@
 import { CALENDAR_ZONE, chicagoDayOf, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import { addDays, addMonths, finalFrom, startOf, type Day, type Month } from "../calendar.ts";
-import { bringerOf, cameBackOf, type PoolMonth } from "../month.ts";
+import { bringerOf, addDays, addMonths, finalFrom, startOf, type Day, type Month } from "../calendar.ts";
+import { cameBackOf, type PoolMonth } from "../month.ts";
 import type { Down, Payouts, Takings } from "../ports.ts";
 import { RULES } from "../rules.ts";
 import { partOf } from "../sums.ts";
@@ -269,6 +269,20 @@ const earns = (month: Month) => Prisma.sql`NOT EXISTS (SELECT 1 FROM "Game" g
 const covered = (month: Month, only: Prisma.Sql) => Prisma.sql`EXISTS (SELECT 1 FROM "MembershipCharge" c JOIN "MoneyIn" m ON m."kind" = 'membership' AND m."sourceId" = c."id"
   WHERE ${COVERS} AND m."period" <= ${month} AND ${stood(month)} AND ${only})`;
 
+/**
+ * Each game's share of a final month that came mostly from new accounts: over half of its paid hours are of accounts made less than 30 days before the month ended. One that
+ * somebody held, or held and let go, was looked at. A payment for longer than a month reaches a pool only after that, so none of its hours can be a new account's.
+ */
+export const youngShares = (month: Month) => prisma().$queryRaw<{ gameId: string; studio: string; name: string; cents: bigint }[]>(Prisma.sql`
+  SELECT p."gameId", p."makerUserId" AS "studio", g."name", p."amountCents" AS "cents" FROM "PoolShare" p JOIN "Game" g ON g."id" = p."gameId"
+  JOIN (SELECT d."gameId", sum(d."seconds") AS "young" FROM "PlayDay" d JOIN "User" u ON u."id" = d."userId"
+    WHERE d."day" >= ${month + "-01"}::date AND d."day" < ${addMonths(month, 1) + "-01"}::date AND u."createdAt" > ${startOf(addDays(addMonths(month, 1) + "-01", -30))} AND ${earns(month)}
+      AND ${covered(month, Prisma.sql`m."laterUntil" IS NULL`)} AND NOT ${covered(month, Prisma.sql`m."laterUntil" IS NOT NULL`)}
+    GROUP BY d."gameId") y ON y."gameId" = p."gameId"
+  WHERE p."period" = ${month} AND p."kind" = 'play' AND p."amountCents" > 0 AND 2 * y."young" > p."seconds"
+    AND NOT EXISTS (SELECT 1 FROM "MoneyHold" h WHERE h."studioUserId" = p."makerUserId" AND h."period" = p."period" AND (h."gameId" IS NULL OR h."gameId" = p."gameId"))
+  ORDER BY p."amountCents" DESC, p."gameId"`);
+
 interface Reached {
   id: string;
   userId: string;
@@ -286,6 +300,12 @@ interface Reached {
 
 const dayOf = (date: Date): Day => date.toISOString().slice(0, 10);
 
+/**
+ * That a `MembershipStart` as `s` isn't one of V1's, which are all Stripe's and which nothing writes any more. V1 kept who brought
+ * someone too, but its money isn't in these books, so none of its starts counts for a maker. It is still their first one.
+ */
+export const OF_NOW = Prisma.sql`s."provider" <> 'stripe'`;
+
 /** The payments that reached a month's pool and stood as it ended, each with the maker who brought its member. */
 const reachedIn = (tx: LedgerTx, month: Month, only = Prisma.empty) => tx.$queryRaw<Reached[]>(Prisma.sql`
   SELECT m."id", c."userId", m."makersCents" AS "cents", m."rules", m."at", m."laterUntil", ${stood()} AS "stands",
@@ -293,7 +313,7 @@ const reachedIn = (tx: LedgerTx, month: Month, only = Prisma.empty) => tx.$query
     (SELECT min(p."paidAt") FROM "MembershipCharge" p WHERE p."userId" = c."userId") AS "firstPaidAt"
   FROM "MoneyIn" m JOIN "MembershipCharge" c ON c."id" = m."sourceId"
   LEFT JOIN LATERAL (SELECT * FROM "MembershipStart" t WHERE t."userId" = c."userId" ORDER BY t."startedAt", t."id" LIMIT 1) s ON true
-  LEFT JOIN "User" u ON u."id" = s."broughtByUserId" AND u."status" <> 'deleted' AND u."id" <> ${CUSTODIAN}
+  LEFT JOIN "User" u ON u."id" = s."broughtByUserId" AND ${OF_NOW} AND u."status" <> 'deleted' AND u."id" <> ${CUSTODIAN}
   LEFT JOIN "MoneyLeaving" l ON l."userId" = u."id"
   LEFT JOIN "StudioLine" f ON f."kind" = 'fan' AND f."refId" = m."id"
   WHERE m."kind" = 'membership' AND ${REACHED} = ${month} AND ${stood(month)} ${only} ORDER BY m."id"`);

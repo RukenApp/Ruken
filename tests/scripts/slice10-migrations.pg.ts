@@ -18,27 +18,32 @@ const named = (name: string) => {
   return folder;
 };
 
-const moneyIn = named("money_in"), shares = named("money_shares"), moneyOut = named("money_out");
-const units = [moneyIn, shares, moneyOut];
+const moneyIn = named("money_in"), shares = named("money_shares"), moneyOut = named("money_out"), fight = named("dispute_fight"), heldAccounts = named("held_accounts");
+const units = [moneyIn, shares, moneyOut, fight, heldAccounts];
 /** Each table after the ones it points at. */
 const tablesOf: Record<string, string[]> = {
   [moneyIn]: ["MoneyIn", "MoneyBack", "StudioLine", "MoneyDispute", "MonthCheck"],
   [shares]: ["ShareAsk", "SharePart", "SplitVersion", "SplitShare", "StatementQuestion"],
   [moneyOut]: ["PayoutWay", "PayoutPerson", "PayRun", "Payout", "PayoutCall", "MoneyHold", "MoneyHoldPart", "RukenReserve", "RukenWay", "MoneyLeaving"],
+  [fight]: ["DisputeFight"],
+  [heldAccounts]: ["MoneyHoldCover", "MoneyHoldAccount"],
 };
+/** The one older table each file points at that somebody else can hold. `dispute_fight` only points at a dispute. */
+const heldBy = (unit: string) => unit === fight ? "MoneyDispute" : "User";
 const tables = units.flatMap(unit => tablesOf[unit]!);
 const appendOnly = ["MoneyIn", "MoneyBack", "StudioLine", "MonthCheck", "SplitVersion", "SplitShare", "PayoutCall", "MoneyHoldPart", "RukenReserve",
-  "RukenWay", "MoneyLeaving"];
+  "RukenWay", "MoneyLeaving", "MoneyHoldCover", "MoneyHoldAccount"];
 /** What a month's statement is made of, so a final month takes no more of it. */
 const untilFinal = ["MoneyIn", "MoneyBack", "StudioLine"];
 /** The functions these files add, each a guard that names its trigger when it refuses. */
-const guards = ["MoneyBack_turns", "SplitVersion_whole", "PayoutWay_fixed", "Payout_person", "Payout_written_once", "MoneyHold_whole"];
+const guards = ["MoneyBack_turns", "SplitVersion_whole", "PayoutWay_fixed", "Payout_person", "Payout_written_once", "MoneyHold_whole", "MoneyHoldAccount_whole"];
 const enums: Record<string, string[]> = {
   MoneyInKind: ["extra", "membership"],
   MoneyBackKind: ["refund", "dispute", "reversed"],
   StudioLineKind: ["fan", "fan_back", "dispute", "dispute_back", "fix"],
   MoneyDisputeState: ["open", "answered", "won", "lost"],
   DisputeAnswer: ["fight", "give_back"],
+  DisputeFightState: ["sending", "unsure", "done", "too_late", "never"],
   ShareAskState: ["open", "agreed", "taken_back"],
   ShareAnswer: ["yes", "no"],
   PayoutWayKind: ["bank", "usdc"],
@@ -57,6 +62,7 @@ const moves: Record<string, { from: Record<string, string[]>; may: string[] }> =
     from: { open: ["answered", "won", "lost"], answered: ["won", "lost"], won: ["lost"], lost: ["won"] },
     may: ["feeCents", "turn", "answer", "answeredAt", "endedAt"],
   },
+  DisputeFight: { from: { sending: ["unsure", "done", "too_late", "never"], unsure: ["done", "never"], done: [], too_late: [], never: [] }, may: [] },
   ShareAsk: { from: { open: ["agreed", "taken_back"], agreed: [], taken_back: [] }, may: ["endedAt"] },
   PayRun: { from: { asked: ["approved", "stopped"], approved: ["done", "stopped"], done: [], stopped: [] }, may: ["why", "approvedAt", "endedAt"] },
   Payout: {
@@ -112,6 +118,7 @@ const good: Record<string, Record<string, string>> = {
   StudioLine: { id: "'line'", makerUserId: "'maker'", period: "'2027-04'", kind: "'dispute'", refId: "'back'", cents: "-319", at: "now()" },
   MoneyDispute: { id: "'d'", providerDisputeId: "'p'", moneyInId: "'in'", cents: "499", feeCents: "1500", reason: "'fraud'", respondBy: "now()",
     state: "'open'", turn: "0", answer: "'fight'", openedAt: "now()", answeredAt: "now()", endedAt: "now()" },
+  DisputeFight: { id: "'f'", disputeId: "'d'", state: "'sending'", at: "now()" },
   MonthCheck: { id: "'c'", period: "'2027-03'", oursCents: "10310", theirsCents: "10310", waitingCents: "0", waitingBackCents: "0", goneCents: "0", backCents: "0",
     entries: "12", differences: "'[]'", agrees: "true", at: "now()" },
   ShareAsk: { id: "'a'", studioUserId: "'maker'", state: "'open'", askedAt: "now()", endedAt: "now()" },
@@ -129,14 +136,16 @@ const good: Record<string, Record<string, string>> = {
   MoneyHold: { id: "'h'", studioUserId: "'maker'", period: "'2027-03'", gameId: "'g'", cents: "41200", says: "'We look at some plays.'", state: "'held'",
     byId: "'staff'", askId: "'ask'", at: "now()", endedAt: "now()" },
   MoneyHoldPart: { holdId: "'h'", userId: "'maker'", cents: "41200" },
+  MoneyHoldCover: { holdId: "'h'", cents: "41200", restOfId: "NULL" },
+  MoneyHoldAccount: { holdId: "'h'", userId: "'player'", cents: "41200", seconds: "3600" },
   RukenReserve: { id: "'k'", costsCents: "0", backCents: "0", byId: "'staff'", at: "now()" },
   RukenWay: { id: "'y'", kind: "'usdc'", address: "'So1ana'", network: "'solana'", last4: "'1ana'", byId: "'staff'", at: "now()" },
   MoneyLeaving: { userId: "'maker'", lastDay: "'2027-04-02'", at: "now()" },
 };
 /** The new table a row can't go in without. */
 const needs: Record<string, string> = {
-  MoneyBack: "MoneyIn", MoneyDispute: "MoneyIn", SharePart: "ShareAsk", SplitVersion: "ShareAsk", SplitShare: "SplitVersion",
-  Payout: "PayRun", PayoutCall: "Payout", MoneyHoldPart: "MoneyHold",
+  MoneyBack: "MoneyIn", MoneyDispute: "MoneyIn", DisputeFight: "MoneyDispute", SharePart: "ShareAsk", SplitVersion: "ShareAsk", SplitShare: "SplitVersion",
+  Payout: "PayRun", PayoutCall: "Payout", MoneyHoldPart: "MoneyHold", MoneyHoldCover: "MoneyHold", MoneyHoldAccount: "MoneyHoldCover",
 };
 type Change = Record<string, string>;
 const row = (table: string, change: Change = {}) => {
@@ -187,6 +196,11 @@ function rules(): Rule[] {
   /** A hold and its parts, checked as COMMIT does. */
   const hold = (...parts: number[]) => withNeeds("MoneyHold") + parts.map((cents, i) =>
     row("MoneyHoldPart", { userId: ["'maker'", "'player'"][i]!, cents: String(cents) })).join("") + "SET CONSTRAINTS ALL IMMEDIATE;";
+  /** The accounts of a hold that is there, checked as COMMIT does. */
+  const brought = (...parts: number[]) => parts.map((cents, i) => row("MoneyHoldAccount", { userId: ["'player'", "'older'"][i]!, cents: String(cents) })).join("") + "SET CONSTRAINTS ALL IMMEDIATE;";
+  const covers = hold(41200) + row("MoneyHoldCover", { cents: "41300" }) + "SET CONSTRAINTS ALL DEFERRED;";
+  /** Two holds that each are the rest of one. */
+  const rests = (second: string) => withNeeds("MoneyHoldCover", { restOfId: "'h'" }) + row("MoneyHold", { id: "'h2'" }) + row("MoneyHoldCover", { holdId: "'h2'", restOfId: second });
   /** A row that went in, and then a change to it. */
   const changed = (table: string, from: Change, to: Change) => `${withNeeds(table, from)} UPDATE "${table}" SET ${set(to)};`;
   const edits: Change[] = [{ id: "'w-2'" }, { userId: "'player'" }, { kind: "'usdc'", token: "NULL", address: "'a'", network: "'solana'" }, { token: "'t-2'" },
@@ -247,6 +261,7 @@ function rules(): Rule[] {
     twice("MoneyBack", "moneyInId_turn_key", { id: "'2'" }, { id: "'2'", turn: "2", kind: "'reversed'" }),
     twice("StudioLine", "kind_refId_key", { id: "'2'" }, { id: "'2'", kind: "'dispute_back'", cents: "319" }),
     twice("MoneyDispute", "providerDisputeId_key", { id: "'2'" }, { id: "'2'", providerDisputeId: "'p-2'" }),
+    twice("DisputeFight", "open_key", { id: "'2'", state: "'unsure'" }, { id: "'2'", state: "'never'" }),
     twice("ShareAsk", "open_key", { id: "'2'" }, { id: "'2'", state: "'agreed'" }),
     twice("ShareAsk", "open_key", { id: "'2'" }, { id: "'2'", studioUserId: "'player'" }),
     twice("SharePart", "pkey", {}, { userId: "'maker'" }),
@@ -260,7 +275,8 @@ function rules(): Rule[] {
     ...["sending", "sent", "paid", "failed", "returned"].map(state => check("Payout", "sentCents", { state: `'${state}'`, sentCents: "NULL" }, { state: `'${state}'` })),
     ...["sent", "paid", "returned"].map(state => check("Payout", "providerId", { state: `'${state}'`, providerId: "NULL" }, { state: `'${state}'` })),
     ...["sending", "failed"].map(state => check("Payout", "providerId", { state: "'sent'", providerId: "NULL" }, { state: `'${state}'`, providerId: "NULL" })),
-    ...["MoneyHold", "MoneyHoldPart"].flatMap(table => ["0", "-1"].map(cents => check(table, "cents", { cents }, { cents: "1" }))),
+    ...["MoneyHold", "MoneyHoldPart", "MoneyHoldCover"].flatMap(table => ["0", "-1"].map(cents => check(table, "cents", { cents }, { cents: "1" }))),
+    ...["cents", "seconds"].map(column => check("MoneyHoldAccount", column, { [column]: "-1" }, { [column]: "0" })),
     ...["costsCents", "backCents"].map(column => check("RukenReserve", "cents", { [column]: "-1" })),
 
     ...["asked", "approved", "done"].map(state => twice("PayRun", "makers_key", { id: "'2'", state: `'${state}'` }, { id: "'2'", state: "'stopped'" })),
@@ -285,11 +301,17 @@ function rules(): Rule[] {
     twice("Payout", "providerId_key", { id: "'2'", userId: "'player'" }, { id: "'2'", userId: "'player'", providerId: "'p-2'" }),
     twice("PayoutPerson", "pkey", {}, { userId: "'player'" }),
     twice("MoneyHoldPart", "pkey", {}, { userId: "'player'" }),
+    ["MoneyHoldCover_pkey", beside("MoneyHoldCover", {}), rests("NULL")],
+    ["MoneyHoldCover_restOfId_key", rests("'h'"), rests("NULL")],
+    twice("MoneyHoldAccount", "pkey", {}, { userId: "'older'" }),
     twice("MoneyLeaving", "pkey", {}, { userId: "'player'" }),
     // 99, 101, and a split that nobody shares. The first and the last are caught at the split, the first row that was added.
     ["MoneyHold_whole", hold(41199), hold(41200)],
     ["MoneyHold_whole", hold(41199, 2), hold(41199, 1)],
     ["MoneyHold_whole", hold(), hold(41200)],
+    // A hold of a whole share names no account. Those it names add up to what it covers, which is more than it took when some was sent.
+    ["MoneyHoldAccount_whole", covers + brought(41200), covers + brought(41200, 100)],
+    ["MoneyHoldAccount_whole", hold(41200) + "SET CONSTRAINTS ALL DEFERRED;" + brought(41200), covers + brought(41300)],
     ["SplitVersion_whole", split(60, 39), split(60, 40)],
     ["SplitVersion_whole", split(60, 41), split(60, 39, 1)],
     ["SplitVersion_whole", split(), split(100)],
@@ -303,7 +325,7 @@ it.each(units)("%s only creates, and its rollback locks, checks and then drops",
   expect(/^LOCK TABLE (.+) IN ACCESS EXCLUSIVE MODE$/.exec(lock!)?.[1]?.replaceAll('"', "").split(", ").sort()).toEqual(tablesOf[unit]!.toSorted());
   expect(guard).toStartWith("DO $$");
   // Deleting an account writes to `Game` before `User`. A file that locked them the other way round could deadlock with it.
-  expect(/REFERENCES "(Game|User)"/.exec(sql(unit))?.[1]).toBe(sql(unit).includes('REFERENCES "Game"') ? "Game" : "User");
+  expect(/REFERENCES "(Game|User)"/.exec(sql(unit))?.[1]).toBe(unit === fight ? undefined : sql(unit).includes('REFERENCES "Game"') ? "Game" : "User");
   for (const drop of drops) expect(drop).toMatch(/^DROP (?:(?:TABLE|TYPE) "\w+"|FUNCTION "\w+"\(\))$/);
   const dropped = drops.map(drop => /^DROP TABLE "(\w+)"$/.exec(drop)?.[1]).filter(table => table !== undefined);
   expect(dropped.sort()).toEqual(tablesOf[unit]!.toSorted());
@@ -416,7 +438,7 @@ it("adds only new objects, refuses to drop rows, restores empty tables exactly a
     // Behind a held lock each migration gives up and leaves nothing. Once the lock is gone it goes in.
     for (const unit of units) {
       const start = await whole(empty);
-      await second.query(`BEGIN; LOCK TABLE "User" IN ACCESS EXCLUSIVE MODE`);
+      await second.query(`BEGIN; LOCK TABLE "${heldBy(unit)}" IN ACCESS EXCLUSIVE MODE`);
       await expect(empty.query(sql(unit))).rejects.toMatchObject({ code: "55P03" });
       await empty.query("ROLLBACK");
       await second.query("ROLLBACK");
@@ -452,3 +474,30 @@ it("adds only new objects, refuses to drop rows, restores empty tables exactly a
     await admin.end();
   }
 }, 180_000);
+
+it("money_reads adds three indexes and nothing else, the database finds someone's statements by it, and its rollback takes them off again", async () => {
+  const unit = named("money_reads"), name = `ruken_slice10_reads_${crypto.randomUUID().replaceAll("-", "")}`, admin = new pg.Client({ connectionString: database });
+  const db = new pg.Client({ connectionString: new URL("/" + name, database).href });
+  await admin.connect();
+  try {
+    await admin.query(`CREATE DATABASE "${name}"`);
+    await db.connect();
+    for (const folder of folders) if (folder < unit) await db.query(sql(folder));
+    await db.query(existing);
+    const before = await whole(db), indexesNow = () => values(db, "SELECT indexname FROM pg_indexes WHERE schemaname='public' ORDER BY indexname"), had = await indexesNow();
+    await db.query(sql(unit));
+    expect((await indexesNow()).filter(index => !had.includes(index))).toEqual(["MoneyHoldPart_userId_idx", "Payout_userId_idx", "Statement_document_idx"]);
+    // Asked as `statementsFor` asks. With so few rows the planner would read them all, so that is off here.
+    await db.query("SET enable_seqscan = off");
+    const plan = (await values(db, `EXPLAIN SELECT id FROM "Statement" s WHERE s."makerUserId" = 'player' OR s."document" @> '{"people":[{"userId":"player"}]}'::jsonb`)).join("\n");
+    expect(plan).toContain("Statement_document_idx");
+    expect(plan).not.toContain("Seq Scan");
+    expect(await oneByOne(db, rollback(unit))).toEqual([]);
+    expect(await whole(db)).toEqual(before);
+    await db.query(sql(unit));
+  } finally {
+    await db.end().catch(() => {});
+    await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
+    await admin.end();
+  }
+}, 60_000);
