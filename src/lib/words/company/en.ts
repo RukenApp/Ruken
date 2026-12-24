@@ -1,0 +1,95 @@
+// About, News and the Press kit (docs/mockups/player/public.html). Each sentence is true today: section 7 of the public
+// pages spec says what each waits for.
+const plays = "A person plays every game before it goes out.";
+const floorFifty = "Floor Fifty: racers bouncing up platforms over a city at dusk";
+
+export const words = {
+  /** Who looks at a game, said two ways as in ../makerpages/en.ts. check.ts picks. */
+  looks: {
+    person: "A person plays every game that gets in. No game goes out without that.",
+    ai: "Our AI looks first and turns down only the obvious noes, such as a game that doesn't start or has ads. A person plays everything else.",
+  },
+  see: "See the games", join: "Join free", choose: "How we choose", floorFifty,
+  about: {
+    title: "About - Ruken", description: "Ruken is a place to find quick, fun games and play them right in your browser.",
+    headline: "What is Ruken?",
+    intro: `Ruken is a place to find quick, fun games and play them right in your browser. ${plays}`,
+    anyone: "You don't have to be a gamer.",
+    short: "Short, good games for the bus, the couch or your break. Watch a few seconds first. Play the ones you like. Five minutes or an hour, and stop any time.",
+    /** The sentence from `looks` comes before `getsIn`. */
+    picky: "Why we're picky", getsIn: "Only the good ones go out. Getting in means something.",
+    who: "Who makes the games",
+    makers: "Makers do. They keep their games. From launch, they get paid when people play. Ruken is making eight games of its own too. When they're out, they're free forever, with no sign-in, and they take nothing from the makers' pool.",
+    forMakers: "For makers",
+    never: "What we never do",
+    // Help says these four in the same words.
+    nevers: [
+      "Ruken has no ads.",
+      "We don't sell your data.",
+      "Nobody can pay to move a game up the feed.",
+      "Every number we show, like plays and likes, comes from real people.",
+    ],
+    open: "Built in the open.",
+    code: "Most of Ruken's code is on GitHub for anyone to read. The parts that pick what's in your feed and stop cheats stay private.",
+    seeCode: "See the code on GitHub", github: "https://github.com/RukenApp/Ruken",
+    close: "See for yourself.",
+  },
+  news: {
+    title: "News - Ruken", headline: "News", intro: "What's new on Ruken.",
+    postTitle: (name: string) => `${name} - Ruken`,
+    /** `main` is what each post's blue button says, and `more` its last link. posts.ts says where both go. */
+    posts: {
+      friends: {
+        title: "Your own page, and friends", line: "Follow someone who follows you back and you're friends.", main: "Make your page",
+        text: [
+          "Everyone on Ruken now has a page, with your name, a picture and one line about you. You can take yours down any time.",
+          "If you're under 18, your page is for friends only. Others see just your name, address, counts and Follow. Nobody else, even a friend, sees your picture.",
+          "Follow someone who follows you back and you're friends. Friends can send each other games. They can also see what you're playing, and you can turn that off in Settings.",
+          "You can mute, restrict or block anyone. We never tell them.",
+        ],
+      },
+      open: {
+        title: "Ruken is open", line: "Quick, fun games in your browser, and a person plays every one before it goes out.", main: "See the games", more: "How we choose",
+        text: [
+          "Ruken is open at ruken.io. It's a place to find quick, fun games and play them right in your browser, on your phone, tablet or computer.",
+          `${plays} There are no ads, and there's nothing to download.`,
+          "The first game is Floor Fifty. Bounce higher, race together.",
+          "Joining is free in the public beta, and we don't ask for a card. From launch it's $9.99 a month. You won't be charged unless you add a payment method.",
+        ],
+      },
+      studio: {
+        title: "Send your game in from Studio", line: "Add your game step by step, try it, then send it for a check.", main: "Send your game in", more: "Read the maker guide",
+        text: [
+          "Makers can now send a game in from Studio. It asks one thing at a time: your game's name, its files on GitHub, clips of it being played, and what's in it.",
+          "You can try your game first, then press Send for a check. Nothing goes out until a person has played it. If something needs fixing, the note says what.",
+        ],
+      },
+    },
+  },
+  press: {
+    title: "Press kit - Ruken", headline: "Press kit", intro: "Our name, colours and screens, ready to use.",
+    short: "Ruken in one paragraph", copy: "Copy this",
+    paragraph: `Ruken is a website for quick, fun games. You find a game and play it right in your browser, on a phone, tablet or computer. ${plays} There are no ads. Ruken is free in the public beta and costs $9.99 a month from launch. From then on, half of every membership goes to the people who make the games, after tax and payment fees. Ruken is making eight games of its own too. When they're out, they're free forever, with no sign-in.`,
+    know: "Good to know",
+    facts: {
+      name: { label: "Name", text: "Ruken" },
+      where: { label: "Where", text: "ruken.io" },
+      since: "Public beta since",
+      first: { label: "First game", text: "Floor Fifty" },
+      getsIn: "How games get in",
+      price: { label: "Price", text: "Free in the public beta, $9.99 a month from launch" },
+    },
+    logo: "Logo",
+    logos: {
+      white: { get: "White logo", alt: "Ruken in white" },
+      green: { get: "Green logo", alt: "Ruken in green" },
+      icon: { get: "Icon", alt: "The Ruken icon" },
+    },
+    colours: "Colours",
+    /** By their names in src/lib/ui/tokens.css, which has their codes. */
+    named: { felt: "Deep Slate Green", "felt-raised": "Dusky Green", pay: "Blue", "pay-light": "Pale King's Blue", sage: "Glaucous Green", chalk: "White" },
+    screens: "Screens", taken: "Taken on ruken.io on December 22, 2026",
+    computer: { line: "The feed, on a computer", alt: "The feed on a computer, showing Floor Fifty" },
+    phone: { line: "The feed, on a phone", alt: "The feed on a phone, showing Floor Fifty" },
+  },
+} as const;
