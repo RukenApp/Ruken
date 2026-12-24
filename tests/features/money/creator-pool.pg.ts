@@ -304,23 +304,63 @@ describe("what is kept", () => {
     expect([await answers(id), await answers(old)]).toEqual([{}, { [studio]: "yes", [second!]: "yes", [third!]: "yes" }]);
   });
 
-  it("ends an open question when its no has had its 7 days, so nobody's yes agrees without that no", async () => {
-    const [studio, second, third] = await studioOf(30, 20), id = await asked(studio);
-    await says(id, second!, "no");
+  it.each([["said no", "no"], ["said yes", "yes"], ["said nothing", null]] as const)("ends an open question 7 whole days after its day when someone %s, so its end tells nobody of a no", async (_, reply) => {
+    const [studio, second, third] = await studioOf(30, 20), id = await asked(studio), over = clockAt("2027-03-18T05:00:01Z");
+    const seen = (who: string) => asRequest(db, () => poolFor(studio, who, over));
+    if (reply) await says(id, second!, reply);
     await forget("2027-03-18T04:59:59Z");
-    expect([await stateOf(id), await answers(id)]).toEqual(["open", { [studio]: "yes", [second!]: "no", [third!]: null }]);
+    expect([await stateOf(id), await answers(id)]).toEqual(["open", { [studio]: "yes", [second!]: reply, [third!]: null }]);
     await forget("2027-03-18T05:00:00Z");
     expect([await stateOf(id), await answers(id)]).toEqual(["taken_back", {}]);
-    expect([await says(id, third!, "yes", clockAt("2027-03-18T05:00:01Z")), await versions(studio)]).toEqual(["missing", []]);
-    expect(await ask(studio, TEN, clockAt("2027-03-18T05:00:02Z"))).toMatchObject({ asked: expect.any(String) });
+    // Whatever was said, everyone reads the same as in the other two cases, and only the maker reads that it is over.
+    const none = { now: null, next: null, from: "2027-04", ask: null, again: null, shares: false };
+    expect([await seen(studio), await seen(second!), await seen(third!)] as unknown).toEqual([{ ...none, yours: true, ended: true }, { ...none, yours: false, ended: false }, { ...none, yours: false, ended: false }]);
+    expect([await says(id, third!, "yes", over), await versions(studio)]).toEqual(["missing", []]);
+    expect(await ask(studio, TEN, over)).toMatchObject({ asked: expect.any(String) });
   });
 
-  it("leaves a question alone when its no turned into a yes just before, or when nobody said no", async () => {
-    const [studio, second, third] = await studioOf(30, 20), id = await asked(studio), [quiet, silent] = await studioOf(40), waiting = await asked(quiet);
+  it("keeps a later no for its own 7 days after the end, and an older one no longer", async () => {
+    const [studio, second, third] = await studioOf(30, 20), id = await asked(studio);
     await says(id, second!, "no");
-    await behind(row(id), [() => forget("2027-03-18T05:00:00Z")], () => sql.query(`UPDATE "PoolAnswer" SET answer = 'yes', "answeredAt" = '2027-03-18T04:59Z' WHERE "askId" = $1 AND "userId" = $2`, [id, second!]));
-    expect([await stateOf(id), await answers(id)]).toEqual(["open", { [studio]: "yes", [second!]: "yes", [third!]: null }]);
-    expect([await stateOf(waiting), await answers(waiting)]).toEqual(["open", { [quiet]: "yes", [silent!]: null }]);
+    await says(id, third!, "no", clockAt("2027-03-15T12:00:00Z"));
+    await forget("2027-03-18T05:00:00Z");
+    expect([await stateOf(id), await answers(id)]).toEqual(["taken_back", { [third!]: "no" }]);
+    expect(await ask(studio, TEN, clockAt("2027-03-23T04:59:59Z"))).toEqual({ problem: "wait", from: "2027-03-23" });
+    await forget("2027-03-23T04:59:59Z");
+    expect(await answers(id)).toEqual({ [third!]: "no" });
+    await forget("2027-03-23T05:00:00Z");
+    expect(await answers(id)).toEqual({});
+    expect(await ask(studio, TEN, clockAt("2027-03-23T05:00:00Z"))).toMatchObject({ asked: expect.any(String) });
+  });
+
+  it("keeps what the last yes agreed to when it comes just before the end, and hears none that comes after", async () => {
+    const [studio, other] = await studioOf(40), id = await asked(studio), [late, last] = await studioOf(40), over = await asked(late);
+    const end = () => forget("2027-03-18T05:00:00Z"), yes = (askId: string, who: string) => () => says(askId, who, "yes", clockAt("2027-03-18T04:59:59Z"));
+    await behind<unknown>(row(id), [yes(id, other!), end]);
+    expect([await stateOf(id), await answers(id), await versions(studio)]).toEqual(["agreed", { [studio]: "yes", [other!]: "yes" }, [{ fromPeriod: "2027-04", ...TEN, askId: id }]]);
+    // The first end has ended this one as well, so it is asked anew.
+    expect(await stateOf(over)).toBe("taken_back");
+    const next = await asked(late, TEN, clockAt("2027-03-18T06:00:00Z"));
+    const [, heard] = await behind<unknown>(row(next), [() => forget("2027-03-26T05:00:00Z"), () => says(next, last!, "yes", clockAt("2027-03-26T05:00:00Z"))]);
+    expect([heard, await stateOf(next), await versions(late)]).toEqual(["over", "taken_back", []]);
+  });
+
+  it("tells the maker for 30 days that their newest question is over, until another is asked", async () => {
+    const [studio, other] = await studioOf(40), id = await asked(studio);
+    const ended = async (who: string, when: string) => (await asRequest(db, () => poolFor(studio, who, clockAt(when))))?.ended;
+    expect(await ended(studio, "2027-03-10T12:00:00Z")).toBe(false);
+    await says(id, studio, "take_back");
+    expect([await ended(studio, "2027-04-09T11:59:59Z"), await ended(studio, "2027-04-09T12:00:00Z"), await ended(other!, "2027-03-10T12:00:00Z")]).toEqual([true, false, false]);
+    const next = await asked(studio, TWENTY, clockAt("2027-03-11T12:00:00Z"));
+    expect(await ended(studio, "2027-03-11T12:00:00Z")).toBe(false);
+    await says(next, other!, "yes", clockAt("2027-03-11T13:00:00Z"));
+    expect(await ended(studio, "2027-03-11T13:00:00Z")).toBe(false);
+  });
+
+  it("says that new shares are being asked about to nobody but the maker", async () => {
+    const [studio, other] = await studioOf(40);
+    expect(await askShares(studio, { [studio]: 70, [other!]: 30 })).toEqual({ asked: expect.any(String) });
+    expect([(await asRequest(db, () => poolFor(studio, studio, noon())))?.shares, (await asRequest(db, () => poolFor(studio, other!, noon())))?.shares]).toEqual([true, false]);
   });
 });
 
@@ -332,7 +372,7 @@ it("shows a studio's deal to those who share its money or are asked, and a no on
   await says(id, second!, "no");
   const people = (viewer: string, no: string) => [
     { name: "Page of " + studio, you: viewer === studio, asker: true, says: "yes" }, { name: "Page of " + second, you: viewer === second, asker: false, says: no }, { name: "Page of " + third, you: viewer === third, asker: false, says: "waiting" }];
-  const shown = (viewer: string, no: string) => ({ yours: viewer === studio, now: TWENTY, next: TWENTY, from: "2027-04", again: viewer === studio ? "2027-03-18" : null, shares: false,
+  const shown = (viewer: string, no: string) => ({ yours: viewer === studio, now: TWENTY, next: TWENTY, from: "2027-04", again: viewer === studio ? "2027-03-18" : null, ended: false, shares: false,
     ask: { id, state: "open", asker: "Page of " + studio, yours: viewer === studio, deal: TEN, from: "2027-04", stuck: false, people: people(viewer, no) } });
   expect([await seen(studio), await seen(second!), await seen(third!)] as unknown).toEqual([shown(studio, "no"), shown(second!, "no"), shown(third!, "waiting")]);
   expect([await seen(stranger), await asRequest(db, () => poolAskFor(id, stranger, clock))]).toEqual([null, null]);

@@ -1,4 +1,6 @@
 -- Slice 10a goes back newest first: this file, then `slice10a_streams`, `slice10a_playing_now` and `slice10a_clips`.
+-- Run it only once a release from before the creator pool's questions is live. Later ones read "PoolAsk" whenever a studio asks for new
+-- shares, and in the hourly job, with every gate shut.
 BEGIN;
 
 SET LOCAL lock_timeout = '5s';

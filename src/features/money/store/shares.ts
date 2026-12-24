@@ -42,17 +42,18 @@ export async function forgetAsks(clock: Clock = systemClock): Promise<number> {
   return count + await forgetPoolAsks(now, old);
 }
 /**
- * The same for questions about the pool. One that is still open when a no in it has had its days ends by itself: that no may not be kept any
- * longer, and without it the others' yeses would agree to what somebody refused. All their rows are locked first and by their ids, as a
- * purge does, because deleting an answer locks its question too.
+ * The same for questions about the pool. One that is still open ends by itself when the day it was asked is 7 whole days past, whatever was
+ * answered, so its end tells nobody that someone said no. A no is never older than its question, so an open one never holds a no that may
+ * not be kept any longer. A later no keeps its own days after the end. All their rows are locked first and by their ids, as a purge does,
+ * because deleting an answer locks its question too.
  */
 const forgetPoolAsks = (now: Date, old: { no: Date; rest: Date }): Promise<number> => prisma().$transaction(async tx => {
-  const asks = await tx.$queryRaw<{ id: string }[]>`SELECT a.id FROM "PoolAsk" a WHERE a.state <> 'agreed' AND EXISTS (SELECT 1 FROM "PoolAnswer" p WHERE p."askId" = a.id AND (p.answer = 'no' AND p."answeredAt" < ${old.no}
-    OR a.state = 'taken_back' AND p.answer IS DISTINCT FROM 'no' AND a."askedAt" < ${old.rest})) ORDER BY a.id FOR UPDATE OF a`;
+  const asks = await tx.$queryRaw<{ id: string }[]>`SELECT a.id FROM "PoolAsk" a WHERE a.state = 'open' AND a."askedAt" < ${old.no} OR a.state = 'taken_back' AND EXISTS (SELECT 1 FROM "PoolAnswer" p
+    WHERE p."askId" = a.id AND (p.answer = 'no' AND p."answeredAt" < ${old.no} OR p.answer IS DISTINCT FROM 'no' AND a."askedAt" < ${old.rest})) ORDER BY a.id FOR UPDATE OF a`;
   if (!asks.length) return 0;
-  // Read again under the locks: someone may have changed their no meanwhile, or the last yes may have come.
+  // The last yes may have come while this waited. Postgres looks at each row again once it has the lock, and leaves that one out.
   const which = { in: asks.map(({ id }) => id) }, no = { answer: "no", answeredAt: { lt: old.no } } as const;
-  await tx.poolAsk.updateMany({ where: { id: which, state: "open", answers: { some: no } }, data: { state: "taken_back", endedAt: now } });
+  await tx.poolAsk.updateMany({ where: { id: which, state: "open" }, data: { state: "taken_back", endedAt: now } });
   return (await tx.poolAnswer.deleteMany({ where: { askId: which, ask: { state: "taken_back" }, OR: [no, { OR: [{ answer: null }, { answer: "yes" }], ask: { askedAt: { lt: old.rest } } }] } })).count;
 });
 
@@ -326,6 +327,8 @@ export const makes = { some: { state: { not: "thrown_away" } } } satisfies Prism
 const partsOf = { orderBy: { userId: "asc" }, select: { userId: true, percent: true, answer: true, user: { select: { status: true } } } } satisfies Prisma.ShareAsk$partsArgs;
 /** How long the maker's card says that their last ask is over. */
 const SAID_FOR = 30 * 24 * 60 * 60_000;
+/** Whether a maker's newest ask changed nothing and ended so lately that their card still says so. The same for a question about the pool. */
+export const isJustOver = (last: { state: string; endedAt: Date | null } | null, now: number) => last?.state === "taken_back" && !!last.endedAt && now - last.endedAt.getTime() < SAID_FOR;
 
 /** Who shares a studio's money now and from next month on, and who its open ask waits for. Only for its maker and for those with a share now or then. */
 export const studioShares = async (makerUserId: string, viewerId: string, clock: Clock = systemClock): Promise<StudioShares | null> => (await studioLines(makerUserId, viewerId, clock))?.shares ?? null;
@@ -347,7 +350,7 @@ async function studioLines(makerUserId: string, viewerId: string, clock: Clock):
       name: names.get(userId) ?? null, you: userId === viewerId, percent: now.get(userId) ?? 0, next: later.get(userId) ?? 0, asked: asked && (asked.get(userId) ?? 0),
     })),
     from: changes ? next : null, ask: ask && { id: ask.id, waitsFor: waits.map(userId => names.get(userId) ?? null), stuck: isStuck(ask.studio, ask.parts) },
-    ended: last?.state === "taken_back" && !!last.endedAt && clock.epochMs() - last.endedAt.getTime() < SAID_FOR,
+    ended: isJustOver(last, clock.epochMs()),
   } };
 }
 

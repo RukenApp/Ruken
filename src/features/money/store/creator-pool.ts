@@ -7,7 +7,7 @@ import type { PoolDeal } from "../creators.ts";
 import { heard } from "../shares.ts";
 import { allAgreed, splitStarts } from "../split.ts";
 import { inLedger } from "./ledger.ts";
-import { againFrom, makes, namesOf, splitsOf } from "./shares.ts";
+import { againFrom, isJustOver, makes, namesOf, splitsOf } from "./shares.ts";
 
 // What a studio gives creators: the question to everyone who shares its money, their answers, and the deal the last yes makes.
 //
@@ -16,7 +16,7 @@ import { againFrom, makes, namesOf, splitsOf } from "./shares.ts";
 // and only then deletes an answer: the database lets none go while the question is open.
 //
 // A question that was taken back keeps its answers for some days, and no reader may show them. They are what keeps a studio from asking
-// again and again. `forgetAsks()` deletes them.
+// again and again. `forgetAsks()` deletes them, and ends each open question when its own 7 days are over, whatever was answered.
 
 type Reads = Prisma.TransactionClient;
 
@@ -81,7 +81,7 @@ export function askPool(makerUserId: string, { percent, clips }: PoolDeal, clock
 const isIn = (userId: string) => ({ OR: [{ studioUserId: userId }, { state: { not: "taken_back" }, answers: { some: { userId } } }] }) satisfies Prisma.PoolAskWhereInput;
 /** Someone in it is closing their account, so they can't say yes, and nobody's pool should stand on a yes of someone who goes. */
 const isStuck = ({ studio, answers }: { studio: { status: string }; answers: readonly { user: { status: string } }[] }) => [studio, ...answers.map(({ user }) => user)].some(({ status }) => status !== "active");
-const whole = { id: true, state: true, studioUserId: true, percent: true, clips: true, studio: { select: { status: true } }, version: { select: { fromPeriod: true } },
+const whole = { id: true, state: true, studioUserId: true, percent: true, clips: true, studio: { select: { status: true } }, endedAt: true, version: { select: { fromPeriod: true } },
   answers: { orderBy: { userId: "asc" }, select: { userId: true, answer: true, user: { select: { status: true } } } } } satisfies Prisma.PoolAskSelect;
 type Whole = Prisma.PoolAskGetPayload<{ select: typeof whole }>;
 
@@ -127,11 +127,14 @@ export async function poolAskFor(askId: string, viewerId: string, clock: Clock =
   return ask && questionFor(ask, viewerId, clock.epochMs());
 }
 
-/** What a studio gives creators now and next, and the question that is open. Only for its maker, those who share its money now or next month, and those who are asked. */
+/** What a studio gives creators now and next, and the question that is open. Its maker also reads that the newest one is over. Only for its maker, those who share its money now or next month, and those who are asked. */
 export async function poolFor(makerUserId: string, viewerId: string, clock: Clock = systemClock): Promise<StudioPool | null> {
   const db = prisma(), now = clock.epochMs(), month = monthOf(now), from = splitStarts(now), yours = viewerId === makerUserId, open = { studioUserId: makerUserId, state: "open" } as const;
-  const [splits, deals, ask] = await Promise.all([splitsOf([makerUserId]), dealsOf([makerUserId]), db.poolAsk.findFirst({ where: open, select: whole })]);
+  const [splits, deals, last] = await Promise.all([splitsOf([makerUserId]), dealsOf([makerUserId]),
+    db.poolAsk.findFirst({ where: yours ? { studioUserId: makerUserId } : open, orderBy: [{ askedAt: "desc" }, { state: "asc" }], select: whole })]);
+  const ask = last?.state === "open" ? last : null;
   if (!yours && ![...splits(makerUserId, month), ...splits(makerUserId, from), ...ask?.answers ?? []].some(({ userId }) => userId === viewerId)) return null;
   return { yours, now: deals(makerUserId, month), next: deals(makerUserId, from), from, ask: ask && await questionFor(ask, viewerId, now),
-    again: yours ? againFrom(await noesTo(makerUserId, db), [], new Date(now)) : null, shares: await db.shareAsk.count({ where: open }) > 0 };
+    again: yours ? againFrom(await noesTo(makerUserId, db), [], new Date(now)) : null,
+    ended: yours && isJustOver(last, now), shares: yours && await db.shareAsk.count({ where: open }) > 0 };
 }

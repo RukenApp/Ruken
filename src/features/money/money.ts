@@ -1,17 +1,17 @@
+// What creators earn, and the pool a studio gives them, are behind a gate and aren't here. A route imports `creators.ts`, `creator-pool.ts`
+// and `store/creator-pool.ts` by their own path, so the rule about the gate sees which routes do.
 export type * from "./ports.ts";
 export * from "./adapters.ts";
 export * from "./sums.ts";
 export * from "./calendar.ts";
 export * from "./rules.ts";
 export * from "./month.ts";
-export * from "./creators.ts";
 export * from "./went.ts";
 export * from "./split.ts";
 export * from "./pay-state.ts";
 export * from "./daily.ts";
 export * from "./payday.ts";
 export * from "./shares.ts";
-export * from "./creator-pool.ts";
 export * from "./ways.ts";
 export * from "./pay-page.ts";
 export * from "./questions.ts";
@@ -29,7 +29,6 @@ export * from "./changed.ts";
 export * from "./store/disputes.ts";
 export * from "./store/fixes.ts";
 export * from "./store/shares.ts";
-export * from "./store/creator-pool.ts";
 // What saves or changes a way asks for no proof, so only ways.ts may have it.
 export { checksOf, markWay, waysOf, type KeptWay, type Payer, type ShownWay } from "./store/ways.ts";
 // What sets a payout's money aside or settles it is for payday.ts alone.

@@ -67,6 +67,8 @@ export interface StudioPool {
   ask: PoolQuestion | null;
   /** For the maker, after a no: the day they can ask again. */
   again: Day | null;
-  /** New shares are being asked about, so this can't be. */
+  /** For the maker, for 30 days: their newest question is over and changed nothing. It never says why, so they read no no into it. */
+  ended: boolean;
+  /** For the maker: new shares are being asked about, so this can't be. Not everyone who reads the rest is in that ask. */
   shares: boolean;
 }
