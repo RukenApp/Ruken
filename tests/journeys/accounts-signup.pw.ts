@@ -24,7 +24,8 @@ async function signup(page: Page, phone: string, year?: string) {
 test("an adult visitor signs up with code, name, handle suggestions, and country then returns to their destination", async ({ page }, info) => {
   const { db, phone, readCode, button, state, cleanup } = accountFixture(page, info, "202");
   // Each browser and layout gets its own signup rate limit.
-  await page.setExtraHTTPHeaders({ "cf-connecting-ip": "192.0.2." + phone.slice(-2) });
+  // An address with a zero in front, as in 192.0.2.04, isn't one, and all of those share one limit.
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": "192.0.2." + Number(phone.slice(-2)) });
   const handle = "dana" + phone.slice(-2);
   const id = crypto.randomUUID();
   try {
@@ -123,7 +124,7 @@ test("a 13-year-old in Quebec sees the age refusal, which says 14, and nothing i
 
 /** Signs up as a 13-year-old in the United States, then picks Quebec on "About you". */
 async function thirteenPicksQuebec(page: Page, { phone, readCode, button, state }: ReturnType<typeof accountFixture>) {
-  await page.setExtraHTTPHeaders({ "cf-connecting-ip": "198.51.100." + phone.slice(-2) });
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": "198.51.100." + Number(phone.slice(-2)) });
   await signup(page, phone);
   await page.getByLabel(w.pickPassword).and(page.locator("input")).fill("eight123");
   await pick(page, words.field.countryCode("+1"), "United States");

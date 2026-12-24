@@ -1,3 +1,4 @@
+import { captureException } from "@sentry/sveltekit";
 import { DELETION_WAIT_DAYS } from "../../lib/account-rules.ts";
 import type { Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
@@ -69,6 +70,10 @@ export async function restoreOnSignIn(prisma: AccountDatabase, clock: Clock, use
  * claimed first (only the run that marks it purged goes on), so two runs at once never both finish the same
  * account. The `User` row stays, as a tombstone with nothing of the person in it, so the payment rows that point
  * at it stay true. A later slice that stores more of a person adds its own removal here, with a test.
+ *
+ * One that waits for a case about harm to a child (`finishDeletion`) is no failure: the hourly job opens it within the hour.
+ * More than a day late, counted from the ask, something is wrong. So each run says so, and never whose account it is. The Owner's
+ * Desk says it too.
  */
 export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
   if (!deps.secret) throw new Error("Authentication unavailable");
@@ -77,10 +82,13 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
   const due = await dueDeletions(prisma, now);
   let finished = 0;
   let failures = 0;
-  for (const { id, userId } of due) {
+  for (const { id, userId, requestedAt } of due) {
     // One account that fails (the bucket, or the database) is left open for tomorrow's run and does not stop the rest.
     try {
-      if (await purgeOne(deps, id, userId, now)) finished += 1;
+      const done = await purgeOne(deps, id, userId, now);
+      if (done === true) finished += 1;
+      if (done === "waits" && +now - +requestedAt > (DELETION_WAIT_DAYS + 1) * DAY_MS)
+        captureException(new Error("An account can't be deleted: something that could harm a child has had no case for over a day"));
     } catch {
       console.error("An account purge failed. The next run will retry it.");
       failures++;
@@ -94,8 +102,8 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
   return finished;
 }
 
-/** Finishes one person's deletion. Answers false when another run claimed it first, or the person came back just before. */
-async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date): Promise<boolean> {
+/** Finishes one person's deletion. Answers false when another run claimed it first or the person came back just before, and "waits" when a later run has to (`finishDeletion`). */
+async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date): Promise<boolean | "waits"> {
   const { prisma, files } = deps;
   // Nothing is deleted before this ends, and nobody can undo the request after it.
   // A picture can be locked as a danger to a child, and then its file must stay. So each is first refused,

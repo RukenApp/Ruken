@@ -4,7 +4,7 @@ import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { GameError, type Decision, type StillOpen } from "../games/games.ts";
 import type { AppealState, Decider } from "../actions/actions.ts";
-import type { NewLine, Press } from "../record/record.ts";
+import { blot, type NewLine, type Press } from "../record/record.ts";
 import { reportsOpen } from "../kit/kit.ts";
 import { dropPicture } from "../store/store.ts";
 import { acceptanceWords } from "./acceptance.ts";
@@ -15,7 +15,7 @@ import { askable, checksRepository, type Tx } from "./repository.ts";
 import { heldParts, lookAnswer, standing, type Case } from "./review.ts";
 import type { ReviewOrder } from "./review-order.ts";
 import { dayWords, decisionDaysDue, nextDecisionDay } from "./seats.ts";
-import { makerWords, noteProblem, NOTE_LETTERS, type ObviousNo, partsProblem } from "./send-back.ts";
+import { makerWords, noteProblem, NOTE_LETTERS, type ObviousNo, partsProblem, typedReasons } from "./send-back.ts";
 import { mayCheck, mayReadReports, ownerPhone } from "./staff.ts";
 
 const words = pickMakerWords("en").checks;
@@ -194,7 +194,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
       const record = (detail?: NewLine["detail"]) => tx.record({
         // The maker is told a machine looked by finding the AI's line at the moment of the decision.
         ...who, at: ai ? decidedAt : now(), aiCallId: ai?.aiCallId, action: (reports ? "report.game." : "game.") + ACTIONS[call.do], room: reports ? "reports" : "games",
-        subjectKind: "game", subjectId: game.id, detail, ...(call.do === "take-down" && { why: call.reason.trim() }),
+        subjectKind: "game", subjectId: game.id, detail, ...(call.do === "take-down" && { why: call.reason.trim() }), ...(call.do === "send-back" && { why: typedReasons(call.parts, note => blot(note, now())) }),
       });
       let closed = 0;
       if (reports) {
@@ -225,7 +225,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
       const parts = call.do === "send-back" ? call.parts.map(p => ({ ...p, note: p.note?.trim() || null })) : [];
       await tx.review({ gameId: game.id, staffUserId: userId, pullId: decision.pullId,
         decision: decision.decision, decidedAt, goesOutOn, wasUp: call.do === "take-down" ? game.state === "live" : null }, parts);
-      // Each part's reason is a code. Words staff wrote for the maker stay with the review.
+      // Each part's reason is a code. What staff typed is the line's why, and stays whole with the review.
       await record(reports ? { reports: closed } : call.do === "send-back"
         ? Object.fromEntries(parts.map(({ part, reason }) => [part, reason])) : undefined);
       const says = call.do === "take-down" ? words.down(game.name)

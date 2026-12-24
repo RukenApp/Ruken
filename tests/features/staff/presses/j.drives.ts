@@ -11,6 +11,13 @@ const switched = async (db: Parameters<Drive["make"]>[0], name: string, off: boo
   return { params: { name }, subject: { kind: "switch", id: name } };
 };
 
+/** The checks of new posts, on or off, with the two switches that need them off. */
+const looks = { press: "PUT /api/staff/ai/switches/[name]", room: "set_up" } as const;
+const looked = async (db: Parameters<Drive["make"]>[0], off: boolean) => {
+  await db.staffSwitch.deleteMany({ where: { name: { in: ["ai_look_messages", "ai_look_hide"] } } });
+  return switched(db, "ai_looks", off);
+};
+
 /** Unit J's presses. A question is a new one each time, and with no service it is kept all the same. */
 export const drives: Drive[] = [
   { press: "POST /api/staff/ai/ask", action: "ai.ask", room: "desk", limit: "api:staff:ask:", again: true, make: async () =>
@@ -22,5 +29,7 @@ export const drives: Drive[] = [
   } },
   { ...switches, action: "switch.off", make: async db => ({ ...await switched(db, "new_games", false), body: { off: true, reason: "flood" }, why: "Too much at once" }) },
   { ...switches, action: "switch.on", make: async db => ({ ...await switched(db, "ai_auto_hide", true), body: { off: false } }) },
+  { ...looks, action: "switch.on", make: async db => ({ ...await looked(db, true), body: { off: false } }) },
+  { ...looks, action: "switch.off", make: async db => ({ ...await looked(db, false), body: { off: true, reason: "flood" }, why: "Too much at once" }) },
   { ...switches, action: "ask.make", make: async db => ({ ...await switched(db, "sign_ups", true), body: { off: false, why: "It is quiet again." }, why: "It is quiet again." }) },
 ];

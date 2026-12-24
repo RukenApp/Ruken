@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "bun:test";
 import {
-  aiBudget, lanesOver, lockAiLimit, setAiLimit, setAside, settle, type AiHold, type AiLane, type AiStop, type NewAiCall,
+  aiBudget, aiStops, lockAiLimit, restLooks, setAiLimit, setAside, settle, startAgain, stoppedNow, type AiHold, type AiLane, type AiStop, type NewAiCall, type Stopped,
 } from "../../../src/features/record/record.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { spendOn } from "../../support/ai-spend.ts";
@@ -30,6 +30,7 @@ async function hold(...asked: Parameters<typeof ask>): Promise<AiHold> {
 const used = async () => Number((await db.$queryRaw<{ all: bigint }[]>`SELECT (coalesce((SELECT sum("spentMicros") FROM "AiBudget"), 0)
   + coalesce((SELECT sum("micros") FROM "AiHold"), 0))::bigint AS "all"`)[0]!.all);
 const spent = async (at = now) => (await aiBudget(at)).spentMicros;
+const again = (what: Stopped) => db.$transaction(tx => startAgain(tx, what));
 
 beforeEach(async () => {
   database = await startTestDatabase();
@@ -81,11 +82,11 @@ it("counts all that was set aside for a call that broke off", inside(async () =>
   expect((await db.aiCall.findFirstOrThrow({ where: { adapter: "vendor" } })).costMicros).toBe(0n);
 }));
 
-it("counts all of a call that cost more than was set aside, and stops its kind until the limit is set again", inside(async () => {
+it("counts all of a call that cost more than was set aside, and stops its kind until someone starts it again", inside(async () => {
   await setLimit(1_000);
   const [first, second, words] = [await hold(20), await hold(20), await hold(5, { lane: "words" })];
   const id = await end(first, 33);
-  expect([await spent(), await used(), await lanesOver()]).toEqual([33, 58, ["pictures"]]);
+  expect([await spent(), await used(), await stoppedNow()]).toEqual([33, 58, ["pictures"]]);
   expect(await db.staffRecord.findMany({ omit: { id: true } })).toMatchObject([{ actor: "ai", action: "ai.over", room: "ai", aiCallId: id, detail: { lane: "pictures" }, at: now }]);
   // A free call waits too. The others go on, and those that were out already end as they would have.
   expect([await ask(1), await ask(0)]).toEqual(["over", "over"]);
@@ -93,21 +94,48 @@ it("counts all of a call that cost more than was set aside, and stops its kind u
   await hold(1, { lane: "staff" });
   await end(second, 20);
   await end(words, 5);
-  expect([await spent(), await lanesOver()]).toEqual([58, ["pictures"]]);
-  // It outlasts the month.
+  expect([await spent(), await stoppedNow()]).toEqual([58, ["pictures"]]);
+  // It outlasts the month, and a new limit.
   expect(await ask(1, { at: new Date("2027-01-05T12:00:00Z") })).toBe("over");
   await setLimit(1_001);
-  expect(await lanesOver()).toEqual([]);
+  expect([await stoppedNow(), await ask(1)]).toEqual([["pictures"], "over"]);
+  expect([await again("staff"), await again("pictures"), await again("pictures")]).toEqual([false, true, false]);
+  expect(await stoppedNow()).toEqual([]);
   await hold(1);
+}));
+
+it("starts the looks again only for the reason they rest for", inside(async () => {
+  await db.$transaction(tx => restLooks(tx, "key", now));
+  expect(await stoppedNow()).toEqual(["rest_key"]);
+  expect([await again("rest_money"), await stoppedNow()]).toEqual([false, ["rest_key"]]);
+  expect([await again("rest_key"), await stoppedNow()]).toEqual([true, []]);
+}));
+
+it("says beforehand what would stop each kind of call, with what is set aside and the day's share", inside(async () => {
+  const stops = async (micros = 0) => { const { stopOf } = await aiStops(now); return (["words", "pictures", "staff"] as const).map(lane => stopOf(lane, micros)); };
+  expect(await stops()).toEqual(["month", "month", "month"]);
+  await setLimit(1_000);
+  expect([await stops(100), await stops(101)]).toEqual([[null, null, null], ["day", "day", "day"]]);
+  const out = await hold(100);
+  expect([await stops(), await aiStops(now)]).toMatchObject([["day", "day", "day"], { limit: 1_000, spent: 0, held: 100 }]);
+  await end(out, 40);
+  expect([await stops(60), await aiStops(now)]).toMatchObject([[null, null, null], { spent: 40, held: 0 }]);
+  await spend(760);
+  expect(await stops()).toEqual(["words", null, null]);
+  await end(await hold(5, { lane: "staff" }), 6);
+  // The money alone would let it go on.
+  expect([await stops(), (await aiStops(now)).short("staff")]).toEqual([["words", null, "over"], null]);
+  await spend(200);
+  expect(await stops()).toEqual(["month", "month", "over"]);
 }));
 
 it("adds only what is over when a call that was counted as lost cost more, and stops its kind", inside(async () => {
   await setLimit(1_000);
   const lost = await hold(20);
   await hold(1, { lane: "staff", at: minutes(16) });
-  expect([await spent(), await lanesOver()]).toEqual([20, []]);
+  expect([await spent(), await stoppedNow()]).toEqual([20, []]);
   await end(lost, 33, minutes(17));
-  expect([await spent(), await used(), await lanesOver()]).toEqual([33, 34, ["pictures"]]);
+  expect([await spent(), await used(), await stoppedNow()]).toEqual([33, 34, ["pictures"]]);
   expect((await db.aiCall.findMany({ orderBy: { at: "asc" } })).map(({ adapter, costMicros }) => [adapter, costMicros])).toEqual([["lost", 20n], ["vendor", 13n]]);
 }));
 

@@ -5,7 +5,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { Decider } from "../actions/actions.ts";
 import { lockEnds, settleCases, startReturn } from "../childsafety/childsafety.ts";
 import type { HeldResult, RefusalReason } from "./ports.ts";
-import { decideMedia, forgetPictures, lockMedia, mediaAccess as accessByCheck, pictureNow, pressOn, reportMedia, returnMedia, waitingPicture, type LockRoom, type SeenPicture } from "./repository.ts";
+import { decideMedia, forgetPictures, isAi, lockMedia, mediaAccess as accessByCheck, pictureNow, pressOn, reportMedia, returnMedia, waitingPicture, type AiLock, type LockRoom, type SeenPicture } from "./repository.ts";
 
 /** Lets a waiting picture, banner or link show. Anything but `done` changed nothing. */
 export function showHeld(id: string, by: Decider, files: FileStore, clock: Clock = systemClock) {
@@ -18,14 +18,14 @@ export function refuseHeld(id: string, reason: RefusalReason, by: Decider, files
 }
 
 /**
- * Locks a person's photo or banner that could harm a child, up or waiting, and moves its file where nobody is served it.
- * `room` is where it was pressed. `done` is locked, moved or not: a move that fails is finished later. Anything else
- * changed nothing.
+ * Locks a person's photo or banner that could harm a child, up or waiting, and moves its file where nobody is served it. Our AI
+ * may do it as a person does, and a wrong one goes to Held the same way. `room` is where it was pressed. `done` is locked, moved
+ * or not: a move that fails is finished later. Anything else changed nothing.
  */
-export async function lockPicture(seen: SeenPicture, by: Decider, room: LockRoom, files: FileStore, clock: Clock = systemClock): Promise<HeldResult> {
+export async function lockPicture(seen: SeenPicture, by: Decider | AiLock, room: LockRoom, files: FileStore, clock: Clock = systemClock): Promise<HeldResult> {
   // A row comes before its file, so one can wait with nothing to lock. A store that can't say never stops the lock.
   if (!await files.head(seen.key).catch(() => true)) {
-    if (!await pressOn(by, seen.ownerId)) return "own";
+    if (!isAi(by) && !await pressOn(by, seen.ownerId)) return "own";
     return (await pictureNow(seen)).isThere ? "no_file" : "gone";
   }
   const locked = await lockMedia(seen, by, room, clock);
@@ -41,11 +41,12 @@ export async function lockHeld(id: string, by: Decider, files: FileStore, clock?
 
 /**
  * Puts a picture that was locked by mistake back in Held, for a decision like any other, or leaves it locked when its page is
- * gone. `pageGone` is what the person was shown: when that has changed, so does nothing here.
+ * gone. `pageGone` is what the person was shown: when that has changed, so does nothing here. `unseen` is someone who never opened it.
  */
 export async function returnLocked(caseId: string, pageGone: boolean, by: Decider, files: FileStore, clock: Clock = systemClock) {
   for (;;) {
-    if (!await startReturn(caseId, by)) return "off";
+    const start = await startReturn(caseId, by);
+    if (start !== "done") return start;
     const result = await returnMedia(caseId, pageGone, by, files, clock);
     if (result !== "again") return result;
   }

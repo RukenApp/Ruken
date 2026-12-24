@@ -174,7 +174,7 @@ describe("a buyer leaves", () => {
     await db.makerPage.create({ data: { userId: buyer, name: "A page", handle: buyer } });
     await due(buyer);
     const request = await db.deletionRequest.findFirstOrThrow({ where: { userId: buyer } });
-    let finished!: Promise<boolean>;
+    let finished!: ReturnType<typeof finishDeletion>;
     await db.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${buyer} FOR UPDATE`;
       finished = finishDeletion(db, request.id, buyer, new Date(clock.epochMs()), SECRET);

@@ -5,11 +5,12 @@ import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { createChecks } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
-import { aiBudget, blot, disagreeRate, findingsOf, findingsOn, setAside, spotChecks, unanswered, type AiAbout, type AiHold, type SpotCheck } from "../../record/record.ts";
+import { looksToday, shutOut } from "../../looks/looks.ts";
+import { aiStops, blot, disagreeRate, findingsOf, findingsOn, looksOn, setAside, spotChecks, STOPS, unanswered, type AiAbout, type AiHold, type AiStop, type SpotCheck, type Stopped } from "../../record/record.ts";
 import { askOf, decide } from "../ai/decisions.ts";
-import { bySeen, seenAs, viewOf, type AiView, type Said, type Seen } from "../finding.ts";
+import { bySeen, seenAs, viewOf, type AiView, type Rest, type Said, type Seen } from "../finding.ts";
 import { may } from "../jobs.ts";
-import { hiddenPosts, inTurn, isOn, judgedThings, keepCheck, keepFinding, keepLimit, keepNoAnswer, lastChanges, limitIs, makeAsk, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseJudged, type Thing } from "../repository.ts";
+import { firstPeriod, hiddenPosts, inTurn, isOn, judgedThings, keepAgain, keepCheck, keepFinding, keepLimit, keepNoAnswer, lastChanges, limitIs, makeAsk, MICROS_IN_A_CENT, NOBODYS, openCases, stillHere, whoseJudged, type Thing } from "../repository.ts";
 import { MOST_CENTS, type Answers, type OurAiView, type Spot } from "./ai.browser.ts";
 import { KINDS, limitAsks } from "./asks.ts";
 import type { HiddenPost } from "./held.browser.ts";
@@ -31,10 +32,13 @@ async function saidOf(abouts: About[]) {
   };
 }
 
-/** Why the AI answers nothing now: no service, or this month's limit. Null when it answers. `port` is what would be asked. */
-export async function resting({ ai }: Ai, now = new Date(systemClock.epochMs()), port: "decisions" | "writer" = "decisions"): Promise<"off" | "limit" | null> {
+/** What staff read when there was no money to set aside. */
+export const restAfter = (stop: AiStop): Rest => stop === "day" || stop === "over" ? stop : "limit";
+/** Why the AI answers nothing now, or null when it answers. `port` is what would be asked, and `micros` the least it can cost. */
+export async function resting({ ai }: Ai, now = new Date(systemClock.epochMs()), port: "decisions" | "writer" = "decisions", micros = 0): Promise<Rest | null> {
   if (ai[port].name === "off") return "off";
-  return (await aiBudget(now)).reached ? "limit" : null;
+  const stop = (await aiStops(now)).stopOf("staff", micros);
+  return stop && restAfter(stop);
 }
 
 /** What a case says the AI found. */
@@ -55,8 +59,8 @@ export async function seriousFirst<T extends object>(rows: T[], aboutOf: (row: T
 /** What the AI hid until a person looks. */
 export async function hiddenQueue(access: Pick<Access, "staff" | "power">): Promise<HiddenPost[]> {
   const rows = await hiddenPosts(), found = new Map((await findingsOf(rows.map(({ aiCallId }) => aiCallId))).map(said => [said.callId, viewOf(said)]));
-  return Promise.all(rows.map(async ({ aiCallId, whose, hiddenAt, ...row }) =>
-    ({ ...row, since: hiddenAt.toISOString(), ai: found.get(aiCallId), own: await ownFor(access, whose) })));
+  return Promise.all(rows.map(async ({ aiCallId, whose, hiddenAt, changedAt, ...row }) =>
+    ({ ...row, since: hiddenAt.toISOString(), version: changedAt.toISOString(), ai: found.get(aiCallId), own: await ownFor(access, whose) })));
 }
 
 const AN_HOUR = 50, AT_ONCE = 5;
@@ -108,7 +112,7 @@ async function look(root: Root, clock: typeof systemClock): Promise<number> {
 
 /** The five are the week's calls in the order this gives their ids, which are random. It never changes, so neither do they. */
 const SEED = "our-ai";
-/** The limit is close once this much of it is spent. */
+/** The limit is close once this much of it is spent or set aside. */
 const CLOSE = 0.8;
 /** The states a game sent in has a page in To check for. */
 const OPENS = ["live", "waiting", "taken_off", "sent_back"];
@@ -136,19 +140,25 @@ export async function spotsLeft(now: Date): Promise<{ n: number; of: number }> {
   return { n: calls.filter(({ agreed }) => agreed === null).length, of: calls.length };
 }
 
+/** How the checks of new posts go. */
+async function looksIn({ looker }: Access, now: Date) {
+  const { looks: on } = await looksOn(looker), { agreed, of } = await firstPeriod(now);
+  return { on, shut: await shutOut(looker, now), ...await looksToday(now), agreed, of };
+}
+
 /** The room. A Checker gets the week's calls to check, and nothing about money or who answers. */
 export async function ourAi(access: Access): Promise<OurAiView> {
   const { staff, ai, pictures } = access, now = new Date(systemClock.epochMs()), calls = await spotChecks(SEED, now), things = await judgedThings(calls);
   const changes = await lastChanges(calls.flatMap(({ subjectKind, subjectId }) => subjectKind && subjectId ? [{ kind: subjectKind, id: subjectId }] : []));
   const spots = await Promise.all(calls.map(call => spotOf(access, call, things, changes)));
   if (!may(staff.job, staff.ticks, "set_up")) return { spots, rest: null };
-  const { limitMicros, spentMicros, reached } = await aiBudget(now);
-  const answers = ({ name }: { name: string }): Answers => name === "off" || reached ? "resting" : name === "fake" ? "practice" : "working";
+  const { limit, spent, held, stopped, short, stopOf } = await aiStops(now), stop = stopOf("staff"), money = short("staff");
+  const answers = ({ name }: { name: string }): Answers => name === "off" ? "resting" : stop === "over" ? "stopped" : stop ? "resting" : name === "fake" ? "practice" : "working";
   const owner = may(staff.job, staff.ticks, "owner");
   return { spots, rest: {
-    owner, asks: owner ? [] : await limitAsks(access), now: now.getTime(), limit: Math.floor(limitMicros / MICROS_IN_A_CENT), spent: Math.round(spentMicros / MICROS_IN_A_CENT),
-    state: !limitMicros ? "none" : reached ? "reached" : spentMicros >= limitMicros * CLOSE ? "close" : "fine",
-    ...await disagreeRate(), answers: { decisions: answers(ai.decisions), writer: answers(ai.writer) }, pictures: pictures.name !== "off",
+    owner, asks: owner ? [] : await limitAsks(access), now: now.getTime(), limit: Math.floor(limit / MICROS_IN_A_CENT), spent: Math.round(spent / MICROS_IN_A_CENT), held: Math.ceil(held / MICROS_IN_A_CENT), stopped,
+    state: !limit ? "none" : money === "month" ? "reached" : money === "day" ? "today" : spent + held >= limit * CLOSE ? "close" : "fine",
+    ...await disagreeRate(), answers: { decisions: answers(ai.decisions), writer: answers(ai.writer) }, pictures: pictures.name !== "off", looks: { ...await looksIn(access, now), out: short("words") === "words" },
   } };
 }
 
@@ -175,6 +185,11 @@ const isCents = (cents: unknown): cents is number => typeof cents === "number" &
 export const setLimit: PressRun = async (access, { cents, was, ...rest }) => {
   if (!isCents(cents) || !isCents(was) || cents === was || Object.keys(rest).length) return empty(400);
   return await tooMany(access) ?? roomNow(access, await keepLimit(access.staff, { cents, was, at: new Date(systemClock.epochMs()) }));
+};
+/** Starts again what stopped itself. If what stopped it is still wrong, the next call stops it once more. */
+export const tryAgain: PressRun = async (access, { what, ...rest }) => {
+  if (!STOPS.includes(what as Stopped) || Object.keys(rest).length) return empty(400);
+  return await tooMany(access) ?? roomNow(access, await keepAgain(access.staff, what as Stopped, new Date(systemClock.epochMs())));
 };
 /** Asks the Owner for a higher limit. Nothing changes until they say yes. */
 export const askForLimit: PressRun = async (access, { cents, was, why: typed, ...rest }) => {

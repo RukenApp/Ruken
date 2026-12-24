@@ -192,13 +192,15 @@ it("sends new files for a game that is out back at once, and leaves its live ver
 
 it("gives the ask to a person and never sends the game back again itself", async () => {
   await sendNewFiles();
+  await db.game.update({ where: { id: live.id }, data: { releasedAt: new Date("2026-12-01T18:30Z") } });
   await look();
   await ask(live.slug, "  It has no ads.  ");
   // It waits again as it was, so staff see at once what the AI found, and that the AI sent it back.
   const params = { slug: live.slug }, staff = { userId: rae, sessionId: "rae-staff", job: "checker", ticks: [], firstWeek: false, solo: false };
   const { view } = await inside<{ view: object }>(() => load({ url: new URL("https://example.test"), params,
     locals: { root: root(createFakeDecisions()), viewer: { userId: rae, ageBand: "adult" }, staff } } as never) as never);
-  expect(view).toMatchObject({ asked: { words: "It has no ads.", byAi: true }, ai: { state: "sure", verdict: "no", saw: "ads" } });
+  expect(view).toMatchObject({ asked: { words: "It has no ads.", byAi: true }, ai: { state: "sure", verdict: "no", saw: "ads" },
+    rows: expect.arrayContaining([{ title: "Release day", value: "December 1, 2026 at 12:30 PM CST", before: null }]) });
   const review = await db.gameReview.findFirstOrThrow({ where: { gameId: live.id, decision: "sent_back" } });
   expect(await db.appeal.findFirstOrThrow({ where: { subjectId: review.id } }))
     .toMatchObject({ userId: maker, subjectKind: "game", words: "It has no ads.", firstCallById: null, decidedAt: null });

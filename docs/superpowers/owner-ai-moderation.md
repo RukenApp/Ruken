@@ -16,6 +16,7 @@ Read on 2026-12-23. The forms can change.
 | 4 | Apply to IWF and Microsoft | Both take time. Fan clips can't open without one |
 | 5 | Apply for OpenAI's classifier | After step 3, and after the account in step 6 exists |
 | 6 | Make the key | Any time. Adding it starts nothing |
+| 7 | Read the [staff guide for someone who may hurt themselves](specs/2026-12-23-ai-moderation-design.md#20-staff-guide-someone-who-may-hurt-themselves-draft), and answer its three questions | The AI doesn't look for that before you say it is right |
 
 ## The message to OpenAI
 
@@ -35,7 +36,7 @@ NCMEC runs the CyberTipline. There is no form on its page: "Are you an ESP who w
 
 > We run ruken.io, a games website where members post words, pictures and clips. We are based in [country] and want to register as an electronic service provider, so that we can report apparent child sexual abuse material through the CyberTipline. Please tell us what you need from us.
 
-Until then you report by hand from Child safety, as [today](owner-first-sign-in.md#a-picture-that-could-harm-a-child).
+Until then you report by hand from Child safety, as [today](owner-first-sign-in.md#a-picture-or-a-post-that-could-harm-a-child).
 
 ## The three applications
 
@@ -93,5 +94,7 @@ Do this once OpenAI has answered, or once you decide to go on without an answer.
 7. In Cloudflare, open **Workers & Pages**, **ruken**, **Settings**, **Variables and Secrets**. Add a **Secret** named `OPENAI_API_KEY` and paste the key there. Then close the page that showed it.
 8. In Ruken, open Our AI and set the limit to $25. The Owner room will show that the service has a key.
 9. If the key ever leaks, delete it on the API keys page, make a new one, and do step 7 again.
+
+**One check before the switch goes on.** Our free checker uses the same key. We don't know whether it still answers when the account has no credit. If it doesn't, used-up credit stops both, and nothing checks new posts. So we ask it once, about a made-up sentence, while the account has no credit. The easiest time is before you buy any: do step 2 last, and tell us before you do. We write what we find in the plan.
 
 Nothing starts when a key is added. Checks begin only when `ai_looks` is pressed.
