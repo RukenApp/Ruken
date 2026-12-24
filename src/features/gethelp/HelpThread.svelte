@@ -15,6 +15,7 @@
   import { readWords, type Thread } from "./rules.ts";
   import { destination, send } from "./request.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { loadLookAgain } from "../actions/actions.browser.ts";
 
   let { thread, now, initial, draft = $bindable(""), onback, onthread, onrefresh }: {
     thread: Thread | null; now: number; initial?: "loading" | "failed" | "writing" | "sending" | "report" | "reported" | "report-failed"; draft?: string;
@@ -103,8 +104,9 @@
         <article class:mine={!message.fromMaker}>
           {#if message.fromMaker && thread.photo}<Face src={thread.photo} name="" size="small" />{/if}
           <small>{message.fromMaker ? maker : copy.chat.you} · <time datetime={message.madeAt.toISOString()}>{ago(now - message.madeAt.getTime())}</time></small>
-          {#if message.hidden}<p>{message.fromMaker ? t.hidden : t.hiddenMessage}</p>{/if}
+          {#if message.hidden}<p>{message.checking ? t.checking : message.fromMaker ? t.hidden : t.hiddenMessage}</p>{/if}
           {#if message.words !== null}<p>{message.words}</p>{/if}
+          {#if message.hidden && !message.checking && !message.fromMaker}{#await loadLookAgain() then LookAgain}<LookAgain kind="message" id={message.id} />{/await}{/if}
           {#if message.fromMaker && !message.hidden}
             <Button variant="link" onclick={event => openReport(event, message.id)}>{t.report}</Button>
           {/if}

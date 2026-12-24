@@ -61,8 +61,8 @@
           <Tile title={w.before}>
             {#each view.before as message (message.id)}
               <article><b>{message.fromMaker ? w.maker : w.player}</b>
-                {#if message.hidden}<strong>{message.fromMaker ? help.thread.hidden : help.thread.hiddenMessage}</strong>{/if}
-                <p>{message.words}</p></article>
+                {#if message.hidden}<strong>{message.checking ? help.thread.checking : message.fromMaker ? help.thread.hidden : help.thread.hiddenMessage}</strong>{/if}
+                {#if message.words !== null}<p>{message.words}</p>{/if}</article>
             {/each}
           </Tile>
         {/if}

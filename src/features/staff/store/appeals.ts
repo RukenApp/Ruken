@@ -8,6 +8,7 @@ import { keepAppeal, LOOK_KINDS, ownOf, type AppealKind, type AppealState, type 
 import { calledByNobody } from "../../checks/checks.ts";
 import { wordsLocked } from "../../childsafety/childsafety.ts";
 import { gamesRepository, undoTakeDown } from "../../games/games.ts";
+import { undoHiddenMessage } from "../../gethelp/gethelp.ts";
 import { setLabel, undoRefusal, undoTakedown, WAITING } from "../../profiles/profiles.ts";
 import { appendRecord, blot, tell, undoFlag, type Press } from "../../record/record.ts";
 import { undoHidden } from "../../reviews/reviews.ts";
@@ -33,7 +34,7 @@ export interface Decision {
   reason: string;
   /** What staff wrote about it then. */
   note: string | null;
-  /** The game a post is on, by its maker, whose own case it is too. */
+  /** The maker of the game a post is on, or the other one in the chat of a private message: it is their own case too. */
   maker?: string;
   /** Who may look again, and the room its line is under. */
   power: Power; room: "safety" | "reports" | "held" | "games";
@@ -48,7 +49,8 @@ export interface Decision {
   strike?: boolean;
 }
 
-const POSTS = ["review", "answer", "talk", "reply"] as const;
+/** A private message is decided on as a post is. */
+const POSTS = ["review", "answer", "talk", "reply", "message"] as const;
 type PostKind = (typeof POSTS)[number];
 const isPost = (kind: LookKind): kind is PostKind => POSTS.some(one => one === kind);
 /** A person's name or their line, once staff took it down. What was decided is the card that keeps its words, until there is a new one. */
@@ -78,6 +80,10 @@ async function postOf(db: Tx, kind: PostKind, id: string) {
   if (kind === "talk") {
     const row = await db.talk.findUnique({ where: { id }, select: { ...hidden, title: true, body: true, game } });
     return row && { ...row, words: [row.title, row.body].filter(Boolean).join("\n") };
+  }
+  if (kind === "message") {
+    const row = await db.helpMessage.findUnique({ where: { id }, select: { ...hidden, words: true, fromMaker: true, thread: { select: { userId: true, game } } } });
+    return whole(row, "thread") ? { ...row, game: row.fromMaker ? { makerUserId: row.thread.userId } : row.thread.game } : null;
   }
   const row = await db.talkReply.findUnique({ where: { id }, select: { ...hidden, words: true, talk: { select: { game } } } });
   return whole(row, "talk") ? { ...row, game: row.talk.game } : null;
@@ -213,6 +219,7 @@ const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, a
     WHEN a."subjectKind" = 'answer' THEN EXISTS (SELECT 1 FROM "ReviewAnswer" p WHERE p."reviewId" = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
     WHEN a."subjectKind" = 'talk' THEN EXISTS (SELECT 1 FROM "Talk" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
     WHEN a."subjectKind" = 'reply' THEN EXISTS (SELECT 1 FROM "TalkReply" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
+    WHEN a."subjectKind" = 'message' THEN EXISTS (SELECT 1 FROM "HelpMessage" p WHERE p.id = split_part(a."subjectId", '.', 1) AND ${hiddenThen})
     WHEN a."subjectKind" = 'game' THEN EXISTS (SELECT 1 FROM "GameReview" r JOIN "Game" g ON g.id = r."gameId" WHERE r.id = a."subjectId" AND r.decision = 'taken_down' AND g.state = 'taken_down'
       AND NOT EXISTS (SELECT 1 FROM "GameReview" n WHERE n."gameId" = g.id AND n."createdAt" > r."createdAt"))
     ELSE false END`;
@@ -223,13 +230,15 @@ export async function appealsWaiting(kinds: readonly LookKind[], viewer: Reader)
   return row?.n ?? 0;
 }
 
-/** Whose case each ask is, as `lookSeat` reads it: who asked, who made the first call or said the second yes, and the maker of the game a post is on. */
+/** Whose case each ask is, as `lookSeat` reads it: who asked, who made the first call or said the second yes, and the maker of the game a post is on, or the other one in a chat. */
 const whoseSql = Prisma.sql`ARRAY[a."userId", a."firstCallById", CASE
     WHEN a."subjectKind" = 'hold' THEN (SELECT s."answeredById" FROM "AccountHold" h JOIN "StaffAsk" s ON s."subjectId" = h."userId"
       WHERE h.id = a."subjectId" AND h.until IS NULL AND s.kind = 'ban' AND s.answer = 'yes' AND s."subjectKind" = 'account' ORDER BY s."answeredAt" DESC LIMIT 1)
     WHEN a."subjectKind" IN ('review', 'answer') THEN (SELECT g."makerUserId" FROM "PlayerReview" p JOIN "Game" g ON g.id = p."gameId" WHERE p.id = split_part(a."subjectId", '.', 1))
     WHEN a."subjectKind" = 'talk' THEN (SELECT g."makerUserId" FROM "Talk" t JOIN "Game" g ON g.id = t."gameId" WHERE t.id = split_part(a."subjectId", '.', 1))
     WHEN a."subjectKind" = 'reply' THEN (SELECT g."makerUserId" FROM "TalkReply" r JOIN "Talk" t ON t.id = r."talkId" JOIN "Game" g ON g.id = t."gameId" WHERE r.id = split_part(a."subjectId", '.', 1))
+    WHEN a."subjectKind" = 'message' THEN (SELECT CASE WHEN m."fromMaker" THEN t."userId" ELSE g."makerUserId" END
+      FROM "HelpMessage" m JOIN "HelpThread" t ON t.id = m."threadId" JOIN "Game" g ON g.id = t."gameId" WHERE m.id = split_part(a."subjectId", '.', 1))
   END]`;
 /** How many of them this person can answer. One that is their own case waits for someone else, unless nobody else could: `lookSeat`, for all of them at once. */
 export async function appealsToAnswer(kinds: readonly LookKind[], viewer: Reader): Promise<number> {
@@ -276,6 +285,7 @@ async function lock(tx: Tx, kind: LookKind, userId: string, subjectId: string) {
   if (kind === "game") await tx.$queryRaw`SELECT id FROM "Game" WHERE id = (SELECT "gameId" FROM "GameReview" WHERE id = ${id}) FOR UPDATE`;
   if (kind === "review" || kind === "answer") await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
   if (kind === "talk") await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = ${id} FOR UPDATE`;
+  if (kind === "message") await tx.$queryRaw`SELECT id FROM "HelpMessage" WHERE id = ${id} FOR UPDATE`;
   if (kind === "reply") {
     await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = (SELECT "talkId" FROM "TalkReply" WHERE id = ${id}) FOR UPDATE`;
     await tx.$queryRaw`SELECT id FROM "TalkReply" WHERE id = ${id} FOR UPDATE`;
@@ -300,7 +310,8 @@ async function undo(tx: Tx, kind: LookKind, subjectId: string, decision: Decisio
   else if (kind === "page") await undoTakedown(tx, id, by, at);
   else if (kind === "game") await undoTakeDown(decision.subject.subjectId, !decision.wasOff, gamesRepository(prisma(), tx));
   else if (isPost(kind)) {
-    if (kind === "review" || kind === "answer") await undoHidden(tx, kind, id);
+    if (kind === "message") await undoHiddenMessage(tx, id);
+    else if (kind === "review" || kind === "answer") await undoHidden(tx, kind, id);
     else await undoHiddenPost(tx, kind === "talk" ? { talkId: id } : { replyId: id });
     await undoFlag(tx, { kind, thingId: id }, decision.at, by, at);
   } else if (isLabel(kind)) {

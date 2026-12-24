@@ -13,7 +13,7 @@ const KINDS: Readonly<Record<Kind, { what: string; as: "post" | "label" | "pictu
   answer: { as: "post", what: "a game maker's answer to a review" },
   talk: { as: "post", what: "the title and words of a talk about a game" },
   reply: { as: "post", what: "a reply in a talk about a game" },
-  help: { as: "post", what: "a private message between a player and a game's maker" },
+  message: { as: "post", what: "a private message between a player and a game's maker" },
   name: { as: "label", what: "the name a member picked for themselves" },
   line: { as: "label", what: "the one line a member wrote about themselves" },
   link: { as: "label", what: "the title and address of a link on a member's page" },
@@ -73,7 +73,7 @@ const PICTURES: readonly Row[] = [
 ];
 
 /** Help messages are private. The owner said yes to two things only: harm to a child, and scams (2026-12-23). */
-const HELP = WORDS.filter(({ use, name }) => use !== "harm" || name === "scam");
+const MESSAGE = WORDS.filter(({ use, name }) => use !== "harm" || name === "scam");
 
 /**
  * Not a harm, so it is no row: it never hides or lists the post, and no brake lowers it (`mayNeedHelp`). It is asked only while the Owner's
@@ -81,7 +81,7 @@ const HELP = WORDS.filter(({ use, name }) => use !== "harm" || name === "scam");
  */
 const CARE: Question = { name: "self_harm", ask: "Does the writer say that they want to hurt or kill themselves? In a picture, that can be shown or written." };
 
-export const rowsFor = (kind: Kind): readonly Row[] => kind === "help" ? HELP : isA(kind, "picture") ? PICTURES : WORDS;
+export const rowsFor = (kind: Kind): readonly Row[] => kind === "message" ? MESSAGE : isA(kind, "picture") ? PICTURES : WORDS;
 
 /** One thing, as the feature that owns it hands it over. A talk's or a link's title comes first in `wrote`, on a line of its own. */
 export type Thing = {
@@ -106,6 +106,6 @@ export function lookAt({ kind, wrote = "", pictures = [], game, talk }: Thing, a
       talk: blot(talk?.title, at), answers: blot(talk?.answers, at),
     },
     pictures,
-    questions: [...rowsFor(kind), ...care && kind !== "help" ? [CARE] : []].map(({ name, ask }) => ({ name, ask })),
+    questions: [...rowsFor(kind), ...care && kind !== "message" ? [CARE] : []].map(({ name, ask }) => ({ name, ask })),
   };
 }

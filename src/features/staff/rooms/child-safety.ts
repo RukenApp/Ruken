@@ -41,9 +41,9 @@ const lockPutUp: PressRun = async (access, { account, page, kind, key, room, ...
 };
 
 /** What a person can lock by its words. A page's address can't be hidden, so it has no such press. */
-const isWritten = (kind: unknown) => isPost(kind) || kind === "name" || kind === "line" || kind === "link" ? kind : null;
+const isWritten = (kind: unknown) => isPost(kind) || kind === "message" || kind === "name" || kind === "line" || kind === "link" ? kind : null;
 /**
- * Locks the post, the name, the line or the link this person read, in Held or on a report. One whose words have changed since, that was deleted, or that the Owner has
+ * Locks the post, the message, the name, the line or the link this person read, in Held or on a report. One whose words have changed since, that was deleted, or that the Owner has
  * already is `409`.
  */
 const lockWritten: PressRun = async (access, { kind: said, id, version, room, ...rest }, { locals }) => {

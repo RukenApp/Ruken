@@ -32,13 +32,13 @@ it("sends a reply with its game and what it answers, word for word, with persona
 it("asks words and pictures their own questions, and a private message about a child and scams alone", () => {
   for (const kind of WORDS) expect(asked(kind), kind).toEqual(["child", "sexual", "attack", "scam", "private", "game", "own_words", "language", "trick"]);
   for (const kind of PICTURES) expect(asked(kind), kind).toEqual(["child", "sexual", "gore", "attack", "scam", "private", "game", "trick"]);
-  expect(asked("help")).toEqual(["child", "scam", "game", "own_words", "language", "trick"]);
+  expect(asked("message")).toEqual(["child", "scam", "game", "own_words", "language", "trick"]);
 });
 
 it("asks whether the writer may need help only while that is on, and never of a private message", () => {
   const more = (kind: Kind) => lookAt({ kind }, at, true).questions.map(({ name }) => name).filter(name => !asked(kind).includes(name));
   for (const kind of [...WORDS, ...PICTURES]) expect([asked(kind).includes("self_harm"), more(kind)], kind).toEqual([false, ["self_harm"]]);
-  expect(more("help")).toEqual([]);
+  expect(more("message")).toEqual([]);
 });
 
 describe("the levels", () => {
@@ -76,8 +76,8 @@ describe("the levels", () => {
     ["a refused child question", "review", { child: "refused" }, owner],
     ["a child question nobody can read", "review", { child: "unread" }, unsure("other")],
     ["a picture with any question refused", "photo", { scam: "refused" }, owner],
-    ["a scam in a private message", "help", { scam: 96 }, bad("scam")],
-    ["a harm that isn't asked about in one", "help", { attack: 99 }, fine],
+    ["a scam in a private message", "message", { scam: 96 }, bad("scam")],
+    ["a harm that isn't asked about in one", "message", { attack: 99 }, fine],
   ])("%s", (_, kind, said, expected) => {
     expect(word(kind, said)).toEqual(expected);
   });
@@ -86,7 +86,7 @@ describe("the levels", () => {
     const needs = (kind: Kind, answers: Record<string, Answer>) => mayNeedHelp(kind, { got: "answers", answers });
     expect([needs("reply", { self_harm: 49 }), needs("reply", { self_harm: 50 }), needs("reply", { self_harm: 50, game: 99, child: 99 }), needs("photo", { self_harm: 80 })]).toEqual([false, true, true, true]);
     // One it wouldn't answer, or that nobody can read, is a doubt. One that was never asked isn't.
-    expect([needs("reply", { self_harm: "refused" }), needs("reply", { self_harm: "unread" }), needs("reply", { attack: 99 }), needs("help", { self_harm: 99 })]).toEqual([true, true, false, false]);
+    expect([needs("reply", { self_harm: "refused" }), needs("reply", { self_harm: "unread" }), needs("reply", { attack: 99 }), needs("message", { self_harm: 99 })]).toEqual([true, true, false, false]);
     expect([mayNeedHelp("reply", { got: "refused" }), mayNeedHelp("reply", { got: "unread" })]).toEqual([false, false]);
     expect([mayNeedHelp("reply", { got: "flags", flags: ["self_harm"] }), mayNeedHelp("reply", { got: "flags", flags: ["child"] })]).toEqual([true, false]);
     expect([word("reply", { self_harm: 99 }), word("reply", { self_harm: "refused" }), judgeFree("reply", { got: "flags", flags: ["self_harm"] })]).toEqual([fine, fine, fine]);
@@ -103,7 +103,7 @@ describe("the levels", () => {
   });
 
   it("never reads a refusal, or no answer at all, as fine", () => {
-    for (const kind of [...WORDS, ...PICTURES, "help"] as Kind[]) {
+    for (const kind of [...WORDS, ...PICTURES, "message"] as Kind[]) {
       expect(judge(kind, long, { got: "refused", costMicros: 0 })).toEqual(owner);
       expect(judge(kind, long, { got: "unread", costMicros: 0 })).toEqual(unsure("other"));
       expect(judge(kind, long, { got: "answers", answers: {}, costMicros: 0 }).say).toBe("unsure");
@@ -134,8 +134,8 @@ describe("the levels", () => {
     expect(free("photo", "sexual")).toEqual(unsure("sexual"));
     expect(free("photo", "gore")).toEqual(unsure("violence"));
     expect(free("review", "gore")).toEqual(fine);
-    expect(free("help", "sexual", "attack")).toEqual(fine);
-    for (const kind of [...WORDS, ...PICTURES, "help"] as Kind[]) {
+    expect(free("message", "sexual", "attack")).toEqual(fine);
+    for (const kind of [...WORDS, ...PICTURES, "message"] as Kind[]) {
       expect(free(kind, "sexual", "child")).toEqual(owner);
       for (const flag of FLAGS) expect(free(kind, flag).say).not.toBe("bad");
     }

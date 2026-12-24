@@ -295,6 +295,12 @@ test("a name, a line or a link our AI asks about has the calls it needs, and an 
   await says("handle", "Done. It's in the record.");
   await expect(label("line-own")).toContainText("This is yours, so someone else decides.");
   await expect(label("line-own").getByRole("button")).toHaveCount(0);
+  // A private message is here only while it is hidden, and staff read no other one of that chat.
+  await expect(label("message")).toContainText("It's from a private chat between a player and a maker. You see only this message.");
+  await expect(label("message")).toContainText("Hidden by our AI until a person looks");
+  await expect(button(label("message"), "Leave it up")).toHaveCount(0);
+  await button(label("message"), "Keep it hidden").click();
+  await says("message", "It stays hidden. We told them why.");
   // A link has the reasons of a link, and nobody has to open it.
   await expect(label("link")).toContainText("Don't open it if it could harm a child. Lock it instead.");
   await expect(label("link").getByRole("link", { name: "example.com" })).toHaveCount(0);
@@ -304,7 +310,7 @@ test("a name, a line or a link our AI asks about has the calls it needs, and an 
   await button(page.getByRole("dialog"), "Take it down").click();
   await says("link", "Taken down. We told them why.");
   expect(sent).toEqual([["name", { do: "leave-up" }], ["line", { do: "take-down", reason: "scam" }], ["name-hidden", { do: "put-back" }], ["handle", { do: "seen" }],
-    ["link", { do: "take-down", reason: "unsafe" }]]);
+    ["message", { do: "keep-hidden" }], ["link", { do: "take-down", reason: "unsafe" }]]);
 });
 
 test("a picture our AI asks about is seen before it is left up, and is taken down or locked in words of its own", async ({ page }) => {
@@ -416,6 +422,7 @@ const LOCKS = [
   ["PostCase review ready", "[data-staff-room=reports] aside", { room: "reports", kind: "review", id: "sample", version: "sample" }, "Written by Pebble"],
   ["Held names and lines", "[data-flagged-label=name]", { room: "held", kind: "name", id: "sample", version: "sample" }, "A name"],
   ["Held names and lines", "[data-flagged-label=link]", { room: "held", kind: "link", id: "samplelink", version: "sample" }, "A link"],
+  ["Held names and lines", "[data-flagged-label=message]", { room: "held", kind: "message", id: "samplemessage", version: "sample" }, "A private message"],
 ] as const;
 for (const [story, where, body, about] of LOCKS) test(`a post is locked after one question, and a press that fails goes back to its button: ${story} ${where}`, async ({ page }) => {
   let status = 500;

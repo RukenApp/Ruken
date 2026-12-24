@@ -126,7 +126,7 @@ describe("the switches for new posts", () => {
     root.looker.name = "off";
     expect((await room("owner")).looks).toEqual({ owner: true, first: { days: 0, agreed: 0, of: 0, ready: false }, rows: [
       { name: "ai_looks", on: false, last: null, waits: ["checker", "limit", "privacy"] },
-      { name: "ai_look_messages", on: false, last: null, waits: ["first", "built", "privacy"] },
+      { name: "ai_look_messages", on: false, last: null, waits: ["first", "privacy"] },
       { name: "ai_look_hide", on: false, last: null, waits: ["first"] },
       { name: "ai_look_care", on: false, last: null, waits: ["first", "guide", "privacy"] }] });
     const every = all.map((name): [string, object] => [name, { off: false, ...name === "ai_look_hide" && { why: "I read them all." } }]), none = all.map(() => 409);
@@ -138,7 +138,7 @@ describe("the switches for new posts", () => {
     expect(await statuses(...every)).toEqual(none);
     // A row that says on changes nothing while that isn't there.
     await checkedFor(30 * DAY);
-    expect(await waits()).toEqual({ ai_looks: ["privacy"], ai_look_messages: ["first", "built", "privacy"], ai_look_hide: ["first"], ai_look_care: ["first", "guide", "privacy"] });
+    expect(await waits()).toEqual({ ai_looks: ["privacy"], ai_look_messages: ["first", "privacy"], ai_look_hide: ["first"], ai_look_care: ["first", "guide", "privacy"] });
     expect(await statuses(...every)).toEqual(none);
     expect([await on(), await lines()]).toEqual([[], []]);
   });

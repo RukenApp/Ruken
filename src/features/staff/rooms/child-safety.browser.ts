@@ -15,7 +15,7 @@ export interface PutUp { kind: "photo" | "banner"; key: string }
  * "not harm" would do to it: it shows again, it stays hidden for another reason, it was changed and stays as it is, it says these
  * words again and stays up, or it was deleted and is only `kept` here.
  */
-export type CaseView = SafetyCase & { now: number; standing: Standing | null; post: { kind: PostKind | LabelKind; back: Back } | null };
+export type CaseView = SafetyCase & { now: number; standing: Standing | null; post: { kind: PostKind | LabelKind | "message"; back: Back } | null };
 /** The national tip line. Ruken sends it nothing. */
 export const TIP_LINE = { address: "https://report.cybertip.org/", phone: "1-800-843-5678" };
 /** What the tip line gives back: numbers today, and letters or dashes in case that changes. */

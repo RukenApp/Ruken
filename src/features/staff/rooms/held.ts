@@ -6,7 +6,7 @@ import { GameError } from "../../games/games.ts";
 import { lockHeld, REFUSAL_REASONS, refuseHeld, showHeld } from "../../profiles/profiles.ts";
 import { findingsOf } from "../../record/record.ts";
 import { viewOf } from "../finding.ts";
-import { decideHidden, decideLabel, decidePicture, DOWN_REASONS, flagged, heldRows, keepSeen, sawHidden, type HeldKind, type LabelCall } from "../repository.ts";
+import { decideHidden, decideLabel, decideMessage, decidePicture, DOWN_REASONS, flagged, heldRows, keepSeen, sawHidden, type HeldKind, type LabelCall } from "../repository.ts";
 import type { Flagged, HeldQueue, HeldSaid, HeldShow } from "./held.browser.ts";
 import { hiddenQueue } from "./ai.ts";
 import { careQueue, decideCare } from "./care.ts";
@@ -37,8 +37,8 @@ async function flaggedQueue(access: Access, show: HeldShow): Promise<Flagged> {
   const labels = all.labels.filter(({ kind, picture }) => show === "everything" || show === (picture ? "pictures" : kind === "link" ? "links" : "posts"));
   return { more,
     posts: await Promise.all(posts.map(async ({ at, changedAt, whose, ...post }) => ({ ...post, since: at.toISOString(), version: changedAt.toISOString(), own: await ownFor(access, whose) }))),
-    labels: await Promise.all(labels.map(async ({ at, changedAt, personId: writer, ...card }) => ({ ...card, since: at.toISOString(), version: changedAt.toISOString(),
-      account: accountOf(access, { writer }), own: await ownFor(access, { writer, reporters: [] }) }))),
+    labels: await Promise.all(labels.map(async ({ at, changedAt, whose, ...card }) => ({ ...card, since: at.toISOString(), version: changedAt.toISOString(),
+      account: accountOf(access, whose), own: await ownFor(access, whose) }))),
     floods: await Promise.all(floods.map(async ({ at, userId: writer, ...card }) =>
       ({ ...card, since: at.toISOString(), account: accountOf(access, { writer }), own: await ownFor(access, { writer, reporters: [] }) }))) };
 }
@@ -77,14 +77,14 @@ export async function heldQueue(access: Access, { searchParams }: URL): Promise<
 const STATUS = { done: 204, gone: 409, own: 404, no_file: 422 } as const;
 
 /**
- * One decision on a post the AI hid, on a name, a line or a link, up or hidden, or on a picture that is up. The id says which: each has a
- * row of its own.
+ * One decision on a post or a private message the AI hid, on a name, a line or a link, up or hidden, or on a picture that is up. The id says
+ * which: each has a row of its own.
  */
 async function decidePost(access: Access, id: string, call: LabelCall, files: FileStore) {
   const limit = await heldRows().limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
   const by = pressOf(access), now = new Date(systemClock.epochMs()), onHidden = call.do === "keep-hidden" || call.do === "put-back";
-  const result = await decideLabel(id, by, call, now) ?? await decidePicture(id, by, call, files, now) ?? (onHidden ? await decideHidden(id, by, call.do === "keep-hidden", now) : "gone");
+  const result = await decideLabel(id, by, call, now) ?? await decidePicture(id, by, call, files, now) ?? await decideMessage(id, by, call, now) ?? (onHidden ? await decideHidden(id, by, call.do === "keep-hidden", now) : "gone");
   return empty(typeof result === "string" ? STATUS[result] : STATUS.done);
 }
 

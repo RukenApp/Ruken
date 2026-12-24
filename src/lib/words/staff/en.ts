@@ -270,7 +270,7 @@ export const words = {
     kinds: {
       page: "A page", game: "A game", review: "A review", talk: "A talk", reply: "A reply", answer: "A maker's answer to a review",
       maker: "A maker's answer to a player", player: "A player's message",
-      name: "A name", line: "A line about themselves", handle: "A page's address", link: "A link",
+      name: "A name", line: "A line about themselves", handle: "A page's address", link: "A link", message: "A private message",
     },
   },
   pageCase: {
@@ -415,7 +415,8 @@ export const words = {
       today: (name: string, n: string) => `${name} posted ${n} things today`, on: (name: string, n: string, day: string) => `${name} posted ${n} things on ${day}`,
       floodLine: "That's more than our AI looks at in full. The free checker looks at the rest, and it can miss things.",
       // On a name, a line or an address. Our AI never hides an address.
-      address: "We don't hide an address. If it breaks a rule, act on the account.", link: "Don't open it if it could harm a child. Lock it instead.", backUp: "It's back up. We told them.", kept: "It stays hidden. We told them why.",
+      address: "We don't hide an address. If it breaks a rule, act on the account.", link: "Don't open it if it could harm a child. Lock it instead.",
+      message: "It's from a private chat between a player and a maker. You see only this message.", backUp: "It's back up. We told them.", kept: "It stays hidden. We told them why.",
       noAccount: "This account is gone.", seen: "I've looked", done: "Done. It's in the record.", seenBy: "Someone else has looked.",
       // On a picture our AI didn't get to. The free checker can't see harm to a child in one, so a person has to.
       notLooked: "Our AI didn't look at this one, so a person has to.",
@@ -751,7 +752,7 @@ export const words = {
       notYet: (why: string) => `Not yet. ${why}`, isOn: (name: string) => `On: ${name}. It's in the record.`,
       waits: {
         checker: "There's no key for the AI that checks posts.", limit: "Our AI has no monthly limit. Set one in Our AI.", first: "\"Check new posts\" goes on first.",
-        built: "We're still building this part.", privacy: "The Privacy page doesn't tell people yet.",
+        privacy: "The Privacy page doesn't tell people yet.",
         guide: "The owner hasn't said yes to the guide for staff yet.",
       },
       soFar: (days: string, agreed: string, of: string) => `For now it only lists posts. Days so far: ${days}. Staff agreed with ${agreed} of ${of} it would have hidden. It's ready after 28 days, when staff agreed with 48 of the last 50.`,
@@ -766,14 +767,14 @@ export const words = {
           back: "Turn checking new posts on?", on: "Our AI looks at each new post, name, line, page address, link and picture, and lists what it isn't sure about in Held. It hides one only when it could harm a child, and that goes to you first. It can't hide an address. It never gets the links and pictures of people under 18.",
         },
         ai_look_messages: {
-          title: "Check help messages", line: "It reads the private messages between players and makers too", ask: "Turn checking help messages off?",
+          title: "Check help messages", line: "It reads the private messages between players and makers too, only for harm to a child and scams", ask: "Turn checking help messages off?",
           off: "Nothing checks help messages. People can still report them.",
-          back: "Turn checking help messages on?", on: "Our AI reads each new help message too.",
+          back: "Turn checking help messages on?", on: "Our AI reads each new help message too, for two things only: harm to a child, and scams. Staff see one only when our AI hides it or someone reports it.",
         },
         ai_look_hide: {
-          title: "Hide clearly bad posts", line: "It may hide a new post, name, line, link or picture until a person looks", ask: "Turn hiding new posts off?",
+          title: "Hide clearly bad posts", line: "It may hide a new post, name, line, link, picture or help message until a person looks", ask: "Turn hiding new posts off?",
           off: "New posts stay up until a person looks. What's hidden now stays hidden until someone decides.",
-          back: "Let our AI hide clearly bad posts?", on: "Our AI may hide a clearly bad new post, name, line, link or picture until a person looks. We tell whoever put it up.",
+          back: "Let our AI hide clearly bad posts?", on: "Our AI may hide a clearly bad new post, name, line, link or picture until a person looks, and a help message that's clearly a scam. We tell whoever wrote it or put it up.",
         },
         ai_look_care: {
           title: "Look for people who may need help", line: "It puts someone who may want to hurt themselves first in Held", ask: "Turn looking for people who may need help off?",

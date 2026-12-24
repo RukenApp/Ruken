@@ -1,4 +1,4 @@
-<!-- Xbox Game Pass tile, staff.html #holdp. A name, a line, an address, a link or a picture our AI asks about, and a person's call. One it hid says so. -->
+<!-- Xbox Game Pass tile, staff.html #holdp. A name, a line, an address, a link, a picture or a private message our AI asks about, and a person's call. One it hid says so. -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
@@ -88,7 +88,7 @@
         <p>{w.flags.notLooked}</p>
         <small><time datetime={label.since}>{staff.queue.waiting(age(label.since, now, locale))}</time></small>
       {/if}
-      {#if label.kind === "handle"}<p>{w.flags.address}</p>{:else if label.kind === "link"}<p>{w.flags.link}</p>{/if}
+      {#if label.kind === "handle"}<p>{w.flags.address}</p>{:else if label.kind === "link" || label.kind === "message"}<p>{w.flags[label.kind]}</p>{/if}
       {#if label.account}<div><Row icon="you" title={staff.openAccount} href={label.account} /></div>{/if}
       {#if label.own}<p>{staff.own[label.own]}</p>
       {:else}

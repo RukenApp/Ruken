@@ -9,7 +9,7 @@ export const words = {
   sent: (maker: string) => `Sent to ${maker}`, sentHint: "Their answer will come to your inbox.", done: "Done",
   thread: {
     title: "Your question", hint: (maker: string) => `Only you and ${maker}'s team see this.`,
-    hidden: "This answer was taken down.", hiddenMessage: "This message was taken down.",
+    hidden: "This answer was taken down.", hiddenMessage: "This message was taken down.", checking: "We're checking this message.",
     sent: (maker: string) => `${maker} has it. We'll tell you in your inbox when they answer.`,
     add: "Add more", waiting: (maker: string) => `${maker} hasn't answered in 2 days.`,
     waitingHint: "You can add more, or look in Help.", help: "Help",

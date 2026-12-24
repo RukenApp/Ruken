@@ -388,15 +388,16 @@ export const restLooks = (tx: Tx, why: "money" | "key", at: Date) => turnOff(tx,
  * Writes down that a post has new words to look at, in the transaction that saves them. An edit starts the row again: its `round`
  * goes up, so an answer about the old words is thrown away, and what staff had to decide about those closes. Possible harm to a
  * child that is still to be handed to the Owner stays on the row. Nothing is written with no checker or while the looks are off, and
- * then what staff had to decide still waits for them. The post is locked before this, and never after.
+ * then what staff had to decide still waits for them. The post is locked before this, and never after. A private message (`message`)
+ * needs the switch of its own too, so with that off nothing is written down about one.
  */
 export async function wantLook(tx: Tx, looker: Pick<Looker, "name">, post: { kind: string; thingId: string; personId: string; at: Date }): Promise<void> {
-  if (looker.name === "off" || gatesOf(LOOKS, looker.name).length) return;
-  const { kind, thingId, personId, at } = post;
+  const { kind, thingId, personId, at } = post, needs: LookSwitch[] = kind === "message" ? [LOOKS, LOOK_MESSAGES] : [LOOKS];
+  if (looker.name === "off" || needs.some(name => gatesOf(name, looker.name).length)) return;
   const queued = await tx.$executeRaw`
     INSERT INTO "AiLook" ("kind", "thingId", "personId", "state", "dueAt", "at")
     SELECT ${kind}::text, ${thingId}::text, ${personId}::text, 'waiting', ${at}::timestamptz, ${at}::timestamptz
-    FROM "StaffSwitch" WHERE "name" = ${LOOKS} AND NOT "off"
+    WHERE (SELECT count(*) FROM "StaffSwitch" WHERE "name" = ANY(${needs}::text[]) AND NOT "off") = ${needs.length}::int
     ON CONFLICT ("kind", "thingId") DO UPDATE SET "personId" = EXCLUDED."personId", "state" = 'waiting', "round" = "AiLook"."round" + 1, "tries" = 0,
       "dueAt" = EXCLUDED."dueAt", "at" = EXCLUDED."at", "leaseUntil" = NULL, "doneAt" = NULL`;
   if (queued) await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { decision: "changed", decidedAt: at } });

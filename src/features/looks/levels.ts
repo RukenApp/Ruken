@@ -52,7 +52,7 @@ export const wordOf = (kind: Kind, wrote: string, said: Said): Word =>
  * An answer to nothing at all says nothing here, as staff or the Owner get the whole post then.
  */
 export function mayNeedHelp(kind: Kind, said: Said): boolean {
-  if (kind === "help" || said.got === "refused" || said.got === "unread") return false;
+  if (kind === "message" || said.got === "refused" || said.got === "unread") return false;
   return said.got === "flags" ? said.flags.includes("self_harm") : said.answers.self_harm !== undefined && numberOf(said.answers.self_harm) >= HALF;
 }
 /** What the rest of an answer comes to once the Owner said that it isn't harm to a child. An answer that said nothing else leaves the rest to staff. */

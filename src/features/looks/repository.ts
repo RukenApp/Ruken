@@ -12,6 +12,7 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { isAdultOn, isOldEnough } from "../accounts/accounts.ts";
 import { decided, type Decider, type Whose } from "../actions/actions.ts";
 import { closeWords, copiesOf, holdPage, keepWords, lockedPost, lockWords, newId, postsNotHeld, reportCase, reportedToo, wordsLocked, type PostFacts } from "../childsafety/childsafety.ts";
+import { hideMessage, undoHiddenMessage, whoseMessage } from "../gethelp/gethelp.ts";
 import { clearLabel, lockPicture, recheckLink, setLabel, takeDownPicture } from "../profiles/profiles.ts";
 import { aiStops, appendRecord, blot, cameTo, chicagoDay, endLock, hiddenLabels, lastCalls, lastDone, lockAiLimit, looksOn, newestCall, otherSince, recordAiCall, restLooks, settle, tell, wasShown, type AiHold, type FreeAiCall } from "../record/record.ts";
 import { hideReview, undoHidden, whoseReviews } from "../reviews/reviews.ts";
@@ -42,11 +43,11 @@ export const isLabel = (kind: unknown): kind is LabelKind => LABELS.some(one => 
 /** Somebody's photo and their banner. What was written is the file's key then, which nothing sends. What hides one is its check. */
 const PICTURES = ["photo", "banner"] as const satisfies readonly PictureKind[];
 export const isPicture = (kind: unknown): kind is PictureKind => PICTURES.some(one => one === kind);
-/** What is made of words. */
-type Worded = PostKind | LabelKind;
+/** What is made of words. A `message` is private: only the one it was sent to reads it, and staff do once it is hidden or reported. */
+type Worded = PostKind | "message" | LabelKind;
 /** What is looked at. The other kinds come with their own units, and nothing takes a row of theirs before that. */
 export type Looked = Worded | PictureKind;
-const LOOKED: Looked[] = [...POSTS, ...LABELS, ...PICTURES];
+const LOOKED: Looked[] = [...POSTS, "message", ...LABELS, ...PICTURES];
 /** What a row is for, a post, a label or a picture, and whose it is. */
 type About = { kind: Looked; thingId: string; personId: string };
 /** A row that one run has for now. `round` tells whether the post was changed since. */
@@ -89,7 +90,7 @@ const WAITS_MS = 25 * HOUR;
 const LASTS_MS = 30 * DAY;
 /** How long an answer, and a flag that was decided, are kept. */
 const KEPT_MS = 90 * DAY;
-/** How many posts of one person get a paid look in a day. No ordinary day comes near it, so what is past it is a flood. */
+/** How many posts of one person get a paid look in a day, and how many private messages. No ordinary day comes near it, so what is past it is a flood. */
 const A_DAY = { max: 200, windowMs: DAY };
 /** The same for their name, their line and their address, which nobody changes that often either, and for their pictures. */
 const LABELS_A_DAY = { max: 10, windowMs: DAY }, PICTURES_A_DAY = { max: 10, windowMs: DAY };
@@ -108,16 +109,16 @@ const still = ({ kind, thingId, round }: { kind: string; thingId: string; round:
  * Takes the row that has waited longest, and never one that another run has. `lateMs` keeps to those that late. It is taken for two
  * minutes, which is longer than a look, and for twice as long each time after, so one that always goes wrong comes round less and
  * less. One that may hold an answer is never too old, nor is a picture, which goes to staff then. One that holds possible harm to a
- * child is free again for each hourly job, and `harmOnly` takes no other.
+ * child is free again for each hourly job, and `harmOnly` takes no other. A private message is taken only with `messages`, or for that.
  */
-export async function claim(now: Date, { personId = null, lateMs = 0, harmOnly = false }: { personId?: string | null; lateMs?: number; harmOnly?: boolean } = {}): Promise<Row | null> {
+export async function claim(now: Date, { personId = null, lateMs = 0, harmOnly = false, messages = false }: { personId?: string | null; lateMs?: number; harmOnly?: boolean; messages?: boolean } = {}): Promise<Row | null> {
   const [row] = await prisma().$queryRaw<Row[]>(Prisma.sql`
     UPDATE "AiLook" SET "tries" = "tries" + 1,
       "leaseUntil" = ${now}::timestamptz + make_interval(mins => least((2 ^ least("tries" + 1, 10))::int, CASE WHEN ${HARM} THEN 50 ELSE 1024 END))
     WHERE ("kind", "thingId") = (
       SELECT "kind", "thingId" FROM "AiLook"
       WHERE "state" = 'waiting' AND "dueAt" <= ${before(now, lateMs)}::timestamptz AND ("at" > ${before(now, WAITS_MS)}::timestamptz OR "said" IS NOT NULL OR "kind" = ANY(${PICTURES}::text[]) OR ${HARM})
-        AND (${HARM} OR NOT ${harmOnly}::boolean) AND ("leaseUntil" IS NULL OR "leaseUntil" <= ${now}::timestamptz) AND "kind" = ANY(${LOOKED}::text[])
+        AND (${HARM} OR NOT ${harmOnly}::boolean AND ("kind" <> 'message' OR ${messages}::boolean)) AND ("leaseUntil" IS NULL OR "leaseUntil" <= ${now}::timestamptz) AND "kind" = ANY(${LOOKED}::text[])
         AND (${personId}::text IS NULL OR "personId" = ${personId}::text)
       ORDER BY "dueAt" LIMIT 1 FOR UPDATE SKIP LOCKED)
     RETURNING "kind", "thingId", "personId", "round", "at", "tries", "said", "scores", "aiCallId"`);
@@ -190,6 +191,11 @@ export async function postOf(db: Tx, kind: Looked, id: string): Promise<Post | n
     const row = await db.talk.findUnique({ where: { id }, select: { ...own, title: true, body: true, game } });
     return row && { ...row, wrote: inFull(row), place: placeOf(row.game, "talks/" + id) };
   }
+  if (kind === "message") {
+    const row = await db.helpMessage.findUnique({ where: { id }, select: { madeAt: true, hiddenAt: true, hiddenById: true, words: true, user: person, thread: { select: { id: true, game } } } });
+    // Nothing else of the chat goes with it, and nobody can change one.
+    return row && { ...row, wrote: row.words, changedAt: row.madeAt, game: row.thread.game, place: { game: row.thread.game.name, address: "/inbox/help/" + row.thread.id, answers: null } };
+  }
   const row = await db.talkReply.findUnique({ where: { id }, select: { ...own, words: true,
     talk: { select: { id: true, title: true, body: true, hiddenAt: true, user: person, game } }, parent: { select: { words: true, hiddenAt: true, user: person } } } });
   return row && { ...row, wrote: row.words, game: row.talk.game, under: row.parent, place: placeOf(row.talk.game, "talks/" + row.talk.id, row.parent?.words ?? inFull(row.talk)) };
@@ -199,7 +205,7 @@ export async function postOf(db: Tx, kind: Looked, id: string): Promise<Post | n
 const holdWriter = (tx: Tx, id: string) => tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${id} AND status = 'active' FOR KEY SHARE`;
 
 /** How a person on staff lets a post stay, the second look at one that was taken down too. `held.show` is about a picture. */
-const LET_STAY = ["report.post.leave_up", "held.put_back", "held.show", "appeal.change"];
+const LET_STAY = ["report.post.leave_up", "report.message.leave_up", "held.put_back", "held.show", "appeal.change"];
 /**
  * Whether a person on staff let this post stay: `now` when nobody saved it since, `before` when somebody did, and null when none did.
  * One saved since can say the same again, and nothing here can tell. A label can't: its card has the fingerprint of the words they let
@@ -315,9 +321,9 @@ async function write(tx: Pick<Tx, "$executeRaw" | "aiLook">, row: Row, answer: A
 /** The same for an answer that is known already. */
 export const keep = (row: Row, answer: Answered, now: Date) => write(prisma(), row, answer, now);
 
-/** Whether this person has a paid look left today. A post counts once, however often it is tried. Labels are counted by themselves, and so are pictures. */
+/** Whether this person has a paid look left today. A post counts once, however often it is tried. Labels, pictures and messages are each counted by themselves. */
 export async function mayPayFor({ kind, personId, tries }: Row, clock: Clock) {
-  const limiter = createRateLimiter(prisma(), clock), [most, of] = isLabel(kind) ? [LABELS_A_DAY, "label:"] : isPicture(kind) ? [PICTURES_A_DAY, "picture:"] : [A_DAY, ""];
+  const limiter = createRateLimiter(prisma(), clock), [most, of] = isLabel(kind) ? [LABELS_A_DAY, "label:"] : isPicture(kind) ? [PICTURES_A_DAY, "picture:"] : [A_DAY, kind === "message" ? "message:" : ""];
   const key = `api:look:${of}${chicagoDay(new Date(clock.epochMs())).day}:${personId}`;
   return tries > 1 ? await limiter.count(key, most) <= most.max : (await limiter.hit(key, most)).allowed;
 }
@@ -445,8 +451,8 @@ async function dropCopies(files: FileStore, keys: string[]) {
   }
 }
 
-const TABLE: Record<PostKind, Prisma.Sql> = {
-  review: Prisma.sql`"PlayerReview"`, answer: Prisma.sql`"PlayerReview"`, talk: Prisma.sql`"Talk"`, reply: Prisma.sql`"TalkReply"`,
+const TABLE: Record<PostKind | "message", Prisma.Sql> = {
+  review: Prisma.sql`"PlayerReview"`, answer: Prisma.sql`"PlayerReview"`, talk: Prisma.sql`"Talk"`, reply: Prisma.sql`"TalkReply"`, message: Prisma.sql`"HelpMessage"`,
 };
 const isReview = (kind: Worded): kind is "review" | "answer" => kind === "review" || kind === "answer";
 const talkOf = (kind: "talk" | "reply", id: string) => kind === "talk" ? { talkId: id } : { replyId: id };
@@ -467,8 +473,8 @@ async function holdPost(tx: Tx, kind: Looked, id: string) {
   return postOf(tx, kind, id);
 }
 /** Hides a held post that nobody has to have reported, unless it is hidden already. Answers who wrote it, or null when it hid nothing. */
-const hidePost = (tx: Tx, kind: PostKind, id: string, changedAt: Date, reason: PostReason, at: Date) =>
-  isReview(kind) ? hideReview(tx, kind, id, changedAt, reason, at, true) : hideTalk(tx, talkOf(kind, id), changedAt, reason, at, true);
+const hidePost = (tx: Tx, kind: PostKind | "message", id: string, changedAt: Date, reason: PostReason, at: Date) =>
+  kind === "message" ? hideMessage(tx, id, reason === "scam" ? reason : "other", at) : isReview(kind) ? hideReview(tx, kind, id, changedAt, reason, at, true) : hideTalk(tx, talkOf(kind, id), changedAt, reason, at, true);
 /**
  * Takes a held name, line or link off, and answers what its card is to keep: the words of the first two, as others stand in for them.
  * Null when it took nothing off. A hidden link gets a check that waits for a person.
@@ -498,7 +504,7 @@ async function hideAsHarm(tx: Tx, kind: Worded, id: string, { changedAt, wrote, 
 }
 /**
  * What goes with a post our AI hid until staff look: its row in Held, its line, and what its writer reads. The reason comes once a
- * person has decided. A label's own card is what waits in Held, and a picture's check.
+ * person has decided. The card of a label or a message is what waits in Held, and a picture's check.
  */
 export async function holdHidden(tx: Tx, { kind, thingId, personId }: About, reason: Reason, aiCallId: string, at: Date) {
   if (isPost(kind)) await tx.heldPost.create({ data: { kind, postId: thingId, aiCallId, hiddenAt: at } });
@@ -567,21 +573,23 @@ class Undone extends Error {}
 const forPost = (reason: Reason): PostReason => reason === "sexual" || reason === "violence" ? "other" : reason;
 /**
  * Asks staff about a held post that isn't fine, unless one of them let it stay as it is. With `mayHide` one that is clearly bad is hidden
- * until they say. One they let stay before it was saved again only gets the card, as it can be the same words.
+ * until they say. One they let stay before it was saved again only gets the card, as it can be the same words. A private message that
+ * stays up gets no card at all: nobody on staff reads one that is neither hidden nor reported.
  */
 async function askStaff(tx: Tx, about: About, changedAt: Date, word: Word, { said, aiCallId }: Pick<Kept, "said" | "aiCallId">, now: Date, mayHide = false) {
   const { kind, thingId } = about, stayed = "reason" in word ? await letStay(tx, about, changedAt) : null;
   if (!("reason" in word) || stayed === "now") return;
-  const card = { aiCallId, reason: word.reason, wouldHide: word.say === "bad", said, at: now };
+  const card = { aiCallId, reason: word.reason, wouldHide: word.say === "bad", said, at: now }, by = mayHide && card.wouldHide && !stayed ? aiCallId : null;
+  if (kind === "message" && !by) return;
   await tx.aiFlag.createMany({ skipDuplicates: true, data: { ...about, ...card } });
-  if (!mayHide || !card.wouldHide || stayed || !aiCallId) return;
+  if (!by) return;
   const reason = forPost(word.reason);
-  const took = isLabel(kind) ? await takeOff(tx, kind, thingId, aiCallId, now)
-    : (isPicture(kind) ? await takeDownPicture(tx, thingId, { state: "held", aiCallId }) : await hidePost(tx, kind, thingId, changedAt, reason, now)) ? { kept: null } : null;
+  const took = isLabel(kind) ? await takeOff(tx, kind, thingId, by, now)
+    : (isPicture(kind) ? await takeDownPicture(tx, thingId, { state: "held", aiCallId: by }) : await hidePost(tx, kind, thingId, changedAt, reason, now)) ? { kept: null } : null;
   if (!took) return;
   // One that was open already is about this now.
   await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { ...card, hid: true, ...took } });
-  await holdHidden(tx, about, isPicture(kind) ? word.reason : reason, aiCallId, now);
+  await holdHidden(tx, about, isPicture(kind) ? word.reason : reason, by, now);
 }
 /**
  * Asks staff about a person who may want to hurt themselves (section 20). It changes nothing about the post. The card is of a kind of its
@@ -597,7 +605,7 @@ async function askCare(db: Tx, { kind, thingId, personId }: About, { print, kept
  * Does what an answer asks for. Possible harm to a child goes to the Owner. What isn't fine gets a card for staff and stays up. What is
  * clearly bad is hidden until they look, while the switch for that is on and its writer isn't leaving. It does so once every lock is
  * held, and only when the post is as it was read: new words, a deletion or a person who let it stay always win. The first switch stops
- * new questions, new cards and that hide, and never what goes to the Owner. A writer who may need help gets a card whatever the rest of the
+ * new questions, new cards and that hide, and never what goes to the Owner. A private message needs its own switch as well. A writer who may need help gets a card whatever the rest of the
  * answer is, and also when the Owner alone may read the post.
  */
 export async function finish(row: Row, { files, looker }: Pick<AppRoot, "files" | "looker">, answer: Answered, now: Date): Promise<void> {
@@ -613,8 +621,8 @@ export async function finish(row: Row, { files, looker }: Pick<AppRoot, "files" 
     await prisma().$transaction(async tx => {
       const stays = (await holdWriter(tx, personId)).length > 0, post = await holdPost(tx, kind, thingId);
       const { count } = await tx.aiLook.updateMany({ where: still(row), data: { ...kept, state: "done", doneAt: now, leaseUntil: null } });
-      const { looks, hide, care } = await looksOn(looker, tx);
-      if (!count || !looks) throw new Undone();
+      const { looks, messages, hide, care } = await looksOn(looker, tx);
+      if (!count || !(kind === "message" ? messages : looks)) throw new Undone();
       const same = post?.changedAt.getTime() === changedAt.getTime() && post.wrote === wrote;
       if (same && care && needsHelp) await askCare(tx, row, answer, now);
       if (same && !post.hiddenAt) await askStaff(tx, { kind, thingId, personId }, changedAt, word, { ...kept, said: plain }, now, hide && stays);
@@ -695,6 +703,7 @@ export const returnWords = (caseId: string, gone: boolean, by: Decider, { looks 
     if (!post || back !== "up") return back;
     if (kind === "name" || kind === "line") await setLabel(tx, id, kind, post.wrote);
     else if (kind === "link") await recheckLink(tx, { id, ownerId: writerId }, { state: "shown", at: now });
+    else if (kind === "message") await undoHiddenMessage(tx, id);
     else if (isReview(kind)) await undoHidden(tx, kind, id);
     else if (kind !== "handle") await undoHiddenPost(tx, talkOf(kind, id));
     await tell(tx, { userId: writerId, kind: "post_back", at: now });
@@ -729,10 +738,11 @@ export const keepReport = (caseId: string, number: string, by: Decider, { looks 
     return { result: "done", more };
   });
 
-/** A post, a name, a line or a link that somebody on staff read. `version` is when its words last changed. */
+/** A post, a private message, a name, a line or a link that somebody on staff read. `version` is when its words last changed. */
 export type SeenPost = { kind: Exclude<Worded, "handle">; thingId: string; version: string };
 /** Everyone a post is about, or undefined when it is gone. */
 async function whoseOf(tx: Tx, kind: Worded, id: string): Promise<Whose | undefined> {
+  if (kind === "message") return whoseMessage(id, tx);
   if (!isLabel(kind)) return (isReview(kind) ? await whoseReviews([{ kind, id }], tx) : await whosePosts([{ kind, id }], tx)).get(kind + " " + id);
   const writer = await ownerOf(tx, kind, id);
   return writer === undefined ? undefined : { writer, reporters: [] };
@@ -802,7 +812,8 @@ export async function tidy(files: FileStore, now: Date) {
       "kind" = 'review' AND NOT EXISTS (SELECT 1 FROM "PlayerReview" post WHERE post."id" = flag."thingId")
       OR "kind" = 'answer' AND NOT EXISTS (SELECT 1 FROM "ReviewAnswer" post WHERE post."reviewId" = flag."thingId")
       OR "kind" = 'talk' AND NOT EXISTS (SELECT 1 FROM "Talk" post WHERE post."id" = flag."thingId")
-      OR "kind" = 'reply' AND NOT EXISTS (SELECT 1 FROM "TalkReply" post WHERE post."id" = flag."thingId"))`;
+      OR "kind" = 'reply' AND NOT EXISTS (SELECT 1 FROM "TalkReply" post WHERE post."id" = flag."thingId")
+      OR "kind" = 'message' AND NOT EXISTS (SELECT 1 FROM "HelpMessage" post WHERE post."id" = flag."thingId"))`;
   const copies = await files.list(COPIES);
   const cased = new Set((await prisma().childSafetyCase.findMany({ where: { lockedKey: { in: copies } }, select: { lockedKey: true } })).map(({ lockedKey }) => lockedKey));
   await dropCopies(files, copies.filter(key => !cased.has(key)));

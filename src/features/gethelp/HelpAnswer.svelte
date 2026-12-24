@@ -12,6 +12,7 @@
   import { readWords, type Thread } from "./rules.ts";
   import { send } from "./request.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { loadLookAgain } from "../actions/actions.browser.ts";
 
   type Conversation = Pick<Thread, "game" | "topic" | "id" | "messages"> & {
     player: string; studio: string; state: "open" | "fixed"; madeAt: Date;
@@ -68,8 +69,9 @@
     <small>{a.details(thread.game.name, w.topics[thread.topic], ago(now - thread.madeAt.getTime()))}</small>
     {#each thread.messages as message (message.id)}
       <div><b>{message.fromMaker ? thread.studio : player}</b>
-        {#if message.hidden}<p><strong>{message.fromMaker ? w.thread.hidden : w.thread.hiddenMessage}</strong></p>{/if}
+        {#if message.hidden}<p><strong>{message.checking ? w.thread.checking : message.fromMaker ? w.thread.hidden : w.thread.hiddenMessage}</strong></p>{/if}
         {#if message.words !== null}<p>{message.words}</p>{/if}
+        {#if message.hidden && !message.checking && message.fromMaker}{#await loadLookAgain() then LookAgain}<LookAgain kind="message" id={message.id} />{/await}{/if}
         {#if !message.fromMaker && !message.hidden}
           <Button variant="link" onclick={event => openReport(event, message.id)}>{a.report}</Button>
         {/if}</div>

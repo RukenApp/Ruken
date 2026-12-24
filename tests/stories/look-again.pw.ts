@@ -164,6 +164,25 @@ test("closing the card gives the focus back to the button that asked, though the
   await expect(ask).toBeFocused();
 });
 
+test("a private message that staff took down can be asked about by whoever wrote it, and one still being checked can't", async ({ page }) => {
+  const asked: string[] = [], ask = page.getByRole("button", { name: "Ask us to look again" });
+  await page.route("**/api/appeals?*", (route) => { asked.push(new URL(route.request().url()).search); return route.fulfill({ json: { state: "open" } }); });
+  await open(page, "GetHelp", "HelpThread own message taken down");
+  await expect(ask).toHaveCount(1);
+  expect(asked).toEqual(["?kind=message&id=3"]);
+  // Their own message and the maker's answer both wait here, and nobody has decided on either.
+  await open(page, "GetHelp", "HelpThread checking");
+  await expect(page.getByText("We're checking this message.")).toHaveCount(2);
+  await expect(page.locator("main")).not.toContainText("was taken down");
+  // The player's message was taken down, so the maker who reads it has nothing to ask.
+  await open(page, "GetHelp", "HelpAnswer taken down");
+  await expect(page.getByText("This message was taken down.")).toBeVisible();
+  await open(page, "GetHelp", "HelpAnswer checking");
+  await expect(page.getByText("We're checking this message.")).toBeVisible();
+  await expect(ask).toHaveCount(0);
+  expect(asked).toHaveLength(1);
+});
+
 test("each answer says what it does to that one, and the way to look at it is above", async ({ page }) => {
   await open(page, "Staff", "Appeals ready");
   const asks = page.locator("[data-look]"), said = (one: number) => asks.nth(one).locator("[data-go]").allTextContents();

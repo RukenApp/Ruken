@@ -3,10 +3,10 @@ import { send } from "../actions/actions.browser.ts";
 import type { LabelKind, PostKind } from "./views.ts";
 
 /**
- * Locks a post, a name, a line or a link that could harm a child, as it read when it was opened. `gone` is one that changed since, that was deleted, that the Owner
+ * Locks a post, a private message, a name, a line or a link that could harm a child, as it read when it was opened. `gone` is one that changed since, that was deleted, that the Owner
  * has already, or that somebody else decides on.
  */
-export const lockPost = ({ kind, id, version }: { kind: PostKind | LabelKind; id: string; version: string }, room: "held" | "reports") =>
+export const lockPost = ({ kind, id, version }: { kind: PostKind | LabelKind | "message"; id: string; version: string }, room: "held" | "reports") =>
   press("/api/staff/child-safety", { kind, id, version, room });
 /** The same for a picture that is up, by its check. */
 export const lockPicture = (id: string) => press("/api/staff/held/" + id, { do: "lock" });

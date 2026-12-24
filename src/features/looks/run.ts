@@ -26,11 +26,14 @@ const SWEEP_MS = 60_000;
 const LATE_MS = 5 * 60_000;
 const AT_ONCE = 3, AGAIN_MS = 2_000;
 
-/** How a post is looked at now, or null while the looks are off. The free checker goes on while the paid looks rest. `care` asks whether its writer needs help too. */
-type How = { paid: boolean; care: boolean };
+/**
+ * How a post is looked at now, or null while the looks are off. The free checker goes on while the paid looks rest. `care` asks whether its
+ * writer needs help too, and private messages are looked at only with `messages`.
+ */
+type How = { paid: boolean; care: boolean; messages: boolean };
 async function howNow(looker: Looker, now: Date): Promise<How | null> {
-  const { looks, rests, care } = await looksOn(looker);
-  return looks ? { paid: !rests && !await isResting(now), care } : null;
+  const { looks, rests, care, messages } = await looksOn(looker);
+  return looks ? { paid: !rests && !await isResting(now), care, messages } : null;
 }
 
 /** What a call came to, as one code. A refused or unread question about a child counts as the whole call: it decides everything. */
@@ -100,7 +103,7 @@ async function lookAtRow({ looker, looks, files, clock, wait, until }: Run, row:
 async function lookAtRows(run: Run, most: number, whose?: { personId?: string; lateMs?: number }): Promise<number> {
   let taken = 0;
   for (; taken < most && run.clock.epochMs() <= run.until; taken++) {
-    const now = new Date(run.clock.epochMs()), how = run.looker.name === "off" ? null : await howNow(run.looker, now), row = await claim(now, { ...whose, harmOnly: !how });
+    const now = new Date(run.clock.epochMs()), how = run.looker.name === "off" ? null : await howNow(run.looker, now), row = await claim(now, { ...whose, harmOnly: !how, messages: how?.messages });
     if (!row) break;
     try {
       await lookAtRow(run, row, how);

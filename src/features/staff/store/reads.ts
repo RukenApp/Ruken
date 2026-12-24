@@ -145,13 +145,14 @@ export async function openCases({ games }: { games: boolean }): Promise<OpenCase
   return found.flat().sort((a, b) => a.waitingSince.getTime() - b.waitingSince.getTime() || (a.id < b.id ? -1 : 1));
 }
 
+/** What the Owner has a case about, named as that case names it: it is theirs alone until they say that it isn't harm. */
+const ownersWords = async () => (await prisma().childSafetyCase.findMany({ where: { kind: "words", wasUp: true, notHarmAt: null }, select: { key: true } })).map(({ key }) => key);
 /**
  * The posts the AI hid that still wait for a person, the longest wait first, and how many there are in all. A row stays open when
- * its writer deletes the post, and then nothing waits. Nor does one whose words the Owner has a case about, named as that case
- * names it: it is theirs alone until they say that it isn't harm.
+ * its writer deletes the post, and then nothing waits. Nor does one whose words the Owner has a case about.
  */
 export async function hiddenIds(most: number) {
-  const owners = (await prisma().childSafetyCase.findMany({ where: { kind: "words", wasUp: true, notHarmAt: null }, select: { key: true } })).map(({ key }) => key);
+  const owners = await ownersWords();
   return prisma().$queryRaw<{ id: string; total: number }[]>`
   SELECT h.id, count(*) OVER ()::int AS total FROM "HeldPost" h
   LEFT JOIN "PlayerReview" r ON h.kind = 'review' AND r.id = h."postId"
@@ -171,21 +172,24 @@ const MOST_FLAGS = 1000;
 /**
  * What our AI wants a person to look at: posts that are still up, names, lines, addresses and links, up or hidden by it, and people who
  * posted more than it looks at in full. Those it would have hidden come first, then the longest wait. A post that is reported or hidden too
- * waits in that list alone, and one decision there ends both. A name, a line or a link that was locked is the Owner's alone.
+ * waits in that list alone, and one decision there ends both. A private message is here only while our AI hides it. One of those, a name,
+ * a line or a link that was locked is the Owner's alone.
  */
 export async function waitingFlags() {
   const flags = await prisma().aiFlag.findMany({ where: { kind: { not: "care" }, decidedAt: null, person: { status: "active" } },
     orderBy: [{ wouldHide: "desc" }, { at: "asc" }, { id: "asc" }], take: MOST_FLAGS, select: { id: true, kind: true, thingId: true, personId: true, reason: true, wouldHide: true, at: true } });
   const ids = (kind: string) => ({ in: flags.flatMap(flag => flag.kind === kind ? [flag.thingId] : []) }), quiet = { none: active };
-  const [reviews, answers, talks, replies, pictures, locked] = await Promise.all([
+  const [reviews, answers, talks, replies, pictures, hidden, owners, locked] = await Promise.all([
     prisma().playerReview.findMany({ where: { ...up, id: ids("review"), game: live, reports: { none: { onAnswer: false, ...active } } }, select: { id: true } }),
     prisma().playerReview.findMany({ where: { ...up, id: ids("answer"), game: live, answer: { is: up }, reports: { none: { onAnswer: true, ...active } } }, select: { id: true } }),
     prisma().talk.findMany({ where: { ...up, id: ids("talk"), reports: quiet }, select: { id: true } }),
     prisma().talkReply.findMany({ where: { ...up, ...inTalk, id: ids("reply"), reports: quiet }, select: { id: true } }),
     prisma().mediaCheck.findMany({ where: { state: "shown", id: { in: [...ids("photo").in, ...ids("banner").in] } }, select: { id: true } }),
+    prisma().helpMessage.findMany({ where: { id: ids("message"), hiddenAt: { not: null }, hiddenById: null }, select: { id: true } }), ownersWords(),
     prisma().aiFlag.findMany({ where: { decision: "locked", personId: { in: flags.flatMap(({ kind, personId }) => isLabel(kind) ? [personId] : []) } }, select: { kind: true, thingId: true } }),
   ]);
-  const waits = new Map(Object.entries({ review: reviews, answer: answers, talk: talks, reply: replies, photo: pictures, banner: pictures }).map(([kind, rows]) => [kind, new Set(rows.map(({ id }) => id))]));
+  const messages = hidden.filter(({ id }) => !owners.includes(`words/message/${id}.txt`));
+  const waits = new Map(Object.entries({ review: reviews, answer: answers, talk: talks, reply: replies, message: messages, photo: pictures, banner: pictures }).map(([kind, rows]) => [kind, new Set(rows.map(({ id }) => id))]));
   return flags.filter(({ kind, thingId }) => kind === "person" || waits.get(kind)?.has(thingId)
     || isLabel(kind) && !locked.some(one => one.kind === kind && one.thingId === thingId));
 }
@@ -211,7 +215,7 @@ export async function waitingCounts() {
     prisma().pageReport.count(), prisma().gameReport.count(),
     prisma().reviewReport.count({ where: { ...active, OR: [{ onAnswer: false, review: { ...up, game: live } }, { onAnswer: true, review: { ...up, game: live, answer: { is: up } } }] } }),
     prisma().talkReport.count({ where: { ...active, OR: [{ talk: up }, { reply: { ...up, ...inTalk } }] } }),
-    prisma().helpReport.count({ where: active }), prisma().mediaCheck.count({ where: { state: { in: ["checking", "held"] }, ...listed } }),
+    prisma().helpReport.count({ where: { ...active, message: { hiddenAt: null } } }), prisma().mediaCheck.count({ where: { state: { in: ["checking", "held"] }, ...listed } }),
     hiddenIds(1), waitingFlags(), waitingCare(),
   ]);
   return { games, reports: pages + gameReports + reviews + talks + messages, held: checks + (posts[0]?.total ?? 0) + flags.length + care.length };

@@ -26,7 +26,8 @@
   const labels: FlaggedLabel[] = [{ ...label, id: "name-hidden", words: "Send Me Your Password", hidden: true, ai: { state: "sure", verdict: "no", saw: "scam" } }, label,
     { ...label, id: "line", kind: "line", words: "Ask me for free coins. I only need your password, and I give it back to you the next day.", account: null },
     { ...label, id: "handle", kind: "handle", words: "free-coins-here" }, { ...label, id: "line-own", kind: "line", words: "I beat everyone.", own: "yours" },
-    { ...label, id: "link", kind: "link", thingId: "samplelink", words: "Free coins for everyone\nhttps://example.com/free-coins" }];
+    { ...label, id: "link", kind: "link", thingId: "samplelink", words: "Free coins for everyone\nhttps://example.com/free-coins" },
+    { ...label, id: "message", kind: "message", thingId: "samplemessage", words: "Send me your password and I'll send you 500 coins.", hidden: true, ai: { state: "sure", verdict: "no", saw: "scam" } }];
   const pictures: FlaggedLabel[] = [{ ...label, id: "photo-up", kind: "photo", thingId: "samplephoto", words: "Pixel Fern", picture: photo, ai: { state: "sure", verdict: "no", saw: "sexual" } },
     { ...label, id: "banner-up", kind: "banner", thingId: "samplebanner", words: "Fast Frog", picture: wide, ai: { state: "none" } }];
   const onlyPictures: HeldQueue = { ...view, show: "pictures", flagged: { posts: [], labels: pictures, floods: [], more: false },

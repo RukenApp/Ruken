@@ -42,10 +42,10 @@ export interface FlaggedPost {
 /**
  * A name, a line, a link, a page's address or a picture that our AI wants a person to look at. `id` is its card, `thingId` is what a lock
  * of it goes by, and `hidden` is one that our AI hid until then. A page's address is never hidden, and a hidden picture is among `rows`.
- * `picture` is where one is served to staff, and `words` is whose it is then.
+ * `picture` is where one is served to staff, and `words` is whose it is then. A private message is here only while our AI hides it.
  */
 export interface FlaggedLabel {
-  id: string; kind: LabelKind | PictureKind; thingId: string; words: string; picture: string | null; hidden: boolean; account: string | null;
+  id: string; kind: LabelKind | PictureKind | "message"; thingId: string; words: string; picture: string | null; hidden: boolean; account: string | null;
   since: string; version: string; ai: AiView; own: Own;
 }
 /**

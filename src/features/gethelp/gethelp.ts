@@ -1,3 +1,4 @@
+import type { Looker } from "../../lib/server/looker.ts";
 import { command, type Answer, type Result } from "../actions/actions.ts";
 import { makerGame, forGame, threadForMaker, answer, report } from "./repository.ts";
 import { readReport, readWords } from "./rules.ts";
@@ -33,7 +34,7 @@ function project(result: Result) {
   return Response.json({ fixed: result.fixed }, { headers: noStore });
 }
 
-export async function makerHelp(userId: string, slug: string, thread?: string, request?: Request, message?: string) {
+export async function makerHelp(userId: string, slug: string, thread?: string, request?: Request, message?: string, looker?: Pick<Looker, "name">) {
   const game = await makerGame(userId, slug);
   if (!game) return empty(404);
   const gameId = game.id;
@@ -44,10 +45,10 @@ export async function makerHelp(userId: string, slug: string, thread?: string, r
   if (request && message) return helpCommand(request, readReport,
     (id, { reason, note }) => report({ userId, gameId, threadId: thread }, id, message, reason, note));
   if (request) return helpCommand(request, fields => Object.keys(fields).length === 1 ? readWords(fields.words) : null,
-    (id, words) => answer(userId, id, thread, words, { gameId }));
+    (id, words) => answer(userId, id, thread, words, { gameId, looker }));
   const row = await threadForMaker(userId, thread, { gameId });
   return row ? Response.json(row, { headers: noStore }) : empty(404);
 }
 
-export { reported, caseForStaff, decide, whoseAnswer } from "./repository.ts";
+export { reported, caseForStaff, decide, decideHiddenMessage, hideMessage, holdMessage, undoHiddenMessage, whoseAnswer, whoseMessage } from "./repository.ts";
 export { readReport, readDecision } from "./rules.ts";

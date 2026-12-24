@@ -165,6 +165,11 @@ async function thing(kind: AppealKind, by: Who = "theo"): Promise<Thing> {
       const { id } = await db.talkReply.create({ data: { talkId, userId: owner, words: "Under the mat.", ...dates, ...hidden } });
       return post(id, () => db.talkReply.findUniqueOrThrow({ where: { id }, select }));
     }
+    case "message": {
+      const { id: threadId } = await db.helpThread.create({ data: { gameId: game.id, userId: owner, topic: "save", state: "open", madeAt: at, lastAt: at } });
+      const { id } = await db.helpMessage.create({ data: { threadId, userId: owner, fromMaker: false, words: "Where did my save go?", madeAt: at, ...hidden } });
+      return post(id, () => db.helpMessage.findUniqueOrThrow({ where: { id }, select }));
+    }
   }
 }
 
@@ -242,7 +247,7 @@ it.each([7, null].flatMap(days => (["change", "keep"] as const).map(act => ({ da
       : [[404, ""], [404, ""], [{ kind: "appeal_changed", reason: null, studio: false }]]);
   });
 
-it.each(["review", "answer", "talk", "reply"] as const)("counts a %s that a second look put back as one where staff didn't agree with our AI", async kind => {
+it.each(["review", "answer", "talk", "reply", "message"] as const)("counts a %s that a second look put back as one where staff didn't agree with our AI", async kind => {
   const { about, owner, back } = await thing(kind), { hiddenAt } = await back() as { hiddenAt: Date }, before = new Date(hiddenAt.getTime() - DAY);
   const card = { kind, thingId: about.id!, personId: owner, reason: "scam", wouldHide: true, decision: "taken_down" };
   await db.aiFlag.deleteMany();
@@ -448,7 +453,7 @@ it("waits for a person first when only the AI hid a post", async () => {
   expect([await state(owner, about), await ask(owner, about)]).toEqual([[404, ""], [404, ""]]);
 });
 
-it.each(["review", "answer", "talk", "reply"] as const)("shows nobody a %s that the Owner has a case about until they say it isn't harm, and its writer reads the same", async kind => {
+it.each(["review", "answer", "talk", "reply", "message"] as const)("shows nobody a %s that the Owner has a case about until they say it isn't harm, and its writer reads the same", async kind => {
   const { about, owner, back, still } = await thing(kind), postId = about.id!;
   await ask(owner, about);
   const { id } = await lastAsk();
@@ -568,8 +573,8 @@ it("never lets staff answer an ask of their own, alone or not", async () => {
   expect(await lastAsk()).toMatchObject({ decision: null });
 });
 
-it("leaves a post on their own game to someone else", async () => {
-  const { about, owner } = await thing("review");
+it.each(["review", "message"] as const)("leaves a %s about their own game to someone else", async kind => {
+  const { about, owner } = await thing(kind);
   await ask(owner, about);
   const { id } = await lastAsk(), { makerUserId } = game;
   await db.game.update({ where: { id: game.id }, data: { makerUserId: staffer("rae") } });
@@ -577,6 +582,16 @@ it("leaves a post on their own game to someone else", async () => {
     expect([await room("rae"), await answer("rae", id)]).toMatchObject([[{ seat: "first" }], 404]);
     expect(await answer("sam", id)).toBe(200);
   } finally { await db.game.update({ where: { id: game.id }, data: { makerUserId } }); }
+});
+
+it("leaves a maker's private message to someone other than the player it was sent to", async () => {
+  const at = new Date(), player = staffer("rae"), { id: maker } = await person();
+  const { id: threadId } = await db.helpThread.create({ data: { gameId: game.id, userId: player, topic: "save", state: "open", madeAt: at, lastAt: at } });
+  const { id: message } = await db.helpMessage.create({ data: { threadId, userId: maker, fromMaker: true, words: "Send me your password.", madeAt: at, hiddenAt: at, hiddenById: staffer("theo"), hiddenReason: "scam" } });
+  await ask(maker, { kind: "message", id: message });
+  const { id } = await lastAsk();
+  expect([await room("rae"), await answer("rae", id)]).toMatchObject([[{ kind: "message", shown: "Send me your password.", seat: "first" }], 404]);
+  expect([(await room("sam"))[0]!.seat, await answer("sam", id)]).toEqual(["second", 200]);
 });
 
 it("takes an ask off the list once there is nothing left to look at, and never changes a thing that moved on", async () => {
@@ -594,6 +609,7 @@ it("takes an ask off the list once there is nothing left to look at, and never c
     answer: ({ subject }) => db.reviewAnswer.update({ where: { reviewId: subject.id }, data: { hiddenAt: null, hiddenReason: null, hiddenById: null } }),
     talk: ({ subject }) => db.talk.delete({ where: { id: subject.id } }),
     reply: ({ subject }) => db.talkReply.update({ where: { id: subject.id }, data: { hiddenAt: new Date(Date.now() + 9) } }),
+    message: ({ subject }) => db.helpMessage.update({ where: { id: subject.id }, data: { hiddenAt: null, hiddenReason: null, hiddenById: null } }),
   };
   for (const kind of APPEAL_KINDS) {
     await db.appeal.deleteMany();

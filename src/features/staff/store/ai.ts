@@ -129,11 +129,11 @@ type Judged = Pick<SpotCheck, "purpose" | "subjectKind" | "subjectId">;
 /** What the AI judged, as it is now. When a game or page changed is `lastChanges`' to say. `reported` is whether a report on a game is still open. */
 export type Thing = { kind: "game" | "page" | "maker" | "player" | PostKind; name: string; words: string; changedAt?: Date; slug?: string; state?: string; reported?: boolean; handle?: string };
 const lines = (...said: (string | null)[]) => said.filter(Boolean).join("\n");
-/** The things these calls were about, by kind and id. One that was deleted has none, and nor does a post that the Owner has a case about. */
+/** The things these calls were about, by kind and id. One that was deleted has none, and nor does a post or a message that the Owner has a case about. */
 export async function judgedThings(calls: Judged[], db: Tx = prisma()): Promise<Map<string, Thing>> {
   const post = { words: true, changedAt: true } as const;
   const idsOf = (...kinds: string[]) => calls.flatMap(({ subjectKind, subjectId }) => subjectId && kinds.includes(subjectKind ?? "") ? [subjectId] : []);
-  const locked = await lockedAmong(idsOf("review", "answer", "talk", "reply"), db);
+  const locked = await lockedAmong(idsOf("review", "answer", "talk", "reply", "message"), db);
   const ids = (...kinds: string[]) => ({ in: [...new Set(idsOf(...kinds))].filter(id => !locked.has(id)) });
   const games = await db.game.findMany({ where: { id: ids("game") }, select: { id: true, name: true, slug: true, state: true, oneLine: true, about: true,
     reports: { select: { userId: true }, take: 1 } } });
