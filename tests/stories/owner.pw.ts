@@ -73,8 +73,9 @@ for (const [width, height] of [[360, 640], [820, 1180], [844, 390], [1440, 900]]
     await page.getByRole("button", { name: "I'm away", exact: true }).click();
     const card = page.getByRole("dialog"), go = card.getByRole("button", { name: "Start my time away" }), days = card.getByRole("group", { name: "I'm away" }).locator("button:enabled");
     await expect(go).toBeDisabled();
-    await expect(card.locator(".actions")).toContainText("Sam covers");
-    await expect(card.locator(".actions")).toBeInViewport({ ratio: 1 });
+    // The line and the button, not their row: WebKit rounds half a pixel off the empty space under them.
+    await expect(card.locator(".actions").getByText("Sam covers")).toBeInViewport({ ratio: 1 });
+    await expect(go).toBeInViewport({ ratio: 1 });
     await days.first().click();
     await expect(go).toBeDisabled();
     await expect(card.getByRole("status")).toContainText("Pick a day after the first one.");
