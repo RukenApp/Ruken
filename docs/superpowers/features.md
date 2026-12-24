@@ -815,6 +815,15 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - The form in every state at the four layouts with one main button, and the two parts that Money places, `ShareAsks` and `SharesCard`: the stories of `Studio/Who gets a share`, checked by `tests/stories/studio-shares.pw.ts` and the catalogue. No page places the two parts until F1's Money page is joined.
 - Who may ask, what is wrong with an ask, a changed ask that takes the old one's place, an ask that ends when someone in it closes their account, and what each person sees of it: `tests/features/money/shares.pg.ts` and `tests/features/money/shares-routes.pg.ts`. The first also holds that someone new isn't asked again for 7 days after a no and someone who shares not before the next day, that someone who doesn't answer is asked once a day, that a maker asks at most 5 new people a day, that only a friend or a sharer asks someone under 18, that a block ends an ask, that `Ask again` keeps to the rules of a new ask, and that a name stays off the page after an 18th birthday until that person says yes to it. That blocking someone does so from their page, and that the block stands when the ask can't be ended: `tests/features/people/limits.pg.ts`. The origin, the sign-in and the shape of a press: `tests/features/money/shares-routes.test.ts`.
 
+### G. Bring a fan
+
+- Shut in production until the owner's date: no maker has a link, a join keeps nothing of who brought anyone, and Privacy, For makers and the split page say nothing of it. The gate is `FANS_SINCE` in `src/features/money/fans.ts`, checked by `tests/features/money/fans-open.test.ts`, with the Privacy line and the owner's line for makers letter for letter.
+- `tests/journeys/money/fans.pw.ts` › `a fan joins from a maker's link and the maker sees one more`
+- `tests/journeys/money/fans.pw.ts` › `someone who was a member already doesn't count`
+- Whose link is whose, who counts and who doesn't, the maker's own link, a maker who left, V1's members, an address nobody has, and the whole of what a maker is told: `tests/features/money/fans.pg.ts`.
+- The page and the card that Money places, at the four layouts with a long name, what each state says, and the link on the clipboard: the stories of `Studio/Bring a fan`, checked by `tests/stories/studio-fans.pw.ts` and the catalogue. No page places the card until F1's Money page is joined.
+- The join page from a maker's link: the stories of `Membership/Join`, checked by the same test.
+
 ## Public pages
 
 - The frame round every public page: `src/features/pages/frame/`, drawn by `src/routes/(public)/+layout.svelte`. Its stories: `tests/stories/public.pw.ts`.

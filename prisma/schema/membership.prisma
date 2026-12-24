@@ -58,9 +58,8 @@ model PremiumMembership {
 }
 
 /// A hosted checkout, found again by its ref when the person comes back from paying.
-/// The three arrival columns are the arrival as it stood when this checkout started: the maker whose
-/// link the person last arrived through, that link's path, and when. They are copied to
-/// MembershipStart when the checkout completes.
+/// The three arrival columns are the maker whose link the person joined from, the page it opened, and when.
+/// MembershipStart has the same three, and says when they are kept.
 model CheckoutIntent {
   id                      String        @id @default(cuid(2))
   userId                  String
@@ -124,9 +123,9 @@ model MembershipPayment {
   @@index([userId])
 }
 
-/// One row per completed checkout: who started paying, when, and which maker's link they last arrived
-/// through, if any. Every join is recorded as it happened, also a maker's own and a second one; the
-/// rules for the maker's bonus are applied later, by reading these rows. Added, never changed or deleted.
+/// One row per completed checkout: who started paying, when, and which maker's link they joined
+/// from, if any. The maker is kept only for someone's first membership ever, and never for the maker's own,
+/// because Privacy says that it is kept to pay them. Added, never changed or deleted.
 /// SQL: CHECK "MembershipStart_arrival_check" (the three arrival columns are all null or all set);
 /// trigger "MembershipStart_append_only" rejects UPDATE and DELETE.
 model MembershipStart {

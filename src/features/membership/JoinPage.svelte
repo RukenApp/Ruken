@@ -17,11 +17,14 @@
   import WhatYouGet from "./WhatYouGet.svelte";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  let { next, clips, onback, signedOut = false, member = false, game = null, asking = false, sample }: {
+  let { next, clips, onback, signedOut = false, member = false, game = null, asking = false, from = null, sample }: {
     next: string; onback: () => void; clips: WallClip[]; signedOut?: boolean; member?: boolean; game?: Game; asking?: boolean;
+    /** The maker whose link this is: their Ruken address, and what the page says of it. */ from?: { handle: string; line: string; pays: string } | null;
     sample?: "joining" | "failed" | "offline";
   } = $props();
   const { join: w, gettingIn: legal, settings } = getWords();
+  /** The maker stays in the address while someone signs in. */
+  const here = $derived((from ? "/join/@" + from.handle : "/join") + "?next=" + encodeURIComponent(next));
   let ask = $state(untrack(() => asking));
 
   let phase = $state<"pick" | "joining" | "failed" | "offline">(untrack(() => sample ?? "pick"));
@@ -43,11 +46,11 @@
     try {
       const response = await fetch("/api/membership/checkout", {
         method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ idempotencyKey: key, next }),
+        body: JSON.stringify({ idempotencyKey: key, next, from: from?.handle }),
         signal: AbortSignal.any([controller.signal, AbortSignal.timeout(WAIT_BUDGET_MS)]),
       });
       if (controller.signal.aborted) return;
-      if (response.status === 401) return location.replace("/join?next=" + encodeURIComponent(next));
+      if (response.status === 401) return location.replace(here);
       const result = response.ok ? await response.json().catch(() => null) : null;
       if (controller.signal.aborted) return;
       if (result?.ok === true && typeof result.location === "string") return location.replace(result.location);
@@ -62,8 +65,7 @@
 
   function account(path: "/sign-in" | "/sign-up") {
     ask = false;
-    const destination = "/join?next=" + encodeURIComponent(next);
-    void goto(resolve(`${path}?next=${encodeURIComponent(destination)}`), { shallow: true, reset: false, state: { account: true } });
+    void goto(resolve(`${path}?next=${encodeURIComponent(here)}`), { shallow: true, reset: false, state: { account: true } });
   }
 </script>
 
@@ -79,6 +81,7 @@
       <Tile title={w.any}><p>{w.all}</p><GameLink {game} /></Tile>
     {:else}
       <Tile title={w.pick}>
+        {#if from}<p data-from>{from.line}</p>{/if}
         <PlanPicker />
         <div class="actions" bind:this={actions}>
           {#if phase === "failed" || phase === "offline"}
@@ -88,6 +91,7 @@
             state={phase === "joining" ? "busy" : phase === "failed" || phase === "offline" ? "failed" : "rest"}>{w.free}</Button>
           <Button variant="quiet" state={phase === "joining" ? "disabled" : "rest"} onclick={onback}>{w.notNow}</Button>
         </div>
+        {#if from}<Note>{from.pays}</Note>{/if}
         <div class="legal"><Note>{legal.terms} <a href={resolve("/(public)/terms")} target="_blank" rel="noopener">{legal.termsLink}</a> {legal.and} <a href={resolve("/(public)/privacy")} target="_blank" rel="noopener">{legal.privacy}</a>.</Note></div>
       </Tile>
       <WhatYouGet />

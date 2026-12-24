@@ -11,6 +11,7 @@
 
 <Story asChild name="two people"><SplitPage {...page} /></Story>
 <Story asChild name="once people are paid"><SplitPage {...page} paid /></Story>
+<Story asChild name="once makers can bring fans"><SplitPage {...page} fans /></Story>
 <Story asChild name="just the maker"><SplitPage {...page} split={{ ...page.split, shares: [{ name: "Pixel Fern", percent: 100 }] }} /></Story>
 <Story asChild name="a maker under 18"><SplitPage {...page} split={{ ...page.split, friends: true }} /></Story>
 <Story asChild name="someone whose name isn't shown"><SplitPage {...page} split={{ ...page.split, shares: [{ name: "Pixel Fern", percent: 60 }, { name: null, percent: 40 }] }} /></Story>

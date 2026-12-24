@@ -13,6 +13,8 @@ interface Completed {
   providerSessionId: string;
   providerSubscriptionId: string;
   returnTo: string;
+  /** The maker whose link they join from. It is kept only for someone's first membership ever, because no other one counts for a maker. */
+  broughtBy?: string | null;
 }
 
 export type PaymentEvent = { provider: "coinflow" | "fake"; deliveryId: string; payload: unknown };
@@ -89,7 +91,7 @@ export const refundsStarted = async (db: Prisma.TransactionClient, userId: strin
 export function membershipRepository(db = prisma()) {
   return {
     async complete(input: Completed, now: Date) {
-      const { userId, provider, providerSessionId, providerSubscriptionId, returnTo } = input;
+      const { userId, provider, providerSessionId, providerSubscriptionId, returnTo, broughtBy } = input;
       return db.$transaction(async tx => {
         // Two tabs can submit different keys before either sees the membership.
         if (!await holdMember(tx, userId)) return null;
@@ -99,14 +101,17 @@ export function membershipRepository(db = prisma()) {
         if (premiumAccess(membership, +now)) return returnTo;
 
         const plan = "monthly";
+        // A row that stays for good, so it says which maker by their id, and not by the address they had that day.
+        const arrival = broughtBy && broughtBy !== userId && !membership && !await tx.membershipStart.count({ where: { userId } })
+          ? { broughtByUserId: broughtBy, arrivalPath: "/join", arrivedAt: now } : {};
         const intent = await tx.checkoutIntent.create({ data: {
-          userId, provider, providerSessionId, plan, state: "completed", returnTo, completedAt: now,
+          userId, provider, providerSessionId, plan, state: "completed", returnTo, completedAt: now, ...arrival,
         } });
         const start = { userId, provider, providerSubscriptionId, plan } as const;
         const active = { ...start, state: "active", isBetaFree: true, currentPeriodEnd: now,
           pastDueSince: null, cancelAt: null, stripeSubscriptionId: null } as const;
         await tx.premiumMembership.upsert({ where: { userId }, create: active, update: active });
-        await tx.membershipStart.create({ data: { ...start, checkoutIntentId: intent.id, startedAt: now } });
+        await tx.membershipStart.create({ data: { ...start, checkoutIntentId: intent.id, startedAt: now, ...arrival } });
         return returnTo;
       });
     },

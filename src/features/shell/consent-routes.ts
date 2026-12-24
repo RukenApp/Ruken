@@ -11,8 +11,7 @@ const show = new Set([
   "/legal/maker-agreement", "/", "/[handle=at]", "/[handle=at]/money",
   "/feed", "/feed/followed", "/feed/your-turn", "/g/[slug]",
   "/me", "/search", "/sign-in",
-  "/sign-up", "/forgot-password", "/sign-out", "/join",
-  "/join/pay", "/join/done",
+  "/sign-up", "/forgot-password", "/sign-out",
 ]);
 
 export function consentRoute(routeId: string): "show" | "defer" | "machine" | undefined {
@@ -20,7 +19,7 @@ export function consentRoute(routeId: string): "show" | "defer" | "machine" | un
   const id = routeId.replace(/\/\([^/]+\)/g, "") || "/";
   if (id === "/inbox" || id.startsWith("/inbox/") || id === "/make/inbox" || id.startsWith("/make/inbox/")) return "show";
   if (id === "/make/page" || id.startsWith("/make/page/") || id === "/settings" || id.startsWith("/settings/")) return "show";
-  if (id.startsWith("/studio/money/")) return "show";
+  if (id === "/join" || id.startsWith("/join/") || id.startsWith("/studio/money/")) return "show";
   if (id === "/news" || id.startsWith("/news/")) return "show";
   if (id === "/staff" || id.startsWith("/staff/")) return "show";
   if (show.has(id) || id.startsWith("/me/") || id.startsWith("/g/[slug]/")) return "show";

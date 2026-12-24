@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { JoinPage, PayPage, DonePage } from "../features/membership/membership.browser.ts";
+  import { pickMoneyWords } from "../lib/words/money/index.ts";
   import wide from "./clips/wide.mp4";
   import tall from "./clips/ladder/tall/240.mp4";
   import small from "./clips/small.mp4";
@@ -10,6 +11,7 @@
   const onback = () => {};
   const onlaunch = (event: MouseEvent) => event.preventDefault();
   const next = "/play/" + game.slug;
+  const { join } = pickMoneyWords("en"), from = (handle: string, name: string) => ({ handle, line: join.from(name), pays: join.line(name) });
 </script>
 
 <Story asChild name="join"><JoinPage {onback} {next} {clips} /></Story>
@@ -18,6 +20,8 @@
 <Story asChild name="join offline"><JoinPage {onback} {next} {clips} sample="offline" /></Story>
 <Story asChild name="join signed-out"><JoinPage {onback} {next} {clips} signedOut /></Story>
 <Story asChild name="join sign in first"><JoinPage {onback} {next} {clips} signedOut asking /></Story>
+<Story asChild name="join from a maker's link"><JoinPage {onback} {next} {clips} from={from("pixelfern", "Pixel Fern")} /></Story>
+<Story asChild name="join from a maker with a long name"><JoinPage {onback} {next} {clips} signedOut from={from("a".repeat(30), "Themossyfrogsandlanternsstudioofthenorth")} /></Story>
 <Story asChild name="join member"><JoinPage {onback} {next} {clips} member {game} /></Story>
 <Story asChild name="done"><DonePage {onlaunch} {clips} {game} /></Story>
 <Story asChild name="done feed"><DonePage {onlaunch} {clips} game={null} /></Story>
