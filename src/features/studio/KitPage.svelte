@@ -10,7 +10,7 @@
   import type { IconName } from "../../lib/ui/icons.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
-  import { guideLines, KIT_LINE, type Guide, type KitSetUp } from "./kit-lines.ts";
+  import { examplesIn, guideLines, KIT_LINE, type Guide, type KitSetUp } from "./kit-lines.ts";
   import "./studio.css";
 
   let { slug, name, kit, awards = false, shows = awards ? "achievements" : null }: {
@@ -22,9 +22,9 @@
   /** Each piece of the kit. `room` is where a maker finds the codes that go in its lines. */
   interface Piece { guide: Guide; icon: IconName; title: string; line: string; count?: number; note?: string | null; room?: "/achievements" | "/store" }
   const pieces = $derived<Piece[]>([
-    ...kit?.reports ? [{ guide: "achievements", icon: "star", title: all.achievements.title, line: w.achievements, count: kit.reports.achievements, room: "/achievements" } as const] : [],
+    ...kit && kit.achievements !== null ? [{ guide: "achievements", icon: "star", title: all.achievements.title, line: w.achievements, count: kit.achievements, room: "/achievements" } as const] : [],
     { guide: "card", icon: "bag", title: w.card, line: w.cardLine, count: kit?.extras, note: kit?.closed && all.store[kit.closed], room: "/store" },
-    ...kit?.reports ? [{ guide: "events", icon: "bars", title: w.events, line: w.eventsLine, count: kit.reports.signals } as const] : [],
+    ...kit && kit.signals !== null ? [{ guide: "events", icon: "bars", title: w.events, line: w.eventsLine, count: kit.signals } as const] : [],
     { guide: "pause", icon: "pause", title: w.pauses, line: w.pause },
   ]);
   let open = $state(untrack(() => shows)), trying = $state(false);
@@ -67,6 +67,7 @@
               {#each lines[guide] as [call, text] (call)}
                 <div class="group" data-call={call}><p>{w.lines[call]}</p>{@render code(text)}</div>
               {/each}
+              {#each examplesIn(guide, kit.codes) as example (example)}<p class="hint" data-example>{w.example(example)}</p>{/each}
               {#if room}<a href={resolve(base + room)}>{room === "/store" ? w.extraCodes : w.awardCodes}</a>{/if}
             </div>
           {/if}

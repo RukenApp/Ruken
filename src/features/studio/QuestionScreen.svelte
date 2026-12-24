@@ -9,6 +9,7 @@
   import ProgressBar from "../../lib/ui/ProgressBar.svelte";
   import TextArea from "../../lib/ui/TextArea.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
+  import { giveLostFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { ageFrom, counterOf, QUESTIONS, questionBefore, type QuestionId } from "../games/games.browser.ts";
@@ -49,6 +50,7 @@
   const changed = $derived(JSON.stringify(form) !== JSON.stringify(original));
   const status = $derived(saving ? "saving" : saved ? "saved" : problem ? "failed" : checking || (changed || slug ? "typing" : "blank"));
   const later = "/make?saved";
+  let heading = $state<HTMLElement>();
 
   $effect(() => {
     $state.snapshot(form);
@@ -67,6 +69,7 @@
     if (refused) return;
     problem = "";
     copyProblem = "";
+    const at = document.activeElement as HTMLElement | null;
     saving = true;
     try {
       const copy = needsCopy;
@@ -89,6 +92,8 @@
     } finally {
       saving = false;
     }
+    // What had the focus was shut away while it saved.
+    if (problem || copyProblem) await giveLostFocus(() => at?.isConnected && at !== document.body ? at : heading);
   }
 
   async function discard() {
@@ -115,7 +120,7 @@
     </div>
     <ProgressBar value={step.n / step.of} label={w.counter(step.n, step.of)} />
   {/if}
-  <h1>{typeof title === "string" ? title : title(form.name)}</h1>
+  <h1 bind:this={heading} tabindex="-1">{typeof title === "string" ? title : title(form.name)}</h1>
   <div class="stack" inert={saving}>
     {#if question === "name"}
       <NameQuestion bind:form {slug} bind:checking />

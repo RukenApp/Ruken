@@ -117,6 +117,15 @@ test("the last question saves its answer, then sends what the page showed, and a
     ["POST " + at + "/state", { action: "send", shown: expect.objectContaining({ code: "golden-leaf", name: "Golden Leaf", how: "Find every golden leaf in world 2", secret: true }) }]]);
 });
 
+test("the card that retires one says that a change beside it goes too, and only then", async ({ page }) => {
+  const card = page.getByRole("dialog"), goes = "Your change to it is deleted too.";
+  await open(page, "achievement retiring one with a change");
+  await expect(card).toContainText("You can't bring it back. " + goes);
+  await open(page, "achievement retiring it");
+  await expect(card).toContainText("You can't bring it back.");
+  await expect(card).not.toContainText(goes);
+});
+
 test("retiring gives the focus to the heading, and nothing is left to press", async ({ page }) => {
   await page.route("**/api/make/**", route => route.fulfill({ json: { id: "Coin Keeper", code: "coin-keeper", codeFixed: true, name: "Coin Keeper", how: "Grab 100 coins", secret: false,
     state: "retired", words: "Retired", percent: 64, change: null } }));
