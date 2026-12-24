@@ -372,7 +372,7 @@ Not shown: `$… to you` totals (Slice 10's), and the buttons `Put things on sal
 
 ### 6.2 An achievement, and the kit page
 
-The Achievements room: `64%` or `New`, name, how to earn it, its code with Copy, and `Live`, `Waiting for a check`, `Not finished` or `Retired`. Three questions: name (with its code), how to earn it (80 letters), and whether it is a secret. One achievement: change its words, or `Retire`. No icons (owner's rule).
+The Achievements room: `64%` or `New`, name, how to earn it, its code with Copy, and `Live`, `Waiting for a check`, `Not finished` or `Retired`. Three questions: name (with its code), how to earn it (80 letters), and whether it is a secret. One achievement: change its words, or `Retire`. No icons (owner's rule). Its code follows the rules of an extra's (section 6.1), and a retired one keeps its code. Its name comes first, because the table keeps no draft without one. Retiring is for good, so the terminal asks for its code first and the AI tool wants the code in `confirm`. It deletes a change beside it, also one that waits, which could not go out any more; a retired one can't be changed. One that is out is never deleted, and a draft is never retired.
 
 `/make/[game]/kit`: the script line with Copy, then a row each for Achievements, The buy card and Events for Numbers, saying how many of each the maker has set up, as the drawn `12 set up` does. It does not say whether the game uses them: nothing records that, so the drawn "Not used yet" is left out. `Guide` opens the one line of code for it in place, with Copy. `Saves on every device` and the engine packages are not shown (section 14.2).
 
@@ -399,7 +399,7 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 
 As `plan.md` lines 667 and 668 name them, plus what the screens can do:
 
-`ruken achievements`, `achievements add`, `achievements change`, `achievements send`, `achievements retire`; `ruken extras`, `extras add`, `extras change`, `extras picture`, `extras send`, `extras take-off`, `extras put-back`, `extras remove`; and `ruken kit`, `kit add` and `kit stop` for stats and events. `extras` prints `You get about $1.82` beside each price. Each has its MCP tool and parity row.
+`ruken achievements`, `achievements add`, `achievements change`, `achievements send`, `achievements retire`, `achievements remove` for a new one or a change; `ruken extras`, `extras add`, `extras change`, `extras picture`, `extras send`, `extras take-off`, `extras put-back`, `extras remove`; and `ruken kit`, `kit add` and `kit stop` for stats and events. `extras` prints `You get about $1.82` beside each price. Each has its MCP tool and parity row.
 
 ## 7. What a person has
 

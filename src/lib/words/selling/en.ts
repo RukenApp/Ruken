@@ -55,7 +55,10 @@ export const words = {
     codeSent: "Its code can't change after you send it for a check, because your game may use it.",
     says: "Say what players get, in up to 300 letters.", price: (prices: string) => `Pick one of these prices: ${prices}.`,
     noChange: "There's no change to delete. Use take-off to take this extra out of the store.",
-    how: "Say how to earn it, in up to 80 letters.", unfinished: "Answer every question first.", notSent: "Send your game for a check first.",
+    onlyRetire: "There's no change to delete. An achievement that was out can't be deleted, only retired.",
+    notOut: "Nobody can earn this one yet, so delete it instead.", retired: "This one is retired, so it can't change.",
+    how: "Say how to earn it, in up to 80 letters.", secret: "Is it a secret until a player earns it? Say yes or no.",
+    unfinished: "Answer every question first.", notSent: "Send your game for a check first.",
     changed: "This changed while you were here. Load the page again.",
   },
   achievements: {

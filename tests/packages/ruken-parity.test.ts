@@ -200,3 +200,42 @@ it("makes extras through the CLI and MCP with the same requests, and sends none 
   } finally { server.stop(true); }
   expect(rows.filter(({ command }) => command.startsWith("extras")).some(({ command, mcp }) => /send/.test(command + mcp))).toBe(false);
 });
+
+it("makes achievements through the CLI and MCP with the same requests, asks before it retires one, and sends none for a check yet", async () => {
+  const requests: object[] = [];
+  const base = "/api/v1/games/pond/achievements", one = base + "/dry-feet", code = "dry-feet";
+  const row = { code, name: "\u001b[31mDry feet", how: "Touch no water", secret: false, state: "live", words: "Live", percent: 64, change: null };
+  const change = { name: "Drier feet", how: null, secret: true, words: "Not finished" };
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    const path = new URL(request.url).pathname, { method } = request;
+    requests.push({ method, path, body: method === "GET" ? null : await request.json() });
+    return Response.json(method === "GET" ? { achievements: [{ ...row, change }] } : row);
+  } });
+  const call = async (name: string, args: object) => JSON.parse(await cli(server.port!, "mcp",
+    JSON.stringify({ id: 1, method: "tools/call", params: { name, arguments: { game: "pond", ...args } } }) + "\n")).result;
+  const shown = "dry-feet · Dry feet · Not a secret · Live\n  Touch no water\n  64% of players have it";
+  try {
+    for (const [command, name, args, method, path, body, text] of [
+      ["achievements pond", "list_achievements", {}, "GET", base, null,
+        shown + "\n  Your change: Drier feet · Secret · Not finished\n  Doesn't say how to earn it yet"],
+      ["achievements add pond Feet --how Jump --secret yes", "add_achievement", { name: "Feet", how: "Jump", secret: true }, "POST", base,
+        { name: "Feet", how: "Jump", secret: true }, shown],
+      ["achievements add pond Feet --code dry-feet", "add_achievement", { name: "Feet", code }, "POST", base, { name: "Feet", code }, shown],
+      ["achievements change pond dry-feet --name Feet --code feet --secret no", "change_achievement", { code, name: "Feet", newCode: "feet", secret: false }, "PATCH", one,
+        { name: "Feet", code: "feet", secret: false }, shown],
+      ["achievements retire pond dry-feet", "retire_achievement", { code, confirm: code }, "POST", one + "/state", { action: "retire" }, shown],
+      ["achievements remove pond dry-feet", "remove_achievement", { code }, "DELETE", one, {}, "Deleted. What players can earn stays."],
+    ] as const) {
+      expect(await cli(server.port!, command, code + "\n")).toBe(text + "\n");
+      const reply = await call(name, args);
+      expect([reply.isError, reply.content[0].text]).toEqual([false, text]);
+      const expected = { method, path, body };
+      expect(requests.splice(0)).toEqual([expected, expected]);
+    }
+    for (const [name, args] of [["retire_achievement", { code }], ["retire_achievement", { code, confirm: "pond" }], ["add_achievement", {}],
+      ["add_achievement", { name: "Feet", secret: "yes" }], ["change_achievement", { code }], ["send_achievement", { code }]] as const)
+      expect((await call(name, args)).isError, name).toBe(true);
+    expect(requests).toEqual([]);
+  } finally { server.stop(true); }
+  expect(rows.filter(({ command }) => command.startsWith("achievements")).some(({ command, mcp }) => /send/.test(command + mcp))).toBe(false);
+});

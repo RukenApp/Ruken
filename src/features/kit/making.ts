@@ -1,2 +1,118 @@
-// Unit L1 fills this in.
-export {};
+import { systemClock, type Clock } from "../../lib/clock.ts";
+import { pickSellingWords } from "../../lib/words/selling/index.ts";
+import { codeFrom, GameError, isCode, percentOf, playersOf, text, type MakerGame } from "../games/games.ts";
+import { achievementsFor, changingAchievements, type AchievementAnswers, type AchievementStore, type WhichAchievement } from "./repository.ts";
+
+const w = pickSellingWords("en");
+const missing = () => new GameError(w.missing, 404);
+
+/** One line that a maker typed. Broken letters are refused, and so are control characters, except the white space among them. */
+function line(value: unknown, most: number, problem: string) {
+  const said = text(value).trim().replace(/\s+/g, " ");
+  if (!said || [...said].length > most || !said.isWellFormed() || /\p{Cc}/u.test(said)) throw new GameError(problem);
+  return said;
+}
+
+/** What a maker said, checked. Only what they said is in it, and anything Ruken didn't ask is refused. */
+function answersIn(input: Record<string, unknown>): Partial<AchievementAnswers> {
+  const { code, name, how, secret, ...other } = input, said: Partial<AchievementAnswers> = {};
+  if (!Object.keys(input).length || Object.keys(other).length) throw new GameError(w.failed);
+  if (code !== undefined) {
+    if (!isCode(code)) throw new GameError(w.wrong.code);
+    said.code = code;
+  }
+  if (name !== undefined) said.title = line(name, 40, w.wrong.name);
+  if (how !== undefined) said.description = line(how, 80, w.wrong.how);
+  if (secret !== undefined) {
+    if (typeof secret !== "boolean") throw new GameError(w.wrong.secret);
+    said.hidden = secret;
+  }
+  return said;
+}
+
+/** The code its maker gave, or one made from the name. No other achievement of the game has it: out, retired or new. */
+async function codeFor(kept: AchievementStore, { title = "", code = codeFrom(title) }: Partial<AchievementAnswers>, mine?: string) {
+  if (!code) throw new GameError(w.wrong.noCode);
+  const { listed, draft } = await kept.achievementBy({ code });
+  if (listed || (draft && draft.id !== mine)) throw new GameError(w.wrong.codeUsed, 409);
+  return code;
+}
+
+/**
+ * Changes what the maker is working on, or starts a change beside the achievement that is out. Players keep that one until a
+ * person accepts the change. Answers the achievement's id.
+ */
+async function change(kept: AchievementStore, which: WhichAchievement, said: Partial<AchievementAnswers>) {
+  const { listed, draft } = await kept.achievementBy(which), was = listed ?? draft;
+  if (!was) throw missing();
+  if (listed?.retired) throw new GameError(w.wrong.retired, 409);
+  // Once one is sent, the game's own code may use its code. Until then it follows the name, unless the maker gave another.
+  const unsent = draft && !listed && !draft.version;
+  if (said.code && said.code !== was.code && !unsent) throw new GameError(w.wrong.codeSent, 409);
+  const next = unsent && (said.code || (said.title && draft.code === codeFrom(draft.title)))
+    ? { ...said, code: await codeFor(kept, said, draft.id) } : said;
+  if (draft) await kept.saveDraft(draft.id, next);
+  else if (listed) {
+    const { id: achievementId, code, title, description, hidden } = listed;
+    await kept.addDraft({ achievementId, code, title, description, hidden, ...next });
+  }
+  return was.id;
+}
+
+type All = Awaited<ReturnType<typeof achievementsFor>>;
+const shown = ({ title, description, hidden }: { title: string; description: string | null; hidden: boolean }) =>
+  ({ name: title, how: description, secret: hidden });
+const unfinished = (draft: All["fresh"][number]) => ({ ...shown(draft), state: draft.state, words: w.state[draft.state] });
+
+/** A maker's achievements: each that is out or retired with the change beside it, then the new ones. */
+function view({ listed, fresh }: All, players: number) {
+  return [
+    ...listed.map(award => {
+      const state = award.retired ? "retired" as const : "live" as const;
+      return { id: award.id, code: award.code, ...shown(award), state, words: w.state[state], percent: percentOf(award.earned, players),
+        change: award.change && unfinished(award.change) };
+    }),
+    ...fresh.map(draft => ({ id: draft.id, code: draft.code, ...unfinished(draft), percent: null, change: null })),
+  ];
+}
+
+/** Everything a maker does to their game's achievements but send one. `owner` is their own game, and every change looks again under its lock. */
+export function makingAchievements(owner: MakerGame, clock: Clock = systemClock) {
+  const players = async () => (await playersOf(owner.id, new Date(clock.epochMs()))).total;
+  /** Players are counted first, so nothing that can fail comes after what is saved. */
+  async function save(work: (kept: AchievementStore) => Promise<string>) {
+    const total = await players();
+    return changingAchievements(owner, async kept => {
+      const id = await work(kept);
+      return view(await kept.all(), total).find(row => row.id === id)!;
+    });
+  }
+
+  return {
+    list: async () => view(await achievementsFor(owner.id), await players()),
+    async add(input: Record<string, unknown>) {
+      // The table keeps none without a name, and its code comes from the name.
+      if (input.name === undefined) throw new GameError(w.wrong.name);
+      const said = answersIn(input);
+      return save(async kept => kept.addDraft({ ...said, title: said.title!, code: await codeFor(kept, said) }));
+    },
+    async change(which: WhichAchievement, input: Record<string, unknown>) {
+      const said = answersIn(input);
+      return save(kept => change(kept, which, said));
+    },
+    /** Deletes what the maker is working on: a new achievement, or the change beside one that is out, which stays as it is. */
+    remove: (which: WhichAchievement) => changingAchievements(owner, async kept => {
+      const { listed, draft } = await kept.achievementBy(which);
+      if (!draft) throw listed ? new GameError(w.wrong.onlyRetire, 409) : missing();
+      await kept.dropDraft(draft.id);
+    }),
+    /** Nobody new can earn it, for good, and whoever has it keeps it. A change beside it can't go out any more, so it goes. */
+    retire: (which: WhichAchievement) => save(async kept => {
+      const { listed, draft } = await kept.achievementBy(which);
+      if (!listed) throw draft ? new GameError(w.wrong.notOut, 409) : missing();
+      if (draft) await kept.dropDraft(draft.id);
+      if (!listed.retired) await kept.retire(listed.id);
+      return listed.id;
+    }),
+  };
+}

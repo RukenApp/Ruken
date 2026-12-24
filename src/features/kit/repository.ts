@@ -1,6 +1,11 @@
 import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Clock } from "../../lib/clock.ts";
+import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { GameError, gamesRepository, type MakerGame } from "../games/games.ts";
+
+const w = pickMakerWords("en").questions;
 
 export const reportLimiter = (clock: Clock) => createRateLimiter(prisma(), clock);
 
@@ -15,3 +20,58 @@ export async function keepAchievement(achievementId: string, userId: string, ear
 }
 
 export const earnersOf = (achievementId: string) => prisma().playerAchievement.count({ where: { achievementId } });
+
+/** What a maker says about an achievement. In a draft, how to earn it is null until they have said it. */
+export interface AchievementAnswers { code: string; title: string; description: string; hidden: boolean }
+/** The API and the terminal say an achievement's code, and Studio says its id. */
+export type WhichAchievement = { code: string } | { id: string };
+const answers = { id: true, code: true, title: true, description: true, hidden: true } as const;
+const drafted = { ...answers, state: true, version: true } as const;
+
+/** Every achievement a person at Ruken accepted for a game, retired ones too, each with the change its maker is working on, and the new ones. */
+export async function achievementsFor(gameId: string, db: Prisma.TransactionClient = prisma()) {
+  const listed = await db.gameAchievement.findMany({ where: { gameId }, orderBy: [{ position: "asc" }, { id: "asc" }],
+    select: { ...answers, retired: true, achievementDraft: { select: drafted }, _count: { select: { players: true } } } });
+  const fresh = await db.achievementDraft.findMany({ where: { gameId, achievementId: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: drafted });
+  return { fresh, listed: listed.map(({ achievementDraft: change, _count, ...award }) => ({ ...award, change, earned: _count.players })) };
+}
+
+function achievementStore(tx: Prisma.TransactionClient, gameId: string) {
+  return {
+    all: () => achievementsFor(gameId, tx),
+    /** The one that is out and what is being worked on: the change beside it, or a new one. A change always keeps its code. */
+    async achievementBy(which: WhichAchievement) {
+      const listed = await tx.gameAchievement.findFirst({ where: { gameId, ...which }, select: { ...answers, retired: true } });
+      const draft = await tx.achievementDraft.findFirst({ where: listed ? { achievementId: listed.id } : { gameId, achievementId: null, ...which }, select: drafted });
+      return { listed, draft };
+    },
+    async addDraft(data: Partial<AchievementAnswers> & Pick<AchievementAnswers, "code" | "title"> & { achievementId?: string }) {
+      return (await tx.achievementDraft.create({ data: { ...data, gameId }, select: { id: true } })).id;
+    },
+    /** Whatever was changed is not finished until it is sent again, so staff can't accept it meanwhile. */
+    async saveDraft(id: string, data: Partial<AchievementAnswers>) {
+      await tx.achievementDraft.update({ where: { id }, data: { ...data, state: "draft" } });
+    },
+    async dropDraft(id: string) {
+      await tx.achievementDraft.delete({ where: { id } });
+    },
+    async retire(id: string) {
+      await tx.gameAchievement.update({ where: { id }, data: { retired: true } });
+    },
+  };
+}
+export type AchievementStore = ReturnType<typeof achievementStore>;
+
+/**
+ * Runs one change to a maker's achievements with their game's row held, so the codes and the rows it looks at can't move
+ * meanwhile. Only the game's own maker gets here, and nobody makes one for Ruken's own games.
+ */
+export async function changingAchievements<T>(owner: MakerGame, work: (kept: AchievementStore) => Promise<T>): Promise<T> {
+  if (owner.makerUserId === "ruken-custodian") throw new GameError(w.missing, 404);
+  return gamesRepository().locked(owner.slug, owner.makerUserId, async (_, tx) => {
+    const { id, state } = await tx.game.findUniqueOrThrow({ where: { slug: owner.slug }, select: { id: true, state: true } });
+    if (id !== owner.id) throw new GameError(w.missing, 404);
+    if (state === "taken_down") throw new GameError(w.locked);
+    return work(achievementStore(tx, id));
+  });
+}

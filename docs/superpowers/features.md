@@ -602,6 +602,11 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Only for their own game, 20 at most, one code each also when two are added at once, and a change stays beside what players see: `tests/features/store/making.pg.ts`.
 - Every picture is cleaned. One that waits is for its maker and staff only, and an accepted one is for all. The same file.
 
+### L1. Making achievements in the terminal and the API
+
+- No journey changes: Studio's room comes with L2. A maker lists, adds, changes, retires and deletes achievements with `npx ruken achievements`, its AI tools and the API. Retiring asks for its code first, and nothing is sent for a check yet: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- Only for their own game, one code each among new, live and retired ones, and a change stays beside what players see. Whoever earned a retired one keeps it, and nobody new can earn it: `tests/features/kit/making.pg.ts`.
+
 ### J. Leaving
 
 - No journey changes. Of a buyer who leaves, only their sales and what may still be paid are kept, and those name nothing but the emptied account: `tests/features/accounts/store-purge.pg.ts`.
