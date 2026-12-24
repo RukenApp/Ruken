@@ -15,12 +15,16 @@ export function showOnTop(element: HTMLElement, inside?: Element): void {
   element.removeAttribute("popover");
   const layer = document.createElement("dialog");
   layer.className = "rk-on-top";
-  // Only `hideOnTop` puts it away, so whoever shows the element always knows whether it is up.
+  // Escape alone doesn't put it away, so whoever shows the element knows whether it is up.
   layer.addEventListener("cancel", event => event.preventDefault());
+  // Safari on an iPhone makes a click only where something listens for one, and a press beside a list closes it by its click.
+  layer.addEventListener("click", () => {});
   element.replaceWith(layer);
   layer.append(element);
   layers.set(element, layer);
   layer.showModal();
+  // A card that closes stops drawing the layer in it, but the layer would go on shutting the page away.
+  layer.parentElement?.closest("dialog")?.addEventListener("close", () => { if (layers.get(element) === layer) hideOnTop(element); }, { once: true });
 }
 
 /** Puts it away again. One that isn't up stays as it is. */

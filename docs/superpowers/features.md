@@ -699,6 +699,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/store/extras-playing.pw.ts` › `someone can tab to Close while a paused game keeps taking the focus`
 - `tests/journeys/store/extras-playing.pw.ts` › `a mouse that only moves keeps a card that a game opened from being pressed for three seconds at most`
 - `tests/journeys/store/extras-playing.pw.ts` › `a screen reader's press is heard after a finger that went down too early`
+- `tests/journeys/store/extras-playing.pw.ts` › `a finger that went down too early presses nothing, though a second one came and went`
 - `tests/journeys/store/extras-playing.pw.ts` › `a screen reader's press is heard after a finger on a button that is switched off`
 - `tests/journeys/store/extras-playing.pw.ts` › `a game isn't told that someone owns nothing when nobody could read it`
 - `tests/journeys/store/extras-playing.pw.ts` › `someone who has to join first is told that the game closes, and can stay`

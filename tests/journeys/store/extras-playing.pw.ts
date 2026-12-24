@@ -412,6 +412,27 @@ test("a screen reader's press is heard after a finger that went down too early",
   } finally { await who.cleanup(); }
 });
 
+test("a finger that went down too early presses nothing, though a second one came and went", async ({ page }) => {
+  const who = await player(page);
+  try {
+    await page.clock.install();
+    const { ask } = await play(page);
+    const apple = button(page, "Apple Pay");
+    await tooEarly(page, ask, apple);
+    await page.evaluate(() => {
+      for (const type of ["pointerdown", "pointerup"]) window.dispatchEvent(new PointerEvent(type, { pointerId: 99, pointerType: "touch" }));
+    });
+    await page.clock.runFor(600);
+    await page.mouse.up();
+    await page.clock.resume();
+    await expect(card(page).locator('.body [data-state="choosing"]')).toBeAttached();
+    expect(await mine(who)).toEqual([]);
+    await say(apple);
+    await playing(page);
+    expect(await mine(who)).toEqual([["frog-island", 299]]);
+  } finally { await who.cleanup(); }
+});
+
 test("a screen reader's press is heard after a finger on a button that is switched off", async ({ page }) => {
   const who = await player(page);
   try {

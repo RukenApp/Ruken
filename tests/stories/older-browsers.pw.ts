@@ -98,6 +98,22 @@ test("a press on the list's own button closes it, and a press beside it does too
   }
 });
 
+test("a list goes away with its card, and the page can be used again", async ({ page }) => {
+  await openOld(page, "Card, with fields");
+  const card = page.locator("dialog").first();
+  await page.evaluate(() => {
+    const behind = Object.assign(document.createElement("button"), { textContent: "Behind" });
+    behind.style.cssText = "position: fixed; top: 0; left: 0";
+    document.body.append(behind);
+  });
+  await card.getByRole("button", { name: /^Month/ }).click();
+  await expect(page.getByRole("listbox", { name: "Month" })).toBeVisible();
+  // As when what the card asked for is done, and it closes by itself.
+  await card.evaluate((one: HTMLDialogElement) => one.close());
+  await expect(layers(page)).toHaveCount(0);
+  await page.getByRole("button", { name: "Behind", exact: true }).click();
+});
+
 test("a time is picked on a page with no card, and Escape closes a list", async ({ page }) => {
   await openOld(page, "TimePicker, none picked");
   const hour = page.getByRole("button", { name: /^Hour/ }), list = page.getByRole("listbox", { name: "Hour" });
