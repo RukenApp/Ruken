@@ -43,6 +43,9 @@ export interface FeedRepository {
   soonGames(): Promise<ListedGame[]>;
   liveGames(): Promise<ListedGame[]>;
   liveGameBySlug(slug: string): Promise<ListedGame | null>;
+  liveGamesBySlug(slugs: readonly string[]): Promise<ListedGame[]>;
+  /** Which of these makers' accounts are active, with no pause or ban on them now. */
+  unpausedAmong(userIds: readonly string[]): Promise<Set<string>>;
   makersOf(userIds: readonly string[]): Promise<Map<string, Maker>>;
   memberBeatsByGame(since: Date, now: Date): Promise<Map<string, number>>;
   playDays(since: Date, now: Date, gameIds: readonly string[]): Promise<PlayDayRow[]>;

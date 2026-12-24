@@ -1,0 +1,32 @@
+Cookies
+Changed on December 19, 2026
+The short version
+Some cookies keep you signed in. Those always stay on.
+Others help us see what breaks and what people like. You pick.
+No ads, so no ad cookies.
+Your choices
+Keeps Ruken working
+Signing in, your language and your cookie choices.
+Always on
+Finds what breaks
+Tells us when a screen fails, so we can fix it.
+Shows what people like
+Which screens people use, never who you are.
+The cookies we use
+Ruken uses these cookies to keep things working. You choose whether Sentry finds what breaks and PostHog counts visits in the EU.
+rk_consent
+Remembers the day and your two choices. One year.
+rk_lang
+Remembers the language you picked. One year.
+rk_video_quality
+Video quality. We keep your choice on this device so clips play the way you picked. Until you clear it.
+rk_session
+Keeps you signed in. Up to 30 days after you last used Ruken, or until you sign out.
+rk_signup_browser
+Keeps your sign-up going while you type the code we texted. 10 minutes.
+rk_staff
+Staff sign-in. If you work at Ruken, we keep a second sign-in on this device while you use the staff pages. Up to 12 hours, or until you sign out.
+rk_welcome_back
+Says "Welcome back" once, after you undo deleting your account. 5 minutes.
+How long they last
+Turning a switch off stops that tool at once and removes what it kept in your browser.

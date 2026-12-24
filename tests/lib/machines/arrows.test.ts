@@ -218,6 +218,7 @@ const drawn: Record<string, { table: Table<string, string>; start: string; arrow
       ["loading", "stall", "stalled"],
       ["playing", "stall", "stalled"],
       ["stalled", "play", "playing"],
+      ["stalled", "pause", "paused"],
       ["stalled", "fail", "failed"],
       ["failed", "retry", "loading"],
     ],
