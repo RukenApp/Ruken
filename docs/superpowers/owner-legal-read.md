@@ -16,6 +16,8 @@ You said yes to these three. Each one is being built. The words about them wait 
 - **A phone number left where Ruken isn't open yet** is deleted after its one text, or with the account that uses it. The list doesn't say whose number it is, so deleting an account can't find a different number. That one goes after the text, which isn't built yet.
 - **The scrambled phone number we keep after a wrong password** is cleared a day after the last wrong try.
 
+You also decided that no lawyer will check these pages. Terms and Privacy still start with "This is a draft. A lawyer has not checked it yet." That is true, so we left it. It's yours to keep or drop.
+
 ## 1. Deleting your account: the games
 
 - **Before:** "Your games come off Ruken, with their files and clips."
@@ -64,14 +66,14 @@ A new part, "How we check what you post", says:
 | Pictures and banners | We send a copy without hidden details. Pictures of under-18s aren't sent |
 | Clips | It looks at still pictures and reads what is said |
 | Questions to a maker | For two things only: harm to a child, and scams |
-| If something looks wrong | A person looks. If it could harm a child, we hide it until then. We may hide other clearly bad posts too. When we hide something a person wrote, we tell them. We don't always tell them why |
+| If something looks wrong | A person looks. We may hide it until then. When we hide something a person wrote, we tell them. We don't always tell them why |
 | What it can't do | Close an account, delete anything or give a warning |
 | What is kept | OpenAI keeps what we send for up to 30 days, or longer if the law asks or to protect someone. We keep what it answered |
 | Someone in danger | A person may write to them. If we think their life is in danger, we may tell emergency services |
 
 "Who we share with" gets "OpenAI's AI may check what people post."
 
-**Why:** You said yes to these checks, and people must read about them first. Only the check of reviews, answers, talks and replies is built, and it is off. The line on someone in danger also needs your yes to the staff guide.
+**Why:** You said yes to these checks, and people must read about them first. Only the check of reviews, answers, talks and replies is built, and it is off. The line on someone in danger also needs your yes to the staff guide. The page doesn't say which posts we hide, so nobody can tell from it why theirs was.
 
 ## 5. Harm to a child
 

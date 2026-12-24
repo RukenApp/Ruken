@@ -7,7 +7,7 @@ const pendingMinutes = PENDING_MS / 60000;
 // A line under NOT LIVE YET is about code that isn't on main. Before the pages' dates move, that code merges and the mark goes, or the
 // line goes. tests/features/pages/legal-words.test.ts holds the two together. What a mark waits for:
 // - AI checks: Units A to D and H of the AI moderation spec, and its switch. Names and links are Unit F, pictures G, clips J1 and J2,
-//   questions to a maker I, hiding posts E, someone in danger M.
+//   questions to a maker I, someone in danger M. No line says which posts we hide so far, so a hidden one hints at nothing.
 // - store: Slice 9's spec, decision 27. COVERED_SINCE is set in the same commit. Deleting what games told us is its Unit N3. From that
 //   day people with an older yes to "Shows what people like" are asked once more (t3/ask-again). An older no stays a no.
 // - deleting an account, leftovers: the purge that also clears a live game's waiting version.
@@ -171,9 +171,7 @@ export const words = {
         "Clips. While we get a new clip ready, the AI looks at still pictures from it, and turns what is said into words. If it can't, a person at Ruken looks instead.",
         // NOT LIVE YET (AI checks, questions to a maker)
         "Questions to a maker. The AI checks these for two things only: harm to a child, and scams.",
-        "If something looks wrong, a person at Ruken looks. If it could harm a child, we hide it until then.",
-        // NOT LIVE YET (AI checks, hiding posts)
-        "We may also hide other posts that are clearly bad until a person looks.",
+        "If something looks wrong, a person at Ruken looks. We may hide it until then.",
         "When we hide something you wrote, we tell you. We don't always tell you why.",
         "What the AI can't do. It never closes an account, deletes anything or gives a warning. A person decides. It doesn't see everything, so please report what looks wrong.",
         "What is kept. OpenAI keeps what we send for up to 30 days, to stop misuse. It can keep it longer if the law asks, or to protect someone from harm. It doesn't use it to teach its AI. We keep what the AI answered, with a code for the post.",

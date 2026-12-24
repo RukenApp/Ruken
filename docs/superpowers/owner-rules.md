@@ -384,7 +384,7 @@ Every instruction the owner gives, one dated line each, written in the turn it i
 - 2026-12-19 00:44 UTC (standing instruction) "Lets not stop for my approval until the website is back up (we're back where we left off pre-project restart)" Finish Slice 3 and proceed through Slices 4–6 without waiting for routine owner approvals or Gate 5 screen sign-off. Keep independent Neon code reviews and Opus design reviews. Existing safety and approval requirements still apply to credentials, live accounts, spend, production data, production deploys and irreversible actions.
 - 2026-12-20 UTC. Public beta membership costs $0. Join directly on `/join` without giving a card or any payment method. Keep Coinflow for paid launch. Nobody is charged unless they add a payment method.
 - 2026-12-20 UTC (Check 4 / Slice 6 §15.2). Launch without a contact address; leave the three contact lines out for now.
-- 2026-12-20 UTC (Slice 6 Gate 6). The owner approved the legal wording at `2026-12-20T22:39:06Z`, recorded in `src/features/pages/legal/signed.ts`. Lawyer review remains outstanding.
+- 2026-12-20 UTC (Slice 6 Gate 6). The owner approved the legal wording at `2026-12-20T22:39:06Z`, recorded in `src/features/pages/legal/signed.ts`. The owner has since decided that no lawyer will review it (written down 2026-12-24 UTC). Don't ask again.
 - 2026-12-20 UTC (Didit). Accept the sandbox simulation. Skip a live run before launch. The first real 18+ check after launch is the first live proof of `didit.ts`. If it fails, check Didit’s webhook delivery log first.
 - 2026-12-20 UTC (Slice 6 Gate 2). Open the Unit H record PR and keep it unmerged until after the live switch.
 - 2026-12-20 UTC (Check 2). Waive the 20-run CI count for launch.

@@ -43,8 +43,7 @@ Your name, your line and your links. The AI reads them too. For a link, it gets 
 Pictures and banners. We send a copy without hidden details, like where it was taken. If you're under 18, nobody else sees your picture, so we don't send it.
 Clips. While we get a new clip ready, the AI looks at still pictures from it, and turns what is said into words. If it can't, a person at Ruken looks instead.
 Questions to a maker. The AI checks these for two things only: harm to a child, and scams.
-If something looks wrong, a person at Ruken looks. If it could harm a child, we hide it until then.
-We may also hide other posts that are clearly bad until a person looks.
+If something looks wrong, a person at Ruken looks. We may hide it until then.
 When we hide something you wrote, we tell you. We don't always tell you why.
 What the AI can't do. It never closes an account, deletes anything or gives a warning. A person decides. It doesn't see everything, so please report what looks wrong.
 What is kept. OpenAI keeps what we send for up to 30 days, to stop misuse. It can keep it longer if the law asks, or to protect someone from harm. It doesn't use it to teach its AI. We keep what the AI answered, with a code for the post.
