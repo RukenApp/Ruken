@@ -18,7 +18,9 @@ export const CALLS: readonly string[] = [
   "game.let_in", "game.send_back", "game.take_down", "report.game.leave_up", "report.game.take_down", "report.post.leave_up", "report.post.take_down",
   "report.message.leave_up", "report.message.take_down", "report.page.leave_up", "report.page.take_down", "held.show", "held.keep_out",
   "held.keep_hidden", "held.put_back",
-  "account.strike", "account.hold", "account.lift", "account.ban", "ask.refuse", "appeal.change", "appeal.keep", "refund.done",
+  "account.strike", "account.hold", "account.lift", "account.ban", "ask.refuse", "appeal.change", "appeal.keep",
+  // The same call each time, whatever became of the money.
+  "refund.done", "refund.also", "refund.refused",
 ];
 const MOST_PAGES = 20;
 
