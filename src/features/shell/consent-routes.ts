@@ -20,8 +20,6 @@ export function consentRoute(routeId: string): "show" | "defer" | "machine" | un
   const id = routeId.replace(/\/\([^/]+\)/g, "") || "/";
   if (id === "/inbox" || id.startsWith("/inbox/") || id === "/make/inbox" || id.startsWith("/make/inbox/")) return "show";
   if (id === "/make/page" || id.startsWith("/make/page/") || id === "/settings" || id.startsWith("/settings/")) return "show";
-  // What a provider's form comes back to, and the pretend form, are pages inside a page.
-  if (id === "/studio/money/pay/done" || id === "/studio/money/pay/test-form") return "machine";
   if (id.startsWith("/studio/money/")) return "show";
   if (id === "/news" || id.startsWith("/news/")) return "show";
   if (id === "/staff" || id.startsWith("/staff/")) return "show";
