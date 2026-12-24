@@ -24,5 +24,8 @@ export const CLIP_LEAST_MS = 15_000;
 export const CLIP_MOST_MS = 60_500;
 export const SAYS_MOST = 100;
 
+/** A stream is live while it was seen on the air within this long. */
+export const LIVE_FOR_MS = 5 * 60_000;
+
 /** Posts that one call can say were watched. */
 export const WATCHED_AT_ONCE = 10;

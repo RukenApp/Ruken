@@ -1,6 +1,9 @@
+import { systemClock } from "../../lib/clock.ts";
 import type { Viewer } from "../accounts/accounts.ts";
 import { visibleAges } from "../games/games.ts";
 import type { Apart } from "../people/people.ts";
+import { DOOR_OF, gate, SINCE } from "./gates.ts";
+import { LIVE_FOR_MS } from "./limits.ts";
 import type { Hidden, PostKind, PostState, SeenPost } from "./ports.ts";
 
 // The states of a post and who may see it: section 3.2 of the Slice 10a spec. Nothing here reads anything. `store/` hands it the facts.
@@ -69,15 +72,17 @@ export interface OpenHarm {
 export const harmHides = (open: readonly OpenHarm[]) => open.some(({ last, again }) => last !== "left_up" && !again);
 
 type Age = ReturnType<typeof visibleAges>[number];
-/** All that decides who sees a post. */
-export interface PostFacts {
+/** What the rows say of a post, and of all that stands round it. */
+export interface PostRows {
   id: string;
   kind: PostKind;
   state: PostState;
-  /** The gate of its kind. While that is shut there is no such post, for anybody. */
-  open: boolean;
   /** Its creator deleted it while it was locked. */
   gone: boolean;
+  /** The number of the clip that is here. Null for a stream, and for a clip with no file yet. */
+  round: number | null;
+  /** When a stream was last seen on the air. Null for a clip. */
+  seenAt: Date | null;
   /** The sizes of a clip are made. A lock takes them away, and they are made again when it was a wrong call. */
   encoded: boolean;
   /** For a clip the ones about it. For a stream the ones about any stream of its creator. */
@@ -86,18 +91,37 @@ export interface PostFacts {
   reported: boolean;
   /** The switch that turns every stream off with one press. The one for clips stops new ones only, so it is never this. */
   switchedOff: boolean;
-  /** The gate for posting by somebody under 18. */
-  young: boolean;
   /** `here`: their account isn't on hold, closing or gone. `stopped`: a stream of theirs was wrong, and nobody let them on again. */
   creator: { id: string; ageBand: Viewer["ageBand"]; here: boolean; stopped: boolean };
   /** `out`: people can play it. `takesPosts`: its maker's switch. `apart`: its maker and the creator blocked each other, whoever did. */
   game: { makerId: string; ageRating: Age; out: boolean; takesPosts: boolean; apart: boolean };
 }
 
+declare const made: unique symbol;
+/** All that decides who sees a post. Only `factsOf()` makes one. */
+export interface PostFacts extends PostRows {
+  readonly [made]: true;
+  /** The gate of its kind. While that is shut there is no such post, for anybody. */
+  open: boolean;
+  /** The gate for posting by somebody under 18. */
+  young: boolean;
+  now: Date;
+}
+/** What the rows say, with the gates and the time, which no row knows. So a post can't be asked about without them. */
+export const factsOf = (root: Parameters<typeof gate>[0], rows: PostRows, clock = systemClock, since = SINCE) => ({
+  ...rows, open: gate(root, DOOR_OF[rows.kind], rows.kind, since, clock), young: gate(root, "young", undefined, since, clock), now: new Date(clock.epochMs()),
+}) as PostFacts;
+
+/**
+ * The three that never leave the server. `maker_off`: its maker takes no posts. `apart`: its maker and the creator blocked each other. `age`:
+ * the game is for older players than its creator.
+ */
+type AboutGame = "maker_off" | "apart" | "age";
+const aboutGame = (why: Hidden | AboutGame | null): why is AboutGame => why === "maker_off" || why === "apart" || why === "age";
 /** What hides a post from others, the gravest first, or null. It goes by itself when the reason does. */
-export function hiddenBy({ kind, creator, game, ...post }: PostFacts): Hidden | null {
+export function hiddenBy({ kind, creator, game, ...post }: PostFacts): Hidden | AboutGame | null {
   const stream = kind === "stream", under18 = creator.ageBand !== "adult";
-  const reasons: [Hidden, boolean][] = [
+  const reasons: [Hidden | AboutGame, boolean][] = [
     ["harm", harmHides(post.harm)],
     ["stopped", stream && creator.stopped],
     ["switch", stream && post.switchedOff],
@@ -122,15 +146,20 @@ export type Asker = Person | "reports" | null;
 export function canSee(asker: Asker, post: PostFacts): SeenPost | null {
   const { creator, game, kind, state } = post;
   if (!post.open || state === "deleted" || post.gone) return null;
-  const hidden = hiddenBy(post), up = state === "shown" || state === "live" || state === "ended";
+  const why = hiddenBy(post), up = state === "shown" || state === "live" || state === "ended";
+  // Nobody has to end a stream for it to be over: it is once it wasn't seen on the air for a while.
+  const over = state === "live" && !(post.seenAt && post.now.getTime() - post.seenAt.getTime() <= LIVE_FOR_MS);
   const see = (as: SeenPost["as"], files: SeenPost["files"], muted = false) => ({
-    post: post.id, kind, as, state: state === "locked" ? "checking" : state, hidden, files: kind === "clip" ? files : null, muted,
-    nicknameOnly: creator.ageBand !== "adult",
+    post: post.id, kind, as, state: state === "locked" ? "checking" : over ? "ended" : state,
+    // Its creator hears that we are checking a locked one, and nothing of why.
+    hidden: state === "locked" ? null : aboutGame(why) ? "game" : why,
+    ...files && post.round ? { files, round: post.round } : { files: null, round: null },
+    muted, nicknameOnly: creator.ageBand !== "adult",
   }) as SeenPost;
 
   if (asker === "reports") return post.reported && state !== "locked" ? see("staff", "asked") : null;
-  if (asker?.userId === creator.id) return see("creator", state === "locked" ? null : up && !hidden ? "signed" : "asked");
-  if (!up || hidden || !visibleAges(asker).includes(game.ageRating)) return null;
+  if (asker?.userId === creator.id) return see("creator", state === "locked" ? null : up && !why ? "signed" : "asked");
+  if (!up || why || !visibleAges(asker).includes(game.ageRating)) return null;
   const people = [creator.id, game.makerId];
   if (asker && people.some(id => asker.apart.apart.has(id))) return null;
   return see("anyone", "signed", !!asker && people.some(id => asker.apart.muted.has(id)));
