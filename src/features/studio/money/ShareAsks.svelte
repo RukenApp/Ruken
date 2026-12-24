@@ -12,8 +12,9 @@
 
 {#if asks.length}
   <div class="panel" data-asks>
-    {#each asks as { id, asker, answer } (id)}
-      <Row title={shares.wants(asker ?? w.statement.left)} line={answer === "yes" ? shares.saidYes : answer === "no" ? shares.saidNo : shares.wantsLine}
+    {#each asks as { id, asker, handle, answer } (id)}
+      {@const says = answer === "yes" ? shares.saidYes : answer === "no" ? shares.saidNo : shares.wantsLine}
+      <Row title={shares.wants(asker ?? w.statement.left)} line={handle ? "@" + handle + " · " + says : says}
         value={answer ? undefined : shares.look} href={"/studio/money/shares/" + id} />
     {/each}
   </div>

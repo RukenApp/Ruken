@@ -18,7 +18,7 @@ afterAll(async () => { await database?.stop(); });
 const origin = "https://test.ruken.invalid";
 async function person() {
   const id = "asked" + String(++made).padStart(3, "0");
-  await db.user.create({ data: { id, name: "Private name", email: id + "@test.ruken.invalid", makerPage: { create: { handle: id, name: "Page of " + id, listed: true } } } });
+  await db.user.create({ data: { id, name: "Private name", email: id + "@test.ruken.invalid", adultOn: new Date("2015-01-01"), makerPage: { create: { handle: id, name: "Page of " + id, listed: true } } } });
   return id;
 }
 /** A maker who asks someone for 60 and 40. */
@@ -30,6 +30,8 @@ async function asked() {
   if (!("asked" in answer)) throw new Error(answer.problem);
   return { id: answer.asked, studio, other };
 }
+/** As if they had said no 8 days sooner, so they can be asked again. */
+const longAgo = (askId: string) => db.sharePart.updateMany({ where: { askId, answer: "no" }, data: { answeredAt: new Date(Date.now() - 9 * 864e5) } });
 const locals = (userId: string | null, production: boolean) => ({ viewer: userId && { userId }, root: { auth: { production } } });
 /** What the page shows them, or the status or the address they get instead. */
 const open = (ask: string, userId: string | null, production = true) => asRequest<unknown>(db, () => Promise.resolve()
@@ -65,7 +67,11 @@ it("is there for those in the ask alone, and asks someone signed out to sign in"
 
 it("takes one person's answers from two devices, and none once everyone said yes", async () => {
   const { id, studio, other } = await asked();
-  expect([await press(id, other, "no"), await press(id, studio, "again"), await press(id, other, "yes")]).toEqual(["open", "open", "agreed"]);
+  expect([await press(id, other, "no"), await press(id, studio, "again")]).toEqual(["open", "wait"]);
+  expect(await open(id, studio)).toMatchObject({ ask: { again: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), people: [{ says: "yes" }, { says: "no" }] } });
+  await longAgo(id);
+  expect(await open(id, studio)).toMatchObject({ ask: { again: null } });
+  expect([await press(id, studio, "again"), await press(id, other, "yes")]).toEqual(["open", "agreed"]);
   // The other device still shows the question. The same answer is one answer, and another comes too late.
   expect([await press(id, other, "yes"), await press(id, other, "no"), await press(id, studio, "take_back")]).toEqual(["agreed", "over", "over"]);
   expect(await db.splitVersion.count({ where: { askId: id } })).toBe(1);
@@ -74,7 +80,9 @@ it("takes one person's answers from two devices, and none once everyone said yes
 
 it("doesn't wipe an answer that whoever asks again never saw", async () => {
   const { id, studio, other } = await asked();
-  expect([await press(id, other, "no"), await press(id, studio, "again", ["yes", "waiting"])]).toEqual(["open", "changed"]);
+  expect(await press(id, other, "no")).toBe("open");
+  await longAgo(id);
+  expect(await press(id, studio, "again", ["yes", "waiting"])).toBe("changed");
   expect(await open(id, studio)).toMatchObject({ ask: { state: "open", people: [{ says: "yes" }, { says: "no" }] } });
   expect(await press(id, studio, "again", ["yes", "no"])).toBe("open");
   expect(await open(id, studio)).toMatchObject({ ask: { people: [{ says: "yes" }, { says: "waiting" }] } });

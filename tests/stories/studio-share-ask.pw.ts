@@ -10,6 +10,8 @@ const stories = Object.values(entries).filter(entry => entry.title === "Studio/A
 /** Where each story stands, and its main button. */
 const SHOWS: Record<string, [at: string, main: string]> = {
   "yours to answer": ["mine-to-answer", "Yes, that's fine"], "yours to answer, once people are paid": ["mine-to-answer", "Yes, that's fine"], "losing a share": ["mine-to-answer", "Yes, that's fine"],
+  "yours to answer, under 18": ["mine-to-answer", "Yes, that's fine"], "yours to answer, from someone under 18 with no game out": ["mine-to-answer", "Yes, that's fine"],
+  "yours to answer, but someone is closing their account": ["mine-to-answer", "Back to Studio"], "you asked, someone said no, and you have to wait": ["yes", "Back to Studio"], "you asked, and someone is closing their account": ["yes", "Back to Studio"],
   "ten people with long names": ["mine-to-answer", "Yes, that's fine"], "you said yes": ["yes", "Back to Studio"], "you said yes, with ten people": ["yes", "Back to Studio"], "you said no": ["no", "Back to Studio"],
   "changing an answer": ["mine-to-answer", "Yes, that's fine"], "everyone said yes": ["agreed", "Back to Studio"], "everyone said yes long ago": ["agreed", "Back to Studio"], "an answer that came too late": ["agreed", "Back to Studio"],
   "newer shares took their place": ["agreed", "Back to Studio"], "two people with one name": ["yes", "Ask again"], "you asked again, and someone had changed their answer": ["yes", "Ask again"],
@@ -62,13 +64,39 @@ test("shows each person's share before and after, and says what a share is", asy
   await expect(studio(page)).toContainText("This changes who gets a share of Pixel Fern's money. The new shares start the month after everyone says yes. Until then, nothing changes.");
   await expect(studio(page)).toContainText("Pixel Fern makes games on Ruken. A share is your part of the money those games make.");
   await expect(studio(page)).toContainText("Nobody pays yet: Ruken is free in the public beta.");
-  await expect(studio(page)).toContainText("People can see your share on this studio's money page.");
+  await expect(studio(page)).toContainText("Anyone can see your name and your share on Pixel Fern's money page, but never how much.");
+  await expect(studio(page)).not.toContainText("A team member");
+  // Two studios can have one name, and only one has this address.
+  await expect(page.getByText("@pixelfern", { exact: true })).toBeVisible();
   await open(page, "yours to answer, once people are paid");
   await expect(studio(page)).not.toContainText("Nobody pays yet");
   await open(page, "losing a share");
   await expect(page.locator("[data-people] li").last()).toHaveText("You (Leo)40% → 0%now 40%, then 0%");
   await expect(studio(page)).toContainText("You won't have a share any more.");
-  await expect(studio(page)).not.toContainText("People can see your share");
+  await expect(studio(page)).not.toContainText("can see");
+});
+
+test("says who can see their name and their share, and only what is so", async ({ page }) => {
+  await open(page, "yours to answer, under 18");
+  await expect(studio(page)).toContainText("Anyone can see your share on Pixel Fern's money page, but never how much.");
+  await expect(studio(page)).toContainText("You show there as \"A team member\", not by name.");
+  await open(page, "yours to answer, from someone under 18 with no game out");
+  await expect(studio(page)).toContainText("Pixel Fern gets a money page when a game is out. Only Pixel Fern's friends can see your name and your share there, but never how much.");
+});
+
+test("says that an ask can't finish, and asks for no answer that can't count", async ({ page }) => {
+  for (const [name, buttons] of [["yours to answer, but someone is closing their account", ["Back to Studio"]], ["you asked, and someone is closing their account", ["Back to Studio", "Change shares", "Take it back"]]] as const) {
+    await open(page, name);
+    await expect(page.getByRole("status"), name).toHaveText("Someone in this ask is closing their account, so it can't finish.");
+    await expect(studio(page).locator(".button"), name).toHaveText([...buttons]);
+  }
+});
+
+test("says when someone who said no can be asked again, and offers it only then", async ({ page }) => {
+  await open(page, "you asked, someone said no, and you have to wait");
+  await expect(page.getByRole("status")).toHaveText("Leo said no, so the old shares stay. You can ask again on January 20.");
+  await expect(studio(page)).not.toContainText("If you ask again");
+  await expect(studio(page).locator(".button")).toHaveText(["Back to Studio", "Change shares", "Take it back"]);
 });
 
 test("says that newer shares took the place of these, and no longer that these start", async ({ page }) => {
@@ -108,7 +136,7 @@ test("sends one answer a press, and tries the same one again with its own button
 test("keeps an answer until another one is pressed", async ({ page }) => {
   await open(page, "you said yes");
   const people = [{ name: "Pixel Fern", you: false, asker: true, had: 60, percent: 60, says: "yes" }, { name: "Leo", you: true, asker: false, had: 40, percent: 40, says: "no" }];
-  const sent = await answers(page, { outcome: "open", ask: { id: "a".repeat(24), state: "open", asker: "Pixel Fern", yours: false, replaced: false, from: "2027-02", people } });
+  const sent = await answers(page, { outcome: "open", ask: { id: "a".repeat(24), state: "open", asker: "Pixel Fern", handle: "pixelfern", yours: false, adult: true, seen: { out: true, friends: false }, stuck: false, again: null, replaced: false, from: "2027-02", people } });
   await expect(page.getByRole("status")).toHaveText("You said yes. Waiting for Sam.");
   await button(page, "Change my answer").click();
   await expect(studio(page)).toHaveAttribute("data-ask", "mine-to-answer");
@@ -125,7 +153,7 @@ test("shows what the others said meanwhile, from the answer to the press alone",
   // The line is there before it says anything, so a screen reader hears it.
   await expect(page.getByRole("status")).toHaveText("");
   const people = [{ name: "Pixel Fern", you: false, asker: true, had: 60, percent: 50, says: "yes" }, { name: "Leo", you: true, asker: false, had: 40, percent: 50, says: "yes" }];
-  await answers(page, { outcome: "agreed", ask: { id: "a".repeat(24), state: "agreed", asker: "Pixel Fern", yours: false, replaced: false, from: "2027-02", people } });
+  await answers(page, { outcome: "agreed", ask: { id: "a".repeat(24), state: "agreed", asker: "Pixel Fern", handle: "pixelfern", yours: false, adult: true, seen: { out: true, friends: false }, stuck: false, again: null, replaced: false, from: "2027-02", people } });
   await button(page, "Yes, that's fine").click();
   await expect(studio(page)).toHaveAttribute("data-ask", "agreed");
   await expect(page.getByRole("status")).toHaveText("Everyone said yes. These shares start on February 1.");
