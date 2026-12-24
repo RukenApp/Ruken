@@ -352,6 +352,7 @@ On each press that needs a second yes, on the room's page and on the Desk.
 | Someone else came to work meanwhile | Someone else on staff can say yes to this, so it can't be you. |
 | While it waits | Leo started it 2 hours ago<br>You started it 2 hours ago<br>Waiting for a second yes. Nothing changes until then.<br>Take it back |
 | For the person who can answer | You're the second person. This goes in the record. |
+| Whoever asked was ended or paused, or has a job now that can't ask | Whoever asked for this can't ask for it any more, so it doesn't count. Ask again if it's still right. |
 | Once it is over | Leo said yes 2 hours ago<br>Taken back. Nothing changed.<br>This changed since it was asked. Look again, then ask again.<br>This was answered. It took longer than usual. |
 | Payday | Noor: pay $38.20 to 3 people?<br>Yes, pay everyone<br>No, don't pay yet<br>Nothing goes out before November 16. Anyone who runs payday can stop it, but not a payout that's already on its way. |
 | Closing a month | Noor: close October?<br>Yes, close it<br>No, not yet<br>Its statements go final. This can't be undone; a mistake is fixed on next month's statement. |
@@ -453,9 +454,8 @@ A card on Payday, one for each.
 | When | It says |
 |---|---|
 | The card | We're asking Coinflow about this one.<br>Leo · $38.20<br>On its way since November 16<br>It isn't sent twice, and it isn't lost: it's in our books. Everyone else is paid as usual.<br>Open the payout<br>Ask Coinflow again<br>Asking Coinflow…<br>Write to Coinflow and wait for its answer. Then put it in here. |
-| What Coinflow's search says | Coinflow's search doesn't find it.<br>Coinflow's search still says it was sent.<br>Coinflow's search still says it was paid.<br>Coinflow's search says it failed.<br>Coinflow's search says it came back.<br>Coinflow's search says it failed, but not that the money is back. |
+| What Coinflow's search says | Coinflow's search doesn't find it.<br>Coinflow's search still says it was sent.<br>Coinflow's search still says it was paid.<br>Coinflow's search says it failed.<br>Coinflow's search says it came back.<br>Coinflow's search says it failed, but not that the money is back.<br>Coinflow's search answers about another payout. |
 | Asked again, and nothing is new | Coinflow says the same as before.<br>Coinflow didn't answer. Try again. Nothing was written down. |
-| Coinflow answered about another payout | Coinflow answered about another payout, so nothing was written down. Write to Coinflow about it. |
 | Putting in Coinflow's written answer | What did Coinflow answer?<br>It arrived<br>It counts as paid.<br>It was never sent<br>They're owed it again. It goes on the next payday they can be paid on.<br>It came back<br>They're owed it again. They fix their bank or wallet first.<br>Coinflow's number for this payout<br>What did it write?<br>Ask for a second yes |
 | We have Coinflow's number already | We have a number from Coinflow for this payout, and it gives one when it takes a payout. The number in its letter has to be that one. |
 | Something is missing or changed | Type Coinflow's number first.<br>That isn't a number Coinflow gave for this payout. Check it.<br>That took too long. Press again.<br>Coinflow's answer changed since this was asked, so it doesn't count. Look at it again. |

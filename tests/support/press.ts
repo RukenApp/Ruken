@@ -15,6 +15,16 @@ export async function played(db: TestDatabase["prisma"], subject: { kind: "game"
     action: subject.kind === "game" ? "game.look" : "listing.look", room: "games", subjectKind: subject.kind, subjectId: subject.id })) });
 }
 
+/** What a yes to an ask about money says once whoever asked for it can't any more. */
+export const LEFT = "Whoever asked for this can't ask for it any more, so it doesn't count. Ask again if it's still right.";
+/** Each way someone stops being able to ask for anything about money after they asked. With `tick` they could only because they had that. */
+export const leaves: [what: string, tick: boolean, goes: (db: TestDatabase["prisma"], userId: string) => Promise<unknown>][] = [
+  ["was ended", false, (db, userId) => db.staffMember.update({ where: { userId }, data: { endedAt: new Date() } })],
+  ["was paused", false, (db, userId) => db.staffMember.update({ where: { userId }, data: { pausedAt: new Date() } })],
+  ["has another job", false, (db, userId) => db.staffMember.update({ where: { userId }, data: { job: "help" } })],
+  ["lost the tick", true, (db, userId) => db.staffTick.deleteMany({ where: { userId } })],
+];
+
 /** Puts an account on staff with a live staff session under a member session of its own, and answers what its requests carry in `locals.staff`. */
 export async function atWork(db: TestDatabase["prisma"], userId: string, job: StaffJob, ticks: Tick[] = []) {
   const sessionId = userId + "-staff", at = new Date(), hour = new Date(at.getTime() + 3600_000);

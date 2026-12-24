@@ -13,7 +13,7 @@ import { asRequest, stoppingAt } from "../../support/books.ts";
 import { codeApps, numbersNow, sealKey, wrongNumbers } from "../../support/code-app.ts";
 import { empty } from "../../support/empty.ts";
 import { lastMonth, listed, lostPay, owing } from "../../support/payday.ts";
-import { atWork } from "../../support/press.ts";
+import { atWork, leaves, LEFT } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -298,6 +298,25 @@ describe("from the start to the last payout", () => {
     expect(await stand()).toEqual(["left_out", "left_out"]);
   });
 
+  it.each(leaves)("isn't started by a yes once whoever asked for it %s: its list ends, and somebody else asks", async (_, tick, goes) => {
+    if (tick) here.noor = await atWork(db, idOf("noor"), "help", ["money"]);
+    await two();
+    const { askId, list } = await listed(db, idOf("noor")), body = await yes(list);
+    await goes(db, idOf("noor"));
+    expect(await answer("ava", askId, body)).toMatchObject({ status: 409, says: LEFT });
+    expect([await runs(), await stand(), (await db.staffAsk.findUniqueOrThrow({ where: { id: askId } })).answer]).toEqual([["stopped"], ["left_out", "left_out"], "taken_back"]);
+    expect(await start("sam")).toMatchObject({ status: 200, view: { ask: { seat: "own" } } });
+    expect((await answer("ava", (await page("ava")).ask!.id, body)).status).toBe(200);
+  });
+
+  it("is started when whoever asked for it has another job that can ask for it too", async () => {
+    await two();
+    const { askId, list } = await listed(db, idOf("noor"));
+    await atWork(db, idOf("noor"), "lead");
+    expect((await answer("ava", askId, await yes(list))).status).toBe(200);
+    expect(await runs()).toEqual(["approved"]);
+  });
+
   it("sends nothing more once somebody stops it in the middle of the hour", async () => {
     const { ask, run, list } = await started(), sends: string[] = [], stops: number[] = [];
     expect((await answer("ava", ask, await yes(list))).status).toBe(200);
@@ -407,19 +426,45 @@ describe("a payout nobody can explain", () => {
     expect([await stateOf(id), (await page()).lost]).toMatchObject(["paid", [{ id, state: "arrived" }]]);
   });
 
-  it("writes nothing down while Coinflow answers about another payout", async () => {
-    const { id, runId } = await lostPay(db, "wren"), at = new Date(), ODD = "Coinflow answered about another payout, so nothing was written down. Write to Coinflow about it.";
+  it.each(leaves)("doesn't count what somebody wrote down who then %s, and Coinflow isn't even asked", async (_, tick, goes) => {
+    if (tick) here.noor = await atWork(db, idOf("noor"), "help", ["money"]);
+    const { id } = await lostPay(db, "wren"), ask = await asked(id, "not_sent"), code = await numbersNow();
+    await goes(db, idOf("noor"));
+    found.mockClear();
+    expect(await answer("ava", ask, { do: "yes", code })).toMatchObject({ status: 409, says: LEFT });
+    expect([found.mock.calls.length, await stateOf(id), await db.payoutCall.count({ where: { payoutId: id, what: "written" } }), (await db.staffAsk.findUniqueOrThrow({ where: { id: ask } })).answer]).toEqual([0, "sending", 0, "taken_back"]);
+    expect((await page("sam")).lost).toMatchObject([{ id, state: "asking-coinflow", ask: null }]);
+    // Somebody else who read the letter writes it down.
+    const { pay } = await about("sam", id, await says("arrived"));
+    expect((await answer("ava", pay!.ask!.id, { do: "yes", code })).status).toBe(200);
+    expect(await stateOf(id)).toBe("paid");
+  });
+
+  it("counts it when whoever wrote it down has another job that can do that too", async () => {
+    const { id } = await lostPay(db, "wren"), ask = await asked(id);
+    await atWork(db, idOf("noor"), "lead");
+    expect((await answer("ava", ask, { do: "yes", code: await numbersNow() })).status).toBe(200);
+    expect(await stateOf(id)).toBe("paid");
+  });
+
+  it("takes an ask back once Coinflow answers about another payout, and then takes what it writes about that", async () => {
+    const { id, runId } = await lostPay(db, "wren"), at = new Date();
     await db.payout.create({ data: { runId, userId: idOf("kai"), wayId: "gone", cents: 1_000, sentCents: 1_000, state: "sent", providerId: "co-other", sendingAt: at, sentAt: at, createdAt: at } });
     const ask = await asked(id, "not_sent");
     found.mockImplementation(async () => ({ id: "co-other", status: "paid" }));
     await quietly(async () => {
-      expect(await about("noor", id)).toMatchObject({ status: 409, says: ODD, pay: { state: "asked", search: "none", held: false } });
-      expect(await answer("ava", ask, { do: "yes", code: await numbersNow() })).toMatchObject({ status: 409, says: ODD });
+      expect(await answer("ava", ask, { do: "yes", code: await numbersNow() })).toMatchObject({ status: 409, says: CHANGED });
+      expect([(await db.staffAsk.findUniqueOrThrow({ where: { id: ask } })).answer, await stateOf(id), await db.payoutCall.count({ where: { payoutId: id, what: "written" } })]).toEqual(["taken_back", "sending", 0]);
+      expect(await about("noor", id)).toMatchObject({ status: 200, same: true, pay: { state: "asking-coinflow", search: "another", held: false, can: ["arrived", "not_sent", "came_back"], ask: null } });
+      // Whose number it is, is on no page. A press from a page that didn't say so yet is refused, and so is that number.
+      expect(JSON.stringify(await page())).not.toContain("co-other");
+      const code = await numbersNow(1);
+      expect(await about("noor", id, await says("not_sent", { code }))).toMatchObject({ status: 409, says: CHANGED, pay: { search: "another", ask: null } });
+      expect(await about("noor", id, await says("arrived", { code, search: "another", reference: "co-other" }))).toMatchObject({ status: 409, says: "That isn't a number Coinflow gave for this payout. Check it." });
+      const next = await asked(id, "not_sent", { code, search: "another" });
+      expect((await page("ava")).lost).toMatchObject([{ state: "asked", ask: { seat: "second", said: "not_sent", search: "another" } }]);
+      expect((await answer("ava", next, { do: "yes", code: await numbersNow() })).status).toBe(200);
     });
-    expect([(await db.staffAsk.findUniqueOrThrow({ where: { id: ask } })).answer, await stateOf(id), await db.payoutCall.count({ where: { payoutId: id, what: "written" } })]).toEqual([null, "sending", 0]);
-    // The ask still waits, for a search that is about this one.
-    found.mockImplementation(async () => ({ none: true }));
-    expect((await answer("ava", ask, { do: "yes", code: await numbersNow() })).status).toBe(200);
     expect(await stateOf(id)).toBe("failed");
   });
 
@@ -516,6 +561,21 @@ describe("a second list", () => {
       expect(await start("noor")).toMatchObject({ status: 200, view: { ask: { n: 1, cents: 30_000 } } });
     });
     expect([found.mock.calls, await runs()]).toEqual([[[id!], [id!]], ["stopped", "asked"]]);
+  });
+
+  it("puts them on the list again once two people wrote down what Coinflow says about that, for as long as it answers the same", async () => {
+    const [id] = await stopped(["fern", "failed"], ["moss", "sent"]);
+    found.mockImplementation(async () => ({ id: "co-moss", status: "paid" }));
+    await quietly(async () => {
+      expect((await start("noor")).status).toBe(409);
+      expect((await page()).lost).toMatchObject([{ id, name: "fern", state: "asking-coinflow", search: "another", held: false, can: ["arrived", "not_sent", "came_back"] }]);
+      const { pay } = await about("noor", id!, { coinflowSays: "not_sent", reference: null, why: "It never went.", code: await numbersNow(), alone: false, search: "another" });
+      expect((await answer("sam", pay!.ask!.id, { do: "yes", code: await numbersNow() })).status).toBe(200);
+      expect((await page()).next).toMatchObject({ count: 2, cents: 120_000 });
+      expect(await about("noor", id!)).toMatchObject({ status: 200, same: true, pay: { state: "not-sent", can: [] } });
+    });
+    expect(await whyNot("fern")).toBeUndefined();
+    expect(await start("noor", { code: await numbersNow(1) })).toMatchObject({ status: 200, view: { ask: { n: 2, cents: 120_000 } } });
   });
 
   it("keeps them off the list of a later month too, until Coinflow says something about their own payout", async () => {

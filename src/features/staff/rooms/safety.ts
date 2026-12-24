@@ -10,7 +10,7 @@ import { may } from "../jobs.ts";
 import { askWith, closedWith, makeAsk, settleAsk, stillHere, stillOnStaff, takeStanding, type AskTx } from "../repository.ts";
 import { moneyOn } from "../../money/money.ts";
 import { ASK_WHY_LONGEST, type CodeProblem } from "./asks.browser.ts";
-import { banAsks, checkBan, isCodeProblem, kindOf, KINDS, noCode, seatOf, typedCode, yesTo } from "./asks.ts";
+import { askerGone, banAsks, checkBan, isCodeProblem, kindOf, KINDS, noCode, seatOf, typedCode, yesTo } from "./asks.ts";
 import { listIn } from "./payday.ts";
 import { LIFT_WHY_LONGEST, STRIKE_NOTE_LONGEST, type Asked, type Decided, type Refused, type SafetyRow, type SafetyView, type Standing } from "./safety.browser.ts";
 import { pressOf } from "./record.ts";
@@ -148,7 +148,8 @@ export const answerAsk: PressRun = async (access, fields, { params, locals }) =>
     : { answer: "taken_back", action: "ask.take_back", room, detail, money, run, seat: async () => ask.askedById === userId && can(kind.ask) ? { doneAlone: false } : null });
   return asked(access, ask.subject?.kind === "account" ? ask.about : null, async () => {
     // Only for someone whose yes would count. Anybody else is refused below, as ever.
-    const asks = act === "yes" && ask.answer === null && kind.before && ["second", "alone"].includes(await seatOf(staff, ask, name)) && await stillHere(staff), gone = asks ? await kind.before!(ask, locals.root) : null;
+    const asks = act === "yes" && ask.answer === null && kind.money && ["second", "alone"].includes(await seatOf(staff, ask, name)) && await stillHere(staff);
+    const gone = asks ? await askerGone(ask, name) ?? await kind.before?.(ask, locals.root) : null;
     if (gone) {
       await settleAsk(ask, { staff, press: { ...by.press, why: gone } }, { answer: "taken_back", action: "ask.take_back", room, detail, money, run, seat: async () => ({ doneAlone: false }) });
       throw new GameError(gone, 409);

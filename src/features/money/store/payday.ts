@@ -10,7 +10,7 @@ import { isListed, payState, unconfirmed, wayFor, type Payee, type PayState, typ
 import { isAmount, RUKEN } from "../cash-out.ts";
 import type { Payouts, Way } from "../ports.ts";
 import { shareOut } from "../sums.ts";
-import { CashOutRefused, cashOutStops, oddPayouts, readyNow, rukenWay, type HeldReady } from "./cash-out.ts";
+import { CashOutRefused, cashOutStops, oddOnes, oddPayouts, readyNow, rukenWay, type HeldReady } from "./cash-out.ts";
 import { inLedger, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 import { splitsOf } from "./shares.ts";
 import { markWay } from "./ways.ts";
@@ -99,13 +99,10 @@ export async function refusedTwice(only?: readonly string[], tx: LedgerTx = pris
 
 /**
  * Every payout that failed or came back and whose last answer was about another payout, of any month, or of `only` these people. Nobody knows what became of that money, so
- * whoever it was for is on no list until the provider says something about their own payout.
+ * whoever it was for is on no list until the provider says something about their own payout, or two people enter what it wrote.
  */
-export const unsettled = (only?: readonly string[], tx: LedgerTx = prisma()) => tx.$queryRaw<{ id: string; userId: string }[]>(Prisma.sql`
-  SELECT p."id", p."userId" FROM "Payout" p JOIN LATERAL (
-    SELECT c."answer" FROM "PayoutCall" c WHERE c."payoutId" = p."id" AND c."what" = 'find' AND c."answer" <> 'down' AND c."answer" NOT LIKE 'number:%' ORDER BY c."at" DESC LIMIT 1
-  ) said ON said."answer" LIKE 'another:%'
-  WHERE p."userId" ${only === undefined ? Prisma.sql`IS NOT NULL` : Prisma.sql`= ANY(${[...only]})`} AND p."state" IN ('failed', 'returned') ORDER BY p."id"`);
+export const unsettled = async (only?: readonly string[], tx?: LedgerTx): Promise<{ id: string; userId: string }[]> =>
+  (await oddOnes(tx, only)).flatMap(({ id, userId, state }) => userId && (state === "failed" || state === "returned") ? [{ id, userId }] : []);
 
 /** Each of these people, by their id, with what they are owed. `only` says whom `refusedTwice()` and `unsettled()` have to look at. */
 async function peopleWith(tx: LedgerTx, owed: ReadonlyMap<string, bigint>, clock: Clock, only?: readonly string[]): Promise<PersonOwed[]> {
@@ -461,7 +458,7 @@ const placeOf = (way: { token: string | null; address: string | null; network: s
  * they are owed stays theirs. They get what they are still owed and never more than the list said.
  *
  * A cash-out goes whole or not at all. `asks`: the provider has to say first what it holds, and `heard` is its answer. `left_out` is also when less is ready by then, or the owner chose another place.
- * It `waits` for as long as the provider answers about another payout.
+ * It `waits` for as long as the provider answers about another payout and nobody entered what it wrote about that.
  */
 export const setAside = (id: string, clock: Clock = systemClock, heard?: HeldReady): Promise<ToSend | "waits" | "left_out" | "asks"> => inLedger(async tx => {
   const { userId, wayId, state, cents: listed, run } = await holdPayout(tx, id), now = new Date(clock.epochMs());

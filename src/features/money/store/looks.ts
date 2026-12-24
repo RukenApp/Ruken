@@ -4,6 +4,7 @@ import { prisma } from "../../../lib/server/db.ts";
 import { monthOf } from "../calendar.ts";
 import { DOUBT_MS, doubtsPaid, isAnother, lastSearch, movesTo, movesWritten, notFound, stillWritten, type Asked, type Written } from "../looks.ts";
 import type { Found } from "../ports.ts";
+import { oddOnes } from "./cash-out.ts";
 import { inLedger, openMonth, postEntry, type LedgerTx } from "./ledger.ts";
 import { callsOf, dropWays, holdPayout, movePayout, noteCall } from "./payday.ts";
 import { markWay } from "./ways.ts";
@@ -12,18 +13,18 @@ import { markWay } from "./ways.ts";
 // and `daily.ts`, and nobody here asks it.
 
 /** Another order each time, so that the same few it never answers about don't hold up all the others for good. */
-const inTurn = (ids: readonly { id: string }[], now: number) =>
-  ids.map(({ id }) => ({ id, turn: createHash("sha256").update(id + " " + now).digest("hex") })).sort((a, b) => a.turn < b.turn ? -1 : 1).map(({ id }) => ({ id }));
+const inTurn = <One extends { id: string }>(ones: readonly One[], now: number): One[] =>
+  ones.map(one => ({ one, turn: createHash("sha256").update(one.id + " " + now).digest("hex") })).sort((a, b) => a.turn < b.turn ? -1 : 1).map(({ one }) => one);
 
 const MINUTE_MS = 60_000, DAY_MS = 24 * 60 * MINUTE_MS;
 /** One that was only just sent has its answer written down first. */
 const YOUNG_MS = 2 * MINUTE_MS;
-/** What to ask about each hour: first every payout nobody knows about, and then those the provider has and hasn't handed over. A cash-out by Ruken is one like any other. */
-export async function payoutsOut(clock: Clock = systemClock): Promise<{ id: string }[]> {
-  const now = clock.epochMs(), old = { lte: new Date(now - YOUNG_MS) };
-  const sending = await prisma().payout.findMany({ where: { state: "sending", sendingAt: old }, select: { id: true } });
-  const sent = await prisma().payout.findMany({ where: { state: "sent", sentAt: old }, select: { id: true } });
-  return [...inTurn(sending, now), ...inTurn(sent, now)];
+/** What to ask about each hour: first every payout nobody knows about, and then those the provider has and hasn't handed over. A cash-out by Ruken is one like any other, and `own` says which that is. */
+export async function payoutsOut(clock: Clock = systemClock): Promise<{ id: string; own: boolean }[]> {
+  const now = clock.epochMs(), old = { lte: new Date(now - YOUNG_MS) }, select = { id: true, userId: true } as const;
+  const sending = await prisma().payout.findMany({ where: { state: "sending", sendingAt: old }, select });
+  const sent = await prisma().payout.findMany({ where: { state: "sent", sentAt: old }, select });
+  return [...inTurn(sending, now), ...inTurn(sent, now)].map(({ id, userId }) => ({ id, own: userId === null }));
 }
 
 /** For how long one that ended is asked about each day. A bank can send money back days later, and one that failed can turn out to have gone. */
@@ -74,7 +75,10 @@ export const keepLook = (id: string, found: Found, clock: Clock = systemClock): 
     return "moved";
   }
   if (await tx.payout.count({ where: { providerId: found.id, id: { not: id } } })) {
-    await note("another:" + found.id);
+    const other = "another:" + found.id;
+    await note(other);
+    // Two people entered what the provider wrote about this very answer, so it is nothing new.
+    if (stillWritten(calls, other)) return stays("same");
     console.error(`Payout ${id} was found with the number of another one`);
     return stays("odd");
   }
@@ -99,30 +103,32 @@ export const keepLook = (id: string, found: Found, clock: Clock = systemClock): 
 /** After this long nobody can explain a payout that is `sending`. */
 const SENDING_MS = DAY_MS;
 /** `userId` is null for a cash-out by Ruken. */
-export interface Unexplained { id: string; userId: string | null; cents: number; state: Asked; sendingAt: Date; month: string }
+export interface Unexplained { id: string; userId: string | null; cents: number; state: Asked; sendingAt: Date; month: string; /** The provider answers about another payout. */ odd: boolean }
 /**
  * Every payout nobody can explain, the oldest first, or `only` this one if it is such a payout. Someone writes to the provider about each, and two people enter its answer
  * with `coinflowSaid()`. One that is `paid` can only be in doubt once the search said `stuck` or something was written about it.
+ * One the search answers about with another payout's number is here at once, also when it failed or came back: no later look has to explain that. Only one that is `sending` has its day first.
  */
 export async function unexplained(clock: Clock = systemClock, only?: string, tx: LedgerTx = prisma()): Promise<Unexplained[]> {
-  const now = clock.epochMs(), rows = await tx.payout.findMany({
+  const now = clock.epochMs(), odd = new Set((await oddOnes(tx)).map(({ id }) => id)), rows = await tx.payout.findMany({
     where: { ...(only !== undefined && { id: only }), OR: [
       { state: "sending", sendingAt: { lt: new Date(now - SENDING_MS) } }, { state: "sent", sentAt: { lt: new Date(now - DOUBT_MS) } },
       { state: "paid", calls: { some: { OR: [{ what: "written" }, { what: "find", answer: "stuck" }] } } },
+      { state: { in: ["sent", "paid", "failed", "returned"] }, id: { in: [...odd] } },
     ] },
     orderBy: [{ sendingAt: "asc" }, { id: "asc" }],
     select: { id: true, userId: true, sentCents: true, state: true, sendingAt: true, run: { select: { period: true } }, calls: { orderBy: { at: "asc" }, select: { what: true, answer: true, at: true } } },
   });
-  return rows.flatMap(({ id, userId, sentCents, state, sendingAt, run, calls }) => !isAsked(state) || sentCents === null || !sendingAt || state === "paid" && !doubtsPaid(calls, new Date(now))
-    ? [] : [{ id, userId, cents: sentCents, state, sendingAt, month: run.period }]);
+  return rows.flatMap(({ id, userId, sentCents, state, sendingAt, run, calls }) => !isAsked(state) || sentCents === null || !sendingAt || state === "paid" && !odd.has(id) && !doubtsPaid(calls, new Date(now))
+    ? [] : [{ id, userId, cents: sentCents, state, sendingAt, month: run.period, odd: odd.has(id) }]);
 }
 
 /**
- * `off`: there is no provider. `down`: the search doesn't answer, so nothing is entered. `odd`: it answers about another payout, so nothing is either. `state`: this answer can't be entered for a payout that stands there.
+ * `off`: there is no provider. `down`: the search doesn't answer, so nothing is entered. `state`: this answer can't be entered for a payout that stands there.
  * `early`: it can still explain itself. `number`: the provider's number is missing, or is another payout's. `old`: the search was asked
  * too long ago. `changed`: the payout moved, or the search says something else, since the first of the two asked. Then their ask is over.
  */
-export type WrittenProblem = "off" | "down" | "odd" | "state" | "early" | "number" | "old" | "changed";
+export type WrittenProblem = "off" | "down" | "state" | "early" | "number" | "old" | "changed";
 export class WrittenRefused extends Error {
   override readonly name = "WrittenRefused";
   readonly problem: WrittenProblem;
@@ -148,8 +154,10 @@ export interface WrittenAnswer { payoutId: string; said: Written; number: string
 /** Why it can't be entered now, or null. For the one who asks, and again with the yes. A return can be entered for a `paid` one at any time, because the search may never show it. */
 export async function writtenProblem(tx: LedgerTx, { payoutId, said, number }: WrittenAnswer, clock: Clock = systemClock): Promise<WrittenProblem | null> {
   const payout = await tx.payout.findUnique({ where: { id: payoutId }, select: { state: true, providerId: true } });
-  if (!payout || !isAsked(payout.state) || !movesWritten(payout.state, said)) return "state";
-  if (!(payout.state === "paid" && said === "came-back") && !(await unexplained(clock, payoutId, tx)).length) return "early";
+  if (!payout || !isAsked(payout.state)) return "state";
+  const [lost] = await unexplained(clock, payoutId, tx);
+  if (!movesWritten(payout.state, said, lost?.odd)) return "state";
+  if (!lost && !(payout.state === "paid" && said === "came-back")) return "early";
   if (said === "never-sent" && !payout.providerId) return number === null ? null : "number";
   if (!number || !/^\S{1,200}$/.test(number) || await tx.payout.count({ where: { providerId: number, id: { not: payoutId } } })) return "number";
   // An answer about a number we never saw for this payout is about something else.
@@ -161,17 +169,16 @@ const HEARD_MS = 2 * MINUTE_MS;
 /**
  * Enters what the provider answered in writing, which two people agreed on, and moves the payout there. It belongs in the transaction of the second yes,
  * under the ledger's lock, which is taken before the ask's row, and right after `askAbout()`. `asked` is what `askAbout()` answered before the first press. It throws
- * `WrittenRefused` when it can't be entered any more, and then no yes is kept either. It counts until the search says something else than now.
+ * `WrittenRefused` when it can't be entered any more, and then no yes is kept either. It counts until the search says something else than now, also when that is another payout's number.
  */
 export async function coinflowSaid(tx: LedgerTx, answer: WrittenAnswer, asked: Stands, clock: Clock = systemClock): Promise<Asked> {
   const { payoutId: id, said, number } = answer, payout = await holdPayout(tx, id), now = new Date(clock.epochMs());
   const search = lastSearch(await callsOf(tx, id));
   // The hour can have asked since the second look. Then nothing new is known of this one, and the ask still waits.
   if (search?.answer === "down") throw new WrittenRefused("down");
-  if (search && isAnother(search.answer)) throw new WrittenRefused("odd");
   if (!search || search.answer !== asked.search || payout.state !== asked.state || payout.turn !== asked.turn) throw new WrittenRefused("changed");
   if (now.getTime() - search.at.getTime() > HEARD_MS) throw new WrittenRefused("old");
-  const problem = await writtenProblem(tx, answer, clock), moves = movesWritten(asked.state, said);
+  const problem = await writtenProblem(tx, answer, clock), moves = movesWritten(asked.state, said, isAnother(asked.search));
   if (problem || !moves) throw new WrittenRefused(problem ?? "state");
 
   await noteCall(tx, id, "written", [said, asked.search, ...number === null ? [] : [number]].join(" "), now);

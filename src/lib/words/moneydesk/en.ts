@@ -40,6 +40,8 @@ export const words = {
     started: (name: string, when: string) => `${name} started it ${when}`, yes: (name: string, when: string) => `${name} said yes ${when}`,
     you: (when: string) => `You started it ${when}`, waiting: "Waiting for a second yes. Nothing changes until then.", askYes, takeBack, back,
     moved: "This changed since it was asked. Look again, then ask again.", takenBack: "Taken back. Nothing changed.",
+    /** Whoever asked was ended or paused, or has another job now. The ask is taken back. */
+    left: "Whoever asked for this can't ask for it any more, so it doesn't count. Ask again if it's still right.",
     /** No answer came in time, and the ask isn't open any more. */
     late: "This was answered. It took longer than usual.",
     /** What each ask says. Who answers must have the right job, and can't be the one who asked. */
@@ -261,11 +263,11 @@ export const words = {
       number: "Coinflow's number for this payout", noNumber: "Type Coinflow's number first.", why: "What did it write?", go: askYes, asked: "Asked for a second yes.", down: `${noAnswer} Nothing was written down.`,
       changed: "Coinflow's answer changed since this was asked, so it doesn't count. Look at it again.", done: `Written down. ${recorded}`,
       old: "That took too long. Press again.", badNumber: "That isn't a number Coinflow gave for this payout. Check it.", gave: (number: string) => `Coinflow's number: ${number}`, open: "Open the payout",
-      odd: "Coinflow answered about another payout, so nothing was written down. Write to Coinflow about it.",
       /** What Coinflow's search said last. Both people read it, because what they write down can say something else. */
       search: {
         none: "Coinflow's search doesn't find it.", sent: "Coinflow's search still says it was sent.", paid: "Coinflow's search still says it was paid.",
         failed: "Coinflow's search says it failed.", returned: "Coinflow's search says it came back.", stuck: "Coinflow's search says it failed, but not that the money is back.",
+        another: "Coinflow's search answers about another payout.",
       },
       /** The number itself is never shown: whoever enters an answer reads it in Coinflow's letter. */
       held: "We have a number from Coinflow for this payout, and it gives one when it takes a payout. The number in its letter has to be that one.",

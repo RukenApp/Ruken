@@ -233,6 +233,7 @@
 <Story asChild name="Payday what Coinflow answered without its number"><Payday {onback} {onagain} view={withLost()} sample={{ lost: { ...typedIt, number: "", says: "Type Coinflow's number first." } }} /></Story>
 <Story asChild name="Payday what Coinflow answered alone"><Payday {onback} {onagain} view={withLost({ alone: true })} sample={{ lost: { ...typedIt, said: "not_sent" } }} /></Story>
 <Story asChild name="Payday never sent while Coinflow still says it was"><Payday {onback} {onagain} view={withLost({ search: "sent", held: true })} sample={{ lost: { ...typedIt, said: "not_sent", number: "" } }} /></Story>
+<Story asChild name="Payday Coinflow answers about another payout"><Payday {onback} {onagain} view={withLost({ search: "another", held: true })} sample={{ lost: { ...typedIt, said: "not_sent", number: "" } }} /></Story>
 <Story asChild name="Payday what Coinflow answered saving"><Payday {onback} {onagain} view={withLost()} sample={{ lost: { ...typedIt, saving: "ask" } }} /></Story>
 <Story asChild name="Payday what Coinflow answered waits for your yes"><Payday {onback} {onagain} view={withLost({ state: "asked", can: [], ask: saidAsk("second") })} /></Story>
 <Story asChild name="Payday never sent waits for your yes while Coinflow still says it was"><Payday {onback} {onagain} view={withLost({ state: "asked", can: [], search: "sent", held: true, ask: saidAsk("second", { said: "not_sent", search: "sent", held: true }) })} /></Story>

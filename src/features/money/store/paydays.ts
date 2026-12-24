@@ -66,16 +66,16 @@ const ENTERED_MS = 14 * 864e5;
 export interface LostPayout { id: string; userId: string | null; cents: number; state: Asked; reason: string | null; sentAt: Date; lost: boolean; can: Written[] }
 /** Every payout nobody can explain, those whose written answer was entered in the last 14 days, and `picked`, the oldest first. With `alone` only `picked`. `of` leaves out the others' or Ruken's own. */
 export async function lostPayouts({ picked, alone, of }: { picked?: string; alone?: boolean; of?: "makers" | "ruken" }, clock: Clock = systemClock): Promise<LostPayout[]> {
-  const lost = new Set((await unexplained(clock, alone ? picked : undefined)).map(({ id }) => id)), entered = { what: "written", at: { gte: new Date(clock.epochMs() - ENTERED_MS) } } as const, one = picked === undefined ? [] : [{ id: picked }];
+  const lost = new Map((await unexplained(clock, alone ? picked : undefined)).map(({ id, odd }) => [id, odd])), entered = { what: "written", at: { gte: new Date(clock.epochMs() - ENTERED_MS) } } as const, one = picked === undefined ? [] : [{ id: picked }];
   const rows = await prisma().payout.findMany({
-    where: { run: { kind: of }, state: { in: ["sending", "sent", "paid", "failed", "returned"] }, OR: alone ? one : [{ id: { in: [...lost] } }, { calls: { some: entered } }, ...one] },
+    where: { run: { kind: of }, state: { in: ["sending", "sent", "paid", "failed", "returned"] }, OR: alone ? one : [{ id: { in: [...lost.keys()] } }, { calls: { some: entered } }, ...one] },
     orderBy: [{ sendingAt: "asc" }, { id: "asc" }], select: { id: true, userId: true, sentCents: true, cents: true, state: true, reason: true, sendingAt: true, createdAt: true },
   });
   return rows.map(({ id, userId, sentCents, cents, state: stands, reason, sendingAt, createdAt }): LostPayout => {
     const state = stands as Asked, isLost = lost.has(id);
     return { id, userId, cents: sentCents ?? cents, state, reason, sentAt: sendingAt ?? createdAt, lost: isLost,
       // A return can be entered for a `paid` one at any time, because the search may never show it.
-      can: (["arrived", "never-sent", "came-back"] as const).filter(said => movesWritten(state, said) && (isLost || state === "paid" && said === "came-back")) };
+      can: (["arrived", "never-sent", "came-back"] as const).filter(said => movesWritten(state, said, lost.get(id)) && (isLost || state === "paid" && said === "came-back")) };
   });
 }
 

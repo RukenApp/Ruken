@@ -112,15 +112,25 @@ export class CashOutRefused extends Error {
 export interface HeldReady { readyCents: number; heardAt: Date }
 
 /**
- * Each payout the provider answered about with another payout's number, the oldest first. Until a search explains it, nobody knows what the provider sent and to whom. For one that is `sending` that can be
- * the answer to a send or to a search, and a search that explains it moves it on, so while it is `sending` it isn't explained. For any other the last search counts. `own` is a cash-out by Ruken.
+ * Each payout the provider answered about with another payout's number, the oldest first, or those of `only` these people. Until a search explains it, or two people enter what the provider wrote about that very
+ * answer, nobody knows what it sent and to whom. For one that is `sending` that can be the answer to a send or to a search, and whatever explains it moves it on, so while it is `sending` it isn't explained. For any
+ * other the last search counts. What was written counts as `stillWritten()` has it: until the search says anything else than that same number.
  */
-export const oddPayouts = (tx: LedgerTx = prisma()): Promise<{ id: string; own: boolean }[]> => tx.$queryRaw<{ id: string; own: boolean }[]>`
-  SELECT p."id", p."userId" IS NULL AS "own" FROM "Payout" p
-  WHERE EXISTS (SELECT 1 FROM "PayoutCall" was WHERE was."payoutId" = p."id" AND was."what" = 'find' AND was."answer" LIKE 'another:%' AND NOT EXISTS (
-      SELECT 1 FROM "PayoutCall" later WHERE later."payoutId" = p."id" AND later."what" = 'find' AND later."answer" <> 'down' AND later."at" > was."at"))
+export const oddOnes = (tx: LedgerTx = prisma(), only?: readonly string[]) => tx.$queryRaw<{ id: string; userId: string | null; state: PayoutState }[]>(Prisma.sql`
+  SELECT p."id", p."userId", p."state" FROM "Payout" p
+  WHERE ${only === undefined ? Prisma.sql`TRUE` : Prisma.sql`p."userId" = ANY(${[...only]})`} AND (
+    EXISTS (SELECT 1 FROM "PayoutCall" was WHERE was."payoutId" = p."id" AND was."what" = 'find' AND was."answer" LIKE 'another:%' AND NOT EXISTS (
+      SELECT 1 FROM "PayoutCall" later WHERE later."payoutId" = p."id" AND later."what" = 'find' AND later."answer" <> 'down' AND later."answer" NOT LIKE 'number:%' AND later."at" > was."at"
+    ) AND NOT EXISTS (
+      SELECT 1 FROM "PayoutCall" wrote WHERE wrote."payoutId" = p."id" AND wrote."what" = 'written' AND split_part(wrote."answer", ' ', 2) = was."answer" AND NOT EXISTS (
+        SELECT 1 FROM "PayoutCall" since WHERE since."payoutId" = p."id" AND since."at" > wrote."at"
+          AND (since."what" = 'written' OR since."what" = 'find' AND since."answer" NOT IN (was."answer", 'down') AND since."answer" NOT LIKE 'number:%'))
+    ))
     OR p."state" = 'sending' AND EXISTS (SELECT 1 FROM "PayoutCall" said WHERE said."payoutId" = p."id" AND (said."what" = 'send' AND said."answer" LIKE 'sent:%' OR said."what" = 'find' AND said."answer" LIKE 'another:%'))
-  ORDER BY p."createdAt", p."id"`;
+  )
+  ORDER BY p."createdAt", p."id"`);
+/** The same, as a page names them. `own` is a cash-out by Ruken. */
+export const oddPayouts = async (tx?: LedgerTx): Promise<{ id: string; own: boolean }[]> => (await oddOnes(tx)).map(({ id, userId }) => ({ id, own: userId === null }));
 /**
  * What stops this much from going there, or null. It is asked before a cash-out is asked for, with the yes, and right before it is sent. An odd answer comes last: one that couldn't go
  * anyway ends at once, and doesn't wait for the provider to explain itself.
