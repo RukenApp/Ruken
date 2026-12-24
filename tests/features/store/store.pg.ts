@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, expect, it } from "bun:test";
+import { afterAll, beforeAll, expect, it, spyOn } from "bun:test";
+import * as sentry from "@sentry/sveltekit";
 import { isHttpError } from "@sveltejs/kit";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { seed } from "../../../scripts/seed-preview.ts";
@@ -338,4 +339,19 @@ it("gives a maker's own test every extra that is whole as they work on it, all l
   }
   const refused = await Promise.resolve(testLoad(playing(viewer))).catch((thrown: unknown) => thrown);
   expect(isHttpError(refused, 404)).toBe(true);
+}));
+
+it("still lets a maker play their game when its extras or its achievements can't be read, and reports it", () => inside(async () => {
+  const own: Viewer = { ...viewer, userId: maker }, reported = spyOn(sentry, "captureException").mockImplementation(() => "");
+  try {
+    for (const [table, extras, awards] of [["ExtraDraft", false, true], ["AchievementDraft", true, false]] as const) {
+      await database.prisma.$executeRawUnsafe(`ALTER TABLE "${table}" RENAME TO "Away"`);
+      try {
+        const loaded = await testLoad(playing(own)) as { play: { game: { slug: string } }; store: { state: string; rows: object[] }; awards: object[] };
+        expect(loaded, table).toMatchObject({ play: { game: { slug } }, store: { state: "open" } });
+        expect([loaded.store.rows.length > 0, loaded.awards.length > 0], table).toEqual([extras, awards]);
+      } finally { await database.prisma.$executeRawUnsafe(`ALTER TABLE "Away" RENAME TO "${table}"`); }
+    }
+    expect(reported).toHaveBeenCalledTimes(2);
+  } finally { reported.mockRestore(); }
 }));

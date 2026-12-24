@@ -52,7 +52,9 @@ for (const story of stories)
       await page.setViewportSize(viewport);
       for (const pay of await card(page).locator(".actions button").all()) await expect(pay, name).toBeInViewport({ ratio: 1 });
       if (["choosing", "filling", "paying", "declined", "offline", "unsure", "walletPick", "walletWaiting", "walletScan", "walletNo"].includes(drawn))
-        await expect(card(page).locator(".actions").getByText("This can't be refunded."), name).toBeInViewport({ ratio: 1 });
+        // Nobody pays in a maker's test, so there it says neither this nor who keeps the card safe.
+        await (story.name.endsWith("in a test") ? expect(card(page), name).not.toContainText(/refunded|Coinflow/)
+          : expect(card(page).locator(".actions").getByText("This can't be refunded."), name).toBeInViewport({ ratio: 1 }));
       await checkAxe(page);
     }
   });
