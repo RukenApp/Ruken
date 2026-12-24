@@ -15,6 +15,10 @@ export const LIMITS = {
   streamsADay: 20,
 } as const;
 
+/** Uploads into one post that can start in a day, and ever. Whoever gives one its number asks both (unit A3): only what is sent counts above. */
+export const UPLOADS_A_DAY = 5;
+export const UPLOADS_MOST = 20;
+
 /** A draft with no file for this long gives its place among everybody's back. */
 export const EMPTY_DRAFT_MS = 60 * 60_000;
 /** A draft goes this long after it was made, and so does the file of a new clip that was never sent, after it came. It says where it was filmed. */

@@ -11,7 +11,11 @@ import type { NoClip } from "../posts.ts";
 import type { Why } from "../states.ts";
 
 type Tx = Prisma.TransactionClient;
-/** Locks a post as possible harm to a child, in the transaction it is given, which holds the post. Only `childsafety` has one, and it is above `creators`. */
+/**
+ * Locks a post as possible harm to a child, in the transaction it is given, which holds the post. Only `childsafety` has one, and it is above
+ * `creators`. It writes rows and nothing else. Whoever hands it over has the file copied once the answer has gone, and the hourly job tries again
+ * what failed: a delete that takes longer, or fails, would tell its creator that somebody reported the clip.
+ */
 export type LockPost = (tx: Tx, postId: string, now: Date) => Promise<void>;
 /** Who posts, and whether somebody under 18 may. */
 type Poster = Pick<Viewer, "userId" | "ageBand"> & { young: boolean };
@@ -44,9 +48,10 @@ async function gameFor(tx: Tx, { userId, ageBand, young }: Poster, where: { slug
 type Counts = Record<"atOnce" | "hour" | "day" | "kept" | "everybody" | "newPeople", number> & { ours: boolean; shown: boolean };
 /**
  * What counts for each limit of section 3.5 now. A clip in the place of another counts as a new one, and the first of a post doesn't count
- * twice. `sending` is a draft that is being sent, which isn't counted among the drafts then.
+ * twice. `sending` is a draft that is being sent or given back, which isn't counted among the drafts then. Everybody waits while this reads, so
+ * it reads no table whole.
  */
-async function countsOf(tx: Tx, userId: string, now: Date, sending = ""): Promise<Counts> {
+export async function countsOf(tx: Tx, userId: string, now: Date, sending = ""): Promise<Counts> {
   const today = chicagoDay(now).from, hour = new Date(now.getTime() - 60 * 60_000), fresh = new Date(now.getTime() - EMPTY_DRAFT_MS);
   const since = hour < today ? hour : today;
   const [counts] = await tx.$queryRaw<Counts[]>`
@@ -64,7 +69,7 @@ async function countsOf(tx: Tx, userId: string, now: Date, sending = ""): Promis
         AND (c."cameAt" IS NOT NULL OR p."createdAt" > ${fresh}::timestamptz)
     ), shown AS (
       SELECT DISTINCT "creatorUserId" AS "who" FROM "CreatorPost"
-      WHERE "kind" = 'clip' AND "shownAt" IS NOT NULL AND ("creatorUserId" = ${userId} OR "creatorUserId" IN (SELECT "who" FROM everybody))
+      WHERE "kind" = 'clip' AND "shownAt" IS NOT NULL AND "creatorUserId" IN (SELECT "who" FROM everybody UNION SELECT ${userId}::text)
     )
     SELECT
       (SELECT count(*) FROM "CreatorPost" WHERE "creatorUserId" = ${userId} AND "kind" = 'clip' AND "state" IN ('making', 'waiting'))::int AS "atOnce",
@@ -88,13 +93,18 @@ function overLimit(now: Counts, { adds, keeps }: { adds: boolean; keeps: boolean
   return now.everybody >= LIMITS.everybodyADay || !now.shown && now.newPeople >= LIMITS.newPeopleADay ? "busy" : null;
 }
 
+/** Makes a draft. Their empty one of the same game is given back instead while it still has its place, so a second press uses up nothing. */
 export const addDraft = (poster: Poster, { game, bytes, type }: { game: string; bytes: number; type: string }, now: Date) => prisma().$transaction(async tx => {
   await takeTurns(tx, poster.userId);
   const found = await gameFor(tx, poster, { slug: game }, now);
   if ("problem" in found) return found;
-  const problem = overLimit(await countsOf(tx, poster.userId, now), { adds: true, keeps: true });
+  const empty = await tx.creatorPost.findFirst({
+    where: { creatorUserId: poster.userId, gameId: found.id, kind: "clip", state: "draft", createdAt: { gt: new Date(now.getTime() - EMPTY_DRAFT_MS) }, clip: { uploads: 0 } },
+    orderBy: { createdAt: "desc" }, select: { id: true },
+  });
+  const problem = overLimit(await countsOf(tx, poster.userId, now, empty?.id), { adds: !empty, keeps: !empty });
   if (problem) return { problem };
-  return tx.creatorPost.create({
+  return empty ?? tx.creatorPost.create({
     data: { kind: "clip", state: "draft", creatorUserId: poster.userId, gameId: found.id, createdAt: now, clip: { create: { type, bytes } } }, select: { id: true },
   });
 });
@@ -134,7 +144,7 @@ export const saveClip = (poster: Poster, postId: string, { says, send }: { says:
   });
 
 /**
- * Deletes a clip of theirs, and says which of its files go: all, all but what our AI may still be looking at, or none, as its case needs them.
+ * Deletes a clip of theirs, and says which of its files go: all, all but what our AI looked at, or none, as its case needs them.
  * Null when there is nothing to delete. One that somebody reported as possible harm to a child, with no answer yet, is locked first, and all
  * of it or nothing is saved: the database refuses the row below for a clip that `lock` left unlocked.
  */
@@ -150,17 +160,21 @@ export const dropOwn = (userId: string, postId: string, lock: LockPost, now: Dat
   await tx.creatorPost.update({ where: { id: postId }, data: { state: "deleted" } });
   await tx.fanClip.update({ where: { postId }, data: { says: null } });
   await tx.creatorReport.updateMany({ where: open, data: { closedAt: now, closedAs: "gone" } });
-  // A look that ran past its day can still be running once its clip has failed.
-  return own.state === "waiting" || own.state === "failed" ? "but_look" : "all";
+  // Once anything of it was sent, a look or a lock can still be open, also of a clip that another took the place of. The sweep knows when none is.
+  return own.state === "draft" ? "all" : "but_look";
 });
 
 /** The clips that nobody sent for a day: a draft since it was made, and a new one in the place of another since it was here. */
-export const unsentSince = (before: Date) => prisma().$queryRaw<{ id: string; userId: string }[]>`
-  SELECT p."id", p."creatorUserId" AS "userId" FROM "CreatorPost" p JOIN "FanClip" c ON c."postId" = p."id"
-  WHERE p."state" = 'draft' AND p."createdAt" < ${before}::timestamptz
-    OR p."state" IN ('sent_back', 'failed') AND c."cameAt" < ${before}::timestamptz
+export async function unsentSince(before: Date): Promise<{ id: string; userId: string }[]> {
+  const drafts = await prisma().$queryRaw<{ id: string; userId: string }[]>`
+    SELECT "id", "creatorUserId" AS "userId" FROM "CreatorPost" WHERE "state" = 'draft' AND "createdAt" < ${before}::timestamptz ORDER BY "id" LIMIT 1000`;
+  const again = await prisma().$queryRaw<{ id: string; userId: string }[]>`
+    SELECT p."id", p."creatorUserId" AS "userId" FROM "CreatorPost" p JOIN "FanClip" c ON c."postId" = p."id"
+    WHERE p."state" IN ('sent_back', 'failed') AND c."cameAt" < ${before}::timestamptz
       AND NOT EXISTS (SELECT FROM "FanClipSent" s WHERE s."postId" = c."postId" AND s."round" = c."round")
-  ORDER BY p."id" LIMIT 1000`;
+    ORDER BY p."id" LIMIT 1000`;
+  return [...drafts, ...again];
+}
 /** Lets go of one of those, and answers the folder of its files. A draft goes whole. Any other keeps its words and its state, and only its new file goes. */
 export const dropUnsent = (userId: string, postId: string, before: Date) => prisma().$transaction(async tx => {
   const own = await holdOwn(tx, userId, postId);

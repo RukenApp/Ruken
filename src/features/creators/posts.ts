@@ -51,7 +51,9 @@ export async function sendClip(root: AppRoot, viewer: Viewer, postId: string, wa
   return kept === "kept" ? { problem: "break" } : kept;
 }
 
-/** All of a post's files, or all but what our AI looks at. That goes when its look is over. */
+/** A file that didn't go says only whose it is, as an error of the store can hold more. The hourly job takes what is left. */
+const stayed = (postId: string, error: unknown) => { console.error(`Files of a deleted clip stayed: ${postId}, ${error instanceof Error ? error.name : "unknown"}`); };
+/** All of a post's files, or all but what our AI looked at. The sweep takes that once no look and no lock of it is open. */
 async function dropFiles(files: FileStore, postId: string, keepLook: boolean) {
   const folder = `fan/${postId}/`;
   if (!keepLook) await files.deleteAll(folder);
@@ -60,25 +62,20 @@ async function dropFiles(files: FileStore, postId: string, keepLook: boolean) {
 /**
  * Deletes a clip of theirs at once: the row first, then its files. A locked one is gone for them and stays for its case. False when there is no
  * such clip of theirs. It asks no gate, so it works also once that is shut again. One that somebody reported as possible harm to a child, with
- * no answer yet, is locked first by `lock`, in the same commit. Its creator hears the same true, and nothing of that.
+ * no answer yet, is locked first by `lock`, in the same commit. Its creator hears the same true, and as soon: no answer waits for a file.
  */
-export async function deletePost({ files }: Pick<AppRoot, "files">, userId: string, postId: string, lock: LockPost, clock: Clock = systemClock): Promise<boolean> {
+export async function deletePost({ files, runInBackground }: Pick<AppRoot, "files" | "runInBackground">, userId: string, postId: string, lock: LockPost, clock: Clock = systemClock): Promise<boolean> {
   const goes = await dropOwn(userId, postId, lock, new Date(clock.epochMs()));
-  if (goes === "all" || goes === "but_look") try {
-    await dropFiles(files, postId, goes === "but_look");
-  } catch (error) {
-    // It is gone for everybody by now. The hourly job takes the files that are left.
-    console.error(`Files of a deleted clip stayed: ${postId}, ${error instanceof Error ? error.name : "unknown"}`);
-  }
+  if (goes === "all" || goes === "but_look") runInBackground(() => dropFiles(files, postId, goes === "but_look").catch((error: unknown) => { stayed(postId, error); }));
   return goes !== null;
 }
-/** Lets go of what nobody sent within a day: drafts, and new clips in the place of another. The hourly job calls it (unit A8). */
+/** Lets go of what nobody sent within a day: drafts, and new clips in the place of another. The hourly job calls it (unit A8). One that fails stops no other. */
 export async function clearUnsent(files: FileStore, clock: Clock = systemClock): Promise<void> {
   const before = new Date(clock.epochMs() - UNSENT_MS);
-  for (const { id, userId } of await unsentSince(before)) {
+  for (const { id, userId } of await unsentSince(before)) try {
     const folder = await dropUnsent(userId, id, before);
     if (folder) await files.deleteAll(folder);
-  }
+  } catch (error) { stayed(id, error); }
 }
 
 /** The maker's switch for clips and streams of a game. False when it isn't their game. Unit B8 shows it. */

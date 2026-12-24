@@ -376,11 +376,12 @@ Nobody but the creator sees a clip before this.
 | Being made or looked at, for one person | 2 | the encoder is shared |
 | New drafts, for one person | 3 an hour, 5 a day | |
 | New stream posts, for one channel | 20 a day | going back and forth between two games makes a new post each time |
+| Uploads that start, for one post | 5 a day, 20 ever | one that is never sent counts in no other row here. A3 asks both where it gives out the number |
 | Kept, for one person | 100 | about 7 GB, or $0.13 a month |
 | New clips a day, for all of Ruken | 100, of which at most 50 from people who never had one shown | about $1.10 of encoding and $0.60 of looks |
 | Reports by one person | the reports' own limit | |
 
-**Twenty accounts could use up the 100 a day, so half of it is kept.** At most 50 a day come from people who have never had a clip shown. A draft with no file after an hour gives its place in Ruken's 100 back, so the day can't be used up with nothing. It still counts towards that person's own 3 an hour and 5 a day. One press turns uploads off. What is left: on such a day, new people wait until tomorrow.
+**Twenty accounts could use up the 100 a day, so half of it is kept.** At most 50 a day come from people who have never had a clip shown. A draft with no file after an hour gives its place in Ruken's 100 back, so the day can't be used up with nothing. Until then the same person gets that draft again for the same game, not a second one. It still counts towards that person's own 3 an hour and 5 a day. One press turns uploads off. What is left: on such a day, new people wait until tomorrow.
 
 A day is Chicago's, as in Slice 10. A deleted clip still counts, so deleting and posting again gives nobody more. The 3 an hour hold across midnight.
 
@@ -470,11 +471,11 @@ To go past 100, the owner raises the first two together. Past about 250, it also
 
 ### 3.9 Deleting
 
-- **The creator deletes a clip at once**, with no question and no Undo, as the owner ruled. The row stays with no words and no file, so a report, a mark or a paid line still points at something. The files go right after the row commits; the sweep finishes any that a crash left.
+- **The creator deletes a clip at once**, with no question and no Undo, as the owner ruled. The row stays with no words and no file, so a report, a mark or a paid line still points at something. The files go once the answer has gone. **What our AI looked at stays for the sweep**, unless nothing of the post was ever sent: a look that said harm can still wait for its lock, also of a clip that another took the place of. **The sweep (A8)** takes the folder of each `deleted` post, and of each clip whose post has no `cameAt` any more, once no look and no lock of it is open.
 - **What nobody sent goes after 24 hours**, by the hourly sweep (`clearUnsent`): a draft whole, counted from when it was made, and of a new clip in the place of one sent back or failed only the new file, counted from when it was here. That post keeps its state and its words.
 - **A clip that is being looked at can be deleted too.** Its stills are kept until that look is over, as `keepTaken()` does for a maker's file, so harm in it still reaches the owner. The post stays `deleted` whatever the look says.
 - **A locked one can be deleted by its creator too**: it is gone for them, and the row of 3.2 keeps that they did.
-- **A clip under an open report can be deleted**, and the case closes by itself, except one whose report says it could harm a child. That one is locked in the same commit, by the lock that whoever calls `deletePost` hands it, the creator sees it gone, and the owner answers. **Closing the account does the same**: the purge first locks every clip and stream with such a report that nobody has answered, and only then deletes (section 8.2).
+- **A clip under an open report can be deleted**, and the case closes by itself, except one whose report says it could harm a child. That one is locked in the same commit, by the lock that whoever calls `deletePost` hands it. The creator sees it gone, as soon as any other: that lock writes rows only, its file is copied once the answer has gone, and the hourly job tries again a copy that failed. Then the owner answers. **Closing the account does the same**: the purge first locks every clip and stream with such a report that nobody has answered, and only then deletes (section 8.2).
 - **Taking a clip down** needs one person with `reports`. It can be put back.
 
 ### 3.10 Reports
