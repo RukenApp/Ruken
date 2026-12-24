@@ -7,8 +7,8 @@ import app from "../.svelte-kit/cloudflare/_worker.js";
 export { ClipEncoder } from "./encoder/durable-object.ts";
 
 const JOBS: Readonly<Record<string, readonly string[]>> = {
-  // 09:17 UTC every day: the account purge (slice 3).
-  "17 9 * * *": ["/jobs/purge-accounts"],
+  // 09:17 UTC every day: the books (slice 10), then the account purge (slice 3). With no payment provider the first does nothing.
+  "17 9 * * *": ["/jobs/money", "/jobs/purge-accounts"],
   // Every hour on the hour: record and retry clips, send out due decisions, sweep old receipts and ask the staff AI
   // about what waits. With no AI service the last one does nothing.
   "0 * * * *": ["/jobs/encode-clips", "/jobs/decision-day", "/jobs/sweep-commands", "/jobs/staff-ai"],
@@ -33,15 +33,20 @@ export default {
     if (jobs === undefined) throw new Error(`No job is set for the cron "${controller.cron}".`);
     const failures: string[] = [];
     for (const path of jobs) {
-      const answer = await app.fetch(
-        new Request(new URL(path, "http://ruken.internal"), {
-          method: "POST",
-          headers: { authorization: `Bearer ${env.JOBS_SECRET ?? ""}`, "content-type": "application/json" },
-        }),
-        env,
-        ctx,
-      );
-      if (answer.status !== 200) failures.push(`${path} answered ${answer.status}`);
+      // One that throws doesn't stop the next.
+      try {
+        const answer = await app.fetch(
+          new Request(new URL(path, "http://ruken.internal"), {
+            method: "POST",
+            headers: { authorization: `Bearer ${env.JOBS_SECRET ?? ""}`, "content-type": "application/json" },
+          }),
+          env,
+          ctx,
+        );
+        if (answer.status !== 200) failures.push(`${path} answered ${answer.status}`);
+      } catch (error) {
+        failures.push(`${path} stopped: ${error instanceof Error ? error.name : "unknown"}`);
+      }
     }
     if (failures.length > 0) throw new Error(failures.join("; "));
   },
