@@ -1,8 +1,9 @@
 import { chicagoDayOf, systemClock } from "../../../lib/clock.ts";
 import type { RateLimitResult } from "../../../lib/server/rate-limit.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
-import { recordLines, type Press, type RecordLine, type RecordShow, type See } from "../../record/record.ts";
+import { namesOf, recordLines, type Press, type RecordLine, type RecordShow, type See } from "../../record/record.ts";
 import { GameError } from "../../games/games.ts";
+import { FIX_ASK } from "../../money/money.ts";
 import { empty, ownOf, type Decider, type Own, type Whose } from "../../actions/actions.ts";
 import { may, type Power } from "../jobs.ts";
 import { howTitle } from "./how.ts";
@@ -57,9 +58,11 @@ async function reader(access: Access, { show, search = "" }: Ask) {
 /** The lines as a screen reads them. */
 export async function roomLines(lines: RecordLine[]): Promise<RoomLine[]> {
   const games = await gamesOf(lines);
+  // A fix of a maker's statement has the maker in its subject, behind `fix-`.
+  const makers = new Map(lines.flatMap(({ id, subjectKind, subjectId }) => subjectKind === FIX_ASK && subjectId?.startsWith("fix-") ? [[id, subjectId.slice(4)] as const] : [])), nameOf = await namesOf([...makers.values()]);
   return lines.map(({ id, at, actor, actorName, job, action, room, why, doneAlone, subjectKind, subjectId, subjectName, detail }) => ({
     id, at, actor, actorName, job, action, room, why, doneAlone,
-    about: subjectKind && { kind: subjectKind, name: subjectKind === "switch" || subjectKind === "month" ? subjectId : subjectName ?? games.get(subjectId!) ?? (subjectKind === "how" ? howTitle(subjectId!) : null) },
+    about: makers.has(id) ? { kind: "maker_fix", name: nameOf(makers.get(id)!) } : subjectKind && { kind: subjectKind, name: subjectKind === "switch" || subjectKind === "month" ? subjectId : subjectName ?? games.get(subjectId!) ?? (subjectKind === "how" ? howTitle(subjectId!) : null) },
     ...(action === "staff.look_over" || action === "ai.spot_check") && { agreed: detail?.agreed === true },
     ...action === "owner.away" && { agreed: detail?.on === true },
     ...room === "ai" && detail?.cents !== undefined && { cents: Number(detail.cents) },

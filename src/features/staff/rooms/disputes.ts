@@ -6,11 +6,11 @@ import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import {
   addMonths, anyPaid, broughtBy, canGiveBack, daysOf, disputeCase, disputeCases, disputeFee, DisputeOver, disputesToAnswer, disputesWaiting, fightDispute, GIVE_BACK_ASK, giveDisputeBack, lossNow, lossOf, monthOf,
-  playedFrom, refundsIn, splitsOf, type DisputeCase, type LedgerTx, type Loss,
+  playedFrom, refundsIn, settleFight, splitsOf, type DisputeCase, type DisputeReply, type LedgerTx, type Loss,
 } from "../../money/money.ts";
-import { appendRecord, namesOf, type NewLine } from "../../record/record.ts";
+import { appendRecord, namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
-import { aloneWith, askAboutMoney, keepSaved, linesSince, openAsks, stillHere, takeStanding } from "../repository.ts";
+import { aloneWith, askAboutMoney, linesSince, openAsks, stillHere, takeStanding } from "../repository.ts";
 import { ASK_WHY_LONGEST } from "./asks.browser.ts";
 import { giveBackAsks, isCodeProblem, noCode, refundAsks, typedCode, yesTo } from "./asks.ts";
 import { FIGHT_LONGEST, type DisputeRow, type DisputesRow, type DisputesView, type DisputeView, type Losing } from "./disputes.browser.ts";
@@ -40,6 +40,11 @@ async function whoseIs({ id, buyerId, makerUserId, moneyInId }: DisputeCase, now
     sharers.push(maker, ...loss ? shares(maker, loss.month).map(({ userId }) => userId) : []);
   }
   return [...new Set([...buyerId ? [buyerId] : [], ...sharers])];
+}
+/** The same for an ask to give one back, as it is now. */
+export async function whoseDispute(id: string, now: Date, tx?: LedgerTx): Promise<string[]> {
+  const found = await disputeCase(id, tx);
+  return found ? whoseIs(found, now, tx) : [];
 }
 /** `alone`: nobody else could say yes. `own`: it is this person's money, and somebody else can answer. */
 async function standsFor(access: Access, found: DisputeCase, now: Date) {
@@ -115,6 +120,9 @@ export const answerDispute: PressRun = async (access, fields, { params: { disput
   if (found.state !== "open") return disputeNow(access, id, w.over);
   if ((await openAsks([GIVE_BACK_ASK], id)).length) return disputeNow(access, id, secondYes.already);
   if (!code) return sendFight(access, found, words, root);
+  // Coinflow may have an answer that nobody is sure of. It says so first, because it can't take that one back.
+  const sent = await settleFight(root, id);
+  if (sent) return disputeNow(access, id, NOT_SENT[sent]);
   try {
     const made = await askAboutMoney({ staff: access.staff, press: { ...pressOf(access), why: words } }, { kind: GIVE_BACK_ASK, subject: { kind: "dispute", id }, why: words, room: "money", detail: { cents: found.cents } }, async (tx, at) => {
       await canGiveBack(tx, id).catch(giveBackOver);
@@ -129,19 +137,17 @@ export const answerDispute: PressRun = async (access, fields, { params: { disput
 };
 /** Says why it can't be given back any more. */
 export function giveBackOver(cause: unknown): never {
-  throw cause instanceof DisputeOver ? new GameError(w.over, 409) : cause;
+  throw cause instanceof DisputeOver ? new GameError(cause.sending ? w.sending : w.over, 409) : cause;
 }
+/** Why an answer isn't Coinflow's now, or why the page isn't as it was. */
+const NOT_SENT = { "too-late": w.late, unsure: w.unsureFight, over: w.over, moved: w.moved, sending: w.sending, unknown: w.unknown, asked: secondYes.already } satisfies Partial<Record<DisputeReply, string>>;
 
 async function sendFight(access: Access, found: DisputeCase, words: string, root: AppRoot) {
   const { id } = found, { own, theirs } = await standsFor(access, found, new Date(systemClock.epochMs()));
   if (own) return disputeNow(access, id, w.yours);
-  const lineNow = (): NewLine => ({ actor: "person", actorId: access.userId, job: access.staff.job, doneAlone: theirs, why: words, at: new Date(systemClock.epochMs()), action: "dispute.fight", room: "money", subjectKind: "dispute", subjectId: id, detail: { cents: found.cents } });
-  let kept = false;
-  const said = await fightDispute(root, id, words, undefined, undefined, async tx => {
-    await appendRecord(tx, lineNow());
-    kept = true;
+  // The line is kept before Coinflow is asked, so the record has all that was ever sent, whatever becomes of it.
+  const said = await fightDispute(root, id, words, undefined, undefined, async (tx, at) => {
+    await appendRecord(tx, { actor: "person", actorId: access.userId, job: access.staff.job, doneAlone: theirs, why: words, at, action: "dispute.fight", room: "money", subjectKind: "dispute", subjectId: id, detail: { cents: found.cents } });
   });
-  // Coinflow has these words, so the record does too.
-  if (said === "moved") await keepSaved(access.staff, lineNow());
-  return said === "missing" ? empty(404) : disputeNow(access, id, { done: kept ? null : w.over, moved: w.moved, "too-late": w.late, unsure: w.unsureFight, over: w.over }[said]);
+  return said === "missing" ? empty(404) : disputeNow(access, id, said === "done" ? null : NOT_SENT[said]);
 }

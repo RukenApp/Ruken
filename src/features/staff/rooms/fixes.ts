@@ -4,7 +4,7 @@ import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
-import { anyPaid, closedMonths, FIX_ASK, fixLooks, fixMonth, fixProblem, FixRefused, ODD_MONEY, oddMoney, splitsOf, toMonth, type Fix, type FixProblem, type LedgerTx } from "../../money/money.ts";
+import { anyPaid, closedMonths, FIX_ASK, fixLooks, fixMonth, fixProblem, FixRefused, ODD_MONEY, oddMoney, splitsOf, stillOdd, toMonth, type Fix, type FixProblem, type LedgerTx, type OddMoney } from "../../money/money.ts";
 import { blot, namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
 import { aloneWith, askAboutMoney, called, newestAsk, stillHere, takeStanding } from "../repository.ts";
@@ -34,8 +34,13 @@ export async function fixSeen(kept: Record<string, unknown>, now: Date): Promise
     settles: (kept.settles ?? null) as FixSeen["settles"] };
 }
 
+/** Refuses a fix that settles something which fits the books by now, or which another fix settled. `about` is that thing's id, and it is asked under the ledger's lock. */
+export async function mustNotFit(tx: LedgerTx, about: string, settles: unknown): Promise<void> {
+  if (settles && !await stillOdd(tx, about, settles as Omit<OddMoney, "id">)) throw refuse(w.wrong.odd);
+}
+
 /** Whose money a fix is: the maker's, and that of everyone who shares their studio in the month it is written in. */
-async function whoseIs({ makerUserId: maker }: Fix, now: Date, tx?: LedgerTx): Promise<string[]> {
+export async function whoseFix({ makerUserId: maker }: Fix, now: Date, tx?: LedgerTx): Promise<string[]> {
   if (maker === undefined) return [];
   const shares = await splitsOf([maker], tx);
   return [...new Set([maker, ...shares(maker, await fixMonth(now, tx)).map(({ userId }) => userId)])];
@@ -45,7 +50,7 @@ async function whoseIs({ makerUserId: maker }: Fix, now: Date, tx?: LedgerTx): P
 export async function fixRoom(access: Access, root: AppRoot, clock: Clock = systemClock): Promise<FixView> {
   const now = new Date(clock.epochMs()), { rows, sure } = await oddMoney(root, now);
   return { now: now.getTime(), can: may(access.staff.job, access.staff.ticks, "money_move"), early: !await anyPaid(), months: (await closedMonths()).filter(({ state }) => state === "final").map(({ month }) => month),
-    odd: rows, sure, asks: await fixAsks(access), last: await newestAsk(FIX_ASK) };
+    odd: rows.map(({ id, what, why, cents, number }) => ({ id, what, why, cents, number })), sure, asks: await fixAsks(access), last: await newestAsk(FIX_ASK) };
 }
 /** What the list of money rooms says of it, or null while nobody ever paid. */
 export async function fixRow(access: Access): Promise<FixRow | null> {
@@ -77,7 +82,8 @@ async function readFix({ cents, why, odd, studio, about }: Typed, root: AppRoot,
   if (odd === undefined) return { fix, settles: null };
   const { rows, sure } = await oddMoney(root, now), found = rows.find(({ id }) => id === odd);
   if (!found) throw refuse(sure ? w.wrong.odd : w.wrong.unsure);
-  return { fix, settles: { what: found.what, why: found.why, cents: found.cents, number: found.number } };
+  const { what, why: odds, number, paymentId, state } = found;
+  return { fix, settles: { what, why: odds, cents: found.cents, number, ...paymentId !== undefined && { paymentId, state } } };
 }
 
 /**
@@ -92,7 +98,7 @@ export const askForFix: PressRun = async (access, fields, { locals: { root } }) 
   if (!await stillHere(access.staff)) return empty(404);
   const now = new Date(systemClock.epochMs()), { fix, settles } = await readFix(typed, root, now), kept = { ...fix, ...settles && { settles } }, { why, odd } = typed;
   if (!code) {
-    const alone = await aloneWith(["money_move"], { writer: "", reporters: [...await whoseIs(fix, now), access.userId] });
+    const alone = await aloneWith(["money_move"], { writer: "", reporters: [...await whoseFix(fix, now), access.userId] });
     return Response.json({ fix: await fixSeen(kept, now), alone } satisfies FixLook);
   }
   // One waits for each studio, one for the books, and one for each thing that doesn't fit, so a press that is sent again is the same ask.
@@ -101,7 +107,8 @@ export const askForFix: PressRun = async (access, fields, { locals: { root } }) 
     if (await newestAsk(FIX_ASK, tx) !== fields.last) throw refuse(shell.fresh);
     const problem = await fixProblem(tx, fix, at);
     if (problem) throw refuse(SAYS[problem]);
-    return { ...kept, first: await whoseIs(fix, at, tx) };
+    await mustNotFit(tx, subject.id, settles);
+    return { ...kept, first: await whoseFix(fix, at, tx) };
   }, { code, ...fields.alone === true && { alone: ask => yesTo(access, ask, FIX_ASK, root) } });
   if (made.no !== null) return made.no === "missing" ? empty(404) : isCodeProblem(made.no) ? noCode(made.no) : Response.json({ says: secondYes.already }, { status: 409 });
   return Response.json({ done: made.done });

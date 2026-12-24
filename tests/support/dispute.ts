@@ -12,6 +12,12 @@ export const bankSays = (payment: string, state: ProviderDispute["state"], more:
   ({ id: "dp-" + payment, paymentId: "pay-" + payment, cents: 499, feeCents: 0, reason: "I didn't get what I paid for", openedAt: ago(2), respondBy: ago(-10), state, ...more });
 export const hears = (db: Db, ...listed: ProviderDispute[]) => asRequest(db, () => postDisputes(moneyDay({ ...takingsSaying(), disputes: async () => listed }, new Date())));
 
+/** Someone gets 15% of a studio's money from a month on, and its maker keeps the rest. */
+export async function sharesWith(db: Db, studioUserId: string, userId: string, fromPeriod: string) {
+  const at = new Date(), { id: askId } = await db.shareAsk.create({ data: { studioUserId, state: "agreed", askedAt: at, endedAt: at } });
+  await db.splitVersion.create({ data: { studioUserId, fromPeriod, askId, at, shares: { create: [{ userId: studioUserId, percent: 85 }, { userId, percent: 15 }] } } });
+}
+
 /** Empty books but for one payment of five days ago that a bank asks back: $4.99 for an extra, or $9.99 for a membership. The staff presses go by the real clock. */
 export async function disputed(db: Db, { kind = "extra", maker, buyer }: { kind?: "extra" | "membership"; maker?: string; buyer?: string } = {}) {
   const books = booksIn(db), at = ago(5).toISOString();

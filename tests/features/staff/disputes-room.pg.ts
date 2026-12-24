@@ -6,7 +6,7 @@ import { disputeRoom, disputesRoom, disputesRow, staffLoad, type Access } from "
 import type { DisputeView, Losing } from "../../../src/features/staff/rooms/disputes.browser.ts";
 import { asRequest } from "../../support/books.ts";
 import { codeApps, numbersNow, sealKey, wrongNumbers } from "../../support/code-app.ts";
-import { bankSays, disputed, hears } from "../../support/dispute.ts";
+import { bankSays, disputed, hears, sharesWith } from "../../support/dispute.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -115,7 +115,77 @@ describe("what the page says before anybody answers", () => {
   });
 });
 
+/** Coinflow's answer waits until `go()`. `asked` is once it was asked. */
+function slowly() {
+  let go!: () => void, asked!: () => void;
+  const gate = new Promise<void>(open => { go = open; }), once = new Promise<void>(open => { asked = open; });
+  told.mockImplementation(async () => { asked(); await gate; return "done"; });
+  return { go, asked: once };
+}
+const SENDING = "An answer is on its way to Coinflow. Nothing more was sent. Wait a minute, then look again.";
+/** The claim is as old as one whose press died. */
+const died = (id: string, state: "sending" | "unsure" = "unsure") => db.disputeFight.create({ data: { disputeId: id, state, at: new Date(Date.now() - 120_000) } });
+
 describe("fighting one", () => {
+  it("sends one answer when two people press at once, and keeps no words that weren't sent", async () => {
+    const { id } = await disputed(db), slow = slowly(), OTHER = "They played it every day.";
+    const both = [press("noor", id, { fight: FIGHT }), press("ava", id, { fight: OTHER })];
+    // The one that lost is told while the other still waits for Coinflow.
+    expect(await Promise.race(both)).toMatchObject({ status: 409, says: SENDING, now: { state: "open" } });
+    await slow.asked;
+    slow.go();
+    const [noor, ava] = await Promise.all(both), won = noor!.status === 200 ? { who: "noor", words: FIGHT } : { who: "ava", words: OTHER };
+    expect([noor!.status, ava!.status].sort()).toEqual([200, 409]);
+    expect(told.mock.calls.map(([, how]) => how)).toEqual([{ fight: won.words }]);
+    expect(await lines(id)).toEqual([["dispute.fight", won.who, won.words, false]]);
+    expect(await page("sam", id)).toMatchObject({ state: "answered", answer: "fight", answered: won });
+  });
+
+  it("takes no ask to give it back while an answer waits for Coinflow", async () => {
+    const { id } = await disputed(db), slow = slowly(), fight = press("noor", id, { fight: FIGHT });
+    await slow.asked;
+    expect(await press("ava", id, await gives())).toMatchObject({ status: 409, says: SENDING, now: { state: "open", ask: null } });
+    slow.go();
+    expect((await fight).status).toBe(200);
+    expect([told.mock.calls.length, await state(id), await db.staffAsk.count({ where: { kind: "money_give_back", answer: null } })]).toEqual([1, ["answered", "fight"], 0]);
+  });
+
+  it("goes on with one of the two when somebody fights it and somebody gives it back at once", async () => {
+    const { id } = await disputed(db), body = await gives();
+    const [fight, give] = await Promise.all([press("noor", id, { fight: FIGHT }), press("ava", id, body)]);
+    expect([fight.status, give.status].sort()).toEqual([200, 409]);
+    const asks = await db.staffAsk.count({ where: { kind: "money_give_back", answer: null } });
+    expect([told.mock.calls.length, asks, (await lines(id)).map(([action]) => action)]).toEqual(fight.status === 200 ? [1, 0, ["dispute.fight"]] : [0, 1, ["ask.make"]]);
+  });
+
+  it("asks Coinflow what it has after an answer nobody was sure of", async () => {
+    const list = spyOn(takingsOf(rootOf()), "disputes");
+    try {
+      // Coinflow has it: whoever presses next reads those words, and theirs aren't sent.
+      const has = await disputed(db);
+      told.mockImplementation(async () => "unsure");
+      await press("noor", has.id, { fight: FIGHT });
+      expect(await press("ava", has.id, { fight: "Something else." })).toMatchObject({ status: 409, says: SENDING });
+      await db.$transaction([db.$executeRaw`SET LOCAL session_replication_role = replica`, db.$executeRaw`UPDATE "DisputeFight" SET "at" = "at" - interval '2 minutes'`, db.$executeRaw`UPDATE "StaffRecord" SET "at" = "at" - interval '2 minutes' WHERE "subjectId" = ${has.id}`]);
+      list.mockImplementation(async () => [bankSays(has.payment, "answered")]);
+      expect(await press("ava", has.id, await gives())).toMatchObject({ status: 409, says: OVER, now: { state: "answered", answer: "fight", answered: { who: "noor", words: FIGHT } } });
+      expect(told.mock.calls).toHaveLength(1);
+      // It doesn't say: nothing goes out.
+      const quiet = await disputed(db);
+      await died(quiet.id);
+      list.mockImplementation(async () => { throw new Error("no answer"); });
+      for (const body of [{ fight: FIGHT }, await gives({ code: await numbersNow(1) })]) expect(await press("noor", quiet.id, body)).toMatchObject({ status: 409, says: "Coinflow didn't say if it got the answer from before, so nothing more was sent. Try again later.", now: { state: "open", ask: null } });
+      expect([told.mock.calls.length, await lines(quiet.id)]).toEqual([1, []]);
+      // It never got there: another one goes out.
+      const never = await disputed(db);
+      await died(never.id, "sending");
+      told.mockImplementation(async () => "done");
+      list.mockImplementation(async () => [bankSays(never.payment, "open")]);
+      expect((await press("noor", never.id, { fight: FIGHT })).status).toBe(200);
+      expect((await db.disputeFight.findMany({ orderBy: { at: "asc" } })).map(({ state }) => state)).toEqual(["never", "done"]);
+    } finally { list.mockRestore(); }
+  });
+
   it("sends the words once, keeps them in the record, and shows them after", async () => {
     const { id, payment } = await disputed(db), { status, now } = await press("noor", id, { fight: `  ${FIGHT} ` });
     expect([status, now]).toMatchObject([200, { state: "answered", answer: "fight", answered: { who: "noor", words: FIGHT } }]);
@@ -125,11 +195,11 @@ describe("fighting one", () => {
     expect([told.mock.calls.length, await lines(id)]).toEqual([1, [["dispute.fight", "noor", FIGHT, false]]]);
   });
 
-  it.each([["too-late", "Coinflow says it's too late to answer. The bank decides now."], ["unsure", "Coinflow didn't say if it got this. Wait a minute, then send it again."]] as const)("writes nothing down when Coinflow says %s", async (said, says) => {
+  it.each([["too-late", "Coinflow says it's too late to answer. The bank decides now."], ["unsure", "Coinflow didn't say if it got this. Wait a minute, then send it again."]] as const)("leaves it open when Coinflow says %s, and the record has what was sent", async (said, says) => {
     const { id } = await disputed(db);
     told.mockImplementation(async () => said);
-    expect(await press("noor", id, { fight: FIGHT })).toMatchObject({ status: 409, says, now: { state: "open" } });
-    expect(await lines(id)).toEqual([]);
+    expect(await press("noor", id, { fight: FIGHT })).toMatchObject({ status: 409, says, now: { state: "open", answered: null } });
+    expect(await lines(id)).toEqual([["dispute.fight", "noor", FIGHT, false]]);
   });
 
   it("keeps what Coinflow was told when the bank decided in between", async () => {
@@ -188,6 +258,18 @@ describe("giving one back", () => {
     expect((await answer("sam", ask, await yes())).status).toBe(200);
   });
 
+  it.each([["before", false], ["after", true]] as const)("never takes the yes of someone who got a share of the studio %s the ask", async (_, late) => {
+    const { id, studio, buyer } = await disputed(db), share = () => sharesWith(db, studio, idOf("ava"), monthOf(Date.now()));
+    if (!late) await share();
+    const ask = await asked(id);
+    expect((await db.staffAsk.findUniqueOrThrow({ where: { id: ask } })).payload).toEqual({ cents: 499, first: late ? [buyer, studio] : [buyer, studio, idOf("ava")] });
+    if (late) await share();
+    expect((await page("ava", id)).ask).toMatchObject({ seat: "first" });
+    expect((await answer("ava", ask, await yes())).status).toBe(404);
+    expect(await state(id)).toEqual(["open", null]);
+    expect((await answer("sam", ask, await yes())).status).toBe(200);
+  });
+
   it("is one press for someone alone, and an ask when they aren't alone any more", async () => {
     const one = await disputed(db);
     await only("noor");
@@ -223,10 +305,9 @@ describe("giving one back", () => {
     expect(await state(id)).toEqual(["answered", "give_back"]);
   });
 
-  it("is one ask when two people ask", async () => {
-    const { id } = await disputed(db);
-    await asked(id);
-    expect((await press("sam", id, await gives())).status).toBe(409);
+  it("is one ask when two people ask at once", async () => {
+    const { id } = await disputed(db), body = await gives();
+    expect((await Promise.all([press("noor", id, body), press("sam", id, body)])).map(({ status }) => status).sort()).toEqual([200, 409]);
     expect(await db.staffAsk.count({ where: { kind: "money_give_back", answer: null } })).toBe(1);
   });
 });

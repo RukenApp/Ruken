@@ -7,7 +7,7 @@ import { MONEY_WAIT_MS, type CodeProblem, type FixAsk } from "./asks.browser.ts"
 export { default as FixForm } from "../money/FixForm.svelte";
 
 /** Something that doesn't fit the books, as the daily job names it. `number` is Coinflow's own. In cents. */
-export interface OddRow { id: string; what: "payment" | "refund" | "dispute"; why: "amount" | "clash" | "payment"; cents: number; number: string }
+export interface OddRow { id: string; what: "payment" | "refund" | "dispute"; why: "amount" | "clash" | "payment" | "settled"; cents: number; number: string }
 /** All a fix does, for both people to read before their yes. */
 export interface FixSeen {
   /** For a maker, above zero gives them money and below zero takes some off. For the books, above zero is more at Coinflow than they say. */
