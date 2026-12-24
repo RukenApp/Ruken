@@ -49,7 +49,7 @@
       return;
     }
     [saving, says, toast] = [true, "", { message: "", bad: false }];
-    const { id, end } = picked, answer = await askToEnd(id, { end, why: why.trim(), code, alone: open.alone }, words);
+    const { id, end } = picked, creator = !!open.pay, answer = await askToEnd(id, { end, why: why.trim(), code, alone: open.alone }, words);
     if (answer.code) {
       [saving, code, problem] = [false, "", answer.code];
       return;
@@ -63,7 +63,7 @@
       says = answer.says;
       return;
     }
-    toast = answer.says && !kept ? { message: answer.says, bad: true } : { message: !now ? end === "pay" ? w.paid : w.faked : end === "pay" ? w.askedPay : w.askedFake, bad: false };
+    toast = answer.says && !kept ? { message: answer.says, bad: true } : { message: !now ? end === "pay" ? w.paid : creator ? w.creatorDone : w.faked : end === "pay" ? w.askedPay : creator ? w.creatorAsked : w.askedFake, bad: false };
     [picked, why, code, problem] = [undefined, "", "", undefined];
     await tick();
     giveFocus(top, { preventScroll: true });
@@ -78,18 +78,23 @@
 
 <StaffPage {onback} title={w.title} room="money_held" back="/staff/desk" phase={saving ? "saving" : open || answering ? "asking" : view.rows.length ? "ready" : "empty"} blocked={!!open}>
   <div class="tiles" tabindex="-1" bind:this={top}>
-    <p>{w.line}{view.two ? " " + w.two : ""}</p>
+    <p>{w.line}{view.two && !view.rows.some(row => row.pay) ? " " + w.two : ""}</p>
     {#each view.rows as one (one.id)}
       <div data-held={one.id}>
         <Tile title={w.one(one.game ? `${one.game} · ${studioOf(one)}` : studioOf(one), amount(one))}>
           <p>{named(one.month)}</p>
+          {#if one.pay}
+            <p>{w.source(one.pay.source ?? words.shell.left)} · {w.creatorTwo}</p>
+            {#if one.pay.studioFirst}<p>{w.studioFirst}</p>{/if}
+            {#if one.pay.conflict && !one.own}<p>{w.conflict}</p>{/if}
+          {/if}
           <p class="hint">{w.by(one.by ?? words.shell.left, dayOf(one.at, locale))}</p>
           <p class="said">{w.reads(reasons[one.says])}</p>
           {#if one.note}<p class="said">{w.noted(one.note)}</p>{/if}
-          {#if one.own}<p>{w.own}</p>{:else}<HeldAccounts accounts={one.accounts} />{/if}
+          {#if one.own}<p>{w.own}</p>{:else}<HeldAccounts accounts={one.accounts} pay={one.pay} />{/if}
           {#if one.stays}<p>{one.stays < one.cents ? w.stays(dollars(one.stays, locale)) : w.gone}</p>{/if}
           {#if one.asked && !one.ask}<p>{desk.two.waiting}</p>{/if}
-          {#if view.can && !one.asked}
+          {#if view.can && !one.asked && !one.pay?.studioFirst && !one.pay?.conflict && !(one.pay && one.own)}
             <div class="ends">
               <Button wide variant="quiet" data-end="pay" state={saving || one.stays >= one.cents ? "disabled" : "rest"} onclick={() => picked = { id: one.id, end: "pay" }}>{w.pay}</Button>
               <Button wide variant="quiet" data-end="fake" state={saving ? "disabled" : "rest"} onclick={() => picked = { id: one.id, end: "fake" }}>{w.fake}</Button>
@@ -104,7 +109,7 @@
     {:else}
       <EmptyState icon="lock" title={w.none} line={w.noneLine} />
     {/each}
-    {#if view.rows.length}<p class="hint">{view.can ? w.pool : w.notYours}</p>{/if}
+    {#if view.rows.length && (!view.can || !view.rows.some(row => row.pay))}<p class="hint">{view.can ? w.pool : w.notYours}</p>{/if}
     <div><Row icon="search" title={desk.plays.pick} href="/staff/money-held/plays" /></div>
   </div>
 </StaffPage>
@@ -112,7 +117,7 @@
   {@const pays = picked.end === "pay"}
   {@const moves = dollars(open.cents - (pays ? open.stays : 0), locale)}
   <Card open scrolls look="solid" title={pays ? w.payAsk(thing(open), moves) : w.fakeAsk} busy={saving} holdsWords={!!why.trim()} onlanguage={() => language = true} onclose={close}>
-    <p>{pays ? w.payLine : w.fakeLine(thing(open), moves, named(view.pool))}</p>
+    <p>{pays ? w.payLine : open.pay ? w.creatorFake : w.fakeLine(thing(open), moves, named(view.pool))}</p>
     {#if pays && open.stays}<p>{w.stays(dollars(open.stays, locale))}</p>{/if}
     {#if pays && open.until}<p>{w.suspended(studioOf(open), dayOf(open.until, locale))}</p>{/if}
     <p>{open.alone ? desk.two.alone : desk.two.needs}</p>

@@ -345,8 +345,8 @@ async function ownPay(userId: string, one: PersonOwed, payouts: Awaited<ReturnTy
     } : null,
     refusedOn: refusedAt ? no ? paydayOf(toMonth(no.run.period)) : chicagoDayOf(refusedAt.getTime()) : null,
     onlyWay: ways.length === 1, unchecked: one.check === "none", fixTax: one.tax === "fix", taxDone: one.tax === "done",
-    held: held.filter(({ hold }) => hold.state === "held").map(({ cents, hold: { id, says } }) => ({ id, says: reasonHeld(says), cents })),
-    fake: held.filter(({ hold }) => hold.state === "fake" && hold.endedAt && clock.epochMs() - hold.endedAt.getTime() < FAKE_SHOWN * 86_400_000).map(({ cents, hold: { id, period } }) => ({ id, cents, month: toMonth(period) })),
+    held: held.filter(({ hold }) => hold.state === "held").map(({ cents, hold: { id, says, creator } }) => ({ id, ...creator && { creator: true as const }, says: reasonHeld(says), cents })),
+    fake: held.filter(({ hold }) => hold.state === "fake" && hold.endedAt && clock.epochMs() - hold.endedAt.getTime() < FAKE_SHOWN * 86_400_000).map(({ cents, hold: { id, period, creator } }) => ({ id, cents, ...creator && { creator: true as const }, month: toMonth(period) })),
   };
 }
 

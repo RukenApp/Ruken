@@ -48,13 +48,15 @@
   let tile: HTMLElement;
   $effect.pre(() => { asking = !!answer; });
 
-  const k = $derived(ask.kind === "money_fix" ? fixWords(ask.fix, desk, locale) : ask.kind === "money_payday" ? { ...desk.two.asks.payday, does: desk.two.asks.payday.does(dayOf(ask.day, locale)) } : { ...w.asks, ...desk.two.asks }[ASK_WORDS[ask.kind]]), decides = $derived(ask.seat === "second" || ask.seat === "alone");
+  const k = $derived(ask.kind === "money_hold_fake" && ask.held?.pay ? { ...desk.two.asks.hold_fake, does: desk.hold.creatorFake }
+    : ask.kind === "money_fix" ? fixWords(ask.fix, desk, locale) : ask.kind === "money_payday" ? { ...desk.two.asks.payday, does: desk.two.asks.payday.does(dayOf(ask.day, locale)) } : { ...w.asks, ...desk.two.asks }[ASK_WORDS[ask.kind]]), decides = $derived(ask.seat === "second" || ask.seat === "alone");
   const numbers = $derived(!!ask.code && answer === "yes");
   const amount = $derived("cents" in ask ? dollars(ask.cents, locale) : ""), strong = $derived(ask.kind === "ban" ? "danger" : "main");
   const title = $derived.by(() => {
     const by = ask.mine ? w.mine : w.by(ask.by ?? words.shell.left), about = ask.about.name ?? words.shell.left;
     return ask.kind === "refund" ? w.asks.refund.ask(by, amount, about) : ask.kind === "ai_limit" ? w.asks.ai_limit.ask(by, amount) : ask.kind === "ban" ? w.asks.for_good.ask(by, about)
       : ask.kind === "money_give_back" ? desk.two.asks.give_back.ask(by, about, amount) : ask.kind === "money_fix" ? ask.fix.maker ? desk.two.asks.fix.ask(by, about, amount) : ask.cents ? desk.two.asks.fix_books.ask(by, amount) : desk.two.asks.settle.ask(by)
+      : ask.kind === "money_hold_fake" && ask.held?.pay ? desk.hold.creatorAsk(by, about, amount)
       : ask.kind === "money_hold_paid" || ask.kind === "money_hold_fake" ? desk.two.asks[ASK_WORDS[ask.kind]].ask(by, about, amount) : ask.kind === "money_said" ? desk.two.asks.coinflow_said.ask(by, about, amount) : ask.kind === "money_cash_out" ? desk.two.asks.cash_out.ask(by, amount) : ask.kind === "money_way" ? desk.two.asks.way.ask(by) : ask.kind === "money_payday" ? desk.two.asks.payday.ask(by, amount, ask.n) : ask.kind === "money_final" ? desk.two.asks.month.ask(by, monthOf(ask.month + "-15", locale)) : { ...w.asks, ...desk.two.asks }[ask.kind].ask(by);
   });
   /** Whose account a yes closes, and why, said again on the card that does it. */
@@ -101,7 +103,7 @@
     // The page takes this away with the ask, before the effect above could say the card has gone.
     asking = false;
     onanswered({ ask: about, standing, refund, done: why ? null : done,
-      said: why || { yes: about.kind === "refund" ? words.refund.done(dollars(about.cents, locale)) : about.kind === "ai_limit" ? words.ai.limit.saved : about.kind === "ban" ? words.standing.banned : about.kind === "money_give_back" ? desk.disputes.giving : about.kind === "money_fix" ? about.fix.maker ? desk.fix.done(monthOf(about.fix.month + "-15", locale)) : desk.fix.booksDone : about.kind === "money_said" ? desk.payday.lost.done : about.kind === "money_cash_out" ? desk.cashOut.sent(dollars(about.cents, locale)) : about.kind === "money_way" ? desk.cashOut.where.saved : about.kind === "money_hold_paid" ? desk.hold.paid : about.kind === "money_hold_fake" ? desk.hold.faked : about.kind === "money_payday" ? desk.payday.approved(dayOf(about.day, locale)) : about.kind === "money_final" ? desk.close.saidYes(monthOf(about.month + "-15", locale)) : words.setUp.isOn(switchWords(words, desk)[about.kind].title), no: w.refused, "take-back": w.takenBack }[done] });
+      said: why || { yes: about.kind === "refund" ? words.refund.done(dollars(about.cents, locale)) : about.kind === "ai_limit" ? words.ai.limit.saved : about.kind === "ban" ? words.standing.banned : about.kind === "money_give_back" ? desk.disputes.giving : about.kind === "money_fix" ? about.fix.maker ? desk.fix.done(monthOf(about.fix.month + "-15", locale)) : desk.fix.booksDone : about.kind === "money_said" ? desk.payday.lost.done : about.kind === "money_cash_out" ? desk.cashOut.sent(dollars(about.cents, locale)) : about.kind === "money_way" ? desk.cashOut.where.saved : about.kind === "money_hold_paid" ? desk.hold.paid : about.kind === "money_hold_fake" ? about.held?.pay ? desk.hold.creatorDone : desk.hold.faked : about.kind === "money_payday" ? desk.payday.approved(dayOf(about.day, locale)) : about.kind === "money_final" ? desk.close.saidYes(monthOf(about.month + "-15", locale)) : words.setUp.isOn(switchWords(words, desk)[about.kind].title), no: w.refused, "take-back": w.takenBack }[done] });
   }
 </script>
 
@@ -134,11 +136,15 @@
     {#if ask.kind === "money_payday" && (whole || linked)}<div><Row icon="coin" title={desk.payday.title(dayOf(ask.day, locale))} href="/staff/money/payday" /></div>{/if}
     {#if ask.kind === "money_hold_paid" || ask.kind === "money_hold_fake"}
       {#if ask.held}
-        {@const { studio, month, note, says, accounts, own, stays, plays, moved } = ask.held}
+        {@const { studio, month, note, pay, says, accounts, own, stays, plays, moved } = ask.held}
+        {#if pay}
+          <p>{desk.hold.source(pay.source ?? words.shell.left)}</p>
+          {#if pay.studioFirst}<p>{desk.hold.studioFirst}</p>{/if}
+        {/if}
         <p>{studio ?? words.shell.left} · {monthOf(month + "-15", locale)}</p>
         {#if note}<p>{desk.hold.noted(note)}</p>{/if}
         <p class="hint">{desk.hold.reads(reasons[says])}</p>
-        {#if own}<p>{desk.hold.own}</p>{:else}<HeldAccounts {accounts} />{/if}
+        {#if own}<p>{desk.hold.own}</p>{:else}<HeldAccounts {accounts} {pay} />{/if}
         {#if moved}<p>{desk.two.moved}</p>{:else if stays && ask.kind === "money_hold_paid"}<p>{desk.hold.stays(dollars(stays, locale))}</p>{/if}
         {#if plays}<div><Row icon="search" title={desk.plays.open} href={plays} /></div>{/if}
       {/if}
@@ -148,7 +154,7 @@
     {#if linked && ask.about.id}<div><Row icon="you" title={words.safety.open} href={accountAddress(ask.about.id)} /></div>{/if}
     {#if decides}
       <!-- Nobody can say yes to a hold that moved since: it has to be asked again. -->
-      {#if !(ask.kind === "money_hold_paid" && ask.held?.moved)}<Button wide variant={strong} data-answer="yes" onclick={() => answer = "yes"}>{k.yes}</Button>{/if}
+      {#if !(ask.kind === "money_hold_paid" && ask.held?.moved) && !((ask.kind === "money_hold_paid" || ask.kind === "money_hold_fake") && ask.held?.pay?.studioFirst)}<Button wide variant={strong} data-answer="yes" onclick={() => answer = "yes"}>{k.yes}</Button>{/if}
       {#if !ask.mine}<Button wide variant="quiet" data-answer="no" onclick={() => answer = "no"}>{k.no}</Button>{/if}
     {/if}
     {#if ask.mine}<Button wide variant="quiet" data-answer="take-back" onclick={() => answer = "take-back"}>{w.takeBack}</Button>{/if}

@@ -55,6 +55,7 @@ export interface PaydayAsk extends Waiting { kind: "money_payday"; day: string; 
 export interface HoldAsk extends Waiting { kind: "money_hold_paid" | "money_hold_fake"; hold: string; cents: number; held: { studio: string | null; /** As 2027-03. */ month: string; /** Where the plays behind it are, for someone who may open those. */ plays: string | null; /** Someone closed their account since the ask, so paying it moves less than was asked for, and it can only be asked again. */ moved: boolean } & HeldBehind | null }
 /** What both the hold and the ask to end it say of the money. */
 export interface HeldBehind {
+  pay?: { source: string | null; studioFirst: boolean; conflict?: boolean; players: { made: string; came: string | null; cents: number }[] };
   /** What of it is of someone who closed their account. Paying the rest leaves this held. */
   stays: number;
   /** The reason that everyone it is taken from reads, and what whoever held it wrote for staff. */

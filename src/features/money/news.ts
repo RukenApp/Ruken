@@ -20,7 +20,7 @@ type Told =
   | { kind: "confirm" }
   | { kind: "tax" }
   /** Their part of money a person looks at, and what came of it. */
-  | { kind: "held" | "held-paid" | "held-fake"; cents: number }
+  | { kind: "held" | "held-paid" | "held-fake"; cents: number; creator?: true }
   | { kind: "shares"; ask: string; name: string | null }
   | { kind: "agreed"; ask: string; studio: string | null; from: Month }
   | { kind: "answer"; statement: string; month: Month; about: AskedAbout };

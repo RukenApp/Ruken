@@ -4,13 +4,18 @@ import { addMonths, toMonth, type Month } from "../../../src/features/money/cale
 import { sendNext } from "../../../src/features/money/payday.ts";
 import { askPool } from "../../../src/features/money/store/creator-pool.ts";
 import { postDisputes } from "../../../src/features/money/store/disputes.ts";
-import { gameMonth, gameShares, holdMoney, studioMonth } from "../../../src/features/money/store/holds.ts";
+import { creatorMonth, endHold, gameMonth, gameShares, heldMoney, HOLD_ASKS, holdCreator, HoldGone, holdMoney, HoldOver, holdsNamed, holdToEnd, StudioHeld, studioMonth } from "../../../src/features/money/store/holds.ts";
 import { postPayments, postRefunds } from "../../../src/features/money/store/incoming.ts";
-import { inLedger, openMonth, postEntry, type LedgerLine, type LedgerTx } from "../../../src/features/money/store/ledger.ts";
+import { inLedger, openMonth, postEntry, type LedgerTx } from "../../../src/features/money/store/ledger.ts";
+import { heldKey } from "../../../src/features/money/questions.ts";
+import { youngShares } from "../../../src/features/money/store/months.ts";
+import { moneyNews } from "../../../src/features/money/store/news.ts";
+import { askAboutLine } from "../../../src/features/money/store/questions.ts";
 import { approvePayday, buildPayday, listOf, payeesOf, whoIsPaid } from "../../../src/features/money/store/payday.ts";
-import { makeFinal, moneyPage, nextPay } from "../../../src/features/money/store/statements.ts";
+import { makeFinal, moneyPage, nextPay, statementPage } from "../../../src/features/money/store/statements.ts";
 import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books.ts";
 import { empty } from "../../support/empty.ts";
+import { shared } from "../../support/final-month.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { shownClip } from "../../support/posts.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -55,7 +60,7 @@ async function finish(period: Month) {
 }
 
 /** Two extras and one membership each make $11.08 per player. At 20% the payment's $1.88 limit wins. */
-async function earned(count = 1, until = "2027-04-11T18:00:00Z") {
+async function earned(count = 1, until = "2027-04-11T18:00:00Z", otherPay = 0) {
   const charges: string[] = [];
   for (let i = 0; i < count; i++) {
     player = await books.person();
@@ -67,7 +72,7 @@ async function earned(count = 1, until = "2027-04-11T18:00:00Z") {
   }
   await asRequest(db, () => postPayments(moneyDay(takingsSaying(), at(APRIL, 10))));
   await finish(MARCH);
-  expect(await owed(creator)).toBe(count * 188);
+  expect(await owed(creator)).toBe(otherPay + count * 188);
   return charges;
 }
 
@@ -200,8 +205,15 @@ for (const who of ["maker", "creator"] as const) {
   });
 }
 
-/** The holds C7 will write. Each end says exactly where its cents went, independently of the final's calculation. */
-async function hold(cents = 188) {
+async function hold(cents = 188, people: string[] | null = null, expected = 188) {
+  const made = await ledger(tx => holdCreator(tx, { studio: maker, creator, month: MARCH, people, says: "plays", owed: expected }, "staff", at(APRIL)));
+  if (typeof made === "string") throw new Error(made);
+  expect(made.cents).toBe(cents);
+  return made.id;
+}
+
+// Force a particular partial amount for tests of later lines. Real proportional holds are tested separately.
+async function partial(cents: number) {
   return ledger(async tx => {
     const { id } = await tx.moneyHold.create({ data: { studioUserId: creator, period: MARCH, cents, says: "plays", byId: "staff", at: at(APRIL),
       parts: { create: { userId: creator, cents } }, creator: { create: { studioUserId: maker,
@@ -211,19 +223,202 @@ async function hold(cents = 188) {
     return id;
   });
 }
-async function end(id: string, where: "paid" | "fake" | "fake_pool", returned = 0) {
+async function end(id: string, how: "pay" | "fake", second = "second", first = "first") {
   await ledger(async tx => {
-    const period = await openMonth(tx, APRIL), now = at(period, 14), state = where === "paid" ? "paid" : "fake";
-    const { cents } = await tx.moneyHold.update({ where: { id }, data: { state, askId: "asked-" + id, endedAt: now } });
-    const kept = where === "paid" ? 0 : cents - returned;
-    const moves: LedgerLine[] = [[`held:${id}`, BigInt(cents)], [`maker:${creator}:payable`, BigInt(kept - cents)]];
-    if (where !== "paid" && kept) {
-      await tx.creatorLine.create({ data: { creatorUserId: creator, studioUserId: maker, gameId: game, playerUserId: player,
-        period, kind: where, refId: id, cents: kept, at: now } });
-      moves.push([where === "fake" ? `studios:${period}` : `pool:premium:${period}`, -BigInt(kept)]);
-    }
-    await postEntry(tx, { key: `hold:${id}:${state}`, period, kind: "correction", lines: moves });
+    const now = at(await openMonth(tx, APRIL), 14), { cents } = await tx.moneyHold.findUniqueOrThrow({ where: { id } });
+    const ask = await tx.staffAsk.create({ data: { kind: HOLD_ASKS[how], subjectKind: "hold", subjectId: id, why: "Checked the plays",
+      payload: { cents }, askedById: first, askedAt: now, answer: "yes", answeredById: second, answeredAt: now, doneAlone: first === second } });
+    await endHold(tx, id, how, { askId: ask.id, cents }, now);
   });
+}
+async function studioHold(studio = maker, owed = 920) {
+  const made = await ledger(tx => holdMoney(tx, { studio, month: MARCH, game: null, people: null, says: "plays", owed }, "staff", at(APRIL)));
+  if (typeof made === "string") throw new Error(made);
+  return made.id;
+}
+
+it("a creator who makes games and shares a third studio has just one part held, on neither studio statement", async () => {
+  const third = await books.person(), friend = await books.person(), own = await books.game(creator), other = await books.game(third);
+  await shared(db, third, MARCH, { [third]: 60, [creator]: 40 });
+  await shared(db, creator, MARCH, { [creator]: 60, [friend]: 40 });
+  for (const played of [own, other]) {
+    const userId = await books.person();
+    await books.charge(paid, { userId });
+    await books.played(userId, played, "2027-03-13", 900);
+  }
+  // Each of the other two games has its own member payment.
+  await earned(1, undefined, 470);
+  await db.user.updateMany({ where: { id: { in: (await db.playDay.findMany()).map(day => day.userId) } }, data: { createdAt: new Date(paid) } });
+  const id = await hold(), now = at(APRIL), clock = clockAt(13);
+  expect(await owed(creator)).toBe(470);
+  expect(await due()).toBe(470n);
+  expect(await ledger(tx => creatorMonth(tx, creator, maker, MARCH))).toMatchObject({ owed: 0 });
+  expect(await ledger(tx => holdToEnd(tx, id, "pay", now))).toMatchObject({ cents: 188, people: [creator] });
+  await asRequest(db, async () => {
+    expect(await holdsNamed([id])).toMatchObject([{ studioUserId: creator, source: maker, people: [creator], accounts: 1 }]);
+    expect(await heldMoney(now)).toMatchObject([{ id, people: [creator], pay: { source: maker, studioFirst: false, players: [{ came: new Date(paid), cents: 188 }] } }]);
+    expect((await youngShares(MARCH)).map(row => row.gameId).sort()).toEqual([game, own, other].sort());
+    for (const who of [maker, creator, third, friend]) {
+      const page = await moneyPage(who, { on: true, open: true }, clock);
+      expect(page?.pay?.held).toEqual(who === creator ? [{ id, creator: true, cents: 188, says: "plays" }] : []);
+      expect((await moneyNews(who, true, clock)).news.filter(n => n.kind === "held").length).toBe(Number(who === creator));
+      for (const statement of page!.studios.flatMap(s => s.statements)) {
+        expect(statement.mine).not.toBe("part");
+        const detail = await statementPage(statement.id, who, clock);
+        expect(detail?.people.some(p => p.mine === "part")).toBe(false);
+        expect(await askAboutLine(who, { statement: statement.id, line: heldKey(id), says: "Which plays?" }, clock)).toBeNull();
+      }
+    }
+  });
+  for (const [studio, played, total, kept] of [[creator, own, 470, 470], [third, other, 470, 470], [maker, game, 920, 282]] as const) {
+    expect((await ledger(tx => studioMonth(tx, studio, MARCH)))?.owed).toBe(total);
+    expect((await ledger(tx => gameMonth(tx, studio, MARCH, played)))?.left).toBe(BigInt(kept));
+    await studioHold(studio, total);
+  }
+  expect(await ledger(tx => holdToEnd(tx, id, "fake", now))).toBe("studio");
+  await expect(end(id, "fake")).rejects.toBeInstanceOf(StudioHeld);
+  expect((await asRequest(db, () => heldMoney(now))).find(h => h.id === id)?.pay?.studioFirst).toBe(true);
+});
+
+it("a second hold cannot take a ticked player twice, even when two staff act together", async () => {
+  await earned(3);
+  const take = (expected: number) => ledger(tx => holdCreator(tx, { studio: maker, creator, month: MARCH, people: [player], says: "plays", owed: expected }, "staff", at(APRIL)));
+  const both = await Promise.all([take(564), take(564)]);
+  expect(both).toContain("moved");
+  expect(await take(376)).toBe("held");
+  expect(await db.creatorHoldPlayer.findMany()).toMatchObject([{ playerUserId: player, cents: 188 }]);
+  await hold(376, null, 376);
+  expect(await db.creatorHoldPlayer.count()).toBe(3);
+  expect(await owed(creator)).toBe(0);
+});
+
+it("rounds by person across games and keeps the player anonymous after the tap ages out", async () => {
+  const second = await books.game(maker), other = await shownClip(db as unknown as PrismaClient, creator, second);
+  const people = [await books.person(), await books.person()].sort();
+  for (const userId of people) {
+    await books.charge(paid, { userId });
+    for (const [gameId, postId] of [[game, clip], [second, other]] as const) {
+      await db.playerBrought.create({ data: { playerUserId: userId, gameId, postId, at: new Date(paid) } });
+      await books.played(userId, gameId, "2027-03-13", 900);
+    }
+  }
+  await asRequest(db, () => postPayments(moneyDay(takingsSaying(), at(APRIL, 10))));
+  await finish(MARCH);
+  await ledger(async tx => postEntry(tx, { key: "payout:earlier:start", period: await openMonth(tx, APRIL), kind: "correction",
+    lines: [[`maker:${creator}:payable`, 2n], ["payouts:sending", -2n]] }));
+  const id = await hold(186, null, 186);
+  await db.playerBrought.deleteMany();
+  expect(await asRequest(db, () => holdsNamed([id]))).toMatchObject([{ accounts: 2 }]);
+  const [row] = await asRequest(db, () => heldMoney(at(APRIL)));
+  expect(row?.pay?.players).toMatchObject([{ cents: 93, came: null }, { cents: 93, came: null }]);
+  for (const who of people) expect(JSON.stringify(row)).not.toContain(`"${who}"`);
+});
+
+for (const paidOut of [1, 314]) {
+  it(`takes no more than is left after ${paidOut} cents went out, ties by lower player id`, async () => {
+    await earned(3);
+    await ledger(async tx => postEntry(tx, { key: "payout:earlier:start", period: await openMonth(tx, APRIL), kind: "correction",
+      lines: [[`maker:${creator}:payable`, BigInt(paidOut)], ["payouts:sending", -BigInt(paidOut)]] }));
+    const id = await hold(564 - paidOut, null, 564 - paidOut);
+    const parts = await db.creatorHoldPlayer.findMany({ where: { holdId: id }, orderBy: { playerUserId: "asc" } });
+    expect(parts.map(p => p.cents)).toEqual(paidOut === 1 ? [188, 188, 187] : [84, 83, 83]);
+    await end(id, "fake");
+    expect(await owed(creator)).toBe(0);
+    expect((await books.accounts(`hold:${id}:fake`))[`studios:${APRIL}`]).toBe(paidOut - 564);
+  });
+}
+
+it("keeps a departed creator's entire part and its players together until a finding", async () => {
+  await earned();
+  const id = await hold();
+  await cleared(creator);
+  expect(await ledger(tx => holdToEnd(tx, id, "pay", at(APRIL)))).toBe("gone");
+  await expect(end(id, "pay")).rejects.toBeInstanceOf(HoldGone);
+  expect(await asRequest(db, () => heldMoney(at(APRIL)))).toMatchObject([{ id, stays: 188, people: [creator], pay: { source: maker, players: [{ cents: 188 }] } }]);
+  await end(id, "fake");
+  expect(await lines()).toEqual([[APRIL, "fake", 188]]);
+});
+
+it("neither signer can be the creator, a past or present sharer, or the only person deciding", async () => {
+  const old = await books.person(), next = await books.person();
+  await shared(db, maker, MARCH, { [maker]: 60, [old]: 40 });
+  await earned();
+  const id = await hold();
+  await shared(db, maker, APRIL, { [maker]: 60, [next]: 40 });
+  for (const who of [creator, maker, old, next]) {
+    await expect(end(id, "fake", who)).rejects.toBeInstanceOf(HoldOver);
+    await expect(end(id, "pay", "second", who)).rejects.toBeInstanceOf(HoldOver);
+  }
+  await expect(end(id, "pay", "first")).rejects.toBeInstanceOf(HoldOver);
+  await expect(ledger(tx => endHold(tx, id, "fake", { askId: "missing", cents: 188 }, at(APRIL)))).rejects.toBeInstanceOf(HoldOver);
+  expect(await db.staffAsk.count()).toBe(0);
+  await end(id, "pay");
+  expect(await owed(creator)).toBe(188);
+});
+
+/** Section 7.5, from the events alone. A closed account's frozen part still belongs to that account.
+ * A finding can only send to the pool what no previous final has already taken. */
+type Event = "hold" | "refund" | "reverse" | "final" | "fake" | "pay" | "maker leaves" | "creator leaves";
+function resultOf(events: Event[], studioFake: boolean) {
+  let makerHere = true, creatorHere = true, refunded = false, atLastFinal = false, fake = false, pool = 0;
+  for (const event of events) {
+    if (event === "maker leaves") makerHere = false;
+    if (event === "creator leaves") creatorHere = false;
+    if (event === "refund") refunded = true;
+    if (event === "reverse") refunded = false;
+    if (event === "final" && makerHere && creatorHere) atLastFinal = refunded;
+    if (event === "fake") {
+      fake = true;
+      if (!atLastFinal && (!makerHere || studioFake)) pool = 188;
+    }
+  }
+  const lost = fake || atLastFinal ? 188 : 0;
+  return { creator: 188 - lost, studio: lost - pool, pool };
+}
+
+async function checkEvents(events: Event[], studioFake: boolean) {
+  await earned();
+  if (studioFake) await end(await studioHold(), "fake");
+  let id = "", period = APRIL;
+  for (const event of events) {
+    switch (event) {
+      case "hold": id = await hold(); break;
+      case "maker leaves": await leaving(maker, "2027-03-31"); break;
+      case "creator leaves": await cleared(creator); break;
+      // Refunds are permanent. Use the same payment's dispute for the reversible cases.
+      case "refund": if (events.includes("reverse")) await turn("lost"); else await refund(); break;
+      case "reverse": await turn("won", period); break;
+      case "final": await finish(period); period = addMonths(period, 1); break;
+      case "fake": await end(id, "fake"); break;
+      case "pay":
+        if (await ledger(tx => holdToEnd(tx, id, "pay", at(period))) === "gone") await expect(end(id, "pay")).rejects.toBeInstanceOf(HoldGone);
+        else await end(id, "pay");
+        break;
+    }
+  }
+  const accounts = await books.accounts(), moved = await books.accounts(`hold:${id}:fake`);
+  const pool = -Object.entries(moved).reduce((sum, [key, cents]) => key.startsWith("pool:premium:") ? sum + cents : sum, 0) || 0;
+  const studio = (await db.creatorLine.findMany()).reduce((n, line) =>
+    n + (line.kind === "fake_pool" ? 0 : line.kind === "player_again" ? -line.cents : line.cents), 0);
+  const actual = { creator: await owed(creator) - (accounts[`held:${id}`] ?? 0), studio, pool };
+  expect(actual).toEqual(resultOf(events, studioFake));
+  expect((await db.creatorLine.findMany({ where: { kind: "fake_pool" } })).reduce((n, line) => n + line.cents, 0)).toBe(pool);
+  if (!events.includes("maker leaves")) expect(await owed(maker)).toBe((studioFake ? 0 : 920) + studio);
+}
+
+for (const how of ["fake", "pay"] as const) {
+  const orders: Event[][] = [
+    ["refund", "hold", how, "final"], ["hold", "refund", how, "final"], ["hold", how, "refund", "final"],
+    ["hold", "refund", "final", how, "final"],
+  ];
+  for (const order of orders) for (const studioFake of [false, true]) for (const reversed of [false, true]) {
+    const steps: Event[] = reversed ? [...order, "reverse", "final"] : order;
+    const cases = [steps];
+    for (const gone of ["maker leaves", "creator leaves"] as const) {
+      for (let i = 0; i < steps.length; i++) cases.push([...steps.slice(0, i), gone, ...steps.slice(i)]);
+    }
+    for (const events of cases) it(`${studioFake ? "studio fake, " : ""}${events.join(", ")} gives the independent 7.5 result`, () => checkEvents(events, studioFake));
+  }
 }
 
 for (const order of ["refund first", "hold first", "fake first", "let go", "studio fake", "studio fake first", "maker gone", "maker leaves later"] as const) {
@@ -236,14 +431,16 @@ for (const order of ["refund first", "hold first", "fake first", "let go", "stud
     if (beforeHold) await refund();
     const id = await hold();
     if (!beforeHold && !afterHold) await refund();
-    await end(id, pool ? "fake_pool" : order === "let go" ? "paid" : "fake");
+    const studioFake = order.startsWith("studio fake");
+    if (studioFake) await end(await studioHold(), "fake");
+    await end(id, order === "let go" ? "pay" : "fake");
     if (afterHold) await refund();
     if (order === "maker leaves later") await leaving(maker, "2027-03-31");
     await finish(APRIL);
     expect(await owed(creator)).toBe(0);
-    expect(await owed(maker)).toBe(pool ? 920 : 1108);
+    expect(await owed(maker)).toBe(studioFake ? 0 : pool ? 920 : 1108);
     expect(await lines()).toEqual([[APRIL, pool ? "fake_pool" : order === "let go" ? "player_back" : "fake", 188]]);
-    expect((await books.accounts())["pool:premium:2027-05"]).toBe(pool ? 282 : 470);
+    expect((await books.accounts())["pool:premium:2027-05"]).toBe(studioFake ? 282 - 920 : pool ? 282 : 470);
   });
 }
 
@@ -266,7 +463,7 @@ it("a hold ending after the creator leaves makes good only what the earlier stat
   await finish(APRIL);
   expect(await owed(creator)).toBe(-188);
   await cleared(creator);
-  await end(id, "fake", 188);
+  await end(id, "fake");
   await finish(MAY);
   expect(await owed(creator)).toBe(0);
   expect(await owed(maker)).toBe(1108);
@@ -275,12 +472,12 @@ it("a hold ending after the creator leaves makes good only what the earlier stat
 
 it("a reversal restores only genuine play across two partial fake holds, one before the loss and one after its line", async () => {
   await earned();
-  await end(await hold(50), "fake");
-  const second = await hold(30);
+  await end(await partial(50), "fake");
+  const second = await partial(30);
   await turn("lost");
   await finish(APRIL);
   expect(await owed(creator)).toBe(-30);
-  await end(second, "fake", 30);
+  await end(second, "fake");
   await turn("won", MAY);
   await finish(MAY);
   expect(await owed(creator)).toBe(108);
@@ -379,7 +576,7 @@ it("checks the $25 after waiting, releases at the instant the days end and check
 it("keeps back only what an open hold left, and takes a partial fake finding off the future refund", async () => {
   await earned();
   await ready(3000);
-  const id = await hold(50);
+  const id = await partial(50);
   expect(await due(clockAt(10))).toBe(3000n);
   await end(id, "fake");
   expect(await due(clockAt(10))).toBe(3000n);
@@ -401,7 +598,7 @@ it("reserves no refund that can never be taken after a maker is gone", async () 
 it("after paid days end a refund waits only for the part outside an open hold", async () => {
   await earned();
   await ready(3000);
-  await hold(50);
+  await partial(50);
   await refund();
   expect(await owed(creator)).toBe(3138);
   expect(await due()).toBe(3000n);

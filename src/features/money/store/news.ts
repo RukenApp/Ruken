@@ -32,7 +32,7 @@ const paidFor = (userId: string, at: Within) => prisma().payout.findMany({ where
   select: { id: true, cents: true, sentCents: true, wayId: true, sentAt: true, paidAt: true, createdAt: true } });
 /** Their parts of what is held, and what came of it. Once a later pay went, what was let go went with it. */
 async function heldFor(userId: string, at: Within, payouts: Promise<{ createdAt: Date }[]>) {
-  const parts = await prisma().moneyHoldPart.findMany({ where: { userId, cents: { gt: 0 }, hold: { OR: [{ state: "held", at }, { endedAt: at }] } }, select: { cents: true, hold: { select: { id: true, state: true, at: true, endedAt: true } } } });
+  const parts = await prisma().moneyHoldPart.findMany({ where: { userId, cents: { gt: 0 }, hold: { OR: [{ state: "held", at }, { endedAt: at }] } }, select: { cents: true, hold: { select: { id: true, creator: { select: { holdId: true } }, state: true, at: true, endedAt: true } } } });
   const went = await payouts;
   return parts.filter(({ hold }) => hold.state !== "paid" || !went.some(({ createdAt }) => createdAt >= hold.endedAt!));
 }
@@ -71,7 +71,7 @@ async function ownNews(userId: string, at: Within, clock: Clock): Promise<News[]
     ...stops,
     ...payouts.map(({ id, cents, sentCents, wayId, sentAt, paidAt }): News => ({ kind: "paid", id, at: sentAt ?? paidAt, cents: sentCents ?? cents, way: end(wayId) })),
     ...ways.filter(({ addedAt }) => isWithin(addedAt, at)).map(({ id, addedAt }): News => ({ kind: "changed", id, at: addedAt, now: id === ways[0]!.id ? end(id) : null })),
-    ...parts.map(({ cents, hold: { id, state, at, endedAt } }): News => ({ kind: HELD[state], id, at: endedAt ?? at, cents })),
+    ...parts.map(({ cents, hold: { id, creator, state, at, endedAt } }): News => ({ kind: HELD[state], id, ...creator && state === "fake" && { creator: true as const }, at: endedAt ?? at, cents })),
   ];
 }
 
