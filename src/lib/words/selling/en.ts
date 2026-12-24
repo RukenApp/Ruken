@@ -91,7 +91,7 @@ export const words = {
       owns: "This is true once the player has it. It's false until Ruken answers, so ask each time you need to know.", event: "Put this where it happens.", stat: "Send a score or a time as a whole number.",
       onpause: "Stop your game while paused is true.", onmute: "Turn your sound off while muted is true. Ruken shows a Sound button once your game has this line.",
     },
-    example: (code: string) => `${code} is an example, not a code of yours.`,
+    example: (code: string) => `${code} is an example. Put your own code there.`,
     awardCodes: "Find each achievement's code", extraCodes: "Find each extra's code", pauses: "Pause and sound",
     pause: "If your game doesn't stop when Ruken pauses it, it goes on behind the menu.",
     add: "Add one", stat: "A best score or time", event: "Something that happens", name: "What is it?",

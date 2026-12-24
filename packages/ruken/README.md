@@ -89,9 +89,10 @@ sending with `set moon-run address new-address`. For online play choose
   once it says how to earn it, and `achievements moon-run` says why if we send it back. If Ruken doesn't take
   achievements yet, it says so and keeps what you made.
   `achievements retire` is for a live one, and asks for its code first: players who
-  have it keep it, nobody new can earn it, and you can't bring it back.
+  have it keep it, nobody new can earn it, and you can't bring it back. If you have a
+  change to it, that is deleted too.
 
-- Run `kit moon-run` to see the stats and events your game reports for `numbers moon-run`. A stat is a player's best
+- Run `kit moon-run` to see the stats and events your game reports for Numbers in Studio. A stat is a player's best
   score or time: `kit add moon-run stat "Best time" --better lower`. Without `--better lower`, higher is better. An
   event is something that happens: `kit add moon-run event "Level 3 done"`. Its code works as an extra's does, but it
   never changes. A game can have 20 of them, with the ones you stopped. `kit stop moon-run stat best-time` asks for its
