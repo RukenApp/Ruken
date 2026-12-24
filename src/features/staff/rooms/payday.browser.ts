@@ -29,7 +29,7 @@ export interface Some { n: number; cents: number }
  * Something to look at before a list is agreed to. `young`: over half of a game's paid hours came from new accounts, and `id` is the game's. `wallet`: someone on the list saved
  * a wallet just before the 10th, their `first` one or another, and `ask` says whether this person may ask them about it. `big`: someone gets over five times their last pay.
  */
-export type LookRow = { id: string; /** Null when they left. */ name: string | null } & ({ kind: "young" | "big"; cents: number } | { kind: "wallet"; at: string; first: boolean; ask: boolean });
+export type PaydayLookRow = { id: string; /** Null when they left. */ name: string | null } & ({ kind: "young" | "big"; cents: number } | { kind: "wallet"; at: string; first: boolean; ask: boolean });
 export interface PaydayView {
   now: number;
   /** Whether this person may start and stop one, and whether nobody else can say yes to theirs. */
@@ -44,7 +44,7 @@ export interface PaydayView {
   /** What makers are owed as things are now. Null for a list of before. */
   owed: { all: number; least: number; held: number; small: Some; cant: Some } | null;
   /** What to look at first. Null when there is no list to agree to. */
-  look: LookRow[] | null;
+  look: PaydayLookRow[] | null;
   /** Whether this person may open someone's account, and Held payouts. */
   opens: boolean; holds: boolean;
   /** The list that can be started now, and how many on it had their bank or wallet refused before. */

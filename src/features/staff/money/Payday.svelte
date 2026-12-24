@@ -21,7 +21,7 @@
   import { accountAddress } from "../rooms/find.browser.ts";
   import { playsQuery } from "../rooms/plays.browser.ts";
   import { askWallet } from "../rooms/who-paid.browser.ts";
-  import { failedWhy, pressPayday, type LookRow, type PaydayView, type PayRow, type Short, type Some, type StartAnswer } from "../rooms/payday.browser.ts";
+  import { failedWhy, pressPayday, type PaydayLookRow, type PaydayView, type PayRow, type Short, type Some, type StartAnswer } from "../rooms/payday.browser.ts";
   import StaffPage from "../StaffPage.svelte";
   import { dayOf, dollars, monthOf, waited } from "../views.ts";
   import CodeBox from "./CodeBox.svelte";
@@ -91,11 +91,11 @@
     await onagain();
   }
   const PEOPLE = "/staff/money/people";
-  const lookTitle = (one: LookRow) => one.kind === "young" ? w.look.young(one.name ?? desk.plays.game, money(one.cents)) : one.kind === "big" ? w.look.big(nameOf(one.name), money(one.cents)) : (one.first ? w.look.firstWallet : w.look.wallet)(nameOf(one.name));
-  const lookLine = (one: LookRow) => one.kind === "young" ? w.look.youngLine : one.kind === "big" ? w.look.bigLine : w.look.walletLine(day(one.at));
-  const lookHref = ({ kind, id }: LookRow) => kind !== "young" ? shown.opens ? accountAddress(id) : undefined : shown.holds ? "/staff/money-held/plays?" + playsQuery({ month: shown.month, game: id }) : undefined;
+  const lookTitle = (one: PaydayLookRow) => one.kind === "young" ? w.look.young(one.name ?? desk.plays.game, money(one.cents)) : one.kind === "big" ? w.look.big(nameOf(one.name), money(one.cents)) : (one.first ? w.look.firstWallet : w.look.wallet)(nameOf(one.name));
+  const lookLine = (one: PaydayLookRow) => one.kind === "young" ? w.look.youngLine : one.kind === "big" ? w.look.bigLine : w.look.walletLine(day(one.at));
+  const lookHref = ({ kind, id }: PaydayLookRow) => kind !== "young" ? shown.opens ? accountAddress(id) : undefined : shown.holds ? "/staff/money-held/plays?" + playsQuery({ month: shown.month, game: id }) : undefined;
   /** Asks someone whether their new wallet is theirs, which takes them off the list until they say yes. */
-  async function askThem({ id, name }: LookRow) {
+  async function askThem({ id, name }: PaydayLookRow) {
     if (wallet) return;
     [wallet, says, toast] = [id, "", { message: "", bad: false }];
     const answer = await askWallet(id, words);

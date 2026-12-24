@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, DisputeCase, Disputes, FixForm, HeldMoney, HeldPlays, MoneyQuestions, MonthClose, Payday, PaymentPage, RukenMoney, WhoCanBePaid, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type FixAsk, type FixSeen, type FixView, type GiveBackAsk, type Losing, type MoneySpan, type MoneyView, type MonthSeen, type PaydayAsk, type PaydayRow, type PaydayState, type PaydayView, type PayRow, type HoldAsk, type HeldMoneyRow, type HoldsView, type LostPay, type SaidAsk, type PlaysAccount, type PlaysGame, type PlaysView, type LookRow, type PaymentView, type WhoRow, type WhoView, type QuestionsView } from "../features/staff/staff.browser.ts";
+  import { Desk, DisputeCase, Disputes, FixForm, HeldMoney, HeldPlays, MoneyQuestions, MonthClose, Payday, PaymentPage, RukenMoney, WhoCanBePaid, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type FixAsk, type FixSeen, type FixView, type GiveBackAsk, type Losing, type MoneySpan, type MoneyView, type MonthSeen, type PaydayAsk, type PaydayRow, type PaydayState, type PaydayView, type PayRow, type HoldAsk, type HeldMoneyRow, type HoldsView, type LostPay, type SaidAsk, type PlaysAccount, type PlaysGame, type PlaysView, type PaydayLookRow, type PaymentView, type WhoRow, type WhoView, type QuestionsView } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const onback = () => {};
   const november: MoneySpan = { month: "2026-11", state: "final", finalOn: "2026-12-10", paidOn: "2026-12-15", percent: 30, in: 3_397_788, memberships: 1_998_000, extras: 1_399_788, sold: 2_812, back: 8_991, turned: 0, disputed: 499, earlier: 0, aside: 0, split: 0, freed: 0,
@@ -82,7 +82,7 @@
     { id: "q2", name: null, studio: "The Wonderfully Long Pixel Fern Workshop", month: "October 2026", about: "Someone who left · 10%", says: "W".repeat(120), askedAt: "2026-12-10T17:30:00Z", held: null, own: false, statement: { studio: "The Wonderfully Long Pixel Fern Workshop", lines: [], total: { says: "The Wonderfully Long Pixel Fern Workshop's money", cents: "$117,680,000.00" }, people: [{ says: "Someone who left · 10%", cents: "$11,768,000.00", asked: true }] } },
   ] };
 
-  const looks: LookRow[] = [{ kind: "young", id: "jump", name: "Cloud Jump", cents: 48_600 }, { kind: "wallet", id: "marsh", name: "Marsh Co.", at: "2026-12-08T18:00:00Z", first: false, ask: true },
+  const looks: PaydayLookRow[] = [{ kind: "young", id: "jump", name: "Cloud Jump", cents: 48_600 }, { kind: "wallet", id: "marsh", name: "Marsh Co.", at: "2026-12-08T18:00:00Z", first: false, ask: true },
     { kind: "wallet", id: "dana", name: "Dana Marsh", at: "2026-12-02T18:00:00Z", first: true, ask: true }, { kind: "big", id: "fern", name: "Pixel Fern", cents: 186_200 }];
   const lookFirst: PaydayView = { ...canStart, look: looks };
   const owedTo = (id: string, name: string | null, cents: number, why: WhoRow["why"], more: Partial<WhoRow> = {}): WhoRow => ({ id, name, cents, why, unchecked: false, ask: false, ...more });
