@@ -1,4 +1,5 @@
 import { monthOf } from "../../src/features/money/calendar.ts";
+import { FIRST_FEE_CENTS } from "../../src/features/money/cash-out.ts";
 import { inLedger, postEntry, type LedgerLine } from "../../src/features/money/store/ledger.ts";
 import { buildCashOut } from "../../src/features/money/store/payday.ts";
 import type { TestDatabase } from "../features/accounts/database.ts";
@@ -10,9 +11,9 @@ type Db = TestDatabase["prisma"];
 /** Ruken's bank, as the page and a press name it. */
 export const BANK = "ruken-bank";
 
-/** Empty books but for last month, which is final: Ruken kept this much of it and these people are owed this much, and the provider holds all of it. Ruken has a bank and keeps nothing back, and no ask about its money waits. */
+/** Empty books but for last month, which is final: this much of it is ready for Ruken and these people are owed this much, and the provider holds all of it, with what it may take for sending. Ruken has a bank and keeps nothing back, and no ask about its money waits. */
 export async function ownMoney(db: Db, cents: number, ...owed: [userId: string, cents: number][]) {
-  const books = booksIn(db), month = lastMonth(), makers = BigInt(owed.reduce((all, [, one]) => all + one, 0));
+  const books = booksIn(db), month = lastMonth(), makers = BigInt(owed.reduce((all, [, one]) => all + one, 0)), kept = BigInt(cents + FIRST_FEE_CENTS * (1 + owed.length));
   await books.clear();
   await empty(db, "RukenWay", "RukenReserve");
   await db.staffAsk.updateMany({ where: { kind: { in: ["money_cash_out", "money_way"] }, answer: null }, data: { answer: "taken_back", answeredAt: new Date(), answeredById: "nobody" } });
@@ -20,7 +21,7 @@ export async function ownMoney(db: Db, cents: number, ...owed: [userId: string, 
   const studios: LedgerLine[] = makers ? [[`studios:${month}`, -makers]] : [];
   await asRequest(db, () => inLedger(async tx => {
     await tx.ledgerPeriod.createMany({ data: { period: month }, skipDuplicates: true });
-    await postEntry(tx, { key: "fix:kept", period: month, kind: "correction", lines: [["coinflow:held", BigInt(cents) + makers], ["platform:revenue:premium", -BigInt(cents)], ...studios] });
+    await postEntry(tx, { key: "fix:kept", period: month, kind: "correction", lines: [["coinflow:held", kept + makers], ["platform:revenue:premium", -kept], ...studios] });
   }));
   await books.final(month, ...owed);
   await db.rukenWay.create({ data: { id: BANK, kind: "bank", token: "fake-bank:ruken", last4: "7781", byId: "owner", at: new Date(Date.now() - 90 * 864e5) } });

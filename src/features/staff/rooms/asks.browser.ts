@@ -75,7 +75,7 @@ export interface Place { kind: "bank" | "usdc"; last4: string }
 export const placeWords = ({ kind, last4 }: Place, { cashOut: w }: MoneyDeskWords) => (kind === "bank" ? w.bank : w.wallet)(last4);
 /** A cash-out of Ruken's own share, and where it goes. */
 export interface CashOutAsk extends Waiting { kind: "money_cash_out"; cents: number; way: Place | null }
-/** Another place for Ruken's money. `address` is the whole address of a wallet, for whoever says yes to it. */
+/** Another place for Ruken's money. `address` is the whole address of a wallet, for whoever can say yes to it and the owner who asked, and null for everyone else. */
 export interface WayAsk extends Waiting { kind: "money_way"; way: Place; address: string | null }
 export type AskRow = BanAsk | RefundAsk | LimitAsk | SwitchAsk | FinalAsk | GiveBackAsk | FixAsk | PaydayAsk | HoldAsk | SaidAsk | CashOutAsk | WayAsk;
 

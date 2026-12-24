@@ -106,6 +106,7 @@ it.each([
   [{ action: "money.confirm", about: { kind: "account", name: "Dana" } }, "Theo asked Dana to confirm a new wallet"],
   [{ action: "ask.make", about: { kind: "cash_out", name: null } }, "Theo asked for a second yes: cash out Ruken's share"],
   [{ action: "cash_out.approve", about: { kind: "cash_out", name: null } }, "Theo said yes to a cash-out by Ruken"],
+  [{ action: "cash_out.stop", about: { kind: "cash_out", name: null } }, "Theo stopped a cash-out by Ruken"],
   [{ action: "ask.make", about: { kind: "ruken_way", name: null } }, "Theo asked for a second yes: change where Ruken's money goes"],
   [{ action: "cash_out.way", about: { kind: "ruken_way", name: null } }, "Theo said yes to another place for Ruken's money"],
   [{ action: "cash_out.keep", about: { kind: "ruken_reserve", name: null } }, "Theo changed what Ruken keeps back"],

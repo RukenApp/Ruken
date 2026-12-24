@@ -40,7 +40,7 @@ export * from "./store/desk.ts";
 export * from "./store/cases.ts";
 // Where a cash-out is sent is for payday.ts alone.
 export {
-  askStops, CashOutRefused, cashOuts, changePlace, keepBack, readyNow, reserveNow, rukenPlaces, type CashOut, type CashOutProblem, type HeldReady, type NewPlace, type RukenPlace,
+  askStops, CashOutRefused, cashOuts, changePlace, keepBack, oddPayouts, readyNow, reserveNow, rukenPlaces, type CashOut, type CashOutProblem, type HeldReady, type NewPlace, type RukenPlace,
 } from "./store/cash-out.ts";
 export * from "./store/questions.ts";
 export * from "./store/news.ts";

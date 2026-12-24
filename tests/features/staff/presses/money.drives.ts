@@ -158,6 +158,11 @@ export const drives: Drive[] = [
     await codeApps(db, ...pressers);
     return { params: { id: await cashAsked(db, "job-lead", 20_000) }, body: { do: "yes", code: await numbersNow() }, subject: { kind: "cash_out", id: "ruken" }, detail: { cents: 20_000 } };
   } },
+  { press: "PUT /api/staff/money/cash-out/[run=id]", action: "cash_out.stop", room, limit: "api:staff:month:", make: async db => {
+    await ownMoney(db, 50_000);
+    const { id } = await db.payRun.findFirstOrThrow({ where: { askId: await cashAsked(db, "job-lead", 20_000) } });
+    return { params: { run: id }, body: { stop: true, why: words }, subject: { kind: "cash_out", id: "ruken" }, why: words, detail: { cents: 20_000 } };
+  } },
   { press: "PUT /api/staff/money/way", action: "ask.make", room, limit: standing, make: async db => {
     await ownMoney(db, 50_000);
     await codeApps(db, "job-owner");

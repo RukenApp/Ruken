@@ -4,6 +4,7 @@ import { payHour } from "../../../src/features/money/payday.ts";
 import type { Payouts } from "../../../src/features/money/ports.ts";
 import { cashOutRoom, cashOutRow, staffLoad, type Access } from "../../../src/features/staff/staff.ts";
 import type { CashOutAnswer, CashOutView } from "../../../src/features/staff/rooms/cash-out.browser.ts";
+import { FIRST_FEE_CENTS } from "../../../src/features/money/cash-out.ts";
 import { asRequest, stoppingAt } from "../../support/books.ts";
 import { BANK, cashAsked, loses, ownMoney } from "../../support/cash-out.ts";
 import { codeApps, numbersNow, sealKey, wrongNumbers } from "../../support/code-app.ts";
@@ -25,7 +26,7 @@ beforeAll(async () => {
   held = spyOn(payoutsOf(rootOf()), "held");
 }, 60_000);
 afterAll(async () => { held?.mockRestore(); await database?.stop(); });
-/** Ruken kept $500.00 of last month, and Fern is owed $300.00 of it. */
+/** $500.00 of last month is ready for Ruken, and Fern is owed $300.00 of it. */
 beforeEach(async () => {
   await db.rateLimit.deleteMany();
   await empty(db, "StaffRecord", "StaffAsk");
@@ -55,6 +56,10 @@ async function ask(who: Who, body: object = {}, how: How = {}) {
   const { POST } = await import("../../../src/routes/api/staff/money/cash-out/+server.ts"), whole = { cents: 20_000, way: BANK, code: await fresh(who), alone: false, ...body };
   return said(await asRequest(how.on ?? db, async () => POST(event(who, {}, "POST", whole, how))));
 }
+async function halt(who: Who, run: string, body: object = { stop: true, why: "Rent is due first." }, how: How = {}) {
+  const { PUT } = await import("../../../src/routes/api/staff/money/cash-out/[run=id]/+server.ts");
+  return said(await asRequest(db, async () => PUT(event(who, { run }, "PUT", body, how))));
+}
 async function move(who: Who, body: object = { kind: "bank" }, how: How = {}) {
   const { PUT } = await import("../../../src/routes/api/staff/money/way/+server.ts"), whole = { code: await fresh(who), alone: false, ...body };
   return said(await asRequest(db, async () => PUT(event(who, {}, "PUT", whole, how))));
@@ -76,13 +81,13 @@ const open = () => db.staffAsk.count({ where: { answer: null } }), WHY = "Ruken'
 describe("the page", () => {
   it("says what is ready and what it is made of, and never the bank itself", async () => {
     const view = await page();
-    expect(view).toMatchObject({ can: true, alone: false, owner: false, off: false, sum: { kept: 50_000, lost: 0, drawn: 0, costs: 0, back: 0, less: 0, ready: 50_000, short: 0, owed: 30_000, later: 0 },
+    expect(view).toMatchObject({ can: true, alone: false, owner: false, off: false, open: false, holds: null, odd: [], sum: { kept: 50_000 + 2 * FIRST_FEE_CENTS, lost: 0, owing: 0, drawn: 0, costs: 0, back: 0, fees: 2 * FIRST_FEE_CENTS, less: 0, ready: 50_000, short: 0, owed: 30_000, later: 0 },
       places: [{ id: BANK, kind: "bank", last4: "7781" }], ask: null, ways: [], no: null, lost: [], before: [] });
     expect(JSON.stringify(view)).not.toContain("fake-bank");
     await loses(db, 1_500);
     const { sum } = await page("ava");
     expect(sum).toMatchObject({ lost: 1_500, ready: 48_500 });
-    expect(sum.kept - sum.lost - sum.drawn - sum.costs - sum.back - sum.less).toBe(sum.ready);
+    expect(sum.kept - sum.lost - sum.owing - sum.drawn - sum.costs - sum.back - sum.fees - sum.less).toBe(sum.ready);
     // Nobody ever paid in these books, so the list of money rooms has no row for it.
     expect(await reads("noor", cashOutRow)).toBeNull();
   });
@@ -94,6 +99,10 @@ describe("the page", () => {
     // Where it goes and what is kept back are the owner's alone.
     for (const who of ["sam", "noor", "lena"] as const) expect([(await move(who)).status, (await keep(who, { costsCents: 0, backCents: 0 })).status], who).toEqual([404, 404]);
     expect([(await move("ava", undefined, { production: true })).status, (await keep("ava", { costsCents: 0, backCents: 0 }, { production: true })).status]).toEqual([404, 404]);
+    expect([(await halt("noor", "anything", undefined, { production: true })).status, (await halt("lena", "anything")).status]).toEqual([404, 404]);
+    const { load } = await import("../../../src/routes/staff/money/cash-out/+page.server.ts"), opens = (production: boolean) => asRequest(db, async () => load(event("ava", {}, "GET", undefined, { production })));
+    await expect(opens(true)).rejects.toMatchObject({ status: 404 });
+    expect(await opens(false)).toMatchObject({ view: { sum: { ready: 50_000 } } });
     expect([await runs(), await open(), await lines(), await db.rukenWay.count(), await db.rukenReserve.count()]).toEqual([[], 0, [], 1, 0]);
   });
 
@@ -120,7 +129,57 @@ describe("a cash-out", () => {
     expect(await page("sam")).toMatchObject({ ask: null, sum: { drawn: 0, ready: 50_000 }, before: [{ cents: 20_000, state: "next", by: "noor", yes: "ava", alone: false, way: { kind: "bank", last4: "7781" } }] });
     expect(await lines()).toEqual([["ask.make", "noor", WHY, false], ["cash_out.approve", "ava", null, false]]);
     await hour();
-    expect(await page()).toMatchObject({ sum: { drawn: 20_000, ready: 30_000, owed: 30_000 }, before: [{ state: "gone" }] });
+    // Nobody knows its fee yet, so what Coinflow could take for it stays behind too.
+    expect(await page()).toMatchObject({ open: false, sum: { drawn: 20_000, fees: 3 * FIRST_FEE_CENTS, ready: 30_000 - FIRST_FEE_CENTS, owed: 30_000 }, before: [{ state: "gone" }] });
+    // It is on its way for sure, so the next one can be asked for.
+    expect(await ask("noor", { cents: 10_000 })).toMatchObject({ status: 200, view: { open: true, ask: { cents: 10_000 } } });
+  });
+
+  it("is stopped by one person until it is sent, with no numbers, and says so", async () => {
+    const id = await cashAsked(db, idOf("noor"), 20_000);
+    await yes("ava", id);
+    const { id: run } = await db.payRun.findFirstOrThrow({ where: { askId: id } });
+    for (const body of [{ stop: true }, { stop: true, why: " " }, { stop: false, why: "No." }, { stop: true, why: "No.", more: 1 }]) expect((await halt("sam", run, body)).status, JSON.stringify(body)).toBe(400);
+    expect([(await halt("lena", run)).status, (await halt("sam", "nothing")).status, (await halt("sam", run, undefined, { from: "https://other.test" })).status]).toEqual([404, 404, 403]);
+    expect(await halt("sam", run)).toMatchObject({ status: 200, view: { open: false, holds: null, sum: { ready: 50_000 }, before: [{ state: "stopped", why: "Rent is due first." }] } });
+    expect((await lines()).at(-1)).toEqual(["cash_out.stop", "sam", "Rent is due first.", false]);
+    expect((await halt("sam", run)).status).toBe(409);
+    // One that is on its way can't be called back.
+    await yes("ava", await cashAsked(db, idOf("noor"), 20_000));
+    await asRequest(db, () => payHour(rootOf()));
+    const { id: gone } = await db.payRun.findFirstOrThrow({ where: { kind: "ruken" }, orderBy: { createdAt: "desc" } });
+    expect(await halt("sam", gone)).toMatchObject({ status: 409, view: { before: [{ state: "gone" }, { state: "stopped" }] } });
+  });
+
+  it("doesn't say that it goes out next when it won't", async () => {
+    await yes("ava", await cashAsked(db, idOf("noor"), 20_000));
+    expect(await page()).toMatchObject({ open: true, holds: null, before: [{ state: "next" }] });
+    await keep("ava", { costsCents: 30_001, backCents: 0 });
+    expect(await page()).toMatchObject({ holds: "less" });
+    await keep("ava", { costsCents: 0, backCents: 0 });
+    await db.rukenWay.create({ data: { id: "another", kind: "bank", token: "fake-bank:another", last4: "0002", byId: idOf("ava"), at: new Date() } });
+    expect(await page()).toMatchObject({ holds: "way", places: [{ id: "another" }] });
+  });
+
+  it("names the payout that Coinflow has to explain, and asks about it again at each ask", async () => {
+    const at = new Date(Date.now() - 90 * 864e5), run = await db.payRun.create({ data: { kind: "makers", period: "2025-01", state: "done", askId: "old", count: 1, totalCents: 1, listHash: "h", startsOn: at, createdById: idOf("ava"), createdAt: at } });
+    const { id } = await db.payout.create({ data: { runId: run.id, userId: "fern", wayId: "gone", cents: 1, sentCents: 1, state: "failed", reason: "bank", sendingAt: at, endedAt: at, createdAt: at } });
+    await db.payoutCall.create({ data: { payoutId: id, what: "find", answer: "another:co-other", at } });
+    expect(await page()).toMatchObject({ odd: [{ id, own: false }] });
+    const find = spyOn(payoutsOf(rootOf()), "find").mockImplementation(async () => ({ down: true }));
+    try {
+      expect(await ask("noor")).toMatchObject({ status: 409, says: DOWN });
+      find.mockImplementation(async () => ({ none: true }));
+      expect(await ask("noor")).toMatchObject({ status: 200, view: { odd: [] } });
+      expect(find.mock.calls).toEqual([[id], [id]]);
+    } finally { find.mockRestore(); }
+  });
+
+  it("can be more than a million dollars", async () => {
+    // It is an amount, and there is only less ready.
+    expect((await ask("noor", { cents: 150_000_000 })).status).toBe(409);
+    expect((await ask("noor", { cents: 2 ** 31 })).status).toBe(400);
+    expect(await keep("ava", { costsCents: 150_000_000, backCents: 0 })).toMatchObject({ status: 200, view: { sum: { costs: 150_000_000, ready: 0 } } });
   });
 
   it("isn't the owner's own to agree to while somebody else could, whatever their page said", async () => {
@@ -190,14 +249,29 @@ describe("where it goes", () => {
     expect((await move("ava", { kind: "usdc", address: WALLET })).status).toBe(409);
     const [waits] = (await page("noor")).ways;
     expect(waits).toMatchObject({ seat: "second", by: "ava", address: WALLET });
+    // Whoever only reads gets its last four, and the owner who asked reads it again.
+    const lena = await page("lena");
+    expect(lena.ways).toMatchObject([{ seat: "job", address: null, way: { kind: "usdc", last4: "eAed" } }]);
+    expect(JSON.stringify(lena)).not.toContain(WALLET);
+    expect((await page("ava")).ways[0]!.address).toBe(WALLET);
     expect((await answer("ava", waits!.id, { do: "yes" })).status).toBe(404);
     expect((await answer("noor", waits!.id, { do: "yes" })).status).toBe(200);
     const after = await page();
     expect(after).toMatchObject({ ways: [], places: [{ id: BANK, kind: "bank" }, { kind: "usdc", last4: "eAed" }] });
     expect(JSON.stringify(after)).not.toContain(WALLET);
     expect(await lines()).toEqual([["ask.make", "ava", WHERE, false], ["cash_out.way", "noor", null, false]]);
-    expect(JSON.stringify(await db.staffRecord.findMany())).not.toContain(WALLET);
+    expect(JSON.stringify([await db.staffRecord.findMany(), await db.staffAsk.findMany()])).not.toContain(WALLET);
+    expect((await db.staffAsk.findUniqueOrThrow({ where: { id: waits!.id } })).payload).toMatchObject({ last4: "eAed", first: [] });
+    expect(await db.rukenWay.findFirstOrThrow({ where: { kind: "usdc" } })).toMatchObject({ address: WALLET });
     expect(await ask("noor", { way: after.places[1]!.id })).toMatchObject({ status: 200, view: { ask: { way: { kind: "usdc", last4: "eAed" } } } });
+  });
+
+  it("keeps only the last four of a place that was told no or taken back", async () => {
+    for (const [who, body] of [["noor", { do: "no", why: "Not ours." }], ["ava", { do: "take-back" }]] as const) {
+      await move("ava", { kind: "usdc", address: WALLET });
+      expect((await answer(who, (await page("ava")).ways[0]!.id, body)).status).toBe(200);
+    }
+    expect((await db.staffAsk.findMany()).map(({ payload }) => payload)).toEqual(Array(2).fill({ network: "Base", last4: "eAed", first: [] }));
   });
 
   it("logs nothing of an address that couldn't be saved", async () => {

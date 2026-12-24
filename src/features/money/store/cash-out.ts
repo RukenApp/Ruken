@@ -125,9 +125,9 @@ export async function cashOutStops(tx: LedgerTx, { cents, wayId }: { cents: numb
   return (await oddPayouts(tx)).length ? new CashOutRefused("odd") : null;
 }
 
-/** The same of the one that waits for its second yes, by its ask. */
-export async function askStops(askId: string, heardCents: bigint): Promise<CashOutRefused | null> {
-  const db = prisma(), payout = await db.payout.findFirst({ where: { state: "ready", run: { kind: "ruken", askId, state: "asked" } }, select: { cents: true, wayId: true } });
+/** The same of the one that waits for its second yes or to be sent, by its ask. A page has no answer of the provider's. */
+export async function askStops(askId: string, heardCents: bigint | null): Promise<CashOutRefused | null> {
+  const db = prisma(), payout = await db.payout.findFirst({ where: { state: "ready", run: { kind: "ruken", askId, state: { in: ["asked", "approved"] } } }, select: { cents: true, wayId: true } });
   return payout && cashOutStops(db, payout, heardCents);
 }
 

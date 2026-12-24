@@ -429,16 +429,19 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 
 **What Unit I6 adds to sections 1, 7 and 8.4: Ruken's cash-out.**
 
-- **`rukenReady()` is the sum, and `rukenBooks()` reads all of it in one statement.** Each maker's account counts by itself and never below zero, so one who owes Ruken makes nobody else's money look free. A studio that lost money in an open month hides behind the others in that month's one account, so what it lost is added again.
+- **`rukenReady()` is the sum, and `rukenBooks()` reads all of it in one statement.** Each maker's account counts by itself and never below zero, so one who owes Ruken makes nobody else's money look free. A studio that lost money in an open month hides behind the others in that month's one account, so what it lost is put back into that account before the account counts.
+- **What others owe Ruken comes off Ruken's own part**: a maker below zero, also on a closed account, where the debt can stay for good, and a studio's loss in an open month. Ruken has put that money in already. Without this, what an open month earned could hide the debt, and that month can still lose it again.
+- **What is ready always leaves enough for Coinflow's fees**: the largest fee it ever took for one payout, once for this cash-out, once for each person who is owed, on a list or not, and once for each payout that was sent and has no fee in the books yet. Before the first fee that is `FIRST_FEE_CENTS` in `cash-out.ts`, a guess of one dollar. The page shows it as a line of the sum.
 - **The sum is worked out four times**: at the ask and before the yes with what Coinflow says it holds, inside the yes, and when the money is set aside. What Coinflow holds is also asked right before the send. With no answer nothing is sent that hour.
-- **Before the ask and before the yes, Coinflow is asked about each cash-out of the last 30 days that failed or came back.** One it has after all is out of what is ready then.
-- **An answer about another payout stops every cash-out**, for whichever payout it came, until a later search explains it. The page says to write to Coinflow.
-- **A cash-out goes last in the hour**, after everyone's pay, so it never holds that up. Whatever ends the hour early leaves the cash-out for the next one.
-- **When less is ready at the yes, or the owner chose another place, the yes says so and the ask is taken back.** When that comes out only at the send, the payout is `left_out` and the page says why.
-- **There is no Stop.** Between the yes and the send, turning payouts off holds it, and the owner ends it by saving a new place of the same kind, or by keeping more back. Once it is sent nobody can call it back.
-- **Coinflow's fee for it is a cost of the month it is sent in.** The page has no estimate, because nobody knows the fee before it is sent.
+- **Before the ask and before the yes, Coinflow is asked about each cash-out of the last 30 days that failed or came back, and about every payout with an odd answer, however old.** A cash-out it has after all is out of what is ready then, and an old odd answer can explain itself.
+- **An answer about another payout stops every cash-out**, for whichever payout it came, to a send or to a search, until a later search explains it. `oddPayouts()` names them, and the page links to each and says to write to Coinflow. The place and the sum are looked at first, so one that couldn't go anyway ends and doesn't wait for that.
+- **A cash-out goes last in the hour**, after everyone's pay, so it never holds that up. Whatever ends the hour early leaves the cash-out for the next one. When Coinflow doesn't say what it holds, the hour reports `cash-out-silent`, and second tries of makers' pay go on.
+- **When less is ready at the yes, or the owner chose another place, the yes says so and the ask is taken back.** When that comes out only at the send, the payout is `left_out` and the page says why. Between the two the page says that it won't go, and never that it goes out next.
+- **One person can stop it until it is sent**, with a reason and no numbers: whoever may ask or say yes. Turning payouts off is still the brake for everything at once. Once it is sent nobody can call it back.
+- **Another one can be asked for as soon as Coinflow has the one before**, on the page as on the server. While nobody knows whether it went, there is no other.
+- **Coinflow's fee for it is a cost of the month it is sent in.** The page has no estimate of it, because nobody knows the fee before it is sent, but it says that enough stays for it.
 - **Ruken's bank is the one that Coinflow has for Ruken itself**, under the name `ruken`, and no form of ours asks for it. A wallet is typed, and has to pass its own checksum. The two stand beside each other, and a cash-out names one of them. A new one of a kind ends only a cash-out that waits to go to the old one of that kind.
-- **A new place takes the owner's numbers once and a second person's yes.** That person reads the whole address. It is in the ask and in `RukenWay` and nowhere else: no page after that, no line of the Record, no log and no error has it.
+- **A new place takes the owner's numbers once and a second person's yes.** That person reads the whole address, and so does the owner who asked. Everyone else who may see the money gets its last four. It is in the ask until that is answered and in `RukenWay`, and nowhere else: an answered ask keeps the last four, and no other page, no line of the Record, no log and no error has it.
 - **What is kept back is changed by the owner alone, with one press.** It can only change how much of Ruken's own money is ready. With nothing saved, nothing is kept back.
 - **Where the money goes and what is kept back are on the Cash out page**, and not in the Owner room as `#rcash` says.
 - **A cash-out nobody can explain is on the Cash out page** with the same two presses as one on Payday, and takes the same two people. Its ask says it is Ruken's.
@@ -662,7 +665,7 @@ US rules moved after the mockup was drawn: the $600 line on the staff screen is 
 | `PUT /api/staff/money/disputes/[dispute=id]` | `{ fight }`, or `{ giveBack: true, why, code, alone }`, which makes a `StaffAsk` | I5 |
 | `POST /api/staff/money/plays` | `{ studio, month, game, account, why }`; answers `{ name, href }` | I4 |
 | `POST /api/staff/money/fixes` | `{ against: "maker" \| "books", studio?, about?, cents, why, odd? }` with `look: true` or `{ code, alone, last }`; `odd` is the id of a row that doesn't fit, which the yes settles | I5 |
-| `PUT /api/staff/money/reserve`, `/way`; `POST /api/staff/money/cash-out` | `{ costsCents, backCents }`; `{ kind, address?, code, alone }`; `{ cents, way, code, alone }` | I6 |
+| `PUT /api/staff/money/reserve`, `/way`; `POST /api/staff/money/cash-out`; `PUT /api/staff/money/cash-out/[run=id]` | `{ costsCents, backCents }`; `{ kind, address?, code, alone }`; `{ cents, way, code, alone }`; `{ stop: true, why }` | I6 |
 | `PUT /api/staff/money/questions/[question=id]` | `{ answer }` | F2 |
 
 A second yes is always Slice 8's `PUT /api/staff/asks/[id=id]`, which gains the money kinds and an optional `code`. `month.ts` is one new matcher (`2027-03`). Every other `[…=id]` uses `src/params/id.ts`.

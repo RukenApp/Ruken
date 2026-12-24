@@ -238,8 +238,8 @@ export const saidAsks = async (who: Who & Pick<Access, "open">): Promise<SaidAsk
 /** The cash-out that waits. Both people see how much it is and where it goes. */
 export const cashOutAsks = async (who: Who & Pick<Access, "open">) => !who.open("money_move") ? [] : (await Promise.all(
   (await waiting(who, CASH_ASK, undefined, row => row)).map(async (row): Promise<CashOutAsk[]> => (await cashOuts(row.id)).map(({ cents, way }) => ({ ...row, kind: CASH_ASK, cents, way }))))).flat();
-/** New places for Ruken's money that wait, one of a kind at most. */
-export const wayAsks = async (who: Who & Pick<Access, "open">) => !who.open("money_move") ? [] : waiting(who, WAY_ASK, undefined, (row, { payload }): WayAsk => ({ ...row, kind: WAY_ASK, ...placeSeen(payload) }));
+/** New places for Ruken's money that wait, one of a kind at most. The whole address of a wallet is for the owner who asked and for whoever can say yes to it now. Everyone else gets its last four. */
+export const wayAsks = async (who: Who & Pick<Access, "open">) => !who.open("money_move") ? [] : waiting(who, WAY_ASK, undefined, (row, { payload }): WayAsk => ({ ...row, kind: WAY_ASK, ...placeSeen(payload, row.seat) }));
 
 /** Every ask that waits for this person alone: they can answer it, and nobody else at work can. */
 export async function asksOnlyFor(who: Who & Pick<Access, "open">): Promise<AskRow[]> {

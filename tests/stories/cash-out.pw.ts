@@ -63,6 +63,44 @@ test("keeps the card for numbers that don't count", async ({ page }) => {
   await expect(page.getByRole("dialog").getByRole("button", { name: "Ask for a second yes" })).toBeDisabled();
 });
 
+test("stops the one that waits, and only with a reason", async ({ page }) => {
+  const sent = await sends(page, "cash-out/next", { status: 409, json: { says: "Someone changed this while you had it open. This is how it is now." } });
+  await open(page, "CashOut goes out next");
+  await expect(page.locator("[data-note]")).toHaveText("Goes out next.");
+  await page.locator("[data-press=stop]").click();
+  const card = page.getByRole("dialog"), go = card.getByRole("button", { name: "Stop it" });
+  await go.click();
+  await expect(card).toContainText("Say why first.");
+  expect(sent).toEqual([]);
+  await card.getByRole("textbox").fill(" Rent is due first. ");
+  await go.click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Someone changed this while you had it open.")).toBeVisible();
+  expect(sent).toEqual([{ stop: true, why: "Rent is due first." }]);
+});
+
+test("never says that one goes out next when it won't, and leads to the payout that holds it up", async ({ page }) => {
+  for (const [name, note, state] of [
+    ["CashOut won't go, less is ready", "Less is ready now, so this one won't go.", "Won't go"], ["CashOut won't go, another place", "The owner changed where Ruken's money goes, so this one won't go.", "Won't go"],
+    ["CashOut waits for an answer about another payout", "This one waits until Coinflow explains another payout.", "Waits"], ["CashOut goes out next while payouts are off", null, "Waits"],
+  ] as const) {
+    await open(page, name);
+    if (note) await expect(page.locator("[data-note]")).toHaveText(note);
+    await expect(page.locator("[data-was=next]")).toContainText(state);
+    await expect(page.getByText("Goes out next")).toHaveCount(0);
+  }
+  await open(page, "CashOut waits for an answer about another payout");
+  await expect(page.locator("[data-odd]").getByRole("link", { name: "Open that payout" })).toHaveAttribute("href", "/staff/money/payday?payout=pay");
+  await expect(page.locator("[data-odd]").getByRole("link", { name: "Open that cash-out" })).toHaveAttribute("href", "/staff/money/cash-out?payout=older");
+});
+
+test("takes more than a million dollars", async ({ page }) => {
+  await open(page, "CashOut ready");
+  await page.getByRole("textbox", { name: "How much?" }).fill("12,345,678.90");
+  await page.locator("[data-press=ask]").click();
+  await expect(page.getByText("Only $7,419.02 is ready.")).toBeVisible();
+});
+
 test("sends a wallet's address, and keeps the card when it's a wrong one", async ({ page }) => {
   const sent = await sends(page, "way", { status: 409, json: { says: "That isn't a wallet address. Copy it again." } });
   await open(page, "CashOut another wallet");
@@ -91,10 +129,16 @@ test("sends what is kept back in cents, and nothing that isn't an amount", async
   await expect.poll(() => sent).toEqual([{ costsCents: 0, backCents: 40_000 }]);
 });
 
-test("shows the whole address to whoever says yes to it, and offers no cash-out while one is out", async ({ page }) => {
+test("shows the whole address to whoever says yes to it, and offers no cash-out while one waits", async ({ page }) => {
   await open(page, "CashOut a new place waits for your yes");
   await expect(page.locator("[data-ask=way]")).toContainText("0x5aAeb6053F3E94C9b9A09f33669435E7Ef1BeAed");
-  for (const name of ["CashOut goes out next", "CashOut on its way", "CashOut asked", "CashOut read only", "CashOut nothing ready"]) {
+  await open(page, "CashOut a new place, read only");
+  await expect(page.locator("[data-ask=way]")).toContainText("To Ruken's USDC wallet, ending eAed");
+  await expect(page.locator("[data-ask=way]")).not.toContainText("0x5aAe");
+  // One that is on its way for sure holds up no other.
+  await open(page, "CashOut on its way");
+  await expect(page.locator("[data-press=ask]")).toBeVisible();
+  for (const name of ["CashOut goes out next", "CashOut nobody can explain it", "CashOut asked", "CashOut read only", "CashOut nothing ready"]) {
     await open(page, name);
     await expect(page.locator("[data-press=ask]")).toHaveCount(0);
   }

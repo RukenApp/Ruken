@@ -23,7 +23,9 @@ export const takeMonth = (userId: string): Promise<RateLimitResult> =>
 export type AskTx = Prisma.TransactionClient;
 /** What an ask is about, or null when its kind says it all, like the one AI limit. */
 type Subject = { kind: string; id: string } | null;
-/** An ask. `answer` is null while it waits. `about` is its subject's id, or empty. `payload` is what its kind needs to do what was asked. It holds codes and ids, and nothing personal. */
+/**
+ * An ask. `answer` is null while it waits. `about` is its subject's id, or empty. `payload` is what its kind needs to do what was asked. It holds codes and ids, and nothing personal, but for a new
+ * place for Ruken's money: that one has the wallet's address or the bank's token until it is answered, and then only its last four. */
 export type Ask = { id: string; kind: string; subject: Subject; about: string; why: string; payload: Record<string, unknown>; askedById: string; askedAt: Date; answer: string | null };
 const COLUMNS = { id: true, kind: true, subjectKind: true, subjectId: true, why: true, payload: true, askedById: true, askedAt: true, answer: true } as const;
 const askOf = ({ subjectKind, subjectId, payload, ...row }: Prisma.StaffAskGetPayload<{ select: typeof COLUMNS }>): Ask =>
@@ -80,6 +82,14 @@ export const keepStop = ({ staff, press }: By, { id, day, why }: { id: string; d
   if (!await stillOnStaff(tx, staff)) return false;
   const at = new Date(systemClock.epochMs()), said = blot(why, at), { leftOut, sending } = await stopPayday(tx, { id }, said, staff.userId);
   await appendRecord(tx, lineOf({ staff, press: { ...press, why: said } }, at, { kind: "payday", id: day }, { action: "payday.stop", room: "money", detail: { leftOut, sending } }));
+  return true;
+});
+/** Stops a cash-out by Ruken that wasn't sent yet, by one person, with its line. It answers and throws as `keepStop()` does. */
+export const keepCashOutStop = ({ staff, press }: By, { id, cents, why }: { id: string; cents: number; why: string }) => inLedger(async tx => {
+  if (!await stillOnStaff(tx, staff)) return false;
+  const at = new Date(systemClock.epochMs()), said = blot(why, at);
+  await stopPayday(tx, { id }, said, staff.userId);
+  await appendRecord(tx, lineOf({ staff, press: { ...press, why: said } }, at, { kind: "cash_out", id: RUKEN }, { action: "cash_out.stop", room: "money", detail: { cents } }));
   return true;
 });
 /** Changes what Ruken keeps back, by one person, with its line. The same amounts again change nothing. Answers false for someone who left staff meanwhile. */
@@ -188,7 +198,9 @@ async function settleIn(tx: AskTx, ask: Ask, by: By, { answer, action, room, det
   const no = await numbers?.(tx);
   if (no) return no;
   const at = new Date(systemClock.epochMs());
-  const { count } = await tx.staffAsk.updateMany({ where: { id: ask.id, answer: null }, data: { answer, answeredById: by.staff.userId, answeredAt: at, ...may } });
+  // Nobody has to read where Ruken's money would go any more. `run` still has it from `ask`.
+  const { bank, usdc, ...left } = ask.payload, payload = bank === undefined && usdc === undefined ? undefined : left as Prisma.InputJsonObject;
+  const { count } = await tx.staffAsk.updateMany({ where: { id: ask.id, answer: null }, data: { answer, answeredById: by.staff.userId, answeredAt: at, payload, ...may } });
   if (!count) return "answered" as const;
   const line = lineOf({ ...by, press: { ...by.press, ...may } }, at, ask.subject, { action, room, detail });
   if (!lineLater) await appendRecord(tx, line);

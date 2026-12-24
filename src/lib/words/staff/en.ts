@@ -613,7 +613,7 @@ export const words = {
       walletAsked: (who: string, about: string) => `${who} asked ${about} to confirm a new wallet`,
       paydayYes: (who: string, about: string) => `${who} said yes to ${about}`, paydayStopped: (who: string, about: string) => `${who} stopped ${about}`,
       payoutAsked: (who: string, about: string) => `${who} asked Coinflow about ${about}`, payoutSaid: (who: string, about: string) => `${who} said yes to what Coinflow said about ${about}`,
-      cashedOut: (who: string) => `${who} said yes to a cash-out by Ruken`, rukenWay: (who: string) => `${who} said yes to another place for Ruken's money`, rukenKept: (who: string) => `${who} changed what Ruken keeps back`,
+      cashedOut: (who: string) => `${who} said yes to a cash-out by Ruken`, cashOutStopped: (who: string) => `${who} stopped a cash-out by Ruken`, rukenWay: (who: string) => `${who} said yes to another place for Ruken's money`, rukenKept: (who: string) => `${who} changed what Ruken keeps back`,
       moneyHeld: (who: string, about: string) => `${who} held ${about}`, moneyLetGo: (who: string, about: string) => `${who} said ${about} can be paid`, moneyFake: (who: string, about: string) => `${who} sent ${about} back to the pool`,
       moneyAnswered: (who: string, about: string) => `${who} answered a money question of ${about}`,
       saidNo: (who: string, ask: string) => `${who} said no: ${ask}`, tookBack: (who: string, ask: string) => `${who} took back an ask: ${ask}`,
