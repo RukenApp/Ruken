@@ -121,6 +121,84 @@ test("a game opens the buy card and only the person can pay", async ({ page }) =
   } finally { await who.cleanup(); }
 });
 
+test("a game whose cards were closed twice opens no more, and Extras still sells", async ({ page }) => {
+  const who = await player(page);
+  try {
+    await page.clock.install();
+    const { game, ask } = await play(page);
+    const hats = page.getByRole("dialog", { name: "Buy Party hats" });
+    const close = async () => {
+      await expect(screen(page)).toHaveAttribute("data-buying", "open");
+      const read = page.waitForResponse(STORE);
+      await button(page, "Close").click();
+      await waitForState(screen(page), "playing");
+      await (await read).finished();
+      await page.clock.fastForward(10_000);
+    };
+    await ask("party-hats");
+    await expect(hats).toBeVisible();
+    await close();
+    // One that was bought isn't a no.
+    await ask("frog-island");
+    await expect(screen(page)).toHaveAttribute("data-buying", "open");
+    await button(page, "Apple Pay").click();
+    await playing(page);
+    await expect(game).toHaveAttribute("data-owned", "frog-island");
+    await page.clock.fastForward(10_000);
+    await ask("party-hats");
+    await expect(hats).toBeVisible();
+    await close();
+
+    let looked = 0;
+    await page.route(STORE, route => { looked++; return route.continue(); });
+    for (let i = 0; i < 3; i++) {
+      await ask("party-hats");
+      await page.clock.fastForward(60_000);
+    }
+    await button(page, words.playCard.menu).click();
+    await waitForState(page.locator("[data-play-card]"), "open");
+    await expect(page.getByRole("dialog")).toHaveCount(1);
+    expect(looked).toBe(0);
+    await button(page, "Extras").click();
+    await extras(page).getByRole("article", { name: "Party hats", exact: true }).getByRole("button").click();
+    await expect(hats).toBeVisible();
+    await expect(hats).not.toContainText("opened this.");
+    expect(await mine(who)).toEqual([["frog-island", 299]]);
+  } finally { await who.cleanup(); }
+});
+
+test("a paused game that fills the screen is taken out of it, and a press on the card starts nothing", async ({ page }) => {
+  const who = await player(page);
+  try {
+    await page.clock.install();
+    const { game, ask } = await play(page);
+    const fill = () => game.evaluate(body => { void body.requestFullscreen().catch((error: unknown) => { body.dataset.refused = String(error); }); });
+    await page.evaluate(() => document.addEventListener("fullscreenchange", () => {
+      const { dataset } = document.body;
+      dataset.screens = [dataset.screens, document.fullscreenElement?.localName ?? "none"].filter(Boolean).join(" ");
+    }));
+    // While it is played, the whole screen is its own to take.
+    await fill();
+    await expect(page.locator("body")).toHaveAttribute("data-screens", "iframe");
+    await page.evaluate(() => document.exitFullscreen());
+    await expect(page.locator("body")).toHaveAttribute("data-screens", "iframe none");
+
+    await ask("frog-island");
+    await expect(screen(page)).toHaveAttribute("data-buying", "open");
+    // The second in which a press does nothing lasts until this test lets it pass.
+    await page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000));
+    await fill();
+    await expect(page.locator("body")).toHaveAttribute("data-screens", "iframe none iframe none");
+    await expect(screen(page)).toHaveAttribute("data-buying", "resting");
+    await button(page, "Apple Pay").click();
+    await expect(card(page).locator('.body [data-state="choosing"]')).toBeAttached();
+    await page.clock.runFor(1000);
+    await expect(screen(page)).toHaveAttribute("data-buying", "open");
+    await expect(game).not.toHaveAttribute("data-refused");
+    expect(await mine(who)).toEqual([]);
+  } finally { await who.cleanup(); }
+});
+
 test("a card that a game opened can't be pressed while someone still steers", async ({ page }) => {
   const who = await player(page);
   try {
