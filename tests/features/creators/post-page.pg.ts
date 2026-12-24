@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
+import { isGoodAddress } from "../../../src/features/creators/files.ts";
 import { feedOf, type FeedPage } from "../../../src/features/feed/feed.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { AppRoot } from "../../../src/lib/server/root.ts";
@@ -38,11 +39,11 @@ const stream = (userId: string, gameId: string = orbit.id) => db.$transaction(as
   await tx.liveStream.create({ data: { postId: id, channelId, place: "twitch", startedAt: now, seenAt: now, title: "A long evening", watching: 12 } });
   return id;
 });
-const rootFor = (production: boolean) => ({ auth: { production, baseURL: "https://ruken.test" }, files: new MemoryFileStore(), runInBackground: () => {}, feedPublic: "", privateFeed: () => null }) as unknown as AppRoot;
+const rootFor = (production: boolean) => ({ auth: { production, secret: "test-signing-only", baseURL: "https://ruken.test" }, files: new MemoryFileStore(), runInBackground: () => {}, feedPublic: "", privateFeed: () => null }) as unknown as AppRoot;
 const headers: Record<string, string>[] = [];
 type Opened = { first: FeedPage | null; preview: { name: string; line: string; picture: string | null }; fullBleed: boolean };
 const open = (post: string, who: string | null = null, ageBand: Band = "adult", production = false) => inside(async () => load({
-  params: { post }, parent: async () => ({ languages: ["en"] }), setHeaders: (more: Record<string, string>) => { headers.push(more); }, cookies: { get: () => undefined },
+  params: { post }, parent: async () => ({ languages: ["en"] }), setHeaders: (more: Record<string, string>) => { headers.push(more); }, cookies: { get: () => who },
   locals: { root: rootFor(production), viewer: who === null ? null : { userId: who, ageBand }, consent: { day: null, analytics: false, errors: false } },
 } as never)) as Promise<Opened>;
 /** All that a page says when it isn't there. */
@@ -66,6 +67,32 @@ it("opens the feed with the post first, and says of the link only which game it 
   expect((await open(id, fan)).first!.posts).toHaveLength(1);
   // A game for grown-ups is in no list either. A grown-up opens it by its address.
   expect((await open(await stream(await person(), night.id), fan)).preview.name).toBe(night.name);
+});
+
+it("signs only a shown clip's poster and sizes for the reader of its link", async () => {
+  const creator = await person(), fan = await person();
+  const { id } = await db.creatorPost.create({ data: { kind: "clip", state: "draft", creatorUserId: creator, gameId: orbit.id, createdAt: now,
+    clip: { create: { type: "video/mp4", bytes: 1000, uploads: 1, round: 1, cameAt: now, width: 1080, height: 1920, durationMs: 20_000, sizes: [360, 720], encodedAt: now } },
+  } });
+  await db.fanClipSent.create({ data: { postId: id, round: 1, at: now } });
+  await db.creatorPost.update({ where: { id }, data: { state: "making", sentAt: now } });
+  await db.creatorPost.update({ where: { id }, data: { state: "waiting" } });
+  for (const who of [creator, fan, null]) await expect(open(id, who)).rejects.toMatchObject({ status: 404 });
+  await db.creatorPost.update({ where: { id }, data: { state: "shown", shownAt: now } });
+  for (const who of [creator, fan, null]) {
+    const { first, preview } = await open(id, who), post = first!.posts![0]!;
+    expect(preview.picture).not.toContain("/media/fan/");
+    for (const source of [post.upright!, post.wide!]) {
+      const urls = [source.poster, ...source.files.map(file => file.url)].map(path => new URL(path, "https://ruken.test"));
+      expect(urls.map(url => url.pathname)).toEqual(["poster.jpg", "360.mp4", "720.mp4"].map(file => `/media/fan/${id}/1/${file}`));
+      for (const url of urls) {
+        expect(isGoodAddress(rootFor(false), url, who)).toBe(true);
+        expect(isGoodAddress(rootFor(false), url, "somebody-else")).toBe(false);
+      }
+    }
+  }
+  await db.fanClip.update({ where: { postId: id }, data: { encodedAt: null } });
+  for (const who of [creator, fan, null]) await expect(open(id, who)).rejects.toMatchObject({ status: 404 });
 });
 
 it("is the same missing page for every post that somebody can't see, whatever the reason", async () => {
