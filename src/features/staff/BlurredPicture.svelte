@@ -29,9 +29,9 @@
 
 <style>
   .look { display: grid; padding: 0; border: 0; border-radius: var(--radius-field); background: none; color: var(--chalk); font: inherit; cursor: pointer; }
-  .shot { display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius-field); background: var(--felt); }
-  /* All of it, never cropped: what is cut off could be the reason to keep it out. */
-  img { width: 100%; height: 100%; object-fit: contain; }
+  .shot { position: relative; display: grid; place-items: center; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius-field); background: var(--felt); }
+  /* All of it, never cropped: what is cut off could be the reason to keep it out. Out of the flow, so a tall one can't stretch its frame. */
+  img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   [data-blur="on"] img { filter: var(--play-blur); transform: scale(var(--clip-blur-scale)); }
   .tap { display: grid; place-items: center; min-height: var(--target-small); color: var(--pay-light); font-weight: var(--weight-strong); text-decoration: underline; }
 </style>

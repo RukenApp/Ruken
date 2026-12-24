@@ -209,6 +209,17 @@ for (const status of [204, 500])
     else await expect(card(page, "long").locator("button, a").first()).toBeFocused();
   });
 
+for (const [width, height] of [[360, 640], [820, 1180], [844, 390], [1440, 900]] as const)
+  test(`an opened picture is all there, whatever its shape, at ${width}x${height}`, async ({ page }) => {
+    // This one is square, and its frame is wide: what is cut off could be the reason to keep it out.
+    await open(page, "Held ready", { width, height });
+    await openPictures(page);
+    const frame = card(page, "photo").locator(".shot"), [all, seen] = [(await frame.locator("img").boundingBox())!, (await frame.boundingBox())!];
+    expect(all.height).toBeLessThanOrEqual(seen.height + 1);
+    expect(all.y).toBeGreaterThanOrEqual(seen.y - 1);
+    expect(await frame.locator("img").evaluate((image) => getComputedStyle(image).objectFit)).toBe("contain");
+  });
+
 for (const status of [204, 500])
   test(`a press answered ${status} that left the focus on the list goes back to the cards`, async ({ page }) => {
     // WebKit gives a clicked button no focus: it goes to the list the button is in.
