@@ -1169,11 +1169,19 @@ async function seedRefundAsk(db: Prisma.TransactionClient, now: number) {
     { ...line, id: modId("record", 15), at: ago(5), action: "refund.done", why: "Charged twice", detail: { cents, why: "twice" } },
     { ...line, id: modId("record", 16), at: ago(1), action: "refund.ask", why: "They asked in a help chat", detail: { cents, why: "asked" } },
   ] });
-  // The payment is the newest that fakeRefunds makes up for every account.
   await db.staffAsk.createMany({ skipDuplicates: true, data: [
     { id: modId("ask", 1), kind: "refund", subjectKind: "account", subjectId, why: "They asked in a help chat",
-      payload: { payment: `pay-2-${subjectId}`, cents, reason: "asked" }, askedById: helper, askedAt: ago(1) },
+      payload: { payment: ASKED_FOR, cents, reason: "asked" }, askedById: helper, askedAt: ago(1) },
   ] });
+}
+const ASKED_FOR = modId("charge");
+/** The payment that ask is about. A preview from before payments were kept has the ask, about one that was never there. */
+async function seedAskedPayment(db: Prisma.TransactionClient, now: number) {
+  const userId = CASE_PEOPLE[0]!.id, paidAt = new Date(now - 8 * DAY);
+  await db.membershipCharge.createMany({ skipDuplicates: true, data: [{ id: ASKED_FOR, userId, provider: "fake", providerPaymentId: "seed-payment-" + userId,
+    cents: 999, periodStart: paidAt, periodEnd: new Date("2099-12-31T00:00:00Z"), paidAt }] });
+  await db.staffAsk.updateMany({ where: { id: modId("ask", 1), answer: null, payload: { path: ["payment"], equals: "pay-2-" + userId } },
+    data: { payload: { payment: ASKED_FOR, cents: 999, reason: "asked" } } });
 }
 
 /** The pages as they are first written, as if the Owner had saved each one. */
@@ -1294,6 +1302,7 @@ async function seedCases(db: PrismaClient, now: number) {
     if (!await tx.staffRecord.count({ where: { id: modId("record", 8) } })) await seedCasePeople(tx, now);
     if (!await tx.staffRecord.count({ where: { id: modId("record", 10) } })) await seedFirstWeek(tx, now);
     if (!await tx.staffRecord.count({ where: { id: modId("record", 15) } })) await seedRefundAsk(tx, now);
+    await seedAskedPayment(tx, now);
     await seedCalls(tx, now);
     await renewHold(tx, now);
   }, { timeout: 60_000, maxWait: 10_000 });

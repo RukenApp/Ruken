@@ -8,6 +8,7 @@ export * from "./store/appeals.ts";
 export * from "./store/refunds.ts";
 export * from "./store/desk.ts";
 export * from "./store/switches.ts";
+export * from "./store/store-off.ts";
 export * from "./store/notes.ts";
 export * from "./store/held.ts";
 export * from "./store/reads.ts";

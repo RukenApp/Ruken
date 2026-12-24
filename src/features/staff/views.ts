@@ -31,7 +31,11 @@ export interface Review {
   files: { path: string; bytes: number }[];
   /** What the AI found. Null when nothing is waiting to be judged. */
   ai: AiView | null;
+  /** Null where there is nothing to say of it or to press. */
+  store: GameStore | null;
 }
+/** One game's store: who made the game, who turned the store off, when and why, or null while it is on, and whether this person may turn it. */
+export interface GameStore { maker: string; off: { by: string | null; at: string; why: string } | null; can: boolean }
 export type Report = { reason: string; note: string | null; changedAt: Date };
 /** One reported thing. `id` is what its address needs. `about` is its game, or the address of a page. */
 export type ReportRow = Waiting & {
@@ -49,6 +53,7 @@ export interface ReportedPage {
 }
 export interface Reported {
   slug: string; name: string; state: string; version: string; own: Own; rest: Rest; canRemove: boolean; ai: AiView | null; reports: Report[];
+  store: Review["store"];
 }
 
 export function waited(since: string, now: number, locale: string) {

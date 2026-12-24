@@ -65,6 +65,7 @@ export const words = {
   achievements: {
     title: "Achievements", add: "Add an achievement", line: "Your game tells Ruken when a player earns one. Copy its code into your game.",
     empty: "No achievements yet", emptyLine: "Give players something to aim for, like \"Grab 100 coins\". Your game tells Ruken when they get it.",
+    closed: "You can't send achievements for a check yet. What you made is saved.",
     full: "A game can have 100 achievements. Retired ones don't count.", failed: "Your achievements didn't load", have: "have it", fresh: "New", secret: (name: string) => `Secret: ${name}`,
     secretLine: "Hidden until a player earns it", kept: "Players who have it keep it", how: "How your game tells Ruken",
     made: "New achievement", name: "What's it called?", code: "Its code:", codeLine: "Your game sends this when a player earns it.",
@@ -84,9 +85,10 @@ export const words = {
     pause: "If your game doesn't stop when Ruken pauses it, it goes on behind the menu.",
     add: "Add one", stat: "A best score or time", event: "Something that happens", name: "What is it?",
     lower: "Lower is better", higher: "Higher is better", stop: "Stop it", stopped: "Stopped",
+    full: "A game can have 20 stats and events, with the ones you stopped.",
   },
   numbers: {
-    most: "Most earned", rarest: "Rarest", stats: "Best scores and times", events: "What happens in your game", few: "few",
+    most: "Most earned", rarest: "Rarest", stats: "Best scores and times", events: "What happens in your game",
     people: (count: string) => `${count} people`, times: (count: string) => `${count} times`, middle: (value: string) => `The middle one is ${value}`,
     none: "Nothing yet",
   },
@@ -97,11 +99,13 @@ export const words = {
     accept: "Accept", sendBack: "Send back", why: "Why send it back?", note: "Say more", accepted: "Accepted. It's out now.",
     returned: "Sent back. We told the maker.", reason: "Pick a reason.", old: "The maker changed this. Look at the new one.",
     noGame: "There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files.",
+    closed: "Ruken doesn't take achievements yet. This one can wait, or you can send it back.",
     over: "This season is already over. Send it back so its maker can pick a new last day.",
   },
   off: {
     title: "Store", go: "Turn its store off", ask: (game: string) => `Turn ${game}'s store off?`,
-    line: (game: string, maker: string) => `Nobody can buy ${game}'s extras until it's on again. Players keep what they bought, and the game stays up. ` +
+    line: (game: string, maker: string) => `Nobody can start buying ${game}'s extras until it's on again. A payment that has started can still finish. ` +
+      `Players keep what they bought, and the game stays up. ` +
       `${maker} sees: "Your store is off while we look at reports."`,
     why: "Why?", by: (who: string, when: string) => `Store off · by ${who} · ${when}. Players keep what they bought.`, on: "Turn its store on",
   },

@@ -40,8 +40,15 @@ export async function player(page: Page) {
   return {
     earns: (achievementId: string) => db.playerAchievement.create({ data: { userId: id, achievementId } }),
     reports: () => db.gameReport.findMany({ where: { userId: id }, select: { reason: true, note: true } }),
+    bought: () => db.extraPurchase.findMany({ where: { userId: id }, select: { priceCents: true, extra: { select: { code: true } } } }),
+    async signals() {
+      const [stats, events] = await Promise.all([db.playerStat.findMany({ where: { userId: id } }), db.playerEvent.findMany({ where: { userId: id } })]);
+      return { stats: stats.map(({ best }) => best), events: events.map(({ times }) => times) };
+    },
     async cleanup() {
       try {
+        await db.playerStat.deleteMany({ where: { userId: id } });
+        await db.playerEvent.deleteMany({ where: { userId: id } });
         await db.playerAchievement.deleteMany({ where: { userId: id } });
         await db.session.deleteMany({ where: { userId: id } });
       }

@@ -2,7 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitResult, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
-import { appendRecord, blot, type Detail, type Press } from "../../record/record.ts";
+import { appendRecord, blot, type Detail, type NewLine, type Press } from "../../record/record.ts";
 import { stillOnStaff, type Presser } from "../repository.ts";
 
 /** Strikes, suspensions, lifts, asks and answers together. */
@@ -16,9 +16,9 @@ export const takeStanding = (userId: string): Promise<RateLimitResult> =>
 export type AskTx = Prisma.TransactionClient;
 /** What an ask is about, or null when its kind says it all, like the one AI limit. */
 type Subject = { kind: string; id: string } | null;
-/** An ask. `about` is its subject's id, or empty. `payload` is what its kind needs to do what was asked. It holds codes and ids, and nothing personal. */
-export type Ask = { id: string; kind: string; subject: Subject; about: string; why: string; payload: Record<string, unknown>; askedById: string; askedAt: Date };
-const COLUMNS = { id: true, kind: true, subjectKind: true, subjectId: true, why: true, payload: true, askedById: true, askedAt: true } as const;
+/** An ask. `answer` is null while it waits. `about` is its subject's id, or empty. `payload` is what its kind needs to do what was asked. It holds codes and ids, and nothing personal. */
+export type Ask = { id: string; kind: string; subject: Subject; about: string; why: string; payload: Record<string, unknown>; askedById: string; askedAt: Date; answer: string | null };
+const COLUMNS = { id: true, kind: true, subjectKind: true, subjectId: true, why: true, payload: true, askedById: true, askedAt: true, answer: true } as const;
 const askOf = ({ subjectKind, subjectId, payload, ...row }: Prisma.StaffAskGetPayload<{ select: typeof COLUMNS }>): Ask =>
   ({ ...row, subject: subjectKind && subjectId ? { kind: subjectKind, id: subjectId } : null, about: subjectId ?? "", payload: payload && typeof payload === "object" && !Array.isArray(payload) ? payload : {} });
 /** Only an account is locked with the person who presses. */
@@ -40,9 +40,9 @@ export const closedWith = (accounts: string[]) => prisma().staffAsk.findMany({
   select: { subjectId: true, why: true, answeredById: true, doneAlone: true },
 });
 
-const line = (tx: AskTx, { staff, press }: By, at: Date, about: Subject, rest: { action: string; room: string; detail?: Detail }) => {
+const lineOf = ({ staff, press }: By, at: Date, about: Subject, rest: { action: string; room: string; detail?: Detail }): NewLine => {
   const said = { actor: "person" as const, ...press, actorId: staff.userId, at, ...rest };
-  return appendRecord(tx, about ? { ...said, subjectKind: about.kind, subjectId: about.id } : said);
+  return about ? { ...said, subjectKind: about.kind, subjectId: about.id } : said;
 };
 type By = { staff: Presser; press: Press };
 
@@ -58,7 +58,7 @@ export const makeAsk = (by: By, ask: { kind: string; subject: Subject; why: stri
   const payload = await check(tx, at);
   if (await tx.staffAsk.count({ where: { ...about, answer: null } })) return "waiting" as const;
   await tx.staffAsk.create({ data: { ...about, why: blot(why, at), payload, askedById: by.staff.userId, askedAt: at } });
-  await line(tx, by, at, subject, { action: "ask.make", room, detail });
+  await appendRecord(tx, lineOf(by, at, subject, { action: "ask.make", room, detail }));
   return null;
 });
 
@@ -70,10 +70,12 @@ export type Settle = {
   /** Whether this person may give it, and if so whether they are alone. Null is no. */
   seat: (tx: AskTx) => Promise<{ doneAlone: boolean } | null>;
   /** Does what was asked for. It runs last, and nothing is kept when it throws. */
-  run?: (tx: AskTx, at: Date) => Promise<void>;
+  run?: (tx: AskTx, at: Date, line: NewLine) => Promise<void>;
+  /** `run` keeps the line itself, for what is only done once somebody outside has answered. */
+  lineLater?: boolean;
 };
 /** Answers an ask, once. Of two answers at the same moment the second waits for the first, and finds the ask answered. */
-export const settleAsk = (ask: Ask, by: By, { answer, action, room, detail, lock, seat, run }: Settle) => prisma().$transaction(async tx => {
+export const settleAsk = (ask: Ask, by: By, { answer, action, room, detail, lock, seat, run, lineLater }: Settle) => prisma().$transaction(async tx => {
   await lock?.(tx, ask.about);
   if (!await stillOnStaff(tx, by.staff, accountOf(ask.subject))) return "missing" as const;
   const may = await seat(tx);
@@ -81,7 +83,8 @@ export const settleAsk = (ask: Ask, by: By, { answer, action, room, detail, lock
   const at = new Date(systemClock.epochMs());
   const { count } = await tx.staffAsk.updateMany({ where: { id: ask.id, answer: null }, data: { answer, answeredById: by.staff.userId, answeredAt: at, ...may } });
   if (!count) return "answered" as const;
-  await line(tx, { ...by, press: { ...by.press, ...may } }, at, ask.subject, { action, room, detail });
-  await run?.(tx, at);
+  const line = lineOf({ ...by, press: { ...by.press, ...may } }, at, ask.subject, { action, room, detail });
+  if (!lineLater) await appendRecord(tx, line);
+  await run?.(tx, at, line);
   return null;
 });

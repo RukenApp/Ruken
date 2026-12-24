@@ -10,7 +10,7 @@ const earned = (title: string) => Response.json({ title, percent: 12 });
 function open(...answers: (Response | null)[]) {
   const sent: object[] = [], notes: GameNote[] = [], waits: number[] = [];
   let go = () => {};
-  const reporter = createReporter({ id: "play", token: "secret" }, note => notes.push(note), {
+  const reporter = createReporter({ id: "play", token: "secret" }, note => notes.push(note), undefined, {
     send: async body => { sent.push(body); return answers.length ? answers.shift()! : kept(); },
     wait: ms => { waits.push(ms); return new Promise<void>(resolve => { go = resolve; }); },
   });

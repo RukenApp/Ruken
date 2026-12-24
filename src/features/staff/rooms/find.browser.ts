@@ -41,6 +41,10 @@ export interface AccountView extends PersonFound {
   /** May lift a suspension. */
   lifts: boolean;
   refund: RefundView;
+  /** A member now. */
+  member: boolean;
+  /** How many extras they bought, or null where nobody ever bought or can buy one. Which ones is behind the why. */
+  extras: number | null;
   /** Where those are decided, for someone who may. */
   decide: string | null;
   /** What they have up, for someone who may lock it. Empty for anyone else. */
@@ -57,5 +61,5 @@ export interface AccountView extends PersonFound {
 export const WHYS = ["help", "report", "money", "law"] as const;
 export type Why = (typeof WHYS)[number];
 /** What a why opens. */
-export interface Details { phone: string | null; places: { id: string; device: "phone" | "tablet" | "computer"; place: string; at: string }[] }
+export interface Details { phone: string | null; /** The names of the extras they bought, newest first. */ extras: string[]; places: { id: string; device: "phone" | "tablet" | "computer"; place: string; at: string }[] }
 export const NOTE_LONGEST = 1000;

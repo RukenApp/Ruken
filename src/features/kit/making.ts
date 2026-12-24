@@ -9,7 +9,7 @@ export const ACHIEVEMENTS_MAX = 100;
 const missing = () => new GameError(w.missing, 404);
 
 /** One line that a maker typed. Broken letters are refused, and so are control characters, except the white space among them. */
-function line(value: unknown, most: number, problem: string) {
+export function line(value: unknown, most: number, problem: string) {
   const said = text(value).trim().replace(/\s+/g, " ");
   if (!said || [...said].length > most || !said.isWellFormed() || /\p{Cc}/u.test(said)) throw new GameError(problem);
   return said;
@@ -82,8 +82,11 @@ function view({ listed, fresh }: All, players: number) {
   ];
 }
 
-/** Everything a maker does to their game's achievements. `owner` is their own game, and every change looks again under its lock. */
-export function makingAchievements(owner: MakerGame, clock: Clock = systemClock) {
+/**
+ * Everything a maker does to their game's achievements. `owner` is their own game, and every change looks again under its lock.
+ * While reports aren't `open` (`reportsOpen`), nobody can earn one, so none is sent for a check.
+ */
+export function makingAchievements(owner: MakerGame, { open = false, clock = systemClock }: { open?: boolean; clock?: Clock } = {}) {
   const players = async () => (await playersOf(owner.id, new Date(clock.epochMs()))).total;
   /** Players are counted first, so nothing that can fail comes after what is saved. */
   async function save(work: (kept: AchievementStore) => Promise<string>) {
@@ -119,16 +122,19 @@ export function makingAchievements(owner: MakerGame, clock: Clock = systemClock)
      * Sends a new achievement, or the change beside one that is out, for a check. It has to say how to earn it, and its game has to
      * be sent, so there is a version to play. One that waits already stays as it is, with its place in the queue.
      */
-    send: (which: WhichAchievement) => save(async kept => {
-      const { listed, draft } = await kept.achievementBy(which);
-      if (!draft) throw listed ? new GameError(listed.retired ? w.wrong.retired : w.wrong.nothingToSend, 409) : missing();
-      if (draft.state !== "waiting") {
-        if (draft.description === null) throw new GameError(w.wrong.unfinished);
-        if (!await kept.canPlay()) throw new GameError(w.wrong.notSent, 409);
-        await kept.sendDraft(draft.id, new Date(clock.epochMs()));
-      }
-      return listed?.id ?? draft.id;
-    }),
+    async send(which: WhichAchievement) {
+      if (!open) throw new GameError(w.achievements.closed, 409);
+      return save(async kept => {
+        const { listed, draft } = await kept.achievementBy(which);
+        if (!draft) throw listed ? new GameError(listed.retired ? w.wrong.retired : w.wrong.nothingToSend, 409) : missing();
+        if (draft.state !== "waiting") {
+          if (draft.description === null) throw new GameError(w.wrong.unfinished);
+          if (!await kept.canPlay()) throw new GameError(w.wrong.notSent, 409);
+          await kept.sendDraft(draft.id, new Date(clock.epochMs()));
+        }
+        return listed?.id ?? draft.id;
+      });
+    },
     /** Nobody new can earn it, for good, and whoever has it keeps it. A change beside it can't go out any more, so it goes. */
     retire: (which: WhichAchievement) => save(async kept => {
       const { listed, draft } = await kept.achievementBy(which);

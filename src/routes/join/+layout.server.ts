@@ -1,7 +1,7 @@
 import { redirect } from "@sveltejs/kit";
 import { safeNext } from "../../features/accounts/accounts.ts";
 import { feedOf } from "../../features/feed/feed.ts";
-import { gameSlugOfNext } from "../../features/membership/membership.ts";
+import { gameSlugOfNext, isBuying } from "../../features/membership/membership.ts";
 import type { LayoutServerLoad } from "./$types";
 
 export const load: LayoutServerLoad = async ({ url, route, locals, setHeaders }) => {
@@ -11,6 +11,7 @@ export const load: LayoutServerLoad = async ({ url, route, locals, setHeaders })
   const member = !!viewer?.isMember;
   if ((url.pathname === "/join/done" && !member) || route.id === "/join/pay")
     redirect(303, "/join?next=" + encodeURIComponent(next));
+  if (member && isBuying(next)) redirect(303, next);
 
   const feed = feedOf(root);
   const slug = gameSlugOfNext(next);

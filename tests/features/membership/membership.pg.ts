@@ -62,7 +62,7 @@ it.each([true, false])("beta joins are idempotent without a payment provider (pr
   expect(intent.returnTo).toBe("/feed");
 });
 
-it("preserves active Stripe access, refuses a lapse and allows rejoining after the end", async () => {
+it("preserves active Stripe access and allows rejoining after a lapse or the end", async () => {
   const db = database.prisma;
   const service = membershipOf(root, membershipRepository(db), clock);
   const userId = "paid";
@@ -75,12 +75,12 @@ it("preserves active Stripe access, refuses a lapse and allows rejoining after t
   expect(await db.premiumMembership.findUnique({ where })).toEqual(paid);
   expect(await counts(userId)).toEqual([0, 0, 1, 0]);
   await db.premiumMembership.update({ where, data: { state: "past_due", pastDueSince: new Date("2026-12-01") } });
-  expect(await service.joinBeta(userId, {})).toEqual(unavailable);
-  expect(await counts(userId)).toEqual([0, 0, 1, 0]);
+  expect(await service.joinBeta(userId, {})).toEqual(feed);
+  expect(await db.premiumMembership.findUnique({ where })).toMatchObject({ state: "active", pastDueSince: null, provider: "beta", stripeSubscriptionId: null });
+  expect(await counts(userId)).toEqual([1, 1, 1, 0]);
   await db.premiumMembership.update({ where, data: { state: "ended" } });
   expect(await service.joinBeta(userId, {})).toEqual(feed);
-  expect(await db.premiumMembership.findUnique({ where })).toMatchObject({ provider: "beta", stripeSubscriptionId: null });
-  expect(await counts(userId)).toEqual([1, 1, 1, 0]);
+  expect(await counts(userId)).toEqual([2, 2, 1, 0]);
 });
 
 it("requires an existing active account", async () => {

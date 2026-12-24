@@ -15,6 +15,7 @@ import { DELETE as signOut } from "../../src/routes/api/v1/me/key/+server.ts";
 import { createUser } from "../features/accounts/create-user.ts";
 import { pressBy } from "../support/press.ts";
 import { sendGame } from "../support/send-game.ts";
+import { COVERED_SINCE } from "../../src/features/kit/kit.ts";
 import { MemoryFileStore } from "../support/memory-file-store.ts";
 import { TestClock } from "../support/test-clock.ts";
 import { createFakeLinkChecker } from "../../src/lib/server/link-check.ts";
@@ -1043,6 +1044,14 @@ it("makes an achievement from the terminal and sends it until it is live, and re
     expect(await cli(1, "retire", "coin-cave", "gold-keepr")).toBe("Your game has no achievement with that code, so nothing was changed.\n");
     await cli(0, "change", "coin-cave", "gold-keeper", "--name", "Coin keeper");
     await sendGame(db.prisma, gameId, new Date(), whole);
+    // Production takes none until Privacy covers them.
+    if (COVERED_SINCE === null) {
+      const drafts = () => db.prisma.achievementDraft.findMany({ where: { gameId } }), before = await drafts();
+      Object.assign(root.auth, { production: true });
+      try { expect(await cli(1, "send", "coin-cave", "coin-keeper")).toBe("You can't send achievements for a check yet. What you made is saved.\n"); }
+      finally { Object.assign(root.auth, { production: false }); }
+      expect(await drafts()).toEqual(before);
+    }
     expect(await cli(0, "send", "coin-cave", "coin-keeper")).toBe(`coin-keeper · Coin keeper · Not a secret · Waiting for a check\n  ${how}\n${asked}`);
     const { id: waits } = await db.prisma.achievementDraft.findFirstOrThrow({ where: { gameId, state: "waiting" } });
     await sendBack(waits, 1, "Say which level it is in.");

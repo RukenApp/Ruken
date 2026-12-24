@@ -16,7 +16,6 @@ import {
   CLIPS, HELD_CLIP, FIXTURE_PASSWORD, CODE_APP_SECRET, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF,
   STAFF_PEOPLE, MOD_PEOPLE, CASE_PEOPLE, WEEK_PERSON, MAKERS, MEMBERS, STORE_GAMES, STORE_PEOPLE, STORE_PLAYERS, TEST_EMAIL_DOMAIN,
 } from "../../scripts/seed-preview.ts";
-import { fakeRefunds } from "../../src/features/membership/fake-refunds.ts";
 import { open } from "../../src/features/staff/seal.ts";
 import { createFakeDecisions } from "../../src/lib/server/ai-decisions.ts";
 import { bannedPhoneKey, staffSealKey } from "../../src/lib/server/keys.ts";
@@ -506,7 +505,8 @@ describe("the preview seed, on Postgres", () => {
       .toEqual([{ kind: "ban", subjectId: "seed-mod-held" }, { kind: "refund", subjectId: caseReported }]);
     // Money's yes sends back a payment the preview's refunds know, and only a second refund asks.
     const { payload } = (await db.query(`SELECT payload FROM "StaffAsk" WHERE kind='refund'`)).rows[0];
-    expect((await fakeRefunds().payments(caseReported)).map(({ id, cents }) => ({ payment: id, cents, reason: "asked" }))).toContainEqual(payload);
+    expect((await db.query(`SELECT c.id AS payment, c.cents, 'asked' AS reason FROM "MembershipCharge" c WHERE c."userId"=$1 AND c.provider='fake'
+      AND NOT EXISTS (SELECT 1 FROM "MembershipRefund" r WHERE r."chargeId"=c.id)`, [caseReported])).rows).toEqual([payload]);
     expect((await db.query(`SELECT action FROM "StaffRecord" WHERE "subjectId"=$1 ORDER BY at`, [caseReported])).rows)
       .toEqual([{ action: "refund.done" }, { action: "refund.ask" }]);
     expect((await db.query(`SELECT s.state, c.port FROM "StaffHowToSuggestion" s JOIN "StaffHowTo" p ON p.id=s."pageId"

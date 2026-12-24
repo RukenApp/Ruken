@@ -55,7 +55,7 @@ export async function startPlay(
     ...owner, id, passId, basis, tokenHash: sha256(token).toString("hex"), startedAt: new Date(now),
   });
   url.pathname = url.pathname.replace(/\/$/, "") + `/${pass}/`;
-  return { game: found.preview, frameUrl: url.href, session: { id, token } };
+  return { game: found.preview, frameUrl: url.href, session: { id, token }, basis };
 }
 
 export interface SessionProof { sessionId: string; token: string }

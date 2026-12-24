@@ -1,14 +1,15 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
-import { createHash } from "node:crypto";
 import { GAMES, MEMBERS, seed } from "../../../scripts/seed-preview.ts";
 import { gamePage } from "../../../src/features/games/games.ts";
-import { REPORTS_A_MINUTE, takeReport } from "../../../src/features/kit/kit.ts";
+import { COVERED_SINCE, REPORTS_A_MINUTE, takeReport } from "../../../src/features/kit/kit.ts";
 import { PLAY_SESSION_LIFE_MS, type PlayBasis } from "../../../src/features/play/play.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { POST } from "../../../src/routes/api/play/report/+server.ts";
+import { load as pageOfGame } from "../../../src/routes/g/[slug]/+layout.server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+import { beginPlay, token } from "./begin-play.ts";
 
 let database: TestDatabase;
 const handle = databasePerRequest(() => database.prisma, () => {});
@@ -24,7 +25,7 @@ afterAll(async () => { await database?.stop(); });
 
 const { id: gameId, slug, pullId } = GAMES[0], other = GAMES[1];
 const [one, two] = [MEMBERS[0].id, MEMBERS[1].id];
-const FIRST = "First light", token = "the-play-token";
+const FIRST = "First light";
 const START = "2030-01-01T00:00:00Z";
 let clock: TestClock;
 const award = (code: string) => database.prisma.gameAchievement.findUniqueOrThrow({ where: { gameId_code: { gameId, code } } });
@@ -35,16 +36,9 @@ beforeEach(async () => {
   await database.prisma.playerAchievement.deleteMany();
 });
 
-/** A play that has begun, with its token. */
-async function play(userId: string, basis: PlayBasis = "member") {
-  const id = crypto.randomUUID(), passId = id.replaceAll("-", "").slice(0, 22), startedAt = new Date(START);
-  const owner = { userId, gameId, pullId };
-  await database.prisma.playPass.create({ data: { ...owner, id: passId, madeAt: startedAt, expiresAt: new Date(+startedAt + 3600_000) } });
-  await database.prisma.playSession.create({ data: { ...owner, id, passId, basis, startedAt,
-    tokenHash: createHash("sha256").update(token).digest("hex") } });
-  return id;
-}
-const report = (userId: string, session: string, code = "first", said = token) => takeReport(userId, { session, token: said, code }, clock);
+const play = (userId: string, basis: PlayBasis = "member") => beginPlay(database.prisma, { userId, gameId, pullId }, basis, new Date(START));
+const report = (userId: string, session: string, code = "first", said = token) =>
+  takeReport({ userId, events: false }, { kind: "achievement", session, token: said, code }, clock);
 
 it("keeps an achievement once for the person playing, in the game they play", async () => {
   await request(async () => {
@@ -135,10 +129,24 @@ it("says how rare it is from the 50th player on, with no test play among them", 
   });
 }, 30_000);
 
+it("shows no achievement on a game's page in production until Privacy covers them", async () => {
+  await request(async () => {
+    expect(await report(one, await play(one))).toMatchObject({ title: FIRST });
+    const shown = async (production: boolean) => {
+      const { game } = await pageOfGame({ locals: { viewer: { userId: one, ageBand: "adult" }, root: { auth: { production } } }, params: { slug }, setHeaders() {},
+        url: new URL("https://app.test/g/" + slug) } as never) as { game: Awaited<ReturnType<typeof gamePage>> };
+      if (game.state !== "ready") throw new Error("Missing game");
+      return game.achievements.map(({ title, earned }) => ({ title, earned }));
+    };
+    expect(await shown(false)).toContainEqual({ title: FIRST, earned: true });
+    if (COVERED_SINCE === null) expect(await shown(true)).toEqual([]);
+  });
+});
+
 it("tells the page the name and the number and nothing else", async () => {
   await request(async () => {
     const session = await play(two), url = new URL("https://app.test/api/play/report");
-    const post = (userId: string) => POST({ url, locals: { viewer: { userId } }, request: new Request(url, {
+    const post = (userId: string) => POST({ url, locals: { viewer: { userId }, consent: { analytics: false, day: null }, root: { auth: { production: false } } }, request: new Request(url, {
       method: "POST", headers: { origin: url.origin, "content-type": "application/json" },
       body: JSON.stringify({ session, token, kind: "achievement", code: "first" }),
     }) } as never);

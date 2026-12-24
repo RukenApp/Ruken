@@ -5,6 +5,7 @@ import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { GameError, type Decision, type StillOpen } from "../games/games.ts";
 import type { AppealState, Decider } from "../actions/actions.ts";
 import type { NewLine, Press } from "../record/record.ts";
+import { reportsOpen } from "../kit/kit.ts";
 import { dropPicture } from "../store/store.ts";
 import { acceptanceWords } from "./acceptance.ts";
 import { sendDay } from "./decision-day.ts";
@@ -69,7 +70,7 @@ function decisionFor(game: Case, call: Call): Decision {
   return { ...snapshot, pullId, decision: "sent_back", parts };
 }
 
-export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock = systemClock, rows = checksRepository(clock)) {
+export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pick<AppRoot, "auth">>, clock: Clock = systemClock, rows = checksRepository(clock)) {
   const now = () => new Date(clock.epochMs());
   async function requireStaff(userId: string | null, reports = false) {
     if (!userId || !(reports ? mayReadReports : mayCheck)(await rows.roles(userId))) throw new GameError(words.missing, 404);
@@ -158,11 +159,11 @@ export function createChecks(root: Pick<AppRoot, "play" | "files">, clock: Clock
     return rows.waitingListings();
   }
 
-  /** Accepts an extra or an achievement, which is out at once, or sends it back. */
+  /** Accepts an extra or an achievement, which is out at once, or sends it back. No achievement is let in where none can be earned. */
   async function decideListing(by: Decider, id: string, call: ListingCall) {
     await requireStaff(by.actorId);
-    const { check } = pickSellingWords("en");
-    await dropPicture(root.files, await rows.decideListing(by, id, call));
+    const { check } = pickSellingWords("en"), { auth } = root;
+    await dropPicture(root.files, await rows.decideListing(by, id, call, !!auth && reportsOpen({ auth })));
     return { says: call.decision === "accepted" ? check.accepted : check.returned };
   }
 

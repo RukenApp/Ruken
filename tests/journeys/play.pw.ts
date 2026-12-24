@@ -10,7 +10,8 @@ test("a game loads in a cross-origin sandboxed iframe with draggable R tab, Play
   await page.addInitScript(() => {
     if (parent === window) return;
     addEventListener("message", event => {
-      if (event.source !== parent || event.data?.ruken !== 1) return;
+      // What the person owns is told whenever the game says it is ready, before or after what is waited on here.
+      if (event.source !== parent || event.data?.ruken !== 1 || event.data.type === "ruken:owned") return;
       // Ruken answers the kit with the sound as it is. Only turning it off counts here.
       if (event.data.type === "ruken:mute" && !event.data.muted) return;
       // A reload may restore mute before or after restart, depending on when the kit announces itself.
