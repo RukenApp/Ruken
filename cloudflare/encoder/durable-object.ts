@@ -3,11 +3,11 @@
 // once, and the alarm, which may run for minutes, does the work: an alarm is the one way a Durable Object keeps
 // working with nobody waiting on it.
 import { DurableObject } from "cloudflare:workers";
-import { clipsToEncode, encoderOver, FAN_LIMIT_MS, isFanClipKey, makeFanLadder, makeLadder, NoContainer } from "../../src/features/games/ladders.ts";
+import { clipsToEncode, encoderOver, factsKeyOf, FAN_LIMIT_MS, isFanClipKey, makeFanLadder, makeLadder, NoContainer } from "../../src/features/games/ladders.ts";
 import { waitsToGo } from "../../src/lib/files/removals.ts";
 import { r2FileStore, type R2Bucket } from "../../src/lib/files/r2-store.ts";
 
-interface Env {
+export interface EncoderEnv {
   GAME_FILES: R2Bucket;
 }
 
@@ -17,7 +17,14 @@ const PORT = 8080;
 const START_TRIES = 120;
 const MINUTE = 60_000;
 
-export class ClipEncoder extends DurableObject<Env> {
+export class ClipEncoder extends DurableObject<EncoderEnv> {
+  readonly #look?: (post: string, round: number) => Promise<void>;
+
+  constructor(ctx: DurableObjectState, env: EncoderEnv, look?: (post: string, round: number) => Promise<void>) {
+    super(ctx, env);
+    this.#look = look;
+  }
+
   #serving = false;
 
   /** Streams the clip with this key, soon, and with `look` keeps what our AI looks at. Asking again while it is waiting or running changes nothing. */
@@ -70,6 +77,15 @@ export class ClipEncoder extends DurableObject<Env> {
       }, key);
     } finally {
       if (container.running) await container.destroy();
+    }
+    // The app records the sizes and takes the look in its own request. A lost request is recovered by the hourly job.
+    if (outcome === "done" && this.#look) {
+      try {
+        if (await files.head(factsKeyOf(key))) {
+          const [, post, round] = key.split("/");
+          await within(AbortSignal.timeout(MINUTE), () => this.#look!(post!, Number(round)));
+        }
+      } catch { console.error("A fan clip was left for the hourly look"); }
     }
     await this.ctx.storage.transaction(async tx => {
       const line = await tx.get<string[]>("line");

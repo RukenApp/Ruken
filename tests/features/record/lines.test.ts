@@ -7,6 +7,15 @@ const press: Press = { actorId: "tz4a98xxat96iws9zmbrgj3a", job: "checker", why:
 const id = "ck12345678901234567890ab";
 const line: NewLine = { actor: "person", ...press, at, action: "report.page.take_down", room: "reports", subjectKind: "page", subjectId: id };
 
+it("allows a post id and upload number together only for a fan clip", () => {
+  const subjectId = "tz4a98xxat96iws9zmbrgj3a.2", subjectKind = "fan_clip";
+  expect(lineRow({ ...line, subjectKind, subjectId }).subjectId).toBe(subjectId);
+  expect(aiCallRow({ at, port: "decisions", adapter: "fake", purpose: "look", costMicros: 0, subjectKind, subjectId }).subjectId).toBe(subjectId);
+  expect(() => lineRow({ ...line, subjectId })).toThrow("id only");
+  for (const bad of [subjectId + ".mp4", subjectId + "x", "name.2", "3125550101.1"])
+    expect(() => lineRow({ ...line, subjectKind, subjectId: bad })).toThrow("id only");
+});
+
 /** What a line never holds (section 3.1). */
 const personal = {
   "a phone number": ["+13125550101", "+1 (312) 555-0101", "312-555-0101", "3125550101", "+44 20 7946 0958",

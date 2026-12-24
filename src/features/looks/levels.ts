@@ -26,6 +26,7 @@ export function judge(kind: Kind, wrote: string, looked: Told): Word {
   const [worst] = rows.flatMap(row => row.use === "harm" ? [{ reason: row.reason, n: numberOf(to(row.name)) }] : []).sort((a, b) => b.n - a.n);
   const short = isA(kind, "post") && wrote.trim().split(/\s+/).length < 4;
   if (worst && worst.n >= CLEAR && !short && !likely("brake")) return { say: "bad", reason: worst.reason };
+  if (rows.some(row => row.use === "wrong" && numberOf(to(row.name)) >= CLEAR)) return { say: "bad", reason: "other_game" };
   if (worst && worst.n >= DOUBT) return { say: "unsure", reason: worst.reason };
   // `sound` is no question: with it, nobody could make out what is said in a clip, so a person listens.
   return child === "unread" || looked.answers.sound === "unread" || likely("trick") ? { say: "unsure", reason: "other" } : { say: "fine" };

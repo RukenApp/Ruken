@@ -1,5 +1,5 @@
 /** What can be looked at. `message` is a private one between a player and a game's maker, and `handle` is a page's address. */
-export type Kind = "review" | "answer" | "talk" | "reply" | "message" | "name" | "line" | "link" | "handle" | "photo" | "banner" | "clip" | "game_picture";
+export type Kind = "review" | "answer" | "talk" | "reply" | "message" | "name" | "line" | "link" | "handle" | "photo" | "banner" | "clip" | "game_picture" | "fan_clip";
 
 /** The short words on somebody's page that are looked at by themselves. */
 export type LabelKind = Extract<Kind, "name" | "line" | "handle" | "link">;
@@ -11,7 +11,7 @@ export type PictureKind = Extract<Kind, "photo" | "banner">;
 export type FileKind = Extract<Kind, "clip" | "game_picture">;
 
 /** Why, in the codes staff and people already have words for. */
-export type Reason = "not_for_kids" | "sexual" | "violence" | "hateful" | "scam" | "private_info" | "other";
+export type Reason = "not_for_kids" | "sexual" | "violence" | "hateful" | "scam" | "private_info" | "other" | "other_game";
 
 /**
  * What happens to a post once the Owner says it isn't harm: it shows again, it stays hidden for another reason, it was changed

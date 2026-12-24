@@ -162,6 +162,8 @@ it("makes a preview sample, waits for its look, then restores a shown clip witho
   expect(await stateOf(id)).toBe("waiting");
   expect(await clipOf(id)).toMatchObject({ sizes: [240, 360], tries: 1, durationMs: 15_000, encodedAt: now() });
   expect(await clipLook(files, key)).not.toBeNull();
+  const looks = () => db.aiLook.findMany({ where: { kind: "fan_clip", thingId: id + ".1" }, select: { personId: true, state: true } });
+  expect(await looks()).toEqual([{ personId: who.userId, state: "waiting" }]);
   await to(id, "shown", "locked");
   await db.fanClip.update({ where: { postId: id }, data: { encodedAt: null } });
   await deleteLadderOf(files, key);
@@ -171,6 +173,7 @@ it("makes a preview sample, waits for its look, then restores a shown clip witho
   await files.put(factsKeyOf(key), new TextEncoder().encode(JSON.stringify({ width: 360, height: 640, durationMs: 20_000, hasAudio: false, sizes: [240, 360] })));
   expect(await recover()).not.toContain(key);
   expect([await stateOf(id), (await clipOf(id)).encodedAt, await files.head(key)]).toEqual(["shown", now(), null]);
+  expect(await looks()).toHaveLength(1);
 });
 
 it("a result for a deleted or replaced clip changes nothing, even when the replacement is making", async () => {

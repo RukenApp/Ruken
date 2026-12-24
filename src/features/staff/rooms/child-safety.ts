@@ -106,6 +106,8 @@ export const answerCase: PressRun = async (access, { do: action, number, gone, .
   const limit = await cases.limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
   const about = action === "show" ? null : await cases.kind(id);
+  // A7 supplies the return and reporting paths. Never decide a fan clip as somebody's profile picture.
+  if (about === "fan_clip") return empty(404);
   if (action === "report") return empty(STATUS[about === "words" ? await reportWords(id, number as string, by, locals.root)
     : await (isGameFile(about) ? reportGameFile : reportLocked)(id, number as string, by, files)]);
   if (action === "not-harm") {

@@ -308,6 +308,7 @@ export async function clipLook(files: FileStore, clipKey: string): Promise<ClipL
   const facts = mark && parseFacts(mark);
   if (!facts || facts.durationMs > LOOK_SECONDS * 1000) return null;
   const keys = (await files.list(folder)).filter(key => key.endsWith(".jpg")).sort();
+  if (isFanClipKey(clipKey) && keys.some((key, i) => key !== folder + String(i + 1).padStart(3, "0") + ".jpg")) return null;
   const [sound, ...found] = await Promise.all([facts.hasAudio ? bytesOf(files, folder + "sound.m4a") : null, ...keys.map(key => bytesOf(files, key))]);
   const stills = found.flatMap(bytes => bytes ? [{ bytes, contentType: "image/jpeg" }] : []);
   if (!stills.length || stills.length < keys.length || facts.hasAudio && !sound) return null;

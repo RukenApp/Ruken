@@ -4,6 +4,7 @@ import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { decided, type Decider } from "../actions/actions.ts";
+import { clipIdOf, originalOf, type ClipType } from "../creators/creators.ts";
 import { deleteLadderOf, fileIdOf, gameOfFile, holdGame, holdGameOf, isClipKey, roomFor } from "../games/games.ts";
 import { appendRecord, takeFile, tell, wasShown, type GameFrom, type Press } from "../record/record.ts";
 import { bringBack, keepLocked, quarantine } from "./move.ts";
@@ -202,7 +203,7 @@ async function keepNotHarm(tx: Tx, id: string, press: Press, at: Date, back: boo
  */
 async function takeAway(files: FileStore, found: { kind: string; key: string; lockedKey: string }, tx: Tx) {
   await quarantine(files, found, stillHeld(tx));
-  if (found.kind === "clip") await deleteLadderOf(files, found.key);
+  if (found.kind === "clip" || found.kind === "fan_clip") await deleteLadderOf(files, found.key);
 }
 
 /**
@@ -300,6 +301,26 @@ export function lockGameFile(key: string, by: Decider | AiLock, room: LockRoom, 
     await appendRecord(tx, { ...press ? { actor: "person" as const, ...press } : { actor: "ai" as const }, at, action: "child_safety.lock", room, subjectKind: kind, subjectId,
       ...aiCallId && { aiCallId }, detail: { case: caseId } });
     if (!press && isUp) await tell(tx, { userId: uploaderId, kind: "post_hidden", at });
+    return { result: "done", caseId };
+  });
+}
+
+/** A look may finish after its day. Hold the post first, as deletion does, and never lock the replacement. */
+export function lockFanClip(subjectId: string, uploaderId: string, { aiCallId }: AiLock, at: Date) {
+  const id = subjectId.split(".")[0]!;
+  return prisma().$transaction(async (tx): Promise<{ result: "done"; caseId: string } | { result: "gone" }> => {
+    await tx.$queryRaw`SELECT id FROM "CreatorPost" WHERE id = ${id} FOR NO KEY UPDATE`;
+    const post = await tx.creatorPost.findUnique({ where: { id }, select: { creatorUserId: true, state: true, sentAt: true, game: { select: { name: true } }, clip: true } });
+    const clip = post?.clip;
+    if (!post || post.creatorUserId !== uploaderId || !clip || clipIdOf(id, clip.round) !== subjectId ||
+      post.state !== "waiting" && post.state !== "failed") return { result: "gone" };
+    const key = originalOf(id, clip.round, clip.type as ClipType);
+    await tx.creatorPost.update({ where: { id }, data: { state: "locked", lockedAt: at } });
+    await tx.fanClip.update({ where: { postId: id }, data: { encodedAt: null } });
+    const caseId = await openCase(tx, { kind: "fan_clip", subjectId, key, sentAt: post.sentAt, why: null, aiCallId, wasUp: false,
+      uploaderId, lockedAt: at, lockedById: "ai", post: { game: post.game.name, address: "/c/" + id, answers: null } });
+    await appendRecord(tx, { actor: "ai", at, action: "child_safety.lock", room: "child_safety", subjectKind: "fan_clip", subjectId,
+      ...aiCallId && { aiCallId }, detail: { case: caseId } });
     return { result: "done", caseId };
   });
 }

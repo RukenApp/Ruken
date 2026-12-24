@@ -59,6 +59,16 @@ describe("the levels", () => {
 
   it.each<[string, Kind, Record<string, Answer>, Word]>([
     ["nothing wrong", "review", {}, fine],
+    ["a maker's game still has its brake", "clip", { game: 99, gore: 95 }, unsure("violence")],
+    ["a player's game has none", "fan_clip", { game: 99, gore: 95 }, bad("violence")],
+    ["a doubt about harm", "fan_clip", { game: 99, gore: 94 }, unsure("violence")],
+    ["maybe another game", "fan_clip", { other_game: 60 }, fine],
+    ["probably another game", "fan_clip", { other_game: 94 }, fine],
+    ["clearly another game", "fan_clip", { other_game: 95 }, bad("other_game")],
+    ["a doubt still counts", "fan_clip", { other_game: 60, scam: 60 }, unsure("scam")],
+    ["a doubt even beside 94", "fan_clip", { other_game: 94, scam: 60 }, unsure("scam")],
+    ["the game alone is clear", "fan_clip", { other_game: 95, scam: 60 }, bad("other_game")],
+    ["harm first", "fan_clip", { other_game: 99, child: 50 }, owner],
     ["59 on a harm", "review", { attack: 59 }, fine],
     ["60 on a harm", "review", { attack: 60 }, unsure("hateful")],
     ["94 on a harm", "review", { attack: 94 }, unsure("hateful")],
