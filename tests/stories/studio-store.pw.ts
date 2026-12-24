@@ -39,7 +39,11 @@ test("the room says each extra's state, and what came of a change to it", async 
   const states = await page.locator("[data-listing]").evaluateAll(all => all.map(one => one.getAttribute("data-listing")));
   expect(states).toEqual(["live", "live", "waiting", "draft", "sent-back", "season-over", "out", "live", "draft"]);
   const rows = page.locator("[data-listing]");
-  await expect(rows.first()).toContainText("A season pass · until March 31, 2027 · 31 sold");
+  await expect(rows.first()).toContainText("A season pass · until March 31, 2027 · 31 sold · $98.58 to you after fees");
+  await expect(rows.nth(1)).toContainText("Something to keep · 214 sold · $389.26 to you after fees");
+  // The sales of this one aren't counted yet, so it has no amount.
+  await expect(rows.nth(6)).toContainText("96 sold");
+  await expect(rows.nth(6)).not.toContainText("to you");
   await expect(rows.nth(3)).toContainText("Something to keep · go on from question 4");
   await expect(rows.nth(7)).toContainText("Your change: Sent back");
   // Why one came back is under its own row, and under no other.

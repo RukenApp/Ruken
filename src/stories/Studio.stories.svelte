@@ -94,6 +94,9 @@
 <Story asChild name="r-post telling followers"><UpdatePost {game} studio={maker.name} {post} pictures={[{ key: "moss", src: wide }, { key: "hill", src: upright }]} /></Story>
 <Story asChild name="clips"><ClipsRoom {game} hint sample={{ upright, wide, pictures: wide }} /></Story>
 <Story asChild name="r-numbers"><NumbersRoom {game} {figures} /></Story>
+<Story asChild name="r-numbers with what they earned"><NumbersRoom {game} {figures} earned={{ cents: 20_588, change: 31 }} /></Story>
+<Story asChild name="r-numbers with more given back than earned"><NumbersRoom {game} {figures} earned={{ cents: -1_234_567, change: null }} /></Story>
+<Story asChild name="r-numbers what they earned didn't load"><NumbersRoom {game} {figures} earned="failed" /></Story>
 <Story asChild name="r-numbers with what the game reported"><NumbersRoom {game} {figures} reported={{
   most: { name: "Coin Keeper", percent: 64 }, rarest: { name: "Moon Jump", percent: 2 },
   stats: [{ id: "time", name: "Best time", lowerIsBetter: true, stopped: false, people: 1104, middle: 2155 },

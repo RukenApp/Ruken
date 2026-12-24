@@ -8,6 +8,7 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { post } from "./answers.ts";
+  import { cash } from "./extras.ts";
   import type { Game } from "./rooms.ts";
   import "./studio.css";
 
@@ -28,7 +29,9 @@
   type Row = { id: string; name: string; stopped: boolean; people: Figure };
   /** What the game itself reported, null while Ruken keeps none of it, or "failed" when it couldn't be read. */
   type Reported = { most: Award; rarest: Award; stats: (Row & { lowerIsBetter: boolean; middle: number | null })[]; events: (Row & { times: number | null })[] };
-  let { game, figures, reported = null }: { game: Game; figures: Figures; reported?: Reported | "failed" | null } = $props();
+  /** What its extras made this person, null while nobody can be paid and for someone with no share, or "failed" when it couldn't be read. */
+  type Earned = { cents: number; change: number | null } | "failed" | null;
+  let { game, figures, earned = null, reported = null }: { game: Game; figures: Figures; earned?: Earned; reported?: Reported | "failed" | null } = $props();
   let checked = $state(untrack(() => figures.showsPlayerCount));
   let status = $state<"rest" | "saving" | "failed">("rest");
   const base = $derived("/make/" + game.slug);
@@ -79,6 +82,17 @@
           {#if change !== null}<span class="hint" title={r.comparison}>{change > 0 ? "+" : ""}{display(change, time, !time)}</span>{/if}
         </div>
       {/each}
+      {#if earned}
+        <div class="panel group" data-earned>
+          <b>{said.earned}</b>
+          {#if earned === "failed"}<p>{list.didntLoad}</p>
+          {:else}
+            <strong>{cash(earned.cents, locale)}</strong>
+            {#if earned.change !== null}<span class="hint" title={r.comparison}>{earned.change > 0 ? "+" : ""}{display(earned.change, false, true)}</span>{/if}
+            <span class="hint">{said.fees}</span>
+          {/if}
+        </div>
+      {/if}
     </div>
     <div class="tiles">
       <div class="panel group">
