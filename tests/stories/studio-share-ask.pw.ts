@@ -14,7 +14,7 @@ const SHOWS: Record<string, [at: string, main: string]> = {
   "changing an answer": ["mine-to-answer", "Yes, that's fine"], "everyone said yes": ["agreed", "Back to Studio"], "everyone said yes long ago": ["agreed", "Back to Studio"], "an answer that came too late": ["agreed", "Back to Studio"],
   "newer shares took their place": ["agreed", "Back to Studio"], "two people with one name": ["yes", "Ask again"], "you asked again, and someone had changed their answer": ["yes", "Ask again"],
   "taken back": ["taken-back", "Back to Studio"], "a yes that didn't send": ["mine-to-answer", "Try again"], "a no that didn't send": ["mine-to-answer", "Yes, that's fine"], "too many answers": ["mine-to-answer", "Yes, that's fine"],
-  "signed out": ["mine-to-answer", "Sign in"], "you asked": ["yes", "Back to Studio"], "you asked, and someone said no": ["yes", "Ask again"], "you asked, and two said no": ["yes", "Ask again"],
+  "signed out": ["mine-to-answer", "Sign in"], "you asked": ["yes", "Back to Studio"], "you asked, and someone said no": ["yes", "Ask again"], "you asked, and two said no": ["yes", "Ask again"], "you asked, someone said no, and you can change it": ["yes", "Ask again"],
   "you asked, and it didn't send": ["yes", "Back to Studio"], "you asked, and everyone said yes": ["agreed", "Back to Studio"], "you took it back": ["taken-back", "Back to Studio"],
 };
 
@@ -156,6 +156,13 @@ test("offers to sign in once someone is signed out", async ({ page }) => {
   await button(page, "Yes, that's fine").click();
   await expect(page.getByRole("alert")).toHaveText("You're signed out, so nothing was saved. Sign in, then try again.");
   await expect(studio(page).locator(".button")).toHaveText(["Sign in"]);
+});
+
+test("offers other shares after a no, only where someone may ask", async ({ page }) => {
+  for (const [name, buttons] of [["you asked, someone said no, and you can change it", ["Ask again", "Change shares", "Take it back"]], ["you asked, and someone said no", ["Ask again", "Take it back"]]] as const) {
+    await open(page, name);
+    await expect(studio(page).locator(".button"), name).toHaveText([...buttons]);
+  }
 });
 
 test("lets who asked ask again after a no, and take it back at any time", async ({ page }) => {

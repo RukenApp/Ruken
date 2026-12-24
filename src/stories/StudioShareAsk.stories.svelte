@@ -38,6 +38,7 @@
 <Story asChild name="signed out"><ShareAskPage {...page} {ask} sample={{ pressed: "yes", outcome: "gone" }} /></Story>
 <Story asChild name="you asked"><ShareAskPage {...page} ask={mine("waiting")} /></Story>
 <Story asChild name="you asked, and someone said no"><ShareAskPage {...page} ask={mine("no", "yes")} /></Story>
+<Story asChild name="you asked, someone said no, and you can change it"><ShareAskPage {...page} ask={mine("no", "yes")} open /></Story>
 <Story asChild name="you asked, and two said no"><ShareAskPage {...page} ask={mine("no", "no")} /></Story>
 <Story asChild name="you asked again, and someone had changed their answer"><ShareAskPage {...page} ask={mine("no", "yes")} sample={{ pressed: "again", outcome: "changed" }} /></Story>
 <Story asChild name="you asked, and it didn't send"><ShareAskPage {...page} ask={mine("waiting")} sample={{ pressed: "take_back", outcome: "offline" }} /></Story>

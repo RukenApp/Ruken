@@ -326,26 +326,25 @@ describe("what each person sees", () => {
     await db.makerPage.update({ where: { userId: two }, data: { name: "sam" } });
     const id = await asked(studio, { [studio]: 50, [one]: 30, [two]: 20 }), names = ["Page of " + studio, "Sam · @" + one, "sam · @" + two];
     expect((await see(id, two))?.people.map(({ name }) => name)).toEqual(names);
-    const waits = (await asRequest(db, () => studioShares(studio, studio, noon())))?.ask?.waitsFor.map(({ name }) => name);
+    const waits = (await asRequest(db, () => studioShares(studio, studio, noon())))?.ask?.waitsFor;
     expect(waits).toEqual(names.slice(1));
     for (const who of [one, two]) await says(id, who, "yes");
-    const open = async (who: string | null) => (await asRequest(db, () => publicSplit(studio, who, new TestClock("2027-04-10T12:00:00Z"))))?.map(({ name }) => name);
+    const open = async (who: string | null) => (await asRequest(db, () => publicSplit(studio, who, new TestClock("2027-04-10T12:00:00Z"))))?.shares.map(({ name }) => name);
     expect(await open(null)).toEqual(names);
     // One whose name isn't shown can't be found out from the other's.
     await db.makerPage.update({ where: { userId: two }, data: { listed: false } });
     expect(await open(null)).toEqual(["Page of " + studio, "Sam", null]);
   });
 
-  it("shows a studio's shares now and next to those in them, and addresses to the maker alone", async () => {
+  it("shows a studio's shares now and next to those in them alone", async () => {
     const studio = await maker(), [other, third, stranger] = [await person(), await person(), await person()];
     const see = (who: string, clock = noon()) => asRequest(db, () => studioShares(studio, who, clock));
     await agreed(studio, { [studio]: 60, [other]: 40 });
     const april = new TestClock("2027-04-10T12:00:00Z");
-    expect(await see(other)).toEqual({ now: [{ name: "Page of " + studio, you: false, percent: 100, handle: null }], ask: null, coming: { from: toMonth("2027-04"), people: [
-      { name: "Page of " + studio, you: false, percent: 60, handle: null }, { name: "Page of " + other, you: true, percent: 40, handle: null }] } });
+    expect(await see(other)).toEqual({ ask: null, ended: false, from: toMonth("2027-04"), people: [
+      { name: "Page of " + studio, you: false, percent: 100, next: 60 }, { name: "Page of " + other, you: true, percent: 0, next: 40 }] });
     const id = await asked(studio, { [studio]: 50, [other]: 30, [third]: 20 }, april);
-    expect(await see(studio, april)).toMatchObject({ now: [{ handle: studio }, { handle: other }], coming: null,
-      ask: { id, waitsFor: [{ name: "Page of " + other }, { name: "Page of " + third }] } });
+    expect(await see(studio, april)).toMatchObject({ people: [{ percent: 60, next: 60 }, { percent: 40, next: 40 }], from: null, ask: { id, waitsFor: ["Page of " + other, "Page of " + third] } });
     // Someone who is only asked gets the ask and not the studio's shares.
     expect([await see(third, april), await see(stranger, april)]).toEqual([null, null]);
   });
@@ -370,8 +369,7 @@ describe("what each person sees", () => {
     await agreed(studio, { [studio]: 40, [adult]: 30, [teen]: 20, [hidden]: 10 });
     await db.makerPage.update({ where: { userId: hidden }, data: { listed: false } });
     const see = (who: string | null, of = studio) => asRequest(db, () => publicSplit(of, who, new TestClock("2027-04-10T12:00:00Z")));
-    const split = (name: string | null) => [{ name: "Page of " + studio, maker: true, percent: 40 }, { name, maker: false, percent: 30 },
-      { name: null, maker: false, percent: 20 }, { name: null, maker: false, percent: 10 }];
+    const split = (name: string | null) => ({ studio: "Page of " + studio, shares: [{ name: "Page of " + studio, percent: 40 }, { name, percent: 30 }, { name: null, percent: 20 }, { name: null, percent: 10 }] });
     expect([await see(null), await see(reader)]).toEqual([split("Page of " + adult), split("Page of " + adult)]);
     await block(reader, adult);
     expect(await see(reader)).toEqual(split(null));

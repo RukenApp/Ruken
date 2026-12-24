@@ -12,9 +12,9 @@
   import { ask as send, HOME, payday, signInTo } from "./ask.ts";
   import "../studio.css";
 
-  let { visit = (path: string) => location.assign(path), ask: loaded, begun = false, paid = false, sample }: {
+  let { visit = (path: string) => location.assign(path), ask: loaded, begun = false, paid = false, open = false, sample }: {
     visit?: (path: string) => void;
-    ask: ShareAskView; /** The month its shares start in has come. */ begun?: boolean; /** Someone can be paid by now. */ paid?: boolean;
+    ask: ShareAskView; /** The month its shares start in has come. */ begun?: boolean; /** Someone can be paid by now. */ paid?: boolean; /** Whoever asked may change what they ask for. */ open?: boolean;
     /** For the catalogue: what they pressed last, and what it was answered. */ sample?: { pressed?: ShareReply; outcome?: string; changing?: boolean };
   } = $props();
   const words = getWords(), { locale } = words, w = pickMoneyWords(locale), { answer, shares } = w, { waiting } = shares;
@@ -122,6 +122,7 @@
       <Button wide variant="plain" state={look("no")} busyWord={answer.sending} onclick={() => press("no")}>{answer.no}</Button>
     {:else if ask.yours && at === "yes"}
       {#if refused}<Button wide state={look("again", true)} busyWord={answer.sending} onclick={() => press("again")}>{waiting.again}</Button>{:else}{@render back()}{/if}
+      {#if refused && open}<Button wide variant="plain" state={busy ? "disabled" : "rest"} onclick={() => visit("/studio/money/shares")}>{shares.change}</Button>{/if}
       <Button wide variant="plain" state={look("take_back")} busyWord={answer.sending} onclick={() => press("take_back")}>{waiting.back}</Button>
     {:else}
       {@render back()}

@@ -12,6 +12,8 @@ export interface Said {
   url?: string;
   /** The bank or the wallet that was saved, or that wasn't, and the first payday that uses it. */
   kind?: "bank" | "usdc"; last4?: string; way?: string; from?: string;
+  /** The ask that was made, or the one to look at first. */
+  id?: string;
   /** The ask for shares, as it is after the press. */
   ask?: ShareAskView;
 }

@@ -132,13 +132,16 @@ export const words = {
     alone: "Just you for now.", aloneGo: "Share the money", change: "Change shares", see: "See the ask",
     asked: (names: string) => `Asked · waiting for ${names}`, oldStay,
     // An ask that waits for the reader. It's the first row on Money.
-    wants: (name: string) => `${name} wants to change shares`, wantsLine: "Everyone has to say yes", look: "Look at it",
+    wants: (name: string) => `${name} wants to change shares`, wantsLine: "Everyone has to say yes", look: "Look at it", saidYes: "You said yes", saidNo: "You said no",
+    // For whoever asked. Nobody can tell them which of the two it was.
+    ended: "Your last ask is over. It changed nothing. An ask ends when you take it back, or when someone in it closes their account.",
     edit: {
       title: "Change shares", line: (studio: string) => `Who gets what from ${studio}'s money. ${starts}`,
       now: (percent: string) => `now ${percent}`, share: (name: string) => `${name}'s share, in percent`,
       add: "Add a person", address: "Their Ruken address", addGo: "Add them", remove: (name: string) => `Take ${name} out`,
       right: "Adds up to 100%", over: (total: number, off: number) => `That's ${total}%. Take ${off} off.`, under: (total: number, more: number) => `That's ${total}%. Add ${more} more.`,
       public: (studio: string) => `Anyone can see each person's share on ${studio}'s money page, but never how much.`,
+      instead: "You already asked. If you ask again, the new ask takes its place, and everyone else has to answer again.",
       go: "Ask everyone", sending: "Asking", failed: didntSend,
     },
     waiting: {
@@ -148,7 +151,7 @@ export const words = {
     wrong: {
       whole: "Use whole numbers from 1 to 100.", nobody: "You can't add that person. Check the address.", twice: "They're already on the list.",
       full: (most: number) => `Up to ${most} people can share a studio's money.`, same: "These are the shares now. Change one first.",
-      open: "An ask is already waiting. Take it back first.", many: "You've changed shares a lot this hour. Wait a little, then try again.",
+      open: "Something changed with your last ask. Look at it first.", many: "You've changed shares a lot this hour. Wait a little, then try again.",
       over: "This ask is over, so your answer can't change.", changed: "Someone just changed their answer. Look again before you ask again.",
     },
   },

@@ -9,7 +9,7 @@
   import { makeFormat } from "../../../lib/words/format.ts";
   import { LAWYER_READ } from "../../../features/pages/legal/signed.ts";
 
-  let { data }: { data: { pays: boolean } } = $props();
+  let { data }: { data: { pays: boolean; shares: boolean } } = $props();
 
   const words = pickLegalWords(getWords().locale);
   const copy = words.privacy;
@@ -17,4 +17,4 @@
 </script>
 
 <PageHead title={copy.title} description={copy.short[0]} path="/privacy" />
-<LongRead title={copy.title} {changed} short={copy.short} parts={privacyParts(words, data.pays)} draft={LAWYER_READ ? undefined : copy.draft} />
+<LongRead title={copy.title} {changed} short={copy.short} parts={privacyParts(words, data)} draft={LAWYER_READ ? undefined : copy.draft} />

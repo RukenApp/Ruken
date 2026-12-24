@@ -79,7 +79,7 @@ it.each([
   expect(consentRoute(id)).toBe("machine");
 });
 
-it.each(["/studio/money/pay", "/studio/money/pay/add", "/studio/money/tax"])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
+it.each(["/studio/money/pay", "/studio/money/pay/add", "/studio/money/tax", "/studio/money/shares", "/studio/money/shares/[ask=id]"])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
 
 it.each(["/settings/people", "/settings/friends", "/settings/video", "/make/page/banner", "/make/page/sections"])(
   "shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"),

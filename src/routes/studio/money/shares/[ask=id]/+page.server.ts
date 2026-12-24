@@ -1,6 +1,6 @@
 import { error } from "@sveltejs/kit";
 import type { PageServerLoad } from "./$types";
-import { isShareAsk, moneyOn, monthOf, shareAskFor } from "../../../../../features/money/money.ts";
+import { isShareAsk, moneyOn, monthOf, shareAskFor, sharesOpen } from "../../../../../features/money/money.ts";
 import { systemClock } from "../../../../../lib/clock.ts";
 import { maker } from "../../../../make/studio.server.ts";
 
@@ -11,5 +11,5 @@ export const load: PageServerLoad = async event => {
   const { userId } = maker(event, "private, no-store");
   const ask = await shareAskFor(params.ask, userId);
   if (!ask) error(404);
-  return { menu: false, ask, begun: ask.from <= monthOf(systemClock.epochMs()), paid: moneyOn(locals.root) };
+  return { menu: false, ask, begun: ask.from <= monthOf(systemClock.epochMs()), paid: moneyOn(locals.root), open: sharesOpen(locals.root) };
 };

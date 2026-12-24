@@ -805,6 +805,14 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Every state at the four layouts with one main button and no amount, old and new shares next to each other, ten people with long names, a no that only whoever asked reads, and what each press sends: the stories of `Studio/An ask for shares`, checked by `tests/stories/studio-share-ask.pw.ts` and the catalogue.
 - `404` for a stranger, and for everyone while nobody has asked; two devices of one person; an answer that comes after the last yes or a take-back; the limit of 20 presses an hour: `tests/features/money/share-ask-routes.pg.ts`. The origin, the sign-in and the shape of a press: `tests/features/money/share-ask-routes.test.ts`.
 
+### D3. Sharing a studio's money
+
+- Shut in production until the owner's date: nobody can ask, and Privacy doesn't have the line. The gate is `SHARES_SINCE` in `src/features/money/shares.ts`, checked by `tests/features/money/shares-open.test.ts`, with the Privacy line letter for letter.
+- `tests/journeys/money/shares.pw.ts` › `two people agree new shares and they start next month`
+- `tests/journeys/money/shares.pw.ts` › `one no keeps the old shares`
+- The form in every state at the four layouts with one main button, and the two parts that Money places, `ShareAsks` and `SharesCard`: the stories of `Studio/Who gets a share`, checked by `tests/stories/studio-shares.pw.ts` and the catalogue. No page places the two parts until F1's Money page is joined.
+- Who may ask, what is wrong with an ask, a changed ask that takes the old one's place, an ask that ends when someone in it closes their account, and what each person sees of it: `tests/features/money/shares.pg.ts` and `tests/features/money/shares-routes.pg.ts`. The origin, the sign-in and the shape of a press: `tests/features/money/shares-routes.test.ts`.
+
 ## Public pages
 
 - The frame round every public page: `src/features/pages/frame/`, drawn by `src/routes/(public)/+layout.svelte`. Its stories: `tests/stories/public.pw.ts`.
