@@ -56,14 +56,14 @@ it("saves an extra answer by answer, with a code from its name until it was sent
   expect(code).toBeNull();
   expect(await making.change({ id }, { name: "  Frog   Island ", lastDay: "2027-03-31" })).toMatchObject({ code: "frog-island", name: "Frog Island" });
   expect(await making.change({ code: "frog-island" }, { name: "Lily Island", says: "Twelve new levels.", priceCents: 299 })).toEqual({
-    id, code: "lily-island", kind: "pass", name: "Lily Island", says: "Twelve new levels.", priceCents: 299, youGetCents: 182, picture: null,
+    id, code: "lily-island", codeFixed: false, kind: "pass", name: "Lily Island", says: "Twelve new levels.", priceCents: 299, youGetCents: 182, picture: null,
     lastDay: "2027-03-31", state: "draft", words: "Not finished", sold: 0, change: null,
   });
   expect(await making.change({ id }, { kind: "keep" })).toMatchObject({ kind: "keep", lastDay: null });
   // Sent once, its code is fixed. Changing what waits takes it back.
   for (const state of ["waiting", "sent_back"] as const) {
     await database.prisma.extraDraft.update({ where: { id }, data: { state, version: 1, sentAt: new Date(clock.epochMs()) } });
-    expect(await making.change({ id }, { name: "Pond Island" })).toMatchObject({ code: "lily-island", name: "Pond Island", state: "draft" });
+    expect(await making.change({ id }, { name: `Pond ${state}` })).toMatchObject({ code: "lily-island", codeFixed: true, name: `Pond ${state}`, state: "draft" });
   }
   expect((await drafts(owner))[0]).toMatchObject({ version: 1 });
   await making.remove({ id });
@@ -193,6 +193,47 @@ it("sends a whole extra once its game was sent, one time however often it is ask
   expect(await drafts(owner)).toMatchObject([{ state: "sent_back", version: 5 }]);
 }));
 
+it("saves only what differs from what is there, and nothing when all of it is the same", () => inside(async () => {
+  const { owner, making } = await shop(), said = { kind: "pass", name: "Frog Season", says: "Every level.", priceCents: 299, lastDay: "2027-03-31" };
+  await sendGame(database.prisma, owner.id, new Date(clock.epochMs()));
+  const { id } = await making.add(said);
+  await making.send({ id });
+  const before = await drafts(owner);
+  // The same words with other white space are the same, too, and no picture is no picture.
+  for (const same of [said, { name: "  Frog \n Season " }, { says: " Every level. " }, { lastDay: "2027-03-31" }, { code: "frog-season" }, { picture: null }])
+    expect(await making.change({ id }, same), JSON.stringify(same)).toMatchObject({ id, state: "waiting" });
+  expect(await drafts(owner)).toEqual(before);
+  expect(await making.change({ id }, { ...said, priceCents: 499 })).toMatchObject({ name: "Frog Season", priceCents: 499, state: "draft" });
+  // An accepted one gets no change beside it that changes nothing.
+  const { id: out } = await accepted(owner, "frog-island");
+  expect(await making.change({ id: out }, { ...PLAYERS_SEE })).toMatchObject({ id: out, change: null });
+  expect(await making.change({ id: out }, { ...PLAYERS_SEE, name: "Big Island" })).toMatchObject({ change: { name: "Big Island", priceCents: 299 } });
+}));
+
+it("sends only what the page showed, and nothing of a game that is off Ruken", () => inside(async () => {
+  const { owner, making } = await shop(), changed = { status: 409, message: "This changed while you were here. Load the page again." };
+  await sendGame(database.prisma, owner.id, new Date(clock.epochMs()));
+  const fresh = await making.add({ kind: "pass", name: "Frog Season", says: "Every level.", priceCents: 299, lastDay: "2027-03-31" }), { id } = fresh;
+  // Another page, or the terminal, changes it after this page showed it.
+  const now = await making.change({ id }, { priceCents: 499 });
+  for (const seen of [fresh, { ...now, name: null }, { ...now, code: "other" }, {}, null, "frog"]) await expect(making.send({ id }, seen), JSON.stringify(seen)).rejects.toMatchObject(changed);
+  expect(await drafts(owner)).toMatchObject([{ state: "draft", version: 0 }]);
+  expect(await making.send({ id }, now)).toMatchObject({ state: "waiting" });
+  // One that waits already is another one than the old page showed, too.
+  await expect(making.send({ id }, fresh)).rejects.toMatchObject(changed);
+  // A change beside an accepted one is looked at in the same way, by the code of its extra.
+  const { id: out } = await accepted(owner, "frog-island"), { code, change } = await making.change({ id: out }, { priceCents: 499 });
+  await making.change({ id: out }, { priceCents: 699 });
+  await expect(making.send({ id: out }, { ...change, code })).rejects.toMatchObject(changed);
+  // The terminal shows no page, so it says nothing of one. A game that is off keeps its last version, and still nothing is sent.
+  const where = { id: owner.id };
+  await database.prisma.game.update({ where, data: { state: "taken_off" } });
+  await expect(making.send({ id: out })).rejects.toMatchObject({ status: 409, message: "Your game is off Ruken, so its store is too. Put the game back first." });
+  expect(await making.list()).toHaveLength(2);
+  await database.prisma.game.update({ where, data: { state: "waiting" } });
+  expect(await making.send({ id: out })).toMatchObject({ change: { priceCents: 699, state: "waiting" } });
+}));
+
 it("sends the change beside an accepted extra, above its version, and nothing when there is none", () => inside(async () => {
   const { owner, making } = await shop(), before = await accepted(owner, "frog-island", { version: 4 }), send = () => making.send({ code: "frog-island" });
   await sendGame(database.prisma, owner.id, new Date(clock.epochMs()));
@@ -250,10 +291,11 @@ it("does it all from Studio, by id, at most 60 times a minute", () => inside(asy
   const { said: { id } } = await call(add, "POST", JSON.stringify({ kind: "keep" }));
   expect(await call(change, "PATCH", JSON.stringify({ name: "Frog Island", says: "Twelve new levels.", priceCents: 299 }), id)).toMatchObject({ status: 200, said: { id, code: "frog-island" } });
   expect((await call(picture, "PUT", photo as BodyInit, id, { "content-length": String(photo.length) })).said.picture).toStartWith("/media/pictures/");
-  const act = (action: unknown) => call(state, "POST", JSON.stringify({ action }), id);
-  expect(await act("send")).toMatchObject({ status: 409, said: { problem: "Send your game for a check first." } });
+  const act = async (action: unknown, shown?: unknown) => call(state, "POST", JSON.stringify({ action, shown }), id), [shown] = await making.list();
+  expect(await act("send")).toMatchObject({ status: 409, said: { problem: "This changed while you were here. Load the page again." } });
+  expect(await act("send", shown)).toMatchObject({ status: 409, said: { problem: "Send your game for a check first." } });
   await sendGame(database.prisma, owner.id, new Date(clock.epochMs()));
-  expect(await act("send")).toMatchObject({ status: 200, said: { state: "waiting" } });
+  expect(await act("send", shown)).toMatchObject({ status: 200, said: { state: "waiting" } });
   for (const action of ["sell", undefined]) expect(await act(action)).toMatchObject({ status: 400, said: { problem: "That didn't work. Try again." } });
   expect(await call(remove, "DELETE", "{}", id)).toEqual({ status: 204, said: null });
   expect(await making.list()).toEqual([]);

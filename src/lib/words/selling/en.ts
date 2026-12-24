@@ -24,6 +24,7 @@ export const words = {
     tile: (selling: number, waiting: number) => `${selling} in the store${waiting ? ` · ${waiting} waiting for a check` : ""}`,
     noRefunds: "Players can't get refunds on extras, so we check each one before it goes in the store.",
     notOpen: "Players will see your store when buying opens.", ruken: "Your store is off while we look at reports.",
+    gameOff: "Your game is off Ruken, so its store is too. Put the game back first.",
     failed: "Your store didn't load", sold: (count: string) => `${count} sold`, fresh: "new", unnamed: "No name yet", full: "A game can have 20 extras.",
     until: (day: string) => `until ${day}`,
   },

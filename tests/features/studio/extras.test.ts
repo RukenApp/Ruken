@@ -3,7 +3,7 @@ import { lastDays, partsOf, rowOf, STEPS, tally, unanswered, workOn, type MyExtr
 import { words as w } from "../../../src/lib/words/selling/en.ts";
 import { ids } from "../../../src/params/extrastep.ts";
 
-const pass: MyExtra = { id: "pass", code: "moss-pass", kind: "pass", name: "Moss Pass", says: "Every level.", priceCents: 499, youGetCents: 318, picture: null,
+const pass: MyExtra = { id: "pass", code: "moss-pass", codeFixed: true, kind: "pass", name: "Moss Pass", says: "Every level.", priceCents: 499, youGetCents: 318, picture: null,
   lastDay: "2027-03-31", state: "in_store", words: "In the store", sold: 31, change: null, why: null };
 
 it("has an address for each question", () => {

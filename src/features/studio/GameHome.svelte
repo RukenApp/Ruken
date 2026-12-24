@@ -11,11 +11,13 @@
   import AskAgain from "./AskAgain.svelte";
   import GameAction from "./GameAction.svelte";
   import HeldChanges from "./HeldChanges.svelte";
+  import type { Closed } from "./extras.ts";
   import { release, type Game } from "./rooms.ts";
   import "./studio.css";
 
-  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0 } }: {
-    /** How many extras players can buy, and how many wait for a check. */ store?: { selling: number; waiting: number };
+  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null } }: {
+    /** How many extras players can buy, how many wait for a check, and why no player sees them. Null when they didn't load. */
+    store?: { selling: number; waiting: number; closed: Closed } | null;
     game: Game; waiting?: string | null; reason?: string | null; /** A machine sent it back last, so no person has looked yet. */ byAi?: boolean; /** Where the ask to look again stands. */ look?: AppealState | null; confirm?: "take-off" | "throw-away";
   } = $props();
   let off = $state(untrack(() => confirm === "take-off"));
@@ -27,7 +29,9 @@
   const base = $derived("/make/" + game.slug);
   const view = $derived(game.state === "taken_down" ? "down" : game.state === "taken_off" ? "off"
     : game.state === "waiting" ? "waiting" : game.soon ? "soon" : "live");
-  const rooms = $derived([
+  const sells = $derived(["bag", selling.title, !store ? selling.failed : store.closed ? selling[store.closed] : selling.tile(store.selling, store.waiting), base + "/store"] as const);
+  /** While a new game waits, and while it is off, only its store has something to open. */
+  const rooms = $derived(view === "waiting" || view === "off" ? [sells] : [
     ["edit", r.page, r.pageHint, base + "/page"],
     ["image", r.yours, r.look, "/g/" + game.slug + "?edit=1"],
     ["bars", r.numbers, r.visits, base + "/numbers"],
@@ -35,7 +39,7 @@
       ["star", social.reviews, social.reviewsHint, base + "/reviews"],
       ["chat", social.talks, social.talksHint, base + "/talks"],
     ] as const : [],
-    ["bag", selling.title, selling.tile(store.selling, store.waiting), base + "/store"],
+    sells,
     ["pad", r.testers, r.invite, base + "/playtesters"],
   ] as const);
 </script>
@@ -57,8 +61,8 @@
     {#if view === "down"}
       <p>{reason}</p>
       {#if look}<AskAgain slug={game.slug} {look} />{/if}
-    {:else if view !== "off"}
-      {#if waiting}
+    {:else}
+      {#if waiting && view !== "off"}
         <div class="group" role="status">
           {#if game.state === "live"}<h2>{w.state.held}</h2>{/if}
           <p>{waiting}</p>
@@ -67,16 +71,16 @@
       {/if}
       {#if view === "waiting"}
         <a href={resolve(base + "/check")}>{r.edit}</a>
-      {:else}
+      {:else if view !== "off"}
         <HeldChanges {game} />
-        <nav class="tiles">
-          {#each rooms as [icon, title, hint, path] (path)}
-            <a class="panel tile" href={resolve(path)}>
-              <Icon name={icon} /><span class="group"><b>{title}</b><span class="hint">{hint}</span></span><Icon name="next" />
-            </a>
-          {/each}
-        </nav>
       {/if}
+      <nav class="tiles">
+        {#each rooms as [icon, title, hint, path] (path)}
+          <a class="panel tile" href={resolve(path)}>
+            <Icon name={icon} /><span class="group"><b>{title}</b><span class="hint">{hint}</span></span><Icon name="next" />
+          </a>
+        {/each}
+      </nav>
     {/if}
   </div>
   {#if game.state === "live"}
