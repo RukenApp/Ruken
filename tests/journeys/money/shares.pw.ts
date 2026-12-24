@@ -117,6 +117,7 @@ test("one no keeps the old shares", async ({ page, browser }, info) => {
     // The one Leo said no to is over.
     await button(asked, "Change my answer").click();
     await button(asked, "Yes, that's fine").click();
+    await isAt(asked, "taken-back");
     await expect(asked.getByRole("status")).toHaveText("This ask is over. It changed nothing.");
     expect(await db.splitVersion.count({ where: { studioUserId: maker } })).toBe(0);
   } finally { await finish(); }

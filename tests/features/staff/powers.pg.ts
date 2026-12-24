@@ -92,6 +92,8 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/money/holds": { jobs: ["owner", "lead", "checker", "money"], press: { studio: member, month: "2026-11", reason: "check", note: "Because.", owed: 0 } },
   "/api/staff/money/plays": { jobs: ["owner", "lead", "checker", "money"], press: { studio: member, month: "2026-11", game: "any", account: "any", why: "money" } },
   "/api/staff/money/holds/[hold=id]": { params: held, jobs: ["owner", "lead", "money"], tick: "money", press: { end: "pay", why: "Because.", code: "123456", alone: false } },
+  "/staff/money/questions": { jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
+  "/api/staff/money/questions/[question=id]": { params: { question: "a".repeat(24) }, jobs: ["owner", "lead", "money"], tick: "money", press: { answer: "Because." } },
   "/staff/owner": owner,
   "/api/staff/owner/away": { ...owner, press: { do: "away", from: "2030-01-01", until: "2030-01-08", cover: "job-lead" } },
   "/staff/set-up": { jobs: ["owner", "lead"], tick: "set_up" },

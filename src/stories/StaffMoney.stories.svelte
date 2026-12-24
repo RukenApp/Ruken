@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { Desk, DisputeCase, Disputes, FixForm, HeldMoney, HeldPlays, MonthClose, Payday, PaymentPage, RukenMoney, WhoCanBePaid, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type FixAsk, type FixSeen, type FixView, type GiveBackAsk, type Losing, type MoneySpan, type MoneyView, type MonthSeen, type PaydayAsk, type PaydayRow, type PaydayState, type PaydayView, type PayRow, type HoldAsk, type HeldMoneyRow, type HoldsView, type LostPay, type SaidAsk, type PlaysAccount, type PlaysGame, type PlaysView, type LookRow, type PaymentView, type WhoRow, type WhoView } from "../features/staff/staff.browser.ts";
+  import { Desk, DisputeCase, Disputes, FixForm, HeldMoney, HeldPlays, MoneyQuestions, MonthClose, Payday, PaymentPage, RukenMoney, WhoCanBePaid, type AskSeat, type CloseRow, type CloseView, type ClosingMonth, type DisputeRow, type DisputesView, type DisputeView, type FixAsk, type FixSeen, type FixView, type GiveBackAsk, type Losing, type MoneySpan, type MoneyView, type MonthSeen, type PaydayAsk, type PaydayRow, type PaydayState, type PaydayView, type PayRow, type HoldAsk, type HeldMoneyRow, type HoldsView, type LostPay, type SaidAsk, type PlaysAccount, type PlaysGame, type PlaysView, type PaydayLookRow, type PaymentView, type WhoRow, type WhoView, type QuestionsView } from "../features/staff/staff.browser.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const onback = () => {};
   const november: MoneySpan = { month: "2026-11", state: "final", finalOn: "2026-12-10", paidOn: "2026-12-15", percent: 30, in: 3_397_788, memberships: 1_998_000, extras: 1_399_788, sold: 2_812, back: 8_991, turned: 0, disputed: 499, earlier: 0, aside: 0, split: 0, freed: 0,
@@ -75,8 +75,14 @@
   const crowd = Array.from({ length: 101 }, (_, n) => account("p" + n, 470, 20));
   const jump = (more: Partial<PlaysGame> = {}): PlaysView => ({ ...fern, game: { id: "jump", name: "Cloud Jump", cents: 48_600, weight: 48_600 + "0".repeat(9), left: 48_600, more: false,
     accounts: [account("a", 18_000, 412.5), account("b", 14_000, 390), account("c", 470, 1), account("d", 95, 0.2)], ...more } });
+  const asks: QuestionsView = { now, can: true, most: 1000, n: 2, rows: [
+    { id: "q1", name: "Mia", studio: "Pixel Fern", month: "November 2026", about: "Tax and payment fees · Moss Garden", says: "Why is this so much?\nIt was half of that in October.", askedAt: "2026-12-10T17:00:00Z", held: null, own: false, statement: { studio: "Pixel Fern", total: { says: "Pixel Fern's money", cents: "$588.40" },
+      lines: [{ says: "Extras sold · 64 sales · Moss Garden", cents: "$640.00" }, { says: "Tax and payment fees · Moss Garden", cents: "−$40.00", asked: true }, { says: "Ruken keeps 30% · Moss Garden", more: "This is counted after tax and payment fees.", cents: "−$180.00" }, { says: "Tax and payment fees · Pond", cents: "−$3.10" }],
+      people: [{ says: "Mia · 60%", cents: "$353.04" }, { says: "Leo · 40%", cents: "$235.36" }] } },
+    { id: "q2", name: null, studio: "The Wonderfully Long Pixel Fern Workshop", month: "October 2026", about: "Someone who left · 10%", says: "W".repeat(120), askedAt: "2026-12-10T17:30:00Z", held: null, own: false, statement: { studio: "The Wonderfully Long Pixel Fern Workshop", lines: [], total: { says: "The Wonderfully Long Pixel Fern Workshop's money", cents: "$117,680,000.00" }, people: [{ says: "Someone who left · 10%", cents: "$11,768,000.00", asked: true }] } },
+  ] };
 
-  const looks: LookRow[] = [{ kind: "young", id: "jump", name: "Cloud Jump", cents: 48_600 }, { kind: "wallet", id: "marsh", name: "Marsh Co.", at: "2026-12-08T18:00:00Z", first: false, ask: true },
+  const looks: PaydayLookRow[] = [{ kind: "young", id: "jump", name: "Cloud Jump", cents: 48_600 }, { kind: "wallet", id: "marsh", name: "Marsh Co.", at: "2026-12-08T18:00:00Z", first: false, ask: true },
     { kind: "wallet", id: "dana", name: "Dana Marsh", at: "2026-12-02T18:00:00Z", first: true, ask: true }, { kind: "big", id: "fern", name: "Pixel Fern", cents: 186_200 }];
   const lookFirst: PaydayView = { ...canStart, look: looks };
   const owedTo = (id: string, name: string | null, cents: number, why: WhoRow["why"], more: Partial<WhoRow> = {}): WhoRow => ({ id, name, cents, why, unchecked: false, ask: false, ...more });
@@ -281,6 +287,15 @@
 <Story asChild name="HeldPlays holding"><HeldPlays {onback} {onagain} {onvisit} view={jump()} sample={{ ticked: [long("a"), long("b")], what: "ticked", reason: "plays", note: cloud.note! }} /></Story>
 <Story asChild name="HeldPlays nothing written"><HeldPlays {onback} {onagain} {onvisit} view={{ ...jump(), two: false }} sample={{ what: "game", says: "Pick what they read, and write your note first." }} /></Story>
 <Story asChild name="HeldPlays saving"><HeldPlays {onback} {onagain} {onvisit} view={jump()} sample={{ what: "game", reason: "check", note: cloud.note!, saving: true }} /></Story>
+<Story asChild name="RukenMoney questions to answer"><RukenMoney {onback} {view} close={row("final", "2026-12-10")} questions={3} /></Story>
+<Story asChild name="RukenMoney no questions"><RukenMoney {onback} {view} questions={0} /></Story>
+<Story asChild name="MoneyQuestions"><MoneyQuestions {onback} {onagain} view={asks} /></Story>
+<Story asChild name="MoneyQuestions one is your own"><MoneyQuestions {onback} {onagain} view={{ ...asks, n: 1, rows: [{ ...asks.rows[0]!, own: true }] }} /></Story>
+<Story asChild name="MoneyQuestions about held money"><MoneyQuestions {onback} {onagain} view={{ ...asks, n: 1, rows: [{ ...asks.rows[0]!, studio: null, about: "Held money", says: "Which plays?", held: "$412.00 · We're checking this month's plays." }] }} /></Story>
+<Story asChild name="MoneyQuestions read only"><MoneyQuestions {onback} {onagain} view={{ ...asks, can: false }} /></Story>
+<Story asChild name="MoneyQuestions sending"><MoneyQuestions {onback} {onagain} view={asks} sample={{ id: "q1", answer: "The tax was higher in two states.", saving: true }} /></Story>
+<Story asChild name="MoneyQuestions no answer typed"><MoneyQuestions {onback} {onagain} view={asks} sample={{ id: "q1", says: "Write an answer first." }} /></Story>
+<Story asChild name="MoneyQuestions none"><MoneyQuestions {onback} {onagain} view={{ ...asks, n: 0, rows: [] }} /></Story>
 
 <Story asChild name="Payday look at these first"><Payday {onback} {onagain} view={lookFirst} /></Story>
 <Story asChild name="Payday look at these first read only"><Payday {onback} {onagain} view={{ ...lookFirst, can: false, opens: false, holds: false, look: looks.map(one => one.kind === "wallet" ? { ...one, ask: false } : one) }} /></Story>

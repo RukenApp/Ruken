@@ -17,4 +17,4 @@
 </script>
 
 <svelte:head><title>{title}</title></svelte:head>
-<StatementPage statement={data.statement} {trying} onretry={retry} />
+<StatementPage statement={data.statement} {trying} onretry={retry} onasked={() => invalidate("studio:money")} />

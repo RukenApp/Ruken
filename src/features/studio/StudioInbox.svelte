@@ -10,14 +10,17 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
   import type { Show, StudioPage } from "../gethelp/gethelp.browser.ts";
+  import type { MoneyNotice } from "./money/notices.ts";
   import "./studio.css";
 
-  let { inbox, show, onfilter, onretry }: {
-    inbox: StudioPage | null; show: Show; onfilter?: (show: string) => void; onretry?: () => void;
+  let { inbox, money = [], moneyFailed = false, show, onfilter, onretry }: {
+    inbox: StudioPage | null; /** What it tells about money, already written. */ money?: MoneyNotice[]; /** Some of that didn't load. */ moneyFailed?: boolean; show: Show; onfilter?: (show: string) => void; onretry?: () => void;
   } = $props();
   const { locale } = getWords(), { inbox: w } = pickMakerWords(locale), { ago } = pickTalkWords(locale);
   const chips = Object.entries(w.filters).map(([value, label]) => ({ value, label }));
-  let notices = $derived(inbox?.notices ?? []), rows = $derived(inbox?.rows ?? []), next = $derived(inbox?.next);
+  const asks = $derived(money.filter(({ needs }) => needs !== null));
+  const news = $derived([...inbox?.notices ?? [], ...money.flatMap(one => one.needs === null && one.at !== null ? { ...one, at: one.at } : [])].sort((a, b) => a.at < b.at ? 1 : a.at > b.at ? -1 : 0));
+  let rows = $derived(inbox?.rows ?? []), next = $derived(inbox?.next);
   let loading = $state(false), failed = $state(false);
   let request: AbortController | undefined;
   $effect(() => {
@@ -45,13 +48,31 @@
 </script>
 
 <section class="studio social rk-solid" data-studio-inbox
-  data-state={!inbox || failed ? "failed" : rows.length || notices.length ? "ready" : show === "everything" ? "empty" : "nomatch"}>
+  data-state={!inbox || failed || moneyFailed ? "failed" : rows.length || asks.length || news.length ? "ready" : show === "everything" ? "empty" : "nomatch"}>
   <div class="group">
     <h1>{w.title}</h1>
     {#if inbox}<p class="hint">{w.hint(inbox.studio)}</p>{/if}
   </div>
   <Chips {chips} value={[show]} label={w.title} onpick={onfilter} />
   {#if inbox}
+    {#if moneyFailed}
+      <div class="group" data-money-failed>
+        <p class="issue" role="alert">{w.moneyFailed}</p>
+        <Button variant="quiet" onclick={onretry}>{w.retry}</Button>
+      </div>
+    {/if}
+    {#if asks.length}
+      <div class="panel group" data-needs>
+        <h2>{w.filters.needs}</h2>
+        {#each asks as { id, at, title, line, needs, href, icon, face } (id)}
+          {@const time = at === null ? null : ago(Date.parse(inbox.asOf) - Date.parse(at))}
+          {#snippet picture()}<Face name={face!} size="small" />{/snippet}
+          <a class="told" href={resolve(href as PathnameWithSearchOrHash)}>
+            <Row {title} line={line && time ? w.line(line, time) : line ?? time ?? undefined} value={needs!} {icon} picture={face === null ? undefined : picture} fresh />
+          </a>
+        {/each}
+      </div>
+    {/if}
     {#if rows.length}
       <div class="panel group">
         {#each rows as row (row.id)}
@@ -65,7 +86,7 @@
           </a>
         {/each}
       </div>
-    {:else if !notices.length}
+    {:else if !moneyFailed && !asks.length && !news.length}
       <div class="panel group"><h2>{w.empty}</h2><p class="hint">{show === "everything" ? w.emptyHint : w.nomatch}</p></div>
     {/if}
   {/if}
@@ -74,10 +95,10 @@
     <Button variant="quiet" state={loading ? "busy" : "rest"} busyWord={w.loading}
       onclick={inbox ? more : onretry}>{failed || !inbox ? w.retry : w.more}</Button>
   {/if}
-  {#if inbox && notices.length}
+  {#if inbox && news.length}
     <div class="panel group" data-news>
       <h2>{w.filters.news}</h2>
-      {#each notices as one (one.id)}
+      {#each news as one (one.id)}
         {@const { fresh } = one}
         {@const time = ago(Date.parse(inbox.asOf) - Date.parse(one.at))}
         <div class="told">
@@ -86,6 +107,8 @@
             {#snippet below()}{why}{/snippet}
             <Row href={one.opens ? resolve(`/make/${one.slug}/${one.opens}?inbox` as PathnameWithSearchOrHash) : undefined} title={one.accepted ? w.passed(one.name) : w.sentBack(one.name)} line={w.line(one.game, time)} {fresh}
               icon={one.accepted ? "check" : "info"} below={why ? below : undefined} />
+          {:else if one.kind === "money"}
+            <Row href={resolve(one.href as PathnameWithSearchOrHash)} title={one.title} line={one.line ? w.line(one.line, time) : time} {fresh} icon={one.icon} />
           {:else}
             <Row title={Object.hasOwn(w.told, one.kind) ? w.told[one.kind] : w.toldOther} line={time} {fresh}
               icon={one.kind.startsWith("message") ? "flag" : one.kind === "appeal_changed" ? "check" : "info"} />

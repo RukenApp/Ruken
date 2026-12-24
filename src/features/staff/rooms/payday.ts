@@ -14,7 +14,7 @@ import { monthOf } from "../views.ts";
 import { ASK_WHY_LONGEST } from "./asks.browser.ts";
 import { isCodeProblem, noCode, paydayAsks, typedCode, yesTo } from "./asks.ts";
 import { lostPays } from "./lost-pay.ts";
-import type { LookRow, PastList, PaydayRow, PaydayState, PaydayView, PayRow, SeenList, Short, Some, StartAnswer } from "./payday.browser.ts";
+import type { PaydayLookRow, PastList, PaydayRow, PaydayState, PaydayView, PayRow, SeenList, Short, Some, StartAnswer } from "./payday.browser.ts";
 import { pressOf, refusal } from "./record.ts";
 import { only, typedIn } from "./safety.ts";
 import type { Access, PressRun } from "./shell.ts";
@@ -79,12 +79,12 @@ async function refusedOf(listed: readonly ListedPay[]) {
   return listed.filter(({ userId }) => before.has(userId)).length;
 }
 /** What somebody should look at before a list is agreed to: plain counts, and no AI. They only point, and a person decides. */
-async function lookRows(month: Month, people: readonly PaydayPerson[], asks: boolean, clock: Clock): Promise<LookRow[]> {
+async function lookRows(month: Month, people: readonly PaydayPerson[], asks: boolean, clock: Clock): Promise<PaydayLookRow[]> {
   const [young, wallets, big] = await Promise.all([youngShares(month), newWallets(month, people, clock), bigPays(people)]), name = await namesOf([...wallets, ...big].map(({ userId }) => userId));
   return [
-    ...young.map(({ gameId, name, cents }): LookRow => ({ kind: "young", id: gameId, name, cents: Number(cents) })),
-    ...wallets.map(({ userId, addedAt, first, ask }): LookRow => ({ kind: "wallet", id: userId, name: name(userId), at: addedAt.toISOString(), first, ask: asks && ask })),
-    ...big.map(({ userId, cents }): LookRow => ({ kind: "big", id: userId, name: name(userId), cents })),
+    ...young.map(({ gameId, name, cents }): PaydayLookRow => ({ kind: "young", id: gameId, name, cents: Number(cents) })),
+    ...wallets.map(({ userId, addedAt, first, ask }): PaydayLookRow => ({ kind: "wallet", id: userId, name: name(userId), at: addedAt.toISOString(), first, ask: asks && ask })),
+    ...big.map(({ userId, cents }): PaydayLookRow => ({ kind: "big", id: userId, name: name(userId), cents })),
   ];
 }
 const mayStart = (state: PaydayState) => state === "ready" || state === "short" || state === "stopped";

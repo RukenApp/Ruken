@@ -17,7 +17,7 @@ const MAIN: Record<string, string> = {
   "paid, never checked": "Open the form", "paid, being checked": "Save", "paid, the check failed": "Try again", "paid, the check can't be asked about yet": "Try again", "paid, no tax form yet": "Fill it in", "paid, the tax form needs fixing": "Fix it", "paid, it didn't save": "Try again", "paid, saved": "Save",
   "add a bank": "Open Coinflow's form", "add a wallet": "Save", "add, is it you": "Save", "add, is it you with the wrong password": "Save", "add, is it you with a texted code": "Save", "add, is it you with a code by email": "Save",
   "add, is it you, signed out": "Sign in", "add, signed out": "Sign in", "add, saved a wallet, under 18": "Done", "add, the bank isn't saved yet": "Try again",
-  "add, is it you with no way to send a code": "Save", "add, the wallet a second time": "Yes, that's mine", "add, checking": "Coinflow is checking", "add, saving a wallet": "Saving", "add, saved": "Done", "add, saved a wallet": "Done",
+  "add, is it you with no way to send a code": "Save", "add, the wallet a second time": "Yes, that's mine", "add, checking": "Coinflow is checking", "add, saving a wallet": "Saving", "add, saved": "Done", "add, saved again": "Done", "add, saved a wallet": "Done",
   "add, saved before the tax form": "Fill it in", "add, saved before the tax form is fixed": "Fix it", "add, saved before the check": "Done", "add, Coinflow is down": "Try again", "add, it didn't save": "Try again", "add, the form isn't finished": "Open Coinflow's form",
   "add, a bank that said no": "Try this bank again", "add, a bank from before": "Use this bank",
   "tax form": "Open the form", "tax form, somewhere else": "Open the form", "tax form, to fix": "Open the form", "tax form, not done yet": "Open the form", "tax form, it didn't load": "Try again", "tax form, changing it": "Open the form", "tax form, signed out": "Sign in",
@@ -132,6 +132,14 @@ test("says that a bank isn't saved yet when Coinflow can't be asked about a fini
   await button(page, "Try again").click();
   await expect(way(page)).toHaveAttribute("data-pay-way", "saved");
   expect(sent.slice(2)).toEqual(Array(2).fill({ method: "PUT", path: "pay/bank", body: { proof: "hour" } }));
+});
+
+test("says that the Studio inbox has a changed way too, only when it does", async ({ page }) => {
+  const told = page.getByText("We told you in your Studio inbox too.");
+  await open(page, "add, saved");
+  await expect(told).toBeVisible();
+  await open(page, "add, saved again");
+  await expect(told).toHaveCount(0);
 });
 
 test("never tells someone who finished the check's form to do it again, or that it didn't work, while Coinflow can't be asked", async ({ page }) => {

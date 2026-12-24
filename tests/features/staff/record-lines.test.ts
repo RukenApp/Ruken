@@ -115,6 +115,7 @@ it.each([
   [{ action: "ask.make", about: { kind: "hold", name: "Fern" }, cents: 40_400, accounts: 0, end: "fake" }, "Theo asked for a second yes: send $404.00 of Fern back to the pool"],
   [{ action: "hold.pay", about: { kind: "hold", name: "Fern" }, cents: 40_400, accounts: 3 }, "Theo said $404.00 that 3 accounts brought to Fern can be paid"],
   [{ action: "hold.fake", about: { kind: "hold", name: null }, cents: 40_400, accounts: 3 }, "Theo sent $404.00 that 3 accounts brought to someone who left back to the pool"],
+  [{ action: "question.answer", about: { kind: "account", name: "Fern" } }, "Theo answered a money question of Fern"],
   [{ action: "owner.away", about: null, agreed: true }, "Theo went away"],
   [{ action: "owner.away", about: null, agreed: false }, "Theo came back"],
   [{ action: "ask.make", room: "ai", about: null, cents: 60_000 }, "Theo asked for a second yes: raise the AI limit to $600.00"],
