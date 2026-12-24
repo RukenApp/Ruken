@@ -11,6 +11,7 @@ export * from "./pay-state.ts";
 export * from "./daily.ts";
 export * from "./payday.ts";
 export * from "./shares.ts";
+export * from "./creator-pool.ts";
 export * from "./ways.ts";
 export * from "./pay-page.ts";
 export * from "./questions.ts";
@@ -28,6 +29,7 @@ export * from "./changed.ts";
 export * from "./store/disputes.ts";
 export * from "./store/fixes.ts";
 export * from "./store/shares.ts";
+export * from "./store/creator-pool.ts";
 // What saves or changes a way asks for no proof, so only ways.ts may have it.
 export { checksOf, markWay, waysOf, type KeptWay, type Payer, type ShownWay } from "./store/ways.ts";
 // What sets a payout's money aside or settles it is for payday.ts alone.
