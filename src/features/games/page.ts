@@ -60,3 +60,9 @@ export function gameSize(bytes: number, locale: string, under: (size: string) =>
     .format(Math.max(1, megabytes));
   return megabytes < 1 ? under(size) : size;
 }
+
+/** What Home says about a game beyond its clip and its line. */
+export interface GameGlance {
+  controls: string[];
+  pictures: { src: string; alt: string }[];
+}

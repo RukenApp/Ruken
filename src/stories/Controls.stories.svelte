@@ -64,6 +64,7 @@
 <Story asChild name="Stars, none picked"><Stage><Stars pick value={0} label="Your stars" /></Stage></Story>
 <Story asChild name="Stars, picked"><Stage><Stars pick value={3} label="Your stars" /></Stage></Story>
 <Story asChild name="CopyButton, copy"><Stage><CopyButton text="https://ruken.io/@pixelfern" /></Stage></Story>
+<Story asChild name="CopyButton, main"><Stage><CopyButton main text="https://ruken.io/@pixelfern" /></Stage></Story>
 <Story asChild name="CopyButton, copied"><Stage><CopyButton text="https://ruken.io/@pixelfern" copied /></Stage></Story>
 <Story asChild name="CountBadge" tags={["display"]}><Stage><CountBadge count={4} /><CountBadge count={120} /></Stage></Story>
 <Story asChild name="Dot, new and live" tags={["display"]}><Stage><Dot /><Dot kind="live" /></Stage></Story>

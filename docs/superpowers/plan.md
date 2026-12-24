@@ -299,7 +299,7 @@ Resolved from PR 80 in Slice 3. PR 116 keeps focus inside `CookiesNotice` when v
 | Design 6: switch small print is 14 px (mockup 16 on 22.4) and part headings are smaller than drawn; set the small print to the body size and line, heading step is the lead's call | `src/lib/ui/Switch.svelte`, long-read headings | PR 93 |
 | Preview job: the migrate and seed step fails when the Neon Free preview compute is suspended (P1001 on :5432); wait out the compute waking with a connect timeout and its own clear error, so an idle preview database doesn't fail a PR | preview workflow, migrate and seed step | PR 95, 02:58 to 04:13 UTC 12-13 |
 | Reviewer-miss replay for Slice 1 (not run at the retrospective, usage): replay the walk's 3 misses (help card never mounted, WebKit chip, bare 404) against the reviewer prompt in a fresh session | `REVIEW.md`, retrospective lesson 4 | Slice 1 retrospective |
-| Design 9: the Privacy page's "Our texts" link was left out; add it when the texts page exists | `src/routes/privacy/+page.svelte` | PR 93, PR 89 |
+| Design 9: the Privacy page's "Our texts" link was left out; add it when the texts page exists | `src/routes/(public)/privacy/+page.svelte` | PR 93, PR 89 |
 | PR 96 nits: the "box that scrolls the element" comment now sits over `scrollsItself`; sideways tested only at 844x390, not 640x360 or 568x320 | `src/lib/pad/pad-focus.ts`, `tests/stories/pad.pw.ts` | PR 96 |
 | Design nits: one-word last lines (`text-wrap: pretty` on card and message lines); at 360 the pad ring on Gamepad help touches Language; WebKit's heavier shadow under the pad picture; top-row title white where the mockup draws it sage | audit nits 10 to 13 | PR 93 |
 | `dockerEncoder().close()` clears `container` but leaves `encode` set; clear `encode = undefined` on close | `scripts/reencode-clips.ts` | PR 106 |
@@ -317,9 +317,7 @@ Resolved from PR 80 in Slice 3. PR 116 keeps focus inside `CookiesNotice` when v
 | Reconcile the numeric `?offset=` input with the base64 `next` returned for talks | `src/routes/api/v1/games/[game]/talks/+server.ts:6-14` | Slice 5 |
 | Match the gold tint of `.draft` to `.dband` | `src/features/pages/LongRead.svelte:109` | Slice 6 |
 | Review the three-line heading at 1440×900 | `src/features/pages/landing/LandingHero.svelte:72` | Slice 6 |
-| Assert `cache-control` on the signed-in 307 redirect | `tests/journeys/landing.pw.ts:37-40` | Slice 6 |
-| Exclude protocol-relative images with `!image.startsWith("//")` | `src/features/pages/PageHead.svelte:21` | Slice 6 |
-| Check for a double view count on bare links | `src/routes/[bare=bare]/+page.server.ts:8` | Slice 6 |
+| Check for a double view count on bare links | `src/routes/(missing)/[bare=bare]/+page.server.ts:8` | Slice 6 |
 | Require `back.day !== null` alongside `back.errors === shown.errors && back.analytics === shown.analytics` to detect blocked cookies even when turning off the last switch | `src/features/pages/CookieChoices.svelte:38` | Neon review of #191 |
 | Check the JSON body for `--also /health` | `scripts/smoke.ts:92` | Slice 6 |
 | Check the nonbreaking hyphen (U+2011) in Wi‑Fi | `src/lib/words/gethelp/en.ts:8` | Slice 5b |

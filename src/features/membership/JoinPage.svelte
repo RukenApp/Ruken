@@ -88,11 +88,11 @@
             state={phase === "joining" ? "busy" : phase === "failed" || phase === "offline" ? "failed" : "rest"}>{w.free}</Button>
           <Button variant="quiet" state={phase === "joining" ? "disabled" : "rest"} onclick={onback}>{w.notNow}</Button>
         </div>
-        <div class="legal"><Note>{legal.terms} <a href={resolve("/terms")} target="_blank" rel="noopener">{legal.termsLink}</a> {legal.and} <a href={resolve("/privacy")} target="_blank" rel="noopener">{legal.privacy}</a>.</Note></div>
+        <div class="legal"><Note>{legal.terms} <a href={resolve("/(public)/terms")} target="_blank" rel="noopener">{legal.termsLink}</a> {legal.and} <a href={resolve("/(public)/privacy")} target="_blank" rel="noopener">{legal.privacy}</a>.</Note></div>
       </Tile>
       <WhatYouGet />
     {/if}
-    <div class="legal"><a href={resolve("/about")}>{settings.about}</a></div>
+    <div class="legal"><a href={resolve("/(public)/about")}>{settings.about}</a></div>
   </main>
 </JoinFrame>
 
