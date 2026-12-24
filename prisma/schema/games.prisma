@@ -184,6 +184,11 @@ model Game {
   playerReviews    PlayerReview[]
   talks            Talk[]
 
+  // Fan clips and streams are about a game; they are declared in creators.prisma.
+  creatorPosts   CreatorPost[]
+  creatorNotices CreatorNotice[]
+  fanClipsOff    FanClipsOff?
+
   // The money feature's journal entries can name a game; they are declared in money.prisma.
   journalEntries JournalEntry[]
   playDays       PlayDay[]

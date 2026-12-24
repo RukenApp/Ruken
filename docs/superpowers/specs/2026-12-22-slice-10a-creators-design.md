@@ -171,7 +171,7 @@ Read on 2026-12-22, and not read again since. No account was made and nothing ab
 | `/studio/creator/earned`, `/studio/creator/earned/[month=month]`, and `…/file` | What you earned; one month; the same as CSV | C10 |
 | `/studio/money/creators`; `…/creators/[ask=id]` | The creator pool; one ask about it, with Yes and No | C9 |
 | `/c/[post=id]` | One post, on the feed's screen. What Share copies | B4 |
-| `/media/fan/[post=id]/[file]` | A size of a fan clip, or its poster, at an address that is good for five minutes (section 3.3) | A3 |
+| `/media/fan/[post=id]/[round]/[file]` | A size of a fan clip, or its poster, at an address that is good for five minutes (section 3.3) | A3 |
 | `/staff/reports/clip/[post=id]` | One reported clip or stream, beside `/staff/reports/post/…` | A9 |
 | `/studio/creator/streams/fake/[page]` | Outside production only: the fake's sign-in, channel and player pages | A11; B10 |
 
@@ -271,6 +271,7 @@ stateDiagram-v2
   shown --> taken_down: a report was right
   taken_down --> shown: put back
   waiting --> locked: it could harm a child
+  failed --> locked: the same, from a look that ran past its day
   sent_back --> making: a new clip in its place, the words kept
   failed --> making: the same
   sent_back --> locked
@@ -294,9 +295,12 @@ stateDiagram-v2
 - **A stream has four states**: `live`, `ended`, `taken_down` and `locked`. It goes from `live` to `ended`; from either to `taken_down` or `locked`; from `taken_down` to `ended` when it is put back, or to `locked`; and from `locked`, when the owner says it isn't harm, to `ended`, or back to `taken_down` when it had been taken down before. Taking it down or locking it ends it too, so the channel has no open stream left. One taken down never goes live again: going live anew makes a new post, once staff let the channel on again.
 - **One function, `canSee(viewer, post)`, answers for every place**, for clips and streams alike: the feed, the game page, a profile, `/c/`, marks, reports, the API and the file itself. It takes the state, what hides it, the viewer's age against the game's, blocks and mutes both ways with the creator and with the maker, and whether the creator is under 18.
 - **Only the owner's answer moves a post out of `locked`.** No job and no creator does, and a locked post is never deleted while its case stands.
-- **Its creator can still delete a locked post, and that is written beside it.** The post stays `locked`, because its case needs it, and a small row, `LockedPostDeleted`, says that they did. From then on they see it as gone. If the owner says it isn't harm, that row is why it goes to `deleted` and not back. A stream has no `deleted`: with that row, written when its creator unlinks the channel or closes the account, it goes to `ended` and `canSee()` shows it to nobody. `creators` can read it without asking the lock, which is above it in the layers.
+- **Its creator can still delete a locked post, and that is written beside it.** The post stays `locked`, because its case needs it, and a small row, `LockedPostDeleted`, says that they did. From then on they see it as gone. If the owner says it isn't harm, that row is why it goes to `deleted` and not back. A stream has no `deleted`: with that row, written when its creator unlinks the channel or closes the account, it goes where it would have gone, to `ended` or `taken_down`, and `canSee()` shows it to nobody. `creators` can read it without asking the lock, which is above it in the layers.
 - **A clip that was deleted during its look stays `deleted`.** If the look then says that it could harm a child, there is no post to lock: the case holds the copy, as `lockTaken()` has it for a maker's file. So nothing goes from `deleted` to `locked`.
-- **A new clip can take the place of one that was sent back or failed** (`#c-up`: "Your words stay. The new clip takes the place of the one we sent back."). It is the same post with the same words, back in `making`, and it gets its own look. It counts as a new clip for the limits of 3.5. A deleted, shown, taken down or locked one can't be replaced.
+- **A look can end after its day.** The post is `failed` by then, and when that look says that it could harm a child, it is locked from there. **A lock is about one clip**: if its creator has put a new one in its place by then, the case holds the copy of the one that was looked at, and the post and its new clip go on.
+- **A post remembers that it was taken down.** `downAt` and `downById` say when and by whom. Putting it back empties them; a lock and a deletion keep them, with `why` and `shownAt`. So a post with both `why` and `shownAt` was taken down, whatever its state is now, and nobody is paid for it (section 7.4).
+- **A clip starts as `draft` and a stream as `live`**, and comes to every other state by its moves. The database refuses a row that starts anywhere else, so no wrong line of code can make a clip that shows without a look.
+- **A new clip can take the place of one that was sent back or failed** (`#c-up`: "Your words stay. The new clip takes the place of the one we sent back."). It is the same post with the same words, back in `making`, and it gets its own look. **Each clip has its number in the post, `round`, from 1**, and a row in `FanClipSent` that says when it was sent. The database lets a post go to `making` only with a new one, so each clip counts for the limits of 3.5. A deleted, shown, taken down or locked one can't be replaced.
 - **`failed` says whose fault it was.** `too-short`, `too-long` and `unreadable` come from the encoder's own measurement, and `too-slow` from its 10 minutes (3.3): the creator reads `This clip took too long to get ready. Try another one.` (proposed), with `Pick another video`, and it counts towards their five. Three tries that ended without one, and a day with no look, are `ours`: the creator reads `We couldn't get this clip ready. Try again.` (proposed), and the first one in a day doesn't count towards their five. Later ones do, so a file that breaks the encoder can't be sent for ever.
 
 ### 3.3 The upload
@@ -307,8 +311,8 @@ stateDiagram-v2
 4. **Sent for a check** (`#c-sent`). No time is promised.
 
 - **At most 95 MB**, checked against the size the browser declares and again as the bytes pass through. The mockup says 1 GB: Cloudflare takes 100 MB at most in one request, and today's 30 MB would refuse most minutes filmed on a phone.
-- **The file goes straight to storage**, never whole into memory: `putStream()` to `fan/<post id>/original.mp4`, `.mov` or `.webm`, by the type read from its first bytes. The ending has to be there: `ladders.ts` and the lock both cut a key at its last dot. A half-sent file is deleted by the sweep.
-- **A new clip in the same post** first deletes everything under `fan/<post id>/`, the old original and its sizes, and then goes up like the first. Nobody but its creator could see the old one, so nothing is lost if the new one stops half way: the post is still `sent_back` or `failed`, with its words, and they pick again. It moves to `making` when the file is whole and they press Post.
+- **The file goes straight to storage**, never whole into memory: `putStream()` to `fan/<post id>/<round>/original.mp4`, `.mov` or `.webm`, by the type read from its first bytes. Its sizes are in the same folder. **With the clip's number in the key, two clips of one post never share one**, so nothing of the first can land on the second. The ending has to be there: `ladders.ts` and the lock both cut a key at its last dot. A half-sent file is deleted by the sweep.
+- **A new clip in the same post** goes up like the first, in a folder of its own. When it is whole, `FanClip` has the new number and file, and everything in the old folder is deleted. If it stops half way, the post is still `sent_back` or `failed`, with its words and its old clip, and they pick again. If a look at the old one still runs, its stills are kept until that is over, as for a clip that is deleted (section 3.9). It moves to `making` when they press Post.
 - **The encoder's own measurement decides the length**, not the browser's. Under 15 or over 60 seconds is `failed`, with half a second of grace at the top.
 - **The original is kept until the clip is shown or sent back, and then deleted.** It holds where and when it was filmed, which phones write into every video, and it is about half of what a clip would cost to keep. Until then it is what a lock takes. The sizes carry no place or time; a test reads the encoder's output for it. `makeLadder()` learns that for `fan/` a missing original with recorded sizes is done, not gone. An original that is there with no sizes recorded is made as any clip is, and that is how one that was locked by mistake comes back (section 3.6).
 - **Fan clips are made one at a time, on a line of their own, and makers' clips go first.** Today every clip has a Durable Object of its own, so six asked for at once would fill all three containers. `ClipEncoder` gets one more method, `line(key)`, used on one object with a fixed name, `fan-clips`:
@@ -319,7 +323,7 @@ stateDiagram-v2
   - Sending a clip puts it on its line. The hourly `/jobs/creators` puts on whatever still waits, those that came back from a lock among them, and writes down what is done.
   - It is the class, the binding and the migration tag that are there now, so `wrangler.jsonc` doesn't change. At about 5 minutes each it makes 12 an hour, so the 100 a day take 8 to 9 hours. If each took all of its time, 11 minutes with the start, it would be 18.
 - **A file's address is private and short-lived.** A clip can be hidden, its maker can block someone, and a viewer can be too young, so no public address will do. But a phone asks for a minute of video in many pieces, and asking the database for each is what makes a feed slow. So:
-  - An answer that already asked `canSee()`, which is the feed, `/c/`, a game's tile, a profile and Your clips, gives a **shown** clip's files an address like `/media/fan/<post>/<file>?until=<time>&key=<signature>`, good for **5 minutes**. The signature, one for all of a clip's files, is an HMAC over the post, the time and a hash of the reader's session cookie, or of nothing for someone signed out. Its key is `BETTER_AUTH_SECRET` with a word of its own in front, as `pending-sign-up.ts` does, so there is no new secret.
+  - An answer that already asked `canSee()`, which is the feed, `/c/`, a game's tile, a profile and Your clips, gives a **shown** clip's files an address like `/media/fan/<post>/<round>/<file>?until=<time>&key=<signature>`, good for **5 minutes**. The signature, one for all of a clip's files, is an HMAC over the post, the clip's number, the time and a hash of the reader's session cookie, or of nothing for someone signed out. Its key is `BETTER_AUTH_SECRET` with a word of its own in front, as `pending-sign-up.ts` does, so there is no new secret.
   - While it is good, a piece is served with **no question to the database**: `identify()` lets such a request by before it asks for the session. Another person's copy of the address fails, because their cookie isn't in it.
   - **Any other address**, one that is too old, not signed, or of somebody else's, is asked about as a picture is: the session, then `canSee()`, then the file. So a video that plays for longer than five minutes goes on by itself, with one question for each piece from then on, and no script has to know.
   - What a browser may keep is `private`, and only until the address ends, or five minutes when it was asked about. So **five minutes after a clip is hidden, nobody can open or replay it**.
@@ -338,25 +342,26 @@ stateDiagram-v2
 Nobody but the creator sees a clip before this.
 
 - **Our AI looks, by the looks that are there.** `fan_clip` becomes one more kind in `src/features/looks/ports.ts`, beside `clip`. `AiLook`'s kind is text, so nothing in the database changes. The stills, the sound and the money set aside are what a maker's clip has (`lookArgs`, `clipLook`, `looker.hear`, `looker.look`).
-- **It is asked what a maker's clip is asked, and one thing more.** `questions.ts` gets rows for `fan_clip`: harm to a child, sexual, gore, attack, scam, private details, whether it is from a game, a trick; and `other_game`: "Is this clearly a video of something else than a game, or of a game that can't be the one in `around`?" `around` has the game's kind and, for this kind only, its name, as long as its maker is old enough. `wrote` has the creator's own words first, then what is said in the clip.
-- **What an answer comes to** is `judge()`, as it is:
+- **It is asked what a maker's clip is asked, and one thing more.** `questions.ts` gets rows for `fan_clip`: harm to a child, sexual, gore, attack, scam, private details, a trick; and `other_game`: "Is this clearly a video of something else than a game, or of a game that can't be the one in `around`?" `around` has the game's kind and, for this kind only, its name, as long as its maker is old enough. `wrote` has the creator's own words first, then what is said in the clip.
+- **What an answer comes to** is `judge()`, over this kind's own questions:
 
 | `judge()` says | The clip |
 |---|---|
 | `fine` | is shown, at once |
-| `bad` | is sent back with the reason |
-| `unsure` | is sent back as `We couldn't be sure about this one` (proposed), until the owner says that a person may look (section 3.12) |
+| `bad`: harm at 95 or more | is sent back with the reason |
+| `unsure`: harm from 60 to 94, a trick, or sound nobody could make out | is sent back as `We couldn't be sure about this one` (proposed), until the owner says that a person may look (section 3.12) |
 | `owner` | is locked, and goes to the owner alone (section 3.6) |
 
-- **`other_game` sends back only at 95 or more.** Under that it changes nothing. A clip of the wrong game harms nobody, our AI doesn't know small games, and a report takes it down.
+- **`other_game` sends back only at 95 or more. Under that it changes nothing**, so one from 60 to 94 never sends a clip back by itself. `judge()` answers `unsure` from 60 for a question about harm, so this one gets a use of its own, `wrong`, and `Reason` gets the word. A clip of the wrong game harms nobody, our AI doesn't know small games, and a report takes it down.
+- **That it's from a game doesn't soften the answer.** A maker's clip is asked `game` too, and `judge()` never calls something `bad` that is likely from a game: it says `unsure`, and a person looks. That protects what is up already. A fan clip isn't up yet, and nearly every one is from a game, so nearly every bad one would read `We couldn't be sure about this one`, and with section 3.12 a person would have to look at each. **So a fan clip isn't asked `game`**, and the rest of `judge()` stays as it is. Nothing is lost: each question about harm says itself what a game may show, such as drawn blood, and `other_game` asks the rest.
 - **It is fast.** When a clip's sizes are made, its line asks the app for that one clip's look with `POST /jobs/look-clip`, through the built app and with `JOBS_SECRET`, as `scheduled()` does in `cloudflare/worker.ts`. That is a request of its own that somebody waits for, so the 30 seconds Cloudflare gives work after an answer don't matter. If it fails, the hourly `/jobs/look-posts` takes the clip: `claim()` already takes clips there, and learns this kind.
-- **`finish()` gets one branch for `fan_clip`**: it moves the post from `waiting`, by an update that names that state and the round it read. A new clip in the same post is a new round, so an old answer never counts for it. Switches that hide or list posts don't matter here, since nothing was up.
-- **With no look, no clip shows.** While the looks are off, their month's money is gone or OpenAI turns us away, the post step says so before anything is sent: `Fan clips are taking a break. Try again tomorrow.` (proposed). A clip that was sent already waits a day at most and is then `failed` as `ours`. The free checker takes no video, so it can't stand in.
+- **`finish()` gets one branch for `fan_clip`**: it moves the post from `waiting`, by an update that names that state and the clip's `round`. A new clip in the same post is another thing to our AI (section 3.13), so an old answer never counts for it. Switches that hide or list posts don't matter here, since nothing was up.
+- **With no look, no clip shows.** While the looks are off, their month's money is gone or OpenAI turns us away, the post step says so before anything is sent: `Fan clips are taking a break. Try again tomorrow.` (proposed). A clip that was sent already waits a day at most and is then `failed` as `ours`, also while the looks are off: nobody else would look at it, and it would wait for ever. The free checker takes no video, so it can't stand in.
 - **What it costs**: section 3.8. The five dollars a month kept for pictures and clips are shared with members' pictures, so fan clips have a day's limit of their own, the 100 of section 3.5.
 - **An AI's fine is not proof.** It can't hear music (section 3.7), it sees one still a second, and a face or a school's name can slip through. What holds then is a report, one press to take it down, and strikes.
 - **The first 28 days of our AI only list, and that doesn't change this.** The rule is about hiding what is up. A fan clip isn't up yet.
 
-**What the creator hears** is a row in their inbox: in the feed, sent back with the reason, taken down with the reason, hidden because the game's maker turned clips off, back again. Rows live 90 days.
+**What the creator hears** is a row in their inbox: in the feed, sent back with the reason, taken down with the reason, hidden because the game's maker turned clips off, back again. Rows live 90 days. **A row keeps the reason it gave**, in a `why` of its own: the post can get another one, or none, when a new clip takes its place.
 
 **Sent back is the end of that clip, but not of the post.** `Pick another video` puts a new one in its place, and the words stay (section 3.2). `Ask to look again` for a sent-back clip needs a person, so it comes with section 3.12. One that a person took down after a report has it from the first day, through the appeals that exist (section 3.10).
 
@@ -379,20 +384,39 @@ Each is counted by the server inside the transaction that makes the row, after t
 
 A new clip in the place of one that was sent back counts as a new clip in each of these but `Kept`.
 
+**What is counted**, so that no clip gets by:
+
+- **For one person**: their posts by `createdAt`, and their later clips in the same posts by `FanClipSent.at`, where `round` is over 1.
+- **For all of Ruken**: every row in `FanClipSent` of that day, and the drafts of that day that have a file or are under an hour old. A draft with neither costs nothing.
+- **The one that was our fault** (section 3.2) is known by its row in the inbox, `failed` with `ours`. The first of a day takes one off that person's five.
+
 ### 3.6 Harm to a child
 
 **The owner has decided what happens, and the code is there** (`src/features/childsafety/`). This slice adds one kind to it, `fan_clip` in `SafetyKind`, and one for streams by the way words go. Nothing is a rule of its own.
 
 - **What locks a clip**: our AI's look; the owner; and, while `POST_LOCK_SINCE` is set, a person on staff who read a report. It takes one press and no reason.
 - **In that moment** the post is `locked`, hidden everywhere, and its file is `404` for everyone. The files are moved in the same press, so an address made before leads to nothing. A copy in a browser lasts 5 minutes at most (invariant 2).
-- **What is kept** is the original when it is still there, and otherwise the largest size. It is copied to a locked place and read back, and only then the rest goes. Of a clip that its creator deleted during its look, the case holds the copy, by `lockTaken()`, as of a maker's file.
+- **What is kept** is the original when it is still there, and otherwise the largest size. It is copied to a locked place and read back, and only then the rest goes. Of a clip that its creator deleted during its look, or put a new one in the place of, the case holds the copy, by `lockTaken()`, as of a maker's file.
 - **Who opens it**: the owner alone, at `/staff/child-safety`. They report it and keep the report's number, or say it isn't harm.
-- **Not harm**: `returning()` puts it back where it would have been without the lock. That is `taken_down` when it had been taken down, `deleted` when its creator had deleted it (the row of 3.2 says so), and otherwise `shown` when the rest of the look was fine (`wordWithoutChild()`) and `sent_back` when it wasn't. After 7 days what was kept about the person is cleared, as the owner said.
+- **Not harm**: `returnFanClip()` puts it back exactly where it was. The post itself says where that is, in `why` and `shownAt`, and the database refuses any other way (`CreatorPost_moves`):
+
+| When it was locked, the clip | It goes back to |
+|---|---|
+| was shown | `shown` |
+| had been taken down | `taken_down`, with its reason |
+| had been sent back | `sent_back`, with its reason |
+| **still waited for its look**, or had `failed` because that ran past its day | what the rest of that look said (`wordWithoutChild()`): `shown` when it was fine, and else `sent_back` with the reason |
+| was any of these, and its creator deleted it meanwhile (the row of 3.2 says so) | `deleted` |
+
+- **It comes back with the reason it had.** The database lets `why` change on the way out only when there was none.
+- **`wordWithoutChild()` can say `owner` again.** It sets only `child` to nothing, and our AI refusing another question about a clip is `owner` too. The owner has just answered, so that is `sent_back` as `unsure`, and never a second lock.
+- **Only a clip that had no answer yet goes by the rest of its look.** Our AI's answer is kept for 90 days, and with none there `wordWithoutChild()` says `unsure`. So asking it about a clip that was shown long ago would send a good clip back. For one that waited, `tidy()` keeps the answer while its case is open. If there is none all the same, it is `sent_back` as `unsure`.
+- After 7 days what was kept about the person is cleared, as the owner said.
 - **It comes back whole.** A shown clip's original is long deleted, so what the lock keeps of it is the largest size, and that has to be enough to make the others and the poster again. It is, because it is a whole video with its sound:
-  1. The case's `key` is always the original's place, `fan/<post id>/original` with an ending. When the original is gone, the lock copies the **largest size** to the locked place, and the ending is that file's, `.mp4`. Then every size and the poster go, and `FanClip.encodedAt` is emptied in the same commit as the lock.
+  1. The case's `key` is always the original's place, `fan/<post id>/<round>/original` with an ending. When the original is gone, the lock copies the **largest size** to the locked place, and the ending is that file's, `.mp4`. Then every size and the poster go, and `FanClip.encodedAt` is emptied in the same commit as the lock.
   2. When the owner says it isn't harm, `bringBack()` puts the copy at `key`, as it does for a maker's clip, and the post goes where it was. The clip goes on the fan line, which finds an original with no sizes and makes them all, the poster among them.
   3. **Until its sizes are there nobody sees it**: `encodedAt` is empty, which hides a shown clip (section 3.2). Its creator reads `Getting your clip ready again` (proposed). When the line is empty that takes about five minutes. There is no second look: the owner has answered.
-  4. When the sizes are written down, the file at `key` is deleted, as any original is. **Two jobs have to know that**: `mendReturns()` and `clearCase()` put back a file that is missing after a wrong call, and for a `fan_clip` they do so only while `encodedAt` is empty. And `clearCase()` waits with the locked copy until the sizes are there, however long its 7 days are over, so a line that failed never leaves us with nothing.
+  4. When the sizes are written down, the file at `key` is deleted, as any original is. **Two jobs have to know that**: `mendReturns()` and `clearCase()` put back a file that is missing after a wrong call, and for a `fan_clip` they do so only while the post still has that `round` and `encodedAt` is empty. A clip that came back as `sent_back` can be replaced at once, before its sizes are there too: the new one has a folder of its own, and nothing waits for the old one any more. If the owner reports the old one after all, within its 7 days, its case has its own file and the new clip goes on. And `clearCase()` waits with the locked copy until the sizes are there, however long its 7 days are over, so a line that failed never leaves us with nothing.
   - What is lost: the largest size is made once more from itself, so it is a little less sharp than before. Keeping every size locked instead would keep that, at up to 71 MB in many files for each case, where a case has one place and one copy today. A wrong lock is rare, so we take the simple way.
   - A clip that comes back as `sent_back` or `taken_down` is made again in the same way, so its creator can still play it, and staff can put it back.
 - **The creator reads** `We're checking this clip`, as for any post that our AI took aside, with nothing that hints at why.
@@ -450,13 +474,22 @@ To go past 100, the owner raises the first two together. Past about 250, it also
 
 ### 3.10 Reports
 
-- **Anyone signed in can report** a clip or a stream, once each, and change what they said until a person has answered it. The reasons are the report card's own, with `It's someone else's` among them. A stream's report also links to the place's own way to report, since only they can end it.
+- **Anyone signed in can report** a clip or a stream, once each, and change what they said until a person has answered it. **Somebody whose report was answered can still say once that the post could harm a child**: an answer about something else must not stop that. The reasons are the report card's own, with `It's someone else's` among them. A stream's report also links to the place's own way to report, since only they can end it.
 - **They go to the reports queue that is there** (`/staff/reports`), as one case for each post (`#report1.clip`): the post, blurred and silent until pressed, each reason and note with no reporter named, what our AI said of it, and how many reports came from accounts made today or from one address, as drawn. Then `Leave it up`, `Take it down` with a reason, or `This could harm a child`. Strikes are Slice 8's.
 - **Taken down, the creator can ask once for another look**, by a different person, as with any other post: an `Appeal` with the subject word `fan_clip`, in `/staff/reports/look-again`. While the owner is alone, they look again themselves and it is marked `done alone`.
+- **Once for each decision, not once for each clip.** `Appeal` has one row for each `subjectKind` and `subjectId`, and `subjectId` names the decision (`keepAppeal()`), so no table changes:
+
+| What was decided | `subjectId` | Unit |
+|---|---|---|
+| a person took it down | the post's id and `downAt`, `<post id>.<milliseconds>`, as `postDecision()` has it for a post. `downById` says who pressed, so somebody else answers | A9 |
+| our AI sent it back | the clip's own id (section 3.13). There is no first person, so anyone may answer | A13 |
+
+  So a clip that was sent back, asked about and shown can be asked about again when it is taken down. So can one that is taken down a second time, as with any post today.
 - **The count never acts.** Nine accounts from one address are a sign about the reporters. The one exception is invariant 5's: a *harm report*, one that says a post could harm a child (a reason of its own, proposed words `It could harm a child`), hides the post until a person has answered, once for each post. Someone can misuse that to hide a clip for a while, or to end a live stream. That is the safer mistake, and it has an end.
 - **The guard, the same for clips and streams: once one of a person's harm reports is answered `Leave it up`, none of their others hides anything**, those already waiting among them, until one of theirs is found right, which is the post taken down or locked. So the newest answer to any of a person's harm reports decides, and filing several before the first answer gains nothing after it. `hiddenBy` works this out each time it is asked, for `canSee()` and for the on-air call alike, and nothing is stored, so a post comes back by itself. Those reports still wait for a person, at the top of the queue, and a clip under one is still locked and not deleted (3.9). Someone with many accounts can still hide a creator until each account has had its first answer; the case shows how often this creator's posts were hidden that way before.
 - **On a stream, a harm report that hides holds all the creator's streams and not one post**, whether it is about the live one or an old one. While it hides, no new stream post is made for that channel or for their other one, and one that is live is hidden with it. So changing game, stopping and starting again, and the other place don't bring it back. The hold ends when no harm report hides them any more. After `Leave it up`, the next call from the play page shows the stream again. Their fan clips aren't touched.
 - **A stream can be taken down or locked like a clip**, live or over. It leaves the feed, the game page, the profile, `/c/` and people's saved lists, and its players don't count (section 7.4). **Its creator's channels are then stopped**: no new stream of theirs shows until someone with `reports` presses `Let streams show again` on that case. This is the only place where a channel waits for a person, and only after something was wrong.
+- **A wrong call is put right in the reports too.** When a post is put back after another look, or the owner says that a locked one isn't harm, the reports that were closed as `taken_down` or `locked` by that become `left_up`, in the same commit. So a false harm report doesn't count as one that was right. When it was answered stays as it was.
 - Reporters read `Thanks` and nothing about the outcome, as for games.
 
 ### 3.11 Making a clip small in the browser: `mediabunny`, not approved
@@ -487,11 +520,40 @@ Our own encoder measures and makes every size either way, so nothing depends on 
 **Not built, and nothing leans on it.** Question 1 asks the owner. If the answer is yes, it is one unit, A13, of about 600 lines:
 
 - `unsure` leaves the clip in `waiting` and makes an `AiFlag` with the kind `fan_clip`, which is the card staff already have in `/staff/held`. It is blurred and silent until pressed. `Put it in the feed`, or `Send it back` with one of the drawn reasons: `Music we can't use`, `It isn't this game`, `It's someone else's video`, `It isn't OK for kids`, `It's too blurry`, and `It shows who you are` (proposed).
-- `Ask to look again` on a sent-back clip, once, as an `Appeal`, answered by someone else.
+- `Ask to look again` on a sent-back clip, once for each clip that is sent, as an `Appeal` (section 3.10). It doesn't use up the ask that a take-down has.
 - Nobody answers for their own clip. An older answer never wins: each names the state it saw, and gets `409` if that moved.
 - One constant, `PEOPLE_LOOK_SINCE`, turns it on. Off, `unsure` sends back, as above. A clip that nobody looked at for 3 days is sent back, so none waits for ever.
 
 What it doesn't have, whatever the answer: a rule that someone's first clip always waits for a person, and a room of its own.
+
+### 3.13 What `fan_clip` has to teach the looks and the lock
+
+Today `clip` is a maker's clip in a game, and the code leans on that in about twenty places. **`fan_clip` isn't added to `FILES` or `GAME_FILES`**: whatever is in those is looked for in a game, belongs to its maker, and is seen by a person anyway. So each place gets a line for it. Read at h19.
+
+**A clip has an id of its own: `<post id>.<round>`**, from one function, `clipIdOf()` in `creators`. A post can get a new clip. `AiLook`, `AiCall` and `ChildSafetyCase` go by that id, and so does the ask about one that was sent back. By the post's id alone, `keepTaken()` would keep the first clip's copy for the second.
+
+| Where in `looks` (A6) | Today | For a fan clip |
+|---|---|---|
+| `KINDS`, `rulesFor`, `rowsFor`, and `stills` in `lookAt()` | only `clip` is pictures in order, with what is said | the same, with the questions of 3.4. Whether its writer needs help isn't asked, as for `clip` |
+| `postOf()`, `holdPost()`, `read()` | a file is found through its game, and its stills under `clips/` | its post, only while it is `waiting` with that `round`, and its stills under `fan/`. Under 18 only while `young` is open |
+| `claim()`, `lookAtRows()` | only the hourly run takes a clip, never one after somebody's answer | the same, and `lookAtClip()` takes just the one it was asked for |
+| `lookAtRow()` with no money | a clip waits, because the free checker takes no video | the same |
+| `mayPayFor()` | a maker's files share 30 a day | a count of its own, 10 a day. Section 3.5 lets a person send 5, so nobody honest meets it, and a maker's own clips don't use it up |
+| **`giveUp()` and `closeOld()`** | **the row closes and nothing else happens, as a person sees the clip anyway** | **nobody else sees it. In the same commit the post goes from `waiting` to `failed` as `ours`.** That holds for a day with no answer (25 hours, `WAITS_MS`), a call that was wrong, stills that are missing, and one too many a day |
+| `askStaff()` | no card for what is in a game | no card, until section 3.12 |
+| `wantFiles()`, `dropClips()`, `clipsWithLook()` | find new clips, and stills to delete, by keys under `clips/` | the row is made when the sizes are (3.4). The stills and the sound go when the look is over |
+| `lockSeen()`, `handOn()` | pictures and files have a lock of their own, and **everything else is locked as words** | `lockFanClip()`, from `waiting` or `failed`, and `lockTaken()` when the post is deleted or has another clip by then. As words, its file would stay where it is |
+| `judge()` | a question is about harm, a brake or a trick | one more use, `wrong`, for `other_game`: `bad` from 95, and nothing under it (3.4) |
+| `tidy()` | an answer stays past its 90 days only while a case about words is open | also while a case about that clip is |
+
+| Where in `childsafety` (A7) | Today | For a fan clip |
+|---|---|---|
+| `keepTaken()` | packs all the stills for `clip`, and keeps only the first for any other kind | packs them all |
+| `takeAway()` | deletes the sizes only for `clip` | deletes the sizes and the poster |
+| `open()`'s `pageGone` | goes by the game, and for any other kind by the person's page as a maker, which a creator may not have | whether its creator deleted it |
+| `returned()`, `putBackMissing()` | put a missing file back when a picture's check or a game still has it | when the post has that `round` and `encodedAt` is empty (3.6). By today's two checks, never |
+
+`isClipKey()` and the folder of the sizes in `ladders.ts` know only `clips/`, and learn `fan/` in A4.
 
 ## 4. Streams
 
@@ -704,7 +766,7 @@ The mockup's own month comes out as drawn: $64.40, 26 players by clips and 12 by
 
 `makeFinal()` in `src/features/money/store/statements.ts` gains one step, `payCreators()`, between sharing the pool and writing statements, inside the same transaction and under the same lock:
 
-1. Read every player whose month (7.2) is this one or an earlier one and who isn't counted yet, with their post, its state, and the payment that covers the day they reached 15 minutes. **Left out for good**: one where the creator, or the player, is that studio's maker or shared its money in the player's month; one whose month had no pool at that studio; one who reached 15 minutes after the creator's or the maker's last day. **Left out for now**: a payment given back; a clip or a stream that is taken down, sent back or locked, or that is hidden by a harm report on it until a person answers; a studio with no pool this month.
+1. Read every player whose month (7.2) is this one or an earlier one and who isn't counted yet, with their post, its state, and the payment that covers the day they reached 15 minutes. **Left out for good**: one where the creator, or the player, is that studio's maker or shared its money in the player's month; one whose month had no pool at that studio; one who reached 15 minutes after the creator's or the maker's last day. **Left out for now**: a payment given back; a clip or a stream that is taken down, sent back or locked, **or that has both `why` and `shownAt`, whatever its state**, since it was taken down before it was deleted; one that is hidden by a harm report on it until a person answers; a studio with no pool this month.
 2. Add up what `PlayerCounted` holds against each payment, for each creator, over every month. Run `shareCreators()` with what is left of each. Write one `PlayerCounted` row for each player, with its cents. Its key is the game and the player, so a second one can't exist. **The maker is asked about apart from the shares**: a maker may have given all of theirs away, and still isn't paid for players of their own game. The database refuses such a row, and one row it refuses would stop the whole month.
 3. For each player counted in an earlier final whose payment has turned since, ask `settlePlayer()` (7.5) what lines should have taken from the creator by now, and write the difference as one `CreatorLine`. **A line is written only here, in the entry that posts it**, so none ever waits, and none is dropped because somebody left in between. None is written when the creator or the maker is gone: nobody who has left is charged, and nobody is charged for them.
 4. For each studio with a part to give or a line of step 3, one entry, `creators:<month>:<studio>`, of the kind `release`: Dr `studios:<month>`, Cr each creator's `maker:<id>:payable`, with those lines taken off. An amount below zero turns its line round.
@@ -760,8 +822,8 @@ None of these names anybody. To learn who it was, somebody must already know who
 | **A harm report hides the post at final** | its players wait while it does, and count at the next final after it stops, within the same 90 days | nothing |
 | **A clip taken down after final** | the pay stays. If the play or the clip was fraud, a person can hold it | nothing, or a hold |
 | **A clip locked**; **a stream taken down or locked** | as a clip taken down | the same |
-| **The creator deletes the clip, or the maker turns clips off** | players already brought still count: the maker got them. No new ones | nothing |
-| **A stream's creator unlinks, or their streams are stopped** | unlinked: as deleted. Stopped: the stream that was taken down counts as such, and the earlier ones count as they did | nothing |
+| **The creator deletes the clip, or the maker turns clips off** | players already brought still count: the maker got them. No new ones. **One that was taken down first counts for nobody**, deleted or not | nothing |
+| **A stream's creator unlinks, or their streams are stopped** | unlinked: as deleted, and one that was taken down stays so. Stopped: the stream that was taken down counts as such, and the earlier ones count as they did | nothing |
 | **A creator on hold (7 or 30 days)** | posts hidden, so nobody new comes. What they are owed waits, as a maker's does | nothing |
 | **A creator banned for good** | the same with no end. No rule takes the money; two people can call a part fake | nothing, or a hold |
 | **A creator who leaves** | posts hidden at once. Players who reached 15 minutes by their last day still count at final. They are paid first, then deleted, by Slice 10's `mayGo()` and its 80 days | their last pay |
@@ -892,6 +954,7 @@ A test puts a hold on a creator who also makes games and shares a third studio, 
 | A look's answer and a delete; two staff answering one report | an update that names the state it saw; the second changes nothing, and a person gets `409` |
 | A look that says `fine` and a report or a press that locks | the same; if `fine` was first, the lock moves it from `shown` |
 | The line's call for a look and the hourly job | `claim()` gives the row to one of them |
+| A look that says harm and the end of its day | the post's row: it is locked from `waiting` or from `failed`, whichever it is by then |
 | The encoder finishing and a delete | the encoder's write needs `making`; on a deleted post it writes nothing and the sweep takes the files |
 | Two hourly runs, or a send and a run, putting one clip on the line | the line keeps a key once (section 3.3) |
 | A new clip in the place of one that was sent back, from two tabs | the person's advisory lock and an update that names `sent_back` or `failed`; the second gets `409` |
@@ -926,7 +989,7 @@ A test puts a hold on a creator who also makes games and shares a third studio, 
 - **`endAsks()` also** takes back an open `PoolAsk` that names them. **It ends the question first and deletes their answer after**, the other way round from its shares today: the database lets nobody be taken out of a question that is open, because the others' yeses would then agree without them. And `finish()` deletes the text of their questions.
 - **The purge first locks** every clip and stream of theirs with an unanswered report that it could harm a child, before any file or row goes. Their posts have been hidden since they asked, at least 14 days, so no new report can come in between. The case stays open for a person's answer.
 - **The purge then** deletes their clips' files and rows' words, marks, reports they made, notices, channels, streams' titles, and rows of players who haven't counted, on both sides. What was counted stays with ids and no name.
-- **A locked clip or stream is not deleted**, and its row, its file and the row of its channel outlive the account. Once the owner says it isn't harm, the 7 days run and then all of it goes (`clearCases()`). A reported one stays. The Privacy line must say so (section 15).
+- **A locked clip or stream is not deleted**, and its row, its file and the row of its channel outlive the account. **The purge writes `LockedPostDeleted` for each of them, clips too**, those it has just locked among them. Without that row, `not harm` would show the clip of somebody who is gone. Once the owner says it isn't harm, the 7 days run and then all of it goes (`clearCases()`). A reported one stays. The Privacy line must say so (section 15).
 - **The files go before the account does**, as today's purge has it, and only after `mayGo()` said yes.
 
 ## 9. Database migrations, rollback, purge and the preview seed
@@ -939,12 +1002,13 @@ Four folders, after `20261226090500_slice10_money_reads`, in Units A1, B1, A10 a
 
 | Table | Columns | Rules in SQL |
 |---|---|---|
-| `CreatorPost` | `id`, `kind` (`clip`, `stream`), `creatorUserId`, `gameId`, `state` (3.2, and `live`, `ended` for a stream), `why?`, `createdAt`, `sentAt?`, `shownAt?`, `lockedAt?` | forward-only on the moves of 3.2, a stream's own among them; CHECK a state fits its kind (a stream is `live`, `ended`, `taken_down` or `locked`, and a clip never `live` or `ended`); index `(gameId, state, shownAt)`, `(creatorUserId, createdAt)`, `(state, sentAt)`. Out of `locked` only to `shown`, `sent_back`, `taken_down`, `ended` or `deleted`. **When a stream ended is on `LiveStream` alone** |
+| `CreatorPost` | `id`, `kind` (`clip`, `stream`), `creatorUserId`, `gameId`, `state` (3.2, and `live`, `ended` for a stream), `why?`, `createdAt`, `sentAt?`, `shownAt?`, `downAt?`, `downById?`, `lockedAt?` | starts as `draft` for a clip and `live` for a stream; forward-only on the moves of 3.2, a stream's own among them; CHECK a state fits its kind (a stream is `live`, `ended`, `taken_down` or `locked`, and a clip never `live` or `ended`); index `(gameId, state, shownAt)`, `(creatorUserId, createdAt)`, `(state, sentAt)`. Out of `locked` only to `shown`, `sent_back`, `taken_down`, `ended` or `deleted`. CHECK `downAt` and `downById` are there exactly on one with both `why` and `shownAt`. **When a stream ended is on `LiveStream` alone** |
 | `LockedPostDeleted` | `postId`, `at` | primary key `postId`; append-only. Its creator deleted this post while it was locked (3.2). For clips and streams |
-| `FanClip` | `postId`, `says?`, `failed?` (`too_short`, `too_long`, `too_slow`, `unreadable`, `ours`), `type`, `bytes`, `width?`, `height?`, `durationMs?`, `sizes?`, `encodedAt?`, `tries` | primary key `postId`; CHECK `says` to 100 letters; CHECK `bytes` 1 to 95,000,000; CHECK `durationMs` 15,000 to 60,500 |
+| `FanClip` | `postId`, `round`, `says?`, `failed?`, `type`, `bytes`, `width?`, `height?`, `durationMs?`, `sizes?`, `encodedAt?`, `tries` | primary key `postId`; CHECK `says` to 100 letters; CHECK `bytes` 1 to 95,000,000; CHECK `durationMs` 15,000 to 60,500; never for a stream |
+| `FanClipSent` | `postId`, `round`, `at` | primary key `(postId, round)`; append-only; index `at`. One row for each clip that was sent. It points at `FanClip`, so a stream has none either |
 | `CreatorMark` | `userId`, `postId`, `kind` (`like`, `save`, `repost`), `at` | primary key `(userId, postId, kind)`; index `(postId, kind)`, `(userId, kind, at)` |
-| `CreatorReport` | `id`, `userId`, `postId`, `reason`, `note?`, `madeAt`, `changedAt`, `closedAt?`, `closedAs?` | unique `(userId, postId)`; partial index where open; partial index `(userId, closedAt)` where the reason is `child`, for the guard of 3.10; `closedAt` and `closedAs` both or neither; no change once `closedAt` is set but for a purge |
-| `CreatorNotice` | `id`, `userId`, `kind` (`shown`, `sent_back`, `taken_down`, `hidden`, `back`, `streams_stopped`, `streams_on`), `postId?`, `gameId?`, `at` | index `(userId, at)` |
+| `CreatorReport` | `id`, `userId`, `postId`, `reason`, `note?`, `madeAt`, `changedAt`, `closedAt?`, `closedAs?` | index `(userId, postId)`; two partial unique keys on the same, one where the reason is `child` and one where it isn't; partial index where open; partial index `(userId, closedAt)` where the reason is `child`, for the guard of 3.10; `closedAt` and `closedAs` both or neither; no change once `closedAt` is set, but for `taken_down` or `locked` that becomes `left_up` |
+| `CreatorNotice` | `id`, `userId`, `kind`, `why?`, `postId?`, `gameId?`, `at` | index `(userId, at)`, and `at` for the 90 days; CHECK a `sent_back`, `failed` or `taken_down` one has its `why` |
 | `FanClipsOff` | `gameId`, `at` | primary key `gameId`. No row means clips on |
 | `PostDay` | `postId`, `day`, `watched`, `played` | primary key `(postId, day)`; CHECK both 0 or more. `watched`: how often it played for 3 seconds. `played`: how often Play was tapped on it. Counts, never who. A5 has the function that adds to them, and B7's command `watched` is the only caller |
 
@@ -952,15 +1016,17 @@ Four folders, after `20261226090500_slice10_money_reads`, in Units A1, B1, A10 a
 
 | Move | May change |
 |---|---|
-| to `making` | `sentAt`; from `sent_back` or `failed` also `why`, which is emptied |
+| to `making` | `sentAt`, to the `at` of a row in `FanClipSent` that is newer than the last and has the `round` of `FanClip`; `why`, emptied |
 | to `waiting`, `failed` | nothing. Whose fault it was is `FanClip.failed` |
-| to `shown` | `shownAt`, the first time only; `why`, emptied |
-| to `sent_back`, `taken_down` | `why` |
+| to `shown` | `shownAt`, the first time only; `why`, `downAt` and `downById`, emptied |
+| to `sent_back` | `why` |
+| to `taken_down` | `why`, `downAt`, `downById` |
+| to `ended` | `why`, `downAt` and `downById`, emptied |
 | to `locked` | `lockedAt` |
-| out of `locked` | `lockedAt`, emptied; and what the state it goes to may change |
-| to `deleted`, `ended` | `why`, emptied |
+| out of `locked` | `lockedAt`, emptied; `why` only to `sent_back` when there was none; `shownAt` only to `shown` when there was none |
+| to `deleted` | nothing: it keeps what it was |
 
-`FanClip` has no such guard: its size, length, tries, `encodedAt` and `failed` are written while the state stands still. `encodedAt` is set, emptied by a lock, and set again (section 3.6).
+`FanClip` has no such guard: its number, size, length, tries, `encodedAt` and `failed` are written while the state stands still. `encodedAt` is set, emptied by a lock, and set again (section 3.6).
 
 **Lists of words that can grow are text**, with a CHECK on their shape only (`^[a-z][a-z_]{1,31}$`), as `AiLook` and `AiFlag` have it, and the list is in `states.ts`. So A13, or a reason nobody has thought of, needs no migration:
 
@@ -969,6 +1035,9 @@ Four folders, after `20261226090500_slice10_money_reads`, in Units A1, B1, A10 a
 | `CreatorPost.why` | what the looks say: `sexual`, `violence`, `hateful`, `scam`, `private_info`, `not_for_kids`, `other`; `other_game`; `unsure`; and what a person can pick: `music`, `other_game`, `copied`, `not_for_kids`, `blurry`, `shows_you`, the six of 3.12 |
 | `CreatorReport.reason` | the six that are drawn: `other_game`, `not_for_kids`, `hateful`, `scam`, `copied`, `other`; and `child` |
 | `CreatorReport.closedAs` | `left_up`, `taken_down`, `locked`, and `gone` for a post its creator deleted |
+| `FanClip.failed` | `too_short`, `too_long`, `too_slow`, `unreadable`, and `ours` |
+| `CreatorNotice.kind` | `shown`, `sent_back`, `failed`, `taken_down`, `hidden`, `back`, `streams_stopped`, `streams_on` |
+| `CreatorNotice.why` | the post's `why` as it was then, or for `failed` the clip's |
 | `PlayerCounted.kind` | `clip`, `stream` |
 
 What our AI said of a clip is in `AiLook` and `AiCall`, and what a person did is in the record, so no table of checks is needed.
@@ -1009,7 +1078,7 @@ What our AI said of a clip is in `AiLook` and `AiCall`, and what a person did is
 
 **For all four folders:**
 
-- Twenty-three tables. States and kinds are new enums, and the lists that can grow are text. **No existing enum gains a value**, so creators have notices of their own.
+- Twenty-four tables. States, the two kinds of post, an answer about a pool and the kinds of a creator's line are new enums, and the lists that can grow are text. **No existing enum gains a value**, so creators have notices of their own.
 - Every foreign key is `ON DELETE RESTRICT` and on a new table. Staff columns and `refId` are plain ids. `PlayerCounted.postId` is a plain id too: a post's row outlives it, but nothing should depend on that.
 - **Reused as they are**: `AiLook`, `AiFlag` and `AiCall` with the kind `fan_clip`, `ChildSafetyCase` with `fan_clip` and `words`, `Appeal` with `fan_clip`, `StaffSwitch` with `fan_clips` and `live_streams`, `MoneyHold`, `MoneyHoldPart`, `StaffAsk`, `JournalEntry` and `JournalLine`, the record. Each of those words is text in the database. Nothing is added to them.
 - **An older Worker is unharmed while the gates are shut.** It knows none of these tables, and writes only what it wrote before. Once the pool is open that is no longer true, and section 9.2 has the order.
@@ -1045,7 +1114,7 @@ The PR that opens the gate names the release of step 1 by its commit. The same h
 
 | Rows | While the account lives | When the person is purged |
 |---|---|---|
-| `CreatorPost`, `FanClip`, `LockedPostDeleted` | a draft not sent: 24 hours. A deleted clip: the row without words | one with an unanswered report that it could harm a child is locked first; a locked one stays, file and all, and that its creator deleted it; every other: files deleted, words cleared, a clip's state `deleted`, a stream's `ended` |
+| `CreatorPost`, `FanClip`, `FanClipSent`, `LockedPostDeleted` | a draft not sent: 24 hours. A deleted clip: the row without words | one with an unanswered report that it could harm a child is locked first; a locked one stays, file and all, and gets the row that says it was deleted; every other: files deleted, words cleared, a clip's state `deleted`, a live stream's `ended`. One that was taken down keeps that it was: a clip its `why`, a stream its state |
 | `AiLook`, `AiCall`, `Appeal` | as the looks and Slice 8 keep their own: an answer 90 days | kept with ids; an appeal's words cleared |
 | `ChildSafetyCase` | as today: a mistake with nothing reported is cleared after 7 days | stays |
 | `CreatorMark` | until undone | theirs deleted |
@@ -1070,7 +1139,7 @@ The PR that opens the gate names the release of step 1 by its commit. The same h
 
 `scripts/seed-creators.ts` **(new)**, called by one line in `scripts/seed-preview.ts`, on accounts of its own.
 
-- **Unit Z2**: two creators over 18 and one of 15; a clip in each state but `locked`; one game with clips off and one with the pulse on; marks; a linked channel on each place, one stopped; a stream that ended. The clip files are the samples `scripts/sample-clips.sh` already makes.
+- **Unit Z2**: two creators over 18 and one of 15; a clip in each state but `locked`, each brought there by its moves, as the database lets no row start anywhere else; one game with clips off and one with the pulse on; marks; a linked channel on each place, one stopped; a stream that ended. The clip files are the samples `scripts/sample-clips.sh` already makes.
 - **Unit C12**: a studio with a pool of 10%, one final month with players counted, its creators' statements, an open ask and a held part, all through `postEntry()` and `shareCreators()`, so a wrong sum fails the seed.
 - **It doesn't go stale**: nothing is seeded as live now, or in the current month. A journey that needs a live stream starts one through the fake.
 - No journey presses Final, a hold or `This could harm a child` on the shared preview.
@@ -1111,11 +1180,11 @@ src/lib/words/creators/, src/lib/words/creatordesk/   new: {en,index,shape}.ts e
 cloudflare/encoder/durable-object.ts, src/lib/server/encoder.ts      one more method, line()
 cloudflare/encoder/server.ts                    a length and a time limit, when the line asks for them
 src/routes/jobs/creators/, src/routes/jobs/look-clip/   new
-src/routes/media/fan/[post=id]/[file]/, src/hooks.server.ts     a good address is let by before the session is asked for
+src/routes/media/fan/[post=id]/[round]/[file]/, src/hooks.server.ts     a good address is let by before the session is asked for
 src/routes/api/feed/posts/                      new
 ```
 
-**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9 and 13 name; the tables of 9.1 and an enum for each list of words there; and the functions `canSee`, `hiddenBy`, `gate`, `fileAddress`, `isGoodAddress`, `startClip`, `takeClipFile`, `sendClip`, `countPost`, `fanClipsToEncode`, `lookAtClip`, `lockFanClip`, `lockStream`, `returnFanClip`, `markPost`, `reportPost`, `answerReport`, `linkChannel`, `finishLink`, `unlinkChannel`, `letChannelOn`, `onAir`, `isLive`, `postsForPage`, `postForAddress`, `postsOfGame`, `postsOfPerson`, `broughtBy`, `playingNow`, `sweepCreators`, `closeCreator`, `streamsOf`, `shareCreators`, `creatorStatementOf`, `payCreators`, `askPool`, `answerPool`, `poolFor`, `poolAskFor`, `dealsOf`, `settlePlayer`, `payWaits`, `holdCreator`, `isSample`, `earnedBy` and `ClipEncoder.line`.
+**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9 and 13 name; the tables of 9.1 and its enums; and the functions `canSee`, `hiddenBy`, `gate`, `fileAddress`, `isGoodAddress`, `startClip`, `takeClipFile`, `sendClip`, `countPost`, `fanClipsToEncode`, `lookAtClip`, `lockFanClip`, `lockStream`, `returnFanClip`, `markPost`, `reportPost`, `answerReport`, `linkChannel`, `finishLink`, `unlinkChannel`, `letChannelOn`, `onAir`, `isLive`, `postsForPage`, `postForAddress`, `postsOfGame`, `postsOfPerson`, `broughtBy`, `playingNow`, `sweepCreators`, `closeCreator`, `streamsOf`, `shareCreators`, `creatorStatementOf`, `payCreators`, `askPool`, `answerPool`, `poolFor`, `poolAskFor`, `dealsOf`, `settlePlayer`, `payWaits`, `holdCreator`, `isSample`, `clipIdOf`, `earnedBy` and `ClipEncoder.line`.
 
 **What isn't on `main` yet**: everything of `src/features/money/` (on joined-two), and `src/features/looks/` with clips, `lockGameFile` and `lockTaken` (on h19). If one lands under another name, the unit that uses it follows the code.
 
@@ -1317,25 +1386,25 @@ flowchart TD
 
 ### The units
 
-Sizes are changed lines, estimated, tests and stories included. **None goes over 950**; one that would is split where the last words of its size say. "Owner" is what has to be answered before the unit can be used in production; none has to be answered before it is written, but A13.
+Sizes are changed lines, estimated, tests and stories included. **None goes over 950** but A1, whose tables and rehearsal belong together; one that would is split where the last words of its size say. "Owner" is what has to be answered before the unit can be used in production; none has to be answered before it is written, but A13.
 
 **Lane A: clips and streams on the server**
 
 | Unit | What | Mark; after | Size; split if larger | Proof | Owner, money or sign-in |
 |---|---|---|---|---|---|
-| **A1** | Migration `20261227090000_slice10a_clips`; `prisma/schema/creators.prisma`, relation fields; its rollback; `tests/scripts/slice10a-clips.pg.ts`. No code reads any of it | now | 900; the rehearsal apart | the nine steps of 9.2; every move of 3.2 and each refused one, the new clip's two among them; out of `locked` the five ways and no other; each column that may change with a move, and one that may not; a word of a list that isn't shaped like one; `UPDATE` and `DELETE` where they are refused | — |
+| **A1** | Migration `20261227090000_slice10a_clips`; `prisma/schema/creators.prisma`, relation fields; its rollback; `tests/scripts/slice10a-clips.pg.ts`. No code reads any of it | now | 1,050; the rehearsal apart | the nine steps of 9.2; a row that starts anywhere but at its start; every move of 3.2 and each refused one, the new clip's two among them, and `making` without a new row in `FanClipSent`; out of `locked` the five ways and no other, with the reason it had; each column that may change with a move, and one that may not; a deletion and the owner's answer at once, with the second seen to wait; a word of a list that isn't shaped like one; `UPDATE` and `DELETE` where they are refused | — |
 | **A2** | Both barrels whole, with a typed stub for each function they name; `LAYERS`, `BARRELS`, rules 1 to 11; `gates.ts`, and the terminal's parity test reading it; `states.ts` with the lists of words, `limits.ts` | now; A1 | 900; the rules apart | the whole app type-checks with nothing built; production's six gates shut; `canSee` over every state, age, block, mute, switch and hold, a clip without its sizes and a stream its creator is done with; each rule under its mutation; a route that isn't in the table fails, tried under `/api/v1`, `/staff` and `/studio/money` | — |
 | **A3** | `files.ts`: keys with their ending, the streamed upload, deleting, `fileAddress()`; `samples.ts`; `/media/fan/` and its line in `hooks.server.ts` | h19; A2 | 900; the addresses apart | 95 MB with little memory; a body longer than it said; a stop at each step; outside production another file, one with a sample's size, and one with its name are each refused with nothing stored; **a good address asks the database nothing, not even for the session**; one second too old, changed in one letter, with another person's cookie or with none, it is asked about; a video that goes on past five minutes; hidden: `404` after five minutes, for each state; no cache may share it | — |
 | **A4** | `line()` in `cloudflare/encoder/durable-object.ts` and `ClipEncoder`, one line that lets makers' clips go first; the length twice and the 10 minutes in `server.ts`; `ladders.ts`, `clips.ts`, the fake encoder for `fan/` | h19; A3 | 850; the limits in `server.ts` apart | an hour of one still picture is refused with no size made; a file that says 30 seconds and holds 5 minutes is refused with nothing kept; a slow file is stopped at the limit with nothing still running; a container that never answers; ten asked for at once are made one at a time; **with a maker's clip waiting, none is started, and with one that failed three times they go on**; the same key twice; a crash in the middle; three failures, and the next goes on; an original that is gone with its sizes there is done, and one that is there without them is made; no place or time in what is kept; a maker's clip byte-equal to before; `wrangler.jsonc` unchanged; **a real clip of 60 seconds through the real container, run by hand, for its time and size** | the cost of encoding, before `uploads` |
-| **A5** | `posts.ts`: drafts, limits, sending, a new clip in the place of one sent back, deleting, the maker's switch (`FanClipsOff`), `countPost()` for `PostDay`; notices | A4 | 950; notices apart | `.pg.ts`: each person of 3.1; five a day from two tabs; the fifty-first clip from someone new, and one from someone shown before; an empty draft after an hour; a file that breaks the encoder twice in a day; each move and each refused one; a delete against the encoder; **a new clip: the words stay, nothing of the old file is left, a stop half way leaves it sent back, and it counts as one of the five**; a locked post deleted by its creator | — |
-| **A6** | `fan_clip` in the looks: its questions, `postOf`, `read`, `claim`, the branch in `finish`, `lookAtClip`, `/jobs/look-clip`, the line's call to it, no look possible | h19; A5 | 900; the call from the line apart | `.pg.ts`: each answer of `judge()`; `other_game` at 94 and 95; the call fails and the hourly job takes it; both at once, one answer; edited meanwhile; the money gone, the key refused, the looks off, a day with no look; a deleted clip; under 18 with `young` shut and open; **a clip never shows without a `fine`**; every other kind's rows and questions byte-equal | OpenAI's key is the looks' own. **Question 2** before under 18 |
-| **A7** | `childsafety/fan-clips.ts`: lock by a look, by the owner, by staff; not harm, **and the clip whole again**; a clip deleted during its look; a stream as words; `mendReturns()` and `clearCase()` for a clip whose original goes on purpose; the case's page | h19; A6 | 950; the case's page apart | `.pg.ts`: hidden and `404` in that moment; the original, and the largest size when it is gone; a crash between the copy and the delete; back to `shown`, `sent_back`, `taken_down` and `deleted`; **a shown clip locked and let go has every size, its poster and its sound, and nobody saw it before they were there**; a line that fails, and the copy still there after 8 days; the original not put back once the sizes are; a stream that was taken down stays down; the 7 days; staff shut out while `POST_LOCK_SINCE` is null; the creator's words the same as for any other look | The Privacy lines for the lock |
+| **A5** | `posts.ts`: drafts, limits, sending, a new clip in the place of one sent back, deleting, the maker's switch (`FanClipsOff`), `countPost()` for `PostDay`; notices | A4 | 950; notices apart | `.pg.ts`: each person of 3.1; five a day from two tabs; the fifty-first clip from someone new, and one from someone shown before; an empty draft after an hour; a file that breaks the encoder twice in a day; three clips in one post are three of the five; each move and each refused one; a delete against the encoder; **a new clip: the words stay, nothing of the old file is left, a stop half way leaves it sent back, and it counts as one of the five**; a locked post deleted by its creator | — |
+| **A6** | `fan_clip` in the looks: its questions, `postOf`, `read`, `claim`, the branch in `finish`, `lookAtClip`, `/jobs/look-clip`, the line's call to it, no look possible | h19; A5 | 900; the call from the line apart | `.pg.ts`: each answer of `judge()`; **harm at 95 from a game is sent back with its reason, and at 94 as not sure**; `other_game` at 60, 94 and 95, alone and beside a doubt about harm; each place of 3.13; the eleventh look of a day; a maker's 30 aren't touched; the call fails and the hourly job takes it; both at once, one answer; edited meanwhile; the money gone, the key refused; **a day with no look, with the looks on and off, is `failed` as `ours`**; a deleted clip; a new clip in the post while the old one's look runs; a look that says harm after its day; under 18 with `young` shut and open; **a clip never shows without a `fine`**; every other kind's rows and questions byte-equal | OpenAI's key is the looks' own. **Question 2** before under 18 |
+| **A7** | `childsafety/fan-clips.ts`: lock by a look, by the owner, by staff; not harm, **and the clip whole again**; a clip deleted during its look; a stream as words; `mendReturns()` and `clearCase()` for a clip whose original goes on purpose; the case's page | h19; A6 | 950; the case's page apart | `.pg.ts`: hidden and `404` in that moment; the original, and the largest size when it is gone; a crash between the copy and the delete; back to `shown`, `sent_back`, `taken_down` and `deleted`; **one shown 91 days ago comes back shown**; one that waited, with a rest that was fine, bad, refused and gone; one that had `failed`; a clip that was let go, replaced, and then reported after all; a second clip in the same post, deleted during its look, gets a case and a copy of its own; **a shown clip locked and let go has every size, its poster and its sound, and nobody saw it before they were there**; a line that fails, and the copy still there after 8 days; the original not put back once the sizes are; a stream that was taken down stays down; the 7 days; staff shut out while `POST_LOCK_SINCE` is null; the creator's words the same as for any other look | The Privacy lines for the lock |
 | **A8** | `store/leaving.ts`; the purge of 9.3 and its lock; `sweep.ts`, `/jobs/creators` and its line in `worker.ts` | A7 | 850; the sweep apart | `.pg.ts`: nothing personal left in every table 9.3 names; a locked clip stays, file and all; one with an unanswered harm report is locked before anything goes; with the gates shut, today's purge unchanged; a purge against a look | — |
-| **A9** | `reports.ts`, the report card's two subjects, `/staff/reports/clip/[post=id]`, taking down, putting back, `Appeal` with `fan_clip`, `letChannelOn` | A8 | 900; the case's page apart | a hundred reports hide nothing; one about a child hides at once, once; one person's three reports and one `Leave it up` bring the post back with two still waiting; another person's hides all the while; an answered report can't be changed; one's own clip; two answers; a case on a deleted clip; stories against `#report1.clip` | — |
+| **A9** | `reports.ts`, the report card's two subjects, `/staff/reports/clip/[post=id]`, taking down, putting back, `Appeal` with `fan_clip`, `letChannelOn` | A8 | 900; the case's page apart | a hundred reports hide nothing; one about a child hides at once, once; one person's three reports and one `Leave it up` bring the post back with two still waiting; another person's hides all the while; an answered report can't be changed, and its writer can still report harm once; a wrong call makes its reports `left_up`; one's own clip; two answers; a case on a deleted clip; taken down, asked, put back and taken down again: a second ask; stories against `#report1.clip` | — |
 | **A10** | Migration `20261227090200_slice10a_streams`, its schema file `streams.prisma`, rollback, rehearsal; `ports.ts`, `adapters.ts`, `fake-streams.ts`; `place.ts` | now, once A2 is there; here in the lane | 650 | the nine steps; a second open stream on one channel refused; production `off` for both | — |
 | **A11** | `channels.ts`, `/studio/creator/streams` and the way back, the fake's sign-in page | A10, B5 | 850; the return apart | a used, late, other person's and forged return; a taken channel; under 18; the place down; an unlink while a stream is locked; a stopped channel linked again stays stopped; stories against `#c-link` | **SIGN-IN**: a Twitch app, a Kick app, before `streams` |
 | **A12** | `on-air.ts`, its command, the call from the play page, `live_streams` on `/staff/set-up` | A11 | 850; the call from the play page apart | `.pg.ts`: the first call comes after the first beat; two tabs ask the place once a minute; a changed game, looked away, ended, for grown-ups, down; 5 minutes; the twenty-first post of a day; a harm report that hides one stream holds the other place too; a stopped channel; a stranger's token; the play page unchanged for everyone else | the same |
-| **A13** | A person's look (section 3.12) | A9, **and the owner's yes to question 1** | 600 | off, every answer as before; one's own clip; two answers; three days; an appeal by someone else; stories against `#fanclips` | **Question 1, before it is written** |
+| **A13** | A person's look (section 3.12) | A9, **and the owner's yes to question 1** | 600 | off, every answer as before; one's own clip; two answers; three days; an appeal by someone else; asked about when sent back, and again when taken down; stories against `#fanclips` | **Question 1, before it is written** |
 
 **Lane B: what people see**
 
@@ -1362,7 +1431,7 @@ Sizes are changed lines, estimated, tests and stories included. **None goes over
 | **C2** | Migration `20261227090300_slice10a_creator_money`, `prisma/schema/creator-money.prisma`, rollback, rehearsal | on joined-two; C1 | 1,100; questions and holds apart | the nine steps; a second player for a game refused; a second open ask refused; the books can't be changed | — |
 | **C3** | `creator-pool.ts`, `store/creator-pool.ts`; `askForShares()` and `askPool()` refuse each other; the 7 quiet days, and `forgetAsks()` for a pool's answers | on joined-two; C2 | 850 | `.pg.ts`: alone, two people, a no, a changed answer, a leaver; the last two yeses; midnight; shares asked meanwhile, both ways; the 7th and the 8th day after a no; what is left of an agreed question and of one that wasn't | — |
 | **C4** | `brought.ts`; the play route: who came from where, and its whole address in `next`; the same address kept by `/join`'s Play, the age gate and the fake check | A5, C3 | 900; the way through `next` apart | `.pg.ts`: two posts at once; a second visit; a visitor, a free member, staff, the maker, the creator; **one of Ruken's own games writes no row**; a hidden post; a made-up id; a failed write and the game still opens. Two journeys to the end, from a post's own `/play/…?from=` address, so they don't wait for B7: signed out, sign in, join, Play; and an adult with no membership at an 18+ game, the age check, join, Play | The Privacy line, before `brings` |
-| **C5** | `store/creators.ts` in money: `payCreators()` in `makeFinal()`, statements | A10, C4, Slice 10 merged | 950; statements apart | `.pg.ts`: the month of 7.3 from rows; each row of 7.5 about before final; a payment whose fee came a month late; **two payments for one day: the first to start, then the lowest id, whichever row comes first, and the month still goes final**; one payment used in two months, in three games and for two creators; **a maker who gave all their shares away and posted a clip of their own game, someone who shares the studio and posted one, and each of them as the player: none counts, and the month goes final**; **a studio that has only `creators-back` this month**; **a month of $5.00 that also gets $20.00 of `creators-back` still gives creators $0.50 at 10%**, so that line never reaches `shareCreators()`; a stream taken down; a harm report waiting; a month with no pool; a stop after each step leaves nothing; two finals; **a studio with no pool comes out byte-equal to Slice 10's**; `countMoves` and `compareMonth` pass; `rukenBooks` leaves what creators are owed; the time budget. **For whoever builds paid launch: the `userId` of a `MembershipCharge` is the member who plays**, also when somebody else pays for them. The database refuses to count a player by a charge in another name, and one such row stops the month | — |
+| **C5** | `store/creators.ts` in money: `payCreators()` in `makeFinal()`, statements | A10, C4, Slice 10 merged | 950; statements apart | `.pg.ts`: the month of 7.3 from rows; each row of 7.5 about before final; a payment whose fee came a month late; **two payments for one day: the first to start, then the lowest id, whichever row comes first, and the month still goes final**; one payment used in two months, in three games and for two creators; **a maker who gave all their shares away and posted a clip of their own game, someone who shares the studio and posted one, and each of them as the player: none counts, and the month goes final**; **a studio that has only `creators-back` this month**; **a month of $5.00 that also gets $20.00 of `creators-back` still gives creators $0.50 at 10%**, so that line never reaches `shareCreators()`; a stream taken down; **a clip taken down and then deleted, and a stream taken down, locked and given up: nobody is paid for either**; a harm report waiting; a month with no pool; a stop after each step leaves nothing; two finals; **a studio with no pool comes out byte-equal to Slice 10's**; `countMoves` and `compareMonth` pass; `rukenBooks` leaves what creators are owed; the time budget. **For whoever builds paid launch: the `userId` of a `MembershipCharge` is the member who plays**, also when somebody else pays for them. The database refuses to count a player by a charge in another name, and one such row stops the month | — |
 | **C6** | `store/creator-lines.ts`: `settlePlayer()` and its lines, `payWaits()` in `owedNow()` | C5 | 850; the list apart | `.pg.ts`: each row of 7.5 about after final; a dispute that turns four times; a creator gone, a maker gone, either leaving in between; **fourteen accounts paid on the 12th, counted on the 10th and refunded on the 11th bring $0**; a refund on a payment's last day before the list; $30.00 of $31.88 and not $28.12; the page, the list and the send say one number; a person with no counted player comes out byte-equal | — |
 | **C7** | `holdCreator()`, `endHold()` for it, every reader of 7.9's second table, a studio's hold beside a pool, `Held money` | C6 | 950; the studio's side apart | `.pg.ts`: **each reader, for a creator who also makes games and shares a third studio: no studio is silenced or named**; someone who shares the studio can't end it; the rest of a hold for an account that is gone; some players ticked, more than is owed, one cent short; a refund before the hold, during it and after it, then fake, then let go, each also turned round, and each with the studio's month found fake first, the maker leaving and the creator leaving at every point; **the ends compared with the rule of 7.5 that doesn't use `settlePlayer()`**; one player in two holds; one person can't end one | — |
 | **C8** | `hasMoreComing()` and `endAsks()` learn creators | A8, C7 | 400 | a player still to count makes the purge wait, and only until that month's final; 80 days; a purge against a last yes, with no deadlock; the purge of someone in an open question ends it before their answer goes; with `pool` shut, byte-equal | — |
@@ -1446,7 +1515,7 @@ Files under `src/features/creators/` are named without the folder.
 | A3 | **every road to a file; an address nobody can make, change or lend**; what a browser or a cache may keep; memory at 95 MB; a file that isn't a sample outside production | — |
 | A4 | **never more than one at once, and none while a maker's clip waits**; a stopped program is really gone; a maker's clip unchanged | — |
 | A5 | two tabs; a stop between the row and the file; a new clip over an old one | — |
-| A6 | **no way for a clip to show without a `fine`**; an old answer; what is sent, and of whom; the money set aside; makers' clips unchanged | — |
+| A6 | **no way for a clip to show without a `fine`**; an old answer; what is sent, and of whom; the money set aside; makers' clips unchanged; **no clip left waiting for ever** | — |
 | A7 | **nothing lost between the copy and the delete; a clip let go is whole, and not seen before it is; staff and the creator learn nothing from it** | the creator's words read calm |
 | A8 | **a clip under a harm report is locked before anything goes; a locked one outlives everything**; no wait without an end | the delete card reads calm |
 | A9 | counts hide nothing; one person filing several before the first answer; reporters unnamed | the case against `#report1.clip`, blurred until pressed |
@@ -1655,7 +1724,7 @@ All of Slice 10's "real payouts" card, and:
 | This | And this | Taken |
 |---|---|---|
 | "a person sees the unsure ones, a new creator's first clip and every ask to look again" (2026-12-12 04:30) | "should not need approval, that's dumb" (2026-12-22), and our AI looks at everything posted (2026-12-23) | Our AI alone, and a switch for the rest (question 1) |
-| The AI looks' own spec: "no fan clip passes on the AI's word alone", for the music (its section 6) | The same | Reports for the music (question 5). **That spec has to follow the answer** |
+| The AI looks' own spec: "no fan clip passes on the AI's word alone", for the music (its section 6) | The same | Reports for the music (question 5). **That spec has to follow the answers**: its lines are listed below |
 | `#c-clip.cback.cappealp`: a sent-back clip can be looked at again | Nobody looks until question 1 is answered | It comes with A13. A taken-down one has it from the start. `Pick another video`, beside it, is built |
 | `#fanclips` draws a room of its own | `/staff/held` and `/staff/reports` have the cards | Those rooms |
 | "a game's creator pool is shared among its creators by the real players each brings" (2026-12-12 03:59) | One friend's $9.99 account could take a whole month's pool of a game with few creators | Shared as the rule says, but one payment brings one creator no more than 40% of what it put in, and all of them no more than half, over all months; the rest stays with the maker (question 4) |
@@ -1683,6 +1752,16 @@ All of Slice 10's "real payouts" card, and:
 | `#c-home` for a creator who is live: "We only see that you're live and what you're playing" | We also read the title and how many watch | The words say so (section 4.1) |
 | `Only makers 18+ send 18+ games`; anyone posts a clip of any game | An 18+ game's clip by someone younger | Nobody posts a clip of a game they're too young for |
 | Ruken's own games are played with no account (2026-12-22) | Creators are paid for members who pay | Their clips show, and bring nobody money |
+
+**What to change in the AI looks' own spec once the owner has answered.** Not before. It is `2026-12-23-ai-moderation-design.md`, and the lines are h19's (`cffaf563`):
+
+| Line | It says | After | If the answer is as we recommend |
+|---|---|---|---|
+| 354 | With no answer a person looks. A person sees a creator's first clip, every unsure one, every look again, and everyone under 18 | questions 1 and 2 | With no answer in a day it is `failed`. A person sees an unsure one and every look again. A first clip, and one by someone under 18, is looked at like anyone's |
+| 364 | Until something can hear music, no fan clip passes on the AI's word alone | question 5 | It does. A report takes it down |
+| 366 | No AI passes a clip alone until a matching service is chosen | nothing | It stays true, because `uploads` waits for that service |
+| 648 and 702 | Fan clips are Unit C2, with a `ClipJudge`, and the music waits for a person. A person hears every clip before it is public | question 5 | They are units A6 and A7 of this spec, with no `ClipJudge`. A person hears a maker's clip, and nobody a fan clip |
+| 719 | Fan clips get a line of their own on the legal pages once they open | nothing | It stays. The PR that opens `uploads` brings the line |
 
 ### 15.5 Decisions taken at their recommended default
 
@@ -1716,6 +1795,10 @@ Besides what 15.1 and 15.4 say:
 26. **A creator's pay can wait a payday**, until the new player can't take their money back (question 9).
 27. **Fewer than 10 players is all a creator or a maker reads about a small count**, and money given back is one line that names no game. The month so far is in tens. Amounts stay exact but beside a small count on the studio's page, and 7.4 says what they can still tell.
 28. **Of two payments for one day, the one that started first counts**, then the lowest id.
+29. **A fan clip that is clearly bad is sent back with its reason, also when it is from a game.** Only a maker's clip gets the benefit of the doubt there, because it is up already.
+30. **A creator can ask about each decision once**: about a clip that was sent back, once section 3.12 is there, and about each time that a person took one down.
+31. **A post that was taken down brings its creator nothing**, also when they delete it before the month is final.
+32. **A person reports a post once, and once more if it could harm a child.**
 
 **Proposed words** (Gate 6), not approved, besides the ones marked in the sections above. Nothing is stored that one of these doesn't describe, and each says how long, as section 9.3 has it. The unit that builds a table reads its line again, and so does the PR that opens its gate:
 

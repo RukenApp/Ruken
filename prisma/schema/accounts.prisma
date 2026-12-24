@@ -203,6 +203,12 @@ model User {
   moneyHoldParts     MoneyHoldPart[]
   moneyHoldAccounts  MoneyHoldAccount[]
   moneyLeaving       MoneyLeaving?
+
+  // What people post as creators and do with those posts; it is declared in creators.prisma.
+  creatorPosts   CreatorPost[]
+  creatorMarks   CreatorMark[]
+  creatorReports CreatorReport[]
+  creatorNotices CreatorNotice[]
 }
 
 model Session {
