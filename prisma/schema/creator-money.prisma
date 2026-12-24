@@ -96,8 +96,8 @@ model PoolVersion {
 
 /// A player that a creator was paid for, with their cents, which can be 0. The key makes them count once for a game, ever. Added, never
 /// changed or deleted, and never into a final month.
-/// SQL: CHECKs "PlayerCounted_people_check" (creator, player and maker are three people), "PlayerCounted_kind_check" (a short word) and
-/// "PlayerCounted_cents_check"; "PlayerCounted_fits" checks that the payment is a membership payment of this player.
+/// SQL: CHECKs "PlayerCounted_people_check" (creator, player and maker are three people), "PlayerCounted_kind_check" (a short word),
+/// "PlayerCounted_cents_check" and "PlayerCounted_rules_check" (1 or more); "PlayerCounted_fits" checks that the payment is a membership payment of this player.
 model PlayerCounted {
   gameId        String
   playerUserId  String

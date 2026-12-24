@@ -104,7 +104,7 @@ function rules(): Rule[] {
     check("PoolVersion", "fromPeriod", { at: "'2027-04-01T05:00Z'" }, { at: "'2027-04-01T04:59:59Z'" }),
     ...[{ creatorUserId: "'player'" }, { creatorUserId: "'maker'" }, { playerUserId: "'maker'", moneyInId: "'paid-maker'" }].map(same => check("PlayerCounted", "people", same)),
     ...["''", "'a'", "'Clip'", "'fan clip'", "'_clip'", "'clip2'", "repeat('a',33)"].map(kind => check("PlayerCounted", "kind", { kind }, { kind: "'stream'" })),
-    check("PlayerCounted", "cents", { cents: "-1" }, { cents: "0" }), check("CreatorLine", "cents", { cents: "0" }, { cents: "1" }),
+    check("PlayerCounted", "cents", { cents: "-1" }, { cents: "0" }), check("PlayerCounted", "rules", { rules: "0" }, { rules: "2" }), check("CreatorLine", "cents", { cents: "0" }, { cents: "1" }),
     ["CreatorHoldPlayer_cents_check", withRows("CreatorHoldPlayer", { cents: "-1" }), withRows("CreatorHoldPlayer") + counted.replace("'g'", "'g-2'")
       + row("CreatorHoldPlayer", { gameId: "'g-2'", cents: "0" })],
     check("CreatorQuestion", "words", { lineKey: long(101) }, { lineKey: long(100) }), check("CreatorQuestion", "words", { says: long(501) }, { says: long(500) }),
