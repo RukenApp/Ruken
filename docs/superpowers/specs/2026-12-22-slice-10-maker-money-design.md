@@ -249,8 +249,29 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **A second try writes its own `asking` row before the call.** `settlePayout()` counts those rows: with more than one, it writes down `refused` or `short` and moves nothing. H3 also has to look for `seen` among the rows before it tries again or believes `none`.
 - **`settlePayout()` answers `kept` when nothing moved**, also for a payout that was settled meanwhile. A different number for one that has a number is then only in `PayoutCall`.
 - **H3's look-ups join `/jobs/payouts` after `sendNext()`**, and have what is left of the same 8 minutes. The one `.send(` in `payday.ts` has to serve the second tries too, because a test allows only one.
-- **A run is `done` when its last payout moves**, and that is written where it moves. H3 calls `endIfLast()` in the same way. J's purge ends an approved run itself when it leaves out the last one.
-- **I6's cash-out isn't sent yet.** `payoutsDue()` takes only `makers` runs, and `setAside()` and a refusal change nothing for a payout with no person.
+- **A run is `done` when its last payout moves**, and that is written where it moves. H3 ends it in the same way, in `movePayout()`. J's purge ends an approved run itself when it leaves out the last one.
+- **I6's cash-out isn't sent yet.** `payoutsDue()` takes only `makers` runs, and `setAside()` and `settlePayout()` change nothing for a payout with no person.
+
+**What Unit H3 adds to sections 7.1, 7.4 and 7.5.**
+
+- **`payHour()` is one hour of `/jobs/payouts`**: `sendNext()`, then `lookUpPayouts()`, in the same 8 minutes. It answers `{ did: { sends, looks }, failed }`, and what the looks failed at begins with `look-`. An hour that stopped sending, for whatever a person should look at, sends nothing a second time either. The looks go on.
+- **A look asks about `sending` first and then about `sent`**, each in another order every hour, and leaves alone what was sent in the last 2 minutes. Three in a row with no answer end it. An error, an answer that can't be read and 20 seconds of silence are all `down`.
+- **One place moves a payout after its money was set aside**, `movePayout()`: the first call's answer, a second try and a look all go through it. It takes one drawn move after another, each with its entry, in one transaction. `movesTo()` is the table of 7.5 and `notFound()` is step 4, and neither reads anything.
+- **A look is written down once, with its answer**, and not before it is asked. It moves no money, so one that stopped half way only has to be asked again. A send still has both rows. The answers are `sent`, `paid`, `failed`, `stuck`, `returned`, `none` and `down`, with nothing behind them, so C3 finds `stuck` as it is.
+- **Each row of a payout is at least a thousandth of a second later than the one before**, so the last answer is the last also when two servers' clocks differ.
+- **A second number for the same key** is a row of its own, `number:<number>`, written once and before the answer. **The number of another payout** is `another:<number>`: nothing moves, the job answers `500`, and no silence settles that payout any more.
+- **After a second try was told `refused` or `short`, that is the reason kept when a day of silence settles it.** With no such word the reason is `not-sent`. A bank or a wallet is marked then too.
+- **The provider's fee is posted once, at the first look that names one.** Another fee later changes nothing, and a fix puts it right.
+- **A failure found by a look marks the bank or the wallet at once.** The rule of five in a row is for the first calls only.
+- **The daily looks are the last step of `/jobs/money`**, named `payouts`, until its 8th minute. They ask about each payout that ended in the last 30 days. `posted` counts those that moved.
+- **A deleted person's bank or wallet goes in the transaction that takes their payout out of `sending`**, whoever finds the answer. `sent` is enough: nothing is sent to it again.
+- **A second try waits half an hour after the one before it**, so two jobs at once never both try.
+
+**What I3 and I6 have to know from H3.**
+
+- **`coinflowSaid()`, the list of payouts nobody can explain and `Ask Coinflow again` are H3's second part.** Until that is in, a payout whose key was `seen` and that no search finds stays `sending`.
+- **`turn` is 0 for a payout whose money never came back.** `sentAt` is when it last went, `paidAt` and `endedAt` are empty again once it is on its way after all, and so is `reason`.
+- **I6's cash-out isn't looked up**, and an answer to a send changes nothing for a payout with no person. `movePayout()` needs to be told where its money comes from.
 
 **What Unit E2 has to know from E1.**
 
@@ -863,7 +884,7 @@ A person with `money_move` presses `Start payday`:
 - **`none` never settles a payout whose key was ever answered `seen`.** It stays `sending` and is shown.
 - **A second key is used only after a sure no.** A payout that failed stays failed for good. The person is on the next payday's list with a new payout, a new id and so a new key, and only because the money went back to what they are owed.
 
-Each call writes a `PayoutCall` before it is made and another with its answer, so a Worker that stops in between leaves a try that can be seen.
+Each send writes a `PayoutCall` before it is made and another with its answer, so a Worker that stops in between leaves a try that can be seen. A look writes only its answer.
 
 **A payout nobody can explain** is `sending` for over a day, `sent` for over 14, or `paid` with nothing but `stuck` as its answer for over 14. It is not paid twice and not lost, because it sits in the ledger, and it holds up only that person: other people's months and paydays go on (3.4). The Payday page shows it (proposed: `We're asking Coinflow about this one`). A person at Ruken writes to Coinflow, and **two people then enter what Coinflow answered**, each with a fresh code. They give a reason, and for the first and the third answer Coinflow's own number for that payout:
 
@@ -1164,7 +1185,7 @@ src/features/staff/money/                       new
 src/lib/words/money/, src/lib/words/moneydesk/  new: {en,index,shape}.ts each
 ```
 
-**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9, 10 and 13 name; the twenty tables of 9.1 and an enum for each list of words there; the powers `money_see`, `money_hold`, `money_move` and the rooms `money` and `money_held`; and the functions `postEntry`, `lockLedger`, `postPayments`, `postRefunds`, `takenFrom`, `releaseLater`, `rollUpPlay`, `closeMonths`, `checkMonth`, `makeFinal`, `sharePool`, `studioTotals`, `statementOf`, `sharesFor`, `payState`, `wayFor`, `askForPayday`, `askAgain`, `buildPayday`, `approvePayday`, `stopPayday`, `peopleOwed`, `whoIsPaid`, `notChecked`, `sendNext`, `payoutsDue`, `setAside`, `settlePayout`, `markRefused`, `lookUpPayouts`, `coinflowSaid`, `holdMoney`, `endHold`, `postDisputes`, `fightDispute`, `canGiveBack`, `agreeToGiveBack`, `giveDisputeBack`, `endLostDays`, `fixProblem`, `addFix`, `notSettled`, `settledOf`, `mayGo`, `closeMoney`, `stopSelling`, `freshCode`, `poolOf`, `bringerOf`, `rukenReady`, `takeShareChange`, `splitsOf`, `askForShares`, `answerShares`, `shareAskFor`, `studioShares`, `sharedWith`, `publicSplit`, `takingsOf`, `payoutsOf`, `taxFormsOf` and `moneyOn`.
+**Every name this slice adds.** The files in the tree, and the test, story and seed files that sections 9, 10 and 13 name; the twenty tables of 9.1 and an enum for each list of words there; the powers `money_see`, `money_hold`, `money_move` and the rooms `money` and `money_held`; and the functions `postEntry`, `lockLedger`, `postPayments`, `postRefunds`, `takenFrom`, `releaseLater`, `rollUpPlay`, `closeMonths`, `checkMonth`, `makeFinal`, `sharePool`, `studioTotals`, `statementOf`, `sharesFor`, `payState`, `wayFor`, `askForPayday`, `askAgain`, `buildPayday`, `approvePayday`, `stopPayday`, `peopleOwed`, `whoIsPaid`, `notChecked`, `sendNext`, `payoutsDue`, `setAside`, `settlePayout`, `markRefused`, `tryAgain`, `movePayout`, `payHour`, `lookUpPayouts`, `keepLook`, `payoutsOut`, `payoutsEnded`, `movesTo`, `notFound`, `coinflowSaid`, `holdMoney`, `endHold`, `postDisputes`, `fightDispute`, `canGiveBack`, `agreeToGiveBack`, `giveDisputeBack`, `endLostDays`, `fixProblem`, `addFix`, `notSettled`, `settledOf`, `mayGo`, `closeMoney`, `stopSelling`, `freshCode`, `poolOf`, `bringerOf`, `rukenReady`, `takeShareChange`, `splitsOf`, `askForShares`, `answerShares`, `shareAskFor`, `studioShares`, `sharedWith`, `publicSplit`, `takingsOf`, `payoutsOf`, `taxFormsOf` and `moneyOn`.
 
 **Every name that is not on `main` yet.** Slice 8's: `AccountPage.svelte`, `WhyGate`, `switches()`, `/staff/set-up`, `/api/staff/asks`, `src/features/staff/refunds.ts`. Slice 9's: `ExtraPurchase`, `MembershipCharge`, `MembershipRefund`, `GameExtra`, `StoreRoom.svelte`, `store.ts`. If one lands under another name, the unit that uses it follows the code.
 
@@ -1425,6 +1446,7 @@ Thirty-four units, about 27,000 lines.
 | `payday.ts` | H1, H2, H3, I6 (a cash-out's own way and account) |
 | `src/routes/jobs/payouts/` | H2 |
 | `store/payday.ts` | H1, H2, H3, I6 |
+| `looks.ts`, `store/looks.ts` | H3 |
 | `src/features/studio/money/MoneyPage.svelte`, `src/routes/studio/` (but `…/statements/`), `src/features/shell/consent-routes.ts` | F1, D2, D3, E2, G, F2 |
 | `StatementPage.svelte` and its route's `…/statements/` | F1, F3 (the file), F2 |
 | `src/features/studio/StudioHome.svelte` | F1, K1 |

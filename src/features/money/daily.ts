@@ -2,10 +2,11 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { moneyOn, payoutsOf, takingsOf } from "./adapters.ts";
 import type { Month } from "./calendar.ts";
-import type { Payouts, Takings } from "./ports.ts";
+import type { Down, Payouts, Takings } from "./ports.ts";
 import { postDisputes } from "./store/disputes.ts";
 import { notSettled } from "./store/fixes.ts";
-import { NoAnswer, postPayments, postRefunds, releaseLater, type Counted, type MoneyDay } from "./store/incoming.ts";
+import { countEach, NoAnswer, postPayments, postRefunds, releaseLater, type Counted, type MoneyDay } from "./store/incoming.ts";
+import { keepLook, payoutsEnded } from "./store/looks.ts";
 import { closeMonths, compareMonth, hasClosed } from "./store/months.ts";
 import { rollUpPlay } from "./store/play-days.ts";
 
@@ -14,7 +15,7 @@ type Step = readonly [name: string, step: (day: MoneyDay) => Promise<Counted>, u
 const POSTS: readonly Step[] = [["payments", postPayments, 4], ["refunds", postRefunds, 6], ["disputes", postDisputes, 7], ["later", releaseLater, 8]];
 /**
  * What /jobs/money does each day, in this order, and the minute of the run after which a step begins nothing more. A refund and a
- * dispute wait for their payment, so payments are first, and each step leaves the next one time of its own. The last three ask no
+ * dispute wait for their payment, so payments are first, and each step leaves the next one time of its own. The last three here ask no
  * provider, so they get their turn also when it is slow, and a month closes when all that was known of it is posted. Cloudflare gives
  * this job and the purge after it 15 minutes together, so nothing begins after 8.
  */
@@ -62,11 +63,22 @@ async function runSteps(steps: readonly Step[], day: Omit<MoneyDay, "hasTime">, 
   return { did, failed };
 }
 
+/**
+ * Asks once more about each payout that ended in the last 30 days, because a bank can send money back days later and one that failed can turn out to
+ * have gone. This is the last step, as nothing in the books waits for it. `posted` counts those that moved.
+ */
+const lookAtEnded = (payouts: Pick<Payouts, "find">, clock: Clock, callMs: number) => async (day: MoneyDay): Promise<Counted> =>
+  countEach(day, await payoutsEnded(clock), async ({ id }) => {
+    const looked = await keepLook(id, await within(payouts.find(id), callMs).catch((): Down => ({ down: true })), clock);
+    if (looked === "down") throw new NoAnswer();
+    return looked === "moved" ? "posted" : looked === "odd" ? "number" : "already";
+  });
+
 /** The whole job. While money is off, nothing is asked at all. */
-export async function runMoneyDay(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, takings: Takings = takingsOf(root), callMs = CALL_MS) {
+export async function runMoneyDay(root: Pick<AppRoot, "auth">, clock: Clock = systemClock, takings: Takings = takingsOf(root), callMs = CALL_MS, payouts: Pick<Payouts, "find"> = payoutsOf(root)) {
   if (!moneyOn(root)) return { idle: true as const };
   const began = clock.epochMs(), now = new Date(began);
-  const { did, failed } = await runSteps(STEPS, { takings: timed(takings, callMs), now, answered: new Set() }, until => clock.epochMs() - began < until * 60_000);
+  const { did, failed } = await runSteps([...STEPS, ["payouts", lookAtEnded(payouts, clock, callMs), 8]], { takings: timed(takings, callMs), now, answered: new Set() }, until => clock.epochMs() - began < until * 60_000);
   // Written out, so that whoever reads the answer may ask for `failed` also when nothing was asked.
   return { did, failed };
 }

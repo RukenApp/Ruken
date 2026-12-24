@@ -23,9 +23,10 @@ export interface MoneyDay {
 
 /**
  * Why something doesn't fit the books: another amount than its payment, one key for two different things, a month with an entry this
- * feature didn't write, a payment whose month closed without it, or a dispute whose payment never comes into the books.
+ * feature didn't write, a payment whose month closed without it, a dispute whose payment never comes into the books, or a payout the
+ * provider finds with another one's number.
  */
-type Odd = "amount" | "clash" | "stranger" | "missed" | "payment";
+type Odd = "amount" | "clash" | "stranger" | "missed" | "payment" | "number";
 export interface Counted {
   /** Entries posted, days of play added up, or months closed. */
   posted: number;
