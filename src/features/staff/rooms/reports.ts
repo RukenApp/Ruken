@@ -12,7 +12,7 @@ import { mayLockPosts } from "../../looks/looks.ts";
 import { moderatePost, postCase, reportedTalks, talkRepository, whosePost } from "../../talks/talks.ts";
 import { shownOf } from "../case.ts";
 import { may } from "../jobs.ts";
-import { keepTaken, lastChanges, latest, postsNow, saidAtFirst, stillHere, tookDown, withWords, writerOfLocked } from "../repository.ts";
+import { keepOpened, keepTaken, lastChanges, latest, postsNow, saidAtFirst, stillHere, tookDown, withWords, writerOfLocked } from "../repository.ts";
 import type { GonePost, PostKind, ReportedPage, ReportedPost, ReportQueue, ReportRow } from "../views.ts";
 import { findingFor, seriousFirst } from "./ai.ts";
 import { mayLock, putUp } from "./child-safety.ts";
@@ -149,7 +149,8 @@ export const decideReportedPage: PressRun = async (access, { do: action, reason:
 /**
  * A post that a person took down. While nobody can lock one it is for the Owner alone: staff send them its address when it could harm a child, and
  * they report it. After that it opens for whoever may decide on posts, to lock it, and says when it is locked already or was deleted. Someone on
- * staff who wrote it finds nothing here, as nobody tells a writer of a lock. The Owner knows of every lock.
+ * staff who wrote it finds nothing here, as nobody tells a writer of a lock. The Owner knows of every lock. The record has everyone who read
+ * one here, the Owner too.
  */
 async function takenDown(access: Access, kind: PostKind, id: string): Promise<ReportedPost | GonePost | null> {
   const owner = access.staff.job === "owner", locks = mayLockPosts(access.looks);
@@ -162,7 +163,9 @@ async function takenDown(access: Access, kind: PostKind, id: string): Promise<Re
     if (!post) return await tookDown({ kind, id }) ? { kind, id, owner, gone: "deleted" } : null;
   }
   if (!post?.hiddenById) return null;
-  return { kind, id, owner, locks, down: true, version: post.changedAt.toISOString(), account: accountOf(access, post.whose), own: locks ? await ownFor(access, post.whose) : null, ai: null, went: null,
+  const own = locks ? await ownFor(access, post.whose) : null;
+  await keepOpened(access.staff, { kind, id });
+  return { kind, id, owner, locks, down: true, version: post.changedAt.toISOString(), account: accountOf(access, post.whose), own, ai: null, went: null,
     writer: post.name, game: { name: post.game }, title: post.title ?? undefined, words: post.words, reports: [] };
 }
 

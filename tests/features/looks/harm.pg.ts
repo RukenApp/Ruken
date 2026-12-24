@@ -734,6 +734,33 @@ it("opens a post that staff took down for nobody whose own case it is, and tells
   finally { looks.postLockSince = day; }
 });
 
+it("has a line in the record for everyone who opens a post that staff took down, before they read it, and none for a page that shows nothing of it", async () => {
+  const by = await person(), at = new Date(Date.now() - 1000), id = await post("talk", by, `Meet me ${++made}`), mine = await post("reply", "rae", `Meet me ${++made}`);
+  const lines = (actorId?: string) => db.staffRecord.findMany({ where: { action: "report.post.open", actorId } }), openers = async () => (await lines()).map(({ actorId }) => actorId).sort();
+  await pageOf(rae, "talk", id);
+  // Until it is down it is a report like any other.
+  expect(await lines()).toEqual([]);
+  for (const [kind, one] of [["talk", id], ["reply", mine]] as const) await mark(kind, one, { hiddenAt: at, hiddenById: "lena", hiddenReason: "scam" });
+  await db.$executeRaw`ALTER TABLE "StaffRecord" ADD CONSTRAINT nothing_new CHECK (action <> 'report.post.open') NOT VALID`;
+  try { expect(await pageOf(rae, "talk", id)).toBeUndefined(); }
+  finally { await db.$executeRaw`ALTER TABLE "StaffRecord" DROP CONSTRAINT nothing_new`; }
+  for (const staff of [rae, lena, ava]) {
+    expect(await pageOf(staff, "talk", id)).toMatchObject({ down: true });
+    expect(await lines(staff.userId)).toMatchObject([{ actor: "person", job: staff.job, room: "reports", subjectKind: "talk", subjectId: id, why: null, detail: null, doneAlone: false }]);
+  }
+  // Theirs isn't there for them.
+  expect([await pageOf(rae, "reply", mine), await openers()]).toEqual([404, ["ava", "lena", "rae"]]);
+  // One that is locked is the Owner's alone, in Child safety, and what its page says is no look at it.
+  expect(await lock(lena, "talk", id, { room: "reports" })).toBe(204);
+  for (const staff of [rae, lena, ava]) expect(await pageOf(staff, "talk", id)).toEqual({ kind: "talk", id, owner: staff === ava, gone: "locked" });
+  expect(await openers()).toHaveLength(3);
+  // The Owner has a line also while nobody can lock one yet.
+  const day = looks.postLockSince;
+  looks.postLockSince = null;
+  try { expect([await pageOf(lena, "reply", mine), await pageOf(ava, "reply", mine), await openers()]).toMatchObject([404, { down: true, locks: false }, ["ava", "ava", "lena", "rae"]]); }
+  finally { looks.postLockSince = day; }
+});
+
 it("locks only the words that were read, and changes nothing about a post that is gone, says nothing or is their own", async () => {
   const by = await person(), id = await post("talk", by, `Meet me ${++made}`), seen = (await now("talk", id)).changedAt.toISOString();
   await mark("talk", id, { changedAt: new Date(Date.now() + 1000) }, "Something else");

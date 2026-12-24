@@ -242,7 +242,7 @@ Setting, changing or ending a job writes `StaffMember` and replaces that account
 | Line | When |
 |---|---|
 | A press | every staff mutation: a decision, a strike, a hold, a lift, a note, a switch, a job, a tick, a reset, an answer to an ask |
-| A look-up | opening an account page; opening its personal details through the WhyGate, with the why |
+| A look-up | opening an account page; opening its personal details through the WhyGate, with the why; opening a post that staff took down |
 | An AI call | every call through any of the four ports, whichever adapter answered |
 | A sign-in | each staff sign-in, wrong code, lock, lost-phone ask, reset and sign-out |
 | The system | an AI hide |

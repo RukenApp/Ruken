@@ -679,6 +679,7 @@ export const words = {
       changedCall: (who: string, about: string) => `${who} looked again at ${about} and changed the call`,
       keptCall: (who: string, about: string) => `${who} looked again at ${about} and kept the call`,
       opened: (who: string, about: string) => `${who} opened the account of ${about}`,
+      openedDown: (who: string, about: string) => `${who} opened ${about} while it was down`,
       missed: (who: string) => `${who} looked for a phone number nobody has`,
       looked: (who: string, about: string) => `${who} looked at the details of ${about}`,
       note: (who: string, about: string) => `${who} wrote a note on ${about}`, refund: (who: string, about: string) => `${who} refunded ${about}`,
