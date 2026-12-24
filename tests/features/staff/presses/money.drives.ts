@@ -4,7 +4,7 @@ import { checkedMonth, closedMonth, twoBack } from "../../../support/closed-mont
 import { codeApps, numbersNow } from "../../../support/code-app.ts";
 import { disputed } from "../../../support/dispute.ts";
 import { finalMonth, heldOf } from "../../../support/final-month.ts";
-import { lastMonth, listed, lostPay, owing, toStart } from "../../../support/payday.ts";
+import { lastMonth, listed, lostPay, owing, payee, toStart, walletOf } from "../../../support/payday.ts";
 import type { TestDatabase } from "../../accounts/database.ts";
 import type { Drive } from "./drive.ts";
 
@@ -127,4 +127,11 @@ export const drives: Drive[] = [
     const { id } = await db.staffAsk.create({ data: { kind: end === "pay" ? "money_hold_paid" : "money_hold_fake", subjectKind: "hold", subjectId: hold.id, why: words, payload: { cents: hold.cents, first: [month.studio, month.sharer] }, askedById: "job-lead", askedAt: new Date() } });
     return { params: { id }, body: { do: "yes", code: await numbersNow() }, subject: { kind: "hold", id: hold.id }, detail: { cents: 1175 } };
   } })),
+  // Whether a new wallet is really theirs.
+  { press: "POST /api/staff/money/people/[id=id]/confirm", action: "money.confirm", room, limit: standing, make: async db => {
+    const id = await payee(db, "press-wallet");
+    await db.payoutWay.deleteMany({ where: { userId: id } });
+    await walletOf(db, id);
+    return { params: { id }, body: { ask: true }, subject: { kind: "account", id } };
+  } },
 ];

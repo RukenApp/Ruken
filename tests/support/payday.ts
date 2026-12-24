@@ -1,4 +1,4 @@
-import { addMonths, monthOf, type Month } from "../../src/features/money/calendar.ts";
+import { addDays, addMonths, finalFrom, monthOf, startOf, type Month } from "../../src/features/money/calendar.ts";
 import { inLedger, postEntry } from "../../src/features/money/store/ledger.ts";
 import { buildPayday } from "../../src/features/money/store/payday.ts";
 import { paydayNow } from "../../src/features/money/store/paydays.ts";
@@ -18,6 +18,14 @@ export async function payee(db: Db, userId: string, story = "") {
   await db.payoutPerson.upsert({ where: { userId }, create: { userId, ...good }, update: good });
   if (!await db.payoutWay.count({ where: { id } })) await db.payoutWay.create({ data: { id, userId, kind: "bank", token: "fake-bank:" + userId + story, last4: "4417", addedAt: new Date(now.getTime() - 90 * 864e5) } });
   return userId;
+}
+
+/** A moment this many days before the 10th on which last month can go final. It can be still to come. */
+export const beforeTheTenth = (days: number) => startOf(addDays(finalFrom(lastMonth()), -days));
+/** Someone's newest way is a wallet, saved this many days before the 10th. Answers its id. */
+export async function walletOf(db: Db, userId: string, days = 2) {
+  const { id } = await db.payoutWay.create({ data: { userId, kind: "usdc", address: "0x" + "0".repeat(36) + "beef", network: "Base", last4: "beef", addedAt: beforeTheTenth(days) } });
+  return id;
 }
 
 /** Empty books but for last month, which is final and owes these people this much, and $10,000 that the provider holds. Every ask for a payday is taken back. */

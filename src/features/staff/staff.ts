@@ -26,3 +26,4 @@ export * from "./rooms/payday.ts";
 export * from "./rooms/holds.ts";
 export * from "./rooms/lost-pay.ts";
 export * from "./rooms/plays.ts";
+export * from "./rooms/who-paid.ts";

@@ -83,6 +83,7 @@
   <Stage column><GameRow name="Moss Runner" line="Version 1.4" now="off" onclick={() => {}}>{#snippet picture()}<Scene />{/snippet}</GameRow></Stage>
 </Story>
 <Story asChild name="StatTile, a number" tags={["display"]}><Stage><StatTile label="Players this week" value="1,204" line="Up 12%" /></Stage></Story>
+<Story asChild name="StatTile, opens something"><Stage><StatTile label="Can't be paid yet" value="$61.00" line="2 people" href="/staff/money/people" /></Stage></Story>
 <Story asChild name="StatTile, stars" tags={["display"]}><Stage><StatTile label="Reviews" value="4.6" stars={4.6} /></Stage></Story>
 <Story asChild name="ReviewCard, someone's">
   <Stage column><ReviewCard name="Ava" stars={5} when="Played 2 hours · 3 days ago" text="So cute and so hard to put down. The coin jumps on level 4 are perfect." yes={12} no={1} onhelpful={() => {}} onreport={() => {}} /></Stage>

@@ -218,7 +218,7 @@ export const words = {
     look: {
       title: "Look at these first", line: "They may be fine. You decide.", none: "Nothing looks odd.",
       young: (game: string, amount: string) => `${game}'s share: ${amount}`, youngLine: "Over half of its paid hours came from accounts under 30 days old.", plays: "See the plays",
-      wallet: (name: string) => `${name} changed their wallet`, walletLine: (day: string) => `They saved it on ${day}, just before the 10th.`, confirm: "Ask them to confirm", asked: (name: string) => `We asked ${name} to confirm their new wallet.`,
+      wallet: (name: string) => `${name} changed their wallet`, firstWallet: (name: string) => `${name} added a wallet`, walletLine: (day: string) => `They saved it on ${day}, just before the 10th.`, confirm: "Ask them to confirm", asked: (name: string) => `We asked ${name} to confirm their new wallet.`,
       big: (name: string, amount: string) => `${name}: ${amount}`, bigLine: "That's over 5 times their last pay.",
     },
     how: "How they asked to be paid", bank: "Cash to a bank", wallet: "USDC to a wallet", way: (n: number, amount: string) => `${people(n)} · ${amount}`, all: (n: number) => `See all ${n.toLocaleString("en-US")}`, allTitle: (n: number) => `All ${n.toLocaleString("en-US")}`,
@@ -273,7 +273,7 @@ export const words = {
     },
     /** For `check-no`, when Coinflow never checked them. */
     notChecked: "Coinflow hasn't checked who they are yet",
-    confirm: "Ask them to confirm", confirmed: (name: string) => `We asked ${name} to confirm their new wallet. They aren't paid until they do.`, already: "We asked them already.",
+    confirm: "Ask them to confirm", confirmed: (name: string) => `We asked ${name} to confirm their new wallet. They aren't paid until they do.`, already: "We asked them already.", search: "Search by name", nobody: "Nobody here.",
     gone: "These people left Ruken and couldn't be paid. We still owe it.", goneOne: "Someone who left", open: "Open", failed: "The list didn't load",
   },
   cashOut: {

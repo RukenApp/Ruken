@@ -243,7 +243,7 @@ async function payKite(tx: LedgerTx) {
   const day = paydayOf(AUGUST), userId = moneyId("kite"), wayId = moneyId("waykite"), askId = moneyId("askpayday"), payable = `maker:${userId}:payable` as const;
   const { _sum } = await tx.journalLine.aggregate({ where: { account: payable }, _sum: { amount: true } });
   const cents = -Number(_sum.amount), approvedAt = morningOf(addDays(finalFrom(AUGUST), 1)), sendingAt = morningOf(day);
-  await agreedTo(tx, { id: askId, kind: "money_payday", why: "August's pay.", payload: {}, at: approvedAt }, "payday.approve");
+  await agreedTo(tx, { id: askId, kind: "money_payday", why: "August's pay.", payload: { first: [] }, about: { kind: "payday", id: day }, at: approvedAt }, "payday.approve");
   await tx.payRun.create({ data: {
     id: moneyId("runaugust"), kind: "makers", period: AUGUST, state: "approved", askId, count: 1, totalCents: BigInt(cents),
     listHash: createHash("sha256").update([AUGUST, JSON.stringify([userId, cents, wayId])].join("\n")).digest("hex"), startsOn: new Date(day), createdById: MONEY, createdAt: approvedAt, approvedAt,
@@ -265,6 +265,17 @@ async function holdComet(tx: LedgerTx) {
   } });
   await postEntry(tx, { key: `hold:${id}`, period: await openMonth(tx, OCTOBER), kind: "correction",
     lines: [...parts.map(([userId, cents]) => [`maker:${userId}:payable`, cents] as const), [`held:${id}`, -amountCents]] });
+}
+
+/**
+ * The Money person asks to give the dispute's payment back, and nobody has said yes. The rows are the ones `answerDispute` in the staff's rooms/disputes.ts writes.
+ * `first` is whose money it is: who paid, and the studio, which shares with nobody yet.
+ */
+async function askToGiveBack(tx: LedgerTx) {
+  const { userId } = await tx.extraPurchase.findFirstOrThrow({ where: { providerPaymentId: DISPUTED }, select: { userId: true } });
+  const id = moneyId("askgiveback"), why = "The card's owner never made this payment.", at = on(10, 21), { cents } = MONEY_DISPUTE, subject = { subjectKind: "dispute", subjectId: moneyId("dispute") };
+  await tx.staffAsk.create({ data: { id, kind: "money_give_back", ...subject, why, payload: { cents, first: [...userId ? [userId] : [], moneyId("kite")] }, askedById: MONEY, askedAt: at } });
+  await tx.staffRecord.create({ data: { id: `${id.slice(0, 23)}1`, actor: "person", actorId: MONEY, job: "money", at, action: "ask.make", room: "money", ...subject, why, detail: { cents } } });
 }
 
 /** The same rows as `openDispute` in store/disputes.ts writes, which plain Node can't load. tests/scripts/seed.pg.ts holds one to the other. */
@@ -341,6 +352,7 @@ export async function seedMoney(db: PrismaClient, players: readonly { id: string
       did("payments of October", await postPayments(runOn(on(10, 31))), october);
       await holdComet(tx);
       await openDispute(tx);
+      await askToGiveBack(tx);
       await tx.accountHold.create({ data: { id: moneyId("holdgreta"), userId: moneyId("greta"), kind: "for_good", reason: "fraud", fromAt: on(10, 14), madeById: OWNER } });
       await close(OCTOBER);
 

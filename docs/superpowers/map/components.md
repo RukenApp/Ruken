@@ -109,7 +109,7 @@ Typing has two extra shapes on every field: with the phone's own keyboard up, th
 | **PersonRow** | face, name, address, tick, Follow | followers, friends, team, staff, search results |
 | **GameTile** | a game's clip or picture, name, maker, a mark (New, Playtest, Live) | feed search, profile grid, More like this, game library |
 | **GameRow** | small clip, name, state pill, one line | Studio's Your games, staff To check, What you own |
-| **StatTile** | a small label, a big number, a line under it | game page, Studio numbers and money, staff Money and Numbers |
+| **StatTile** | a small label, a big number, a line under it. One that opens something is a link with an arrow | game page, Studio numbers and money, staff Money and Numbers |
 | **ReviewCard** | face, name, stars, words, when, Helpful Yes and No, Report; the maker's answer under it; your own gets Change and Delete | Gm, Pl, Pf, St |
 | **TalkRow** and **Reply** | a talk's name, who, replies, pinned or closed; a reply with Like, Reply, Report | Gm, St |
 | **MessageBubble** | one message in a help thread: who (you, a studio, Ruken's helper, a person at Ruken), words, when | Ib, St (help), Sf (chat), Si |

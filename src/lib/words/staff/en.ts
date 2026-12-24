@@ -608,6 +608,7 @@ export const words = {
       asked: (who: string, ask: string) => `${who} asked for a second yes: ${ask}`,
       monthChecked: (who: string, about: string) => `${who} checked ${about} against Coinflow`, monthClosed: (who: string, about: string) => `${who} said yes to closing ${about}`, savedBooks: (who: string, about: string) => `${who} saved the books of ${about} as a file`,
       disputeFought: (who: string, about: string) => `${who} sent Coinflow an answer to ${about}`, disputeGiven: (who: string, about: string) => `${who} said yes to giving back the money of ${about}`, moneyFixed: (who: string, about: string) => `${who} said yes to ${about}`,
+      walletAsked: (who: string, about: string) => `${who} asked ${about} to confirm a new wallet`,
       paydayYes: (who: string, about: string) => `${who} said yes to ${about}`, paydayStopped: (who: string, about: string) => `${who} stopped ${about}`,
       payoutAsked: (who: string, about: string) => `${who} asked Coinflow about ${about}`, payoutSaid: (who: string, about: string) => `${who} said yes to what Coinflow said about ${about}`,
       moneyHeld: (who: string, about: string) => `${who} held ${about}`, moneyLetGo: (who: string, about: string) => `${who} said ${about} can be paid`, moneyFake: (who: string, about: string) => `${who} sent ${about} back to the pool`,
