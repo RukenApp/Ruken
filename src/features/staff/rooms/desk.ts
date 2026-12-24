@@ -54,7 +54,7 @@ async function watchFor({ staff }: Access, now: Date): Promise<DeskView["watch"]
     if (action === "sign_in") people.set(actorId, { name: actorName, at: [...people.get(actorId)?.at ?? [], at] });
   // The newest line is the first.
   const newest = (action: string) => lines.find(line => line.action === action), why = newest("ai.stopped")?.detail?.why;
-  const refused = newest("ai.refused") ? ["refused" as const] : [], shut = why === "key" || why === "money" ? [why] : [];
+  const refused = newest("ai.refused") ? ["refused" as const] : [], shut = (["key", "money"] as const).filter(what => what === why);
   return { stopped: [...await lanesOver(), ...refused, ...shut], signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
     looks: (await looksLately(now)).filter(({ n }) => n >= MANY_LOOKS) };
 }
