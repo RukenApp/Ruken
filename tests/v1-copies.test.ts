@@ -63,7 +63,7 @@ const FROM_V1: [string, string][] = [
   ["prisma/schema/launch.prisma", "f5eeeab12e95a26f5f35a959b87665973f3f1db94dcd2a6ad7e5d30bf28d58cf"],
   ["prisma/schema/make.prisma", "c0ab7e58386dfafd608f1b28d5aa14c5744e5c3e4e784913c6ef3201d7cabd75"],
   ["prisma/schema/moderation.prisma", "b67a48d202d8072e5d88caf218e98510888ff276792e66da7f9ee900da7a7d8c"],
-  ["prisma/schema/money.prisma", "73e6b11138e84973cc77e92cbf0692675eedfdb046a086a4a5b90c0f5fc7f7bb"],
+  // Slice 10 adds its tables to money.prisma. The migration diff covers it, and V1's migrations above hold V1's tables.
   // Slice 4 adds social to PageLinkKind in pages.prisma. The migration diff covers it.
   ["prisma/schema/play.prisma", "6788c62cdc6cc533d488a237650ea647b6a1a1897d249148c4cf59b9783095cb"],
   ["prisma/schema/playtest.prisma", "a1edfa70943ea57b3cff9a79b963f78fa8b4c4e9d361d9b6763d12c40ffe037f"],
@@ -76,6 +76,17 @@ const FROM_V1: [string, string][] = [
   ["src/features/feed/ranker.ts", "42af623b171c2e7680bc0954d077995638b30d599ef57a695ca98bfeda905677"],
   ["src/features/feed/public-ranker.ts", "a8d24b15f2f5a7e5d36864bb04e43737980e04b1be3b60aa70053768b0c02500"],
 ];
+
+/** Slice 9's migrations. They ran on the live database when it merged, so they never change again. */
+const RAN: [string, string][] = [
+  ["prisma/migrations/20261225100000_slice9_kit/migration.sql", "29c49faa23db33570e1bef28f6b9aeab3235787a1cffbe5c26c7ce2dcbcc015b"],
+  ["prisma/migrations/20261225100100_slice9_store/migration.sql", "50423dccef554649fd476b02435e9478f79c92062600b17aad5c49521905bfe1"],
+  ["prisma/migrations/20261225100200_slice9_membership_money/migration.sql", "d78411014c8b84c13fab72368175f70f664068d922ee4c9a4d1badba91f0b28b"],
+];
+
+it.each(RAN)("%s is as it ran", (path, sha256) => {
+  expect(createHash("sha256").update(readFileSync(path)).digest("hex")).toBe(sha256);
+});
 
 describe("files copied from V1", () => {
   it.each(FROM_V1)("%s matches V1 byte for byte", (path, sha256) => {

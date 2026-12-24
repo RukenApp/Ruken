@@ -173,6 +173,21 @@ model User {
   extraPurchasesAsMaker ExtraPurchase[] @relation("ExtraMaker")
   membershipCharges MembershipCharge[]
   membershipRefunds MembershipRefund[]
+
+  // Slice 10's money tables point at a person; they are declared in money.prisma.
+  moneyIn            MoneyIn[]
+  studioLines        StudioLine[]
+  shareAsks          ShareAsk[]
+  shareParts         SharePart[]
+  splitVersions      SplitVersion[]
+  splitShares        SplitShare[]
+  statementQuestions StatementQuestion[]
+  payoutWays         PayoutWay[]
+  payoutPerson       PayoutPerson?
+  payouts            Payout[]
+  moneyHolds         MoneyHold[]
+  moneyHoldParts     MoneyHoldPart[]
+  moneyLeaving       MoneyLeaving?
 }
 
 model Session {

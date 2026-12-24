@@ -82,7 +82,8 @@ export function repository(db: AccountDatabase, clock: Clock) {
     revoke: ({ userId, sessionId }: Viewer, id?: string) => db.session.deleteMany({
       where: { userId, id: { equals: id, not: sessionId } },
     }),
-    credentials: (id: string) => db.user.findUniqueOrThrow({ where: { id, status: "active" }, select: {
+    /** Null for an account that isn't active any more. */
+    credentials: (id: string) => db.user.findUnique({ where: { id, status: "active" }, select: {
       phoneNumber: true, accounts: { where: { providerId: "credential" }, select: { password: true } },
     } }),
     async replacePhone(viewer: Viewer, old: string, hash: string, phoneNumber: string) {

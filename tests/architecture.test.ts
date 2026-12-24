@@ -33,6 +33,7 @@ const LAYERS = [
   "src/features/gamefiles",
   "src/features/kit",
   "src/features/store",
+  "src/features/money",
   "src/features/checks",
   "src/features/childsafety",
   "src/features/profiles",
@@ -51,7 +52,7 @@ const LAYERS = [
 
 const BARRELS = [
   "record", "accounts", "membership", "people", "games", "play", "actions", "sends", "feed", "gamefiles",
-  "kit", "store", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "looks", "staff",
+  "kit", "store", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "looks", "staff",
 ];
 
 /** Prisma's own code, generated or not, the file that holds the request's client and the one that opens its connections. */
@@ -179,10 +180,10 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("only feature repositories outside shell, pages and you, the store's second one and staff's store, may reach Prisma or the database client", () => {
+  it("only feature repositories outside shell, pages and you, the store's second one and the stores of staff and money, may reach Prisma or the database client", () => {
     const strays = ([path, source]: Source) => imports(path, source)
       .filter((from) => PRISMA.test(from))
-      .filter((from) => !/^src\/features\/(?:(?!shell\/|pages\/|you\/|staff\/)[^/]+\/repository|store\/selling-repository|staff\/store\/[^/]+)\.ts$/.test(path) ||
+      .filter((from) => !/^src\/features\/(?:(?!shell\/|pages\/|you\/|staff\/|money\/)[^/]+\/repository|store\/selling-repository|(?:staff|money)\/store\/[^/]+)\.ts$/.test(path) ||
         !/(generated\/prisma|lib\/server\/db(\.ts)?$)/.test(from))
       .map((from) => `${path} -> ${from}`);
     expect([...files("src/routes"), ...files("src/features")].flatMap((path) => strays([path]))).toEqual([]);
@@ -190,8 +191,9 @@ describe("the layer rule", () => {
     proves(strays, [
       ["src/features/store/buying.ts", db], ["src/features/store/other-selling-repository.ts", db], ["src/features/kit/making.ts", db],
       ["src/features/kit/selling-repository.ts", db], [selling, 'import pg from "pg";'],
+      ["src/features/money/payday.ts", db], ["src/features/money/repository.ts", db], ["src/features/store/store/months.ts", db],
       ["src/features/store/repository.ts", 'import { connectRequest } from "../../lib/server/pool.ts";'],
-    ], [[selling, db], ["src/features/store/repository.ts", db], ["src/features/kit/repository.ts", db]]);
+    ], [[selling, db], ["src/features/money/store/months.ts", db], ["src/features/store/repository.ts", db], ["src/features/kit/repository.ts", db]]);
   });
 
   it.each(BARRELS)("other features and routes use the %s barrels", (name) => {
@@ -251,18 +253,19 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
 
 /** What the feed loads, at once or behind a tap, that it may not. */
 const feedStrays = (changed?: Source) => reach(["src/features/feed/feed.browser.ts"], imports, changed).filter(path => outsideFeed.test(path) ||
-  /^src\/(features\/(kit|store|playtest|profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(store|selling|maker|staff|site|legal|help|inbox|gethelp|public|makerpages|company))\//.test(path));
+  /^src\/(features\/(kit|store|money|playtest|profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(store|selling|money|moneydesk|maker|staff|site|legal|help|inbox|gethelp|public|makerpages|company))\//.test(path));
 
 /** What a person who opens the feed waits for: nothing in it is behind a tap. */
 const FIRST_LOAD = ["src/features/feed/feed.browser.ts", "src/routes/+layout.svelte", "src/routes/feed/+layout.svelte", "src/routes/feed/+page.svelte"];
 const firstLoadStrays = (changed?: Source) => reach(FIRST_LOAD, staticImports, changed).filter(path => outsideFeed.test(path) ||
-  /^src\/(?:features\/(?:kit|store|sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:store|selling|actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff|public|makerpages|company))\//.test(path));
+  /^src\/(?:features\/(?:kit|store|money|sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:store|selling|money|moneydesk|actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff|public|makerpages|company))\//.test(path));
 
-it("the feed never loads the store, the kit or their words, at first or behind a tap", () => {
+it("the feed never loads the store, the kit, the money or their words, at first or behind a tap", () => {
   expect(feedStrays()).toEqual([]);
   expect(firstLoadStrays()).toEqual([]);
   const barrel = "src/features/feed/feed.browser.ts", screen = "src/features/feed/FeedScreen.svelte";
-  const banned = ["../kit/kit.browser.ts", "../store/store.browser.ts", "../../lib/words/store/index.ts", "../../lib/words/selling/index.ts"];
+  const banned = ["../kit/kit.browser.ts", "../store/store.browser.ts", "../../lib/words/store/index.ts", "../../lib/words/selling/index.ts",
+    "../money/money.browser.ts", "../../lib/words/money/index.ts", "../../lib/words/moneydesk/index.ts"];
   const added = banned.flatMap(from => [plus(barrel, `export * from "${from}";`), plus(screen, `<script>import * as one from "${from}";</script>`)]);
   const tapped = banned.map(from => plus(barrel, `export const later = () => import("${from}");`));
   const harmless = plus(barrel, 'export * from "../../lib/clock.ts";');
@@ -270,6 +273,34 @@ it("the feed never loads the store, the kit or their words, at first or behind a
   // Behind a tap it isn't in the first load, so there only the walk above refuses it.
   proves(firstLoadStrays, added, [...tapped, harmless]);
 });
+
+/** What a file loads when it runs. A type is gone by then. */
+const running = (path: string, source: string) =>
+  imports(path, source.replace(/\b(?:import|export)\s+type\b[^;]*?\bfrom\s*["'][^"']+["']/g, ""));
+const ran = new Map<string, string[]>();
+
+/** What runs in a browser: each piece, each page's own script, each browser barrel and what an address may hold, with all they load. */
+function inBrowser([changed, text]: Source = [""]) {
+  const starts = [...onDisk].filter(path => /\.svelte(?:\.ts)?$|\.browser\.ts$|\/\+(?:page|layout)\.ts$|^src\/(?:hooks\.client|params\/index)\.ts$/.test(path));
+  const loaded = new Map<string, string[]>();
+  reach(starts, path => {
+    if (!ran.has(path)) ran.set(path, running(path, readFileSync(path, "utf8")));
+    const from = path === changed && text !== undefined ? running(path, text) : ran.get(path)!;
+    loaded.set(path, from);
+    return from;
+  });
+  return loaded;
+}
+
+it("zod, which reads what comes from outside, stays on the server", () => {
+  const strays = (changed?: Source) => [...inBrowser(changed)].filter(([, from]) => from.some(name => /^zod(?:\/|$)/.test(name))).map(([path]) => path);
+  expect(strays()).toEqual([]);
+  const screen = "src/features/feed/FeedScreen.svelte", barrel = "src/features/money/money.browser.ts";
+  proves(strays, [
+    plus(screen, '<script>import { z } from "zod";</script>'), plus(barrel, 'export * from "zod/mini";'), plus(barrel, 'export * from "./adapters.ts";'),
+    plus(barrel, 'export const later = () => import("./answers.ts");'), plus("src/params/month.ts", 'import { z } from "zod";'),
+  ], [plus(barrel, 'export type { Payouts } from "./adapters.ts";')]);
+}, 30_000);
 
 it("keeps tap-only cards and their words out of the feed's first load", () => {
   const card = /^src\/(?:features\/(?:feed\/TasteCard|actions\/PostReport)|lib\/ui\/(?:ShareCard|ReportCard))\.svelte$/;
@@ -329,6 +360,8 @@ it("keeps the id, post and limit matchers independent of feature imports during 
     expect(params.post["~standard"].validate(kind)).toEqual({ value: kind });
   for (const kind of ["block", "mute", "restrict"])
     expect(params.limit["~standard"].validate(kind)).toEqual({ value: kind });
+  for (const month of ["2027-03", "2026-12"]) expect(params.month["~standard"].validate(month)).toEqual({ value: month });
+  for (const bad of ["2027-13", "2027-00", "2027-3", "2027-03-01", "27-03", ""]) expect(params.month["~standard"].validate(bad)).toHaveProperty("issues");
   for (const bad of ["Block", "blocks", "unmute", ""])
     expect(params.limit["~standard"].validate(bad)).toHaveProperty("issues");
   expect(params.post["~standard"].validate("other")).toHaveProperty("issues");
@@ -637,6 +670,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     kit: "A person's own reports; makers' totals",
     looks: "What the AI reads of a post, whoever limited whom",
     membership: "Own membership",
+    money: "Own money by who shares it; staff by power; the split page has shares and no amounts",
     people: "Owns the rule",
     play: "Own sessions",
     playtest: "Studio view of the maker's own playtesters",
@@ -644,15 +678,17 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     staff: "Staff views are unfiltered, as section 2.2 of Slice 7 rules",
     store: "Own purchases; prices are public",
   };
-  const found = files("src/features", /repository\.ts$/), classified = [
-    ...[...showing, ...Object.keys(exceptions)].map(name => "src/features/" + name + "/repository.ts"),
-    // The store's second one, for makers and staff.
-    "src/features/store/selling-repository.ts",
+  const stores = new Set(files("src/features").flatMap(path => /^src\/features\/[^/]+\/store(?=\/)/.exec(path) ?? []));
+  const found = [...files("src/features", /repository\.ts$/), ...stores], classified = [
+    // Money has a folder of them and no other.
+    ...[...showing, ...Object.keys(exceptions)].map(name => "src/features/" + name + (name === "money" ? "/store" : "/repository.ts")),
+    // The store's second one, for makers and staff, and the rest of staff's.
+    "src/features/store/selling-repository.ts", "src/features/staff/store",
   ];
   /** Each repository that is only in one of the two lists. */
   const unmatched = (all: string[]) => [...all.filter(path => !classified.includes(path)), ...classified.filter(path => !all.includes(path))];
   expect(unmatched(found)).toEqual([]);
-  for (const path of ["src/features/shop/repository.ts", "src/features/store/other-repository.ts", "src/features/kit/selling-repository.ts"])
+  for (const path of ["src/features/shop/repository.ts", "src/features/store/other-repository.ts", "src/features/kit/selling-repository.ts", "src/features/kit/store"])
     expect(unmatched([...found, path])).toEqual([path]);
   for (const path of ["src/features/kit/repository.ts", "src/features/store/repository.ts", "src/features/store/selling-repository.ts"])
     expect(unmatched(found.filter(one => one !== path))).toEqual([path]);
@@ -702,8 +738,9 @@ it("keeps the record directly above the shell, with only library dependencies", 
     expect(target(path, from) ?? from, path).toMatch(/^src\/(?:lib|features\/record)\//);
 });
 
-describe("the store and the kit", () => {
+describe("the store, the kit and the money", () => {
   const store = "src/features/store/", players = store + "repository.ts", buying = store + "buying.ts";
+  const money = "src/features/money/", ledger = money + "store/ledger.ts", payday = money + "payday.ts";
   const all = (kinds = /\.ts$/): Source[] => files("src", kinds).map(path => [path]);
 
   /** The innermost named function a node is written in. */
@@ -736,15 +773,16 @@ describe("the store and the kit", () => {
   }
 
   it("each imports only the features named for it", () => {
-    const may = { kit: "shell|record|accounts|games|play|actions|kit", store: "record|accounts|membership|games|play|actions|kit|store" };
+    const may = { kit: "shell|record|accounts|games|play|actions|kit", store: "record|accounts|membership|games|play|actions|kit|store", money: "record|accounts|membership|games|play|store|money" };
     const strays = (name: keyof typeof may) => ([path, source]: Source) => imports(path, source).map(to => target(path, to) ?? "src/lib/")
       .filter(to => !new RegExp(`^src/(?:lib|features/(?:${may[name]}))/`).test(to)).map(to => `${path} -> ${to}`);
-    for (const name of ["kit", "store"] as const) expect(files("src/features/" + name).flatMap(path => strays(name)([path]))).toEqual([]);
+    for (const name of ["kit", "store", "money"] as const) expect(files("src/features/" + name).flatMap(path => strays(name)([path]))).toEqual([]);
     const kit = "src/features/kit/kit.ts", from = (path: string) => `import { one } from "${path}";`;
     proves(strays("kit"), [[kit, from("../store/store.ts")], [kit, from("../membership/membership.ts")], [kit, 'const one = await import("../studio/studio.ts");']],
       [[kit, from("../play/play.ts")], [kit, from("../shell/consent.ts")], [kit, from("../../lib/clock.ts")]]);
     proves(strays("store"), [[players, from("../checks/checks.ts")], [players, 'export { one } from "../staff/staff.ts";'], [players, from("../../routes/make/studio.server.ts")]],
       [[players, from("../kit/kit.ts")], [players, from("../membership/membership.ts")]]);
+    proves(strays("money"), [[payday, from("../staff/staff.ts")], [payday, from("../kit/kit.ts")]], [[payday, from("../store/store.ts")], [payday, 'import { z } from "zod";']]);
   });
 
   /** The functions that may read a draft, as `path name`: all for the maker, staff or the purge. A unit that writes one adds it here. */
@@ -775,10 +813,12 @@ describe("the store and the kit", () => {
     ]);
   });
 
+  const READS = /^(?:find\w+|count|aggregate|groupBy)$/;
+  /** A change of a table in SQL, or through another table's relation. */
+  const CHANGES = /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE)\s+(?!SKIP|NOWAIT|OF\b)|\b(?:create|update|upsert|delete|connect|disconnect|set)(?:Many|OrCreate)?\s*:/i;
   /** A sale, a check, a payment and a refund are added and read. The database refuses the rest too. */
   const kept = (one: Source) => uses(one, ["extraPurchase", "listingCheck", "membershipCharge", "membershipRefund"])
-    .filter(({ asks, text }) => asks ? !/^(?:create|createMany|find\w+|count|aggregate|groupBy)$/.test(asks)
-      : /\b(?:INSERT\s+INTO|UPDATE|DELETE\s+FROM|TRUNCATE)\s+(?!SKIP|NOWAIT|OF\b)|\b(?:create|update|upsert|delete|connect|disconnect|set)(?:Many|OrCreate)?\s*:/i.test(text))
+    .filter(({ asks, text }) => asks ? !READS.test(asks) && !/^create(?:Many)?$/.test(asks) : CHANGES.test(text))
     .map(({ text }) => `${one[0]} changes what is only added: ${text}`);
 
   it("nothing changes or removes a sale, a check, a payment or a refund", () => {
@@ -840,6 +880,122 @@ describe("the store and the kit", () => {
     const auth = { secret: "synthetic", baseURL: "https://example.test" };
     expect(storePaymentsOf({ auth: { ...auth, production: true } }).name).toBe("off");
     expect(storePaymentsOf({ auth: { ...auth, production: false } }).name).toBe("fake");
+  });
+
+  /** Entries and their lines are each added in one place, the ledger. Nothing changes or removes either. */
+  function posts(all: Source[]): string[] {
+    const writes = all.flatMap(one => uses(one, ["journalEntry", "journalLine"])
+      .filter(({ asks, text }) => asks ? !READS.test(asks) : CHANGES.test(text)).map(({ asks, text }) => ({ path: one[0], asks, text })));
+    const wrong = writes.filter(({ path, asks }) => path !== ledger || !/^create(?:Many)?(?:AndReturn)?$/.test(asks)).map(({ path, text }) => `${path} writes the ledger: ${text}`);
+    for (const table of [/journalEntry/i, /journalLine/i]) if (writes.filter(({ text }) => table.test(text)).length > 1) wrong.push(`${table} is written in more than one place`);
+    return wrong;
+  }
+
+  it("only the ledger adds an entry, once, and nothing changes one", () => {
+    expect(posts(all())).toEqual([]);
+    const entry = "tx.journalEntry.create({ data });", lines = "tx.journalLine.createMany({ data });";
+    expect(posts([[ledger, entry + lines], [payday, "tx.journalLine.findMany({})"]])).toEqual([]);
+    for (const [path, source] of [
+      [payday, entry], [ledger, entry + entry], [ledger, "tx.journalLine.updateMany({})"], [ledger, "tx.journalEntry.delete({})"], [ledger, "const { journalLine } = tx; journalLine.deleteMany();"],
+      [ledger, 'tx.$executeRaw`UPDATE "JournalLine" SET amount = 0`'], ["src/features/accounts/repository.ts", "tx.user.update({ data: { journalLines: { deleteMany: {} } } })"],
+    ] as const) expect(posts([[path, source]]), source).not.toEqual([]);
+  });
+
+  /** One call sends money, in `payday.ts`, and only the payday job uses the function around it. `answers.ts` hands the call on. */
+  function sends(all: Source[]): string[] {
+    const wrong: string[] = [];
+    let calls = 0;
+    for (const [path, source] of all) {
+      const text = source ?? readFileSync(path, "utf8");
+      if (/\bsendNext\b/.test(text) && path !== payday && !path.startsWith("src/routes/jobs/payouts/") && /\bsendNext\b/.test(code(path, source))) wrong.push(path + " uses sendNext");
+      if (path === money + "answers.ts" || !/\bsend\b/.test(text) || !path.startsWith(money) && !/payouts/i.test(text)) continue;
+      (function visit(node: ts.Node) {
+        const from = ts.isPropertyAccessExpression(node) && node.name.text === "send" || ts.isElementAccessExpression(node) && /^["'`]send["'`]$/.test(node.argumentExpression.getText())
+          ? node.expression.getText() : ts.isBindingElement(node) && (node.propertyName ?? node.name).getText() === "send" ? "payouts" : "";
+        if (from && (path.startsWith(money) || /payouts/i.test(from))) { if (path !== payday || ++calls > 1) wrong.push(path + " sends money: " + node.getText()); }
+        ts.forEachChild(node, visit);
+      })(parse(path, source));
+    }
+    return wrong;
+  }
+
+  it("one call sends money, and only the payday job reaches it", () => {
+    expect(sends(all())).toEqual([]);
+    const send = "export const sendNext = () => payouts.send(one);", job = "src/routes/jobs/payouts/+server.ts";
+    expect(sends([[payday, send], [job, "await sendNext(root);"], ["src/features/accounts/auth.ts", "// Payouts are not here.\nmailer.send(one);"]])).toEqual([]);
+    for (const [path, source] of [
+      [payday, "port.send(one);"], [job, "payoutsOf(root).send(one);"], [money + "cash-out.ts", "port.send(one);"], [money + "cash-out.ts", "const { send } = port;"],
+      ["src/routes/api/staff/money/payday/+server.ts", "await sendNext(root);"], ["src/features/staff/refunds.ts", 'payouts["send"](one);'],
+    ] as const) expect(sends([[payday, send], [path, source]]), source).not.toEqual([]);
+  });
+
+  /** Only `adapters.ts` has the fakes, and no service of the money asks anyone outside Ruken for anything, or signs for a wallet. */
+  function moneyOutside([path, source]: Source): string[] {
+    const loaded = imports(path, source).map(from => target(path, from) ?? from), wrong: string[] = [];
+    if (path !== money + "adapters.ts" && loaded.some(to => to.startsWith(money + "fake-") || to === money + "store/fake-rows.ts" && !path.startsWith(money + "fake-"))) wrong.push(path + " imports a fake");
+    if (path.startsWith(money) && path.endsWith(".ts") && (loaded.some(to => /(?:^|\/)coinflow(?:\.ts)?$|solana|ethers|viem|web3|^@noble\/|tweetnacl/.test(to)) || /\bfetch\b/.test(code(path, source))))
+      wrong.push(path + " reaches a provider or a wallet");
+    return wrong;
+  }
+
+  it("the money reaches no provider, and production never gets a fake", async () => {
+    expect(all(/\.(?:ts|svelte)$/).flatMap(moneyOutside)).toEqual([]);
+    proves(moneyOutside, [
+      [payday, 'import { fakePayouts } from "./fake-payouts.ts";'], ["src/routes/studio/money/+page.server.ts", 'import { fakeRows } from "../../../features/money/store/fake-rows.ts";'],
+      [payday, 'await fetch("https://example.test");'], [payday, 'import { one } from "../membership/coinflow.ts";'], [payday, 'import { Keypair } from "@solana/web3.js";'],
+    ], [[money + "adapters.ts", 'import { fakePayouts } from "./fake-payouts.ts";'], [money + "fake-tax.ts", 'import type { FakeRows } from "./store/fake-rows.ts";'], [payday, "// No fetch here."]]);
+    const { moneyOn, payoutsOf, takingsOf, taxFormsOf } = await import("../src/features/money/adapters.ts");
+    const root = (production: boolean) => ({ auth: { production, secret: "synthetic", baseURL: "https://example.test" } });
+    for (const [production, name] of [[true, "off"], [false, "fake"]] as const) {
+      expect([takingsOf, payoutsOf, taxFormsOf].map(of => of(root(production)).name)).toEqual([name, name, name]);
+      expect(moneyOn(root(production))).toBe(!production);
+    }
+  });
+
+  /** Money is whole cents. Only `sums.ts` divides them, and one place writes them as dollars. */
+  function fractions(all: Source[]): string[] {
+    let written = 0;
+    return all.filter(([path]) => path.startsWith(money) && path !== money + "sums.ts").flatMap(([path, source]) =>
+      [...code(path, source).matchAll(/\bparseFloat\b|\btoFixed\b|(\.format\([^;]*?)?\/\s*100n?\b/g)].filter(([, format]) => !format || ++written > 1).map(([found]) => `${path} makes a fraction: ${found}`));
+  }
+
+  it("money is whole cents everywhere but where it is written out", () => {
+    expect(fractions(all(/\.(?:ts|svelte)$/))).toEqual([]);
+    const dollars = "export const dollars = (cents: number) => usd.format(cents / 100);";
+    expect(fractions([[money + "daily.ts", dollars], [money + "sums.ts", "cents * 50n / 100n;"], [store + "rows.ts", "cents / 100;"], [payday, "cents / 1000;"]])).toEqual([]);
+    for (const source of ["const half = cents / 100;", "cents * 70n / 100n;", "cents.toFixed(2);", "Number.parseFloat(text);", dollars])
+      expect(fractions([[money + "daily.ts", dollars], [payday, source]]), source).not.toEqual([]);
+  });
+
+  /** A bank's token and a wallet's address are read only where someone is paid or sees their own, and by the fakes. */
+  function whereToPay([path, source]: Source): string[] {
+    if (!path.startsWith(money + "store/") || ["ways", "payday", "fake-rows"].some(name => path === `${money}store/${name}.ts`)) return [];
+    // A read that names no columns brings them all.
+    return [...code(path, source).matchAll(/\b(?:address|token)\b|\b(?:payoutWay|rukenWay)\s*\.\s*find\w+\((?![^;]*\bselect\b)[^;]*|\bpayoutWays\s*:\s*(?:true\b|\{(?![^;]*\bselect\b)[^;]*)/g)]
+      .map(([found]) => `${path} reads where someone is paid: ${found}`);
+  }
+
+  it("only the ways and the payday read an address or a token", () => {
+    expect(all().flatMap(whereToPay)).toEqual([]);
+    const desk = money + "store/desk.ts";
+    proves(whereToPay, [
+      [desk, "db.payoutWay.findMany({ where, select: { token: true } });"], [desk, 'db.$queryRaw`SELECT "address" FROM "PayoutWay"`;'], [desk, "db.payoutWay.findMany({ where });"],
+      [desk, "db.rukenWay.findFirst();"], [desk, "db.user.findMany({ select: { payoutWays: true } });"],
+    ], [
+      [desk, "db.payoutWay.findMany({ where, select: { last4: true, kind: true } });"], [desk, "db.user.findMany({ select: { payoutWays: { select: { last4: true } } } });"],
+      [money + "store/ways.ts", "db.payoutWay.findMany({ where });"],
+    ]);
+  });
+
+  /** Whether an owner is alone is asked with `atWork()`, by who could say yes to this ask. `solo` is another question. */
+  const asksSolo = ([path, source]: Source) => /^src\/(?:features\/staff\/money|routes\/(?:api\/)?staff\/money(?:-held)?)\//.test(path) && /\bsolo\b/.test(code(path, source)) ? [path + " reads solo"] : [];
+
+  it("no money room or press reads solo", () => {
+    expect(all(/\.(?:ts|svelte)$/).flatMap(asksSolo)).toEqual([]);
+    proves(asksSolo, [
+      ["src/features/staff/money/Payday.svelte", "{#if view.solo}one{/if}"], ["src/routes/staff/money/+page.server.ts", "const { solo } = staff;"],
+      ["src/routes/staff/money-held/+page.server.ts", "staff.solo;"], ["src/routes/api/staff/money/fix/+server.ts", "staff.solo;"],
+    ], [["src/routes/staff/money/+page.server.ts", "// Not solo.\nconst alone = true;"], ["src/features/staff/AskCard.svelte", "{w.solo}"]]);
   });
 });
 

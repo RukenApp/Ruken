@@ -62,7 +62,7 @@ export function statementsOf(source: string, separator: ";" | "," = ";"): string
 }
 
 /**
- * Throws on anything but one transaction that holds the lock timeout and then the six kinds below, each on a table this
+ * Throws on anything but one transaction that holds the lock timeout and then the seven kinds below, each on a table this
  * same file creates. `prisma migrate deploy` sends each statement on its own, so the file has to open the transaction:
  * without one SET LOCAL does nothing, and a migration that fails halfway leaves its first half behind.
  */
@@ -84,8 +84,9 @@ export function audit(source: string) {
     }
     const target = /^ALTER TABLE "(\w+)" ADD CONSTRAINT "\w+"\s+(?:CHECK|FOREIGN KEY)\s*\(/.exec(statement)
       ?? /^CREATE (?:UNIQUE )?INDEX "\w+" ON "(\w+)"\s*\(/.exec(statement)
-      ?? /^CREATE TRIGGER "\w+" BEFORE (?:UPDATE OR DELETE|TRUNCATE) ON "(\w+)"\s/.exec(statement);
-    if (!target) throw new Error(`Not one of the six kinds: ${statement}`);
+      ?? /^CREATE TRIGGER "\w+" BEFORE (?:INSERT|UPDATE|UPDATE OR DELETE|TRUNCATE) ON "(\w+)"\s/.exec(statement)
+      ?? /^CREATE CONSTRAINT TRIGGER "\w+" AFTER INSERT ON "(\w+)"\s+DEFERRABLE INITIALLY DEFERRED\s/.exec(statement);
+    if (!target) throw new Error(`Not one of the seven kinds: ${statement}`);
     if (statement.startsWith("ALTER") && statementsOf(statement, ",").length > 1) throw new Error(`More than one action: ${statement}`);
     if (!created.has(target[1]!)) throw new Error(`"${target[1]!}" is not made by this file: ${statement}`);
   }
