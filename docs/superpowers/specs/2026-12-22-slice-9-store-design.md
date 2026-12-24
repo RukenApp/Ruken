@@ -392,6 +392,7 @@ An extra or an achievement goes through the Check machine of `map/studio.md`: dr
 `decideListing()` in `src/features/checks/repository.ts` runs one transaction: lock the game, lock the draft, refuse one that is no longer `waiting` (its maker or a purge took it back) or an old `version`, add the `ListingCheck` row, and call `acceptExtra(tx, …)` or `acceptAchievement(tx, …)`, which write the accepted row, an extra's with the draft's `version`, and delete the draft; then `appendRecord(tx, …)`.
 
 - **A new one keeps its draft's id**, so its address in Studio still works. A change keeps the accepted row, with its place, its code and whether its maker took it out of the store. A picture that nothing shows any more is deleted once the answer is saved.
+- A maker's list is read as it was at one moment (repeatable read), so one that is accepted meanwhile is in it once.
 - Nobody answers about their own game's, unless nobody else on staff could, as for a game (`decided`). One of a game that Ruken took down is not in the queue and can't be answered.
 - The line is about the draft's id, as an `extra` or an `achievement`, and holds the reasons' codes. `ListingCheck` names its game after the draft is deleted. In a first week it is a call to look over, as every call on a game is.
 - Something else needs staff's own line. Any other reason can have one.

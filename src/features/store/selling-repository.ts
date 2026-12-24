@@ -22,16 +22,19 @@ const answers = { id: true, code: true, kind: true, name: true, says: true, pric
 const drafted = { ...answers, state: true } as const;
 
 /** Every extra a person at Ruken accepted for a game, each with the change its maker is working on, and the new ones. */
-export async function extrasFor(gameId: string, db: Prisma.TransactionClient = prisma()) {
-  const accepted = await db.gameExtra.findMany({ where: { gameId }, orderBy: [{ position: "asc" }, { id: "asc" }],
+async function extrasIn(tx: Prisma.TransactionClient, gameId: string) {
+  const accepted = await tx.gameExtra.findMany({ where: { gameId }, orderBy: [{ position: "asc" }, { id: "asc" }],
     select: { ...answers, offAt: true, extraDraft: { select: drafted }, _count: { select: { extraPurchases: true } } } });
-  const fresh = await db.extraDraft.findMany({ where: { gameId, extraId: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: drafted });
+  const fresh = await tx.extraDraft.findMany({ where: { gameId, extraId: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: drafted });
   return { fresh, accepted: accepted.map(({ extraDraft: change, _count, ...extra }) => ({ ...extra, change, sold: _count.extraPurchases })) };
 }
 
+/** The same, all as it was at one moment, so one that is accepted meanwhile is in it once. */
+export const extrasFor = (gameId: string) => prisma().$transaction(tx => extrasIn(tx, gameId), { isolationLevel: "RepeatableRead" });
+
 function extraStore(tx: Prisma.TransactionClient, gameId: string) {
   return {
-    all: () => extrasFor(gameId, tx),
+    all: () => extrasIn(tx, gameId),
     /** The accepted one and what is being worked on: the change beside it, or a new extra. A change always keeps its extra's code. */
     async extraBy(which: Which) {
       const extra = await tx.gameExtra.findFirst({ where: { gameId, ...which }, select: { ...answers, offAt: true } });

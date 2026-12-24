@@ -29,16 +29,19 @@ const answers = { id: true, code: true, title: true, description: true, hidden: 
 const drafted = { ...answers, state: true, version: true } as const;
 
 /** Every achievement a person at Ruken accepted for a game, retired ones too, each with the change its maker is working on, and the new ones. */
-export async function achievementsFor(gameId: string, db: Prisma.TransactionClient = prisma()) {
-  const listed = await db.gameAchievement.findMany({ where: { gameId }, orderBy: [{ position: "asc" }, { id: "asc" }],
+async function achievementsIn(tx: Prisma.TransactionClient, gameId: string) {
+  const listed = await tx.gameAchievement.findMany({ where: { gameId }, orderBy: [{ position: "asc" }, { id: "asc" }],
     select: { ...answers, retired: true, achievementDraft: { select: drafted }, _count: { select: { players: true } } } });
-  const fresh = await db.achievementDraft.findMany({ where: { gameId, achievementId: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: drafted });
+  const fresh = await tx.achievementDraft.findMany({ where: { gameId, achievementId: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: drafted });
   return { fresh, listed: listed.map(({ achievementDraft: change, _count, ...award }) => ({ ...award, change, earned: _count.players })) };
 }
 
+/** The same, all as it was at one moment, so one that is accepted meanwhile is in it once. */
+export const achievementsFor = (gameId: string) => prisma().$transaction(tx => achievementsIn(tx, gameId), { isolationLevel: "RepeatableRead" });
+
 function achievementStore(tx: Prisma.TransactionClient, gameId: string) {
   return {
-    all: () => achievementsFor(gameId, tx),
+    all: () => achievementsIn(tx, gameId),
     /** The one that is out and what is being worked on: the change beside it, or a new one. A change always keeps its code. */
     async achievementBy(which: WhichAchievement) {
       const listed = await tx.gameAchievement.findFirst({ where: { gameId, ...which }, select: { ...answers, retired: true } });

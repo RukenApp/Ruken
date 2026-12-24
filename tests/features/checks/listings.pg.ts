@@ -3,9 +3,9 @@ import { seed } from "../../../scripts/seed-preview.ts";
 import { ACHIEVEMENT_DRAFT, EXTRA_DRAFTS, EXTRAS, storeId } from "../../../scripts/seed-store.ts";
 import { checksRepository, createChecks, type ListingCall } from "../../../src/features/checks/checks.ts";
 import { createGames, gamesRepository, ownGameOr404 } from "../../../src/features/games/games.ts";
-import { makingAchievements } from "../../../src/features/kit/kit.ts";
+import { acceptAchievement, makingAchievements } from "../../../src/features/kit/kit.ts";
 import { gamesOf } from "../../../src/features/staff/repository.ts";
-import { extraPicture, makingExtras } from "../../../src/features/store/store.ts";
+import { acceptExtra, extraPicture, makingExtras } from "../../../src/features/store/store.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -125,6 +125,25 @@ it("puts out a new achievement and changes one that is out, and whoever earned i
   expect(await db.achievementDraft.count({ where: { id: { in: [id, change.id] } } })).toBe(0);
   expect((await makingAchievements(await own(), clock).list()).find(row => row.id === id)).toMatchObject({ state: "live", change: null });
   expect(await lines(change.id)).toMatchObject([{ action: "listing.accept", subjectKind: "achievement" }]);
+}));
+
+it("keeps one that is accepted while its maker reads their list in it, once", () => inside(async () => {
+  type Tx = Parameters<typeof acceptExtra>[0];
+  const owner = await own(), extras = makingExtras(files, owner, clock), awards = makingAchievements(owner, clock), { id } = await extra(), { id: awardId } = await award();
+  const cases: [string, string, () => Promise<{ id: string }[]>, (tx: Tx) => Promise<unknown>][] = [
+    ["ExtraDraft", id, extras.list, tx => acceptExtra(tx, id, at)], ["AchievementDraft", awardId, awards.list, tx => acceptAchievement(tx, awardId)]];
+  for (const [table, draft, list, accept] of cases) {
+    // The list has read what is out and waits here for the drafts, and the yes is kept before it reads them.
+    const reading = await db.$transaction(async tx => {
+      await tx.$executeRawUnsafe(`LOCK TABLE "${table}" IN ACCESS EXCLUSIVE MODE`);
+      const answer = list();
+      while (!(await tx.$queryRaw<unknown[]>`SELECT 1 FROM pg_locks WHERE NOT granted AND relation = ${`"${table}"`}::text::regclass`).length) await Bun.sleep(5);
+      await accept(tx);
+      return { answer };
+    }, { timeout: 20_000 });
+    expect((await reading.answer).filter(row => row.id === draft), table).toHaveLength(1);
+    expect((await list()).filter(row => row.id === draft), table).toMatchObject([{ change: null }]);
+  }
 }));
 
 it("sends one back with its reasons and staff's line, and takes the next version", async () => {
