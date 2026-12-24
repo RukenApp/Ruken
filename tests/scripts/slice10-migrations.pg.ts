@@ -109,7 +109,10 @@ const months = { MoneyIn: "period", MoneyBack: "period", StudioLine: "period", M
 /** Each rule, with SQL it refuses and SQL beside it that goes in. */
 function rules(): Rule[] {
   const membership = { kind: "'membership'", gameId: "NULL", makerUserId: "NULL" };
-  const line = (kind: string, bad: string, fine: string) => check("StudioLine", "cents", { kind: `'${kind}'`, cents: bad }, { kind: `'${kind}'`, cents: fine });
+  const line = (kind: string, bad: string, fine: string) => {
+    const change = { kind: `'${kind}'`, ...(kind === "fix" && { aboutPeriod: "'2027-02'" }) };
+    return check("StudioLine", "cents", { ...change, cents: bad }, { ...change, cents: fine });
+  };
   return [
     ...Object.entries(months).flatMap(([table, column]) =>
       ["'2027-13'", "'2027-00'", "'2027-3'", "'2027-03-01'"].map(bad => check(table, column, { [column]: bad }, { [column]: "'2027-12'" }))),
@@ -134,6 +137,8 @@ function rules(): Rule[] {
     check("MoneyBack", "parts", { cents: "0", makersCents: "0", rukenCents: "0", lostCents: "0" }, { makersCents: "530", rukenCents: "-75" }),
     line("fan", "-1", "1"), line("dispute_back", "-1", "1"), line("fan_back", "1", "-1"), line("dispute", "1", "-1"),
     line("fan", "0", "235"), line("dispute", "0", "-319"), line("fix", "0", "1"), line("fix", "0", "-1"),
+    ...["NULL", "'2027-00'", "'2027-05'"].map(bad => check("StudioLine", "aboutPeriod", { kind: "'fix'", aboutPeriod: bad }, { kind: "'fix'", aboutPeriod: "'2027-04'" })),
+    check("StudioLine", "aboutPeriod", { aboutPeriod: "'2027-02'" }),
 
     twice("MoneyIn", "kind_sourceId_key", { id: "'2'", paymentId: "'pay-2'" }, { ...membership, id: "'2'", paymentId: "'pay-2'" }),
     twice("MoneyIn", "paymentId_key", { id: "'2'", sourceId: "'sale-2'" }, { id: "'2'", sourceId: "'sale-2'", paymentId: "'pay-2'" }),

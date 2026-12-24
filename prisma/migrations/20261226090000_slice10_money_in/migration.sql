@@ -59,6 +59,7 @@ CREATE TABLE "StudioLine" (
     "cents" INTEGER NOT NULL,
     "gameId" TEXT,
     "says" TEXT,
+    "aboutPeriod" TEXT,
     "at" TIMESTAMPTZ NOT NULL,
 
     CONSTRAINT "StudioLine_pkey" PRIMARY KEY ("id")
@@ -162,6 +163,11 @@ ALTER TABLE "StudioLine" ADD CONSTRAINT "StudioLine_cents_check"
 
 ALTER TABLE "StudioLine" ADD CONSTRAINT "StudioLine_period_check"
     CHECK ("period" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$');
+
+-- A fix names the month it puts right: its own or an earlier one. No other line does.
+ALTER TABLE "StudioLine" ADD CONSTRAINT "StudioLine_aboutPeriod_check"
+    CHECK (CASE WHEN "kind" = 'fix' THEN "aboutPeriod" IS NOT NULL AND "aboutPeriod" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$' AND "aboutPeriod" <= "period"
+        ELSE "aboutPeriod" IS NULL END);
 
 ALTER TABLE "MonthCheck" ADD CONSTRAINT "MonthCheck_period_check"
     CHECK ("period" ~ '^[0-9]{4}-(0[1-9]|1[0-2])$');
