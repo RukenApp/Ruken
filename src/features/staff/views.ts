@@ -81,9 +81,9 @@ export const choicesOf = (reasons: Record<string, string>) => Object.entries(rea
 export const toReport = ({ count, since, now }: { count: number; since: string; now: number }, { childSafety, locale }: StaffWords) =>
   childSafety.toReport(count, waited(since, now, locale));
 
-/** A day in full, such as December 29, 2026. Ruken's days are Chicago's. */
+/** A day in full, such as December 29, 2026. Ruken's days are Chicago's. A day with no hour is given its noon, which is the same day there. */
 export const dayOf = (at: string, locale: string) =>
-  new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "America/Chicago" }).format(new Date(at));
+  new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "America/Chicago" }).format(new Date(/^\d{4}-\d\d-\d\d$/.test(at) ? at + "T18:00:00Z" : at));
 
 /** How a part of Ruken is now. Nobody else does the AI's writing while it rests. */
 export const serviceLine = (name: string, state: ServiceState, up: StaffWords["setUp"]["up"]) => name === "writer" && state === "resting" ? up.rests : up[state];

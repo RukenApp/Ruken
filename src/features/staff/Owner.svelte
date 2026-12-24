@@ -39,8 +39,7 @@
   const takers = $derived(room ? view.people.filter(({ job }) => !inJob(job, room)) : []);
   const taker = $derived(takers.find(({ id }) => id === picked)), takes = $derived(!!taker && !!room && taker.ticks.includes(room));
   const holders = (tick: Tick) => view.people.filter(one => has(one, tick)).map(({ name }) => name).join(", ") || w.who.nobody;
-  /** A picked day has no hour, and noon there is the same day in Chicago. */
-  const dayIn = (day?: string) => day ? dayOf(day + "T18:00:00Z", locale) : "";
+  const dayIn = (day?: string) => day ? dayOf(day, locale) : "";
 
   function ask(what: "away" | Tick) {
     [asking, picked, says, toast, from, until, shown] = [what, what === "away" && leads.length === 1 ? leads[0]!.id : "", "", { message: "", bad: false }, undefined, undefined, view.today.slice(0, 7)];

@@ -9,7 +9,7 @@
   const w = pickStaffWords(getWords().locale);
 </script>
 
-<div data-look-again-row><Row icon="restart" title={w.lookAgain.title} line={[w.desk.waiting(n), others && w.lookAgain.others(others, n)].filter(Boolean).join(" · ")} href={LOOK_AGAIN} /></div>
+<div data-look-again-row><Row icon="restart" title={w.lookAgain.title} line={[w.desk.waiting(n), others && (others === n ? w.lookAgain.allOthers : w.lookAgain.others(others))].filter(Boolean).join(" · ")} href={LOOK_AGAIN} /></div>
 
 <style>
   div { border-radius: var(--radius-field); background: var(--felt-raised); padding-inline: var(--space-2); }

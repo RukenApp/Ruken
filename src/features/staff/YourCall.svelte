@@ -69,8 +69,7 @@
   {:else}
     {#if decision}
       <p data-decision><b>{call}</b><br />{momentOf(decision.at, locale)}</p>
-      <!-- A day has no hour, and noon there is the same day in Chicago. -->
-      {#if decision.day}<p>{all.gameCase.goesOut(dayOf(decision.day + "T18:00:00Z", locale))}</p>{/if}
+      {#if decision.day}<p>{all.gameCase.goesOut(dayOf(decision.day, locale))}</p>{/if}
     {/if}
     {#if theirs}<p>{own[theirs]}</p>{:else}
     {#if phase === "failed" && !action}<p role="alert">{message}</p>{/if}

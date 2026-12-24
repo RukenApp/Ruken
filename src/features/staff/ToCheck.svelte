@@ -25,7 +25,7 @@
   </Tile>
   {#snippet side()}
     <Tile title={w.friday}>
-      <small>{dayOf(view.week.day + "T18:00:00Z", locale)}</small>
+      <small>{dayOf(view.week.day, locale)}</small>
       <b>{w.seats(view.week.taken, view.week.seats)}</b>
       <ProgressBar value={view.week.taken / view.week.seats} label={w.friday} />
     </Tile>
