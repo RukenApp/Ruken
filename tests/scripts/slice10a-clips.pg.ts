@@ -21,7 +21,7 @@ const tables = ["CreatorPost", "LockedPostDeleted", "FanClip", "FanClipSent", "C
 const states = ["draft", "making", "waiting", "failed", "sent_back", "shown", "live", "ended", "taken_down", "locked", "deleted"];
 const enums: Record<string, string[]> = { CreatorPostKind: ["clip", "stream"], CreatorPostState: states };
 /** The functions it adds, each a guard that names its trigger when it refuses. */
-const guards = ["CreatorPost_moves", "CreatorPost_starts", "FanClip_of_clip", "LockedPostDeleted_locked"];
+const guards = ["CreatorPost_moves", "CreatorPost_starts", "FanClip_changes", "FanClip_of_clip", "LockedPostDeleted_locked"];
 const triggers = [...guards, "CreatorPost_forward_only", "CreatorPost_forward_only_truncate", "CreatorReport_answered", "FanClipSent_append_only",
   "FanClipSent_append_only_truncate", "LockedPostDeleted_append_only", "LockedPostDeleted_append_only_truncate"];
 const indexes = ["CreatorMark_postId_kind_idx", "CreatorMark_userId_kind_at_idx", "CreatorNotice_at_idx", "CreatorNotice_userId_at_idx",
@@ -67,7 +67,7 @@ const LATER = "now() + interval '1 day'";
 const good: Record<string, Change> = {
   CreatorPost: { id: "'p'", kind: "'clip'", creatorUserId: "'maker'", gameId: "'g'", state: "'draft'", createdAt: "now()" },
   LockedPostDeleted: { postId: "'p'", at: "now()" },
-  FanClip: { postId: "'p'", says: "'Level 4'", type: "'video/mp4'", bytes: "1" },
+  FanClip: { postId: "'p'", uploads: "1", round: "1", cameAt: "now()", says: "'Level 4'", type: "'video/mp4'", bytes: "1" },
   FanClipSent: { postId: "'p'", round: "1", at: "now()" },
   CreatorMark: { userId: "'player'", postId: "'p'", kind: "'like'", at: "now()" },
   CreatorReport: { id: "'r'", userId: "'player'", postId: "'p'", reason: "'child'", madeAt: "now()", changedAt: "now()" },
@@ -77,6 +77,10 @@ const good: Record<string, Change> = {
 };
 /** What a clip has once its sizes are made. */
 const made = { sizes: "ARRAY[240,1080]", encodedAt: "now()", durationMs: "60500", width: "1080", height: "1920", tries: "1" };
+/** What it has before that, as its file came in. */
+const blank = { sizes: "'{}'", encodedAt: "NULL", durationMs: "NULL", width: "NULL", height: "NULL", tries: "0", failed: "NULL" };
+/** What an upload changes when it starts, and when its file is here. */
+const begun = { uploads: '"uploads"+1' }, came = { ...begun, round: '"uploads"+1', cameAt: "now()", type: "'video/webm'", bytes: "2" };
 const row = (table: string, change: Change = {}) => {
   const columns = { ...good[table], ...change };
   return `INSERT INTO "${table}" (${Object.keys(columns).map(name => `"${name}"`).join(",")}) VALUES (${Object.values(columns).join(",")});`;
@@ -93,10 +97,12 @@ function changes(from: string, to: string, was: string, time: string): Change {
   };
   return each[to] ?? {};
 }
-/** A post's next clip, and the row that says it was sent. Every move to `making` needs one. */
-const send = (first: boolean, time: string, id = "p") =>
-  (first ? row("FanClip", { postId: `'${id}'` }) : update("FanClip", { round: "\"round\"+1" }, `"postId"='${id}'`)) +
+const upload = (id = "p") => update("FanClip", came, `"postId"='${id}'`);
+/** The row that says a post's clip was sent. Every move to `making` needs one. */
+const sent = (time: string, id = "p") =>
   `INSERT INTO "FanClipSent" ("postId","round","at") SELECT "postId","round",${time} FROM "FanClip" WHERE "postId"='${id}';`;
+/** A post's next clip, and that row. */
+const send = (first: boolean, time: string, id = "p") => (first ? row("FanClip", { postId: `'${id}'` }) : upload(id)) + sent(time, id);
 /** One move, with what it needs beside it. `wrong` is what it changes instead, or too. */
 const step = (from: string, to: string, { was = from, time = "now()", id = "p", wrong = {} as Change } = {}) =>
   (to === "making" ? send(from === "draft", time, id) : "") + update("CreatorPost", { state: `'${to}'`, ...changes(from, to, was, time), ...wrong }, `id='${id}'`);
@@ -129,6 +135,15 @@ function rules(): Rule[] {
   const waiting = walk("clip", "waiting"), shown = walk("clip", "shown"), down = walk("clip", "taken_down"), sentBack = walk("clip", "sent_back");
   const stream = { kind: "'stream'", state: "'live'", shownAt: "now()" }, inLock = walk("clip", "shown", { locked: true });
   const again = sentBack + step("sent_back", "making", { time: LATER }), making = (sentAt: string) => update("CreatorPost", { state: "'making'", why: "NULL", sentAt });
+  /** A change to a clip's row that is refused, and one beside it that isn't. */
+  const clip = (start: string, bad: Change, fine: Change = { ...made, failed: "'ours'" }): Rule =>
+    ["FanClip_changes", start + update("FanClip", bad), start + update("FanClip", fine)];
+  const noFile = { cameAt: "NULL" }, draft = walk("clip", "draft") + row("FanClip"), empty = { uploads: "0", round: "0", ...noFile };
+  const everyState = [["draft", draft] as const, ["deleted", walk("clip", "deleted") + row("FanClip")] as const,
+    ...Object.keys(way.clip).filter(state => state !== "draft" && state !== "deleted").map(state => [state, walk("clip", state)] as const),
+    ...Object.keys(back.clip).map(was => ["locked", walk("clip", was, { locked: true })] as const)];
+  const never: Change[] = [{ round: '"round"-1' }, { uploads: '"uploads"-1' }, { type: "'video/webm'" }, { bytes: "2" }, { cameAt: LATER }, { postId: "'p-2'" },
+    { ...came, ...noFile }], open: Change[] = [came, begun, { says: "'Level 5'" }, { says: "NULL" }];
   return [
     ...(["clip", "stream"] as const).flatMap(kind => states.filter(state => state !== starts[kind])
       .map((state): Rule => ["CreatorPost_starts", row("CreatorPost", { kind: `'${kind}'`, state: `'${state}'` }), walk(kind, starts[kind])])),
@@ -150,10 +165,28 @@ function rules(): Rule[] {
     last("down_check", down, "taken_down", "shown", { downAt: "now()", downById: "'staff'" }),
     // A clip goes to be made with a row of its own that says it was sent then: not without one, with the last one's, or with one for another clip.
     ...[walk("clip", "draft") + row("FanClip") + making("now()"), sentBack + making("now()"), sentBack + send(false, LATER) + making("now()"),
-      sentBack + send(false, LATER) + making("NULL"), sentBack + row("FanClipSent", { round: "2", at: LATER }) + making(LATER)]
+      sentBack + send(false, LATER) + making("NULL"), sentBack + row("FanClipSent", { round: "2", at: LATER }) + making(LATER),
+      sentBack + upload() + update("FanClip", noFile) + sent(LATER) + making(LATER)]
       .map((bad): Rule => ["CreatorPost_moves", bad, again]),
+    // What is shown is the clip that was sent. One that came in after that isn't, by a person's look or by the Owner's answer.
+    ...["sent_back", "failed"].map((was): Rule => {
+      const after = was === "failed" ? step(was, "locked") + step("locked", "shown", { was }) : step(was, "shown");
+      return ["CreatorPost_moves", walk("clip", was) + upload() + after, walk("clip", was) + after];
+    }),
 
-    ["FanClip_of_clip", walk("stream", "live") + row("FanClip"), withPost("FanClip")], check("FanClip", "round", { round: "0" }, { round: "2" }),
+    // In every state: a clip's file and words change only while another one can take its place, and the file only with its number, which goes up.
+    ...everyState.flatMap(([state, start]) => [
+      ...never.map(bad => clip(start, bad)),
+      ...open.map(change => ["draft", "sent_back", "failed"].includes(state) || state === "deleted" && change.says === "NULL"
+        ? clip(start, { bytes: "2" }, change) : clip(start, change)),
+    ]),
+    // Another file starts with nothing measured, and one that was never sent can go again.
+    ...Object.keys(blank).map(column => clip(sentBack + update("FanClip", { ...made, failed: "'ours'" }),
+      { ...came, ...blank, [column]: `"${column}"` }, { ...came, ...blank })),
+    ["FanClip_changes", sentBack + update("FanClip", noFile), sentBack + upload() + update("FanClip", noFile)],
+    ["FanClip_changes", shown + update("FanClip", noFile), draft + update("FanClip", noFile)],
+    ["FanClip_of_clip", walk("stream", "live") + row("FanClip"), withPost("FanClip")],
+    ...[{ round: "2" }, { round: "-1" }, { round: "0" }].map(bad => check("FanClip", "round", bad, empty)), check("FanClipSent", "round", { round: "0" }, { round: "2" }),
     ...shaped("FanClip_failed_check", words.failed, failed => withPost("FanClip", { failed })),
     check("FanClip", "says", { says: long(101) }, { says: long(100) }), check("FanClip", "says", { says: "''" }, { says: "NULL" }),
     check("FanClip", "bytes", { bytes: "95000001" }, { bytes: "95000000" }), check("FanClip", "bytes", { bytes: "0" }),
@@ -329,13 +362,16 @@ it("adds only new objects, moves a post only as drawn, refuses to drop rows, res
       await expect(undone(full, report + answer(as) + update("CreatorReport", change)), as + JSON.stringify(change))
         .rejects.toThrow("CreatorReport is append-only: UPDATE");
 
-    // A deletion and the Owner's answer in the same moment: the second waits for the first, and then sees it.
+    // Two at once, a deletion and the Owner's answer or a new file and the Post of another tab: the second waits for the first, and then sees it.
     const [{ pid }] = (await beside.query<{ pid: number }>("SELECT pg_backend_pid() AS pid")).rows as [{ pid: number }];
     const isHeld = async () => (await admin.query("SELECT 1 FROM pg_stat_activity WHERE pid=$1 AND wait_event_type='Lock'", [pid])).rowCount;
     const cleared = (which: string) => step("locked", "shown", { was: "shown", id: which });
     const gone = (which: string) => row("LockedPostDeleted", { postId: `'${which}'` });
-    for (const [which, first, next, error] of [["one", gone, cleared, "it goes to deleted"], ["two", cleared, gone, "is not locked"]] as const) {
-      await full.query(walk("clip", "shown", { locked: true, id: which }));
+    const posts = (which: string) => sent(LATER, which) + update("CreatorPost", { state: "'making'", why: "NULL", sentAt: LATER }, `id='${which}'`);
+    const locked = (id: string) => walk("clip", "shown", { locked: true, id }), refilled = (id: string) => walk("clip", "sent_back", { id }) + upload(id);
+    for (const [which, start, first, next, error] of [["one", locked, gone, cleared, "it goes to deleted"], ["two", locked, cleared, gone, "is not locked"],
+      ["three", refilled, posts, upload, "while it is making"], ["four", refilled, upload, posts, "no row says that this clip was sent then"]] as const) {
+      await full.query(start(which));
       await full.query("BEGIN");
       await full.query(first(which));
       const other = beside.query(next(which)).then(() => "went in", (refused: Error) => refused.message);

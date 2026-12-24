@@ -31,7 +31,8 @@ enum CreatorPostState {
 /// "CreatorPost_times_check" (`sentAt` on a clip that is past its draft, `shownAt` on what people could see), "CreatorPost_why_check" (a short
 /// word on one sent back or taken down, which a locked or deleted one keeps) and "CreatorPost_down_check" (`downAt` and `downById` exactly on
 /// one with both `why` and `shownAt`); triggers "CreatorPost_starts" (where a row starts), "CreatorPost_forward_only" (every move) and
-/// "CreatorPost_moves" (what may change with each, where a locked post goes, and a row in `FanClipSent` for each time it is made).
+/// "CreatorPost_moves" (what may change with each, where a locked post goes, a row in `FanClipSent` for each time it is made, and that what
+/// is first shown is the clip that was sent last).
 model CreatorPost {
   id            String           @id @default(cuid(2))
   kind          CreatorPostKind
@@ -74,17 +75,24 @@ model LockedPostDeleted {
   post CreatorPost @relation(fields: [postId], references: [id], onDelete: Restrict)
 }
 
-/// What a clip has and a stream doesn't: its words and its file.
-/// SQL: CHECKs "FanClip_round_check" (from 1), "FanClip_says_check" (100 letters), "FanClip_failed_check" (a short word), "FanClip_bytes_check"
-/// (95 MB), "FanClip_durationMs_check" (15 to 60.5 seconds) and "FanClip_sizes_check" (the sizes there are, and some once encoded); trigger
-/// "FanClip_of_clip" (never for a stream).
+/// What a clip has and a stream doesn't: its words and its file. It is made with the draft, before there is a file. Whoever writes here and to
+/// its post takes the post's row first.
+/// SQL: CHECKs "FanClip_round_check" (never over `uploads`, and 0 only with no file), "FanClip_says_check" (100 letters), "FanClip_failed_check"
+/// (a short word), "FanClip_bytes_check" (95 MB), "FanClip_durationMs_check" (15 to 60.5 seconds) and "FanClip_sizes_check" (the sizes there are,
+/// and some once encoded); triggers "FanClip_of_clip" (never for a stream) and "FanClip_changes" (the file and the words only change in a draft
+/// or once sent back or failed, and the file only with its number).
 model FanClip {
   postId     String    @id
-  /// Which clip of this post it is. A new one in the place of one that was sent back or failed is the next, and it is in the file's key.
-  round      Int       @default(1)
+  /// How many uploads of this post have started. Each takes the next number then, and it is in its file's key, so no two write to one place.
+  uploads    Int       @default(0)
+  /// The number of the clip that is here. A new one in the place of one that was sent back or failed has a higher one. 0 before the first.
+  round      Int       @default(0)
+  /// When that clip was here, whole. Null before the first, and once one that was never sent is deleted.
+  cameAt     DateTime? @db.Timestamptz
   says       String?
   /// What is wrong with the file, or `ours`. Text, so a later one needs no change here.
   failed     String?
+  /// Before there is a file, what the browser said of it.
   type       String
   bytes      Int
   width      Int?
@@ -100,7 +108,7 @@ model FanClip {
 }
 
 /// One clip that was sent for a look. A post has one for each clip it had, so the limits count them all. Added and never changed.
-/// SQL: trigger "FanClipSent_append_only". "CreatorPost_moves" reads it.
+/// SQL: CHECK "FanClipSent_round_check" (from 1); trigger "FanClipSent_append_only". "CreatorPost_moves" reads it.
 model FanClipSent {
   postId String
   round  Int
