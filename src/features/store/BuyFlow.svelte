@@ -63,10 +63,12 @@
   let checking = $state(false);
   /** What the server said instead of taking a payment. `unread` is a newer version that couldn't be read. */
   let said = $state<Exclude<BuyStep, "card" | "none"> | "gone" | "paused" | "unread">();
-  const turn = $derived(said ?? (!extra ? "gone" : test || extra.owned || extra.paying ? "card" : step));
+  const turn = $derived(said ?? (!extra ? "gone" : test || extra.owned || extra.paying ? "card" : step === "none" ? stopped() : step));
 
   let machine: ReturnType<typeof payment.create>;
   let now = $state<PaymentState>("choosing");
+  /** Buying was turned off under an open card. A payment on its way, or one nobody has an answer to, keeps it. */
+  const stopped = () => sending || now === "unsure" ? "card" : "paused";
   function start(at: PaymentState) {
     machine = payment.create(at);
     machine.subscribe(next => (now = next));
@@ -118,7 +120,7 @@
       });
       if (response.ok) {
         const answer = await response.json() as Bought;
-        // Buying that is off looks at nothing, so it says nothing of an earlier press.
+        // Buying that is off looks only at what is theirs, so it can't say that an earlier press won't be paid.
         return doubt && answer.state === "paused" ? lost : answer;
       }
       if (response.status === 401) return { state: "sign-in" };

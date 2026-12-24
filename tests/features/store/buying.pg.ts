@@ -155,6 +155,24 @@ it("keeps a payment nobody knows about while buying is off, and finishes that on
   expect(taken).toEqual([{ key: id + ":1", cents: 299 }]);
 });
 
+it("tells someone whose payment has landed that it is theirs while buying is off", async () => {
+  const buyer = await person(), extra = await selling(), { event } = await asking(buyer, extra.id), { payments, asked } = bank();
+  await land(event());
+  for (const paused of [async () => true, async (tx?: unknown) => !!tx])
+    expect(await press(buyer, extra.id, { payments }, {}, { paused })).toEqual({ state: "yours" });
+  expect([asked, (await sales(buyer.userId)).length]).toEqual([[], 1]);
+});
+
+it("takes nothing when the switch can't be read, before the checkout or as the payment would start", async () => {
+  const buyer = await person(), extra = await selling(), { payments, asked, taken } = bank(), broken = async () => { throw new Error("The switch gave no answer"); };
+  await expect(press(buyer, extra.id, { payments }, {}, { paused: broken })).rejects.toThrow("The switch gave no answer");
+  expect([asked, await checkouts(buyer.userId)]).toEqual([[], []]);
+  expect(await press(buyer, extra.id, { payments }, {}, { paused: async tx => tx ? broken() : false })).toEqual({ state: "unsure", version: 1, priceCents: 299 });
+  expect([asked, await checkouts(buyer.userId)]).toMatchObject([[], [{ state: "open" }]]);
+  expect(await press(buyer, extra.id, { payments })).toEqual({ state: "yours" });
+  expect([taken.length, (await sales(buyer.userId)).length]).toEqual([1, 1]);
+});
+
 it("starts nothing for someone who may not buy, or for what isn't on sale", async () => {
   const extra = await selling(), maker = await person(), own = await selling(maker.userId), out = await selling(), soon = await selling(), held = bank();
   await db.gameExtra.update({ where: { id: out.id }, data: { offAt: at } });
