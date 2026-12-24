@@ -52,11 +52,15 @@ describe("can this person be paid now", () => {
 });
 
 describe("what still stands in the way of a pay", () => {
-  const ask = (more: Partial<Payee>, at?: "list" | "send") => wayState({ ways: [good], check: "passed", tax: "done", ...more }, NOVEMBER, at);
+  const ask = (more: Partial<Payee>, at?: "list" | "send") => wayState({ under18: false, ways: [good], check: "passed", tax: "done", ...more }, NOVEMBER, at);
 
   it("is the first of the things a person can put right, whatever they are owed", () => {
     expect([ask({}), ask({ ways: [] }), ask({ ways: [{ ...good, refusedAt: then }] }), ask({ ways: [{ ...good, confirmAskedAt: then }] }), ask({ check: "waiting" }), ask({ check: "none" }), ask({ tax: "fix" })])
       .toEqual(["ready", "no-way", "bank-no", "confirm", "checking", "check-no", "tax"]);
+  });
+
+  it("is someone's age before any of them, as on a payday", () => {
+    for (const more of [{}, { ways: [] }, { check: "none" }, { tax: "none" }] as const) expect([ask({ ...more, under18: true }), ask({ ...more, under18: true }, "list")]).toEqual(["under-18", "under-18"]);
   });
 
   it("asks about the newest way whenever it was saved, or about one month's payday", () => {

@@ -43,11 +43,11 @@ async function request<T>(work: () => Promise<T>): Promise<T> {
 }
 
 type Ports = { payouts?: Partial<Payouts>; taxForms?: Partial<TaxForms> };
-/** Someone with a password and two sessions, at this time. `ports` answer in place of the fakes. */
-async function person(time = "2026-12-01T18:00:00Z", ports: Ports = {}) {
+/** Someone with a password and two sessions, at this time. `ports` answer in place of the fakes, and `adultOn` is their 18th birthday. */
+async function person(time = "2026-12-01T18:00:00Z", ports: Ports = {}, adultOn: Date | null = new Date("2020-01-01T00:00:00Z")) {
   const clock = new TestClock(time), userId = "payee" + ++made, expiresAt = new Date("2030-01-01T00:00:00Z");
   await db.user.create({ data: {
-    id: userId, name: userId, email: userId + "@test.ruken.invalid", phoneNumber: "+131255501" + String(made).padStart(2, "0"), phoneNumberVerified: true,
+    id: userId, name: userId, email: userId + "@test.ruken.invalid", phoneNumber: "+131255501" + String(made).padStart(2, "0"), phoneNumberVerified: true, adultOn,
     accounts: { create: { providerId: "credential", accountId: userId, password: hash } },
     sessions: { create: [userId, userId + "-other"].map(id => ({ id, token: id, expiresAt })) },
   } });
@@ -359,6 +359,33 @@ it("shows a wallet whole only to its owner, and only while staff ask about it", 
   const proof = await one.proof();
   expect(await one.run(ways => ways.confirm(one.who, { way: way!.id, proof }))).toEqual({ outcome: "confirmed" });
   expect(await page(one)).toMatchObject({ ask: null, state: "check-no", now: "usdc", bank: null, wallet: { way: way!.id, kind: "usdc", last4: "eAed", refused: false } });
+});
+
+it("opens no form that asks who they are, and promises no payday, before they are 18", async () => {
+  const opened: string[] = [];
+  const ports: Ports = {
+    payouts: { bankForm: async (_, back) => { opened.push("bank"); return { url: "https://example.test" + back }; } },
+    taxForms: { form: async () => { opened.push("tax"); return { url: "https://example.test/tax" }; } },
+  };
+  // One turns 18 on 5 December. The other never said when they were born.
+  const teen = await person(undefined, ports, new Date("2026-12-05T00:00:00Z")), unknown = await person(undefined, ports, null);
+  const tries = async (one: typeof teen) => {
+    const proof = await one.proof();
+    return [await one.run(ways => ways.openBank(one.who, { back, proof })), await one.run(ways => ways.openTax(one.who, { where: "us", back, proof }))].map(({ outcome }) => outcome);
+  };
+  const page = (one: typeof teen) => request(() => payPage(one.userId, one.clock));
+  for (const one of [teen, unknown]) {
+    expect(await tries(one)).toEqual(["young", "young"]);
+    // A wallet asks nobody who they are, so it can be saved already.
+    expect(await one.wallet(WALLET)).toMatchObject({ outcome: "saved" });
+    expect(await page(one)).toMatchObject({ state: "under-18", now: "usdc", next: null, set: null });
+  }
+  expect(opened).toEqual([]);
+  expect(await db.payoutPerson.count({ where: { userId: { in: [teen.userId, unknown.userId] } } })).toBe(0);
+  teen.clock.advance(6 * 86_400_000);
+  expect((await page(teen)).state).toBe("check-no");
+  expect(await tries(teen)).toEqual(["form", "form"]);
+  expect(opened).toEqual(["bank", "tax"]);
 });
 
 it("changes nothing for a session that was ended, or an account that is leaving, while the provider was asked", async () => {

@@ -144,6 +144,11 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 
 - **A bank is asked "Is it you?" before Coinflow's form, and a wallet after it was shown again.** `#addpay` draws the bank's fields on our page and the password on Save. The fields are Coinflow's, in a frame, so there is no Save of ours to ask on, and nobody should give a bank to a form that then can't be saved. `openBank()` needs the proof for the same reason.
 - **A form that is done comes back to `/studio/money/pay/done`** in its frame. The page around it reads the frame's address, which it can only do for a page of ours, and then asks the server. The frame can't take the page around it away. A frame that shows nothing for 20 seconds counts as down.
+- **A frame that shows the browser's own error page looks like one that loaded.** It says `load` as a good one does, and our page may not read it. So the person sees the browser's error, and `Close the form` takes them back. The real adapter should use whatever message Coinflow's form sends once it is ready, if it sends one.
+- **`No banks in your country yet` isn't built.** Only Coinflow knows which countries it pays to, and the fake has none. It is part of the real Coinflow adapter: an answer of its own to a form that can't take their bank, with words of its own that point to a wallet.
+- **Nobody under 18 is sent to a form that asks who they are.** `openBank()` and `openTax()` answer `young`, also for someone who never said when they were born, and the pages say `We can't pay people under 18 yet.` where a day would be. A wallet asks nobody who they are, so it can be saved. This holds until the owner and Coinflow say how they are paid (decision 18).
+- **For the join with F1:** these pages go back to `/studio`, because `/studio/money` is F1's and isn't there yet. The unit that joins the two changes `HOME` in `src/features/studio/money/ask.ts` to `/studio/money` and the name of the link from `w.studio` to `w.title`.
+- **The server alone knows that `…/pay/done` and `…/pay/test-form` are pages inside a page** (`src/features/shell/machine-routes.ts`). `consent-routes.ts` is in the feed's first load.
 - **`saveWallet()` with no proof is the check of an address.** It answers `address` for a slip and `expired` for one that can be right, and saves nothing. So the server's checksum is the only one, and the browser has no copy.
 - **`refused` and `older` name the bank** (`way`, `kind`, `last4`), because `useAgain()` needs to be told which.
 - **`Open the form` for the ID check opens the bank's form on How you're paid.** That page never calls `finishBank()`, only `look()`, so what the form says of a bank there changes nothing.
@@ -1145,7 +1150,7 @@ Each rule has a mutation that makes it fail.
 
 - Four layouts in design order: 820x1180, 360x640, 844x390, 1440x900, in Chromium and macOS WebKit. A statement is one column of lines at 360, with the cents always in view and no sideways scroll.
 - Amounts line up on the right. A minus is a minus sign and never only a colour.
-- Keys and pad work every page, with the library's own fields. The provider's frame is theirs; Tab goes in and out of it, and Escape closes our page around it.
+- Keys and pad work every page, with the library's own fields. The provider's frame is theirs; Tab goes in and out of it. `Close the form` is the way out, by keys, pad or touch. Escape isn't: pressed inside the frame it never reaches our page, so it does nothing outside it either.
 - A 40-letter studio name, `$100,000.00`, and ten people in a split fit at 360.
 
 ### Budgets

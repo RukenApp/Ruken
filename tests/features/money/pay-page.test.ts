@@ -4,10 +4,10 @@ import type { ShownWay } from "../../../src/features/money/store/ways.ts";
 
 const bank = (addedAt: string, more: Partial<ShownWay> = {}): ShownWay => ({ id: "bank-" + addedAt, kind: "bank", last4: "4410", network: null, addedAt: new Date(addedAt), refusedAt: null, confirmAskedAt: null, confirmedAt: null, ...more });
 const wallet = (addedAt: string, more: Partial<ShownWay> = {}) => bank(addedAt, { id: "wallet-" + addedAt, kind: "usdc", last4: "eAed", network: "Base", ...more });
-const done = { check: "passed", tax: "done" } as const, at = (time: string) => new Date(time);
+const done = { under18: false, check: "passed", tax: "done" } as const, at = (time: string) => new Date(time);
 
 it("shows someone who has added nothing where to start", () => {
-  expect(paidHow([], { check: "none", tax: "none" }, at("2026-12-12T18:00:00Z"))).toEqual({
+  expect(paidHow([], { ...done, check: "none", tax: "none" }, at("2026-12-12T18:00:00Z"))).toEqual({
     state: "no-way", check: "none", tax: "none", bank: null, wallet: null, now: null, next: null, set: null,
   });
 });
@@ -31,6 +31,12 @@ it("says a payday is already set from the 10th until it is over, and with which 
 
 it("calls no payday set that would pay nothing", () => {
   const ways = [bank("2026-11-20T12:00:00Z")], now = at("2026-12-12T12:00:00Z");
-  expect([paidHow(ways, { check: "waiting", tax: "done" }, now), paidHow(ways, { check: "passed", tax: "none" }, now), paidHow([bank("2026-12-11T12:00:00Z")], done, now)].map(({ state, set }) => [state, set]))
+  expect([paidHow(ways, { ...done, check: "waiting" }, now), paidHow(ways, { ...done, tax: "none" }, now), paidHow([bank("2026-12-11T12:00:00Z")], done, now)].map(({ state, set }) => [state, set]))
     .toEqual([["checking", null], ["tax", null], ["ready", null]]);
+});
+
+it("promises someone under 18 no payday, whatever else is right", () => {
+  // The second time is after the 10th, when everyone else's payday is set.
+  for (const time of ["2026-12-03T18:00:00Z", "2026-12-12T12:00:00Z"])
+    expect(paidHow([bank("2026-11-20T12:00:00Z")], { ...done, under18: true }, at(time))).toMatchObject({ state: "under-18", now: "bank", bank: { last4: "4410" }, next: null, set: null });
 });

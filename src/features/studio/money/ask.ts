@@ -14,6 +14,11 @@ export interface Said {
   kind?: "bank" | "usdc"; last4?: string; way?: string; from?: string;
 }
 
+/** Where these pages go back to: Studio, until F1 has made Money. */
+export const HOME = "/studio";
+/** Where someone signs in again, to come back to this page of theirs. */
+export const signInTo = (path: string) => "/sign-in?next=" + encodeURIComponent(path);
+
 export async function ask(method: "POST" | "PUT", path: string, body: object): Promise<Said> {
   let response: Response;
   try {
@@ -38,6 +43,7 @@ export type Standing = Pick<PayPage, "state" | "check" | "tax">;
 export function inTheWay({ state, check, tax }: Standing, { pay }: MoneyWords, first = false): { title: string; line: string; go?: string } | null {
   const { confirm, checking, "check-no": no } = pay;
   switch (state) {
+    case "under-18": return pay["under-18"];
     case "confirm": return { title: confirm.title, line: first ? confirm.firstLine : confirm.line };
     case "checking": return checking;
     // Nobody said no to someone who was never checked.

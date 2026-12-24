@@ -38,7 +38,7 @@ it("refuses everything in production, with no query, no text and no word to a pr
 });
 
 it("changes how someone is paid only through the file that asks for a proof first", async () => {
-  const store = "src/features/money/store/ways.ts", safe = ["checksOf", "markWay", "walletOf", "waysOf", "KeptWay", "Payer", "ShownWay"];
+  const store = "src/features/money/store/ways.ts", safe = ["checksOf", "isYoung", "markWay", "walletOf", "waysOf", "KeptWay", "Payer", "ShownWay"];
   /** What else a file takes from the store. Anything but a list of names could take all of it. */
   function strays(path: string, source = readFileSync(path, "utf8")): string[] {
     const loads = imports(path, source).filter(from => target(path, from) === store).length;
