@@ -151,7 +151,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 
 **What Unit C3 adds to sections 3 and 7.**
 
-- **`checkMonth()` is in `daily.ts`**, because it begins with the job's own steps that post, and asks the provider with the job's own time limit. The comparing is `compareMonth()` in `store/months.ts`, under the ledger's lock, after the provider has answered. The steps get one minute, because someone waits. A payment they don't reach counts as one that waits for its fee. A check of a month that hasn't closed is refused, and nothing is written when the provider can't say.
+- **`checkMonth()` is in `daily.ts`**, because it begins with the job's own steps that post, and asks the provider with the job's own time limit. The comparing is `compareMonth()` in `store/months.ts`, under the ledger's lock, after the provider has answered. The steps get one minute, because someone waits. A payment they don't reach, or get no answer for, counts as one that waits for its fee. A check of a month that hasn't closed is refused, and nothing is written when the provider can't say.
 - **By id goes by the day it happened, in Chicago**, as our own row has it. So a real provider's own time has to be the one in `paidAt`, `boughtAt`, `at` and `openedAt`, or a payment at midnight on the last day is on one list only. A payment that is on one list twice counts twice.
 - **A payment or a refund over 14 days old with no fee stops every month**, whichever month it is of, and no longer excuses the sum.
 - **At most ten payouts nobody can explain excuse a gap.** With more, some of them add up to nearly any amount, and a real shortage could hide. The sum must then fit without them. When more than one answer fits, the one with the fewest payouts counts.

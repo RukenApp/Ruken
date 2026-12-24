@@ -61,7 +61,7 @@ export async function runMoneyDay(root: Pick<AppRoot, "auth">, clock: Clock = sy
   return runSteps(STEPS, { takings: timed(takings, callMs), now, answered: new Set() }, until => clock.epochMs() - began < until * 60_000);
 }
 
-/** How long a check posts what is new, because someone waits for it. A payment it doesn't get to counts as one that waits for its fee. */
+/** How long a check posts what is new, because someone waits for it. A payment with no answer by then counts as one that waits for its fee. */
 const CHECK_MS = 60_000;
 
 /**
