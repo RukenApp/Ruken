@@ -70,19 +70,20 @@
 <section class="stack" data-signals data-state={busy ? "saving" : said || (asks && problem) ? "failed" : adding ? "typing" : signals.length ? "ready" : "empty"}>
   <h3 bind:this={heading} tabindex="-1">{w.yours}</h3>
   {#each signals as signal (signal.id)}
-    <div class="group signal" data-signal={signal.code} data-stopped={signal.stopped || undefined}>
-      <div class="split">
-        <div class="group said">
-          <b>{signal.name}</b>
-          <span class="hint">{[w[signal.kind], signal.kind === "stat" && (signal.lowerIsBetter ? w.lower : w.higher), signal.stopped && w.stopped].filter(Boolean).join(" · ")}</span>
-        </div>
+    <div class="signal" data-signal={signal.code} data-stopped={signal.stopped || undefined}>
+      <div class="group said">
+        <b>{signal.name}</b>
+        <span class="hint">{[w[signal.kind], signal.kind === "stat" && (signal.lowerIsBetter ? w.lower : w.higher), signal.stopped && w.stopped].filter(Boolean).join(" · ")}</span>
+        <code>{signal.code}</code>
+      </div>
+      <div class="does">
         {#if signal.stopped}
-          <Button variant="plain" aria-label={w.toOne(w.again, signal.name)} state={busy === signal.id ? "busy" : busy ? "disabled" : "rest"} busyWord={studio.saving} onclick={() => again(signal)}>{w.again}</Button>
+          <Button variant="quiet" aria-label={w.toOne(w.again, signal.name)} state={busy === signal.id ? "busy" : busy ? "disabled" : "rest"} busyWord={studio.saving} onclick={() => again(signal)}>{w.again}</Button>
         {:else}
+          <CopyButton label={all.copy} text={signal.code} />
           <Button variant="remove" aria-label={w.toOne(w.stop, signal.name)} state={busy ? "disabled" : "rest"} onclick={() => { stopping = signal; problem = ""; asks = true; }}>{w.stop}</Button>
         {/if}
       </div>
-      <div class="split"><code>{signal.code}</code>{#if !signal.stopped}<CopyButton label={all.copy} text={signal.code} />{/if}</div>
     </div>
   {/each}
   {#if adding}
@@ -113,9 +114,10 @@
 
 <style>
   h3 { margin: 0; font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
-  .signal { border-top: var(--line) solid var(--wash); padding-top: var(--space-3); }
+  .signal { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); border-top: var(--line) solid var(--wash); padding-top: var(--space-3); }
   .said { flex: 1 1 14rem; }
+  .does { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   code { min-width: 0; }
   /* The panel has the colour of a quiet button, so these would look like plain words. */
-  .stack :global(:is(.button.quiet, .rk-choice:not([data-state="checked"]))) { background: var(--felt); }
+  .stack :global(:is(.button.quiet, .button.remove, .rk-choice:not([data-state="checked"]))) { background: var(--felt); }
 </style>

@@ -60,6 +60,11 @@ test("counts what is set up, and promises nothing where players can't have it", 
   await expect(page.locator("[data-example]")).toHaveCount(0);
   await open(page, "no stats or events yet");
   await expect(page.locator("[data-example]")).toHaveCount(2);
+  // On a phone they make room for the form, so its Save is in view.
+  await page.setViewportSize({ width: 360, height: 640 });
+  await button(page, "Add one").click();
+  await expect(page.locator("[data-example]").first()).toBeHidden();
+  await expect(button(page, "Save")).toBeInViewport({ ratio: 1 });
   await open(page, "in production now");
   expect(await pieces()).toEqual(["card", "pause"]);
   await expect(page.locator("[data-closed]")).toHaveText("Players will see your store when buying opens.");
