@@ -107,6 +107,8 @@ export const signalsFor = (gameId: string) =>
 
 function signalStore(tx: Prisma.TransactionClient, gameId: string) {
   return {
+    /** How many there are, stopped ones too. */
+    signals: () => tx.gameSignal.count({ where: { gameId } }),
     signalBy: (which: WhichSignal) => tx.gameSignal.findFirst({ where: { gameId, ...which }, select: signal }),
     addSignal: (data: { kind: SignalKind; code: string; name: string; lowerIsBetter: boolean }) =>
       tx.gameSignal.create({ data: { ...data, gameId }, select: signal }),

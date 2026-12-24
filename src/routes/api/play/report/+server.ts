@@ -1,6 +1,6 @@
 import type { RequestHandler } from "@sveltejs/kit";
 import { fieldsOf } from "../../../../features/actions/actions.ts";
-import { readPlayReport, takeReport } from "../../../../features/kit/kit.ts";
+import { readPlayReport, reportsOpen, saidYesToEvents, takeReport } from "../../../../features/kit/kit.ts";
 
 const noStore = { "cache-control": "private, no-store" };
 const MOST_BYTES = 1000;
@@ -14,7 +14,9 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
   const report = readPlayReport(fields);
   if (!report) return new Response(null, { status: 400, headers: noStore });
   if (!locals.viewer) return new Response(null, { status: 401, headers: noStore });
-  const answer = await takeReport({ userId: locals.viewer.userId, analytics: locals.consent.analytics }, report);
+  // The same answer as to a code nobody listed, so a page shows no note and sends nothing again.
+  if (!reportsOpen(locals.root)) return new Response(null, { status: 204, headers: noStore });
+  const answer = await takeReport({ userId: locals.viewer.userId, events: saidYesToEvents(locals.consent) }, report);
   if (typeof answer === "number") return new Response(null, { status: answer, headers: noStore });
   if ("limited" in answer)
     return new Response(null, { status: 429, headers: { ...noStore, "retry-after": String(answer.limited) } });

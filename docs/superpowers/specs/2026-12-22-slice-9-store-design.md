@@ -45,7 +45,7 @@ Standing directives, newest first:
 | **Gate 3: vendor accounts, secrets, spend. MONEY** | **Not called, not configured:** a Coinflow account and its live keys, the hosted card form, saved cards, wallets, opening `/webhooks/coinflow`, any price charged to anyone, and any real refund. `CoinflowAdapter.createCheckout` keeps throwing. **Also not done:** showing extras and prices to players before anyone can buy | One owner card, "paid launch", listed in section 15. The way to build without it is the `fake` adapter |
 | **Gate 4: production data** | Three create-only migrations reach the live database by the existing deploy. No backfill, no change to an existing table | Covered by the automatic deploy rule and the overnight directive, for those three files as specified here. A rollback file run against tables that hold rows is a production delete and needs the owner's word |
 | **Gate 5: screens no approved mockup draws** | The staff case for an extra or achievement; the buy card's `unsure` and `askHelp` states and its test line; the guide lines on the kit page, and adding a stat or event there; stats and events in Numbers; the Store room's line while players can't see the store; a free member's cancel question | Built from library blocks against the nearest approved picture. Each merges on Opus's design review. Listed in section 15 |
-| **Gate 6: the owner's words** | New Privacy lines; the words marked "proposed" in decision 27; any change to the maker agreement or Terms for selling. **The legal dates do not move in this slice**: `PRIVACY_CHANGED`, `COOKIES_CHANGED`, `TERMS_CHANGED` and `OWNER_READ` stay as they are and `tests/features/pages/signed.test.ts` stays green | Owed to the owner before Slice 12, with Slice 7's and 8's lines |
+| **Gate 6: the owner's words** | New Privacy lines; the words marked "proposed" in decision 27; any change to the maker agreement or Terms for selling. **The legal dates do not move in this slice**: `PRIVACY_CHANGED`, `COOKIES_CHANGED`, `TERMS_CHANGED` and `OWNER_READ` stay as they are and `tests/features/pages/signed.test.ts` stays green | Owed to the owner with the owner's one legal version, which holds Slice 7's and 8's lines too. Until then production keeps no achievement, stat or event (section 4.3) |
 | **Unchanged** | V1's 31 migrations and every `FROM_V1` file byte-equal; no column on, and no index put on, a table an earlier migration made; `/feed`'s first load under 128,000 B; every field and word an existing `/api/v1` call answers today; the `PRIVATE` contract; `/webhooks/coinflow` answers `404`; `NoticeKind`, `GamePart` and `PlayBasis` keep their values | Tested (sections 9 and 10) |
 
 This spec PR changes one file. It does not edit `plan.md`, `owner-rules.md`, `cutover.md` or `rollback.md`.
@@ -310,6 +310,7 @@ A code is `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 40 letters (`src/features/games/co
 - `provenSession(input)` **(new, in `sessions.ts`)** is the token check `recordBeat()` does today, moved into one place and also returning `gameId`, `userId` and `basis`. The session's person must be the viewer. **The game and the person come from that row and never from the message.**
 - Limits, keyed on the session once its token is proven, so nobody can use up another person's: 60 achievements, 60 stats and 60 events a minute.
 - A play that ended answers `410`; another person's, an unknown one or a wrong token `404`.
+- **Closed until Privacy covers it.** Privacy, the switch "Shows what people like" and Cookies don't speak of achievements, scores or events yet. `COVERED_SINCE` in `src/features/kit/covered.ts` is the UTC day they first do, and `null` until then. While it is `null`, production answers every report `204` and keeps nothing (`reportsOpen`), no maker can add a stat or an event or send an achievement, and no page offers one. A preview is open. It is a constant in the code and not a setting, changed in the same commit as the legal words, and `tests/features/kit/covered.test.ts` fails when one changes without the other.
 - A code the maker has not listed for that game answers `204`, the same as one kept.
 - Only a `member` or `free_game` play is kept. In an `own_game`, `staff` or `playtest` play an achievement's note still shows and nothing is written, so a maker sees that it works and no count is bent (decision 10). The Studio's own play page (`/make/[game]/play`) reports too, for the same reason.
 
@@ -321,13 +322,15 @@ An achievement is added with `skipDuplicates` on the unique pair. The first time
 
 ### 4.4 Stats and events
 
-A maker lists what a game may report: a stat (`Best time`, lower or higher is better) or an event (`Level 3 done`). `GameSignal` holds both. They are added and stopped on the kit page, under `Events for Numbers`, or with `ruken kit add` and `kit stop`. Only the maker sees them, so no check is needed. A code is given or made from the name, as an achievement's is, and one stat and one event of a game may share it. A stopped one keeps its numbers. Adding its code again starts it again with them, under the name given then, unless the better value is now the other way; then the code is refused as used.
+A maker lists what a game may report: a stat (`Best time`, lower or higher is better) or an event (`Level 3 done`). `GameSignal` holds both. They are added and stopped on the kit page, under `Events for Numbers`, or with `ruken kit add` and `kit stop`. Only the maker sees them, so no check is needed. A code is given or made from the name, as an achievement's is, and one stat and one event of a game may share it. A game lists at most 20 of the two together, counted with the game's row held. A stopped one keeps its numbers, so it counts too. Adding its code again starts it again with them, under the name given then, unless the better value is now the other way; then the code is refused as used.
 
 - **A stat** keeps one row for each person: their best value and when it was. It is part of their account, kept for everyone signed in.
-- **An event** is kept only when the person said yes to "Shows what people like", read on the server from `rk_consent`. It is one row for each person, event and Chicago day with a count. No device, country, age band or time of day.
-- **The maker sees totals only**: how many people, how many times, the middle value. Any group under 10 shows as `few`, as `numbers.ts` does today. No row about one person is shown, so no made-up name for them is needed (decision 11). Nobody at all is `few` too. The middle value is one that somebody has, the lower of two.
+- **An event** is kept only when the person said yes to "Shows what people like", read on the server from `rk_consent`. That yes counts only when it was given on or after the day the switch first spoke of events (`saidYesToEvents`). It is one row for each person, event and Chicago day with a count. No device, country, age band or time of day.
+- **The maker sees totals only**: how many people, how many times, the middle value. For any group under 10 the people read `Fewer than 10`, as in `numbers.ts`, and there is no middle value and no number of times. No row about one person is shown, so no made-up name for them is needed (decision 11). Nobody at all reads the same. The middle value is one that somebody has, the lower of two.
 - **What each number covers.** Events are those of the period Numbers shows, in whole Chicago days with today. A best value and an achievement are kept for good, so those are of all time.
-- **`Most earned` and `Rarest`** are the achievements that most and fewest players earned, without the retired ones, with the percent of the game page: `New` below 50 players, and `few` when under 10 people earned it. With one achievement there is no rarest.
+- **`Most earned` and `Rarest`** are the achievements that most and fewest players earned, without the retired ones, with the percent of the game page, from the 50th player on. Below that there is no percent, and when under 10 people earned it it reads `Fewer than 10`. Until somebody has earned one there is neither, and with one achievement there is no rarest.
+
+**The known limit.** A maker can take one total from another: the 28 days less the 7 days, or today's less yesterday's. The difference can be about a group under 10, or about one person. It holds no name, only that somebody did a thing the maker named. Closing it needs rounded totals or fixed weeks, which make every number less useful, so it stays unless the owner wants otherwise.
 
 ### 4.5 The note
 
@@ -787,14 +790,14 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | **K1** | `store/making.ts` and `selling-repository.ts` without `send`; `extraPicture` and its line in the media route; `/api/v1/games/[game]/extras…`; the CLI, MCP and parity rows; `code` in `api.server.ts` | J, D | 850; service / terminal | `.pg.ts`: another's game, 20 extras, a code used by a draft and by an accepted extra, two drafts at once with one code, a change beside the accepted row that starts from its version; a waiting picture private, an accepted one public; the parity and pack tests; no command, route or tool named `send` |
 | **L1** | `kit/making.ts` without `send`; `/api/v1/…/achievements…`; the CLI, MCP and parity rows | K1, F | 650 | `.pg.ts`: change beside the live one; a code in both tables; retire keeps earners; parity |
 | **M1** | `checks/listings.ts`, `decideListing`, `acceptExtra`, `acceptAchievement`; the queue rows; `/staff/store/[listing=id]` with Locked and Unlocked; the press and its manifest file; the reasons | L1, G | 950; decide / case | on the seed's waiting items, `.pg.ts`: an old version refused, and a draft that is no longer `waiting` (section 6.3); accept writes one row and one record line, a failed line rolls back; an accepted price change raises `GameExtra.version`, and a buy with the old one answers `changed`; a job without `to_check` gets `404`; journey |
-| **M2** | `send` for extras and achievements: the two services, their `/api/v1` routes, `extras send`, `achievements send`, the MCP tools and parity rows; a change to a waiting one taking it back | M1 | 500 | `.pg.ts`: a game never sent, an unfinished draft, sent twice, changed while waiting; sent, checked and on sale from the terminal alone; parity and pack tests |
+| **M2** | `send` for extras and achievements: the two services, their `/api/v1` routes, `extras send`, `achievements send`, the MCP tools and parity rows; a change to a waiting one taking it back; an achievement's `send` refused while `reportsOpen` says no | M1 | 500 | `.pg.ts`: a game never sent, an unfinished draft, sent twice, changed while waiting; sent, checked and on sale from the terminal alone; parity and pack tests |
 | **K2** | The Store room, with one store off and the line of 2.3; the five questions, one extra, `/api/make/[game]/extras…` with `send`; the tile on `GameHome.svelte`; consent routes | M2 | 950; room / questions | stories of every state; a season's last day in Chicago; the journey on 360x640 |
-| **L2** | The Achievements room, three questions, one achievement, the kit page, their browser commands with `send` | K2 | 850; rooms / kit page | stories; the code copied is the code the server takes; every guide line runs with no kit loaded; journey |
+| **L2** | The Achievements room, three questions, one achievement, the kit page, their browser commands with `send`; while `reportsOpen` says no, neither the room nor the kit page offers an achievement, a stat or an event | K2 | 850; rooms / kit page | stories; the code copied is the code the server takes; every guide line runs with no kit loaded; journey |
 | **M3** | The test context on `/make/[game]/play` | L2 | 350 | no request leaves the page on a test buy; no row after it; it works while buying is `off` |
-| **N1** | `signals.ts`: list, add, stop and `reportedNumbers`; the two kinds on `/api/play/report` | F, L1 | 500 | no row without the yes; 9 people show `few` and 10 a number; the best value under two at once |
-| **N2** | What a game says as a stat or an event sent from the play page: `reporter.ts`, `GameFrame.svelte`, `PlayScreen.svelte`, which send achievements alone until then; adding and stopping them on the kit page and with `ruken kit`; `Most earned`, `Rarest`, stats and events in Numbers | N1, M3 | 600 | the play page's budget; an event whose answer was lost is not sent again; parity; journey |
+| **N1** | `signals.ts`: list, add, stop and `reportedNumbers`; `covered.ts`; the two kinds on `/api/play/report` | F, L1 | 500 | no row in production until Privacy covers it; no row without the yes, or with one from before; 20 a game; 9 people show `Fewer than 10` and 10 a number; the best value under two at once |
+| **N2** | What a game says as a stat or an event sent from the play page: `reporter.ts`, `GameFrame.svelte`, `PlayScreen.svelte`, which send achievements alone until then; adding and stopping them on the kit page and with `ruken kit`; `Most earned`, `Rarest`, stats and events in Numbers; none of it offered while `reportsOpen` says no | N1, M3 | 600 | the play page's budget; an event whose answer was lost is not sent again; parity; journey |
 | **O** | `buying` in `/staff/set-up` with `StaffAsk`, and the routes handing it on; `GameStoreOff` and its press; two rows on the account page | M3, H | 700; switch / one store | off stops a purchase already on the card and a retry; back on needs a second person; `404` without the power |
-| **P** | Privacy lines with the four legal values unmoved; `features.md` whole; `plan.md` ticks; `map/play.md`, `map/game.md`, `map/studio.md`; the last seed pass; section 13 in full | H, I2, N, O | 500 | every journey on a line; `signed.test.ts` untouched and green |
+| **P** | The Privacy, switch and Cookies lines of decision 27 with the owner's one legal version, with `COVERED_SINCE` set in the same commit; `features.md` whole; `plan.md` ticks; `map/play.md`, `map/game.md`, `map/studio.md`; the last seed pass; section 13 in full | H, I2, N, O | 500 | every journey on a line; `signed.test.ts` untouched and green; `covered.test.ts` green |
 
 ### File ownership (one owner at a time)
 
@@ -802,7 +805,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 |---|---|
 | `prisma/`, `tests/scripts/rollback/`, `tests/scripts/slice9-migrations.pg.ts`, `tests/support/migrations.ts` | A |
 | `tests/architecture.test.ts` | B1; then J, K1, L1, M1, M2, K2, L2, M3 (their own names on rule 3's list and nothing else) |
-| The barrels: `src/features/store/store.ts`, `store.browser.ts`, `src/features/kit/kit.ts`, `kit.browser.ts` | B1; D adds `tileOf`, `pageOf` and `failedStore` to `store.browser.ts`, for the stories |
+| The barrels: `src/features/store/store.ts`, `store.browser.ts`, `src/features/kit/kit.ts`, `kit.browser.ts` | B1; D adds `tileOf`, `pageOf` and `failedStore` to `store.browser.ts`, for the stories; N adds `covered.ts` to `kit.ts` |
 | `src/features/store/ports.ts`, `payments.ts`, `fake-payments.ts`, `take-home.ts`; `src/features/games/codes.ts`, `games.ts`, `games.browser.ts` | B1 |
 | `src/lib/words/store/`, `src/lib/words/selling/` | B1; a later unit changes a word only with the review saying so |
 | `scripts/seed-store.ts`, `scripts/seed-preview.ts`, `tests/scripts/seed.pg.ts`, `seed.test.ts` | B2, P |
@@ -815,7 +818,7 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | `src/routes/api/play/report/`, `src/features/kit/reports.ts`, `reporter.ts` | F, N |
 | `src/features/kit/repository.ts` | F, L1, M1, M2, L2, N |
 | `src/features/kit/making.ts` | L1, M1, M2, L2 |
-| `src/features/kit/signals.ts` | N |
+| `src/features/kit/signals.ts`, `covered.ts` (P sets its day) | N |
 | `src/features/play/PlayCard.svelte`, `src/features/store/ExtrasList.svelte` | G |
 | `src/routes/api/games/[slug]/extras/` | G, O |
 | `src/features/store/rows.ts` | D, E2 |
@@ -864,9 +867,9 @@ Every row is in merge order by the graph, so no two of its units are ever open a
 | K1, L1, M2 | another maker's game; the accepted row unmoved by a draft; a code in either table; V1's words unchanged; no way to send before M1 | — |
 | K2, L2 | the parity test; the last day in Chicago; every guide line safe with no kit | five and three questions against `#x-kind` to `#x-one` and `#a-new`; one main action a screen |
 | M1, M3 | version, lock and record in one transaction; an accepted change raising the version; nothing bought in a check | the case beside the game case: Locked and Unlocked plain to a new hire |
-| N | the yes read on the server; groups under 10 | Numbers with stats added, still easy to read |
+| N | nothing kept in production before Privacy covers it; the yes read on the server, and its day; groups under 10 | Numbers with stats added, still easy to read |
 | O | off before the card's Pay; two people to turn on | the switch and one game's store against `#switches` and `#game1.storeq` |
-| P | the four legal values not in the diff | the long reads with their new lines |
+| P | the four legal values moved by the owner's yes only, and `COVERED_SINCE` in the same commit | the long reads with their new lines |
 
 ## 13. Verification matrix and feature map
 
@@ -971,7 +974,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
 | **Gate 3** | Showing the store and its prices to players before anyone can buy | — (but a price in public) | Hidden while the adapter is `off`; makers see theirs in the Studio |
 | **Gate 4** | (a) Three create-only migrations on the live database. (b) A rollback file once its tables hold rows | — | (a) proceeds; (b) roll back the Worker, or fix forward |
 | **Gate 5** | The staff case for an extra or achievement; the buy card's `unsure` and `askHelp` states and its test line; the kit's guide lines, and adding a stat or event there; stats and events in Numbers; the Store room's line while players can't see the store; a free member's cancel question | — | Each merges on Opus's design review |
-| **Gate 6** | The Privacy lines and proposed words of decision 27 | — | Shipped with the four legal values unmoved; the owner reads them before Slice 12 |
+| **Gate 6** | The Privacy lines and proposed words of decision 27 | — | They go in with the owner's one legal version, which moves the legal dates. Until then the live words stay as they are and production keeps no achievement, stat or event |
 | **Gate 6, before the first real sale** | Whether a 13 to 17 year old needs a parent's tick to buy, and whether EU and UK buyers need a tick giving up their 14 days. V1's lawyer answers asked for both; V2's card draws neither. Also the Terms and the maker agreement for selling extras | **MONEY** (legal) | Nobody can buy, so nothing is owed yet |
 
 ### Decisions taken at their recommended default
@@ -988,7 +991,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
 10. **Test plays, playtests and staff plays keep nothing, and count for nothing.** A percent is players who earned it out of players who played: only `member` and `free_game` plays are in either number.
 11. **Makers see totals, never a row about one player.** V1 planned rows under a made-up name. No V2 screen draws them; totals keep the promise of "anonymous" more simply. Keeping one row for each person, event and day lets rows come later.
 12. **An extra's files are not locked at the gate.** V1 asked for it. Someone who digs could unlock an extra in their own browser. Closing that needs a database for the games Worker, which is a new binding (Gate 2), or a new play address at each purchase, which would download the game again. Recommended: later, if a maker asks.
-13. **An event needs the analytics yes; a stat and an achievement don't**, as V1 ruled: they are part of the person's own account.
+13. **An event needs the analytics yes; a stat and an achievement don't**, as V1 ruled: they are part of the person's own account. A yes from before the switch spoke of events isn't one. The words come first: production keeps none of the three until Privacy, the switch and Cookies cover them (section 4.3).
 14. **Cancelling a free membership ends it now.** `premiumAccess` gives a beta member no paid days to run out.
 15. **A member can refund the payment for the days they are in, once in 12 months, by themselves.** The mockup draws the button and no limit; this uses the staff rule's own limit. A second goes to Help, by the rule of Slice 8. A member who has cancelled is not offered it, on the screen or by the server; Help can still do it.
 16. **A refund of the days someone is in now ends the membership at once**, as the mockup says. A refund of an older payment, which only staff can give, does not.
@@ -1012,8 +1015,12 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
     - A refund, for the member: `Your money couldn't go back, so nothing changed. Try again later, or ask Help.`, `A refund has started, and isn't finished yet.`, `It goes back to how you paid. Another payment covers these days, so you stay a member. Extras and season passes can't be refunded.` and `Another payment covers these days, so you're still a member.`
     - A refund, for staff: `The payment couldn't go back. Ask again.` and `Their membership ends now, unless another payment covers today or later.`
     - Privacy: `What you buy. We keep what you bought, when, and what it cost. If you delete your account we keep the sale without your name, so the people who made it can be paid.`
-    - Privacy: `Achievements and scores. A game can tell us what you earned and your best scores. Your friends may see what you earned this week.`
-    - Privacy: `What happens in a game. If you said yes to "Shows what people like", a game can tell us when you reach a level. The maker sees only totals, never you.`
+    - Privacy: `Achievements and scores. A game can tell us what you earned, your best scores and your best times. We keep them with your account until you delete it. The maker sees only totals. Your friends can see what you just earned, unless you turn that off in Settings.`
+    - Privacy: `What happens in a game. If "Shows what people like" is on, a game can tell us when something happens, like when you reach a level. We keep the game, what happened, the day and how many times, with your account. The maker sees only totals, never your name.`
+    - Privacy: `Your choice is for the browser you're using. If you turn "Shows what people like" off, we stop there at once, and we delete everything games told us this way about your account.`
+    - The switch `Shows what people like`, in the cookie card and on Cookies: `Which screens people use, and what happens in the games you play.` Today's `never who you are` can't stay: an event is kept with the account.
+    - Cookies, under `How long they last`: `Your choices are for this browser. Pick again on another phone or computer. Turning off "Shows what people like" also deletes what games told us happened while you played.`
+    - **Not built yet:** deleting a person's events when they turn the switch off. Today a no only stops new ones. The commit that sets `COVERED_SINCE` needs that built first, or these words without the two parts on deleting.
     - Privacy: `What a game learns. A game can ask which of its own extras you have. It never gets your name or your account.`
 28. **Slice 9 starts when Slice 8 has merged.** This is the owner's rule (`owner-rules.md` lines 5 and 372), and the queue row's. Starting a unit sooner needs the owner's word; A and C are the two that share no file with Slice 8.
 29. **The file check lets the kit's own address through**, and only that one. Otherwise every maker who follows the guide would be told their game talks to a website they didn't list.

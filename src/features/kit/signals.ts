@@ -1,11 +1,14 @@
 import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
+import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { codeFrom, GameError, isCode, percentOf, playersOf, type MakerGame, type NumbersPeriod } from "../games/games.ts";
 import { line } from "./making.ts";
 import type { Report, SignalKind } from "./ports.ts";
 import { achievementsFor, changingSignals, countEvent, eventTotals, keepBest, listedSignal, signalsFor, statTotals, type WhichSignal } from "./repository.ts";
 
-const w = pickSellingWords("en");
+const w = pickSellingWords("en"), { few } = pickMakerWords("en").numbers;
+/** The most stats and events a game lists, together. A stopped one keeps its numbers, so it counts too. */
+export const SIGNALS_MAX = 20;
 
 /** Keeps a stat or an event for the person playing. One the maker never listed, or has stopped, leaves nothing. */
 export async function keepSignal(gameId: string, userId: string, report: Extract<Report, { kind: SignalKind }>, clock: Clock) {
@@ -15,18 +18,22 @@ export async function keepSignal(gameId: string, userId: string, report: Extract
   else await countEvent(listed.id, userId, chicagoDayOf(clock.epochMs()));
 }
 
-/** What a maker lets their game report. Nobody else sees it, so nobody at Ruken checks it. */
-export function makingSignals(owner: MakerGame) {
+/** What a maker lets their game report. Nobody else sees it, so nobody at Ruken checks it. While reports aren't `open` (`reportsOpen`), none is added. */
+export function makingSignals(owner: MakerGame, open: boolean) {
   return {
     list: () => signalsFor(owner.id),
     async add({ kind, code, name, lowerIsBetter = false, ...other }: Record<string, unknown>) {
+      if (!open) throw new GameError(w.missing, 404);
       if ((kind !== "stat" && kind !== "event") || typeof lowerIsBetter !== "boolean" || (kind === "event" && lowerIsBetter) ||
           Object.keys(other).length) throw new GameError(w.failed);
       const called = line(name ?? "", 40, w.wrong.name), own = code === undefined ? codeFrom(called) : code;
       if (!isCode(own)) throw new GameError(code === undefined ? w.wrong.noCode : w.wrong.code);
       return changingSignals(owner, async kept => {
         const was = await kept.signalBy({ kind, code: own });
-        if (!was) return kept.addSignal({ kind, code: own, name: called, lowerIsBetter });
+        if (!was) {
+          if (await kept.signals() >= SIGNALS_MAX) throw new GameError(w.kit.full);
+          return kept.addSignal({ kind, code: own, name: called, lowerIsBetter });
+        }
         // A stopped one starts again with the numbers it had, so the better value must still be the same way.
         if (!was.stopped || was.lowerIsBetter !== lowerIsBetter) throw new GameError(w.wrong.codeUsed, 409);
         return kept.saveSignal(was.id, { name: called, stopped: false });
@@ -42,12 +49,13 @@ export function makingSignals(owner: MakerGame) {
 }
 
 const DAYS: Record<NumbersPeriod, number | null> = { "7d": 7, "28d": 28, "12m": 365, all: null };
-/** What is known of a group, or `few` for one under 10. */
-const known = <T>(people: number, value: T) => people < 10 ? w.numbers.few : value;
+/** A group's own number, or null for a group under 10. */
+const known = (people: number, value: number | null) => people < 10 ? null : value;
 
 /**
  * What a game reported, for its own maker: totals only, and never a group under 10. Events are those of the period, today
- * included. A best and an achievement are kept for good, so those are of all time. A percent is null while the game is too new.
+ * included. A best and an achievement are kept for good, so those are of all time. A percent is the game page's own. Before the
+ * 50th player there is none: it says when fewer than 10 people earned one, and is null for more.
  */
 export async function reportedNumbers(owner: MakerGame, period: NumbersPeriod, clock: Clock = systemClock) {
   const now = clock.epochMs(), days = DAYS[period];
@@ -56,12 +64,14 @@ export async function reportedNumbers(owner: MakerGame, period: NumbersPeriod, c
     achievementsFor(owner.id), playersOf(owner.id, new Date(now)), statTotals(owner.id), eventTotals(owner.id, after),
   ]);
   // Nobody new can earn a retired one.
-  const awards = listed.filter(award => !award.retired).sort((a, b) => b.earned - a.earned)
-    .map(({ title, earned }) => ({ name: title, percent: known(earned, percentOf(earned, players.total)) }));
+  const open = listed.filter(award => !award.retired).sort((a, b) => b.earned - a.earned);
+  // Until somebody earns one, none is the most earned or the rarest.
+  const awards = open[0]?.earned
+    ? open.map(({ title, earned }) => ({ name: title, percent: percentOf(earned, players.total) ?? (earned < 10 ? few : null) })) : [];
   return {
     most: awards[0] ?? null,
     rarest: awards.length > 1 ? awards.at(-1)! : null,
-    stats: stats.map(({ people, middle, ...stat }) => ({ ...stat, people: known(people, people), middle: known(people, middle) })),
-    events: events.map(({ people, times, ...event }) => ({ ...event, people: known(people, people), times: known(people, times) })),
+    stats: stats.map(({ people, middle, ...stat }) => ({ ...stat, people: known(people, people) ?? few, middle: known(people, middle) })),
+    events: events.map(({ people, times, ...event }) => ({ ...event, people: known(people, people) ?? few, times: known(people, times) })),
   };
 }

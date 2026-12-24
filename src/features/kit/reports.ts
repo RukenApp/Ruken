@@ -21,9 +21,9 @@ export function readPlayReport(fields: Record<string, unknown>): Report | null {
 /**
  * Takes one thing a game says about this person. A game is a stranger's code, so the token is proven first, and who it is
  * about and in which game come from the play itself. 204 is also the answer to a code the maker never listed, so nobody
- * learns which codes exist. `analytics` is the person's own yes to "Shows what people like", without which no event is kept.
+ * learns which codes exist. `events` is the person's own yes, as `saidYesToEvents` reads it, without which no event is kept.
  */
-export async function takeReport({ userId, analytics }: { userId: string; analytics: boolean }, report: Report, clock: Clock = systemClock):
+export async function takeReport({ userId, events }: { userId: string; events: boolean }, report: Report, clock: Clock = systemClock):
 Promise<Earned | { limited: number } | 204 | 404 | 410> {
   const { session: sessionId, token, kind, code } = report;
   const play = await provenSession({ sessionId, token }, clock);
@@ -35,7 +35,7 @@ Promise<Earned | { limited: number } | 204 | 404 | 410> {
   // A test play keeps nothing, so no number is bent.
   const counts = play.basis === "member" || play.basis === "free_game";
   if (report.kind !== "achievement") {
-    if (counts && (report.kind === "stat" || analytics)) await keepSignal(play.gameId, userId, report, clock);
+    if (counts && (report.kind === "stat" || events)) await keepSignal(play.gameId, userId, report, clock);
     return 204;
   }
   const listed = await listedAchievement(play.gameId, code);

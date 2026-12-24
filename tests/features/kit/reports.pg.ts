@@ -37,7 +37,7 @@ beforeEach(async () => {
 
 const play = (userId: string, basis: PlayBasis = "member") => beginPlay(database.prisma, { userId, gameId, pullId }, basis, new Date(START));
 const report = (userId: string, session: string, code = "first", said = token) =>
-  takeReport({ userId, analytics: false }, { kind: "achievement", session, token: said, code }, clock);
+  takeReport({ userId, events: false }, { kind: "achievement", session, token: said, code }, clock);
 
 it("keeps an achievement once for the person playing, in the game they play", async () => {
   await request(async () => {
@@ -131,7 +131,7 @@ it("says how rare it is from the 50th player on, with no test play among them", 
 it("tells the page the name and the number and nothing else", async () => {
   await request(async () => {
     const session = await play(two), url = new URL("https://app.test/api/play/report");
-    const post = (userId: string) => POST({ url, locals: { viewer: { userId }, consent: { analytics: false } }, request: new Request(url, {
+    const post = (userId: string) => POST({ url, locals: { viewer: { userId }, consent: { analytics: false, day: null }, root: { auth: { production: false } } }, request: new Request(url, {
       method: "POST", headers: { origin: url.origin, "content-type": "application/json" },
       body: JSON.stringify({ session, token, kind: "achievement", code: "first" }),
     }) } as never);

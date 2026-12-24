@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { GAMES, MEMBERS, seed, STORE_GAMES } from "../../../scripts/seed-preview.ts";
-import { gamesRepository, ownGameOr404 } from "../../../src/features/games/games.ts";
-import { makingSignals, reportedNumbers, REPORTS_A_MINUTE, takeReport, type Report } from "../../../src/features/kit/kit.ts";
+import { gamePage, gamesRepository, ownGameOr404 } from "../../../src/features/games/games.ts";
+import { COVERED_SINCE, makingSignals, reportedNumbers, REPORTS_A_MINUTE, SIGNALS_MAX, takeReport, type Report } from "../../../src/features/kit/kit.ts";
 import type { PlayBasis } from "../../../src/features/play/play.ts";
 import { readConsent } from "../../../src/features/shell/consent.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -35,7 +35,7 @@ beforeEach(async () => {
 });
 
 const own = ({ slug, makerUserId }: { slug: string; makerUserId: string }) => ownGameOr404(gamesRepository(), slug, makerUserId);
-const making = async (of: { slug: string; makerUserId: string } = game) => makingSignals(await own(of));
+const making = async (of: { slug: string; makerUserId: string } = game, open = true) => makingSignals(await own(of), open);
 const TIME = { kind: "stat", code: "best-time", name: "Best time", lowerIsBetter: true };
 const SCORE = { kind: "stat", code: "best-score", name: "Best score" };
 const DONE = { kind: "event", code: "level-3-done", name: "Level 3 done" };
@@ -43,9 +43,9 @@ const DONE = { kind: "event", code: "level-3-done", name: "Level 3 done" };
 const play = (userId: string, basis: PlayBasis = "member") =>
   beginPlay(database.prisma, { userId, gameId: game.id, pullId: game.pullId }, basis, new Date(clock.epochMs()));
 type Said = { kind: "stat"; code: string; value: number } | { kind: "event"; code: string };
-/** What a game says in a play, by someone who said yes to "Shows what people like" unless the test says otherwise. */
-const say = (userId: string, session: string, said: Said, analytics = true) =>
-  takeReport({ userId, analytics }, { session, token, ...said } as Report, clock);
+/** What a game says in a play, by someone who said yes to events. */
+const say = (userId: string, session: string, said: Said) =>
+  takeReport({ userId, events: true }, { session, token, ...said } as Report, clock);
 const time = (value: number): Said => ({ kind: "stat", code: TIME.code, value });
 const score = (value: number): Said => ({ kind: "stat", code: SCORE.code, value });
 const done: Said = { kind: "event", code: DONE.code };
@@ -122,16 +122,21 @@ it("keeps nothing its maker didn't list, stopped, or listed for another game or 
   await nothing("stopped");
 }));
 
+/** What the address answers in a play that begins now, because it reads the real time. */
+async function address(production: boolean) {
+  clock = new TestClock(new Date().toISOString());
+  const session = await play(one), url = new URL("https://app.test/api/play/report");
+  return async (cookie: string | undefined, said: object) => (await POST({ url,
+    locals: { viewer: { userId: one }, consent: readConsent(cookie), root: { auth: { production } } },
+    request: new Request(url, { method: "POST", headers: { origin: url.origin, "content-type": "application/json" },
+      body: JSON.stringify({ session, token, ...said }) }) } as never)).status;
+}
+
 it("keeps an event only with the person's own yes, which the server reads from their cookie", () => inside(async () => {
   const signals = await making();
   await signals.add(TIME);
   await signals.add(DONE);
-  // The address reads the real time, so this play begins now.
-  clock = new TestClock(new Date().toISOString());
-  const session = await play(one), url = new URL("https://app.test/api/play/report");
-  const post = async (cookie: string | undefined, said: object) => (await POST({ url, locals: { viewer: { userId: one }, consent: readConsent(cookie) },
-    request: new Request(url, { method: "POST", headers: { origin: url.origin, "content-type": "application/json" },
-      body: JSON.stringify({ session, token, ...said }) }) } as never)).status;
+  const post = await address(false);
   // No choice yet, V1's yes, a no, a yes to error reports alone, and a broken one.
   for (const cookie of [undefined, "v1.2026-12-01", "v2.2026-12-01.00", "v2.2026-12-01.10", "yes"]) expect(await post(cookie, done), String(cookie)).toBe(204);
   expect(await post(undefined, { ...done, analytics: true })).toBe(400);
@@ -139,8 +144,28 @@ it("keeps an event only with the person's own yes, which the server reads from t
   // A best value is part of the person's account, so it needs no such yes.
   expect(await post(undefined, time(12))).toBe(204);
   expect(await bests()).toMatchObject([{ userId: one, best: 12 }]);
-  expect(await post("v2.2026-12-01.01", done)).toBe(204);
+  expect(await post(`v2.${new Date().toISOString().slice(0, 10)}.01`, done)).toBe(204);
   expect(await events()).toMatchObject([{ userId: one, times: 1 }]);
+}));
+
+it("keeps nothing in production, and lets no maker add one, until Privacy covers it", () => inside(async () => {
+  const signals = await making();
+  const { id } = await signals.add(TIME);
+  await signals.add(DONE);
+  const post = await address(true), open = COVERED_SINCE !== null;
+  const award = { kind: "achievement", code: "first" }, yes = `v2.${new Date().toISOString().slice(0, 10)}.11`;
+  // An achievement answers like a code nobody listed, so the page shows no note.
+  expect(await post(yes, award)).toBe(open ? 200 : 204);
+  for (const said of [time(12), done]) expect(await post(yes, said)).toBe(204);
+  expect(await bests()).toHaveLength(open ? 1 : 0);
+  expect(await events()).toHaveLength(open ? 1 : 0);
+  expect(await database.prisma.playerAchievement.count({ where: { userId: one, achievement: { gameId: game.id } } })).toBe(open ? 1 : 0);
+
+  const closed = await making(game, false);
+  await expect(closed.add(SCORE)).rejects.toMatchObject({ status: 404 });
+  await closed.stop({ id });
+  await expect(closed.add(TIME)).rejects.toMatchObject({ status: 404 });
+  expect((await closed.list()).map(({ code, stopped }) => [code, stopped])).toEqual([[TIME.code, true], [DONE.code, false]]);
 }));
 
 it("writes nothing for a test play, another person's play, a wrong token or a play that ended", () => inside(async () => {
@@ -154,7 +179,7 @@ it("writes nothing for a test play, another person's play, a wrong token or a pl
   const session = await play(one);
   for (const said of [time(9), done]) {
     expect(await say(two, session, said)).toBe(404);
-    expect(await takeReport({ userId: one, analytics: true }, { session, token: "wrong", ...said } as Report, clock)).toBe(404);
+    expect(await takeReport({ userId: one, events: true }, { session, token: "wrong", ...said } as Report, clock)).toBe(404);
   }
   clock.advance({ hours: 25 });
   for (const said of [time(9), done]) expect(await say(one, session, said)).toBe(410);
@@ -202,6 +227,21 @@ it("lets a maker list, stop and start again what their own game reports", () => 
   expect(await theirs.list()).toEqual([]);
 }));
 
+it("holds 20 stats and events a game, also when two come at once, and the stopped ones too", () => inside(async () => {
+  const signals = await making(), full = { status: 400, message: "A game can have 20 stats and events, with the ones you stopped." };
+  const { id } = await signals.add(TIME);
+  for (let n = 2; n < SIGNALS_MAX; n++) await signals.add({ ...(n % 2 ? SCORE : DONE), code: "number-" + n });
+  const both = await Promise.allSettled([SCORE, DONE].map(signal => signals.add(signal)));
+  expect(both.map(({ status }) => status).sort()).toEqual(["fulfilled", "rejected"]);
+  expect(both.find(({ status }) => status === "rejected")).toMatchObject({ reason: full });
+  await signals.stop({ id });
+  await expect(signals.add({ ...DONE, code: "one-more" })).rejects.toMatchObject(full);
+  // One that is there already needs no more room.
+  expect(await signals.add(TIME)).toMatchObject({ id, stopped: false });
+  expect(await signals.list()).toHaveLength(SIGNALS_MAX);
+  expect(await (await making(other)).add(DONE)).toMatchObject({ code: DONE.code });
+}));
+
 it("refuses a stat or an event Ruken didn't ask for", () => inside(async () => {
   const signals = await making(), failed = "That didn't work. Try again.", name = "Give it a name of 1 to 40 letters.";
   for (const [input, message] of [
@@ -214,7 +254,7 @@ it("refuses a stat or an event Ruken didn't ask for", () => inside(async () => {
   expect(await signals.list()).toEqual([]);
 }));
 
-it("says few for 9 people and a number for 10, and never a group's own values", () => inside(async () => {
+it("says fewer than 10 for 9 people and a number for 10, and never a group's own values", () => inside(async () => {
   const signals = await making(), owner = await own(game), db = database.prisma;
   const { id: stat } = await signals.add(TIME), { id: event } = await signals.add(DONE);
   await signals.add(SCORE);
@@ -224,16 +264,17 @@ it("says few for 9 people and a number for 10, and never a group's own values", 
     // Two days each, so ten people are not ten rows.
     await db.playerEvent.createMany({ data: [EVE, "2029-12-30"].map(day => ({ signalId: event, userId, day: new Date(day), times: 2 })) });
   };
-  const none = { id: expect.any(String), code: SCORE.code, name: SCORE.name, lowerIsBetter: false, stopped: false, people: "few", middle: "few" };
+  const few = "Fewer than 10";
+  const none = { id: expect.any(String), code: SCORE.code, name: SCORE.name, lowerIsBetter: false, stopped: false, people: few, middle: null };
   const shown = async () => { const { stats, events } = await reportedNumbers(owner, "7d", clock); return { stats, events }; };
-  const totals = (people: number | string, middle: number | string, times: number | string) => ({
+  const totals = (people: number | string, middle: number | null, times: number | null) => ({
     stats: [{ id: stat, code: TIME.code, name: TIME.name, lowerIsBetter: true, stopped: false, people, middle }, none],
     events: [{ id: event, code: DONE.code, name: DONE.name, stopped: false, people, times }],
   });
-  // Nobody at all reads the same as a few.
-  expect(await shown()).toEqual(totals("few", "few", "few"));
+  // Nobody at all reads the same.
+  expect(await shown()).toEqual(totals(few, null, null));
   for (const [i, id] of ids.slice(0, 9).entries()) await add(id, i);
-  expect(await shown()).toEqual(totals("few", "few", "few"));
+  expect(await shown()).toEqual(totals(few, null, null));
   await add(ids[9]!, 9);
   expect(await shown()).toEqual(totals(10, 50, 40));
   await add(ids[10]!, 10);
@@ -257,7 +298,7 @@ it("counts the events of the period, today included, and the best values of all 
   }
 }));
 
-it("names the achievement most players earned and the rarest, with no number under 10 people or 50 players", () => inside(async () => {
+it("names the achievement most players earned and the rarest, with the game page's percent from the 50th player on", () => inside(async () => {
   const owner = await own(game), db = database.prisma, at = new Date(START);
   const awards = await db.gameAchievement.findMany({ where: { gameId: game.id }, orderBy: { position: "asc" } });
   const [first, five, ten] = awards.map(({ id }) => id) as [string, string, string];
@@ -267,15 +308,18 @@ it("names the achievement most players earned and the rarest, with no number und
   const before = await db.playSession.findMany({ where: { gameId: game.id, basis: { in: ["member", "free_game"] } }, distinct: ["userId"] });
   const players = await people(100 - before.length);
   for (const id of players.slice(0, 40)) await play(id);
+  // Until somebody earns one, neither is named.
+  expect(await award()).toEqual({ most: null, rarest: null });
   await earn(five, players.slice(0, 30));
   await earn(first, players.slice(0, 20));
   await earn(ten, players.slice(0, 9));
   // Too few players for a percent, as on the game's page.
-  expect(await award()).toEqual({ most: { name: "A handful", percent: null }, rarest: { name: "Constellation", percent: "few" } });
+  expect(await award()).toEqual({ most: { name: "A handful", percent: null }, rarest: { name: "Constellation", percent: "Fewer than 10" } });
   for (const id of players.slice(40)) await play(id);
-  expect(await award()).toEqual({ most: { name: "A handful", percent: 30 }, rarest: { name: "Constellation", percent: "few" } });
-  await earn(ten, players.slice(9, 10));
-  expect(await award()).toEqual({ most: { name: "A handful", percent: 30 }, rarest: { name: "Constellation", percent: 10 } });
+  expect(await award()).toEqual({ most: { name: "A handful", percent: 30 }, rarest: { name: "Constellation", percent: 9 } });
+  const page = await gamePage(game.slug, null);
+  if (page.state !== "ready") throw new Error("Missing game");
+  expect(page.achievements.find(({ title }) => title === "Constellation")?.percent).toBe(9);
   await db.gameAchievement.updateMany({ where: { id: { in: [five, ten] } }, data: { retired: true } });
   try {
     expect(await award()).toEqual({ most: { name: "First light", percent: 20 }, rarest: null });

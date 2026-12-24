@@ -636,7 +636,8 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 ### N1. Stats and events a game reports
 
-- No journey changes: the play page sends them, and Numbers shows them, with N2. What the server takes and what a maker reads of it is in `tests/features/kit/signals.pg.ts`: a person's best value, also of many at once; an event for each person and Chicago day, only with that person's own yes; nothing from a test play, or for one the maker never listed or has stopped; and totals only, with `few` for 9 people and a number for 10.
+- No journey changes: the play page sends them, and Numbers shows them, with N2. What the server takes and what a maker reads of it is in `tests/features/kit/signals.pg.ts`: a person's best value, also of many at once; an event for each person and Chicago day, only with that person's own yes; nothing from a test play, or for one the maker never listed or has stopped; 20 a game; and totals only, with `Fewer than 10` for 9 people and a number for 10.
+- Nothing is kept in production until Privacy covers it, and an older yes to the switch doesn't count: `tests/features/kit/covered.test.ts` and `signals.pg.ts`.
 - What the address refuses: `tests/features/kit/reports.test.ts`.
 
 ### I. Membership in Settings
