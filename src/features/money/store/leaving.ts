@@ -2,6 +2,7 @@ import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma, type PrismaClient } from "../../../lib/server/db.ts";
 import { heldAt, isAdultOn, startPurge, stopSelling } from "../../accounts/accounts.ts";
 import { addDays, monthOf, startOf, toMonth, type Day } from "../calendar.ts";
+import type { LastPay } from "../last-pay.ts";
 import { payState, type PayState } from "../pay-state.ts";
 import { rulesFor } from "../rules.ts";
 import { sharesFor, type Split } from "../split.ts";
@@ -18,7 +19,7 @@ const MOST_DAYS = 80;
 const NEVER: readonly PayState[] = ["suspended", "under-18", "no-way", "bank-no", "confirm", "check-no", "tax"];
 
 /** Whether someone can be paid as things are now, from the newest way they saved. */
-export async function stateNow(db: LedgerTx, userId: string, clock: Clock): Promise<PayState> {
+async function stateNow(db: LedgerTx, userId: string, clock: Clock): Promise<PayState> {
   const now = new Date(clock.epochMs()), person = await db.payoutPerson.findUnique({ where: { userId }, select: { check: true, tax: true } });
   const { adultOn } = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { adultOn: true } });
   return payState({
@@ -30,15 +31,15 @@ export async function stateNow(db: LedgerTx, userId: string, clock: Clock): Prom
   }, monthOf(+now));
 }
 
-/** What someone is owed from final months, with what is held of it while a person looks. Below zero when they owe it back. */
-export async function owedTo(db: LedgerTx, userId: string): Promise<bigint> {
+/** What someone is owed from final months: what can be paid, below zero when they owe it back, and what is held while a person looks. */
+async function owedTo(db: LedgerTx, userId: string) {
   const books = await db.journalLine.aggregate({ where: { account: `maker:${userId}:payable` }, _sum: { amount: true } });
   const held = await db.moneyHoldPart.aggregate({ where: { userId, hold: { state: "held" } }, _sum: { cents: true } });
-  return BigInt(held._sum.cents ?? 0) - (books._sum.amount ?? 0n);
+  return { free: -(books._sum.amount ?? 0n), held: BigInt(held._sum.cents ?? 0) };
 }
 
 /** Whether a month that isn't final yet will bring someone money, from a studio of theirs or one they share, up to their last day. */
-export async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: Day): Promise<boolean> {
+async function hasMoreComing(db: LedgerTx, userId: string, now: Date, lastDay: Day): Promise<boolean> {
   const shared = await db.splitVersion.findMany({ where: { shares: { some: { userId } } }, distinct: ["studioUserId"], select: { studioUserId: true } });
   const studios = [...new Set([userId, ...shared.map(({ studioUserId }) => studioUserId)])];
   const final = await db.ledgerPeriod.findFirst({ where: { state: "final" }, orderBy: { period: "desc" }, select: { period: true } });
@@ -75,6 +76,25 @@ export async function hasMoreComing(db: LedgerTx, userId: string, now: Date, las
   return earned.some(from => sharesFor(from.studio, toMonth(from.month), splitsOf(from.studio), [{ userId, lastDay }]).some(share => share.userId === userId));
 }
 
+/** What the delete card says about someone's last pay. Null is today's card: money is off, or nothing is owed or still to come. */
+export async function lastPayOf(on: boolean, userId: string, clock: Clock = systemClock, db: PrismaClient = prisma()): Promise<LastPay | null> {
+  if (!on) return null;
+  const now = new Date(clock.epochMs()), { free, held } = await owedTo(db, userId);
+  const coming = free <= 0n && await hasMoreComing(db, userId, now, chicagoDayOf(+now));
+  if (free <= 0n && held <= 0n && !coming) return null;
+
+  const state = await stateNow(db, userId, clock);
+  const split = await db.splitVersion.findFirst({ where: { studioUserId: userId }, orderBy: [{ fromPeriod: "desc" }, { at: "desc" }], select: { shares: { select: { userId: true } } } });
+  const saved = await db.payoutWay.findFirst({ where: { userId, refusedAt: null, OR: [{ confirmAskedAt: null }, { confirmedAt: { not: null } }] }, orderBy: { addedAt: "desc" }, select: { kind: true } });
+  // Money that is held, and money that only pays back what they owe, may never be theirs. So the card promises neither.
+  const payable = free > 0n || free === 0n && coming;
+  return {
+    cents: free > 0n ? Number(free) : null, sharers: !!split?.shares.some(share => share.userId !== userId),
+    way: state === "under-18" ? "young" : !payable ? "cant" : state === "no-way" || state === "bank-no" ? "none"
+      : state === "ready" || state === "next-time" ? saved?.kind ?? "none" : "cant",
+  };
+}
+
 /**
  * Takes back every open ask that is theirs or names them, with everyone's answers, because it can never get its last yes. An answer holds
  * the ask's row. So this waits for that row before it reads the state, and an ask that was agreed meanwhile stays. The maker may have no part.
@@ -105,7 +125,8 @@ export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClien
     // Money that has left may still come back, whatever else is true of them.
     if (await tx.payout.count({ where: { userId, state: { in: ["sending", "sent"] } } })) return true;
     if (NEVER.includes(await stateNow(tx, userId, clock))) return false;
-    return await owedTo(tx, userId) > 0n || hasMoreComing(tx, userId, now(), left ? from : today);
+    const { free, held } = await owedTo(tx, userId);
+    return free + held > 0n || hasMoreComing(tx, userId, now(), left ? from : today);
   }
 
   return {

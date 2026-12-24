@@ -1,6 +1,6 @@
 <!-- Linktree Settings on a solid Xbox Game Pass shell. -->
 <script lang="ts">
-  import { tick, untrack } from "svelte";
+  import { tick, untrack, type Snippet } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
@@ -15,8 +15,9 @@
   import { change, type Settings, type Section } from "./settings.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  let { settings, eventsOf, games = 0, gamesLabel, fromPeople = false, membershipLabel, membershipValue, peopleLabel, peopleValue, friendsLabel, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample }: {
+  let { settings, eventsOf, games = 0, gamesLabel, fromPeople = false, membershipLabel, membershipValue, peopleLabel, peopleValue, friendsLabel, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample, lastPay }: {
     settings: Settings; /** Whose events a no deletes, as the page has it. */ eventsOf?: string | null; games?: number; gamesLabel?: string; fromPeople?: boolean; membershipLabel?: string; membershipValue?: string; peopleLabel?: string; peopleValue?: string; friendsLabel?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "confirm" | "ask";
+    /** On the delete card, for someone who is owed money: when it goes and what is paid first, in place of the first line. */ lastPay?: Snippet<[day: string]>;
   } = $props();
   let peopleRow = $state<HTMLDivElement>();
   $effect(() => {
@@ -125,7 +126,7 @@
         <p>{words.cookies.note}</p>
         <Button variant="link" onclick={() => visit("/cookies")}>{words.cookies.whole}</Button>
       {:else}
-        <p>{w.goes(date)} {w.lost}</p>
+        {#if lastPay}{@render lastPay(date)}{:else}<p>{w.goes(date)} {w.lost}</p>{/if}
         {#if settings.maker}<p>{w.maker}</p>{/if}
       {/if}
       {#if failure}<FieldError text={failure} />{/if}

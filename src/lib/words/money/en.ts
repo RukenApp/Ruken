@@ -239,11 +239,11 @@ export const words = {
     agreed: "Everyone said yes to the new shares", agreedLine: (studio: string, day: string) => `${studio} · from ${day}`,
     answer: "Ruken answered your money question", about: (month: string, line: string) => `${month} statement · ${line}`,
   },
-  /** On the delete card, for someone who is owed money or earned some this month. Never while nobody can be paid. `cant` stands alone, in
-   *  place of every line that promises a pay: for an account on hold, a check that failed or never happened, or a tax form that isn't done. */
+  /** On the delete card, for someone who is owed money or has earned some that isn't final. Never while nobody can be paid. `cant` stands alone, in
+   *  place of every line that promises a pay: for an account on hold, held money, a check that isn't passed, a wallet nobody said is theirs, or a tax form that isn't done. */
   leaving: {
-    owed: (amount: string) => `We owe you ${amount}. We pay it first, then delete your account.`, earned: "You earned money this month. We pay it first, then delete your account.",
-    after: "Your account goes away after your last pay.", noWay: "Add a way to be paid first, or we can't pay you.", add: "Add a way to be paid",
+    owed: (amount: string) => `We owe you ${amount}. We pay it first, then delete your account.`, earned: "You earned money we haven't paid yet. We pay it first, then delete your account.",
+    after: (day: string) => `You can change your mind before ${day}. After that, your saves, reviews and anything you bought are gone for good.`, noWay: "Add a way to be paid first, or we can't pay you.", add: "Add a way to be paid",
     ifNo: "If your bank says no after that, we can't pay you.", ifWalletNo: "If your wallet's address is wrong, we can't pay you.",
     cant: "We can't pay you right now. If you delete your account, you may not get this money.",
     young: "We can't pay you before you're 18. If you delete your account, we can't pay you later.",

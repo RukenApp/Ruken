@@ -8,9 +8,10 @@
   import type { SaidReason } from "../accounts/accounts.browser.ts";
   import { loadLookAgain, type AppealState } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import type { LastPay } from "../money/money.browser.ts";
   import HeldDelete from "./HeldDelete.svelte";
 
-  let { leaving, until, reason, look = null, onhelp }: { /** What "Delete my account" says first. */ leaving: { date: Date; maker: boolean; asking?: boolean }; /** Null when the account is closed for good. */ until: Date | null; reason: SaidReason; /** Null when there is nothing to ask. */ look?: AppealState | null; onhelp: () => void } = $props();
+  let { leaving, until, reason, look = null, onhelp }: { /** What "Delete my account" says first. */ leaving: { date: Date; maker: boolean; lastPay?: LastPay | null; asking?: boolean }; /** Null when the account is closed for good. */ until: Date | null; reason: SaidReason; /** Null when there is nothing to ask. */ look?: AppealState | null; onhelp: () => void } = $props();
   const words = getWords(), w = pickSiteWords(words.locale).held;
   let language = $state(false), phase = $state<"ready" | "asking" | "asked" | "failed">("ready");
   const day = $derived(until && new Intl.DateTimeFormat(words.locale, { timeZone: "America/Chicago", dateStyle: "long" }).format(until));

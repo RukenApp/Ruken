@@ -3,7 +3,7 @@ import { purgeDueAccounts, purgePreviewAccounts, requestDeletion, restoreOnSignI
 import { hasMoney } from "../../../src/features/accounts/repository.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import { postPayments } from "../../../src/features/money/store/incoming.ts";
-import { leavers } from "../../../src/features/money/store/leaving.ts";
+import { lastPayOf, leavers } from "../../../src/features/money/store/leaving.ts";
 import { inLedger, lockLedger, postEntry } from "../../../src/features/money/store/ledger.ts";
 import type { PayoutState } from "../../../src/lib/server/generated/prisma/client.ts";
 import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books.ts";
@@ -374,6 +374,47 @@ describe("at the same moment as someone else", () => {
     const both = await Promise.all([purge(), purge()]);
     expect(both[0]! + both[1]!).toBe(1);
     expect([await whole(goes), await whole(waits), await lastDays()]).toEqual([GONE, kept(waits), [[waits.id, "2027-03-20"]]]);
+  }, 60_000);
+});
+
+describe("the delete card", () => {
+  const card = ({ id }: { id: string }, on = true) => lastPayOf(on, id, clock, db);
+
+  it("speaks of money only to someone who is owed some or has earned some, and never while money is off", async () => {
+    const owed = await maker(), earned = await maker(), neither = await maker(), paid = await maker();
+    await owe(owed, 35304);
+    await books.sale(earned.game, earned.id, "2027-03-02T12:00:00Z");
+    await owe(paid, 4200);
+    await owe(paid, -4200);
+    expect(await Promise.all([owed, earned, neither, paid].map(one => card(one)))).toEqual([
+      { cents: 35304, way: "bank", sharers: false }, { cents: null, way: "bank", sharers: false }, null, null]);
+    expect(await Promise.all([owed, earned, neither, paid].map(one => card(one, false)))).toEqual([null, null, null, null]);
+  }, 60_000);
+
+  it.each<[string, string, (one: Maker) => Promise<unknown>]>([
+    ["none", "no way", ({ id }) => db.payoutWay.deleteMany({ where: { userId: id } })],
+    ["none", "a bank that said no", ({ id }) => db.payoutWay.updateMany({ where: { userId: id }, data: { refusedAt: at } })],
+    ["usdc", "a wallet saved since", ({ id }) => db.payoutWay.create({ data: { userId: id, kind: "usdc", address: "wallet", network: "base", last4: "beef", addedAt: new Date(+at + 1) } })],
+    ["young", "someone under 18", ({ id }) => db.user.update({ where: { id }, data: { adultOn: new Date("2030-01-01") } })],
+    ["cant", "a wallet nobody said is theirs", ({ id }) => db.payoutWay.updateMany({ where: { userId: id }, data: { confirmAskedAt: at } })],
+    ["cant", "a check that still runs", ({ id }) => db.payoutPerson.update({ where: { userId: id }, data: { check: "waiting" } })],
+    ["cant", "a check that failed", ({ id }) => db.payoutPerson.update({ where: { userId: id }, data: { check: "failed" } })],
+    ["cant", "no tax form", ({ id }) => db.payoutPerson.update({ where: { userId: id }, data: { tax: "none" } })],
+    ["cant", "an account on hold", ({ id }) => db.accountHold.create({ data: { userId: id, kind: "for_good", reason: "scam", fromAt: at, madeById: "staff" } })],
+  ])("says %s for %s", async (way, _, but) => {
+    const one = await maker();
+    await owe(one, 4200);
+    await but(one);
+    expect(await card(one)).toEqual({ cents: 4200, way, sharers: false } as never);
+  }, 60_000);
+
+  it("promises no money that is held or only pays back a debt, and names the people who share", async () => {
+    const held = await maker(), owes = await maker();
+    await db.moneyHold.create({ data: { studioUserId: held.id, period: "2027-02", cents: 900, says: "We are looking.", byId: "staff", at, parts: { create: { userId: held.id, cents: 900 } } } });
+    await shares(held.id, { [held.id]: 60, [owes.id]: 40 });
+    await owe(owes, -500);
+    await books.sale(owes.game, owes.id, "2027-03-02T12:00:00Z");
+    expect([await card(held), await card(owes)]).toEqual([{ cents: null, way: "cant", sharers: true }, { cents: null, way: "cant", sharers: false }]);
   }, 60_000);
 });
 

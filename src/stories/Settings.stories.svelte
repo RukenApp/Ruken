@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import { settingsScreen, linkComputerPage, type Settings } from "../features/accounts/accounts.browser.ts";
   import { loadMembershipSettings, type Mine } from "../features/membership/membership.browser.ts";
+  import { LastPayLines } from "../features/money/money.browser.ts";
   import { FriendsSee as friendsSeeScreen } from "../features/people/people.browser.ts";
   import { VideoQuality } from "../features/you/you.browser.ts";
   import { pickPeopleWords } from "../lib/words/people/index.ts";
@@ -53,6 +54,11 @@
 <Story asChild name="scook"><AppShell><SettingsScreen {visit} {settings} section="cookies" /></AppShell></Story>
 <Story asChild name="scook older yes"><AppShell><SettingsScreen {visit} settings={{...settings, consent: { errors: true, analytics: true, answered: false }}} section="cookies" /></AppShell></Story>
 <Story asChild name="sdel"><AppShell><SettingsScreen {visit} {settings} section="delete" /></AppShell></Story>
+<Story asChild name="sdel owed, bank"><AppShell><SettingsScreen {visit} {settings} section="delete">{#snippet lastPay(day: string)}<LastPayLines lastPay={{ cents: 35304, way: "bank", sharers: true }} {day} onadd={visit} />{/snippet}</SettingsScreen></AppShell></Story>
+<Story asChild name="sdel earned, wallet"><AppShell><SettingsScreen {visit} {settings} section="delete">{#snippet lastPay(day: string)}<LastPayLines lastPay={{ cents: null, way: "usdc", sharers: false }} {day} onadd={visit} />{/snippet}</SettingsScreen></AppShell></Story>
+<Story asChild name="sdel owed, no way"><AppShell><SettingsScreen {visit} {settings} section="delete">{#snippet lastPay(day: string)}<LastPayLines lastPay={{ cents: 35304, way: "none", sharers: false }} {day} onadd={visit} />{/snippet}</SettingsScreen></AppShell></Story>
+<Story asChild name="sdel owed, under 18"><AppShell><SettingsScreen {visit} {settings} section="delete">{#snippet lastPay(day: string)}<LastPayLines lastPay={{ cents: 35304, way: "young", sharers: false }} {day} onadd={visit} />{/snippet}</SettingsScreen></AppShell></Story>
+<Story asChild name="sdel owed, can't be paid"><AppShell><SettingsScreen {visit} {settings} section="delete">{#snippet lastPay(day: string)}<LastPayLines lastPay={{ cents: 35304, way: "cant", sharers: true }} {day} onadd={visit} />{/snippet}</SettingsScreen></AppShell></Story>
 <Story asChild name="feedme teen"><AppShell><SettingsScreen {visit} {settings} section="feed" /></AppShell></Story>
 <Story asChild name="feedme paskc"><AppShell><SettingsScreen {visit} {settings} section="feed" sample="ask" /></AppShell></Story>
 <Story asChild name="feedme pasked"><AppShell><SettingsScreen {visit} settings={{...settings, parent:"waiting"}} section="feed" /></AppShell></Story>
