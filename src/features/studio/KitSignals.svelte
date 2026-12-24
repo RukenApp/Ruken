@@ -116,4 +116,6 @@
   .signal { border-top: var(--line) solid var(--wash); padding-top: var(--space-3); }
   .said { flex: 1 1 14rem; }
   code { min-width: 0; }
+  /* The panel has the colour of a quiet button, so these would look like plain words. */
+  .stack :global(:is(.button.quiet, .rk-choice:not([data-state="checked"]))) { background: var(--felt); }
 </style>

@@ -85,4 +85,9 @@
   .lines { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); grid-column: 1 / -1; }
   .line { padding: var(--space-3); background: var(--felt); border-radius: var(--radius-box); }
   .line code { flex: 1 1 14rem; min-width: 0; }
+  /* Beside Guide, a phone has no room for the word Achievements. */
+  @media (max-width: 30rem) {
+    .studio .row { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); }
+    .row > :global(.button) { justify-self: start; }
+  }
 </style>
