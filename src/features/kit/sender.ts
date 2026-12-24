@@ -1,6 +1,4 @@
-import { readConsent } from "../shell/consent.ts";
-import { saidYesToEvents } from "./covered.ts";
-import { retryIn, type Kept } from "./reporter.ts";
+import { askedFor, retryIn, type Kept } from "./reporter.ts";
 
 /** How long a page gathers what a game says before it sends it, and how long while it is hidden, because it may be gone soon. */
 export const GATHER_MS = 10_000;
@@ -13,8 +11,6 @@ const onPage = {
   leaving(go: () => void, signal: AbortSignal) {
     document.addEventListener("visibilitychange", () => { if (document.hidden) go(); }, { signal });
   },
-  /** Whether events may still be sent. A person can say no in another tab while they play. */
-  events: () => saidYesToEvents(readConsent(undefined, document.cookie)),
 };
 
 /**
@@ -23,7 +19,7 @@ const onPage = {
  * it arrives: it is sent again only after a 429, which counted nothing. The answer is what starts it when there is something new.
  */
 export function createSender(play: { session: string; token: string }, kept: Kept,
-  { send, wait }: { send: (body: object) => Promise<Response | null>; wait: (ms: number) => Promise<void> }, page = onPage) {
+  { send, wait, saysYes }: { send: (body: object) => Promise<Response | null>; wait: (ms: number) => Promise<void>; saysYes: () => boolean }, page = onPage) {
   let running = false, over = false, failures = 0, again = 0;
   const waiting = () => !over && kept.any();
 
@@ -31,7 +27,7 @@ export function createSender(play: { session: string; token: string }, kept: Kep
     // What is said with no connection waits for it, so no event is lost to a request that can't leave.
     if (!waiting() || navigator.onLine === false) return;
     const { stats, events } = kept.take();
-    if (!page.events()) events.clear();
+    if (!saysYes()) events.clear();
     if (!stats.size && !events.size) return;
     const answer = await send({ ...play, kind: "signals", stats: Object.fromEntries(stats), events: Object.fromEntries(events) });
     again = retryIn(answer, failures);
@@ -41,7 +37,7 @@ export function createSender(play: { session: string; token: string }, kept: Kep
       over ||= !answer?.ok;
       return;
     }
-    failures++;
+    if (!askedFor(answer)) failures++;
     // What waited longest keeps its place.
     const newer = kept.take();
     for (const [code, [low, high]] of [...stats, ...newer.stats]) kept.value(code, low, high);
@@ -53,12 +49,14 @@ export function createSender(play: { session: string; token: string }, kept: Kep
     running = true;
     const gone = new AbortController();
     let wake = () => {};
-    // The wait ends with it, so what a game says once the page is hidden has a short wait of its own.
-    page.leaving(() => { void flush(); wake(); }, gone.signal);
+    // The wait ends as it leaves, so what a game says once the page is hidden has a short wait of its own.
+    page.leaving(() => wake(), gone.signal);
     while (waiting()) {
-      const left = new Promise<void>(resolve => { wake = resolve; });
-      await Promise.race([wait(again || (page.hidden() ? HIDDEN_MS : GATHER_MS)), left]);
-      await flush();
+      let left = false;
+      const leaves = new Promise<void>(resolve => { wake = () => { left = true; void flush(); resolve(); }; });
+      await Promise.race([wait(again || (page.hidden() ? HIDDEN_MS : GATHER_MS)), leaves]);
+      // What leaving sent is not sent again without a wait of its own.
+      if (!left) await flush();
     }
     gone.abort();
     running = false;

@@ -6,8 +6,9 @@
   import { goto, invalidateAll, preloadData } from "$app/navigation";
   import { page } from "$app/state";
   import { resolve } from "$app/paths";
-  import { PlayScreen, type PlayStore } from "../../../features/play/play.browser.ts";
-  import { createReporter } from "../../../features/kit/kit.browser.ts";
+  import { PlayScreen, type MakeReporter, type PlayStore } from "../../../features/play/play.browser.ts";
+  import { createReporter, saidYesToEvents } from "../../../features/kit/kit.browser.ts";
+  import { readConsent } from "../../../features/shell/consent.ts";
   import { GrownUpGate } from "../../../features/games/games.browser.ts";
   import type { pageOf } from "../../../features/store/store.browser.ts";
   import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
@@ -55,6 +56,8 @@
     },
     whole: () => void goto(resolve("/g/[slug]/store", { slug: data.slug! })),
   } satisfies PlayStore);
+  const saysYes = () => saidYesToEvents(readConsent(undefined, document.cookie));
+  const reporter = $derived<MakeReporter | undefined>(data.reports && ((session, tell) => createReporter(session, tell, { ...data.reports!, saysYes })));
   const back = () => goto(resolve("/g/[slug]", { slug: data.slug! }), { replace: true });
   $effect(() => {
     if (data.gate?.initial !== "waiting") return;
@@ -91,5 +94,5 @@
 {#if data.gate}
   <GrownUpGate {...data.gate} onclose={back} onplay={() => invalidateAll()} />
 {:else if data.play}
-  {#key data.play.session.id}<PlayScreen {...data.play} reporter={data.reports && ((session, tell) => createReporter(session, tell, data.reports))} playFrom={page.state.playFrom} onback={back} />{/key}
+  {#key data.play.session.id}<PlayScreen {...data.play} {reporter} playFrom={page.state.playFrom} onback={back} />{/key}
 {/if}

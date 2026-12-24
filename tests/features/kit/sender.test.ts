@@ -21,8 +21,8 @@ afterEach(() => {
 function open(...answers: (Response | null)[]) {
   const sent: object[] = [], waits: number[] = [], gone: AbortSignal[] = [], person = { hidden: false, saysYes: true };
   let go = () => {}, hide = () => {};
-  const page = { hidden: () => person.hidden, events: () => person.saysYes, leaving(flush: () => void, signal: AbortSignal) { hide = flush; gone.push(signal); } };
-  const { say } = createReporter({ id: "play", token: "secret" }, () => {}, { stats: true, events: true }, {
+  const page = { hidden: () => person.hidden, leaving(flush: () => void, signal: AbortSignal) { hide = flush; gone.push(signal); } };
+  const { say } = createReporter({ id: "play", token: "secret" }, () => {}, { stats: true, events: true, saysYes: () => person.saysYes }, {
     send: async body => {
       const { stats, events } = body as { stats: object; events: object };
       expect(body).toEqual({ session: "play", token: "secret", kind: "signals", stats, events });
@@ -149,7 +149,7 @@ function without() {
     load: async () => {
       state.asked++;
       if (!state.comes) throw new Error("It didn't come");
-      return { ...sender, createSender: (play, kept, how) => sender.createSender(play, kept, how, { hidden: () => false, events: () => true, leaving() {} }) };
+      return { ...sender, createSender: (play, kept, how) => sender.createSender(play, kept, how, { hidden: () => false, leaving() {} }) };
     },
   });
   return { ...reporter, sent, waits, state, async wait() { await settle(); go(); await settle(); } };
