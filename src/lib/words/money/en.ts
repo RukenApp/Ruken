@@ -35,6 +35,8 @@ export const words = {
     none: "No money yet", noneLine: showsHere, noneBank: "Add a bank now, so it's ready.",
     paused: "Payday is paused. Your money is safe.",
     late: (month: string) => `${month}'s statement is late. Your money is safe, and we'll tell you when it's final.`,
+    // One that isn't as it was written. For the owner to read.
+    missing: (n: number) => n === 1 ? "One of your statements isn't here. Something is wrong with it, and we're looking into it." : `${n} of your statements aren't here. Something is wrong with them, and we're looking into it.`,
     moved: (day: string) => `Banks are closed on the 15th, so we pay on ${day}.`,
     // The three tiles.
     coming: (day: string) => `Coming on ${day}`, paid: (day: string) => `Paid on ${day}`, waiting: "Waiting", sent: "On its way",

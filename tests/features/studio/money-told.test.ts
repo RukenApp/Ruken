@@ -17,7 +17,7 @@ const studio: MoneyPage["studios"][number] = {
   name: "Fern", yours: true, open: [{ month: OCTOBER, cents: 6223, final: "2026-11-10" }], year: { cents: 14_160, upTo: SEPTEMBER }, shares: null, waits: [],
   statements: [{ id: "one", month: SEPTEMBER, cents: 6684, mine: "part", paidOn: null }, { id: "two", month: toMonth("2026-08"), cents: -500, mine: "paid", paidOn: "2026-09-15" }],
 };
-const page: MoneyPage = { asks: [], studios: [studio], pay, under18: false, leastCents: 2500, paused: false, late: null };
+const page: MoneyPage = { asks: [], studios: [studio], pay, under18: false, leastCents: 2500, paused: false, late: null, missing: [] };
 const lede = "Statements are final on the 10th. We pay on the 15th, once you're owed $25. Only you, people with a share and Ruken's money staff see this.";
 const ask = { id: "ask", asker: "Moss", handle: "moss", answer: null };
 

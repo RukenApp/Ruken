@@ -26,5 +26,7 @@ export interface QuestionsView {
   most: number;
   /** How many wait, which can be more than are shown. */
   n: number;
+  /** How many of them aren't here, because their statement isn't as it was written. */
+  missing: number;
   rows: QuestionRow[];
 }

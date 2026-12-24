@@ -1,14 +1,12 @@
 import { captureException } from "@sentry/sveltekit";
-import { moneyHome, moneyNews, moneyOn, sharesOpen, StatementChanged } from "../../../features/money/money.ts";
+import { moneyHome, moneyNews, moneyOn, sharesOpen, StatementChanged, tellChanged } from "../../../features/money/money.ts";
 import { moneyFormat, moneyNotice, type MoneyNotice } from "../../../features/studio/studio.ts";
 import { pickMoneyWords } from "../../../lib/words/money/index.ts";
 
 /** What the database says can hold amounts, so only the kind of it is told. A statement that isn't as it was written is named, because a person has to look at it. */
 const notRead = (cause: unknown) => {
-  if (cause instanceof StatementChanged) {
-    console.error(`Statement ${cause.statement} isn't as it was written. A person has to look at it now.`);
-    captureException(cause, { level: "fatal" });
-  } else captureException(new Error("Money in the Studio inbox didn't load: " + (cause instanceof Error ? cause.name : "unknown")));
+  if (cause instanceof StatementChanged) tellChanged([cause.statement ?? "unknown"]);
+  else captureException(new Error("Money in the Studio inbox didn't load: " + (cause instanceof Error ? cause.name : "unknown")));
 };
 
 /** What the Studio inbox tells someone about money, already written. None while there is no money and nobody can share any. `failed` when some of it can't be read: that and the rest of the inbox still show. `canPass` when some of that may load the next time, so it is still new then. A statement that changed never does. */

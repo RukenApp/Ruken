@@ -277,6 +277,8 @@ export interface MoneyPage {
   paused: boolean;
   /** The oldest month whose statement should have been final by now: of these studios, or else any that their pay waits for. */
   late: Month | null;
+  /** The ids of statements that aren't as they were written, so they aren't here. */
+  missing: string[];
 }
 
 /** One studio's month as one of those who share it reads it. */

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
+import { afterAll, beforeAll, beforeEach, expect, it, spyOn } from "bun:test";
 import { appendRecord } from "../../../src/features/record/record.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import { questionsRoom, questionsRow, staffLoad } from "../../../src/features/staff/staff.ts";
@@ -62,6 +62,19 @@ it("shows the longest wait first, with the line in words and the statement as it
   expect((await room("lena")).can).toBe(false);
   // Nobody ever paid here, so Money has no row for them.
   expect(await asRequest(db, questionsRow)).toBeNull();
+});
+
+it("shows the rest when a statement isn't as it was written, says how many aren't here, and logs which", async () => {
+  await aStatement(db, { maker: leo, period: "1911-03" });
+  const { id: broken } = await db.statement.create({ data: { makerUserId: maker, period: "1911-03", document: { people: [{ userId: maker }] }, totalsHash: "another" } });
+  const id = await asks("Why so few?"), logged = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    expect((await room("noor")).missing).toBe(0);
+    await asks("And here?", { statementId: broken, askedAt: new Date("2026-12-01T18:00:00Z") });
+    const { rows, n, missing } = await room("noor");
+    expect([rows.map(one => one.id), n, missing]).toEqual([[id], 2, 1]);
+    expect(logged.mock.calls).toEqual([[`Statement ${broken} isn't as it was written. A person has to look at it now.`]]);
+  } finally { logged.mockRestore(); }
 });
 
 it("says which of two lines with one name is asked about", async () => {

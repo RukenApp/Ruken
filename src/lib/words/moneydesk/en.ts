@@ -294,6 +294,8 @@ export const words = {
     one: (name: string, month: string, line: string) => `${name} · ${month} · ${line}`, asked: (when: string) => `Asked ${when}`, statement: "Open the statement", here: "They ask about this:", held: "Held money",
     label: "Your answer", hint: "Say it plainly, with the numbers. Never say which player or fan it was, or why someone else's pay waits.", send: "Send the answer", sent: `Sent. They read it in their Studio inbox. ${recorded}`, empty: "Write an answer first.", long: (most: number) => `Keep it to ${most} letters.`,
     right: "They're right? Send this, then add a fix line.", fix: "Add a fix line", already: "Someone already answered this.", own: "This is about your own money, so someone else answers.",
+    // For the owner to read.
+    missing: (n: number) => n === 1 ? "1 question isn't here, because its statement isn't as it was written. Tell the owner." : `${n.toLocaleString("en-US")} questions aren't here, because their statement isn't as it was written. Tell the owner.`,
   },
   /** Set up's payouts switch, in the shape of `setUp.switches` in ../staff. `theySee` takes what ../money says while it's off. */
   payouts: {

@@ -23,6 +23,7 @@ export * from "./store/incoming.ts";
 export * from "./store/play-days.ts";
 export * from "./store/months.ts";
 export * from "./store/statements.ts";
+export * from "./changed.ts";
 export * from "./store/disputes.ts";
 export * from "./store/fixes.ts";
 export * from "./store/shares.ts";

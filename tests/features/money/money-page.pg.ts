@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { moneyId } from "../../../scripts/seed-money.ts";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { addMonths, toMonth } from "../../../src/features/money/calendar.ts";
@@ -6,10 +6,11 @@ import type { MoneyPage } from "../../../src/features/money/month.ts";
 import { inLedger, openMonth, postEntry } from "../../../src/features/money/store/ledger.ts";
 import { fansOf } from "../../../src/features/money/store/fans.ts";
 import { answerShares, askForShares } from "../../../src/features/money/store/shares.ts";
-import { moneyOpens, moneyPage, moneyRow, nextPay, sharesWaiting, statementPage } from "../../../src/features/money/store/statements.ts";
+import { moneyOpens, moneyPage, moneyRow, nextPay, sharesWaiting, StatementChanged, statementPage } from "../../../src/features/money/store/statements.ts";
 import { load } from "../../../src/routes/studio/money/+page.server.ts";
 import { asRequest } from "../../support/books.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { aStatement } from "../../support/statement.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -239,7 +240,7 @@ it("lets in someone only an ask names, with no amount, until it is taken back", 
   expect([await mine(), await line()]).toEqual([null, null]);
   const ask = await asRequest(db, () => askForShares(moneyId("lantern"), [{ handle: null, percent: 50 }, { handle: "test-money-wilhelmina", percent: 40 }, { handle: id, percent: 10 }], clock));
   if ("problem" in ask) throw new Error(ask.problem);
-  expect(await mine()).toEqual({ asks: [{ id: ask.asked, asker: "Test Lantern Workshop", handle: "test-money-lantern", answer: null }], studios: [], pay: null, under18: false, leastCents: 2500, paused: false, late: null });
+  expect(await mine()).toEqual({ asks: [{ id: ask.asked, asker: "Test Lantern Workshop", handle: "test-money-lantern", answer: null }], studios: [], pay: null, under18: false, leastCents: 2500, paused: false, late: null, missing: [] });
   expect(await line()).toEqual({ asked: true, soFar: null });
   // What they said doesn't wait for them any more, and still lets them in.
   expect(await asRequest(db, () => answerShares(ask.asked, id, "yes", clock))).toBe("open");
@@ -316,4 +317,23 @@ it("shows the last pay while nothing newer is owed, and which statements it paid
   expect(await statement("lantern", SEPTEMBER)).toMatchObject({ paid: "2026-10-16", coming: null, people: [{ way: { kind: "bank", last4: "6789" }, mine: "part" }, { you: false, way: null }] });
   // A sharer isn't told that the maker was paid, or how.
   expect(await statement("lantern", SEPTEMBER, "wilhelmina")).toMatchObject({ paid: null, coming: "2026-11-16", people: [{ way: null, waits: null }, { you: true, way: { kind: "usdc" } }] });
+});
+
+it("shows the rest when a statement isn't as it was written, says that one is missing, and logs which", async () => {
+  const id = "money-changed", clock = new TestClock(EARLY), finalAt = new Date("2026-03-10T18:00:00Z");
+  await db.user.create({ data: { id, name: "Changed", email: id + "@test.ruken.invalid", adultOn: new Date("2015-01-01") } });
+  const good = await aStatement(db, { maker: id, period: "2026-01", finalAt });
+  await db.ledgerPeriod.createMany({ data: { period: "2026-02", state: "final", closedAt: finalAt, finalAt }, skipDuplicates: true });
+  const { id: broken } = await db.statement.create({ data: { makerUserId: id, period: "2026-02", document: { people: [{ userId: id }] }, totalsHash: "another" } });
+  // The year has no sum, because it would be short.
+  const seen = await asRequest(db, () => moneyPage(id, GATES, clock));
+  expect(seen).toMatchObject({ missing: [broken], pay: { cents: 0 }, studios: [{ yours: true, year: null, statements: [{ id: good, cents: 780 }] }] });
+  expect(seen!.studios[0]!.statements).toHaveLength(1);
+  await expect(asRequest(db, () => statementPage(broken, id, clock))).rejects.toMatchObject({ name: new StatementChanged().name, statement: broken });
+  const logged = spyOn(console, "error").mockImplementation(() => {}), url = new URL("https://test.ruken.invalid/studio/money");
+  try {
+    const opened = await asRequest(db, async () => load({ url, request: new Request(url), setHeaders: () => {}, depends: () => {}, locals: { viewer: { userId: id, sessionId: "session" }, held: null, root: { auth: { production: false } } } } as never));
+    expect(opened).toMatchObject({ page: { missing: [broken], studios: [{ statements: [{ id: good }] }] } });
+    expect(logged.mock.calls).toEqual([[`Statement ${broken} isn't as it was written. A person has to look at it now.`]]);
+  } finally { logged.mockRestore(); }
 });

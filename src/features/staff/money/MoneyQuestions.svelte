@@ -57,6 +57,7 @@
 
 <StaffPage {onback} title={w.title} room="money" back="/staff/money" phase={saving ? "saving" : now.rows.length ? "ready" : "empty"}>
   <div class="tiles" tabindex="-1" bind:this={top}>
+    {#if now.missing}<p role="alert" data-missing>{w.missing(now.missing)}</p>{/if}
     {#if now.rows.length}
       <p>{w.line}</p>
       <p class="hint" data-waiting>{desk.ruken.lines.questions(now.n)}</p>
@@ -82,7 +83,7 @@
         </Tile>
       </article>
     {:else}
-      <EmptyState icon="check" title={w.none} line={w.noneLine} />
+      {#if !now.missing}<EmptyState icon="check" title={w.none} line={w.noneLine} />{/if}
     {/each}
   </div>
 </StaffPage>

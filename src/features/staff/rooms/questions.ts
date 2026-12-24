@@ -2,7 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { pickMoneyWords } from "../../../lib/words/money/index.ts";
 import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import { empty } from "../../actions/actions.ts";
-import { ANSWER_LONGEST, anyPaid, moneyQuestions, questionsToAnswer } from "../../money/money.ts";
+import { ANSWER_LONGEST, anyPaid, moneyQuestions, questionsToAnswer, tellChanged } from "../../money/money.ts";
 import { lineTitle, lineWords, moneyFormat } from "../../studio/studio.ts";
 import { may } from "../jobs.ts";
 import { answerOnce, atWork, takeStanding } from "../repository.ts";
@@ -15,10 +15,11 @@ const { questions: w } = pickMoneyDeskWords("en"), words = pickMoneyWords("en"),
 
 /** Money questions, the ones that waited longest first and the reader's own last. A statement is written here as its maker reads it, so the page loads none of the makers' words. */
 export async function questionsRoom({ staff, userId }: Access): Promise<QuestionsView> {
-  const [rows, n, movers] = await Promise.all([moneyQuestions(userId), questionsToAnswer(), atWork().then(can => can("money_move"))]);
+  const [{ rows, missing }, n, movers] = await Promise.all([moneyQuestions(userId), questionsToAnswer(), atWork().then(can => can("money_move"))]);
+  tellChanged(missing.statements);
   const { statement: s } = words, person = ({ name, percent }: { name: string | null; percent: number }) => s.person(name ?? s.left, format.percent(percent));
   return {
-    now: systemClock.epochMs(), can: may(staff.job, staff.ticks, "money_move"), most: ANSWER_LONGEST, n,
+    now: systemClock.epochMs(), can: may(staff.job, staff.ticks, "money_move"), most: ANSWER_LONGEST, n, missing: missing.questions,
     rows: rows.map(({ id, name, line, says, askedAt, whose, theirs, held, statement: { month, studio, cents, lines, people } }) => {
       const asked = (key: string) => key === line && { asked: true as const };
       const made = lines.map(one => ({ says: lineTitle(one, words, format), more: lineWords(one, words, format).more, cents: format.price(one.cents), ...asked(one.key) }));

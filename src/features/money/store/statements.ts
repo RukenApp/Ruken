@@ -68,6 +68,19 @@ export function readStatement({ id, document, totalsHash }: { id?: string; docum
   if (hashOf(document) !== totalsHash) throw new StatementChanged(id);
   return document as unknown as StatementDocument;
 }
+/** The statements that aren't as they were written, by id: the same one can be read more than once. */
+export type Changed = Map<string, StatementChanged>;
+/** Reads each by itself, so one that isn't as it was written hides no other. That one goes in `changed`. */
+export function readEach<Row extends { id: string } & Parameters<typeof readStatement>[0]>(rows: readonly Row[], changed: Changed) {
+  return rows.flatMap(row => {
+    try { return [{ id: row.id, ...readStatement(row) }]; }
+    catch (cause) {
+      if (!(cause instanceof StatementChanged)) throw cause;
+      changed.set(row.id, cause);
+      return [];
+    }
+  });
+}
 /** Everyone a statement names, also when it isn't as it was written: that keeps nobody from being told whose money it is. */
 export const namedIn = (document: Prisma.JsonValue) => ((document as unknown as Partial<StatementDocument> | null)?.people ?? []).map(({ userId }) => userId);
 
@@ -338,10 +351,11 @@ async function ownPay(userId: string, one: PersonOwed, payouts: Awaited<ReturnTy
 export async function moneyPage(userId: string, { on, open: mayAsk }: { on: boolean; open: boolean }, clock: Clock = systemClock): Promise<MoneyPage | null> {
   const db = prisma(), now = clock.epochMs(), month = monthOf(now), pays = paidNext(now), year = month.slice(0, 5);
   const { asks, studios: shared, whose } = await sharesOnMoney(userId, mayAsk, clock), sharesOf = new Map(whose.map(({ id, ids }, at) => [id, { ids, shares: shared[at]! }]));
-  const rows = !on ? [] : await db.statement.findMany({ where: { id: { in: (await statementsFor(userId)).map(({ id }) => id) } }, orderBy: { period: "desc" }, select: { id: true, document: true, totalsHash: true } });
-  const written = Map.groupBy(rows.map(row => ({ id: row.id, ...readStatement(row) })), ({ makerUserId }) => makerUserId);
-  const makers = [...new Set([...sharesOf.keys(), ...on ? await sharedBefore(userId, clock) : [], ...written.keys()])].sort((a, b) => Number(b === userId) - Number(a === userId));
-  const page = { asks, studios: [], pay: null, under18: false, leastCents: Number(rulesFor(month).leastCents), paused: false, late: null };
+  const rows = !on ? [] : await db.statement.findMany({ where: { id: { in: (await statementsFor(userId)).map(({ id }) => id) } }, orderBy: { period: "desc" }, select: { id: true, makerUserId: true, document: true, totalsHash: true } });
+  // Only one that isn't as it was written is missing. Its studio is still here, and says no sum of the year it is in.
+  const changed: Changed = new Map(), written = Map.groupBy(readEach(rows, changed), ({ makerUserId }) => makerUserId);
+  const makers = [...new Set([...sharesOf.keys(), ...on ? await sharedBefore(userId, clock) : [], ...rows.map(({ makerUserId }) => makerUserId)])].sort((a, b) => Number(b === userId) - Number(a === userId));
+  const page = { asks, studios: [], pay: null, under18: false, leastCents: Number(rulesFor(month).leastCents), paused: false, late: null, missing: [...changed.keys()] };
   if (!makers.length) return asks.length ? page : null;
 
   const splits = await splitsOf(makers), open = await soFarOf(makers, userId, splits, clock), payouts = on ? await payoutsOf(userId) : [];
@@ -386,7 +400,7 @@ export async function linesOf(statements: readonly StatementDocument[]): Promise
 /** One statement, for its maker and everyone it shared something out to. Null for anyone else, as if there were none. */
 export async function statementPage(id: string, userId: string, clock: Clock = systemClock): Promise<StatementPage | null> {
   const db = prisma(), pays = paidNext(clock.epochMs());
-  const row = await db.statement.findFirst({ where: { id, ...readableBy(userId) }, select: { document: true, totalsHash: true, ledgerPeriod: { select: { finalAt: true } }, questions: askedBy(userId) } });
+  const row = await db.statement.findFirst({ where: { id, ...readableBy(userId) }, select: { id: true, document: true, totalsHash: true, ledgerPeriod: { select: { finalAt: true } }, questions: askedBy(userId) } });
   if (!row) return null;
   const written = readStatement(row), { month, makerUserId, cents, people } = written, finalAt = row.ledgerPeriod.finalAt, ids = people.map(person => person.userId), now = monthOf(clock.epochMs());
   // Someone who shares it no more reads what was written then, and nothing about the others today.

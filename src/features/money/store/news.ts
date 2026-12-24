@@ -6,7 +6,7 @@ import { wayState } from "../pay-state.ts";
 import { heldId, personKey } from "../questions.ts";
 import { payeesOf } from "./payday.ts";
 import { namesOf, sharedWith } from "./shares.ts";
-import { homeReads, linesOf, moneyRow, readStatement, StatementChanged, statementsFor, type HomeReads } from "./statements.ts";
+import { homeReads, linesOf, moneyRow, readEach, statementsFor, type Changed, type HomeReads } from "./statements.ts";
 import { checksOf, isYoung, waysOf } from "./ways.ts";
 
 // What the Studio inbox tells someone about money. Each row is read from the thing itself, so nothing is written for it, no row can be
@@ -52,20 +52,6 @@ async function shareNews(userId: string, at: Within, clock: Clock): Promise<News
     ...waiting.map(({ id, asker }): News => ({ kind: "shares", id, at: asked.get(id)!, ask: id, name: asker })),
     ...stand.map(({ askId, studioUserId, fromPeriod, at }): News => ({ kind: "agreed", id: askId, at, ask: askId, studio: names.get(studioUserId) ?? null, from: toMonth(fromPeriod) })),
   ];
-}
-
-/** The statements that aren't as they were written, by id: more than one kind can read the same one. */
-type Changed = Map<string, StatementChanged>;
-/** Reads each by itself, so one that isn't as it was written hides no other. That one goes in `changed`. */
-function readEach<Row extends { id: string } & Parameters<typeof readStatement>[0]>(rows: readonly Row[], changed: Changed) {
-  return rows.flatMap(row => {
-    try { return [{ id: row.id, ...readStatement(row) }]; }
-    catch (cause) {
-      if (!(cause instanceof StatementChanged)) throw cause;
-      changed.set(row.id, cause);
-      return [];
-    }
-  });
 }
 
 async function statementNews(userId: string, at: Within, changed: Changed): Promise<News[]> {

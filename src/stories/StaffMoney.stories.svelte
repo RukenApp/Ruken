@@ -75,7 +75,7 @@
   const crowd = Array.from({ length: 101 }, (_, n) => account("p" + n, 470, 20));
   const jump = (more: Partial<PlaysGame> = {}): PlaysView => ({ ...fern, game: { id: "jump", name: "Cloud Jump", cents: 48_600, weight: 48_600 + "0".repeat(9), left: 48_600, more: false,
     accounts: [account("a", 18_000, 412.5), account("b", 14_000, 390), account("c", 470, 1), account("d", 95, 0.2)], ...more } });
-  const asks: QuestionsView = { now, can: true, most: 1000, n: 2, rows: [
+  const asks: QuestionsView = { now, can: true, most: 1000, n: 2, missing: 0, rows: [
     { id: "q1", name: "Mia", studio: "Pixel Fern", month: "November 2026", about: "Tax and payment fees · Moss Garden", says: "Why is this so much?\nIt was half of that in October.", askedAt: "2026-12-10T17:00:00Z", held: null, own: false, statement: { studio: "Pixel Fern", total: { says: "Pixel Fern's money", cents: "$588.40" },
       lines: [{ says: "Extras sold · 64 sales · Moss Garden", cents: "$640.00" }, { says: "Tax and payment fees · Moss Garden", cents: "−$40.00", asked: true }, { says: "Ruken keeps 30% · Moss Garden", more: "This is counted after tax and payment fees.", cents: "−$180.00" }, { says: "Tax and payment fees · Pond", cents: "−$3.10" }],
       people: [{ says: "Mia · 60%", cents: "$353.04" }, { says: "Leo · 40%", cents: "$235.36" }] } },
@@ -296,6 +296,7 @@
 <Story asChild name="MoneyQuestions read only"><MoneyQuestions {onback} {onagain} view={{ ...asks, can: false }} /></Story>
 <Story asChild name="MoneyQuestions sending"><MoneyQuestions {onback} {onagain} view={asks} sample={{ id: "q1", answer: "The tax was higher in two states.", saving: true }} /></Story>
 <Story asChild name="MoneyQuestions no answer typed"><MoneyQuestions {onback} {onagain} view={asks} sample={{ id: "q1", says: "Write an answer first." }} /></Story>
+<Story asChild name="MoneyQuestions some about a statement that changed"><MoneyQuestions {onback} {onagain} view={{ ...asks, n: 4, missing: 2 }} /></Story>
 <Story asChild name="MoneyQuestions none"><MoneyQuestions {onback} {onagain} view={{ ...asks, n: 0, rows: [] }} /></Story>
 
 <Story asChild name="Payday look at these first"><Payday {onback} {onagain} view={lookFirst} /></Story>
