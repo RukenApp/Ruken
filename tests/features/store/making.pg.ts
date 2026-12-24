@@ -208,6 +208,14 @@ it("saves only what differs from what is there, and nothing when all of it is th
   const { id: out } = await accepted(owner, "frog-island");
   expect(await making.change({ id: out }, { ...PLAYERS_SEE })).toMatchObject({ id: out, change: null });
   expect(await making.change({ id: out }, { ...PLAYERS_SEE, name: "Big Island" })).toMatchObject({ change: { name: "Big Island", priceCents: 299 } });
+  // Put back one part at a time: it stays while a part differs, also when it waits, and then nothing is left to send.
+  await making.change({ id: out }, { priceCents: 499 });
+  await making.send({ id: out });
+  expect(await making.change({ id: out }, { name: PLAYERS_SEE.name })).toMatchObject({ change: { name: PLAYERS_SEE.name, priceCents: 499, state: "draft" } });
+  await making.send({ id: out });
+  expect(await making.change({ id: out }, { priceCents: PLAYERS_SEE.priceCents })).toMatchObject({ ...PLAYERS_SEE, id: out, change: null });
+  expect((await drafts(owner)).filter(({ extraId }) => extraId === out)).toEqual([]);
+  await expect(making.send({ id: out })).rejects.toMatchObject({ status: 409, message: "There's no change to send. Change it first." });
 }));
 
 it("sends only what the page showed, and nothing of a game that is off Ruken", () => inside(async () => {
