@@ -62,8 +62,9 @@ const details = {
 const reportedSelect = { ...snapshot, slug: true, name: true, reports: {
   orderBy: [{ changedAt: "desc" }, { id: "asc" }], select: { reason: true, note: true, madeAt: true, changedAt: true },
 } } satisfies Prisma.GameSelect;
+/** A game with its reports. One whose store is off has a case with none left too, so whoever turned it off there can turn it on again. */
 function reportCase(db: Tx, slug: string) {
-  return db.game.findFirst({ where: { slug, reports: { some: {} } }, select: reportedSelect });
+  return db.game.findFirst({ where: { slug, OR: [{ reports: { some: {} } }, { storeOff: { isNot: null } }] }, select: reportedSelect });
 }
 /** Every reported game as its case reads it, and what the queue says of it. */
 async function reportCases(db: Tx, userId: string) {

@@ -14,25 +14,27 @@ function stored<T>(ask: (storage: Storage) => T): T | undefined {
 }
 
 /**
- * Has the server delete what games told us happened while this person played. Until it has, this browser remembers that it is
- * owed, and the next visit asks again.
+ * Has the server delete what games told us happened while this person played, up to when they `said` no. Until it has, this
+ * browser remembers when that was, and the next visit asks again.
  */
-export async function forgetEvents(whose: Whose): Promise<Forgot> {
+export async function forgetEvents(whose: Whose, said = Date.now()): Promise<Forgot> {
   if (!whose) return "gone";
-  stored(storage => storage.setItem(owed(whose), "1"));
+  stored(storage => storage.setItem(owed(whose), String(said)));
   try {
-    // It goes on when the page closes.
+    // It goes on when the page closes. It says how long ago the no was, because this device's clock can be wrong.
     const { status } = await fetch("/api/me/events", { method: "DELETE", keepalive: true, signal: AbortSignal.timeout(WAIT_BUDGET_MS),
-      headers: { "content-type": "application/json" }, body: JSON.stringify({ whose }) });
+      headers: { "content-type": "application/json" }, body: JSON.stringify({ whose, ago: Date.now() - said }) });
     if (status !== 204) return status === 401 ? "sign-in" : "failed";
   } catch {
     return "failed";
   }
-  stored(storage => storage.removeItem(owed(whose)));
+  // A newer no, said in another tab meanwhile, is still owed.
+  stored(storage => { if (storage.getItem(owed(whose)) === String(said)) storage.removeItem(owed(whose)); });
   return "gone";
 }
 
-/** Asks again for what an earlier visit left undone. It was promised, so a yes said since doesn't call it off. */
+/** Asks again for what an earlier visit left undone. It was promised, so a yes said since doesn't call it off, and what that yes allowed stays. */
 export async function forgetOwed(whose: Whose) {
-  if (whose && stored(storage => storage.getItem(owed(whose)))) await forgetEvents(whose);
+  const said = whose && stored(storage => storage.getItem(owed(whose)));
+  if (said) await forgetEvents(whose, Number(said));
 }

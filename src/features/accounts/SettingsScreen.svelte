@@ -36,6 +36,12 @@
   let failure = $state("");
   /** They were signed out meanwhile, so the button leads there. */
   let signedOut = $state(false);
+  // Another choice hasn't failed yet, so the button is Save again.
+  $effect(() => {
+    void [errors, analytics];
+    failure = "";
+    signedOut = false;
+  });
   const status = $derived(busy ? "saving" : failure ? "failed" : settings.deleting ? "deleting" : kept ? "saved" : "rest");
 
   async function save() {

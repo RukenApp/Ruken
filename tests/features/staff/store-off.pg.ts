@@ -133,6 +133,20 @@ it("gives the press to someone who only decides reports, on the reports of the g
   expect((await press({ off: false, at: (await said.json()).off.at }, safety)).status).toBe(200);
 });
 
+it("still opens the reports of a game whose store is off once none is left, so it can be turned on again, and decides nothing there", async () => {
+  await db.gameReport.deleteMany({ where: { gameId } });
+  await expect(reportsPage(safety)).rejects.toMatchObject({ status: 404 });
+  const { off: { at } } = await (await press({ off: true, why: "It never unlocks." }, safety)).json();
+  const { version, ...view } = await reportsPage(safety);
+  expect(view).toMatchObject({ reports: [], ai: null, store: { off: { by: "job-safety" }, can: true } });
+  const { POST } = await import("../../../src/routes/api/staff/reports/[slug]/+server.ts");
+  for (const call of [{ do: "leave-up" }, { do: "take-down", reason: "It never unlocks." }])
+    expect((await inside(async () => POST(eventOf(safety, { slug }, { ...call, version })))).status, call.do).toBe(409);
+  expect((await press({ off: false, at }, safety)).status).toBe(200);
+  await expect(reportsPage(safety)).rejects.toMatchObject({ status: 404 });
+  expect(await db.staffRecord.count({ where: { subjectId: gameId, id: { notIn: before }, action: { startsWith: "report.game." } } })).toBe(0);
+});
+
 it("has nothing to press for a game that never sold anything, or where nobody can buy, as in production", async () => {
   expect((await page(checker, GAMES[0].slug)).store).toBeNull();
   const live = { ...checker, production: true };

@@ -17,11 +17,13 @@
 
 <StaffPage {onback} blocked={!!action || storing} title={w.reports} room="reports" back="/staff/reports" {phase}>
   <h1>{view.name}</h1>
-  <Tile title={w.count(view.reports.length)}><ReportRows reports={view.reports} /></Tile>
+  {#if view.reports.length}
+    <Tile title={w.count(view.reports.length)}><ReportRows reports={view.reports} /></Tile>
+  {:else}<p>{w.none}</p>{/if}
   {#snippet side()}
     <div class="side">
       {#if view.ai}<AIFinding view={view.ai} would="does" reasons={words.moderation.reasons} />{/if}
-      <div inert={storing}><YourCall {view} bind:action bind:phase /></div>
+      {#if view.reports.length}<div inert={storing}><YourCall {view} bind:action bind:phase /></div>{/if}
       {#if view.store}<GameStore {view} store={view.store} sample={store} blocked={!!action} bind:asking={storing} />{/if}
     </div>
   {/snippet}
