@@ -274,9 +274,10 @@ const wordOf = (said: Said) => "sent" in said ? "sent:" + said.sent : "refused" 
 /**
  * Writes down what the provider answered a send, and moves the payout only when that says for sure what became of the money. Otherwise it
  * stays as it is until a look finds out, and that is `kept`. Only a first call is believed when it says no: about a later one it says nothing of the calls before it.
+ * A bank or wallet that was refused is marked by `markRefused()`, once it is known that the provider doesn't refuse everyone.
  */
 export const settlePayout = (id: string, said: Said, clock: Clock = systemClock): Promise<"sent" | "failed" | "kept"> => inLedger(async tx => {
-  const { userId, wayId, state, sentCents, run } = await holdPayout(tx, id), now = new Date(clock.epochMs());
+  const { userId, state, sentCents, run } = await holdPayout(tx, id), now = new Date(clock.epochMs());
   const calls = await tx.payoutCall.count({ where: { payoutId: id, what: "send", answer: "asking" } });
   // Kept whatever comes of it, also the provider's own number for a payout that has one already.
   await noteSend(tx, id, wordOf(said), now);
@@ -300,7 +301,11 @@ export const settlePayout = (id: string, said: Said, clock: Clock = systemClock)
   await tx.payout.update({ where: { id }, data: { state: "failed", reason: "refused" in said ? said.refused : "short", endedAt: now } });
   if ("short" in said && run.state === "approved") await endRun(tx, run, "The provider holds too little to go on", run.createdById, now);
   else await endIfLast(tx, run, now);
-  // Last, because it holds the ways. A way that is gone was deleted with its account.
-  if ("refused" in said && (said.refused === "bank" || said.refused === "wallet")) await markWay(tx, wayId, { refusedAt: now });
   return "failed";
+});
+
+/** Says on the bank or wallet that a payout failed because of it. Nothing when it failed for something else, or when the way went with its account. */
+export const markRefused = (id: string): Promise<boolean> => inLedger(async tx => {
+  const { state, reason, wayId, endedAt } = await holdPayout(tx, id);
+  return state === "failed" && !!endedAt && (reason === "bank" || reason === "wallet") && markWay(tx, wayId, { refusedAt: endedAt });
 });

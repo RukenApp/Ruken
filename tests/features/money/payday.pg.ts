@@ -373,7 +373,7 @@ describe("what the provider is asked before a list", () => {
     expect(asked).toEqual(["check " + oldCheck, "held true"]);
   });
 
-  it("reaches everyone after a few presses, however long someone's answer takes, and says how many it didn't get to", async () => {
+  it("reaches everyone after a few presses, however long someone's answer takes, and says about how many nothing new is known", async () => {
     const people: string[] = [];
     for (let n = 0; n < 11; n++) people.push(await payee({ check: "waiting" }));
     await books.final(MARCH, ...people.map((id): [string, number] => [id, 3000]));
@@ -383,8 +383,8 @@ describe("what the provider is asked before a list", () => {
       clock.advance({ seconds: 21 });
       return { down: true };
     };
-    // Two of them use up the 40 seconds.
-    expect(await ask({ person }, clock)).toMatchObject({ notAsked: 9 });
+    // Two of them use up the 40 seconds, and nothing is known about those two either.
+    expect(await ask({ person }, clock)).toMatchObject({ notAsked: 11 });
     for (const userId of people.slice(2)) silent.delete(userId);
     for (let press = 0; press < 12; press++) {
       clock.advance({ minutes: 1 });
@@ -412,8 +412,9 @@ describe("what the provider is asked before a list", () => {
     };
     const log = spyOn(console, "error").mockImplementation(() => {});
     try {
-      expect(await ask({ person })).toEqual({ readyCents: 7000, heardAt: NOW, notAsked: 0 });
-      expect(log.mock.calls).toEqual([[`What was said about ${unkept} before a payday was not kept`]]);
+      // The two who got no answer, and the one whose answer wasn't kept.
+      expect(await ask({ person })).toEqual({ readyCents: 7000, heardAt: NOW, notAsked: 3 });
+      expect(log.mock.calls).toEqual([["What was said about someone before a payday was not kept"]]);
     } finally {
       log.mockRestore();
     }

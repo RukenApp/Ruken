@@ -867,6 +867,23 @@ describe("the store, the kit and the money", () => {
     ] as const) expect(posts([[path, source]]), source).not.toEqual([]);
   });
 
+  /** What sets a payout's money aside and what settles it move money in the books, so only `payday.ts` may take either, and `money.ts` passes on neither. */
+  function settles([path, source]: Source): string[] {
+    const store = money + "store/payday.ts", loads = imports(path, source).filter(from => target(path, from) === store).length;
+    if (!loads || path === payday) return [];
+    const lists = [...(source ?? readFileSync(path, "utf8")).matchAll(/\b(?:import|export)\s+([^;"']*?)\s*from\s*["']([^"']+)["']/g)].filter(([, , from]) => target(path, from!) === store).map(([, list]) => list!);
+    const wrong = lists.filter(list => list.includes("*") || /\b(?:setAside|settlePayout|markRefused)\b/.test(list));
+    return [...(lists.length < loads ? ["all of it"] : []), ...wrong].map(list => `${path} can settle a payout: ${list}`);
+  }
+
+  it("only payday.ts sets a payout's money aside or settles one", () => {
+    proves(settles, [
+      [money + "money.ts", 'export * from "./store/payday.ts";'], [money + "money.ts", 'export { buildPayday, settlePayout } from "./store/payday.ts";'],
+      ["src/features/staff/refunds.ts", 'import { setAside } from "../money/store/payday.ts";'],
+    ], [[payday, 'import { setAside } from "./store/payday.ts";'], [money + "money.ts", 'export * from "./payday.ts";\nexport { buildPayday, type AgreedList } from "./store/payday.ts";']]);
+    expect(all().flatMap(settles)).toEqual([]);
+  });
+
   /** One call sends money, in `payday.ts`, and only the payday job uses the function around it. `answers.ts` hands the call on. */
   function sends(all: Source[]): string[] {
     const wrong: string[] = [];
