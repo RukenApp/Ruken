@@ -179,6 +179,8 @@
       }
       const response = await fetch("/api/accounts/" + route, { method: "POST", signal: request.signal,
         headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
+      // Signed out since this sheet opened, as when the answer that removed the account never came. The page then starts over.
+      if (response.status === 401 && step === "about") return location.reload();
       const result = response.ok ? await response.json() : { outcome: response.status === 429 ? "many" : response.status === 400 ? "badphone" : "failed" };
       if (request.signal.aborted) return;
       const outcome = result.told ? "told" : result.outcome;

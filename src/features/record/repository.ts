@@ -24,9 +24,11 @@ export const linesBy = (people: string[], actions: readonly string[]) =>
 export const newestActor = async (db: Tx, subject: { subjectKind: string; subjectId: string }, actions: string[]) =>
   (await db.staffRecord.findFirst({ where: { ...subject, action: { in: actions } }, orderBy: [{ at: "desc" }, { id: "desc" }], select: { actor: true } }))?.actor ?? null;
 
-/** Whether any line or AI call was ever about this id. It reads in the caller's own transaction. */
-export const everNamed = async (tx: Tx, subjectId: string) =>
-  await tx.staffRecord.count({ where: { subjectId } }) > 0 || await tx.aiCall.count({ where: { subjectId } }) > 0;
+/** What an account's id can be the `subjectId` of. A page has no id of its own there. Each index starts with the kind, so name them. */
+export const aboutAccount = (subjectId: string) => ({ subjectKind: { in: ["account", "page"] }, subjectId });
+/** Whether any line or AI call was ever about this account. It reads in the caller's own transaction. */
+export const everNamed = async (tx: Tx, userId: string) =>
+  await tx.staffRecord.count({ where: aboutAccount(userId) }) > 0 || await tx.aiCall.count({ where: aboutAccount(userId) }) > 0;
 
 /** Writes one AI call, counts its cost against the month, and answers its id. */
 export async function recordAiCall(tx: Tx, call: NewAiCall): Promise<string> {

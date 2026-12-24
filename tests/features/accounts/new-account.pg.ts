@@ -1,11 +1,12 @@
 import { Temporal } from "@js-temporal/polyfill";
-import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
 import { accountsOf, newBrowserValue } from "../../../src/features/accounts/accounts.ts";
 import { POST as gettingIn } from "../../../src/routes/api/accounts/getting-in/+server.ts";
 import { chicagoDayOf } from "../../../src/lib/clock.ts";
 import { databasePerRequest, type PrismaClient } from "../../../src/lib/server/db.ts";
 import { createSinkMailer } from "../../../src/lib/server/mail.ts";
 import { createFakeTexter } from "../../../src/lib/server/text.ts";
+import { hashNumber } from "../../../src/features/accounts/phone.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "./database.ts";
 
@@ -43,6 +44,7 @@ async function newcomer() {
   return { id, phone, headers: new Headers({ cookie: cookies!.map(line => line.split(";")[0]).join("; ") }) };
 }
 const quebec = (id: string) => service.savePlace(id, "CA", "QC");
+const madeAgo = (id: string, hours: number) => db.$executeRaw`UPDATE "User" SET "createdAt" = now() - make_interval(hours => ${hours}) WHERE id = ${id}`;
 const whole = (id: string) => db.user.findUnique({ where: { id }, include: { accounts: true, sessions: true, makerPage: { include: { links: true, extra: true } } } });
 
 describe("a new account that picks Quebec first", () => {
@@ -63,6 +65,47 @@ describe("a new account that picks Quebec first", () => {
     await db.makerPage.deleteMany({ where: { userId: id } });
     expect(await Promise.all([quebec(id), quebec(id)])).toEqual(["removed", "removed"]);
     expect(await whole(id)).toBeNull();
+  });
+
+  it("goes when it was made 23 hours ago", async () => {
+    const { id } = await newcomer();
+    await madeAgo(id, 23);
+    expect(await quebec(id)).toBe("removed");
+    expect(await whole(id)).toBeNull();
+  });
+
+  it("leaves no code and no waiting sign-up for its number, and nobody else's are touched", async () => {
+    const { id, phone } = await newcomer(), other = await newcomer(), expiresAt = later;
+    const { email } = (await whole(id))!, stays = [other.phone, other.id];
+    await db.verification.createMany({ data: [
+      ...[phone, `${phone}-request-password-reset`, email, stays[0]!].map(identifier => ({ identifier, value: "123456", expiresAt })),
+      ...[id, email, stays[1]!].map(value => ({ identifier: "mail-link", value, expiresAt })),
+    ] });
+    await db.pendingSignUp.createMany({ data: [phone, other.phone].map(number => ({ numberHash: hashNumber(number, root.auth.secret),
+      browserHash: "b".repeat(64), passwordHash: "x", adultOn: at, expiresAt })) });
+    expect(await quebec(id)).toBe("removed");
+    expect((await db.verification.findMany()).flatMap(({ identifier, value }) => [identifier, value]).filter(word => stays.includes(word)).sort()).toEqual([...stays].sort());
+    expect(await db.verification.count()).toBe(2);
+    expect(await db.pendingSignUp.findMany({ select: { numberHash: true } })).toEqual([{ numberHash: hashNumber(other.phone, root.auth.secret) }]);
+    await db.verification.deleteMany();
+    await db.pendingSignUp.deleteMany();
+  });
+
+  it("is counted once in the log, with nothing about whose it was", async () => {
+    const said = spyOn(console, "info").mockImplementation(() => {});
+    try {
+      const { id } = await newcomer(), { id: older } = await newcomer();
+      await madeAgo(older, 25);
+      expect(await Promise.all([quebec(id), quebec(id), quebec(older)])).toEqual(["removed", "removed", "too-young"]);
+      expect(await quebec(id)).toBe("removed");
+      expect(said.mock.calls).toEqual([["New accounts removed: 1"]]);
+    } finally { said.mockRestore(); }
+  });
+
+  it("is answered as removed when a press before took it, whatever place is picked now", async () => {
+    const { id } = await newcomer();
+    expect(await quebec(id)).toBe("removed");
+    expect(await service.savePlace(id, "US", "IL")).toBe("removed");
   });
 
   it("is answered as too young, and signs the browser out", async () => {
@@ -96,12 +139,12 @@ const play = async (tx: Pick<PrismaClient, "playPass" | "playSession">, userId: 
 const lock = (tx: Pick<PrismaClient, "childSafetyCase">, uploaderId: string) => tx.childSafetyCase.create({ data: {
   kind: "photo", subjectId: crypto.randomUUID(), key: "photos/" + uploaderId, lockedKey: "locked/" + uploaderId, wasUp: true, uploaderId, facts: { name: "River" }, lockedAt: at, lockedById: "maker" } });
 const page = (userId: string, data: object) => db.makerPage.update({ where: { userId }, data });
-const about = (subjectId: string) => ({ subjectKind: "account", subjectId, at });
+const about = (subjectId: string, subjectKind = "account") => ({ subjectKind, subjectId, at });
 
 describe("an account that isn't new", () => {
   it.each<[string, (userId: string) => Promise<unknown>]>([
     ["had a place saved", userId => service.savePlace(userId, "US", "TX")],
-    ["was made before everyone was asked for a place", id => db.user.update({ where: { id }, data: { createdAt: new Date("2026-12-20T23:59:59Z") } })],
+    ["was made 25 hours ago", id => madeAgo(id, 25)],
     ["played a game", userId => play(db, userId)],
     ["made a play pass", userId => db.playPass.create({ data: { id: crypto.randomUUID().slice(0, 22), userId, gameId, pullId, madeAt: at, expiresAt: later } })],
     ["wrote a post", userId => db.talk.create({ data: { userId, gameId, title: "Hello", body: "Hi", madeAt: at, changedAt: at } })],
@@ -125,8 +168,10 @@ describe("an account that isn't new", () => {
     ["is suspended", userId => db.accountHold.create({ data: { userId, kind: "for_good", reason: "scam", fromAt: at, madeById: "maker" } })],
     ["is in a staff note", userId => db.staffNote.create({ data: { ...about(userId), words: "Asked us", byId: "maker" } })],
     ["is in the staff record", userId => db.staffRecord.create({ data: { ...about(userId), actor: "person", actorId: "maker", action: "account.look", room: "safety" } })],
+    ["has a page in the staff record", userId => db.staffRecord.create({ data: { ...about(userId, "page"), actor: "system", action: "report.page.leave_up", room: "reports" } })],
     ["is something staff were asked about", userId => db.staffAsk.create({ data: { subjectKind: "account", subjectId: userId, kind: "ban", why: "x", askedById: "maker", askedAt: at } })],
     ["is something the AI was asked about", userId => db.aiCall.create({ data: { ...about(userId), port: "decisions", adapter: "fake", purpose: "x" } })],
+    ["has a page the AI was asked about", userId => db.aiCall.create({ data: { ...about(userId, "page"), port: "decisions", adapter: "fake", purpose: "report" } })],
     ["asked to be deleted", async userId => service.requestDeletion(userId, null)],
   ])("stays whole when it %s", async (_, use) => {
     const { id } = await newcomer();
@@ -148,6 +193,29 @@ describe("an account that isn't new", () => {
       "GameMark.userId", "GoodPickAsked.userId", "HelpMessage.hiddenById", "PageExtra.pageId", "PageLink.pageId", "ParentAsk.teenUserId",
       "PlayerAchievement.userId", "PlayerReview.hiddenById", "ReviewAnswer.hiddenById", "Session.userId", "Talk.hiddenById", "TalkReply.hiddenById",
     ]);
+  });
+
+  it("is looked for in every column that holds an id the database doesn't check, so one added later is thought about here", async () => {
+    // An id an outside service made, or the id of an AI call, names no account, so those columns are left out.
+    const loose = await db.$queryRaw<{ name: string }[]>`
+      SELECT c.table_name || '.' || c.column_name AS name FROM information_schema.columns c
+      WHERE c.table_schema = current_schema() AND c.column_name ~ '([iI]ds?|[bB]y)$' AND c.column_name !~* 'provider|stripe|transaction|aiCall|delivery'
+        AND NOT (c.column_name = 'id') AND NOT EXISTS (SELECT 1 FROM pg_constraint k JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
+          WHERE k.contype = 'f' AND k.conrelid = format('%I', c.table_name)::regclass AND a.attname = c.column_name)`;
+    // These can name someone who only joined, and `removeNewAccount` asks for each. A credential's own id goes with its account.
+    const asked = ["Account.accountId", "AiCall.subjectId", "ChildSafetyCase.uploaderId", "StaffAsk.subjectId", "StaffNote.subjectId", "StaffRecord.subjectId"];
+    // These name staff, who pressed something. A staff account has a row that keeps it.
+    const staff = [
+      "AccountHold.liftedById", "AccountHold.madeById", "AccountStrike.givenById", "AccountStrike.liftedById", "AiBudget.changedById", "AiCall.askedById",
+      "AiSpotCheck.checkedById", "Appeal.decidedById", "Appeal.firstCallById", "ChildSafetyCase.lockedById", "ChildSafetyCase.notHarmById",
+      "ChildSafetyCase.reportedById", "HeldPost.decidedById", "MediaCheck.decidedById", "PageTakedown.byId", "PageTakedown.liftedById", "StaffAsk.answeredById",
+      "StaffAsk.askedById", "StaffAway.coverId", "StaffHowTo.changedById", "StaffHowToSuggestion.decidedById", "StaffLookOver.byId", "StaffMember.addedById",
+      "StaffNote.byId", "StaffRecord.actorId", "StaffSwitch.byId", "StaffTick.givenById",
+    ];
+    // These name something else: a game, a theme, a post, a checkout, a session, or what someone's appeal is about, which names them by a key.
+    const others = ["Appeal.subjectId", "ChildSafetyCase.subjectId", "Game.publicId", "GitHubInstallation.installationId", "HeldPost.postId",
+      "MakerPage.themeId", "MembershipStart.checkoutIntentId", "StaffLookOver.recordId", "StaffSession.memberSessionId", "StripeFeeRow.incurredBy"];
+    expect(loose.map(({ name }) => name).sort()).toEqual([...asked, ...staff, ...others].sort());
   });
 });
 
