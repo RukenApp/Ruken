@@ -132,6 +132,8 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **What counts.** Ten changes an hour, and a bank is one only once it is saved. Bank forms that are opened (20), forms that are finished (30), tax forms that are opened (20) and looks (60) each have a count of their own.
 - `gone` is the answer to every press of an account that has started to leave. A way's `addedAt` is always later than the one before it.
 
+- **`hasMoney()` counts the new books.** Anything earned, owed, held, listed, sent or paid, a saved way to be paid, or a share in someone else's studio keeps a texted code from opening an account whose number may have a new owner. The code then goes to the email they pay with, or waits for help. The rows are read in `accounts/repository.ts`, because the money feature is above accounts and loads it. They are one query, so an account with none of them costs no more than before, with payments off too.
+
 **What Unit E2 has to know from E1.**
 
 - **`sent` has to be true.** When a phone's number may have changed hands, the code goes to the person's email, and waits for help when there is none. Today `sure()` answers `sent` for all three. E2 makes it say which, so the screen never says `The 6 numbers we texted` about an email, or about nothing at all. The answer goes only to someone who is signed in, and forgot-password goes on saying the same for everyone.
