@@ -33,15 +33,20 @@ export default {
     if (jobs === undefined) throw new Error(`No job is set for the cron "${controller.cron}".`);
     const failures: string[] = [];
     for (const path of jobs) {
-      const answer = await app.fetch(
-        new Request(new URL(path, "http://ruken.internal"), {
-          method: "POST",
-          headers: { authorization: `Bearer ${env.JOBS_SECRET ?? ""}`, "content-type": "application/json" },
-        }),
-        env,
-        ctx,
-      );
-      if (answer.status !== 200) failures.push(`${path} answered ${answer.status}`);
+      // One that throws doesn't stop the next.
+      try {
+        const answer = await app.fetch(
+          new Request(new URL(path, "http://ruken.internal"), {
+            method: "POST",
+            headers: { authorization: `Bearer ${env.JOBS_SECRET ?? ""}`, "content-type": "application/json" },
+          }),
+          env,
+          ctx,
+        );
+        if (answer.status !== 200) failures.push(`${path} answered ${answer.status}`);
+      } catch (error) {
+        failures.push(`${path} stopped: ${error instanceof Error ? error.name : "unknown"}`);
+      }
     }
     if (failures.length > 0) throw new Error(failures.join("; "));
   },

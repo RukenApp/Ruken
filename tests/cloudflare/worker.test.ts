@@ -47,6 +47,10 @@ describe("cloudflare/worker.ts", () => {
     appFetch.mockImplementationOnce(() => new Response(null, { status: 500 }));
     await expect(run()).rejects.toThrow("/jobs/money answered 500");
     expect(calls()).toEqual(asked);
+    appFetch.mockClear();
+    appFetch.mockImplementationOnce(() => { throw new RangeError("words nobody should log"); });
+    await expect(run()).rejects.toThrow(/^\/jobs\/money stopped: RangeError$/);
+    expect(calls()).toEqual(asked);
   });
 
   it.each(["0 * * * *"])("asks for clip encoding, decision day, the receipt sweep and the staff AI on the %s cron", async (cron) => {
