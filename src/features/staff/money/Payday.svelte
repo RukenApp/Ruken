@@ -44,6 +44,7 @@
   const gone = $derived(some(of("sending", "sent", "paid"))), failed = $derived(of("failed", "returned")), leftOut = $derived(of("left_out").filter(({ reason }) => reason !== "stopped"));
   const listed = $derived(some(shown.people)), ways = $derived((["bank", "usdc"] as const).map(kind => ({ kind, sum: some(shown.people.filter(({ way }) => way?.kind === kind)) })).filter(({ sum }) => sum.n));
   const first = $derived(stands === "done" && !of("sent").length ? w.paid : stands === "approved" || stands === "sending" || !next && !shown.ask ? w.sent : w.toPay), counted = $derived(first === w.toPay ? listed : gone);
+  const breakdown = $derived(shown.creators ? w.roles(counted.n, first === w.toPay ? shown.creators.listed : shown.creators.sent) : w.people(counted.n));
   const stops = $derived(shown.can && !!run && !run.ended && shown.state !== "done"), amount = $derived(money(next?.cents ?? 0));
   /** With those a press here explained, which the page doesn't list any more. */
   const lost = $derived([...shown.lost, ...looked.filter(({ id }) => !shown.lost.some(one => one.id === id))]);
@@ -91,9 +92,11 @@
     await onagain();
   }
   const PEOPLE = "/staff/money/people";
-  const lookTitle = (one: PaydayLookRow) => one.kind === "own" ? w.look.own(one.n) : one.kind === "wallet" ? (one.first ? w.look.firstWallet : w.look.wallet)(nameOf(one.name)) : one.kind === "young" ? w.look.young(one.name ?? desk.plays.game, money(one.cents)) : w.look.big(nameOf(one.name), money(one.cents));
-  const lookLine = (one: PaydayLookRow) => one.kind === "own" ? undefined : one.kind === "wallet" ? w.look.walletLine(day(one.at)) : one.kind === "young" ? w.look.youngLine : w.look.bigLine;
-  const lookHref = ({ kind, id, name }: PaydayLookRow) => kind === "own" ? undefined : kind !== "young" ? shown.opens && name ? accountAddress(id) : undefined : shown.holds ? "/staff/money-held/plays?" + playsQuery({ month: shown.month, game: id }) : undefined;
+  const lookTitle = (one: PaydayLookRow) => one.kind === "few" || one.kind === "players" ? w.look[one.kind] : one.kind === "own" ? w.look.own(one.n) : one.kind === "wallet" ? (one.first ? w.look.firstWallet : w.look.wallet)(nameOf(one.name)) : one.kind === "young" ? w.look.young(one.name ?? desk.plays.game, money(one.cents)) : w.look.big(nameOf(one.name), money(one.cents));
+  const lookLine = (one: PaydayLookRow) => one.kind === "few" ? w.look.same(one.people, one.games)
+    : one.kind === "players" ? [one.young && w.look.newPlayers, one.refunded && w.look.refunds].filter(Boolean).join(" ")
+    : one.kind === "own" ? undefined : one.kind === "wallet" ? w.look.walletLine(day(one.at)) : one.kind === "young" ? w.look.youngLine : w.look.bigLine;
+  const lookHref = ({ kind, id, name }: PaydayLookRow) => kind === "own" ? undefined : kind !== "young" ? shown.opens && (name || kind === "few" || kind === "players") ? accountAddress(id) : undefined : shown.holds ? "/staff/money-held/plays?" + playsQuery({ month: shown.month, game: id }) : undefined;
   const NOT = { ...desk.who.why, ...w.look.not, own: desk.who.not.own };
   /** Asks someone whether their new wallet is theirs, which takes them off the list until they say yes. */
   async function askThem({ id, name }: PaydayLookRow) {
@@ -166,7 +169,7 @@
     {/if}
     {#if stands !== "not-yet"}
       <div class="stats">
-        <StatTile label={first} value={money(counted.cents)} line={w.people(counted.n)} />
+        <StatTile label={first} value={money(counted.cents)} line={breakdown} />
         {#if shown.owed}
           {#if shown.owed.held}<StatTile label={w.held} value={money(shown.owed.held)} line={w.notIn} href={shown.holds ? "/staff/money-held" : undefined} />{/if}
           {#if shown.owed.small.n}<StatTile label={w.next} value={money(shown.owed.small.cents)} line={w.under(shown.owed.small.n, money(shown.owed.least))} href="{PEOPLE}?tab=small" />{/if}

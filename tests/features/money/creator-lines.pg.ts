@@ -9,10 +9,15 @@ import { postPayments, postRefunds } from "../../../src/features/money/store/inc
 import { inLedger, openMonth, postEntry, type LedgerTx } from "../../../src/features/money/store/ledger.ts";
 import { heldKey } from "../../../src/features/money/questions.ts";
 import { youngShares } from "../../../src/features/money/store/months.ts";
-import { moneyNews } from "../../../src/features/money/store/news.ts";
+import { moneyHome, moneyNews } from "../../../src/features/money/store/news.ts";
 import { askAboutLine } from "../../../src/features/money/store/questions.ts";
-import { approvePayday, buildPayday, listOf, payeesOf, whoIsPaid } from "../../../src/features/money/store/payday.ts";
+import { approvePayday, buildPayday, creatorLooks, listOf, payeesOf, whoIsPaid } from "../../../src/features/money/store/payday.ts";
 import { makeFinal, moneyPage, nextPay, statementPage } from "../../../src/features/money/store/statements.ts";
+import { paydayRoom, staffLoad, whoRoom } from "../../../src/features/staff/staff.ts";
+import { load as studioInbox } from "../../../src/routes/make/inbox/+page.server.ts";
+import { moneyFormat, moneyNotice } from "../../../src/features/studio/studio.ts";
+import { pickMoneyWords } from "../../../src/lib/words/money/index.ts";
+import { atWork } from "../../support/press.ts";
 import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books.ts";
 import { empty } from "../../support/empty.ts";
 import { shared } from "../../support/final-month.ts";
@@ -527,6 +532,105 @@ async function ready(cents = 0, userId = creator) {
 
 const due = async (clock = clockAt(12)) => (await ledger(tx => payeesOf([creator], clock, tx))).get(creator)!.owedCents;
 const page = (clock: TestClock, id = creator) => asRequest(db, () => moneyPage(id, { on: true, open: true }, clock));
+it("counts a maker who also earns creator pay once and uses the same waits and holds in both rooms", async () => {
+  await earned();
+  await ready(3000);
+  await ready(3000, maker);
+  const userId = await books.person(), staff = await atWork(db, userId, "money");
+  const event = { params: {}, locals: { viewer: { userId }, staff, root: { auth: { production: false }, staff: {} } } } as never;
+  const rooms = (clock: TestClock, pool = true) => asRequest(db, () => staffLoad(event, "money_see", async access => ({
+    pay: await paydayRoom({ ...access, pool }, null, null, clock), who: await whoRoom({ ...access, pool }, clock),
+  })));
+  const { pay, who } = await rooms(clockAt(10));
+  expect(pay.people).toHaveLength(2);
+  expect(pay.creators).toEqual({ listed: 1, sent: 0 });
+  expect(pay.next?.count).toBe(pay.people.length);
+  expect(pay.next?.cents).toBe(pay.people.reduce((sum, row) => sum + row.cents, 0));
+  expect(who.tabs.ready.map(row => row.cents)).toEqual(pay.people.map(row => row.cents));
+  expect(who.tabs.ready.find(row => row.id === creator)?.cents).toBe(3000);
+  expect((await rooms(clockAt(12))).who.tabs.ready.find(row => row.id === creator)?.cents).toBe(3188);
+  await hold();
+  const held = await rooms(clockAt(13));
+  expect(held.who.tabs.held).toMatchObject([{ id: creator, cents: 188, creatorCents: 188 }]);
+  expect(held.pay.owed?.held).toBe(188);
+  expect(held.pay.people.map(row => row.cents)).toContain(3000);
+  const shut = await rooms(clockAt(13), false);
+  expect(shut.pay.people).toEqual(held.pay.people);
+  expect(shut.pay).not.toHaveProperty("creators");
+  expect(shut.who.tabs.held[0]).not.toHaveProperty("creatorCents");
+  expect(shut.pay.look?.some(row => row.kind === "few" || row.kind === "players")).toBe(false);
+});
+
+it("flags one person in three games, and drops the counts after three more final months", async () => {
+  const userId = await books.person();
+  await db.user.update({ where: { id: userId }, data: { createdAt: new Date("2026-01-01") } });
+  await books.charge(paid, { userId });
+  for (const gameId of [game, await books.game(maker), await books.game(maker)]) {
+    const postId = gameId === game ? clip : await shownClip(db as unknown as PrismaClient, creator, gameId);
+    await db.playerBrought.create({ data: { playerUserId: userId, gameId, postId, at: new Date(paid) } });
+    await books.played(userId, gameId, "2027-03-13", 900);
+  }
+  await asRequest(db, () => postPayments(moneyDay(takingsSaying(), at(APRIL, 10))));
+  await finish(MARCH);
+  const looks = (month: Month) => asRequest(db, () => creatorLooks(month));
+  expect(await looks(MARCH)).toEqual([{ id: creator, people: 1, games: 3, few: true, young: false, refunded: false }]);
+  await finish(APRIL);
+  await finish(MAY);
+  expect(await looks(MAY)).toHaveLength(1);
+  const june = addMonths(MAY, 1);
+  await finish(june);
+  expect(await looks(june)).toEqual([]);
+});
+
+it("leaves eleven people in one game alone until three different players get refunds", async () => {
+  const charges = await earned(11);
+  await db.user.updateMany({ where: { id: { in: (await db.playerCounted.findMany()).map(p => p.playerUserId) } }, data: { createdAt: new Date("2026-01-01") } });
+  const looks = () => asRequest(db, () => creatorLooks(MARCH));
+  expect(await looks()).toEqual([]);
+  for (const id of charges.slice(0, 2)) await books.refund(id, back);
+  await postBack();
+  expect(await looks()).toEqual([]);
+  await books.refund(charges[2]!, back);
+  await postBack();
+  expect(await looks()).toEqual([{ id: creator, people: 11, games: 1, few: false, young: false, refunded: true }]);
+});
+
+it("needs strictly more than half under 30 days at the final", async () => {
+  await earned(2);
+  const ids = (await db.playerCounted.findMany()).map(row => row.playerUserId);
+  await db.user.updateMany({ where: { id: { in: ids } }, data: { createdAt: new Date(paid) } });
+  await db.user.update({ where: { id: ids[0]! }, data: { createdAt: new Date("2027-03-11T18:00:00Z") } });
+  expect(await asRequest(db, () => creatorLooks(MARCH))).toEqual([]);
+  await db.user.update({ where: { id: ids[0]! }, data: { createdAt: new Date(paid) } });
+  expect(await asRequest(db, () => creatorLooks(MARCH))).toMatchObject([{ id: creator, young: true, few: false }]);
+});
+
+it("shows each pool ask and final creator month once, even with payouts off, and neither behind a shut gate", async () => {
+  await earned();
+  const studio = await books.person(), clock = clockAt(13);
+  await books.game(studio);
+  await shared(db, studio, APRIL, { [studio]: 60, [creator]: 40 });
+  const ask = await asRequest(db, () => askPool(studio, { percent: 20, clips: 70 }, clockAt(12)));
+  if (!("asked" in ask)) throw new Error("Expected a pool question");
+  const words = pickMoneyWords("en"), format = moneyFormat(words.locale);
+  await asRequest(db, async () => {
+    const { news, missed } = await moneyNews(creator, false, clock, true);
+    expect(missed).toEqual([]);
+    expect(news.map(one => moneyNotice(one, words, format).href)).toEqual(["/studio/money/creators/" + ask.asked, "/studio/creator/earned/2027-03"]);
+    expect(news).toMatchObject([{ kind: "pool" }, { kind: "earned", cents: 188 }]);
+    const { row, toLookAt } = moneyHome(creator, false, clock, true);
+    await row;
+    expect(await toLookAt).toBe(2);
+    expect((await moneyNews(creator, false, clock, false)).news).toEqual([]);
+    expect((await moneyNews(maker, false, clock, true)).news).toEqual([]);
+    const url = new URL("https://test.ruken.invalid/make/inbox");
+    const page = await studioInbox({ url, request: new Request(url), setHeaders: () => {}, depends: () => {}, parent: async () => ({ languages: ["en"] }),
+      locals: { viewer: { userId: creator }, root: { auth: { production: true } } } } as never) as { inbox: unknown; money: unknown[] };
+    expect(page.inbox).not.toBeNull();
+    expect(page.money).toEqual([]);
+  });
+});
+
 const preview = (clock: TestClock) => ledger(tx => whoIsPaid(tx, MARCH, clock));
 const list = (clock: TestClock) => ledger(async tx => {
   const now = new Date(clock.epochMs());

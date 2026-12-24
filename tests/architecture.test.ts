@@ -61,7 +61,7 @@ const BARRELS = [
 /** What creators earn, and the pool a studio gives them. They are left out of `money.ts`, and whoever may use them imports them by their own path, so a rule can see which routes do. */
 const OWN_PATH = ["creators.ts", "creator-pool.ts", "store/creator-pool.ts", "store/creators.ts", "store/creator-lines.ts", "store/creator-earned.ts"].map(file => "src/features/money/" + file);
 /** The money files that use those as more than types. No barrel may be here: what one takes, every route can have. */
-const POOL_USERS = ["creator-pool.ts", "store/creator-pool.ts", "store/creators.ts", "store/holds.ts", "store/payday.ts", "store/statements.ts", "store/creator-earned.ts", "store/questions.ts"].map(file => "src/features/money/" + file);
+const POOL_USERS = ["creator-pool.ts", "store/creator-pool.ts", "store/creators.ts", "store/holds.ts", "store/payday.ts", "store/statements.ts", "store/creator-earned.ts", "store/news.ts", "store/questions.ts"].map(file => "src/features/money/" + file);
 
 /** Prisma's own code, generated or not, the file that holds the request's client and the one that opens its connections. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/(?:db|pool)(\.ts)?$|^pg$)/;
@@ -1298,6 +1298,7 @@ describe("the store, the kit, the money and creators", () => {
     /** Pages that are there without creators, each with the test that shuts its part while the gate is. A unit that adds a part adds its page. */
     const WITHOUT_THEM: Record<string, string> = {
       "src/routes/studio/+page.server.ts": "tests/features/creators/own.pg.ts",
+      "src/routes/make/inbox/+page.server.ts": "tests/features/money/creator-lines.pg.ts",
       "src/routes/api/play/beat/+server.ts": "tests/features/creators/on-air.pg.ts",
       "src/routes/g/[slug]/+page.server.ts": "tests/features/creators/game-fans.pg.ts",
       "src/routes/g/[slug]/+page.svelte": "tests/features/creators/game-fans.pg.ts",

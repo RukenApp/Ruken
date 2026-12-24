@@ -44,9 +44,12 @@ export async function everyoneOwed(month: Month, clock: Clock = systemClock): Pr
 }
 
 /** Everyone whose money is held, with how much of it, the most first. It isn't in what they are owed. */
-export async function everyoneHeld(): Promise<{ userId: string; cents: number }[]> {
-  const rows = await prisma().moneyHoldPart.groupBy({ by: ["userId"], where: { hold: { state: "held" } }, _sum: { cents: true } });
-  return rows.map(({ userId, _sum }) => ({ userId, cents: _sum.cents ?? 0 })).filter(({ cents }) => cents > 0).sort((a, b) => b.cents - a.cents || (a.userId < b.userId ? -1 : 1));
+export async function everyoneHeld(pool = false): Promise<{ userId: string; cents: number; creatorCents?: number }[]> {
+  const rows = await prisma().$queryRaw<{ userId: string; cents: number; creator: number }[]>`
+    SELECT p."userId", sum(p.cents)::int AS cents, coalesce(sum(p.cents) FILTER (WHERE c."holdId" IS NOT NULL), 0)::int AS creator
+    FROM "MoneyHoldPart" p JOIN "MoneyHold" h ON h.id = p."holdId" LEFT JOIN "CreatorHold" c ON c."holdId" = h.id
+    WHERE h.state = 'held' GROUP BY p."userId" HAVING sum(p.cents) > 0 ORDER BY cents DESC, p."userId"`;
+  return rows.map(({ creator, ...row }) => pool && creator ? { ...row, creatorCents: creator } : row);
 }
 
 /**

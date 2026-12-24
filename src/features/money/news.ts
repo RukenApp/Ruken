@@ -11,6 +11,9 @@ export const newsSince = (now: number) => new Date(now - NEWS_DAYS * 86_400_000)
 export type AskedAbout = { line: StatementPage["lines"][number] } | { name: string | null; percent: number } | "held";
 
 type Told =
+  | { kind: "pool"; name: string | null }
+  | { kind: "earned"; month: Month; cents: number }
+  | { kind: "creator-answer"; month: Month }
   | { kind: "final"; statement: string; month: Month; studio: string | null; cents: number }
   | { kind: "paid"; cents: number; way: WayEnd | null }
   /** Their bank or wallet said no, and `cents` is what they are owed: 0 for nothing, and below that when they owe it. */

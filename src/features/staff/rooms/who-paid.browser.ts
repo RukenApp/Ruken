@@ -11,6 +11,7 @@ export const WHO_TABS = ["cant", "small", "held", "ready", "gone"] as const;
 export type WhoTab = (typeof WHO_TABS)[number];
 /** Someone who is owed money. `name` is null once they left. */
 export interface WhoRow {
+  creatorCents?: number;
   id: string; name: string | null; cents: number;
   /** Why they aren't paid, or `ready`. */
   why: PayState;

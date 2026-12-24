@@ -231,8 +231,13 @@ export const words = {
   payday: {
     name: "Payday", title: (day: string) => `Payday, ${day}`, line: (least: string, owed: string) => `This pays everyone owed ${least} or more: ${owed} is owed in all.`, closed: (month: string, day: string) => `${month} closed on ${day}.`,
     start: "Start payday", starting: "Asking Coinflow…", again: "Start it again", notYet: (month: string) => `Payday can start once ${month} is final.`, nobody: "Nobody can be paid this time.",
+    roles: (n: number, creators: number) => `${people(n)} · ${n - creators} maker${n - creators === 1 ? "" : "s"}, ${creators} creator${creators === 1 ? "" : "s"}`,
     toPay: "To pay", sent: "Sent", paid: "Paid", people, held: "Held", notIn: "Not in this payday", next: "Waits for next month", under: (n: number, least: string) => `${people(n)} owed under ${least}`, cant: "Can't be paid yet",
     look: {
+      players: "New or refunded", few: "Always the same few",
+      same: (n: number, games: number) => `The same ${people(n)}, in ${games} game${games === 1 ? "" : "s"}`,
+      newPlayers: "More than half the accounts were under 30 days old.",
+      refunds: "At least 3 players got refunds.",
       title: "Look at these first", line: "They may be fine. You decide.", none: "Nothing looks odd.",
       young: (game: string, amount: string) => `${game}'s share: ${amount}`, youngLine: "Over half of its paid hours came from accounts under 30 days old.", plays: "See the plays",
       wallet: (name: string) => `${name} changed their wallet`, firstWallet: (name: string) => `${name} added a wallet`, walletLine: (day: string) => `They saved it on ${day}, just before the 10th.`, confirm: "Ask them to confirm", asked: (name: string) => `We asked ${name} to confirm their new wallet.`,
@@ -287,7 +292,7 @@ export const words = {
     title: "Who can be paid", line: (n: number, month: string) => n === 1 ? `1 person is owed for ${month}.` : `${n.toLocaleString("en-US")} people are owed for ${month}.`,
     tabs: { cant: "Can't be paid yet", small: (least: string) => `Under ${least}`, held: "Held", ready: "Ready", gone: "Left Ruken" },
     all: "Everyone can be paid", allLine: "Nobody is missing a bank, a wallet or a tax form.", waits: (n: number, amount: string) => n === 1 ? `This person is owed ${amount}. It waits for them.` : `These ${n.toLocaleString("en-US")} are owed ${amount} in all. It waits for them.`,
-    row: (why: string, amount: string) => `${why} · owed ${amount}`, heldRow: (amount: string) => `Held · ${amount}`, owes: (amount: string) => `Owes ${amount} from later months`,
+    row: (why: string, amount: string) => `${why} · owed ${amount}`, heldCreator: (amount: string, part: string) => `Held · ${amount} · ${part} in creator pay`, heldRow: (amount: string) => `Held · ${amount}`, owes: (amount: string) => `Owes ${amount} from later months`,
     /** Staff read why. The keys are what `payState()` answers. */
     why: {
       off: "Payouts aren't on", suspended: "Suspended", "in-flight": "We're asking Coinflow about their last pay", owes: "Below zero", nothing: "Nothing owed", "under-18": "Under 18", "no-way": "No bank or wallet", "bank-no": "Bank or wallet said no last payday",

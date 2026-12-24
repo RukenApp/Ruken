@@ -52,6 +52,10 @@
   const typedIt = { asking: true, said: "arrived", number: "co-4417-77", why: "It answered our letter on Monday.", code: "123456" } as const;
   const payAsk = (seat: AskSeat): PaydayAsk => ({ kind: "money_payday", id: "ask", about: { id: "", name: null }, by: seat === "own" || seat === "alone" ? "Ava" : "Noor", mine: seat === "own" || seat === "alone", why: "November 2026's pay.", at: "2026-12-10T17:00:00Z", seat, code: true, day: "2026-12-15", n: 3, cents: 284_420, hash: seenList.hash });
   const canStart = payday("ready", { next: { ...seenList, refused: 0 } });
+  const creatorPayday: PaydayView = { ...canStart, creators: { listed: 1, sent: 0 }, look: [
+    { kind: "few", id: "dana", name: null, people: 1, games: 3 },
+    { kind: "players", id: "dana", name: null, young: true, refunded: true },
+  ] };
   const wentOut = [payRow("Pixel Fern", 186_200, { state: "paid" }), payRow("Marsh Co.", 94_120, { state: "sent", way: usdc }), payRow("Dana Marsh", 4_100)];
   const wentWrong = [payRow("Pixel Fern", 186_200, { state: "paid" }), payRow("Marsh Co.", 94_120, { state: "failed", reason: "wallet", way: usdc }), payRow("Dana Marsh", 4_100, { state: "returned", reason: "bank" }), payRow(null, 3_000, { state: "left_out", reason: "no-way", way: null }), payRow("Reed", 2_900, { state: "left_out", reason: "tax" })];
   const stoppedBy = { by: "Sam", person: true, why: "The bank is closed today." }, lists: PaydayView["before"] = [{ id: "run", day: "2026-12-15", state: "stopped", went: { n: 1, cents: 186_200 } }, { id: "older", day: "2026-11-16", state: "done", went: { n: 412, cents: 1_702_300 } }];
@@ -304,6 +308,8 @@
 <Story asChild name="MoneyQuestions some about a statement that changed"><MoneyQuestions {onback} {onagain} view={{ ...asks, n: 4, missing: 2 }} /></Story>
 <Story asChild name="MoneyQuestions none"><MoneyQuestions {onback} {onagain} view={{ ...asks, n: 0, rows: [] }} /></Story>
 
+<Story asChild name="Payday creators"><Payday {onback} {onagain} view={creatorPayday} /></Story>
+<Story asChild name="WhoCanBePaid held creator pay"><WhoCanBePaid {onback} {onagain} view={who({ held: [owedTo("dana", "Dana Marsh", 4800, "ready", { creatorCents: 1800 })] })} tab="held" /></Story>
 <Story asChild name="Payday look at these first"><Payday {onback} {onagain} view={lookFirst} /></Story>
 <Story asChild name="Payday look at these first read only"><Payday {onback} {onagain} view={{ ...lookFirst, can: false, opens: false, holds: false, look: looks.map(one => one.kind === "wallet" ? { ...one, ask: false } : one) }} /></Story>
 <Story asChild name="Payday look at these first and nobody to ask"><Payday {onback} {onagain} view={{ ...canStart, look: cantAsk }} /></Story>

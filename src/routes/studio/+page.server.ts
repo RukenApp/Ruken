@@ -1,5 +1,5 @@
 import { captureException } from "@sentry/sveltekit";
-import { creatorTile, type CreatorTile } from "../../features/creators/creators.ts";
+import { gate, creatorTile, type CreatorTile } from "../../features/creators/creators.ts";
 import { studioInboxCount } from "../../features/gethelp/gethelp.ts";
 import { makerGameCount } from "../../features/games/games.ts";
 import { fansOpen, moneyOn, sharesOpen } from "../../features/money/money.ts";
@@ -16,6 +16,7 @@ function creatorAtHome({ open, tooYoung, clips, waiting, places }: CreatorTile, 
 }
 
 export const load: PageServerLoad = async event => {
+  const pool = gate(event.locals.root, "pool");
   event.setHeaders({ "cache-control": "no-store" });
   const { viewer, root } = event.locals;
   const { languages } = await event.parent();
@@ -25,6 +26,6 @@ export const load: PageServerLoad = async event => {
     return null;
   });
   if (!viewer) return { count: null, inboxCount: 0, money: null, creator: await tile };
-  const [creator, count, inboxCount, money] = await Promise.all([tile, makerGameCount(viewer.userId), studioInboxCount(viewer.userId), moneyOn(root) || sharesOpen(root) || fansOpen(root) ? moneyAtHome(event.locals, viewer.userId, languages) : null]);
+  const [creator, count, inboxCount, money] = await Promise.all([tile, makerGameCount(viewer.userId), studioInboxCount(viewer.userId), pool || moneyOn(root) || sharesOpen(root) || fansOpen(root) ? moneyAtHome(event.locals, viewer.userId, languages, pool) : null]);
   return { count, inboxCount: inboxCount + (money?.toLookAt ?? 0), name: viewer.name, money: money && money.way, creator };
 };

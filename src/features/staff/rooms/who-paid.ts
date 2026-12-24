@@ -19,8 +19,8 @@ const tabOf = ({ gone, state }: OwedPerson): Exclude<WhoTab, "held"> => gone ? "
 const monthNow = async (clock: Clock) => (({ final, next }) => ({ month: final?.month ?? next, final, next }))(await paydayMonth(clock));
 
 /** Who can be paid: everyone who is owed money from final months, by whether the next payday pays them. */
-export async function whoRoom({ staff, userId: me }: Access, clock: Clock = systemClock): Promise<WhoView> {
-  const { month, final, next } = await monthNow(clock), [people, held, team] = await Promise.all([everyoneOwed(month, clock), everyoneHeld(), atWork()]);
+export async function whoRoom({ staff, userId: me, pool }: Access, clock: Clock = systemClock): Promise<WhoView> {
+  const { month, final, next } = await monthNow(clock), [people, held, team] = await Promise.all([everyoneOwed(month, clock), everyoneHeld(pool), atWork()]);
   const name = await namesOf([...people, ...held].map(({ userId }) => userId)), can = (power: Power) => may(staff.job, staff.ticks, power), asks = can("money_move"), others = team("money_move").some(one => one !== me);
   const rowOf = ({ userId, cents, state, unchecked, ask, still }: OwedPerson): WhoRow => {
     const not = ask && userId === me && others ? "own" : still;
@@ -29,7 +29,7 @@ export async function whoRoom({ staff, userId: me }: Access, clock: Clock = syst
   const owed = people.filter(({ cents }) => cents > 0), of = (tab: WhoTab) => owed.filter(person => tabOf(person) === tab).map(rowOf), states = new Map(people.map(person => [person.userId, person.state]));
   return {
     month: final?.month ?? null, next, least: Number(rulesFor(month).leastCents), opens: can("look_up"), holds: can("money_hold"),
-    tabs: { cant: of("cant"), small: of("small"), ready: of("ready"), gone: of("gone"), held: held.map(({ userId, cents }) => ({ id: userId, name: name(userId), cents, why: states.get(userId) ?? "nothing", unchecked: false, ask: false, not: null })) },
+    tabs: { cant: of("cant"), small: of("small"), ready: of("ready"), gone: of("gone"), held: held.map(({ userId, cents, ...part }) => ({ ...part, id: userId, name: name(userId), cents, why: states.get(userId) ?? "nothing", unchecked: false, ask: false, not: null })) },
     owes: people.filter(({ cents }) => cents < 0).map(rowOf),
   };
 }

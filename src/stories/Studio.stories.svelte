@@ -27,6 +27,10 @@
       why: "Your words don't say how to earn it. Say what a player has to do. Say which level it is in." },
   ];
   const paid = { kind: "money" as const, line: null, needs: null, icon: "coin" as const, face: null, href: "/studio/money", at: "2026-12-17T09:00:00.000Z", fresh: true };
+  const creatorMoney = [
+    { ...paid, id: "pool:ask", href: "/studio/money/creators/ask", title: "Pixel Fern wants to change the creator pool", line: "Everyone has to say yes", needs: "Look at it", face: "Pixel Fern" },
+    { ...paid, id: "earned:month", href: "/studio/creator/earned/2026-11", title: "Your creator pay for November", line: "$19.07" },
+  ];
   const money = [
     { ...paid, id: "shares", title: "Mia Vandenberghe-Okonkwo-Lee wants to change shares", line: "Everyone has to say yes", needs: "Look at it", face: "Mia" },
     { ...paid, id: "no", title: "Your bank said no", line: "Your $412.50 is safe with us. Fix it, and it goes on the next payday you can be paid on.", needs: "Fix it", icon: "info" as const },
@@ -148,6 +152,7 @@
 <Story asChild name="StudioInbox only what Ruken decided"><StudioInbox inbox={{ ...inbox, notices, rows: [] }} show="news" /></Story>
 <Story asChild name="StudioInbox an extra passed and an achievement came back"><StudioInbox inbox={{ ...inbox, notices: [...listings, notices[2]!] }} show="everything" /></Story>
 <Story asChild name="StudioInbox news it has no words for"><StudioInbox inbox={{ ...inbox, notices: [...["new_kind", "constructor"].map(kind => ({ ...notices[0]!, id: kind, kind: kind as "appeal_kept" })), notices[2]!] }} show="everything" /></Story>
+<Story asChild name="StudioInbox creator money"><StudioInbox inbox={{ ...inbox, rows: [] }} money={creatorMoney} show="everything" /></Story>
 <Story asChild name="StudioInbox money"><StudioInbox inbox={{ ...inbox, notices: [notices[2]!] }} {money} show="everything" /></Story>
 <Story asChild name="StudioInbox only money that waits"><StudioInbox inbox={{ ...inbox, rows: [] }} money={money.slice(0, 2)} show="needs" /></Story>
 <Story asChild name="StudioInbox money didn't load"><StudioInbox {inbox} moneyFailed show="everything" /></Story>
