@@ -10,17 +10,18 @@
   import { reasonsFor } from "../checks/checks.browser.ts";
   import { GameFrame } from "../play/play.browser.ts";
   import AIFinding from "./AIFinding.svelte";
+  import GameStore, { type Sample as StoreSample } from "./GameStore.svelte";
   import StaffPage from "./StaffPage.svelte";
   import YourCall from "./YourCall.svelte";
   import type { Review } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
-  let { onback, view, initial }: { onback?: () => void; view: Review; initial?: "send-back" | "take-down" } = $props();
+  let { onback, view, initial, store }: { onback?: () => void; view: Review; initial?: "send-back" | "take-down"; /** For the catalogue. */ store?: StoreSample } = $props();
   const words = getWords();
   const { staff: w, gameFiles, studio } = pickMakerWords(words.locale);
   const reasons = Object.fromEntries(reasonsFor("files").map(({ code, staff }) => [code, staff]));
   // svelte-ignore state_referenced_locally
   let action = $state<"send-back" | "take-down" | "leave-up" | undefined>(initial);
-  let phase = $state("ready"), expanded = $state(false), viewing = $state(-1);
+  let phase = $state("ready"), expanded = $state(false), viewing = $state(-1), storing = $state(false);
   let frameUrl = $state(""), playState = $state("rest");
   /** The game covers the whole screen, so what is behind it, the room list too, is shut away while it plays. */
   const covering = (dialog: HTMLDialogElement) => dialog.showModal();
@@ -46,7 +47,7 @@
   }
 </script>
 
-<StaffPage {onback} blocked={!!action} title={w.queue} room="games" back="/staff/games" {phase}>
+<StaffPage {onback} blocked={!!action || storing} title={w.queue} room="games" back="/staff/games" {phase}>
   <h1>{view.name}</h1>
   <Tile title={w.answers}>
     {#each view.rows as row (row.title)}
@@ -105,13 +106,14 @@
       {#if view.changes.length}<b>{w.changes}</b><p>{view.changes.join(" · ")}</p>{/if}
     </Tile>
     {#if view.canPlay && !view.own}
-      <div bind:this={player} inert={!!action} data-state={playState}>
+      <div bind:this={player} inert={!!action || storing} data-state={playState}>
         {#if playState === "failed"}<p role="alert">{w.failed}</p>{/if}
         <Button variant="quiet" wide state={playState === "loading" ? "busy" : "rest"} onclick={play}>{w.play}</Button>
         <small>{w.playing}</small>
       </div>
     {/if}
-    <YourCall {view} bind:action bind:phase />
+    <div inert={storing}><YourCall {view} bind:action bind:phase /></div>
+    {#if view.store}<GameStore {view} store={view.store} sample={store} blocked={!!action} bind:asking={storing} />{/if}
     </div>
   {/snippet}
 </StaffPage>

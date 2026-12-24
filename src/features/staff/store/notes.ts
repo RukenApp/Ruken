@@ -4,6 +4,7 @@ import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitResult, type RateLimitRule } from "../../../lib/server/rate-limit.ts";
 import { appendRecord, blot, type NewLine, type StaffJob } from "../../record/record.ts";
 import { heldAt } from "../../accounts/accounts.ts";
+import { premiumAccess } from "../../membership/membership.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
 import type { AccountView, GameFound, GameState, Note, PersonFound, ReportKind } from "../rooms/find.browser.ts";
 
@@ -132,6 +133,7 @@ export async function findByPhone(number: string, by: Presser): Promise<{ people
 export async function openAccount(id: string, by: By) {
   const row = await prisma().$transaction(async tx => {
     const found = await tx.user.findUnique({ where: { id, status: existing.status, NOT: existing.NOT }, select: {
+      premiumMembership: { select: { state: true, currentPeriodEnd: true, isBetaFree: true, pastDueSince: true } },
       makerPage: { select: { listed: true } }, pageTakedowns: { where: { liftedAt: null }, select: { id: true }, take: 1 },
       games: { where: { state: { not: "thrown_away" } }, orderBy: { createdAt: "desc" }, select: { id: true, slug: true, name: true, state: true } },
     } });
@@ -140,9 +142,9 @@ export async function openAccount(id: string, by: By) {
   });
   const [person] = row ? await peopleOf([id]) : [];
   if (!row || !person) return null;
-  const { makerPage, pageTakedowns, games } = row;
+  const { makerPage, pageTakedowns, games, premiumMembership } = row;
   const page: AccountView["page"] = pageTakedowns.length ? "down" : makerPage && (makerPage.listed ? "up" : "off");
-  return { ...person, page, games: games.map(game => ({ ...game, state: game.state as GameState })),
+  return { ...person, page, member: premiumAccess(premiumMembership, systemClock.epochMs()), games: games.map(game => ({ ...game, state: game.state as GameState })),
     reports: (await reportsAbout([id])).map(({ kind, count }) => ({ kind, count })), ...await notesOn(id) };
 }
 

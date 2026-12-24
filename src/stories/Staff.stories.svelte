@@ -14,7 +14,7 @@
     ],
   };
   const view: Review = {
-    slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample", ai: null, asked: null,
+    slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample", ai: null, asked: null, store: null,
     waiting: true, decided: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
     rows: [
       { title: "One line", value: "Hop from one lily pad to the next.", before: null },
@@ -26,6 +26,8 @@
     files: [{ path: "index.html", bytes: 256 }, { path: "game.js", bytes: 8192 }],
     findings: ["Says it plays without internet, but its files name play.example.com."],
   };
+  const storeOff = { by: "Theo", at: "2026-12-17T16:12Z", why: "Six people say the season pass never unlocks." };
+  const selling: Review = { ...view, waiting: false, canRemove: true, store: { off: null, can: true } };
   const reported: Reported = {
     name: "Bog Bash", slug: "bog-bash", state: "live", version: "sample", ai: null, own: null, rest: null, canRemove: true, reports: [
       { reason: "ads", note: "There's an ad between levels.", changedAt: new Date("2026-12-17T10:00Z") },
@@ -172,6 +174,13 @@
 <Story asChild name="Desk refund asks, read only"><StaffShell view={shell("read_only", "Lena")} current="desk"><Desk view={shell("read_only", "Lena")} desk={refunds} /></StaffShell></Story>
 <Story asChild name="Desk refund yes"><StaffShell view={shell("money", "Noor")} current="desk"><Desk view={shell("money", "Noor")} desk={refunds} sample={{ answer: "yes" }} /></StaffShell></Story>
 <Story asChild name="StaffShell queue"><StaffShell view={shell("checker", "Theo")} current="games"><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
+<Story asChild name="CaseScreen store on"><CaseScreen onback={() => {}} view={selling} /></Story>
+<Story asChild name="CaseScreen store off"><CaseScreen onback={() => {}} view={{ ...selling, store: { off: storeOff, can: true } }} /></Story>
+<Story asChild name="CaseScreen store off, not theirs"><CaseScreen onback={() => {}} view={{ ...selling, store: { off: { ...storeOff, by: null }, can: false } }} /></Story>
+<Story asChild name="CaseScreen store asking"><CaseScreen onback={() => {}} view={selling} store={{ asking: true }} /></Story>
+<Story asChild name="CaseScreen store no why"><CaseScreen onback={() => {}} view={selling} store={{ asking: true, says: "Say why first." }} /></Story>
+<Story asChild name="CaseScreen store saving"><CaseScreen onback={() => {}} view={selling} store={{ asking: true, typed: storeOff.why, saving: true }} /></Story>
+<Story asChild name="CaseScreen store failed"><CaseScreen onback={() => {}} view={{ ...selling, store: { off: storeOff, can: true } }} store={{ says: "We couldn’t confirm your decision. Try again." }} /></Story>
 <Story asChild name="StaffShell case"><StaffShell view={shell("checker", "Theo")} current="games"><CaseScreen onback={() => {}} {view} /></StaffShell></Story>
 <Story asChild name="StaffShell open owner"><StaffShell view={shell("owner")} current="games" sample={{ open: true }}><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
 <Story asChild name="StaffShell open long name"><StaffShell view={shell("checker", "Bartholomew Featherstonehaugh-Cholmondeley", true)} current="first_week" sample={{ open: true }}><Desk view={shell("checker")} desk={calm} /></StaffShell></Story>

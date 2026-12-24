@@ -49,8 +49,8 @@ export async function ownedCodes(userId: string, gameId: string): Promise<string
 }
 
 /** Everything a person ever bought, newest first, whatever became of the extra, its game or its maker. */
-export async function ownedExtras(userId: string) {
-  const rows = await prisma().extraPurchase.findMany({
+export async function ownedExtras(userId: string, db: Tx = prisma()) {
+  const rows = await db.extraPurchase.findMany({
     where: { userId }, orderBy: [{ boughtAt: "desc" }, { id: "desc" }],
     select: { gameId: true, boughtAt: true, extra: { select: { id: true, name: true, kind: true } } },
   });

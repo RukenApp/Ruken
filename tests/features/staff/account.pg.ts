@@ -120,7 +120,7 @@ it("answers 404 for no account and for one that left, with no line, and shows no
 
 it("shows the details after a why, and the why is in the record", async () => {
   const { status, said, raw } = await press("details", { why: "report" });
-  expect([status, said]).toEqual([200, { phone: "+1 312 555 0142", places: [{ id: "one", device: "phone", place: "AUSTIN, TX", at: expect.any(String) }] }]);
+  expect([status, said]).toEqual([200, { phone: "+1 312 555 0142", extras: [], places: [{ id: "one", device: "phone", place: "AUSTIN, TX", at: expect.any(String) }] }]);
   for (const hidden of ["token", "203.0.113", "@example.test", "BOISE", birthday, String(Date.parse(birthday))]) expect(raw).not.toContain(hidden);
   const [line, ...more] = await lines("account.details");
   expect(more).toEqual([]);
@@ -129,6 +129,36 @@ it("shows the details after a why, and the why is in the record", async () => {
   // Every look is asked for again, and each one is written.
   await press("details", { why: "report" });
   expect(await lines("account.details")).toHaveLength(2);
+});
+
+it("says how many extras someone bought, and which ones only after a why", async () => {
+  expect((await open()).view).toMatchObject({ extras: 0, member: false });
+  const bought = { userId: dana, provider: "fake", priceCents: 299 };
+  for (const [n, name] of ["Red hat", "Frog Island"].entries()) {
+    const when = new Date(at.getTime() + n);
+    const { id: extraId } = await db.gameExtra.create({ data: { gameId: "game", code: "extra-" + n, kind: "keep", name, says: "It is nice.", priceCents: 299, version: 1, position: n, acceptedAt: at } });
+    const { id: checkoutId } = await db.extraCheckout.create({ data: { ...bought, extraId, extraVersion: 1, providerSessionId: "session-" + n, state: "paid", openedAt: when, paidAt: when } });
+    await db.extraPurchase.create({ data: { ...bought, extraId, gameId: "game", makerUserId: dana, checkoutId, providerPaymentId: "payment-" + n, boughtAt: when } });
+  }
+  const { raw, view } = await open();
+  expect(view!.extras).toBe(2);
+  for (const hidden of ["Red hat", "Frog Island", "payment-"]) expect(raw, hidden).not.toContain(hidden);
+  const { said, raw: shown } = await press("details", { why: "money" });
+  expect(said.extras).toEqual(["Frog Island", "Red hat"]);
+  expect(shown).not.toContain("payment-");
+});
+
+it("says who is a member now, and no row about extras where nobody can buy one", async () => {
+  const day = 86_400_000, membership = { userId: other, provider: "fake", plan: "monthly", providerSubscriptionId: "sub-other", state: "active", currentPeriodEnd: new Date(at.getTime() + day) } as const;
+  await db.premiumMembership.create({ data: membership });
+  expect((await open(other)).view).toMatchObject({ member: true, extras: 0 });
+  await db.premiumMembership.update({ where: { userId: other }, data: { currentPeriodEnd: new Date(at.getTime() - day) } });
+  expect((await open(other)).view).toMatchObject({ member: false });
+  const { load } = await import("../../../src/routes/staff/accounts/[id=id]/+page.server.ts");
+  const asked = event("help", other) as { locals: { root: { auth: { production: boolean } } } };
+  asked.locals.root.auth.production = true;
+  const { view } = await (await inside(() => load(asked as never))).json() as { view: AccountView };
+  expect(view.extras).toBeNull();
 });
 
 it("reads no detail before the why is written, and writes no why when the read fails", async () => {

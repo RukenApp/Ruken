@@ -62,6 +62,10 @@
     <p>{[view.handle && words.shell.address(view.handle), w.since(since)].filter(Boolean).join(" · ")}</p>
     <p>{[words.find.states[stands], view.reported && words.find.reported, view.own && w.own].filter(Boolean).join(" · ")}</p>
   </Tile>
+  <Tile title={w.has}>
+    <Row title={w.membership} value={view.member ? w.member : w.noMember} />
+    {#if view.extras !== null}<Row title={w.extras} value={w.bought(view.extras)} />{/if}
+  </Tile>
   <RefundTile {view} bind:refund={payments} sample={refund} {blocked} bind:asking={refunding} />
   <Tile title={w.pages}>
     {#if view.page && view.handle}
