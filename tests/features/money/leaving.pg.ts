@@ -4,6 +4,7 @@ import { toMonth } from "../../../src/features/money/calendar.ts";
 import { postPayments } from "../../../src/features/money/store/incoming.ts";
 import { lastPayOf, leavers } from "../../../src/features/money/store/leaving.ts";
 import { inLedger, lockLedger, postEntry } from "../../../src/features/money/store/ledger.ts";
+import { setAside } from "../../../src/features/money/store/payday.ts";
 import type { PayoutState } from "../../../src/lib/server/generated/prisma/client.ts";
 import { asRequest, booksIn, moneyDay, takingsSaying } from "../../support/books.ts";
 import { empty } from "../../support/empty.ts";
@@ -406,7 +407,7 @@ describe("payouts", () => {
       expect(await db.payout.findUnique({ where: { id } })).toMatchObject({ state, userId: one.id });
     }, 60_000);
 
-  it("waits 79 days and no longer: what was only listed is left out, and its run is done", async () => {
+  it("waits 79 days and no longer: what was only listed is left out, and its list ends with nothing sent", async () => {
     const one = await maker();
     await owe(one, 4200);
     const { id, runId } = await payout(one, "ready");
@@ -418,19 +419,32 @@ describe("payouts", () => {
     clock.advance(DAY);
     expect(await purge()).toBe(1);
     expect([await whole(one), await db.payoutWay.count()]).toEqual([GONE, 0]);
-    expect(await db.payout.findUnique({ where: { id }, include: { run: true } })).toMatchObject({ state: "left_out", reason: "gone", run: { id: runId, state: "done" } });
+    expect(await db.payout.findUnique({ where: { id }, include: { run: true } })).toMatchObject({ state: "left_out", reason: "gone", run: { id: runId, state: "stopped", why: "Nothing on it was sent" } });
     expect((await books.accounts())[`maker:${one.id}:payable`]).toBe(-4200);
   }, 60_000);
 
-  it("keeps only the way that a payout is still sending with, on day 80", async () => {
+  it("ends a list that others on it were paid by, and marks the banks that were refused on it", async () => {
+    const [one, paid, no] = [await maker(), await maker(), await maker()], { runId } = await payout(one, "ready");
+    for (const [{ id: userId }, state, answer] of [[paid, "sent", "sent:first"], [no, "failed", "refused:bank"]] as const)
+      await db.payout.create({ data: { runId, userId, wayId: "way-" + userId, cents: 100, sentCents: 100, state, createdAt: at, sendingAt: at, sentAt: state === "sent" ? at : null,
+        endedAt: state === "failed" ? new Date(+at + 2) : null, calls: { create: [{ what: "send", answer: "asking", at }, { what: "send", answer, at: new Date(+at + 1) }] } } });
+    await refuse(one);
+    await due(one);
+    expect(await purge()).toBe(1);
+    expect(await db.payRun.findUnique({ where: { id: runId } })).toMatchObject({ state: "done", why: null });
+    expect(Object.fromEntries((await db.payoutWay.findMany()).map(({ userId, refusedAt }) => [userId, refusedAt]))).toEqual({ [paid.id]: null, [no.id]: new Date(+at + 2) });
+  }, 60_000);
+
+  it.each([[22, "its own way only"], [23, "none"]] as const)("has a payout still sending %s hours after the first try on day 80, and keeps %s", async (hours, keeps) => {
     const one = await maker();
     await db.payoutWay.create({ data: { id: "newer", userId: one.id, kind: "bank", token: "fake-bank", last4: "1111", addedAt: at } });
-    await payout(one, "sending");
+    const { id } = await payout(one, "sending");
     await due(one);
     expect(await purge()).toBe(0);
     clock.advance(80 * DAY);
+    await db.payoutCall.create({ data: { payoutId: id, what: "send", answer: "asking", at: new Date(clock.epochMs() - hours * 3_600_000) } });
     expect(await purge()).toBe(1);
-    expect(await db.payoutWay.findMany({ select: { id: true } })).toEqual([{ id: "way-" + one.id }]);
+    expect((await db.payoutWay.findMany({ select: { id: true } })).map(({ id }) => id)).toEqual(keeps === "none" ? [] : ["way-" + one.id]);
   }, 60_000);
 });
 
@@ -573,6 +587,18 @@ describe("at the same moment as someone else", () => {
     expect([await db.payoutPerson.count({ where: { userId: one.id } }), await db.deletionRequest.count({ where: { userId: one.id, purgedAt: null } })]).toEqual([1, 1]);
     await db.payout.update({ where: { id }, data: { state: "failed", endedAt: at } });
     expect(await purge()).toBe(1);
+  }, 60_000);
+
+  it("the hourly job comes to the pay of several who go, with no deadlock", async () => {
+    const ids: string[] = [];
+    for (let n = 0; n < 4; n++) {
+      const one = await leaver();
+      ids.push((await payout(one, "ready")).id);
+      await requestDeletion({ prisma: db, clock }, one.id);
+    }
+    clock.advance(15 * DAY);
+    const [gone] = await Promise.all([purge(), ...ids.map(id => asRequest(db, () => setAside(id, clock)))]);
+    expect([gone, await db.payout.count({ where: { state: "left_out" } }), await db.payRun.count({ where: { state: "stopped" } }), await db.payoutWay.count()]).toEqual([4, 4, 4, 0]);
   }, 60_000);
 
   it("another run of the purge", async () => {

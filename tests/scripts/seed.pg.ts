@@ -689,14 +689,15 @@ describe("the preview seed, on Postgres", () => {
       FROM "User" u LEFT JOIN "PayoutPerson" p ON p."userId"=u.id WHERE u.id = ANY($2)`, [today, MONEY_PEOPLE.map(({ id }) => id)])).rows
       .map(({ id, young, held, sending, owed, check, tax }) => [id, payState({
         off: false, onHold: held, inFlight: sending, owedCents: BigInt(owed), under18: young, ways: ways.filter(({ userId }) => userId === id),
-        check: check ?? "none", tax: tax ?? "none", leaving: false,
+        check: check ?? "none", tax: tax ?? "none", leaving: false, refusedTwice: false,
       }, toMonth(month))]));
     const now = await states("2026-10", "2026-11-15");
     expect(now).toEqual(Object.fromEntries(Object.entries({
       lantern: "ready", wilhelmina: "ready", kite: "in-flight", harbor: "no-way", acorn: "owes", pebble: "nothing", ansel: "bank-no", bartholomew: "confirm", cleo: "checking",
       dorian: "check-no", esme: "tax", florian: "next-time", greta: "suspended", hugo: "under-18", ines: "small",
     }).map(([code, state]) => [moneyId(code), state])));
-    expect([...new Set([...Object.values(now), "off"])].sort()).toEqual([...PAY_STATES].sort());
+    // `pay-no` takes two lists that refused someone, and the seed has one payday.
+    expect([...new Set([...Object.values(now), "off", "pay-no"])].sort()).toEqual([...PAY_STATES].sort());
     expect(await states("2040-10", "2040-11-15")).toEqual(now);
     for (const { kind, token, address } of ways) expect(kind === "bank" ? token : address).toMatch(kind === "bank" ? /^fake-bank:/ : /^0x5eed0{20}/);
     // A page takes 40 letters.

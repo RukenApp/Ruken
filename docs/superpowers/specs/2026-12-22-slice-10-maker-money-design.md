@@ -260,7 +260,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **A second try writes its own `asking` row before the call.** `settlePayout()` counts those rows: with more than one, it writes down `refused` or `short` and moves nothing. H3 also has to look for `seen` among the rows before it tries again or believes `none`.
 - **`settlePayout()` answers `kept` when nothing moved**, also for a payout that was settled meanwhile. A different number for one that has a number is then only in `PayoutCall`.
 - **H3's look-ups join `/jobs/payouts` after `sendNext()`**, and have what is left of the same 8 minutes. The one `.send(` in `payday.ts` has to serve the second tries too, because a test allows only one.
-- **A run ends when its last payout moves**, and that is written where it moves, in `movePayout()`, but for a first refusal, which waits for the end of the hour. `endIfLast()` says whether it is `done` or `stopped`. J's purge ends an approved run itself when it leaves out the last one. **After the join its `finish()` calls `endIfLast()` for that**, so what was refused on the list is weighed there too, and a list on which nothing was sent is `stopped`.
+- **A run ends when its last payout moves**, and that is written where it moves, in `movePayout()`, but for a first refusal, which waits for the end of the hour. `endIfLast()` says whether it is `done` or `stopped`. J's `finish()` asks it too when it leaves out someone who goes, so what was refused on the list is weighed there as well, and a list on which nothing was sent is `stopped`.
 - **I6's cash-out isn't sent yet.** `payoutsDue()` takes only `makers` runs, and `setAside()` and `settlePayout()` change nothing for a payout with no person.
 
 **What Unit H3 adds to sections 7.1, 7.4 and 7.5.**
@@ -277,7 +277,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **The provider's fee is posted once, at the first look that names one.** Another fee later changes nothing, and a fix puts it right.
 - **A failure found by a look marks the bank or the wallet at once.** The rule of five in a row is for the first calls only.
 - **The daily looks are the last step of `/jobs/money`**, named `payouts`, until its 8th minute. They ask about each payout that ended in the last 30 days. `posted` counts those that moved.
-- **A deleted person's bank or wallet goes as soon as nothing can be sent to it any more**, by `dropWays()`: when their payout leaves `sending`, whoever finds the answer, and also while nobody knows what became of it, once its key can't go again. A payout of theirs that is left out at the send, by a Stop or by a newer list asks it too. **J's `finish()` must use the same function after the join**, after it has left out what is `ready`, in place of its own delete. `dropWays()` does nothing until the account is `deleted`, which it isn't yet when `mayGo()` says yes, so J then tells it that this person is going.
+- **A deleted person's bank or wallet goes as soon as nothing can be sent to it any more**, by `dropWays()`: when their payout leaves `sending`, whoever finds the answer, and also while nobody knows what became of it, once its key can't go again. A payout of theirs that is left out at the send, by a Stop or by a newer list asks it too. `dropWays()` does nothing until the account is `deleted`, which it isn't yet when `mayGo()` says yes. So J's `finish()` calls the rule itself, `dropWaysOfLeaver()`, after it has left out what is `ready` and has ended those lists. It keeps only a way that such a payout may still be sent to, and none beside it.
 - **A second try waits half an hour after the one before it**, so two jobs at once never both try.
 - **The row of a written answer says what the search said then**, as in `never-sent sent` or `came-back stuck <number>`. So `stillWritten()` reads from the rows alone whether it still counts. It ends the first time the search says something else, and doesn't begin again when the search goes back.
 - **What `It came back` marks** is the bank or the wallet the payout went to, and that is its reason too.
@@ -320,7 +320,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **The seed is one transaction, written once.** The first payment is the mark that it is all in, because nothing can delete that row. **A preview whose books began without it gets none of it**, with a `::warning::` in the job, because nothing may go into a month from before its first. The rest of the seed goes on. So the preview has to be seeded before `/jobs/money` first runs there.
 - **The app's own code makes the books**: it posts, closes, fixes, shares and makes final, one month after the other, each with the date it would have had. Five things are written as rows: the month's check, because a later refund on the preview would make a real one differ; the held part and the payday, whose code doesn't exist yet; the dispute, because `store/disputes.ts` needs Svelte; and the ways to be paid. A test runs the real check on the seeded months, and holds the dispute's rows and entries to what `postDisputes()` writes.
 - **Plain Node loads it**, as the preview runs it, and a test starts it that way. So nothing it imports may reach a Svelte file, and no class it loads has a field in its constructor's parameters. `daysMissing()` moved from `store/play-days.ts` to `store/months.ts` for that. J keeps `stopSelling()` out of `store/` for the same reason.
-- **There is a person for each of the 14 states a row can make**, and they stay so: `off` is the port and no row. Six can sign in, at `(312) 555-0136` to `0141`, as Lantern (60 and 40 with Wilhelmina), Wilhelmina, Kite, Harbor (ten people), Acorn (owes) and Pebble (nothing yet). A way saved after the 10th, someone under 18 and a dispute to answer are dated 2099.
+- **There is a person for each of 14 states**, and they stay so: `off` is the port and no row, and `pay-no` takes two lists that refused someone, where the seed has one payday. Six can sign in, at `(312) 555-0136` to `0141`, as Lantern (60 and 40 with Wilhelmina), Wilhelmina, Kite, Harbor (ten people), Acorn (owes) and Pebble (nothing yet). A way saved after the 10th, someone under 18 and a dispute to answer are dated 2099.
 - **What the seed writes for code that comes later is what that code writes**, because the shared preview keeps the first version for good. Whoever finds that it has to be another way changes it here too, before a preview has been seeded.
   - `listHash` of a payday is the SHA-256 of the month and then a line `["<user id>",<cents>,"<way id>"]` for each payout, those lines sorted as text, all joined by line breaks. H2's `sumUp()` makes the same.
   - `payout:<id>:start` is of the kind `transfer`, in the open month, as H2 posts it.
@@ -1030,7 +1030,7 @@ Decision 30.
 | They save a new bank | next payday | next payday; this one keeps its way | the same | the same |
 | `409`, key used before | — | — | `seen`: looked up, never settled by silence | — |
 | It comes back before we saw `paid` | — | — | `sent`, then `returned`, in one go | `sent` to `returned` |
-| They are purged (8.3) | waits | waits; at day 80, `left_out` | waits; at day 80 the way is kept until it ends | nothing. Money that comes back stays owed to the tombstone, and is listed |
+| They are purged (8.3) | waits | waits; at day 80, `left_out` | waits; at day 80 the way is kept while the same key may go again | nothing. Money that comes back stays owed to the tombstone, and is listed |
 
 ### 7.6 Two at once
 
@@ -1047,7 +1047,7 @@ Decision 30.
 | Final and a late refund | the lock: the refund goes in the month that is open when it gets it |
 | A changed bank and the list | the list keeps the way it was made with; a change after the 10th waits a month |
 | A purge and the daily job | the purge holds its `User` row in a way that lets the job's rows be written, then waits for the ledger (2.5) |
-| A purge and a payout | the purge waits until nothing is in flight (section 8.3); past 80 days the way outlives the purge until the payout ends (9.3) |
+| A purge and a payout | the purge waits until nothing is in flight (section 8.3); past 80 days the way outlives the purge while the payout may go again (9.3) |
 | Two cash-outs by Ruken | one open Ruken run, by a unique index |
 
 ### 7.7 Held money
@@ -1207,8 +1207,8 @@ Three folders, after `20261225100200_slice9_membership_money`: the first two in 
 
 | Rows | When the person is purged |
 |---|---|
-| `PayoutWay` | deleted. It holds a wallet address or a bank token. One with a payout still `sending` is kept for that payout, and the daily job deletes it when it ends |
-| `Payout` still `ready`, at day 80 | `left_out`, and its run is `done` if it was the last |
+| `PayoutWay` | deleted. It holds a wallet address or a bank token. One that a payout still `sending` may go to again is kept for that, 23 hours at most, and whatever ends that wait deletes it |
+| `Payout` still `ready`, at day 80 | `left_out`, and its run ends if it was the last: `done`, or `stopped` when nothing on it was sent |
 | `PayoutPerson` | deleted. The tax company keeps its own form |
 | `StatementQuestion` they asked | deleted, with its answer |
 | `ShareAsk` still `open` that names them | taken back, and its `SharePart` rows deleted |

@@ -25,7 +25,14 @@ export type PaydayProblem = "off" | "down" | "no-month" | "already" | "nobody" |
 /** Nothing of the press is kept. `missingCents` comes with `short`. */
 export class PaydayRefused extends Error {
   override readonly name = "PaydayRefused";
-  constructor(readonly problem: PaydayProblem, readonly missingCents = 0n) { super(problem); }
+  // Written out, as in FixRefused, for the preview's seed.
+  readonly problem: PaydayProblem;
+  readonly missingCents: bigint;
+  constructor(problem: PaydayProblem, missingCents = 0n) {
+    super(problem);
+    this.problem = problem;
+    this.missingCents = missingCents;
+  }
 }
 
 const PAYABLE = { startsWith: "maker:", endsWith: ":payable" } as const;
@@ -77,11 +84,11 @@ export interface PersonOwed extends Payee {
 
 /**
  * Whose pay was refused on two lists or more for something about them, or for a reason the provider didn't name, with nothing sent to them since,
- * or whether `only` this person's was. No bank or wallet is to blame, so nothing tells them what to do, and a person at Ruken has to look.
+ * or, of `only` these people, whose was. No bank or wallet is to blame, so nothing tells them what to do, and a person at Ruken has to look.
  */
-export async function refusedTwice(only?: string, tx: LedgerTx = prisma()): Promise<Set<string>> {
+export async function refusedTwice(only?: readonly string[], tx: LedgerTx = prisma()): Promise<Set<string>> {
   const rows = await tx.$queryRaw<{ userId: string }[]>(Prisma.sql`
-    SELECT no."userId" FROM "Payout" no WHERE no."userId" ${only === undefined ? Prisma.sql`IS NOT NULL` : Prisma.sql`= ${only}`} AND no."state" IN ('failed', 'returned') AND no."reason" IN ('person', 'other')
+    SELECT no."userId" FROM "Payout" no WHERE no."userId" ${only === undefined ? Prisma.sql`IS NOT NULL` : Prisma.sql`= ANY(${[...only]})`} AND no."state" IN ('failed', 'returned') AND no."reason" IN ('person', 'other')
       AND NOT EXISTS (SELECT 1 FROM "Payout" went WHERE went."userId" = no."userId" AND went."state" IN ('sent', 'paid') AND went."createdAt" >= no."createdAt")
     GROUP BY no."userId" HAVING count(DISTINCT no."runId") > 1`);
   return new Set(rows.map(({ userId }) => userId));
@@ -92,7 +99,7 @@ export async function refusedTwice(only?: string, tx: LedgerTx = prisma()): Prom
  * same money. The send asks again about the one way it was listed with, so it puts that in place of `ways`.
  */
 export async function peopleOwed(tx: LedgerTx, clock: Clock = systemClock, only?: string): Promise<PersonOwed[]> {
-  const owed = await owedNow(tx, only), twice = await refusedTwice(only, tx);
+  const owed = await owedNow(tx, only), twice = await refusedTwice(only === undefined ? only : [only], tx);
   const people = await tx.user.findMany({ where: { id: { in: [...owed.keys()] } }, orderBy: { id: "asc" }, select: {
     id: true, status: true, adultOn: true, moneyLeaving: { select: { userId: true } }, payoutPerson: { select: { check: true, tax: true } },
     holds: { where: heldAt(new Date(clock.epochMs())), take: 1, select: { id: true } }, payouts: { where: { state: "sending" }, take: 1, select: { id: true } },
@@ -336,18 +343,23 @@ export async function noteCall(tx: LedgerTx, payoutId: string, what: "send" | "f
 export const callsOf = (tx: LedgerTx, payoutId: string) => tx.payoutCall.findMany({ where: { payoutId }, orderBy: { at: "asc" }, select: { what: true, answer: true, at: true } });
 
 /**
- * Deletes the banks and wallets of someone whose account is deleted, as soon as nothing can be sent to one any more. That is while a payout of theirs is
- * unknown too, once its key can't go again. Nothing for anyone else. The purge asks this, and so does whatever learns something about such a payout.
+ * Deletes the banks and wallets of someone who is going, but for one that a payout of theirs may still be sent to. That is none while a payout
+ * is unknown and its key can't go again. The purge asks this, as it says yes and as it ends, before the account is `deleted`.
  */
-export async function dropWays(tx: LedgerTx, userId: string, now: Date): Promise<void> {
-  if (!await tx.user.count({ where: { id: userId, status: "deleted" } })) return;
+export async function dropWaysOfLeaver(tx: LedgerTx, userId: string, now: Date): Promise<void> {
   const open = await tx.payout.findMany({ where: { userId, state: { in: ["ready", "sending"] }, run: { state: { in: ["asked", "approved"] } } }, select: { id: true, state: true, wayId: true } });
   const ways = await tx.payoutWay.findMany({ where: { userId }, select: { id: true, addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } });
+  const needed: string[] = [];
   for (const { id, state, wayId } of open) {
     const good = ways.some(way => way.id === wayId && !way.refusedAt && !unconfirmed(way));
-    if (good && (state === "ready" || mayGoAgain(await callsOf(tx, id), now))) return;
+    if (good && (state === "ready" || mayGoAgain(await callsOf(tx, id), now))) needed.push(wayId);
   }
-  await tx.payoutWay.deleteMany({ where: { userId } });
+  await tx.payoutWay.deleteMany({ where: { userId, id: { notIn: needed } } });
+}
+
+/** The same once their account is deleted, for whatever learns something about a payout of theirs. Nothing for anyone else. */
+export async function dropWays(tx: LedgerTx, userId: string, now: Date): Promise<void> {
+  if (await tx.user.count({ where: { id: userId, status: "deleted" } })) await dropWaysOfLeaver(tx, userId, now);
 }
 
 /**

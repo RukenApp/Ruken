@@ -7,6 +7,7 @@ import { MOST_DAYS, type LastPay } from "../last-pay.ts";
 import { payState, unconfirmed, type PayState } from "../pay-state.ts";
 import { rulesFor } from "../rules.ts";
 import { lockLedger, type LedgerTx } from "./ledger.ts";
+import { dropWaysOfLeaver, endIfLast, refusedTwice } from "./payday.ts";
 import { splitsOf } from "./shares.ts";
 
 // Leaving. "Money owed is paid out first", so an account whose 14 days are over stays closed, and whole, until its last pay is out.
@@ -28,7 +29,7 @@ async function stateBy(db: LedgerTx, userId: string, clock: Clock, lastDay: Day)
     off: false, inFlight: false, owedCents: 1n, leaving: true,
     onHold: await db.accountHold.count({ where: { userId, ...heldAt(payday) } }) > 0, under18: !isAdultOn(adultOn, { ...clock, epochMs: () => +payday }),
     ways: await db.payoutWay.findMany({ where: { userId }, select: { addedAt: true, refusedAt: true, confirmAskedAt: true, confirmedAt: true } }),
-    check: person?.check ?? "none", tax: person?.tax ?? "none",
+    check: person?.check ?? "none", tax: person?.tax ?? "none", refusedTwice: (await refusedTwice([userId], db)).has(userId),
   }, monthOf(clock.epochMs()));
 }
 
@@ -188,13 +189,9 @@ export function leavers(on: boolean, clock: Clock = systemClock, db: PrismaClien
     const runs = await tx.$queryRaw<{ id: string }[]>`SELECT r."id" FROM "PayRun" r
       WHERE EXISTS (SELECT 1 FROM "Payout" p WHERE p."runId" = r."id" AND p."userId" = ${userId} AND p."state" = 'ready') ORDER BY r."id" FOR UPDATE OF r`;
     await tx.payout.updateMany({ where: { userId, state: "ready" }, data: { state: "left_out", reason: "gone", endedAt } });
-    await tx.payRun.updateMany({
-      where: { id: { in: runs.map(({ id }) => id) }, state: "approved", payouts: { none: { state: { in: ["ready", "sending"] } } } }, data: { state: "done", endedAt },
-    });
-
-    // A payout nobody has an answer about needs its way until it has. The daily job deletes that way then.
-    const sending = await tx.payout.findMany({ where: { userId, state: "sending" }, select: { wayId: true } });
-    await tx.payoutWay.deleteMany({ where: { userId, id: { notIn: sending.map(({ wayId }) => wayId) } } });
+    for (const { id } of runs) await endIfLast(tx, id, endedAt);
+    // What was refused on those lists is weighed by now, so the ways can go. Whoever learns what became of a payout that may still go again drops its way then.
+    await dropWaysOfLeaver(tx, userId, endedAt);
     await tx.payoutPerson.deleteMany({ where: { userId } });
     await tx.statementQuestion.deleteMany({ where: { userId } });
   }
