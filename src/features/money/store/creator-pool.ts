@@ -2,7 +2,7 @@ import { chicagoDayOf, systemClock, type Clock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { monthOf, startOf, toMonth, type Month } from "../calendar.ts";
-import { dealIn, sameDeal, type PoolAskAnswer, type PoolAskNow, type PoolQuestion, type PoolReply, type StudioPool } from "../creator-pool.ts";
+import { dealIn, sameDeal, type PoolAskAnswer, type PoolAskNow, type PoolAskPage, type PoolGame, type PoolPage, type PoolQuestion, type PoolReply, type PoolsOnMoney, type StudioPool } from "../creator-pool.ts";
 import type { PoolDeal } from "../creators.ts";
 import { heard } from "../shares.ts";
 import { allAgreed, splitStarts } from "../split.ts";
@@ -138,4 +138,79 @@ export async function poolFor(makerUserId: string, viewerId: string, clock: Cloc
   return { yours, now: deals(makerUserId, month), next: deals(makerUserId, from), from, ask: ask && await questionFor(ask, viewerId, now),
     again: yours ? againFrom(await noesTo(makerUserId, db), [], new Date(now)) : null,
     ended: yours && isJustOver(last, now), shares: yours && await db.shareAsk.count({ where: open }) > 0 };
+}
+
+/** Only an open question needs the shares that will count when the change starts. An old invitation grants no view of today's split. */
+export async function poolAskPage(id: string, viewerId: string, clock: Clock = systemClock): Promise<PoolAskPage | null> {
+  const db = prisma(), row = await db.poolAsk.findFirst({ where: { id, ...isIn(viewerId) }, select: whole });
+  if (!row) return null;
+  const now = clock.epochMs(), ask = await questionFor(row, viewerId, now), maker = row.studioUserId;
+  if (ask.state !== "open") return { ask, now: null, next: null, again: null, shares: [] };
+  const [deals, splits, noes] = await Promise.all([dealsOf([maker]), splitsOf([maker]), ask.yours ? noesTo(maker, db) : []]);
+  const later = splits(maker, ask.from), names = await namesOf(later.map(part => part.userId));
+  return { ask, now: deals(maker, monthOf(now)), next: deals(maker, ask.from), again: againFrom(noes, [], new Date(now)),
+    shares: later.map(({ userId, percent }) => ({ name: names.get(userId) ?? null, percent })) };
+}
+
+/** For a reader already admitted to the shares question. Zero explicitly says a running pool will stop. */
+export async function poolBeforeShares(id: string, from: Month) {
+  const row = await prisma().shareAsk.findFirst({ where: { id, state: "open" }, select: { studioUserId: true } });
+  return row ? (await dealsOf([row.studioUserId]))(row.studioUserId, from)?.percent ?? null : null;
+}
+
+/** The latest final with players, game by game. Never select a player or post id. Decide what the whole game may show before
+ * writing even its largest creator's line. Dividing that amount by their count could give away the count we just hid. */
+async function poolGames(studioUserId: string): Promise<PoolGame[]> {
+  const db = prisma();
+  const last = await db.playerCounted.findFirst({ where: { studioUserId, ledgerPeriod: { state: "final" } }, orderBy: { period: "desc" }, select: { period: true } });
+  if (!last) return [];
+  const rows = await db.playerCounted.groupBy({ by: ["gameId", "creatorUserId", "kind"], where: { studioUserId, period: last.period },
+    _count: { _all: true }, _sum: { cents: true }, orderBy: [{ gameId: "asc" }, { creatorUserId: "asc" }] });
+  const byGame = Map.groupBy(rows, row => row.gameId);
+  const [games, names] = await Promise.all([
+    db.game.findMany({ where: { id: { in: [...byGame.keys()] } }, select: { id: true, name: true }, orderBy: [{ name: "asc" }, { id: "asc" }] }),
+    namesOf([...new Set(rows.map(row => row.creatorUserId))]),
+  ]);
+  const count = (some: typeof rows) => some.reduce((all, row) => all + row._count._all, 0);
+  const amount = (some: typeof rows) => some.reduce((all, row) => all + (row._sum.cents ?? 0), 0);
+  return games.map(({ id, name }): PoolGame => {
+    const game = byGame.get(id)!, people = [...Map.groupBy(game, row => row.creatorUserId)].map(([who, own]) =>
+      ({ name: names.get(who) ?? null, players: count(own), cents: amount(own) }));
+    const safe = people.every(person => person.players >= 10);
+    const clips = count(game.filter(row => row.kind === "clip")), streams = count(game) - clips;
+    const creators = people.map(({ name, players, cents }) => ({ name, players: players < 10 ? "few" as const : players, ...safe && { cents } }));
+    // Never order small groups by their hidden counts.
+    creators.sort((a, b) => (b.players === "few" ? 0 : b.players) - (a.players === "few" ? 0 : a.players));
+    const card: PoolGame = { game: name, month: toMonth(last.period), cents: amount(game), creators };
+    if (!safe) return card;
+    card.players = clips + streams;
+    if (clips >= 10 && streams >= 10) return { ...card, clips, streams };
+    if (clips < 10) card.clips = "few";
+    if (streams < 10) card.streams = "few";
+    return card;
+  });
+}
+
+export async function poolPage(userId: string, clock: Clock = systemClock): Promise<PoolPage | null> {
+  if (!await prisma().user.count({ where: { id: userId, status: "active", games: makes } })) return null;
+  const [pool, splits, games] = await Promise.all([poolFor(userId, userId, clock), splitsOf([userId]), poolGames(userId)]);
+  if (!pool) return null;
+  const shared = [monthOf(clock.epochMs()), pool.from].some(month => splits(userId, month).some(part => part.userId !== userId));
+  return { ...pool, shared, games };
+}
+
+/** Money shows invitations first, even before a first share starts. Only a maker gets their own card and game summaries. */
+export async function poolsOnMoney(userId: string, clock: Clock = systemClock): Promise<PoolsOnMoney> {
+  const db = prisma();
+  const [asked, makesGames] = await Promise.all([
+    db.poolAnswer.findMany({ where: { userId, ask: { state: "open", studioUserId: { not: userId } } },
+      orderBy: { ask: { askedAt: "asc" } }, select: { askId: true, answer: true, ask: { select: { studioUserId: true } } } }),
+    db.user.count({ where: { id: userId, status: "active", games: makes } }),
+  ]);
+  const names = await namesOf(asked.map(row => row.ask.studioUserId));
+  const asks = asked.map(({ askId, answer, ask }) => ({ id: askId, asker: names.get(ask.studioUserId) ?? null, answer }));
+  if (!makesGames) return { asks, own: null };
+  const [pool, games] = await Promise.all([poolFor(userId, userId, clock), poolGames(userId)]);
+  return { asks, own: pool && { now: pool.now, next: pool.next, from: pool.from, ended: pool.ended,
+    games: games.map(({ game, month, cents, creators, players }) => ({ game, month, cents, creators: creators.length, ...players !== undefined && { players } })) } };
 }

@@ -168,12 +168,12 @@ export async function payCreators(tx: LedgerTx, month: Month, studios: StudioMon
     // Keep the 24-character route id shape. Pass JSON as text so the driver never interprets its arrays as SQL arrays.
     const statements = [...people].map(id => {
       const document = creatorStatementOf(id, month, brought.get(id) ?? [], turned.get(id));
-      return { id: "c" + randomBytes(12).toString("hex").slice(1), document: JSON.stringify(document), hash: hashOf(document) };
+      return { id: "c" + randomBytes(12).toString("hex").slice(1), creator: id, document: JSON.stringify(document), hash: hashOf(document) };
     });
     await tx.$executeRaw`
       INSERT INTO "CreatorStatement" (id, "creatorUserId", period, document, "totalsHash", at)
       SELECT id, creator, ${month}, body::jsonb, hash, ${at} FROM unnest(
-        ${statements.map(s => s.id)}::text[], ${[...people]}::text[],
+        ${statements.map(s => s.id)}::text[], ${statements.map(s => s.creator)}::text[],
         ${statements.map(s => s.document)}::text[], ${statements.map(s => s.hash)}::text[]
       ) AS batch(id, creator, body, hash)`;
   }

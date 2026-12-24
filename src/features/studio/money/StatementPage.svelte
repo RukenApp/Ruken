@@ -31,6 +31,8 @@
   const name = (person: string | null) => person ?? w.left;
   /** A game's name is only needed when there is more than one. One whose name is gone counts too. */
   const games = $derived(new Set(statement?.lines.flatMap(({ gameId, game }) => gameId ?? game ?? [])).size > 1);
+  const gameName = (id: string) => statement?.lines.find(line => line.gameId === id)?.game ?? all.pool.game;
+  const beforePool = $derived(statement?.lines.reduce((sum, line) => line.key.startsWith("creators") ? sum : sum + line.cents, 0) ?? 0);
 
   const asked = (key: string) => statement?.questions.filter(({ line }) => line === key) ?? [];
   /** Held money that isn't held any more is on no other page, so what was asked about it is here. */
@@ -84,6 +86,15 @@
               <details>
                 <summary class="line">{@render inside()}<span class="turns"><Icon name="down" size="small" /></span></summary>
                 <p class="hint">{more}</p>
+                {#if line.creators}
+                  {@const part = line.creators.percent}
+                  {#if line.creators.games.reduce((sum, game) => sum + Math.floor(Math.max(0, game.madeCents) * part / 100), 0) > Math.floor(Math.max(0, beforePool) * part / 100)}
+                    <p>{all.pool.limited(f.percent(part))}</p>
+                  {/if}
+                  {#each line.creators.games as game (game.gameId)}
+                    <div class="split"><span>{gameName(game.gameId)}</span><strong>{f.price(game.cents)}</strong></div>
+                  {/each}
+                {/if}
               </details>
             {:else}<div class="line">{@render inside()}</div>{/if}
             {@render go(line.key, games ? lineTitle(line, all, f) : title, line.cents)}

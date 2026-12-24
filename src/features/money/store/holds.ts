@@ -210,6 +210,9 @@ export async function creatorConflicts(tx: LedgerTx, creator: string, studio: st
   return (await conflictsFor(tx, [{ studioUserId: studio, period }], now))(creator, studio, period);
 }
 
+export const creatorConflictsNow = (creator: string, studio: string, month: Month, now: Date) =>
+  creatorConflicts(prisma(), creator, studio, month, now);
+
 export async function creatorHoldConflicts(id: string, now: Date, tx: LedgerTx = prisma()) {
   const row = await tx.moneyHold.findUnique({ where: { id }, select: { studioUserId: true, period: true, creator: creatorSelect } });
   return row?.creator ? creatorConflicts(tx, row.studioUserId, row.creator.studioUserId, row.period, now) : [];

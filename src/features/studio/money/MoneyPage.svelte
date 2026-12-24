@@ -14,6 +14,7 @@
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
   import { heldKey, QUESTION_DAYS, type Fans, type MoneyPage, type StudioMoney } from "../../money/money.browser.ts";
   import type { About } from "./ask.ts";
+  import type { PoolsOnMoney } from "../../money/creator-pool.ts";
   import Asked from "./Asked.svelte";
   import Asking from "./Asking.svelte";
   import FansCard from "./FansCard.svelte";
@@ -22,7 +23,8 @@
   import { moneyFormat, moneyLede, moneyNotes, moneyState, nothingYet, ownPart, payCard, shareWaits, statementSays, wayIn } from "./written.ts";
   import "../studio.css";
 
-  let { page, visit = (path: string) => location.assign(path), pay = "", open = false, fans = null, trying = false, onretry, onasked = async () => {} }: {
+  let { page, visit = (path: string) => location.assign(path), pay = "", open = false, fans = null, pools, trying = false, onretry, onasked = async () => {} }: {
+    pools?: PoolsOnMoney;
     /** Null when it didn't load. */
     page: MoneyPage | null; visit?: (path: string) => void;
     /** Where How you're paid is, once there is such a page. Without it nothing here offers a bank. */
@@ -87,6 +89,12 @@
   {#if !page}
     <FailedState title={w.failed} line={w.connection} {trying} {onretry} />
   {:else}
+    {#each pools?.asks ?? [] as question (question.id)}
+      <div class="panel" data-pool="to-answer">
+        <Row title={w.pool.wants(name(question.asker))} href={"/studio/money/creators/" + question.id}
+          line={question.answer === "yes" ? w.shares.saidYes : question.answer === "no" ? w.shares.saidNo : w.shares.wantsLine} value={w.shares.look} />
+      </div>
+    {/each}
     <ShareAsks {asks} />
     {#if empty}
       {@const add = canPay && !young && !own?.way}
@@ -138,6 +146,24 @@
           </div>
         {/if}
         {#if studio.shares}<SharesCard {visit} studio={studio.shares} {open} small={many} under={under(studio)} />{/if}
+        {#if studio.yours && pools?.own}
+          {@const pool = pools.own}
+          <div class="panel group" data-pool={pool.now?.percent ? "on" : "off"}>
+            <svelte:element this={many ? "h3" : "h2"}>{w.pool.title}</svelte:element>
+            {#if pool.now?.percent}
+              <strong>{w.pool.part(f.percent(pool.now.percent))}</strong>
+              <p>{w.pool.parts(f.percent(pool.now.clips), f.percent(100 - pool.now.clips))}</p>
+            {:else}<p>{w.pool.off}</p>{/if}
+            {#if pool.next && (pool.next.percent !== (pool.now?.percent ?? 0) || pool.next.percent && pool.next.clips !== pool.now?.clips)}
+              <p>{pool.next.percent ? w.pool.before(f.day(pool.from + "-01"), f.percent(pool.next.percent)) + " · " + w.pool.parts(f.percent(pool.next.clips), f.percent(100 - pool.next.clips)) : w.pool.stops(f.day(pool.from + "-01"))}</p>
+            {/if}
+            {#if pool.ended}<p>{w.pool.ended}</p>{/if}
+            {#each pool.games as game (game)}
+              <p>{f.monthYear(game.month)} · {game.game}<br />{w.pool.paid(f.price(game.cents), game.creators)}{#if game.players !== undefined && game.players >= 10} · {w.pool.players(game.players)}{/if}</p>
+            {/each}
+            <Row title={w.pool.change} href="/studio/money/creators" />
+          </div>
+        {/if}
         {#if !many}{@render paidHow()}{/if}
         {#if studio.yours && fans}<FansCard {visit} {fans} small={many} />{/if}
         {#if !empty}

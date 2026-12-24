@@ -33,6 +33,8 @@ export { default as PayPage } from "./money/PayPage.svelte";
 export { default as AddWay } from "./money/AddWay.svelte";
 export { default as TaxPage } from "./money/TaxPage.svelte";
 export { default as ShareAskPage } from "./money/ShareAskPage.svelte";
+export { default as PoolAskPage } from "./money/PoolAskPage.svelte";
+export { default as CreatorPool } from "./money/CreatorPool.svelte";
 export { default as SharesPage } from "./money/SharesPage.svelte";
 export { default as SharesCard } from "./money/SharesCard.svelte";
 export { default as ShareAsks } from "./money/ShareAsks.svelte";

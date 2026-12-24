@@ -4,7 +4,8 @@
   import { pickMoneyWords } from "../../lib/words/money/index.ts";
   import type { PublicSplit } from "./shares.ts";
 
-  let { handle, split, extraPercent, paid = false, fans = false }: {
+  let { handle, split, extraPercent, paid = false, fans = false, pool }: {
+    pool?: number;
     handle: string;
     split: PublicSplit;
     /** The makers' part of an extra, in percent. The rest is Ruken's. */ extraPercent: number;
@@ -31,7 +32,11 @@
   </div>
   <div class="panel"><h2>{w.extra}</h2>{@render rows(sale)}<p class="hint">{w.fees}</p></div>
   <div class="panel"><h2>{w.play}</h2><p class="hint">{w.playLine}</p>{#if fans}<p class="hint">{w.fan}</p>{/if}</div>
-  <div class="panel" data-inside><h2>{w.inside(split.studio)}</h2>{@render rows(split.shares)}</div>
+  <div class="panel" data-inside>
+    <h2>{w.inside(split.studio)}</h2>
+    {#if pool}<p>{w.pool(percents.format(pool / 100))}</p>{/if}
+    {@render rows(split.shares)}
+  </div>
 </section>
 
 <style>
