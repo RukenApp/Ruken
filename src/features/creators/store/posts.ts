@@ -1,14 +1,16 @@
+import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
-import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
-import { heldAt, type Viewer } from "../../accounts/accounts.ts";
+import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
+import { ageBand, heldAt, type Viewer } from "../../accounts/accounts.ts";
 import { visibleAges } from "../../games/games.ts";
-import { notApart } from "../../people/people.ts";
+import { apartSql, notApart } from "../../people/people.ts";
 import { chicagoDay } from "../../record/record.ts";
 import { EMPTY_DRAFT_MS, LIMITS } from "../limits.ts";
 import { notBuilt } from "../not-built.ts";
-import type { PostState } from "../ports.ts";
+import type { PostState, SeenPost } from "../ports.ts";
 import type { NoClip } from "../posts.ts";
-import type { Why } from "../states.ts";
+import { canSee, factsOf, type Asker, type PostRows, type Why } from "../states.ts";
+import { STREAMS_SWITCH } from "./settings.ts";
 
 type Tx = Prisma.TransactionClient;
 /**
@@ -22,6 +24,44 @@ type Poster = Pick<Viewer, "userId" | "ageBand"> & { young: boolean };
 
 /** While its post is one of these a clip can change, unless it was sent already. */
 const OPEN: readonly PostState[] = ["draft", "sent_back", "failed"];
+
+type Row = Omit<PostRows, "creator" | "game"> & PostRows["game"] & { creatorId: string; adultOn: Date | null; here: boolean; stopped: boolean };
+/**
+ * These posts as whoever asks may see them. One that isn't in the answer isn't there for them. All that says so is read here, in one question, for
+ * clips and streams alike, as a clip that plays longer than its address is good asks it for each piece.
+ */
+export async function seenPosts(root: Parameters<typeof factsOf>[0], asker: Asker, ids: readonly string[], clock = systemClock): Promise<ReadonlyMap<string, SeenPost>> {
+  const now = new Date(clock.epochMs());
+  const rows = await prisma().$queryRaw<Row[]>`
+    SELECT p.id, p.kind, p.state, p."creatorUserId" AS "creatorId", u."adultOn", g."makerUserId" AS "makerId", coalesce(g."ageRating", 'age_18') AS "ageRating",
+      EXISTS (SELECT 1 FROM "LockedPostDeleted" d WHERE d."postId" = p.id) AS gone,
+      CASE WHEN c."cameAt" IS NOT NULL THEN c.round END AS round, c."encodedAt" IS NOT NULL AS encoded, l."seenAt",
+      p.kind = 'stream' AND EXISTS (SELECT 1 FROM "StaffSwitch" w WHERE w.name = ${STREAMS_SWITCH} AND w.off) AS "switchedOff",
+      p.kind = 'stream' AND EXISTS (SELECT 1 FROM "StreamsStopped" t WHERE t."userId" = p."creatorUserId" AND t."endedAt" IS NULL) AS stopped,
+      u.status = 'active' AND NOT EXISTS (SELECT 1 FROM "AccountHold" h WHERE h."userId" = u.id AND h."liftedAt" IS NULL
+        AND (h.until IS NULL OR h.until > ${now}::timestamptz)) AS here,
+      -- One that was accepted and comes out later isn't out.
+      g.state = 'live' AND g."livePullId" IS NOT NULL AND (g."releasedAt" IS NULL OR g."releasedAt" <= ${now}::timestamptz) AS out,
+      NOT EXISTS (SELECT 1 FROM "FanClipsOff" f WHERE f."gameId" = g.id) AS "takesPosts",
+      NOT ${apartSql(Prisma.sql`p."creatorUserId"`, Prisma.sql`g."makerUserId"`)} AS apart,
+      -- Only staff see a post for this, so it is asked for them alone.
+      ${asker === "reports"}::boolean AND EXISTS (SELECT 1 FROM "CreatorReport" r WHERE r."postId" = p.id) AS reported,
+      -- One about any stream of theirs hides them all.
+      coalesce((SELECT json_agg(json_build_object(
+          'last', (SELECT b."closedAs" FROM "CreatorReport" b WHERE b."userId" = r."userId" AND b.reason = 'child' AND b."closedAs" <> 'gone'
+            ORDER BY b."closedAt" DESC LIMIT 1),
+          'again', EXISTS (SELECT 1 FROM "CreatorReport" b WHERE b."postId" = r."postId" AND b.reason = 'child' AND b."closedAs" <> 'gone')))
+        FROM "CreatorReport" r WHERE r.reason = 'child' AND r."closedAt" IS NULL AND r."postId" = ANY(CASE WHEN p.kind = 'stream'
+          THEN ARRAY(SELECT o.id FROM "CreatorPost" o WHERE o."creatorUserId" = p."creatorUserId" AND o.kind = 'stream') ELSE ARRAY[p.id] END)), '[]') AS harm
+    FROM "CreatorPost" p JOIN "User" u ON u.id = p."creatorUserId" JOIN "Game" g ON g.id = p."gameId"
+      LEFT JOIN "FanClip" c ON c."postId" = p.id LEFT JOIN "LiveStream" l ON l."postId" = p.id
+    WHERE p.id = ANY(${[...ids]}::text[])`;
+  return new Map(rows.flatMap(({ creatorId, adultOn, here, stopped, makerId, ageRating, out, takesPosts, apart, ...post }) => {
+    const seen = canSee(asker, factsOf(root, { ...post,
+      creator: { id: creatorId, ageBand: ageBand(adultOn, clock), here, stopped }, game: { makerId, ageRating, out, takesPosts, apart } }, clock));
+    return seen ? [[post.id, seen] as const] : [];
+  }));
+}
 
 /**
  * The person's turn, and then everybody's: always in this order, and before any post. So two tabs can't both be the fifth of a day, nor two
