@@ -143,6 +143,11 @@ test("a paused member sees only the paused page", async ({ page }, info) => {
     await walkTo(page, page.getByRole("button", { name: "Get help" }));
     await pressPad(page, PAD.a);
     await expect(page).toHaveURL("/help");
+    // So do the legal pages.
+    for (const address of ["/help", "/terms", "/privacy", "/cookies", "/legal/maker-agreement"]) {
+      await page.goto(address);
+      await expect(page).toHaveURL(address);
+    }
     await page.goto("/feed");
     await expect(page).toHaveURL("/held");
 

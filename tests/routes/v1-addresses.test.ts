@@ -78,18 +78,19 @@ test("every V1 address still has a page, a matcher or a tested move", () => {
     const path = address.replace("[game]", "test-game");
     const moved = oldAddress(new URL("https://ruken.io" + path), "GET");
     if (address === "/[handle=handle]") {
-      expect(existsSync("src/routes/[bare=bare]/+page.server.ts")).toBeTrue();
+      expect(existsSync("src/routes/(missing)/[bare=bare]/+page.server.ts")).toBeTrue();
       continue;
     }
     if (address.startsWith("/help/")) {
       expect(articles as string[]).toContain(address.slice(6));
-      expect(existsSync("src/routes/help/[article=article]/+page.svelte")).toBeTrue();
+      expect(existsSync("src/routes/(public)/help/[article=article]/+page.svelte")).toBeTrue();
       continue;
     }
     const target = moved?.replace("/play/test-game", "/play/[slug]").replace("/make/test-game", "/make/[game]")
       ?? sameAddress.get(address) ?? address;
     const section = sections.find(name => target === "/settings/" + name);
-    const dir = "src/routes" + (section ? "/settings/[section]" : target);
-    expect(["/+page.svelte", "/+page.server.ts", "/+server.ts"].some(file => existsSync(dir + file)), address).toBeTrue();
+    const dir = section ? "/settings/[section]" : target;
+    expect(["src/routes", "src/routes/(public)"].some(root => ["/+page.svelte", "/+page.server.ts", "/+server.ts"]
+      .some(file => existsSync(root + dir + file))), address).toBeTrue();
   }
 });

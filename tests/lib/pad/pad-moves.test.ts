@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { nextBox, type Box, type Way } from "../../../src/lib/pad/pad-moves.ts";
+import { inRow, nextBox, type Box, type Way } from "../../../src/lib/pad/pad-moves.ts";
 
 const box = (left: number, top: number, width = 50, height = 50): Box => ({
   left,
@@ -192,5 +192,11 @@ describe("nextBox on lines that touch", () => {
 
   it("still goes aslant to the line above when its own line has nothing that way", () => {
     expect(nextBox(computers, [password], "right")).toBe(0);
+  });
+
+  it("counts lines that only touch as two rows, and boxes that share some height as one", () => {
+    expect(inRow(computers, password)).toBe(false);
+    expect(inRow(computers, name)).toBe(true);
+    expect(inRow(box(300, 100, 200, 48), box(0, 120, 200, 48))).toBe(true);
   });
 });

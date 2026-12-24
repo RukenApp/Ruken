@@ -180,8 +180,9 @@
     {/if}
   {/if}
   <span class="sound">
-    {#if controls && (shown === "playing" || shown === "paused")}
-      <IconButton overClip icon={shown === "playing" ? "pause" : "play"} label={shown === "playing" ? words.viewer.pause : words.viewer.play} onclick={toggle} />
+    <!-- It stays while the clip waits for more to arrive, so the focus on it isn't lost each time. -->
+    {#if controls && (shown === "playing" || shown === "paused" || shown === "stalled")}
+      <IconButton overClip icon={shown === "paused" ? "play" : "pause"} label={shown === "paused" ? words.viewer.play : words.viewer.pause} onclick={toggle} />
     {/if}
     {#if sound && !(solidSound && shown === "failed")}<IconButton overClip={!solidSound} icon={muted ? "muted" : "sound"} label={muted ? words.sound.turnOn : words.sound.turnOff} on={!muted} onclick={() => (muted = !muted)} />{/if}
   </span>

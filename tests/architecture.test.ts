@@ -495,12 +495,12 @@ it("keeps every matcher free of dependencies on the feed's first load", () => {
   }
 });
 
-it("allows only static public GitHub links in site and help words", () => {
+it("allows only static public GitHub links in site, help and company words", () => {
   for (const path of sourceFiles) {
     if (path.endsWith("-LICENSE.txt") || path === "src/features/profiles/social.ts" ||
       /^src\/features\/gamefiles\/github[^/]*\.ts$/.test(path)) continue;
     let source = readFileSync(path, "utf8");
-    if (/^src\/lib\/words\/(site|help)\//.test(path)) {
+    if (/^src\/lib\/words\/(site|help|company)\//.test(path)) {
       expect(source, path).not.toMatch(/api\.github\.com|\bfetch\b/i);
       source = source.replace(/(["'])https:\/\/github\.com\/[\w./#?-]*\1/g, "");
     }
@@ -623,6 +623,19 @@ it("keeps the video choice on device and the reverse block private", () => {
     if (path.startsWith("src/routes/") || path.endsWith(".svelte"))
       expect(source.includes("blockedMe"), path).toBe(false);
   }
+});
+
+/** The queries that take a piece of SQL for a value. Prisma puts pieces together only inside its own `sql`, and sends any other as text. */
+function piecesAsValues(source: string): string[] {
+  const pieces = [...source.matchAll(/\b(?:const|let) (\w+)[^=\n]*= (?:Prisma\.)?sql`|\b(?:const|let) (\w+)[^=\n]*= \{[^;]*?Prisma\.sql`/g)].map(([, one, many]) => one ?? many);
+  return [...source.matchAll(/\$(?:queryRaw|executeRaw)(?:<(?:[^`(])*>)?`([^`]*)`/g)].flatMap(([, query]) =>
+    [...query!.matchAll(/\$\{(\w+)/g)].map(([, name]) => name!).filter(name => pieces.includes(name)));
+}
+it("puts pieces of SQL together only inside Prisma's own sql", () => {
+  for (const path of files("src", /\.ts$/)) expect(piecesAsValues(readFileSync(path, "utf8")), path).toEqual([]);
+  expect(piecesAsValues("const OLD = Prisma.sql`x`; db.$queryRaw<Row[]>`SELECT 1 WHERE ${OLD}`")).toEqual(["OLD"]);
+  expect(piecesAsValues("const TABLE: Of = {\n a: Prisma.sql`x` }; tx.$executeRaw`SELECT 1 FROM ${TABLE[kind]}`")).toEqual(["TABLE"]);
+  expect(piecesAsValues("const OLD = Prisma.sql`x`; db.$queryRaw(Prisma.sql`SELECT 1 WHERE ${OLD} AND id = ${id}`)")).toEqual([]);
 });
 
 it("keeps the record directly above the shell, with only library dependencies", () => {

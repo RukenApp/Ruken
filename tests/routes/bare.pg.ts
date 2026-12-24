@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { seed } from "../../scripts/seed-preview.ts";
 import { databasePerRequest } from "../../src/lib/server/db.ts";
-import { load } from "../../src/routes/[bare=bare]/+page.server.ts";
+import { load } from "../../src/routes/(missing)/[bare=bare]/+page.server.ts";
 import { startTestDatabase } from "../features/accounts/database.ts";
 import type { PrismaClient } from "../support/generated/prisma/client.ts";
 
