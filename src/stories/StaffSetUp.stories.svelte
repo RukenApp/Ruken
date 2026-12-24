@@ -10,7 +10,7 @@
   const ask: SwitchAsk = { id: "s".repeat(24), kind: "sign_ups", about: { id: "", name: null }, by: "Theo", mine: false, why: "It is quiet again.", at: "2026-12-17T17:40Z", seat: "second" };
   // As it is in production today: nothing can go on yet, and only the owner could press.
   const looks: LooksView = { owner: false, first: { days: 0, agreed: 0, of: 0, ready: false }, rows: [
-    { name: "ai_looks", on: false, last: null, waits: ["checker", "limit", "built", "privacy"] }, { name: "ai_look_messages", on: false, last: null, waits: ["first", "built", "privacy"] },
+    { name: "ai_looks", on: false, last: null, waits: ["checker", "limit", "privacy"] }, { name: "ai_look_messages", on: false, last: null, waits: ["first", "built", "privacy"] },
     { name: "ai_look_hide", on: false, last: null, waits: ["first", "built"] }] };
   /** The owner's room, with some of them on and nothing left to wait for but the first. */
   const checks = (on: LookKey[], first: Partial<LooksView["first"]> = {}, last: typeof off | null = null): LooksView => ({ owner: true, first: { ...looks.first, ...first },
