@@ -52,14 +52,25 @@ export function lookArgs({ input, outDir, hasAudio }: { input: string; outDir: s
   return args;
 }
 
+/**
+ * How long a fan clip may be. The browser and the file can say anything, so the encoder measures: first the file, and then the smallest size it made
+ * of it, as a file can hold more than it says. Each size is cut at a length that is over the most, so what was cut is seen to be too long.
+ */
+export const FAN_CLIP = { leastMs: 15_000, mostMs: 60_500, cutSeconds: 61 } as const;
+/** Why a fan clip is refused at once. Making it again would end the same. */
+export const REFUSALS = ["too_short", "too_long", "too_slow", "unreadable"] as const;
+export type Refusal = (typeof REFUSALS)[number];
+
 export function ffmpegArgs(clip: {
   input: string;
   outDir: string;
   width: number;
   height: number;
   hasAudio: boolean;
+  /** The most seconds of each size. A maker's clip has none, as its length was read when it came. */
+  cutSeconds?: number;
 }): string[] {
-  const { input, outDir, width, height, hasAudio } = clip;
+  const { input, outDir, width, height, hasAudio, cutSeconds } = clip;
   const args = ["-hide_banner", "-loglevel", "error", "-y", "-i", input];
   for (const version of versionsFor(width, height)) {
     const rate = version.videoKbps;
@@ -71,6 +82,7 @@ export function ffmpegArgs(clip: {
       args.push("-map", "0:a:0", "-af", "asetpts=PTS-STARTPTS", "-c:a", "aac", "-b:a", `${version.audioKbps}k`);
       if (version.mono) args.push("-ac", "1");
     }
+    if (cutSeconds) args.push("-t", String(cutSeconds));
     args.push("-map_metadata", "-1", "-map_chapters", "-1", "-movflags", "+faststart", `${outDir}/${version.name}.mp4`);
   }
   const poster = Math.max(2, 2 * Math.floor(Math.min(width, height, 720) / 2));

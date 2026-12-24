@@ -116,13 +116,37 @@ it("takes only the three samples outside production, and stores nothing of anyth
     for (const [answer, bytes, said, piece] of [
       ["sample", video(), 200, 64], ["sample", other, length, 9000], ["sample", sample.slice(1), length, 9000], ["sample", sample, length + 1, 9000],
       // One byte more than it said, in the last piece and in one of its own.
-      ["sample", longer, length, 9000], ["size", longer, length, length],
+      ["size", longer, length, 9000], ["size", longer, length, length],
     ] as const) expect(await send(files, post, { bytes, said, production: false, piece })).toBe(answer);
     expect(files.keys()).toEqual([]);
+    expect((await clipOf(post)).uploads).toBe(0);
     await unchanged();
     expect(await send(files, post, { bytes: sample, production: false, piece: 9000 })).toBe("taken");
     expect(files.keys()).toHaveLength(1);
   }
+});
+
+it("refuses excess bytes already in hand before spending an upload or cancelling the one in progress", async () => {
+  const files = new MemoryFileStore(), post = await clipIn(db, "draft", { empty: true }), first = await begin(files, post);
+  const untouched = Object.assign(new MemoryFileStore(), { async putStream() { throw new Error("Unexpected write"); } });
+  const sample = new Uint8Array(readFileSync("src/stories/clips/tall.mp4")), longer = new Uint8Array(sample.length + 1);
+  longer.set(sample);
+  for (let i = 0; i < 5; i++) {
+    expect(await send(untouched, post, { said: 12, piece: 64 })).toBe("size");
+    expect(await send(untouched, post, { bytes: longer, said: sample.length, production: false, piece: sample.length })).toBe("size");
+  }
+  expect((await clipOf(post)).uploads).toBe(1);
+  expect(await first.end()).toBe("taken");
+  expect(await send(files, post)).toBe("taken");
+});
+
+it("cancels the incoming stream if storage fails before reading it", async () => {
+  const post = await clipIn(db, "draft", { empty: true });
+  const files = Object.assign(new MemoryFileStore(), { async putStream() { throw new Error("Storage failed"); } });
+  let cancelled = false;
+  const incoming = new ReadableStream<Uint8Array>({ start(controller) { controller.enqueue(video("mp4", 12)); }, cancel() { cancelled = true; } });
+  await expect(takeClipFile(root(files), "creator", post, incoming, 200, clock)).rejects.toThrow("Storage failed");
+  expect(cancelled).toBe(true);
 });
 
 it("gives two uploads for one post a number and a folder each, and the later one ends the one before it, whichever is whole first", async () => {

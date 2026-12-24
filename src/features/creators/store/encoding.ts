@@ -1,0 +1,49 @@
+import { prisma } from "../../../lib/server/db.ts";
+import type { ClipType } from "../files.ts";
+import type { ClipFailed } from "../states.ts";
+import { tellCreator } from "./notices.ts";
+
+interface Pending {
+  postId: string;
+  round: number;
+  type: ClipType;
+  tries: number;
+  state: "making" | "sent_back" | "shown" | "taken_down";
+}
+
+/** Only a sent round. A replacement in a post that was sent back can be here for a day before it is sent. */
+export const toMake = () => prisma().$queryRaw<Pending[]>`
+  SELECT c."postId", c.round, c.type, c.tries, p.state::text AS state
+  FROM "CreatorPost" p JOIN "FanClip" c ON c."postId" = p.id
+  JOIN "FanClipSent" s ON s."postId" = p.id AND s.round = c.round AND s.at = p."sentAt"
+  WHERE p.state IN ('making', 'sent_back', 'shown', 'taken_down')
+    AND c."encodedAt" IS NULL AND c."cameAt" IS NOT NULL AND c.failed IS NULL
+  ORDER BY p."sentAt", p.id`;
+
+type Sizes = { width: number; height: number; durationMs: number; sizes: number[] };
+
+/** Hold the post first. A later alarm, a deletion or a replacement can all win while the files are read.
+ * A restored post keeps its state, even on failure. It stays hidden until it has its sizes. */
+export const recordEncoding = ({ postId, round, state }: Pending, tries: number, result: Sizes | ClipFailed | null, now: Date) =>
+  prisma().$transaction(async tx => {
+    const [post] = await tx.$queryRaw<{ creatorUserId: string }[]>`
+      SELECT "creatorUserId" FROM "CreatorPost" WHERE id = ${postId} AND state = ${state}::"CreatorPostState" FOR NO KEY UPDATE`;
+    if (!post) return false;
+    const where = { postId, round, encodedAt: null, failed: null };
+    if (result === null) {
+      await tx.fanClip.updateMany({ where: { ...where, tries: { lt: tries } }, data: { tries } });
+      return false;
+    }
+    if (typeof result === "string") {
+      const { count } = await tx.fanClip.updateMany({ where, data: { tries, failed: result } });
+      if (count && state === "making") {
+        await tx.creatorPost.update({ where: { id: postId }, data: { state: "failed" } });
+        await tellCreator(tx, post.creatorUserId, { kind: "failed", postId, why: result }, now);
+      }
+      return false;
+    }
+    const { width, height, durationMs, sizes } = result;
+    const { count } = await tx.fanClip.updateMany({ where, data: { tries, width, height, durationMs, sizes, encodedAt: now } });
+    if (count && state === "making") await tx.creatorPost.update({ where: { id: postId }, data: { state: "waiting" } });
+    return count === 1;
+  });

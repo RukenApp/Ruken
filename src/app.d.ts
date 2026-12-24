@@ -24,6 +24,8 @@ declare global {
     interface Locals {
       /** What this request can ask of the outside world (the composition root). */
       root: Root;
+      /** Fan address checked by the hook. Null for an unsigned or invalid request, absent outside that hook. */
+      fanAddressUntil?: number | null;
       viewer: Viewer | null;
       /** The live staff session, or null. A staff role without one opens nothing. */
       staff: Staff | null;

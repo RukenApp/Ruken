@@ -1,6 +1,7 @@
 import { captureException } from "@sentry/sveltekit";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
+import { namedIn } from "../../lib/files/removals.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { deleteOrNote, LATER } from "../record/record.ts";
@@ -26,14 +27,6 @@ export async function deleteRemoved(files: FileStore, names: readonly string[], 
   await deleteOrNote(files, names, new Date(clock.epochMs()));
   for (const name of names) if (isClipKey(name)) await deleteLadderOf(files, name);
 }
-
-/** The files that a note says still have to go. */
-async function namedIn(files: FileStore, note: string): Promise<string[]> {
-  const found = await files.get(note);
-  return found ? await new Response(found.body).json() : [];
-}
-/** All of them. A clip among them has no sizes any more, and gets no new ones. */
-export const waitsToGo = async (files: FileStore) => new Set((await Promise.all((await files.list(LATER)).map(note => namedIn(files, note)))).flat());
 
 /** Deletes what had to stay, once the look or the move that it stayed for is over. */
 export async function finishRemovals(files: FileStore, clock: Pick<Clock, "epochMs"> = systemClock): Promise<void> {

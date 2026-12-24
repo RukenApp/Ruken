@@ -43,7 +43,10 @@ it("names a production encoder by the original clip key and leaves previews unbo
   const streamed: string[][] = [];
   bindings.ENCODER = {
     idFromName: (name: string) => "object-" + name,
-    get: (id: string) => ({ async stream(key: string) { streamed.push([id, key]); } }),
+    get: (id: string) => ({
+      async stream(key: string) { streamed.push([id, key]); },
+      async line(key: string) { streamed.push([id, key]); },
+    }),
   };
   try {
     const { rootOf } = await import("../../../src/lib/server/root.ts");
@@ -51,6 +54,8 @@ it("names a production encoder by the original clip key and leaves previews unbo
     const { root } = rootOf();
     for (const key of ["a", "b", "a"]) await root.encoder!.stream(key);
     expect(streamed).toEqual([["object-a", "a"], ["object-b", "b"], ["object-a", "a"]]);
+    for (const key of ["fan/a", "fan/b"]) await root.encoder!.line(key);
+    expect(streamed.slice(3)).toEqual([["object-fan-clips", "fan/a"], ["object-fan-clips", "fan/b"]]);
   } finally {
     delete bindings.ENCODER;
   }

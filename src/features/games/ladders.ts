@@ -1,4 +1,4 @@
-import { LOOK_SECONDS } from "../../../cloudflare/encoder/ladder.ts";
+import { FAN_CLIP, LOOK_SECONDS, REFUSALS, type Refusal } from "../../../cloudflare/encoder/ladder.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { tarEntries } from "../../lib/files/tar.ts";
 
@@ -6,6 +6,19 @@ export const BANNER_KEY = /^pages\/banners\/[0-9a-f]{16}\.(?:jpg|png|webp)$/;
 export const PHOTO_KEY = /^photos\/[0-9a-f]{16}\.(?:jpg|png|webp)$/;
 export const isClipKey = (key: string) =>
   /^clips\/[a-z2-7]{10}\/(?:upright|wide)-[0-9a-f]{16}\.(?:mp4|webm|mov)$/.test(key);
+// Keep the public media route's isLadderKey and the staff game-file check maker-only.
+export const isFanClipKey = (key: string) =>
+  /^fan\/[a-z][a-z0-9]{23}\/[1-9]\d{0,8}\/original\.(?:mp4|webm|mov)$/.test(key);
+const FAN_SIZE = /^(?:(?:240|360|480|720|1080)\.mp4|poster\.jpg)$/;
+export const FAN_LIMIT_MS = 600_000;
+export class NoContainer extends Error {}
+class Refused extends Error {
+  readonly why: Refusal;
+  constructor(why: Refusal) {
+    super(why);
+    this.why = why;
+  }
+}
 
 export type Encoder = (
   original: ReadableStream<Uint8Array>,
@@ -53,6 +66,8 @@ export async function deleteLadderOf(files: FileStore, clipKey: string): Promise
 interface Failure {
   tries: number;
   at: number;
+  /** Only a finished fan attempt has a reason. A third attempt may still be running. */
+  why?: Refusal | "ours";
 }
 
 export async function failureOf(files: FileStore, clipKey: string): Promise<Failure | null> {
@@ -60,8 +75,10 @@ export async function failureOf(files: FileStore, clipKey: string): Promise<Fail
   if (kept === null) return null;
   try {
     const read = JSON.parse(await new Response(kept.body).text()) as Partial<Failure>;
-    return { tries: Number(read.tries) || 0, at: Number(read.at) || 0 };
-  } catch {
+    const why = read.why === "ours" ? "ours" : REFUSALS.find(reason => reason === read.why);
+    return { tries: Number(read.tries) || 0, at: Number(read.at) || 0, ...(why && { why }) };
+  } catch (problem) {
+    if (isFanClipKey(clipKey)) throw problem;
     return { tries: 0, at: 0 };
   }
 }
@@ -75,13 +92,57 @@ export interface LadderDeps {
   log?: (line: string) => void;
 }
 
+const json = (value: unknown) => new TextEncoder().encode(JSON.stringify(value));
+
+/** A fan attempt is durable before starting the container. A new alarm finding three unfinished tries
+ * knows the last alarm died. Only the alarm can make that decision, never the hourly reader. */
+export async function makeFanLadder(deps: LadderDeps, key: string): Promise<"done" | "retry" | "busy"> {
+  const { files } = deps;
+  if (!isFanClipKey(key) || await files.head(factsKeyOf(key)) || !await files.head(key)) return "done";
+  const mark = failedMarkOf(key), before = await failureOf(files, key);
+  const tries = (before?.tries ?? 0) + 1;
+  // Discard a partial tar after a crash, without losing the count.
+  const clear = async () => {
+    for (const name of await files.list(ladderFolderOf(key))) if (name !== mark) await files.delete(name);
+  };
+  if (before) await clear();
+  if (before?.why) return "done";
+  if (tries > LADDER_TRIES) {
+    await files.put(mark, json({ ...before, why: "ours" }));
+    return "done";
+  }
+  await files.put(mark, json({ tries, at: deps.now() }));
+  try {
+    await makeLadder({ ...deps, look: true }, key, tries);
+    return "done";
+  } catch (problem) {
+    if (problem instanceof NoContainer) {
+      if (before) await files.put(mark, json(before));
+      else await files.delete(mark);
+      return "busy";
+    }
+    // A failed acknowledgement of the last write must never tear down a complete clip.
+    if (await files.head(factsKeyOf(key))) return "done";
+    const why = problem instanceof Refused ? problem.why : tries === LADDER_TRIES ? "ours" : undefined;
+    if (why) await files.put(mark, json({ tries, at: deps.now(), why }));
+    await clear();
+    if (!await files.head(key)) {
+      await files.delete(mark);
+      return "done";
+    }
+    return why ? "done" : "retry";
+  }
+}
+
 /**
  * Makes `clipKey`'s ladder. The clip is looked for before, after the pieces and after the facts mark: a clip removed
  * at any point leaves nothing behind and nothing served. A failure empties the folder and marks it, for the hourly job.
  */
-export async function makeLadder(deps: LadderDeps, clipKey: string): Promise<"made" | "gone" | "failed"> {
+export async function makeLadder(deps: LadderDeps, clipKey: string, fanTry = 0): Promise<"made" | "gone" | "failed"> {
   const { files } = deps;
-  if (!isClipKey(clipKey)) return "gone";
+  const fan = isFanClipKey(clipKey);
+  if (!fan && !isClipKey(clipKey)) return "gone";
+  if (fan && await files.head(factsKeyOf(clipKey))) return "made";
   const folder = ladderFolderOf(clipKey);
   try {
     const original = await files.get(clipKey);
@@ -96,27 +157,38 @@ export async function makeLadder(deps: LadderDeps, clipKey: string): Promise<"ma
       const name = entry.path.replace(/^\.\//, "");
       if (entry.kind !== "file") continue;
       if (name === "facts.json") facts = await entry.bytes(4096);
-      else if (isLadderKey(folder + name) && entry.size > 0) {
+      else if ((fan ? FAN_SIZE.test(name) : isLadderKey(folder + name)) && entry.size > 0) {
         await files.putStream(folder + name, entry.stream(), entry.size);
         stored.add(name);
       } else if (deps.look && LOOK_FILE.test(name) && entry.size > 0) await files.putStream(folder + name, entry.stream(), entry.size);
     }
     if (!facts) throw new Error("Missing ladder facts.");
-    const { sizes } = parseFacts(facts);
+    const measured = parseFacts(facts), { sizes } = measured;
+    if (fan) {
+      if (measured.durationMs < FAN_CLIP.leastMs) throw new Refused("too_short");
+      if (measured.durationMs > FAN_CLIP.mostMs) throw new Refused("too_long");
+      facts = json({ ...measured, tries: fanTry });
+    }
     if (!stored.has("poster.jpg") || stored.size !== sizes.length + 1 ||
         sizes.some((size) => !stored.has(`${size}.mp4`))) throw new Error("Incomplete ladder.");
-    await files.delete(failedMarkOf(clipKey));
+    if (!fan) await files.delete(failedMarkOf(clipKey));
     if ((await files.head(clipKey)) === null) {
       await files.deleteAll(folder);
       return "gone";
     }
     await files.put(factsKeyOf(clipKey), facts);
+    if (fan) {
+      // Once published, the original can legitimately go away. A8 sweeps deleted and replaced rounds.
+      await files.delete(failedMarkOf(clipKey));
+      return "made";
+    }
     if ((await files.head(clipKey)) === null) {
       await deleteLadderOf(files, clipKey);
       return "gone";
     }
     return "made";
   } catch (problem) {
+    if (fan) throw problem;
     const before = await failureOf(files, clipKey);
     await files.deleteAll(folder);
     if ((await files.head(clipKey)) === null) return "gone";
@@ -143,13 +215,14 @@ export async function clipsToEncode(
   files: FileStore,
   now: number,
   limit = LADDERS_PER_RUN,
+  removed?: ReadonlySet<string>,
 ): Promise<string[]> {
   const keys = await files.list("clips/");
   const stored = new Set(keys);
   const picked: string[] = [];
   for (const key of keys) {
     if (picked.length >= limit) break;
-    if (!isClipKey(key) || stored.has(factsKeyOf(key))) continue;
+    if (!isClipKey(key) || removed?.has(key) || stored.has(factsKeyOf(key))) continue;
     if (stored.has(failedMarkOf(key))) {
       const failure = await failureOf(files, key);
       if (failure !== null && (failure.tries >= LADDER_TRIES || now - failure.at < LADDER_RETRY_MS)) continue;
@@ -163,16 +236,23 @@ export async function clipsToEncode(
  * The encoder as the site and the Durable Object reach it: the encoder's server (cloudflare/encoder/server.ts) at
  * `/encode`, through anything that can `fetch` it (the Container's port, or the journeys' stand-in on this machine).
  */
-export function encoderOver(target: { fetch: typeof fetch }, base = "http://encoder"): Encoder {
+export function encoderOver(target: { fetch: typeof fetch }, base = "http://encoder", fan?: AbortSignal): Encoder {
   return async (original, look) => {
     const answer = await target.fetch(`${base}/encode`, {
       method: "POST",
       // An encoder that doesn't know it yet sends the sizes alone.
-      headers: look ? { "x-look": "1" } : {},
+      headers: { ...(look && { "x-look": "1" }), ...(fan && { "x-limit-ms": String(FAN_LIMIT_MS) }) },
+      ...(fan && { signal: fan }),
       body: original,
       // A stream sent as a body has to say it goes one way at a time.
       ...({ duplex: "half" } as object),
     });
+    if (fan && !answer.ok) {
+      const refused = REFUSALS.find(why => why === answer.headers.get("x-refused"));
+      void answer.body?.cancel().catch(() => {});
+      if (refused) throw new Refused(refused);
+      throw new Error("Fan encoder failed");
+    }
     if (!answer.ok || answer.body === null)
       throw new Error(
         `The encoder answered ${String(answer.status)}: ${(await answer.text()).slice(0, 300)}`,
@@ -187,6 +267,12 @@ interface LadderFacts {
   durationMs: number;
   hasAudio: boolean;
   sizes: number[];
+  tries?: number;
+}
+
+export async function fanFacts(files: FileStore, key: string) {
+  const bytes = await bytesOf(files, factsKeyOf(key));
+  return bytes && parseFacts(bytes);
 }
 
 export const ladderSizes = (width: number, height: number) =>
