@@ -292,12 +292,12 @@ it("offers nothing in production, to an account that is leaving, or after ten pr
   await member("live");
   expect(await off.mine("live")).toEqual({ ...paid, back: 0 });
   expect(await off.refund("live")).toEqual({ result: { ...paid, back: 0 } });
-  await member("leaving");
-  await db.user.update({ where: { id: "leaving" }, data: { status: "pending_deletion" } });
-  expect(await service.refund("leaving")).toBe(404);
+  await member("leaver");
+  await db.user.update({ where: { id: "leaver" }, data: { status: "pending_deletion" } });
+  expect(await service.refund("leaver")).toBe(404);
   for (let i = 0; i < 10; i++) await service.press("live", "keep");
   expect(await service.refund("live")).toEqual({ limited: expect.any(Number) });
-  expect([(await kept("live")).started, (await kept("leaving")).started, keys]).toEqual([[], [], []]);
+  expect([(await kept("live")).started, (await kept("leaver")).started, keys]).toEqual([[], [], []]);
 });
 
 it("leaves every extra with the member who had their money back", async () => {
