@@ -160,7 +160,7 @@ it("changes nothing while the provider is down, and picks up where it was once i
     const sure = await proof();
     expect(await run(ways => ways.openBank(who, { back, proof: sure }))).toEqual({ outcome: "down" });
     expect(await run(ways => ways.openTax(who, { where: "us", back, proof: sure }))).toEqual({ outcome: "down" });
-    expect(await run(ways => ways.look(who))).toEqual({ outcome: "down" });
+    expect(await run(ways => ways.look(who))).toEqual({ outcome: "down", check: true, tax: true });
     up = true;
     const opened = await form();
     up = false;

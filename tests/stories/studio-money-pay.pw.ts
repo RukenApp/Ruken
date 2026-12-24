@@ -13,7 +13,7 @@ const MAIN: Record<string, string> = {
   "paid to a bank": "Save", "paid to a bank, with the amount": "Save", "paid to a wallet, with a payday that is set": "Save", "paid, picking the other one": "Save", "paid, picking a wallet with none added": "Add a wallet",
   "paid, nothing added yet": "Add a bank", "paid, the bank said no": "Try this bank again", "paid, the wallet said no": "Try this wallet again", "paid, is this wallet yours": "Yes, that's mine", "paid, is their first wallet theirs": "Yes, that's mine",
   "paid, picking the bank while a wallet is asked about": "Save", "paid, under 18 with a wallet": "Save", "paid, signed out": "Sign in",
-  "paid, never checked": "Open the form", "paid, being checked": "Save", "paid, the check failed": "Try again", "paid, no tax form yet": "Save", "paid, the tax form needs fixing": "Save", "paid, it didn't save": "Try again", "paid, saved": "Save",
+  "paid, never checked": "Open the form", "paid, being checked": "Save", "paid, the check failed": "Try again", "paid, the check can't be asked about yet": "Try again", "paid, no tax form yet": "Save", "paid, the tax form needs fixing": "Save", "paid, it didn't save": "Try again", "paid, saved": "Save",
   "add a bank": "Open Coinflow's form", "add a wallet": "Save", "add, is it you": "Save", "add, is it you with the wrong password": "Save", "add, is it you with a texted code": "Save", "add, is it you with a code by email": "Save",
   "add, is it you, signed out": "Sign in", "add, signed out": "Sign in", "add, saved a wallet, under 18": "Done", "add, the bank isn't saved yet": "Try again",
   "add, is it you with no way to send a code": "Save", "add, the wallet a second time": "Yes, that's mine", "add, checking": "Coinflow is checking", "add, saving a wallet": "Saving", "add, saved": "Done", "add, saved a wallet": "Done",
@@ -101,6 +101,20 @@ test("says that a bank isn't saved yet when Coinflow can't be asked about a fini
   await button(page, "Try again").click();
   await expect(way(page)).toHaveAttribute("data-way", "saved");
   expect(sent.slice(2)).toEqual(Array(2).fill({ method: "PUT", path: "pay/bank", body: { proof: "hour" } }));
+});
+
+test("never tells someone who finished the check's form to do it again, or that it didn't work, while Coinflow can't be asked", async ({ page }) => {
+  await open(page, "paid, the check can't be asked about yet");
+  const standing = page.locator("[data-standing]");
+  await expect(standing).toContainText("We couldn't reach Coinflow yet");
+  await expect(standing).not.toContainText(/checks who you are|couldn't check|Open/);
+  // Trying again only asks. It opens no form and asks for no password.
+  const sent = await answers(page);
+  await button(page, "Try again").click();
+  await expect(page.locator("[data-pay]")).toHaveAttribute("data-state", "ready");
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(standing).toContainText("We couldn't reach Coinflow yet");
+  expect(sent).toEqual([]);
 });
 
 test("tells someone under 18 that their money is safe, names no day and opens no form", async ({ page }) => {
