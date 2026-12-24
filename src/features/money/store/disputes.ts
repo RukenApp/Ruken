@@ -177,7 +177,7 @@ async function returnParts(tx: LedgerTx, paid: MoneyIn, { id, turn }: MoneyDispu
   if (line && !gone) await tx.studioLine.create({ data: { makerUserId: line.makerUserId, period, kind: "dispute_back", refId: back.id, cents: -line.cents, gameId: line.gameId, at: now } });
 
   const taken = await tx.journalLine.findMany({ where: { entry: { idempotencyKey: `dispute:${id}:lost:${turn}` }, account: { notIn: ["bank:disputed", "coinflow:held"] } }, select: { account: true, amount: true } });
-  const placeNow = (account: string) => account.startsWith("studios:") ? gone ? "platform:costs" : `studios:${period}`
+  const placeNow = (account: string): LedgerLine[0] => account.startsWith("studios:") ? gone ? "platform:costs" : `studios:${period}`
     : account.startsWith("pool:premium:") ? `pool:premium:${period}` : account as LedgerLine[0];
   return taken.map(({ account, amount }) => [placeNow(account), -amount]);
 }
