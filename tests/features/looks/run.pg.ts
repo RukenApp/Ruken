@@ -497,7 +497,7 @@ describe("when the money stops", () => {
   });
 
   it("a call that costs more than was set aside stops the paid looks at once", async () => {
-    const dear: Looker = { ...fake, name: "vendor", most: () => 100, look: async look => ({ ...await fake.look(look), costMicros: 500 }) };
+    const dear: Looker = { ...fake, look: async look => ({ ...await fake.look(look), costMicros: 500 }) };
     await post("The first one");
     await post("The second one");
     await sweep(dear);
@@ -560,7 +560,7 @@ describe("when the checker fails", () => {
     const first = await post(`[checker ${why}] Hello`);
     await sweep();
     expect([asked.length, glanced.length, await row(first)]).toMatchObject([1, 1, { state: "waiting", dueAt: new Date(clock.epochMs() + 2 * hour) }]);
-    expect(await inside(() => looksOn())).toMatchObject({ looks: true, rests: true });
+    expect(await inside(() => looksOn(fake))).toMatchObject({ looks: true, rests: true });
     const harm = await post("[child 90] Meet me");
     await sweep();
     expect([asked.length, glanced.length, (await hiddenOf("reply", harm))?.hiddenAt]).toEqual([1, 2, now()]);

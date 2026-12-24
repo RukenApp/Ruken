@@ -356,7 +356,7 @@ async function holdPost(tx: Tx, caseId: string) {
   if (!about) return null;
   const kind = about.kind as PostKind, { id, lockedAt } = about;
   if (kind === "reply") await tx.$queryRaw`SELECT id FROM "Talk" WHERE id = (SELECT "talkId" FROM "TalkReply" WHERE id = ${id}) FOR UPDATE`;
-  await tx.$queryRaw`SELECT id FROM ${TABLE[kind]} WHERE id = ${id} FOR UPDATE`;
+  await tx.$queryRaw(Prisma.sql`SELECT id FROM ${TABLE[kind]} WHERE id = ${id} FOR UPDATE`);
   return { kind, id, lockedAt, post: await postOf(tx, kind, id) };
 }
 

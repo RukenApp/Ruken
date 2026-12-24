@@ -96,7 +96,7 @@ const mark = (kind: Kind, id: string, data: Mark, wrote?: string): Promise<unkno
 const remove = (kind: Kind, id: string): Promise<unknown> => kind === "review" ? db.playerReview.delete({ where: { id } })
   : kind === "answer" ? db.reviewAnswer.delete({ where: { reviewId: id } }) : kind === "talk" ? db.talk.delete({ where: { id } }) : db.talkReply.delete({ where: { id } });
 /** How their own post reads to its writer: whether it is hidden, and whether what they wrote is there. */
-async function reads(kind: Kind, id: string, by: string, wrote: string) {
+async function reads(kind: Kind, id: string, by: string, wrote: string): Promise<unknown[]> {
   const found = kind === "review" ? (await reviewsOf(viewer(by), slug, { sort: "helpful", cursor: null }))?.mine
     : kind === "answer" ? (await makerReviews(viewer(by), slug))?.reviews.find(row => row.id === id)?.answer
     : kind === "talk" ? await thread(viewer(by), id)
@@ -130,6 +130,8 @@ beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
   await seed(db as unknown as PrismaClient);
+  // There is only ever one Owner, and the seed has its own.
+  await db.staffMember.updateMany({ where: { job: "owner" }, data: { endedAt: new Date() } });
   for (const { userId, job } of [ava, lena, rae]) {
     await db.user.create({ data: { id: userId, name: "Name of " + userId, email: userId + "@example.test" } });
     await atWork(db, userId, job);
