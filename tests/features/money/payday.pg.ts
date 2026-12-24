@@ -2,6 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn } from "bu
 import { payoutsOf, taxFormsOf } from "../../../src/features/money/adapters.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import { PAY_STATES, type PayState } from "../../../src/features/money/pay-state.ts";
+import type { PayState } from "../../../src/features/money/pay-state.ts";
 import { askForPayday } from "../../../src/features/money/payday.ts";
 import type { Payouts, TaxForms } from "../../../src/features/money/ports.ts";
 import { inLedger, postEntry, type LedgerLine, type LedgerTx } from "../../../src/features/money/store/ledger.ts";
@@ -50,7 +51,7 @@ const loses = (makerUserId: string, cents: number, period = "2027-04") =>
 
 const inTurn = <T>(work: (tx: LedgerTx) => Promise<T>) => asRequest(db, () => inLedger(work));
 /** What the staff's ask does: the list, and the ask it goes with. */
-const start = (askId: string, { by = "staff", ready = 10_000_00, now = NOW, heardAt = now } = {}) => inTurn(async tx => {
+const start = (askId: string, { by = "staff", ready = 10_000_00, now = NOW, heardAt = now }: { by?: string; ready?: number; now?: Date; heardAt?: Date } = {}) => inTurn(async tx => {
   const list = await buildPayday(tx, askId, by, { readyCents: ready, heardAt }, at(now));
   await tx.staffAsk.create({ data: { id: askId, kind: "payday", why: "March is final.", askedById: by, askedAt: now } });
   return list;
@@ -88,7 +89,7 @@ describe("who is on the list", () => {
     await books.final(MARCH, ...Object.entries(who).map(([state, userId]): [string, number] => [userId, cents(state)]));
 
     const list = await start("ask");
-    expect(Object.fromEntries(list.people.map(({ userId, state }) => [Object.entries(who).find(([, id]) => id === userId)![0], state]))).toEqual(Object.fromEntries(Object.keys(who).map(state => [state, state])));
+    expect(Object.fromEntries(list.people.map(({ userId, state }) => [Object.entries(who).find(([, id]) => id === userId)![0], state]))).toEqual(Object.fromEntries((Object.keys(who) as PayState[]).map(state => [state, state])));
     expect(list.people.filter(({ wayId }) => wayId).map(({ userId }) => userId)).toEqual([who.ready]);
     expect(list).toMatchObject({ month: MARCH, startsOn: "2027-04-15", count: 1, totalCents: 2500n, closed: [] });
     // The bank they had as the 10th began, and not the one they saved since.
