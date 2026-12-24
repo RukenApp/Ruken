@@ -1,4 +1,5 @@
 import { error, fail } from "@sveltejs/kit";
+import { fansOpen } from "../../../../features/money/money.ts";
 import { offeredThemes, PHOTO_MAX_BYTES } from "../../../../features/profiles/profiles.ts";
 import { finish, submission } from "../editor.server.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -8,10 +9,10 @@ function roomOf(room: string) {
   error(404);
 }
 
-export const load: PageServerLoad = async ({ params, parent }) => {
+export const load: PageServerLoad = async ({ locals, params, parent }) => {
   await parent();
   const room = roomOf(params.room);
-  return { room, themes: room === "colours" ? offeredThemes() : [] } as const;
+  return { room, themes: room === "colours" ? offeredThemes() : [], fans: room === "address" && fansOpen(locals.root) } as const;
 };
 
 export const actions: Actions = {

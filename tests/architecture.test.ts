@@ -739,7 +739,7 @@ describe("the store, the kit and the money", () => {
   }
 
   it("each imports only the features named for it", () => {
-    const may = { kit: "shell|record|accounts|games|play|actions|kit", store: "record|accounts|membership|games|play|actions|kit|store", money: "record|accounts|membership|games|play|store|money" };
+    const may = { kit: "shell|record|accounts|games|play|actions|kit", store: "record|accounts|membership|games|play|actions|kit|store", money: "record|accounts|membership|people|games|play|store|money" };
     const strays = (name: keyof typeof may) => ([path, source]: Source) => imports(path, source).map(to => target(path, to) ?? "src/lib/")
       .filter(to => !new RegExp(`^src/(?:lib|features/(?:${may[name]}))/`).test(to)).map(to => `${path} -> ${to}`);
     for (const name of ["kit", "store", "money"] as const) expect(files("src/features/" + name).flatMap(path => strays(name)([path]))).toEqual([]);

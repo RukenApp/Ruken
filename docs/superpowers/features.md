@@ -833,7 +833,9 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Shut in production until the owner's date: no maker has a link, a join keeps nothing of who brought anyone, and Privacy, For makers and the split page say nothing of it. The gate is `FANS_SINCE` in `src/features/money/fans.ts`, checked by `tests/features/money/fans-open.test.ts`, with the Privacy line and the owner's line for makers letter for letter.
 - `tests/journeys/money/fans.pw.ts` › `a fan joins from a maker's link and the maker sees one more`
 - `tests/journeys/money/fans.pw.ts` › `someone who was a member already doesn't count`
-- Whose link is whose, who counts and who doesn't, the maker's own link, a maker who left, V1's members, an address nobody has, and the whole of what a maker is told: `tests/features/money/fans.pg.ts`.
+- Whose link is whose, who counts and who doesn't, the maker's own link, a maker who left, is banned or is suspended, one under 18, V1's members, an address nobody has, two joins at once, and the whole of what a maker is told: `tests/features/money/fans.pg.ts`. What they brought is what their statements say, to the cent, through a refund and a lost dispute that is turned round: `tests/features/money/final.pg.ts`.
+- What a new address does to a maker's link, said where they change it, on their page and in Settings: `tests/features/money/fans-open.test.ts`, `tests/features/money/fans.pg.ts` and the stories `address, with a fan link` and `sname, with a fan link`.
+- No address goes to PostHog, a maker's link neither: `tests/features/shell/analytics.test.ts`.
 - The page and the card that Money places, at the four layouts with a long name, what each state says, and the link on the clipboard: the stories of `Studio/Bring a fan`, checked by `tests/stories/studio-fans.pw.ts` and the catalogue. Money has the card under the maker's own studio, and only while makers have links: `tests/stories/studio-money.pw.ts` and `tests/features/money/money-page.pg.ts`.
 - The join page from a maker's link: the stories of `Membership/Join`, checked by the same test.
 

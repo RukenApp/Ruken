@@ -42,9 +42,12 @@ export async function takePaymentEvent(tx: Prisma.TransactionClient, deliveryId:
   };
 }
 
-/** Holds the person's account until the transaction ends, so two presses or two tabs take turns. False unless it is active. */
+/**
+ * Holds the person's account until the transaction ends, so two presses or two tabs take turns. False unless it is active. It lets a
+ * row that names them be added meanwhile, or two makers who join from each other's links would each wait for the other.
+ */
 const holdMember = async (tx: Prisma.TransactionClient, userId: string) =>
-  (await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR UPDATE`).length > 0;
+  (await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR NO KEY UPDATE`).length > 0;
 
 /** Counts one press against this person's hour. In the press's own transaction, so one that fails on our side is not counted. */
 const countPress = (tx: Prisma.TransactionClient, userId: string) =>

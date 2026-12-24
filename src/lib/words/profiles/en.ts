@@ -29,6 +29,7 @@ export const words = {
       photo: "Add a photo for your page", colours: "Pick your page's colours", "take-down": "Take your page down?",
     },
     address: (handle: string) => `ruken.io/@${handle}`,
+    fanLink: "Your Bring a fan link changes with your address. The old link stops working, and if someone else takes your old address, it counts for them. So share your new link.",
     photo: "Pick a photo", another: "Pick another photo", original: "Ruken", theme: (id: number) => `Wada ${id}`,
     previous: "Previous colours", more: "More colours",
     range: (from: number, to: number, total: number) => `${from}–${to} of ${total}`,

@@ -1,7 +1,7 @@
 // Analytics (spec slice 1, criterion 9; owner cards 2026-12-04 22:23 and 22:24 UTC): PostHog's EU cloud, started only
 // after "Shows what people like" is on. The six events are one typed list here; slice 1 sends none, because no
 // feature that makes them exists yet. PostHog comes in by a dynamic import, so it is never in the first load.
-import type { PostHogConfig } from "posthog-js";
+import type { CaptureResult, PostHogConfig } from "posthog-js";
 
 /** The owner's six events, in the funnel's order (clip, Play, played). */
 export const ANALYTICS_EVENTS = ["clip viewed", "Play tapped", "play started", "signed up", "followed", "sent"] as const;
@@ -11,8 +11,20 @@ export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];
 export const POSTHOG_HOST = "https://eu.i.posthog.com";
 
 /**
+ * All that goes with an event. PostHog adds the page's address to each one, and also the first address of the visit, the one before
+ * it and the site someone came from, and an address can name a person: a profile, or a maker's own link. So whatever isn't here
+ * stays on the device, also what a later PostHog adds.
+ */
+const SENT = new Set(["token", "distinct_id", "id", "$session_id", "$window_id", "$device_id", "$insert_id", "$time", "$lib", "$lib_version",
+  "$process_person_profile", "$is_identified", "$os", "$os_version", "$browser", "$browser_version", "$device_type"]);
+export const withoutAddresses = ({ uuid, event, timestamp, properties }: CaptureResult): CaptureResult => ({
+  uuid, event, timestamp, properties: Object.fromEntries(Object.entries(properties).filter(([name]) => SENT.has(name))),
+});
+
+/**
  * PostHog sends only what Ruken tells it to: no page views, clicks or recordings of its own, and no scripts fetched
- * from PostHog's servers (everything it runs is in the app's own files).
+ * from PostHog's servers (everything it runs is in the app's own files). It doesn't ask for feature flags, which Ruken
+ * has none of: that question carries the first address of the visit, and `before_send` never sees it.
  */
 export function posthogOptions(): Partial<PostHogConfig> {
   return {
@@ -23,6 +35,8 @@ export function posthogOptions(): Partial<PostHogConfig> {
     disable_session_recording: true,
     disable_surveys: true,
     disable_external_dependency_loading: true,
+    advanced_disable_flags: true,
+    before_send: withoutAddresses,
     person_profiles: "identified_only",
   };
 }

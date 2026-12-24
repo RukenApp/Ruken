@@ -10,6 +10,8 @@ export interface Devices {
 export interface Settings {
   name: string;
   handle: string;
+  /** What else a new address changes for them, in words. */
+  addressNote?: string;
   ending: string;
   count: number;
   maker: boolean;
