@@ -1,9 +1,11 @@
 import { afterAll, beforeAll, expect, it as test, spyOn } from "bun:test";
 import { createHash } from "node:crypto";
 import * as sentry from "@sentry/sveltekit";
-import { hideSignIn, signInQuery } from "../../../src/features/creators/creators.ts";
+import { finishLink, hideSignIn, linkChannel, myChannels, signInQuery, streamsHidden, streamsOf, unlinkChannel, type Place } from "../../../src/features/creators/creators.ts";
+import { POST } from "../../../src/routes/api/creators/streams/+server.ts";
+import { DELETE } from "../../../src/routes/api/creators/streams/[place=place]/+server.ts";
+import { load as signIn } from "../../../src/routes/studio/creator/streams/fake/[page]/+page.server.ts";
 import { GET } from "../../../src/routes/studio/creator/streams/back/[place=place]/+server.ts";
-import { finishLink, linkChannel, myChannels, streamsOf, unlinkChannel, type Place } from "../../../src/features/creators/creators.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { creatorWorld } from "../../support/fan-clips.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -115,10 +117,37 @@ it("strips the request and referrer before reporting, and redirects without any 
 
 it("two returns race over one trip, and two people over one channel", async () => {
   const a = adult("first"), b = adult("second");
-  const one = await trip(a, "kick");
+  const one = await trip(a, "kick", "first");
   expect((await Promise.all([back(one, a, "kick"), back(one, a, "kick")])).sort()).toEqual(["linked", "stale"]);
   const yeses = await Promise.all([a, b].map(async person => back(await trip(person, "twitch", "same"), person)));
   expect(yeses.sort()).toEqual(["linked", "taken"]);
+});
+
+it("keeps the fake shut in production, and a preview can make the whole trip without the real place", async () => {
+  const viewer = adult("maker"), locals = { root, viewer };
+  const production = { viewer, root: { auth: { ...root.auth, production: true } } };
+  const url = new URL("/api/creators/streams", root.auth.baseURL);
+  const headers = { origin: url.origin, "content-type": "application/json" };
+  const start = (who: object) => POST({ url, locals: who, request: new Request(url, { method: "POST", headers, body: JSON.stringify({ place: "kick" }) }) } as never);
+  expect((await start(production)).status).toBe(404);
+  expect((await start({ root, viewer: { ...viewer, ageBand: "under18" } })).status).toBe(403);
+  const { go } = await (await start(locals)).json() as { go: string };
+  const form = async (who: object) => {
+    const event = { locals: who, url: new URL(go), request: new Request(go), params: { page: "sign-in" }, setHeaders() {} };
+    hideSignIn(event);
+    return signIn(event as never);
+  };
+  await expect(form(production)).rejects.toMatchObject({ status: 404 });
+  const { state, choices } = await form(locals) as { state: string; choices: { code: string }[] };
+  const callback = new URL("/studio/creator/streams/back/kick", root.auth.baseURL);
+  callback.search = new URLSearchParams({ state, code: choices[0]!.code }).toString();
+  const event = { locals, url: callback, request: new Request(callback), params: { place: "kick" } };
+  hideSignIn(event);
+  expect((await GET(event as never)).headers.get("location")).toBe("/studio/creator/streams?place=kick&result=linked");
+  expect(await myChannels(viewer.userId)).toEqual({ twitch: null, kick: { name: "rosa", gone: false } });
+  const remove = () => DELETE({ url, locals: production, params: { place: "kick" }, request: new Request(url, { method: "DELETE", headers }) } as never);
+  expect((await remove()).status).toBe(204);
+  expect((await remove()).status).toBe(404);
 });
 
 it("ends live, keeps a lock and its stop, and only the same member can link the retained channel again", async () => {
@@ -127,6 +156,10 @@ it("ends live, keeps a lock and its stop, and only the same member can link the 
   expect(await back(await trip(other), other)).toBe("taken");
   const userId = rosa.userId, at = new Date(clock.epochMs());
   const { id: channelId } = await db.creatorChannel.findFirstOrThrow({ where: { userId } });
+  await db.creatorChannel.update({ where: { id: channelId }, data: { goneAt: at, askedAt: at, answer: "gone" } });
+  expect(await back(await trip(rosa, "twitch", "different"))).toBe("stale");
+  expect(await back(await trip())).toBe("linked");
+  expect((await myChannels(userId)).twitch).toEqual({ name: "rosa", gone: false });
   await db.$transaction(async tx => {
     for (const id of ["locked", "live"]) {
       await tx.creatorPost.create({ data: { id, creatorUserId: userId, gameId: "game", kind: "stream", state: "live", createdAt: at, shownAt: at } });
@@ -149,4 +182,5 @@ it("ends live, keeps a lock and its stop, and only the same member can link the 
   expect(await back(await trip())).toBe("linked");
   expect(await db.creatorChannel.findUnique({ where: { id: channelId } })).toMatchObject({ name: "rosa", unlinkedAt: null });
   expect(await db.streamsStopped.count({ where: { userId, endedAt: null } })).toBe(1);
+  expect(await streamsHidden(userId)).toBe(true);
 });
