@@ -21,7 +21,7 @@
   const visit = () => undefined;
   const leave = { onback: visit, onclose: visit, onlanguage: visit, onjoin: visit };
   const until = "2027-01-11T12:00:00Z";
-  const free: Mine = { state: "free" }, paid: Mine = { state: "paid", cents: 999, until, renews: true, back: 0 }, refundable: Mine = { ...paid, back: 999 }, canceling: Mine = { state: "canceling", until };
+  const free: Mine = { state: "free" }, paid: Extract<Mine, { state: "paid" }> = { state: "paid", cents: 999, until, renews: true, back: 0 }, refundable = { ...paid, back: 999 }, canceling: Mine = { state: "canceling", until };
   const failing: Mine = { state: "paid", cents: 0, until, renews: false, back: 0 };
   const date = new Date("2026-12-19T15:30:00Z");
   const settings: Settings = {

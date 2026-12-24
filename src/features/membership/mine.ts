@@ -1,4 +1,4 @@
-import { yearBefore } from "../../lib/clock.ts";
+import { yearBefore } from "../../lib/year-before.ts";
 import { pastDuePausesAt, premiumAccess, type AccessFields } from "./access.ts";
 
 /** What a person reads about their own membership in Settings. `until` is the moment they stop being a member. */
@@ -29,6 +29,9 @@ export interface Own extends AccessFields {
 /** Whether a payment was for the days someone is in at that moment. */
 const covers = (charge: { periodStart: Date; periodEnd: Date }, now: Date) => charge.periodStart <= now && now < charge.periodEnd;
 
+/** Whether a payment went back. */
+export const wentBack = ({ membershipRefunds: [refund] }: { membershipRefunds: unknown[] }) => !!refund;
+
 const endOf = (row: AccessFields) => row.state === "past_due" ? pastDuePausesAt(row) : row.currentPeriodEnd;
 
 /**
@@ -38,14 +41,14 @@ const endOf = (row: AccessFields) => row.state === "past_due" ? pastDuePausesAt(
 export function refundable(row: Own | null, now: Date) {
   if (!row || row.isBetaFree || row.state === "canceling" || !premiumAccess(row, +now)) return null;
   const { membershipCharges: charges, membershipRefunds: [last] } = row.user, [charge] = charges;
-  if (!charge || charge.membershipRefunds.length || !covers(charge, now)) return null;
+  if (!charge || wentBack(charge) || !covers(charge, now)) return null;
   return charge.refundIntent || !charges.some(({ refundIntent }) => refundIntent) && (!last || last.at <= yearBefore(now)) ? charge : null;
 }
 
 /** What went back when the payment for the days they are in did. A press that comes after it answers with this. */
 export function refundedOf(row: Own | null, now: Date): Mine | null {
   const charge = row && !row.isBetaFree ? row.user.membershipCharges[0] : undefined;
-  return charge?.membershipRefunds.length && covers(charge, now) ? { state: "refunded", cents: charge.cents, ...premiumAccess(row, +now) && { stays: true as const } } : null;
+  return charge && wentBack(charge) && covers(charge, now) ? { state: "refunded", cents: charge.cents, ...premiumAccess(row, +now) && { stays: true as const } } : null;
 }
 
 /** `refunds` says whether anything can go back at all. */
@@ -56,7 +59,7 @@ export function mineOf(row: Own | null, now: number, refunds: boolean): Mine {
   const started = charges.some(charge => charge.refundIntent && covers(charge, at)) && { started: true as const };
   if (row.state === "canceling") return { state: "canceling", until, ...started };
   const back = refunds ? refundable(row, at) : null;
-  const stays = !!back && charges.some(charge => charge !== back && !charge.membershipRefunds.length && charge.periodEnd > at) && { stays: true as const };
+  const stays = !!back && charges.some(charge => charge !== back && !wentBack(charge) && charge.periodEnd > at) && { stays: true as const };
   return { state: "paid", cents: charges[0]?.cents ?? 0, until, renews: row.state === "active", back: back?.cents ?? 0, ...started, ...stays };
 }
 

@@ -1,4 +1,4 @@
-import { yearBefore } from "../../lib/clock.ts";
+import { yearBefore } from "../../lib/year-before.ts";
 
 /** What the press would do: give it back, ask Money, or give it back with nobody else there to ask. */
 export const REFUND_STEPS = ["refund", "ask", "alone"] as const;
