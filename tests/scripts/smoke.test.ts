@@ -1,9 +1,10 @@
 import { expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { runSmoke } from "../../scripts/smoke.ts";
+import { newestFirst } from "../../src/features/pages/company/posts.ts";
 import { articles, topics } from "../../src/features/pages/help/articles.ts";
 import { words as help } from "../../src/lib/words/help/en.ts";
-import { words as site } from "../../src/lib/words/site/en.ts";
+import { words as pages } from "../../src/lib/words/public/en.ts";
 import { words } from "../../src/lib/words/en.ts";
 
 const publicSite = "https://ruken.io";
@@ -19,8 +20,9 @@ function responses(origin: string, also?: string) {
   answers.set(origin + "/health", Response.json({ ok: true, db: "ok" }));
   const headers = new Headers({ "cache-control": "private, no-store" });
   if (!live) headers.set("x-robots-tag", "noindex");
-  answers.set(origin + "/", new Response(site.landing.title, { headers }));
-  for (const path of ["/feed", "/about", "/terms", "/privacy", "/cookies", "/help",
+  answers.set(origin + "/", new Response(pages.home.title, { headers }));
+  for (const path of ["/feed", "/about", "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/press",
+    "/news", ...newestFirst.map(id => "/news/" + id), "/terms", "/privacy", "/cookies", "/legal/maker-agreement", "/help",
     ...articles.map(id => "/help/" + id), ...topics.map(id => "/help/topic/" + id)]) {
     answers.set(origin + path, new Response("ok"));
   }
@@ -81,7 +83,7 @@ for (const origin of [publicSite, local, worker, "http://127.0.0.1", "http://[::
 test("reports each bad response and continues through the second host", async () => {
   const answers = responses(publicSite, worker);
   answers.set(publicSite + "/health", Response.json({ ok: true, db: "failed" }));
-  answers.set(publicSite + "/", new Response(site.landing.title));
+  answers.set(publicSite + "/", new Response(pages.home.title));
   answers.set(publicSite + "/feed", new Response("Back soon", { status: 503 }));
   answers.set(publicSite + "/robots.txt", new Response("Disallow: /"));
   answers.set(publicSite + "/sitemap.xml", new Response("<loc>https://ruken.io/</loc><loc>https://ruken.io.example/</loc>"));
@@ -98,7 +100,7 @@ test("reports each bad response and continues through the second host", async ()
   expect(lines.filter(line => line.startsWith("FAIL "))).toHaveLength(failures.length);
 });
 
-test("rejects indexing on previews and noindex on the public landing", async () => {
+test("rejects indexing on previews and noindex on the public Home", async () => {
   for (const origin of [local, publicSite]) {
     const answers = responses(origin);
     const headers = answers.get(origin + "/")!.headers;

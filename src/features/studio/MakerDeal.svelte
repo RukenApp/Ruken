@@ -19,7 +19,7 @@
     <p><Icon name="check" /><span>{point}</span></p>
   {/each}
   {#if slug}
-    <a href={resolve("/legal/maker-agreement")}>{w.read}</a>
+    <a href={resolve("/(public)/legal/maker-agreement")}>{w.read}</a>
     <form class="split" method="post" onsubmit={() => saving = true} data-state={saving ? "saving" : "ready"}>
       <a href={resolve("/make/[game]/[question=question]", { game: slug, question: "when" })}>{w.back}</a>
       <Button type="submit" state={saving ? "busy" : "rest"}>{w.agree}</Button>

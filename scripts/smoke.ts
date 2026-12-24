@@ -1,7 +1,8 @@
 import { pathToFileURL } from "node:url";
 import { words as help } from "../src/lib/words/help/en.ts";
+import { newestFirst } from "../src/features/pages/company/posts.ts";
 import { articles, topics } from "../src/features/pages/help/articles.ts";
-import { words as site } from "../src/lib/words/site/en.ts";
+import { words as pages } from "../src/lib/words/public/en.ts";
 import { words } from "../src/lib/words/en.ts";
 
 type Options = {
@@ -58,11 +59,12 @@ export async function runSmoke(options: Options) {
     if (health?.ok !== true || health.db !== "ok") return "expected healthy app and database";
   });
   await check(origin, "/", 200, (headers, body) => {
-    if (!body.includes(site.landing.title)) return "missing landing title";
+    if (!body.includes(pages.home.title)) return "missing Home's title";
     if (headers.get("cache-control") !== "private, no-store") return "expected private, no-store";
     if (headers.get("x-robots-tag") !== (live ? null : "noindex")) return "wrong x-robots-tag";
   });
-  for (const path of ["/feed", "/about", "/terms", "/privacy", "/cookies", "/help",
+  for (const path of ["/feed", "/about", "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/press",
+    "/news", ...newestFirst.map(id => "/news/" + id), "/terms", "/privacy", "/cookies", "/legal/maker-agreement", "/help",
     ...topics.map(id => "/help/topic/" + id), ...articles.map(id => "/help/" + id)]) {
     await check(origin, path);
   }
