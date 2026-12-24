@@ -44,7 +44,7 @@ test("a game reports an achievement and the note shows once", async ({ page }) =
     await frame.contentFrame().locator("canvas").click();
     await expect(note).toContainText("First light");
     // Other journeys play this game too, so it may have its 50 players.
-    await expect(note).toHaveAttribute("data-state", /^(new|achievement)$/);
+    await expect(note).toHaveAttribute("data-state", /^(new|few|achievement)$/);
     expect(await note.evaluate(el => {
       const { x, y, width, height } = el.getBoundingClientRect();
       return [document.activeElement?.tagName, document.elementFromPoint(x + width / 2, y + height / 2)?.tagName];

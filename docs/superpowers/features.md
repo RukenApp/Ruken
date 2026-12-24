@@ -666,7 +666,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/store/achievements.pw.ts` › `a retired achievement stays with those who earned it`
 - One that is sent after the game is closed: `tests/journeys/store/achievements.pw.ts` › `an achievement a lost connection held back is sent after the game is closed`
 - The Studio's own play page: `tests/journeys/store/achievements.pw.ts` › `a maker who tries their own game sees the note, and nothing is kept`
-- Whose play it is, what is kept, and the number from the 50th player on: `tests/features/kit/reports.pg.ts`. What the address refuses: `tests/features/kit/reports.test.ts`.
+- Whose play it is, what is kept, and the number from the 50th player on once ten have it: `tests/features/kit/reports.pg.ts` and `tests/features/games/page.test.ts`. What the address refuses: `tests/features/kit/reports.test.ts`.
 - What the page sends, keeps and sends again: `tests/features/kit/reporter.test.ts`. Where the note stands, the empty line the first one comes into, two in turn, and one that waits while the game is paused: `tests/stories/play-note.pw.ts`.
 
 ### G. Buying from inside a game
@@ -767,7 +767,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - `tests/journeys/studio/signals.pw.ts` › `a maker sees how many people finished a level`
 - For the period Numbers shows, and nothing in production until Privacy covers it: `tests/features/kit/signals.pg.ts`.
-- Each card at the four layouts, a group under 10, a name of 40 letters, a game nobody earned anything in, and Numbers without any of it: `tests/stories/studio-numbers.pw.ts` and the catalogue.
+- Each card at the four layouts, a group under 10, a name of 40 letters, a game nobody earned anything in, Numbers without any of it, and Numbers when it didn't load: `tests/stories/studio-numbers.pw.ts` and the catalogue.
 
 ## Public pages
 

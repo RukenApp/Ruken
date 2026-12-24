@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path/posix";
 import { execFileSync } from "node:child_process";
 import { COMMANDS } from "../../packages/ruken/cli.js";
+import { achievements } from "../../packages/ruken/words/achievements.js";
 import { slashed } from "../../scripts/paths.ts";
 
 const directory = "packages/ruken/parity";
@@ -205,6 +206,11 @@ it("makes extras and sends them for a check through the CLI and MCP with the sam
     expect(replies.map(reply => reply.isError)).toEqual(wrong.map(() => true));
     expect(requests).toEqual(expected);
   } finally { server.stop(true); }
+});
+
+it("says that few players have an achievement, and never how many", () => {
+  const award = { code: "dry-feet", name: "Dry feet", how: "Touch no water", secret: false, state: "live", words: "Live", percent: "few" as const, change: null };
+  expect(achievements.row(award)).toBe("dry-feet · Dry feet · Not a secret · Live\n  Touch no water\n  Fewer than 10 players have it");
 });
 
 it("makes achievements and sends them for a check through the CLI and MCP with the same requests, and asks before it retires one", async () => {

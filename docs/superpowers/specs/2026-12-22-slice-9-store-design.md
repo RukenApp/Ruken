@@ -324,6 +324,8 @@ An achievement is added with `skipDuplicates` on the unique pair. The first time
 
 **The percent counts players only.** It is the people who earned it out of the people who played, and only `member` and `free_game` plays can earn. So Unit F makes the player total in `gamePage()` count those two as well, as the week's count beside it does already. Without that, testers would lower every percent and reach the 50 too soon.
 
+**It is never about a small group.** While fewer than 10 people have an achievement, there is no percent, however many play: 9% of 100 is nine people, and 2% of 50 is one. `percentOf()` in `games/page.ts` then answers `"few"`, and the note, the game's page, the maker's lists and Numbers all read it from there. Nobody at all reads the same. So a percent needs 50 players and 10 who have it.
+
 **The known limit.** A person can call this address from their own browser and give themselves an achievement or a stat. It touches only their own row, nothing is paid for it, and no leaderboard reads it. V1 took the same view.
 
 ### 4.4 Stats and events
@@ -336,7 +338,8 @@ A maker lists what a game may report: a stat (`Best time`, lower or higher is be
 - **The maker sees totals only**: how many people, how many times, the middle value. For any group under 10 the people read `Fewer than 10`, as in `numbers.ts`, and there is no middle value and no number of times. No row about one person is shown, so no made-up name for them is needed (decision 11). Nobody at all reads the same. The middle value is one that somebody has, the lower of two.
 - **What each number covers.** Events are those of the period Numbers shows, in whole Chicago days with today. A best value and an achievement are kept for good, so those are of all time, and Numbers says `Since it came out` over them.
 - **Where it is.** Three cards under the rest of Numbers: `Achievements`, `Best scores and times` and `What happens in your game`. Before anyone has earned an achievement the first says `Nothing yet`, and a game that lists no stat or no event has no card for it. A game nobody has played says only `No numbers yet`, as before. While `reportsOpen` says no there is none of the three.
-- **`Most earned` and `Rarest`** are the achievements that most and fewest players earned, without the retired ones, with the percent of the game page, from the 50th player on. Below that there is no percent, and when under 10 people earned it it reads `Fewer than 10`. Until somebody has earned one there is neither, and with one achievement there is no rarest.
+- **`Most earned` and `Rarest`** are the achievements that most and fewest players earned, without the retired ones, with the percent of the game page, from the 50th player on. Below that there is a name and no percent. One that under 10 people have earned isn't named: it reads `Fewer than 10` and nothing else. Until somebody has earned one it says `Nothing yet`, and with one achievement there is no rarest.
+- **When these can't be read**, the older numbers still show, with `That didn't load.` in place of these cards, and Ruken's error log hears of it. The page waits for both, because a request's database connection is given back once the page is answered.
 
 **The known limit.** A maker can take one total from another: the 28 days less the 7 days, or today's less yesterday's. The difference can be about a group under 10, or about one person. It holds no name, only that somebody did a thing the maker named. Closing it needs rounded totals or fixed weeks, which make every number less useful, so it stays unless the owner wants otherwise.
 
@@ -350,7 +353,7 @@ A maker lists what a game may report: a stat (`Best time`, lower or higher is be
 
 ### 4.5 The note
 
-`PlayNote.svelte` **(new, in `play`)**: one line at the top edge, never over the middle, never taking the focus, gone after 5 seconds. It is drawn inside a `role="status"` line that the play screen has, empty, from the start, because a screen reader says only what comes into a line it knows. An achievement: `12%` big, its name, `12% of players have it`; below 50 players `New` and `New game, so no numbers yet`. An extra just bought: `Frog Island is yours`. Two at once wait their turn, and all of them wait while the game is paused. A press on the note goes to the game under it, and Ruken's tab is drawn over it. It loads when the first note arrives, because the store's words come with it. A report the connection held back is answered only once it is back, so the note's file can come then too.
+`PlayNote.svelte` **(new, in `play`)**: one line at the top edge, never over the middle, never taking the focus, gone after 5 seconds. It is drawn inside a `role="status"` line that the play screen has, empty, from the start, because a screen reader says only what comes into a line it knows. An achievement: `12%` big, its name, `12% of players have it`; below 50 players `New` and `New game, so no numbers yet`; from then on, while fewer than 10 have it, a star and `Fewer than 10 players have it`. An extra just bought: `Frog Island is yours`. Two at once wait their turn, and all of them wait while the game is paused. A press on the note goes to the game under it, and Ruken's tab is drawn over it. It loads when the first note arrives, because the store's words come with it. A report the connection held back is answered only once it is back, so the note's file can come then too.
 
 ### 4.6 A retired achievement
 
@@ -695,7 +698,7 @@ Each rule has a mutation that makes it fail.
 | `data-extra` (one row) | `buy`, `owned`, `season-over`, `price-only` (paused, with no payment started, or the maker's own game) |
 | `BuyCard` | the payment machine's states; `gone` and `paused` stand on a small card of their own |
 | `data-extras` (while playing) | `loading`, `ready`, `failed` |
-| `data-play-note` | `hidden`, `achievement`, `new`, `owned` |
+| `data-play-note` | `hidden`, `achievement`, `few`, `new`, `owned` |
 | `data-buying` (on the play screen, while a card is up) | `resting` (a press does nothing yet), `open` |
 | `data-you="owned"` | `ready`, `empty`, `failed` |
 | `data-membership` | `free`, `paid`, `canceling`, `none`, `asking-cancel`, `asking-refund`, `refunded`, `busy`, `failed` |
@@ -738,7 +741,7 @@ Each rule has a mutation that makes it fail.
 6. `kit.js` works on a page with nothing else added, does nothing outside Ruken, and a game written as the guide says still runs when it can't be loaded. Sound shows only for a game that takes it. The script line raises no flag in the file check; any other address on that host still does.
 7. A message from another window, another origin, with an unknown type, a bad code or 21 a second changes nothing. A game's ask opens no card while buying is `off` or `paused`, or for someone who may not buy.
 8. A report with someone else's session, an ended one or a wrong token writes nothing.
-9. An achievement shows its note once, counts once, says `New` below 50 players with no tester, staff or maker's play among them, and a retired one stays with its owner.
+9. An achievement shows its note once, counts once, says `New` below 50 players and no percent while fewer than 10 have it, with no tester, staff or maker's play among them, and a retired one stays with its owner.
 10. An event from a person who did not say yes leaves no row.
 11. A maker makes and sends an extra in five steps on a 360 px phone, and the same from `npx ruken` and MCP.
 12. A change waits while the old version stays on sale at the old price. Once it is accepted, a page still showing the old price buys nothing until it has shown the new one.
@@ -1082,6 +1085,7 @@ Under the overnight directive and the rule of 2026-12-17 05:42 UTC, each default
     - The notes in a maker's own test: `Only a test. Nothing is kept.`
     - The Achievements room and one achievement: `Back to Achievements`, `Delete this achievement`, `Your change to it is deleted too.` on the card that retires one with a change beside it, the tile's `12 live · 2 waiting for a check` (drawn as `12 · 2 waiting for a check`), and `Your game is off Ruken, so nobody can check this. Put the game back first.`
     - The kit page: `Pause and sound`; its tile's `Achievements, the buy card`, or `The buy card, pause and sound` in production; `What you set up didn't load`; `Find each achievement's code` and `Find each extra's code`; `coin-keeper is an example, not a code of yours.`; the notes inside two of the lines, `stop your game, or let it go on` and `turn your sound off, or on again`; and what each line is for: `Put this where a player earns it.`, `Put this on a buy button in your game. Ruken asks the player before they pay.`, `This is true once the player has it. It's false until Ruken answers, so ask each time you need to know.`, `Put this where it happens.`, `Send a score or a time as a whole number.`, `Stop your game while paused is true.` and `Turn your sound off while muted is true. Ruken shows a Sound button once your game has this line.`
+    - An achievement few people have, from the 50th player on: `Fewer than 10 players have it` in the note over the game and in the terminal's list, and `Fewer than 10 have it` on the game's page
     - A check with nothing to play: `There's no version of this game to play, so it can't go in yet. Send it back, or wait for the game's files.`
     - Free cancel: `Your membership ends now. Everything you bought stays yours. Join again any time.`
     - A refund, for the member: `Your money couldn't go back, so nothing changed. Try again later, or ask Help.`, `A refund has started, and isn't finished yet.`, `It goes back to how you paid. Another payment covers these days, so you stay a member. Extras and season passes can't be refunded.` and `Another payment covers these days, so you're still a member.`
