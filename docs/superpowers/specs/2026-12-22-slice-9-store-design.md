@@ -306,12 +306,12 @@ A code is `^[a-z0-9]+(-[a-z0-9]+)*$`, at most 40 letters (`src/features/games/co
 
 `POST /api/play/report` takes the play session's id and token, the kind, the code and, for a stat, a value.
 
-- The strict Origin guard, then the shape and 1,000 bytes at most, then a signed-in viewer. The beat's exemption from Origin is not widened. It needs no `Idempotency-Key`: an achievement is kept once, whatever is sent twice. `value` is refused until Unit N reads it.
+- The strict Origin guard, then the shape and 1,000 bytes at most, then a signed-in viewer. The beat's exemption from Origin is not widened. It needs no `Idempotency-Key`: an achievement and a best value are kept once, whatever is sent twice. An event counts each time it comes, so a page doesn't send one again when it never heard the answer. `value` goes with a stat and with nothing else.
 - `provenSession(input)` **(new, in `sessions.ts`)** is the token check `recordBeat()` does today, moved into one place and also returning `gameId`, `userId` and `basis`. The session's person must be the viewer. **The game and the person come from that row and never from the message.**
 - Limits, keyed on the session once its token is proven, so nobody can use up another person's: 60 achievements, 60 stats and 60 events a minute.
 - A play that ended answers `410`; another person's, an unknown one or a wrong token `404`.
 - A code the maker has not listed for that game answers `204`, the same as one kept.
-- Only a `member` or `free_game` play is kept. In an `own_game`, `staff` or `playtest` play the note still shows and nothing is written, so a maker sees that it works and no count is bent (decision 10). The Studio's own play page (`/make/[game]/play`) reports too, for the same reason.
+- Only a `member` or `free_game` play is kept. In an `own_game`, `staff` or `playtest` play an achievement's note still shows and nothing is written, so a maker sees that it works and no count is bent (decision 10). The Studio's own play page (`/make/[game]/play`) reports too, for the same reason.
 
 An achievement is added with `skipDuplicates` on the unique pair. The first time answers `{ title, percent }` for the note; every other time `204`. If the connection drops, the page keeps the unsent codes and sends them when it returns, also after the player has gone back to another of Ruken's pages, until the page itself is closed. It sends each code once in a play, one at a time, and at most 200 different ones, so a game that says one on every frame makes one request. When the answer was lost on the way back, the achievement is kept and its note doesn't show.
 
@@ -321,11 +321,13 @@ An achievement is added with `skipDuplicates` on the unique pair. The first time
 
 ### 4.4 Stats and events
 
-A maker lists what a game may report: a stat (`Best time`, lower or higher is better) or an event (`Level 3 done`). `GameSignal` holds both. They are added and stopped on the kit page, under `Events for Numbers`, or with `ruken kit add` and `kit stop`. Only the maker sees them, so no check is needed.
+A maker lists what a game may report: a stat (`Best time`, lower or higher is better) or an event (`Level 3 done`). `GameSignal` holds both. They are added and stopped on the kit page, under `Events for Numbers`, or with `ruken kit add` and `kit stop`. Only the maker sees them, so no check is needed. A code is given or made from the name, as an achievement's is, and one stat and one event of a game may share it. A stopped one keeps its numbers. Adding its code again starts it again with them, under the name given then, unless the better value is now the other way; then the code is refused as used.
 
-- **A stat** keeps one row for each person: their best value. It is part of their account, kept for everyone signed in.
-- **An event** is kept only when the person said yes to "Shows what people like", read on the server from `rk_consent`. It is one row for each person, event and day with a count. No device, country, age band or time of day.
-- **The maker sees totals only**: how many people, how many times, the middle value. Any group under 10 shows as `few`, as `numbers.ts` does today. No row about one person is shown, so no made-up name for them is needed (decision 11).
+- **A stat** keeps one row for each person: their best value and when it was. It is part of their account, kept for everyone signed in.
+- **An event** is kept only when the person said yes to "Shows what people like", read on the server from `rk_consent`. It is one row for each person, event and Chicago day with a count. No device, country, age band or time of day.
+- **The maker sees totals only**: how many people, how many times, the middle value. Any group under 10 shows as `few`, as `numbers.ts` does today. No row about one person is shown, so no made-up name for them is needed (decision 11). Nobody at all is `few` too. The middle value is one that somebody has, the lower of two.
+- **What each number covers.** Events are those of the period Numbers shows, in whole Chicago days with today. A best value and an achievement are kept for good, so those are of all time.
+- **`Most earned` and `Rarest`** are the achievements that most and fewest players earned, without the retired ones, with the percent of the game page: `New` below 50 players, and `few` when under 10 people earned it. With one achievement there is no rarest.
 
 ### 4.5 The note
 
@@ -590,7 +592,7 @@ src/features/membership/MembershipSettings.svelte, mine.ts         new
 src/lib/words/store/, src/lib/words/selling/                       new: {en,index,shape}.ts each
 ```
 
-**Every name this slice adds.** The files in the tree above, and the test, story and seed files that sections 9, 10 and 13 name; the thirteen tables and six enums of 9.1; and the functions `onSale`, `buyStep`, `storeOf`, `tileOf`, `pageOf`, `failedStore`, `ownedCodes`, `ownedExtras`, `extraPicture`, `storePaymentsOf`, `settle`, `takeHome`, `provenSession`, `keepPaymentEvent`, `takePaymentEvent`, `acceptExtra`, `acceptAchievement`, `decideListing`, `startRefund`, `finishRefund`, `finishRefunds`, `gameBridge().read` and `you.owned`.
+**Every name this slice adds.** The files in the tree above, and the test, story and seed files that sections 9, 10 and 13 name; the thirteen tables and six enums of 9.1; and the functions `onSale`, `buyStep`, `storeOf`, `tileOf`, `pageOf`, `failedStore`, `ownedCodes`, `ownedExtras`, `extraPicture`, `storePaymentsOf`, `settle`, `takeHome`, `provenSession`, `keepPaymentEvent`, `takePaymentEvent`, `acceptExtra`, `acceptAchievement`, `decideListing`, `startRefund`, `finishRefund`, `finishRefunds`, `reportedNumbers`, `gameBridge().read` and `you.owned`.
 
 **Every name that is Slice 8's** is on `main` now (see the facts above).
 
@@ -789,7 +791,8 @@ Sizes are changed lines, estimated. No unit goes over about 1,000: one that woul
 | **K2** | The Store room, with one store off and the line of 2.3; the five questions, one extra, `/api/make/[game]/extras…` with `send`; the tile on `GameHome.svelte`; consent routes | M2 | 950; room / questions | stories of every state; a season's last day in Chicago; the journey on 360x640 |
 | **L2** | The Achievements room, three questions, one achievement, the kit page, their browser commands with `send` | K2 | 850; rooms / kit page | stories; the code copied is the code the server takes; every guide line runs with no kit loaded; journey |
 | **M3** | The test context on `/make/[game]/play` | L2 | 350 | no request leaves the page on a test buy; no row after it; it works while buying is `off` |
-| **N** | `signals.ts`; the two kinds on `/api/play/report`; adding and stopping them on the kit page and with `ruken kit`; `Most earned`, `Rarest`, stats and events in Numbers | M3 | 800; report / Numbers | no row without the yes; 9 people show `few` and 10 a number; the best value under two at once |
+| **N1** | `signals.ts`: list, add, stop and `reportedNumbers`; the two kinds on `/api/play/report` | F, L1 | 500 | no row without the yes; 9 people show `few` and 10 a number; the best value under two at once |
+| **N2** | What a game says as a stat or an event sent from the play page: `reporter.ts`, `GameFrame.svelte`, `PlayScreen.svelte`, which send achievements alone until then; adding and stopping them on the kit page and with `ruken kit`; `Most earned`, `Rarest`, stats and events in Numbers | N1, M3 | 600 | the play page's budget; an event whose answer was lost is not sent again; parity; journey |
 | **O** | `buying` in `/staff/set-up` with `StaffAsk`, and the routes handing it on; `GameStoreOff` and its press; two rows on the account page | M3, H | 700; switch / one store | off stops a purchase already on the card and a retry; back on needs a second person; `404` without the power |
 | **P** | Privacy lines with the four legal values unmoved; `features.md` whole; `plan.md` ticks; `map/play.md`, `map/game.md`, `map/studio.md`; the last seed pass; section 13 in full | H, I2, N, O | 500 | every journey on a line; `signed.test.ts` untouched and green |
 

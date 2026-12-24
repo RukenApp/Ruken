@@ -5,7 +5,8 @@ import { readPlayReport, takeReport } from "../../../../features/kit/kit.ts";
 const noStore = { "cache-control": "private, no-store" };
 const MOST_BYTES = 1000;
 
-/** What a game reports while someone plays. It needs no Idempotency-Key: an achievement is kept once, whatever is sent twice. */
+/** What a game reports while someone plays. It needs no Idempotency-Key: an achievement and a best value are kept once, whatever is
+ * sent twice. An event counts each time it comes, so a page doesn't send one again when it never heard the answer. */
 export const POST: RequestHandler = async ({ request, url, locals }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
   const fields = await fieldsOf(request, MOST_BYTES);
@@ -13,7 +14,7 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
   const report = readPlayReport(fields);
   if (!report) return new Response(null, { status: 400, headers: noStore });
   if (!locals.viewer) return new Response(null, { status: 401, headers: noStore });
-  const answer = await takeReport(locals.viewer.userId, report);
+  const answer = await takeReport({ userId: locals.viewer.userId, analytics: locals.consent.analytics }, report);
   if (typeof answer === "number") return new Response(null, { status: answer, headers: noStore });
   if ("limited" in answer)
     return new Response(null, { status: 429, headers: { ...noStore, "retry-after": String(answer.limited) } });

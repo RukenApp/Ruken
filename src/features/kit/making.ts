@@ -7,7 +7,7 @@ const w = pickSellingWords("en");
 const missing = () => new GameError(w.missing, 404);
 
 /** One line that a maker typed. Broken letters are refused, and so are control characters, except the white space among them. */
-function line(value: unknown, most: number, problem: string) {
+export function line(value: unknown, most: number, problem: string) {
   const said = text(value).trim().replace(/\s+/g, " ");
   if (!said || [...said].length > most || !said.isWellFormed() || /\p{Cc}/u.test(said)) throw new GameError(problem);
   return said;

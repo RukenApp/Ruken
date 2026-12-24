@@ -4,6 +4,7 @@ import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, gamesRepository, type MakerGame } from "../games/games.ts";
+import type { SignalKind } from "./ports.ts";
 
 const w = pickMakerWords("en").questions;
 
@@ -20,6 +21,40 @@ export async function keepAchievement(achievementId: string, userId: string, ear
 }
 
 export const earnersOf = (achievementId: string) => prisma().playerAchievement.count({ where: { achievementId } });
+
+/** The stat or event a game means by a code, unless its maker never listed it or has stopped it. */
+export const listedSignal = (gameId: string, kind: SignalKind, code: string) =>
+  prisma().gameSignal.findFirst({ where: { gameId, kind, code, stopped: false }, select: { id: true, lowerIsBetter: true } });
+
+/** Keeps a person's best value and when it was. The second of two at once waits for the first and is held against it, so the better one stays. */
+export async function keepBest({ id, lowerIsBetter }: { id: string; lowerIsBetter: boolean }, userId: string, value: number, at: Date) {
+  await prisma().$executeRaw`
+    INSERT INTO "PlayerStat" ("signalId", "userId", best, "at") VALUES (${id}, ${userId}, ${value}, ${at})
+    ON CONFLICT ("signalId", "userId") DO UPDATE SET best = EXCLUDED.best, "at" = EXCLUDED."at"
+    WHERE CASE WHEN ${lowerIsBetter} THEN EXCLUDED.best < "PlayerStat".best ELSE EXCLUDED.best > "PlayerStat".best END`;
+}
+
+/** Counts an event once more for a person and a day. */
+export async function countEvent(signalId: string, userId: string, day: string) {
+  await prisma().$executeRaw`
+    INSERT INTO "PlayerEvent" ("signalId", "userId", day, times) VALUES (${signalId}, ${userId}, ${day}::date, 1)
+    ON CONFLICT ("signalId", "userId", day) DO UPDATE SET times = "PlayerEvent".times + 1`;
+}
+
+interface Totals { id: string; code: string; name: string; stopped: boolean; people: number }
+
+/** Each stat of a game: how many people have one, and the middle of their best values. `reportedNumbers` hides the small groups. */
+export const statTotals = (gameId: string) => prisma().$queryRaw<(Totals & { lowerIsBetter: boolean; middle: number | null })[]>`
+  SELECT g.id, g.code, g.name, g."lowerIsBetter", g.stopped, count(p."userId")::int AS people,
+    percentile_disc(0.5) WITHIN GROUP (ORDER BY p.best) AS middle
+  FROM "GameSignal" g LEFT JOIN "PlayerStat" p ON p."signalId" = g.id
+  WHERE g."gameId" = ${gameId} AND g.kind = 'stat' GROUP BY g.id ORDER BY g."createdAt", g.id`;
+
+/** Each event of a game: how many people did it and how many times, after a day or ever. `reportedNumbers` hides the small groups. */
+export const eventTotals = (gameId: string, after: string | null) => prisma().$queryRaw<(Totals & { times: number })[]>`
+  SELECT g.id, g.code, g.name, g.stopped, count(DISTINCT p."userId")::int AS people, coalesce(sum(p.times), 0)::float8 AS times
+  FROM "GameSignal" g LEFT JOIN "PlayerEvent" p ON p."signalId" = g.id AND p.day > coalesce(${after}::date, '-infinity'::date)
+  WHERE g."gameId" = ${gameId} AND g.kind = 'event' GROUP BY g.id ORDER BY g."createdAt", g.id`;
 
 /** What a maker says about an achievement. In a draft, how to earn it is null until they have said it. */
 export interface AchievementAnswers { code: string; title: string; description: string; hidden: boolean }
@@ -62,16 +97,37 @@ function achievementStore(tx: Prisma.TransactionClient, gameId: string) {
 }
 export type AchievementStore = ReturnType<typeof achievementStore>;
 
+/** The kit page says a stat's or an event's id. The terminal says its kind and code, because one of each may share a code. */
+export type WhichSignal = { id: string } | { kind: SignalKind; code: string };
+const signal = { id: true, kind: true, code: true, name: true, lowerIsBetter: true, stopped: true } as const;
+
+/** Every stat and event a maker listed for a game, stopped ones too. */
+export const signalsFor = (gameId: string) =>
+  prisma().gameSignal.findMany({ where: { gameId }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: signal });
+
+function signalStore(tx: Prisma.TransactionClient, gameId: string) {
+  return {
+    signalBy: (which: WhichSignal) => tx.gameSignal.findFirst({ where: { gameId, ...which }, select: signal }),
+    addSignal: (data: { kind: SignalKind; code: string; name: string; lowerIsBetter: boolean }) =>
+      tx.gameSignal.create({ data: { ...data, gameId }, select: signal }),
+    saveSignal: (id: string, data: { name?: string; stopped: boolean }) => tx.gameSignal.update({ where: { id }, data, select: signal }),
+  };
+}
+
 /**
- * Runs one change to a maker's achievements with their game's row held, so the codes and the rows it looks at can't move
+ * Runs one change to what a maker lists with their game's row held, so the codes and the rows it looks at can't move
  * meanwhile. Only the game's own maker gets here, and nobody makes one for Ruken's own games.
  */
-export async function changingAchievements<T>(owner: MakerGame, work: (kept: AchievementStore) => Promise<T>): Promise<T> {
+async function changing<T>(owner: MakerGame, work: (tx: Prisma.TransactionClient, gameId: string) => Promise<T>): Promise<T> {
   if (owner.makerUserId === "ruken-custodian") throw new GameError(w.missing, 404);
   return gamesRepository().locked(owner.slug, owner.makerUserId, async (_, tx) => {
     const { id, state } = await tx.game.findUniqueOrThrow({ where: { slug: owner.slug }, select: { id: true, state: true } });
     if (id !== owner.id) throw new GameError(w.missing, 404);
     if (state === "taken_down") throw new GameError(w.locked);
-    return work(achievementStore(tx, id));
+    return work(tx, id);
   });
 }
+export const changingAchievements = <T>(owner: MakerGame, work: (kept: AchievementStore) => Promise<T>) =>
+  changing(owner, (tx, gameId) => work(achievementStore(tx, gameId)));
+export const changingSignals = <T>(owner: MakerGame, work: (kept: ReturnType<typeof signalStore>) => Promise<T>) =>
+  changing(owner, (tx, gameId) => work(signalStore(tx, gameId)));
