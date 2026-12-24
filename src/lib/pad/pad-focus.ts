@@ -420,7 +420,8 @@ export function startPad(options: PadOptions): () => void {
     // Nothing that way on screen: the box the focus scrolls in may hold more below or above. Only that box: a result
     // scrolled up out of its list is not above the search page's Back, which scrolls in no box of its own.
     const sameBox = scrollerOf(from);
-    const inBox = others.filter((control) => scrollerOf(control) === sameBox && !pinned(control));
+    // A pinned column taller than the window (a staff page's side) holds more of its own below, which a scroll shows.
+    const inBox = others.filter((control) => scrollerOf(control) === sameBox && (!pinned(control) || pinnedIn(control) === layer));
     index = nextBox(
       box,
       inBox.map(place),
