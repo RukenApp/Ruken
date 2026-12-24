@@ -199,6 +199,15 @@ describe("answering", () => {
       expect(await answers(id)).toEqual(split ? { [studio]: "yes", [other]: "yes" } : {});
     });
 
+  it.each([[["yes", "again"], ["agreed", "over"], 1], [["again", "yes"], ["open", "open"], 0]] as const)(
+    "never counts a yes from before the ask was made again: %j", async (replies, ends, split) => {
+      const studio = await maker(), [second, third] = [await person(), await person()], id = await asked(studio, { [studio]: 50, [second]: 30, [third]: 20 });
+      await says(id, second, "yes");
+      expect(await behind(row(id), replies.map(reply => () => says(id, reply === "yes" ? third : studio, reply)))).toEqual([...ends]);
+      expect(await versions(studio)).toHaveLength(split);
+      expect(await answers(id)).toEqual({ [studio]: "yes", [second]: split ? "yes" : null, [third]: "yes" });
+    });
+
   it("counts from the month after the one the last yes lands in, in Chicago", async () => {
     // The last second of March there is already April in UTC.
     const last = "2027-04-01T04:59:59Z", first = "2027-04-01T05:00:00Z";
@@ -236,9 +245,10 @@ describe("answering", () => {
     expect(await ask(studio, { [studio]: 70, [other]: 30 })).toEqual({ asked: expect.any(String) });
   });
 
-  it("is for those it names, and only the asker asks again or takes it back", async () => {
+  it("is for those it names, and only the asker asks again or takes it back, and never says no", async () => {
     const studio = await maker(), [other, stranger] = [await person(), await person()], id = await asked(studio, { [studio]: 60, [other]: 40 });
     for (const reply of ["again", "take_back"] as const) expect(await says(id, other, reply)).toBe("missing");
+    expect(await says(id, studio, "no")).toBe("missing");
     await sql.query("BEGIN");
     try {
       await sql.query(row(id));

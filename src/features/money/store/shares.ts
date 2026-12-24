@@ -105,7 +105,8 @@ export async function answerShares(askId: string, userId: string, reply: ShareRe
     }
 
     const own = parts.find(part => part.userId === userId);
-    if (!own) return "missing";
+    // The asker said yes by asking. Instead of a no, they take the ask back.
+    if (!own || reply === "no" && userId === studioUserId) return "missing";
     if (own.answer !== reply) await tx.sharePart.update({ where: { askId_userId: { askId, userId } }, data: { answer: reply, answeredAt: now } });
     if (!allAgreed(parts.map(part => part === own ? { answer: reply } : part))) return "open";
     await tx.splitVersion.create({ data: { studioUserId, askId, fromPeriod: splitStarts(now.getTime()), at: now,
