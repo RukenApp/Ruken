@@ -131,7 +131,7 @@ it("says what was decided on a game, by whom and when, once nothing about it wai
   const { make, press } = drive("/games/", "game.let_in"), { params, body, subject } = await make(db, {}), page = () => gamePage("games", params);
   expect(await page()).toMatchObject({ waiting: true, decision: null });
   expect((await asOwner(press, params, body)).status).toBe(200);
-  const { goesOutOn } = await db.gameReview.findFirstOrThrow({ where: { gameId: subject!.id } }), line = await db.staffRecord.findFirstOrThrow({ where: { subjectId: subject!.id } });
+  const { goesOutOn } = await db.gameReview.findFirstOrThrow({ where: { gameId: subject!.id } }), line = await db.staffRecord.findFirstOrThrow({ where: { subjectId: subject!.id, action: "game.let_in" } });
   const name = (await db.user.findUniqueOrThrow({ where: { id: me } })).name;
   expect(await page()).toMatchObject({ waiting: false, canRemove: false, decision: { did: "gameIn", by: { actor: "person", actorName: name }, at: line.at.toISOString(), day: goesOutOn!.toISOString().slice(0, 10) } });
   // An old take-down says nothing about a game that is up again.
