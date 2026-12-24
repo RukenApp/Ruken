@@ -224,24 +224,24 @@ it("deletes up to the day of a no that comes late, so what a newer yes allowed s
   expect(await events()).toEqual([]);
 }));
 
-it("deletes at its address only for whoever is signed in and the page was opened for, also while the account is held or leaving", () => inside(async () => {
+it("deletes at its address only for whoever is signed in and the page was opened for", () => inside(async () => {
   const { id } = await (await making()).add(DONE), url = new URL("https://app.test/api/me/events");
   const ask = async (locals: object, whose: string | undefined = eventsMark(one), origin = url.origin, ago?: unknown) => {
     await database.prisma.playerEvent.deleteMany({ where: { signalId: id } });
     await database.prisma.playerEvent.create({ data: { signalId: id, userId: one, day: new Date(EVE), times: 1 } });
-    const { status } = await DELETE({ url, locals: { viewer: null, held: null, pendingDeletion: null, ...locals },
+    const { status } = await DELETE({ url, locals: { choiceOf: null, ...locals },
       request: new Request(url, { method: "DELETE", headers: { origin }, body: JSON.stringify({ whose, ago }) }) } as never);
     return [status, (await events()).length];
   };
-  expect(await ask({ viewer: { userId: one } }, eventsMark(one), "https://evil.test")).toEqual([403, 1]);
+  expect(await ask({ choiceOf: one }, eventsMark(one), "https://evil.test")).toEqual([403, 1]);
   expect(await ask({})).toEqual([401, 1]);
-  expect(await ask({ viewer: { userId: two } }, eventsMark(two))).toEqual([204, 1]);
+  expect(await ask({ choiceOf: two }, eventsMark(two))).toEqual([204, 1]);
   // Somebody else signed in since the page was opened, or it doesn't say whose.
-  for (const whose of [eventsMark(two), one, ""]) expect(await ask({ viewer: { userId: one } }, whose), whose).toEqual([401, 1]);
-  for (const who of ["viewer", "held", "pendingDeletion"]) expect(await ask({ [who]: { userId: one } }), who).toEqual([204, 0]);
+  for (const whose of [eventsMark(two), one, ""]) expect(await ask({ choiceOf: one }, whose), whose).toEqual([401, 1]);
+  expect(await ask({ choiceOf: one })).toEqual([204, 0]);
   // The event is from a later day than a no of two days ago, or of any time before. What isn't a time counts as now.
   for (const [ago, left] of [[2 * 86_400_000, 1], [Number.MAX_SAFE_INTEGER, 1], [0, 0], [-86_400_000, 0], ["2", 0], [null, 0], [1.5, 0]] as const)
-    expect(await ask({ viewer: { userId: one } }, eventsMark(one), url.origin, ago), String(ago)).toEqual([204, left]);
+    expect(await ask({ choiceOf: one }, eventsMark(one), url.origin, ago), String(ago)).toEqual([204, left]);
 }));
 
 it("keeps nothing in production, and lets no maker add one, until Privacy covers it", () => inside(async () => {

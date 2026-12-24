@@ -14,7 +14,7 @@ async function layout(viewer: typeof member | null, more: object = {}, productio
   const url = new URL("https://example.test/feed");
   const root = { opensAt, placeOf: () => ({}), services: { sentryDsn: "", posthogKey: "" }, auth: { production } };
   const data = await load({
-    depends, url, request: new Request(url), locals: { viewer, root, ...more }, cookies: { get: () => undefined },
+    depends, url, request: new Request(url), locals: { viewer, choiceOf: viewer?.userId ?? null, root, ...more }, cookies: { get: () => undefined },
   } as never);
   expect(depends).toHaveBeenCalledWith("inbox:new");
   return data;
@@ -36,8 +36,8 @@ test("a page knows whose events a no deletes without their id, and of none while
   using count = spyOn(inbox, "inboxNew").mockResolvedValue(0);
   const { eventsOf } = await layout(member) as { eventsOf: string };
   expect(eventsOf).toMatch(/^[0-9a-f]{32}$/);
-  expect(await layout(null, { held: member })).toMatchObject({ eventsOf });
-  expect(await layout(null, { pendingDeletion: member })).toMatchObject({ eventsOf });
+  // Someone who is held or leaving has no viewer, and still a choice.
+  expect(await layout(null, { choiceOf: member.userId })).toMatchObject({ inboxNew: 0, eventsOf });
   expect(((await layout({ ...member, userId: "other" })) as { eventsOf: string }).eventsOf).not.toBe(eventsOf);
   expect(await layout(null)).toMatchObject({ eventsOf: null });
   expect(await layout(member, {}, true)).toMatchObject({ eventsOf: COVERED_SINCE === null ? null : eventsOf });

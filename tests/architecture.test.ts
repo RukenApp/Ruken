@@ -368,7 +368,7 @@ it("checks address shapes before queries and requires a strict Origin check on e
   expect(older.size).toBe(28);
   // Existing playtest and page handlers, and staff and v1 handlers using shared dispatch.
   const existing = new Set([
-    "api/playtest/[slug]", "api/pages/[handle]/report", "api/staff/games/[slug]", "api/staff/reports/[slug]",
+    "api/playtest/[slug]", "api/pages/[handle]/report", "api/staff/games/[slug]", "api/staff/games/[slug]/store", "api/staff/reports/[slug]",
     "api/v1/games/[game]/playtesters/[handle]",
   ]);
   function guards(path: string, source?: string) {
@@ -692,8 +692,9 @@ describe("the store and the kit", () => {
     "src/features/accounts/repository.ts leaveGames", "src/features/accounts/repository.ts heldFiles", "src/features/accounts/repository.ts finishDeletion",
     ...["extrasIn", "extraBy", "inStore", "addDraft", "saveDraft", "sendDraft", "dropDraft", "pictureIsFree", "extraPicture", "acceptExtra"].map(name => `src/features/store/selling-repository.ts ${name}`),
     ...["achievementsIn", "achievementBy", "inUse", "addDraft", "saveDraft", "sendDraft", "dropDraft", "acceptAchievement"].map(name => `src/features/kit/repository.ts ${name}`),
-    ...["holdListing", "waitingListings", "decideListing", "withReasons"].map(name => `src/features/checks/repository.ts ${name}`),
+    ...["holdListing", "waitingListing", "waitingListings", "decideListing", "withReasons"].map(name => `src/features/checks/repository.ts ${name}`),
     "src/features/gethelp/repository.ts listingNews",
+    "src/features/staff/store/reads.ts waitingCounts", "src/features/staff/store/first-week.ts listingsIn",
   ];
   const drafts = (readers: string[]) => (one: Source) => uses(one, ["extraDraft", "achievementDraft"])
     .filter(({ home }) => one[0] === players || !readers.includes(`${one[0]} ${home}`)).map(({ text }) => `${one[0]} reads a draft: ${text}`);

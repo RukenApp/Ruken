@@ -34,7 +34,7 @@
   const sells = $derived(["bag", selling.title, !store ? selling.failed : store.closed ? selling[store.closed] : selling.tile(store.selling, store.waiting), base + "/store"] as const);
   const earns = $derived(awards === undefined ? [] : [["star", achievements.title, !awards ? achievements.failed : view === "off" ? achievements.gameOff
     : achievements.tile(awards.live, awards.waiting), base + "/achievements"]] as const);
-  const uses = $derived(["code", kit.title, kit.tile(awards !== undefined), base + "/kit"] as const);
+  const uses = $derived(["code", kit.title, awards === undefined ? kit.tileClosed : kit.tile, base + "/kit"] as const);
   /** While a new game waits, and while it is off, only its store, its achievements and the kit have something to open. */
   const rooms = $derived(view === "waiting" || view === "off" ? [sells, ...earns, uses] : [
     ["edit", r.page, r.pageHint, base + "/page"],

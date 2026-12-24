@@ -84,7 +84,7 @@
       {/if}
       {#if sent}<p class="hint" role="status">{w.seen(w.why[sent])}</p>{/if}
     {:else}
-      <p class="hint">{(own ? w.ownLine : w.line)(bought)}</p>
+      <p class="hint">{own ? (bought ? w.ownBoughtLine : w.ownLine) : bought ? w.boughtLine : w.line}</p>
       <Button wide variant="quiet" onclick={() => { why = ""; phase = "asking"; }}>{w.show}</Button>
     {/if}
   </Tile>
