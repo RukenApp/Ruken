@@ -3,6 +3,7 @@
   import { getContext, onMount, tick, untrack } from "svelte";
   import { PAD_MENU } from "../../lib/pad/pad-focus.ts";
   import GamepadKeyboard from "../../lib/ui/GamepadKeyboard.svelte";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { createAsks } from "./asks.ts";
   import { createBeatReporter } from "./attention.ts";
   import { FIRST_PLACE, type TabPlace } from "./menu-tab.ts";
@@ -44,14 +45,16 @@
   const asks = createAsks();
   /** What the game is told. Nothing bought is ever taken away, so it only grows. */
   let owned = untrack(() => store?.owned ?? []);
-  /** Whether that was read. If not, what turns up later wasn't bought just now. */
+  /** Whether that was read. Until it is, the game is told nothing of it, and what turns up then wasn't bought just now. */
   let known = untrack(() => !!store?.owned);
-  /** The kit has said it is ready. A game made without it is told nothing it doesn't know. */
+  /** The game has the kit, which has said that it is ready. Only the kit is told what this person owns. */
   let kit = false;
   let buying = $state.raw<{ code: string; opened: boolean }>();
   /** While this holds, a press does nothing: it was meant for the game. */
   let resting = $state(false);
   let rest: ReturnType<typeof setTimeout> | undefined;
+  /** The finger or button that is down went down while presses rested, so letting it go presses nothing either. */
+  let early = false;
   const REST_MS = 1000;
 
   /** Fetched with the first note, when the connection has just brought it. If it doesn't come, the next note asks again. */
@@ -82,11 +85,11 @@
   }
   function onready(sound?: boolean) {
     // The kit always says whether its game takes sound, and keeps what the game reports until it is answered. A ready
-    // without `sound` comes from a game made without the kit: it takes sound, and is told only what has changed.
+    // without `sound` comes from a game made without the kit: it takes sound, and hears of it once it isn't as the game began.
     ready ||= sound ?? true;
     kit ||= sound !== undefined;
     if (muted || sound !== undefined) frame?.send({ type: "ruken:mute", muted });
-    if (store && sound !== undefined) frame?.send({ type: "ruken:owned", codes: owned });
+    if (known && sound !== undefined) frame?.send({ type: "ruken:owned", codes: owned });
     if (now === "paused") frame?.send({ type: "ruken:pause" });
   }
   function mute() {
@@ -112,19 +115,21 @@
 
   function own(extras: OwnedExtra[], isNew: boolean) {
     const fresh = extras.filter(({ code }) => !owned.includes(code));
-    if (!fresh.length) return;
+    // Owning nothing is worth saying once, when it is first known.
+    if (!fresh.length && isNew) return;
     owned = [...owned, ...fresh.map(({ code }) => code)];
     if (kit) frame?.send({ type: "ruken:owned", codes: owned });
     if (isNew) tell(...fresh.map(({ name }) => ({ kind: "owned", name }) as const));
   }
   /** Reads what this person owns again. It finds a payment whose answer was lost. */
   async function recheck() {
-    if (!store?.words) return;
-    own(await store.read(), known);
+    if (!store?.there) return;
+    const extras = await store.read(), before = known;
     known = true;
+    own(extras, before);
   }
   async function ask(code: string) {
-    const free = () => now === "playing" && !!store?.words && !owned.includes(code);
+    const free = () => now === "playing" && !!store?.there && !owned.includes(code);
     if (!await asks.take(free, async () => { await recheck(); return store!.mayOpen(code); })) return;
     buying = { code, opened: true };
     pause();
@@ -142,18 +147,39 @@
     if (opened || bought) await keep();
     if (!bought) await recheck().catch(() => {});
   }
-  /** A game can put the card where someone is pressing already. So nothing on it can be pressed until a second has passed
-   * without a press, by finger, key or gamepad. */
+  /** A game can put the card where someone is pressing or steering already. So nothing on it can be pressed until a second has
+   * passed in which no finger, key or gamepad did anything. */
   function hold() {
     resting = true;
     clearTimeout(rest);
     rest = setTimeout(() => { resting = false; }, REST_MS);
   }
-  function press(event: MouseEvent) {
+  // What someone does in that second goes on as ever, and starts it again. A held key or direction repeats, and a gamepad's moves
+  // come as arrow keys. Escape closes the card, so it doesn't count.
+  $effect(() => {
     if (!resting) return;
+    const events = new AbortController();
+    const steer = (event: Event) => {
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : event instanceof PointerEvent && !event.buttons) return;
+      hold();
+    };
+    for (const type of ["keydown", "pointerdown", "pointermove", "touchmove"])
+      window.addEventListener(type, steer, { capture: true, passive: true, signal: events.signal });
+    return () => events.abort();
+  });
+  function press(event: MouseEvent) {
+    // A key's click and a gamepad's come with no pointer, and `detail` 0.
+    if (!resting && !(early && event.detail)) return;
     event.preventDefault();
     event.stopImmediatePropagation();
-    hold();
+    if (resting) hold();
+  }
+  /** A paused game is inert, and may still take the focus by itself, and the keys with it. The card on top takes it back. */
+  function reclaim() {
+    // The browser says who has it only once this event is over.
+    setTimeout(() => {
+      if (now === "paused" && document.activeElement?.matches("iframe")) giveFocus([...document.querySelectorAll<HTMLElement>("dialog[open]")].at(-1));
+    });
   }
 
   function menu() {
@@ -199,6 +225,7 @@
     window.addEventListener(PAD_MENU, menu, options);
     document.addEventListener("fullscreenchange", screen, options);
     if (sample) return () => events.abort();
+    if (!known || !store?.words) void recheck().catch(() => {});
 
     let stopped = false;
     const report = createBeatReporter(performance.now(), async attentive => {
@@ -222,7 +249,7 @@
   });
 </script>
 
-<svelte:window onclickcapture={press} />
+<svelte:window onclickcapture={press} onpointerdowncapture={() => { early = resting; }} onblur={reclaim} onfocusin={reclaim} />
 {#snippet extras()}
   {@render store?.list({ read: recheck, onbuy: code => { buying = { code, opened: false }; } })}
 {/snippet}

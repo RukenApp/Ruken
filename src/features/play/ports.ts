@@ -24,7 +24,9 @@ export interface OwnedExtra { code: string; name: string }
 export interface PlayStore {
   /** What this person owned as the play began, or null when that couldn't be read. */
   readonly owned: string[] | null;
-  /** What the paused card calls it, or nothing when the store has nothing for this person. */
+  /** Whether there may be a store to read. It is true when nobody could say yet. */
+  readonly there: boolean;
+  /** What the paused card calls it, or nothing while no reading has found anything in it for this person. */
   readonly words?: { title: string; whole: string };
   /** Reads the store again, and gives what this person owns in it. */
   read(): Promise<OwnedExtra[]>;

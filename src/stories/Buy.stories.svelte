@@ -44,5 +44,6 @@
 <Story asChild name="paid">{@render flow({ extra: row({ owned: true }) })}</Story>
 <Story asChild name="gone">{@render flow({ extra: undefined })}</Story>
 <Story asChild name="ask to sign in">{@render flow({ step: "sign-in" })}</Story>
+<Story asChild name="ask to join over a game">{@render flow({ step: "join", playing: true })}</Story>
 <Story asChild name="start the age check">{@render flow({ step: "age-check" })}</Story>
 <Story asChild name="waiting for the age check">{@render flow({ step: "age-check", result: "waiting" })}</Story>

@@ -328,6 +328,12 @@ test("a maker's test sends nothing", async ({ page }) => {
   expect(sent).toEqual([]);
 });
 
+test("over a game, joining is asked first, with a way to stay", async ({ page }) => {
+  await open(page, "ask to join over a game");
+  await expect(card(page)).toContainText("You have to join Ruken to buy this. Joining closes Moss Runner.");
+  await expect(card(page).locator(".actions button")).toHaveText(["Join Ruken", "Stay in the game"]);
+});
+
 test("someone who passed the age check in another tab gets the ways to pay back", async ({ page }) => {
   const sent = await answers(page, { state: "age-check" }, yours);
   await page.route("**/api/accounts/age-check/start", route => route.fulfill({ json: { passed: true } }));

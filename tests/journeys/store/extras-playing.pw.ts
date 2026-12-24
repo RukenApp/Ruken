@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../../../src/lib/words/en.ts";
 import { checkPage } from "../inbox/check-page.ts";
-import { PAD, plugInPad, pressPad, walkTo } from "../../support/pad.ts";
+import { holdPad, PAD, plugInPad, pressPad, walkTo } from "../../support/pad.ts";
 import { openApp, tabKey } from "../../support/phone.ts";
 import { player, playing, screen } from "../../support/playing.ts";
 import { waitForState } from "../../support/wait.ts";
@@ -118,6 +118,159 @@ test("a game opens the buy card and only the person can pay", async ({ page }) =
     await playing(page);
     await expect(game).toHaveAttribute("data-owned", "frog-island");
     expect(await mine(who)).toEqual([["frog-island", 299]]);
+  } finally { await who.cleanup(); }
+});
+
+test("a card that a game opened can't be pressed while someone still steers", async ({ page }) => {
+  const who = await player(page);
+  try {
+    await page.clock.install();
+    await plugInPad(page);
+    const { ask } = await play(page);
+    const apple = button(page, "Apple Pay");
+    const nothingStarted = async (buying: "resting" | "open") => {
+      await expect(screen(page)).toHaveAttribute("data-buying", buying);
+      await expect(card(page).locator('.body [data-state="choosing"]')).toBeAttached();
+    };
+    // A direction that was held before the card came up, for longer than a second, and then A.
+    await holdPad(page, PAD.down, true);
+    await ask("frog-island");
+    await expect(card(page)).toBeVisible();
+    await page.clock.runFor(2000);
+    await nothingStarted("resting");
+    await pressPad(page, PAD.a);
+    await nothingStarted("resting");
+
+    // The same with a key, and Enter.
+    await page.keyboard.down("ArrowDown");
+    await holdPad(page, PAD.down, false);
+    for (let i = 0; i < 5; i++) {
+      await page.clock.runFor(400);
+      await page.keyboard.down("ArrowDown");
+    }
+    await nothingStarted("resting");
+    await apple.focus();
+    await page.keyboard.press("Enter");
+    await page.keyboard.up("ArrowDown");
+    await nothingStarted("resting");
+
+    // The same with a swipe, and a tap.
+    const box = (await card(page).boundingBox())!, x = box.x + box.width / 2, y = box.y + 30;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let i = 1; i <= 5; i++) {
+      await page.clock.runFor(400);
+      await page.mouse.move(x, y + i * 4);
+    }
+    await page.mouse.up();
+    await apple.click();
+    await nothingStarted("resting");
+
+    // A finger that went down too early and stays there presses nothing when it is lifted.
+    const at = (await apple.boundingBox())!;
+    await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+    await page.mouse.down();
+    await page.clock.runFor(1500);
+    await nothingStarted("open");
+    await page.mouse.up();
+    await nothingStarted("open");
+    expect(await mine(who)).toEqual([]);
+
+    await apple.click();
+    await playing(page);
+    expect(await mine(who)).toEqual([["frog-island", 299]]);
+  } finally { await who.cleanup(); }
+});
+
+test("a paused game that takes the focus gives it back to the card on top", async ({ page }) => {
+  const who = await player(page);
+  try {
+    const { game, ask } = await play(page);
+    const take = async () => {
+      await game.evaluate(body => {
+        const box = document.createElement("input");
+        body.append(box);
+        window.focus();
+        box.focus();
+      });
+      // The page hears of it a moment later, in a frame of another address.
+      await page.evaluate(() => new Promise(done => requestAnimationFrame(() => setTimeout(done, 100))));
+    };
+    await button(page, words.playCard.menu).click();
+    await waitForState(page.locator("[data-play-card]"), "open");
+    await take();
+    await page.keyboard.press("Escape");
+    await waitForState(screen(page), "playing");
+    await ask("frog-island");
+    await expect(card(page)).toBeVisible();
+    await take();
+    expect(await card(page).evaluate(one => one.contains(document.activeElement))).toBe(true);
+    await page.keyboard.press("Escape");
+    await expect(card(page)).toHaveCount(0);
+    await waitForState(screen(page), "playing");
+  } finally { await who.cleanup(); }
+});
+
+test("a game isn't told that someone owns nothing when nobody could read it", async ({ page }) => {
+  const who = await player(page);
+  try {
+    await openApp(page, "/g/test-store-frog");
+    const { extras: sold } = await (await page.request.get("/api/games/test-store-frog/extras")).json();
+    const { id } = sold.find(({ code }: { code: string }) => code === "frog-island");
+    const bought = await page.request.post(`/api/extras/${id}/buy`, {
+      headers: { origin: new URL(page.url()).origin }, data: { method: "card", token: "fake-card", version: 1 },
+    });
+    expect(await bought.json()).toEqual({ state: "yours" });
+    // The page as it comes when neither reading ended in time (-1 is Kit's undefined).
+    await page.route("**/play/test-store-frog/__data.json*", async route => {
+      const answer = await (await route.fetch()).json();
+      for (const node of answer.nodes) {
+        if (!node?.data?.[0] || !("owned" in node.data[0])) continue;
+        node.data[0].owned = -1;
+        node.data[node.data[0].extras].unread = node.data.push(true) - 1;
+      }
+      await route.fulfill({ json: answer });
+    });
+    let looked = 0;
+    await page.route(STORE, route => ++looked === 1 ? route.fulfill({ status: 500 }) : route.continue());
+    await page.locator(".actions .play").click();
+    const game = (await playing(page)).contentFrame().locator("body");
+    await game.evaluate(body => (window as unknown as { ruken: Kit }).ruken.onowned(codes => { body.dataset.owned = codes.join(" "); }));
+    // It is read again at once. That fails too, so the game still knows nothing.
+    await expect.poll(() => looked).toBe(1);
+    await button(page, words.playCard.menu).click();
+    await waitForState(page.locator("[data-play-card]"), "open");
+    await expect(button(page, "Extras")).toHaveCount(0);
+    await expect(game).not.toHaveAttribute("data-owned");
+    await page.evaluate(() => dispatchEvent(new Event("online")));
+    await expect(game).toHaveAttribute("data-owned", "frog-island");
+    await expect(button(page, "Extras")).toBeVisible();
+    // It was theirs before, so nothing says that it is new.
+    await button(page, "Keep playing").click();
+    await waitForState(screen(page), "playing");
+    await expect(page.getByText("Frog Island is yours")).toHaveCount(0);
+  } finally { await who.cleanup(); }
+});
+
+test("someone who has to join first is told that the game closes, and can stay", async ({ page }) => {
+  const who = await player(page);
+  try {
+    await page.route(STORE, async route => route.fulfill({ json: { ...await (await route.fetch()).json(), step: "join" } }));
+    await play(page);
+    await openExtras(page);
+    const first = page.getByRole("dialog", { name: "Frog Island", exact: true });
+    await buyFrog(page).click();
+    await expect(first).toContainText("Joining closes Test Frog Hop.");
+    await checkPage(page);
+    await button(page, "Stay in the game").click();
+    await expect(first).toHaveCount(0);
+    await expect(extras(page)).toHaveAttribute("data-extras", "ready");
+    await expect(page).toHaveURL("/play/test-store-frog");
+    // This person is a member, so joining sends them straight on to the extra.
+    await buyFrog(page).click();
+    await button(page, "Join Ruken").click();
+    await expect(page).toHaveURL("/g/test-store-frog/store?buy=frog-island");
+    expect(await mine(who)).toEqual([]);
   } finally { await who.cleanup(); }
 });
 

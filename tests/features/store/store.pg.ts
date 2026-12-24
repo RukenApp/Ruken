@@ -227,13 +227,49 @@ it("says the store didn't load, and the rest of the game page is as it was", () 
   expect(await storeLoad(event)).toMatchObject({ store: { state: "failed" } });
 }));
 
-it("tells a play what its player owns, whether or not anyone can buy, and gives Extras to a game that has some for them", () => inside(async () => {
+/** A play of a game, as its page asks for it. */
+const playing = (person: Viewer, production = false, of = slug) => {
   const play = { passSecret: "example", siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "" };
-  const event = (person: Viewer, production = false, of = slug) => ({
+  return {
     url: new URL("https://example.test/play/" + of), params: { slug: of }, parent: async () => ({ languages: ["en"] }), setHeaders() {}, getClientAddress: () => "test",
     request: new Request("https://example.test/"), cookies: { get: () => undefined }, locals: { viewer: person, root: { auth: { production }, play } },
-  }) as never;
-  const other: Viewer = { ...viewer, userId: storeId("leaver") }, title = "Extras";
+  } as never;
+};
+type Told = { play: object; owned: string[] | null; extras?: { title: string; unread: boolean } };
+
+/** Starts a play while these reads of extras fail, or never end. */
+async function without({ owned, store }: { owned?: () => Promise<never>; store?: () => Promise<never> }, production = false) {
+  const client = new Proxy({} as typeof logged, { get(_, name) {
+    if (name === "gameExtra" && owned) return { findMany: owned };
+    const value: unknown = Reflect.get(logged, name);
+    if (name === "$queryRaw" && store) return (query: { sql?: string }, ...rest: unknown[]) =>
+      query.sql?.includes('"GameExtra"') ? store() : (value as (...all: unknown[]) => unknown).call(logged, query, ...rest);
+    return typeof value === "function" ? value.bind(logged) : value;
+  } });
+  let told!: Told;
+  await databasePerRequest(() => client as unknown as TestDatabase["prisma"], () => {})({
+    event: {} as never, resolve: async () => { told = await playLoad(playing(viewer, production)) as Told; return new Response(); },
+  });
+  return told;
+}
+
+it("starts a game whose store can't be read, or is slow, and says that it doesn't know", async () => {
+  const fails = async () => { throw new Error("no answer"); }, hangs = () => new Promise<never>(() => {});
+  for (const read of [fails, hangs]) {
+    const began = Date.now(), told = await without({ owned: read, store: read });
+    expect(Date.now() - began).toBeLessThan(3000);
+    expect(told).toMatchObject({ play: { game: { slug } }, owned: null, extras: { title: "Extras", unread: true } });
+    // The store says what they own as well.
+    expect(await without({ owned: read })).toMatchObject({ owned: ["frog-island"], extras: { unread: false } });
+    expect(await without({ store: read })).toMatchObject({ owned: ["frog-island"], extras: { unread: true } });
+  }
+  // While buying isn't open there is no store, which is known without reading one.
+  const off = await without({ owned: fails, store: fails }, true);
+  expect([off.owned, off.extras]).toEqual([null, undefined]);
+}, 20_000);
+
+it("tells a play what its player owns, whether or not anyone can buy, and gives Extras to a game that has some for them", () => inside(async () => {
+  const event = playing, other: Viewer = { ...viewer, userId: storeId("leaver") }, title = "Extras";
   queries = [];
   expect(await playLoad(event(viewer))).toMatchObject({ play: { game: { slug } }, owned: ["frog-island"], extras: { title, whole: "The whole store" } });
   // One read of the store and one of what they own.

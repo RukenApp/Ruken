@@ -648,10 +648,14 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - `tests/journeys/store/extras-playing.pw.ts` › `an extra bought while playing unlocks in the game`
 - `tests/journeys/store/extras-playing.pw.ts` › `a game opens the buy card and only the person can pay`
+- `tests/journeys/store/extras-playing.pw.ts` › `a card that a game opened can't be pressed while someone still steers`
+- `tests/journeys/store/extras-playing.pw.ts` › `a paused game that takes the focus gives it back to the card on top`
+- `tests/journeys/store/extras-playing.pw.ts` › `a game isn't told that someone owns nothing when nobody could read it`
+- `tests/journeys/store/extras-playing.pw.ts` › `someone who has to join first is told that the game closes, and can stay`
 - `tests/journeys/store/extras-playing.pw.ts` › `a game that asks for what this person can't buy opens nothing and hears nothing`
 - `tests/journeys/store/extras-playing.pw.ts` › `a payment whose answer was lost while playing is told in the game`
 - `tests/journeys/store/extras-playing.pw.ts` › `an extra is bought while playing with keys alone, and Extras rests with no connection`
 - `tests/journeys/store/extras-playing.pw.ts` › `an extra is bought while playing with a gamepad`
 - The ten seconds, one ask at a time, and an answer that comes too late: `tests/features/play/asks.test.ts`.
-- What a play is told, who has Extras, and no trace of a store while buying is off: `tests/features/store/store.pg.ts` and `extras-route.test.ts`.
+- What a play is told, also when the store is slow or can't be read, who has Extras, and no trace of a store while buying is off: `tests/features/store/store.pg.ts` and `extras-route.test.ts`.
 - Extras at the four layouts, loading and failed, and one press back to the game: the stories of `Play/PlayScreen`, checked by `tests/stories/play-extras.pw.ts` and the catalogue.

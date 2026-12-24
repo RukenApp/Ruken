@@ -29,6 +29,8 @@ export const words = {
     older: "This extra changed after you started to pay. You pay the price from then.",
     test: "This is a test. Nobody pays.",
     signIn: (name: string) => `Then ${name} stays with your account. After you sign in, you go straight back to buying it.`,
+    // Over a game, joining first.
+    join: (game: string) => `You have to join Ruken to buy this. Joining closes ${game}.`, stay: "Stay in the game",
     // Until real payments are in, a test card and a test wallet stand where Coinflow's own form will be.
     testCard: "Pick a test card", works: "A card that works", turnedDown: "A card that's turned down",
     walletYes: "Say yes", walletNo: "Say no",

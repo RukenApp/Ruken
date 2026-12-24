@@ -65,7 +65,8 @@
     switch (data.type) {
       case "ruken:owned": change("owned", data.codes); break;
       case "ruken:buy-card": change("buycard", data.open); break;
-      case "ruken:pause": change("pause", true); break;
+      // The card over a paused game needs the mouse.
+      case "ruken:pause": document.exitPointerLock?.(); change("pause", true); break;
       case "ruken:resume": change("pause", false); break;
       case "ruken:mute": change("mute", data.muted); break;
       case "ruken:restart": calls.restart?.(); break;

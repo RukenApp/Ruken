@@ -20,13 +20,15 @@
   import type { BuyStep, ShownRow } from "./rows.ts";
 
   type Gate = ComponentProps<typeof GrownUpGate>;
-  let { extra, step, game, test = false, opened, result, from, refresh, onplay, onbought, onclose }: {
+  let { extra, step, game, test = false, playing = false, opened, result, from, refresh, onplay, onbought, onclose }: {
     /** The extra as its store shows it, or nothing when it isn't in there. */
     extra?: ShownRow;
     step: BuyStep;
     game: { name: string; slug: string; marks: Gate["marks"] };
     /** The maker's own test (section 6.4): nothing is sent, and nobody pays. */
     test?: boolean;
+    /** It is over a game, which closes when the person goes to join. */
+    playing?: boolean;
     /** The game opened the card, not the person. */
     opened?: boolean;
     /** What an age check that came back here said. */
@@ -194,9 +196,8 @@
   function account(path: "/sign-in" | "/sign-up") {
     void goto(resolve(`${path}?next=${encodeURIComponent(back)}`), { shallow: true, reset: false, state: { account: true } });
   }
-  $effect(() => {
-    if (turn === "join") void goto(resolve(`/join?next=${encodeURIComponent(back)}`), { replace: true });
-  });
+  const join = () => void goto(resolve(`/join?next=${encodeURIComponent(back)}`), { replace: true });
+  $effect(() => { if (turn === "join" && !playing) join(); });
   $effect(() => {
     if (turn !== "age-check" || result !== "waiting") return;
     const timer = setInterval(() => void refresh?.(), 3000);
@@ -236,6 +237,14 @@
   <Card open title={extra?.name ?? store.title} {onclose}>
     <p role="alert" data-state={turn}>{turn === "gone" ? w.gone : store.paused}</p>
     {#snippet actions()}<Button wide onclick={onclose}>{w.back}</Button>{/snippet}
+  </Card>
+{:else if turn === "join" && playing && extra}
+  <Card open title={extra.name} {onclose}>
+    <p data-state={turn}>{w.join(game.name)}</p>
+    {#snippet actions()}
+      <Button wide onclick={join}>{store.membership.join}</Button>
+      <Button wide variant="quiet" onclick={onclose}>{w.stay}</Button>
+    {/snippet}
   </Card>
 {:else if turn === "sign-in" && extra}
   <SignInAskCard open line={w.signIn(extra.name)} {onclose} onsignin={() => account("/sign-in")} onmake={() => account("/sign-up")} />
