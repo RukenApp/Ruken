@@ -35,7 +35,7 @@
 <Story asChild name="Safety empty"><Safety onback={() => {}} view={none} /></Story>
 <Story asChild name="Safety answering"><Safety onback={() => {}} {view} sample={{ answer: { answer: "yes" } }} /></Story>
 <Story asChild name="Safety saying no"><Safety onback={() => {}} {view} sample={{ answer: { answer: "no" } }} /></Story>
-<Story asChild name="Safety with asks to look again"><Safety onback={() => {}} {view} again={2} /></Story>
+<Story asChild name="Safety with asks to look again"><Safety onback={() => {}} {view} again={{ n: 2, others: 1 }} /></Story>
 
 <Story asChild name="Appeals ready"><Appeals onback={() => {}} view={looks} /></Story>
 <Story asChild name="Appeals alone"><Appeals onback={() => {}} view={banned} /></Story>

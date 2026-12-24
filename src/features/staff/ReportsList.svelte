@@ -15,6 +15,7 @@
   import { sortedBy } from "./finding.ts";
   import LookAgainRow from "./LookAgainRow.svelte";
   import ReasonCard from "./ReasonCard.svelte";
+  import type { LooksWaiting } from "./rooms/appeals.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { age, choicesOf, pageReasons, visit, type ReportQueue, type ReportRow } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
@@ -22,8 +23,8 @@
   type Go = "take" | "leave" | "down";
   type Result = "done" | "gone" | "changed" | "limited" | "failed";
   type Show = "everything" | "yours";
-  let { view, again = 0, onback, sample }: {
-    view: ReportQueue; /** How many asks to look again wait. */ again?: number; onback?: () => void;
+  let { view, again, onback, sample }: {
+    view: ReportQueue; /** The asks to look again that wait. */ again?: LooksWaiting; onback?: () => void;
     sample?: { show?: Show; picked?: number; ask?: "leave" | "down"; results?: Result[]; said?: string };
   } = $props();
   const uid = $props.id();
@@ -144,7 +145,7 @@
 </script>
 
 <StaffPage {onback} title={staff.reports} room="reports" back="/staff/desk" phase={shown.length ? "ready" : "empty"} blocked={!!ask}>
-  {#if again}<LookAgainRow n={again} />{/if}
+  {#if again?.n}<LookAgainRow {...again} />{/if}
   <Chips label={staff.reports} chips={[{ value: "everything", label: w.everything }, { value: "yours", label: w.yours }]}
     bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => { picked = []; }} />
   {#if shown.length}<p>{w[sortedBy(shown)]}</p>{/if}

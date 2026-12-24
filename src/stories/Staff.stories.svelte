@@ -108,7 +108,7 @@
 <Story asChild name="CaseScreen files not copied"><CaseScreen onback={() => {}} view={{ ...view, waiting: false, canRemove: false, rest: "not_copied" }} /></Story>
 <Story asChild name="CaseScreen take down"><CaseScreen onback={() => {}} {view} initial="take-down" /></Story>
 <Story asChild name="ReportsList ready"><ReportsList onback={() => {}} view={reports} /></Story>
-<Story asChild name="ReportsList with asks to look again"><ReportsList onback={() => {}} view={reports} again={2} /></Story>
+<Story asChild name="ReportsList with asks to look again"><ReportsList onback={() => {}} view={reports} again={{ n: 1, others: 1 }} /></Story>
 <Story asChild name="ReportsList yours"><ReportsList onback={() => {}} view={reports} sample={{ show: "yours" }} /></Story>
 <Story asChild name="ReportsList none yours"><ReportsList onback={() => {}} view={{ ...reports, rows: reports.rows.slice(0, 1) }} sample={{ show: "yours" }} /></Story>
 <Story asChild name="ReportsList picked"><ReportsList onback={() => {}} view={noGames} sample={{ picked: 3 }} /></Story>
