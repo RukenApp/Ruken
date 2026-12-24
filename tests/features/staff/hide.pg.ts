@@ -1,6 +1,7 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, HELP_MESSAGES, MEMBERS, REVIEWS, seed } from "../../../scripts/seed-preview.ts";
 import { beginDeletion, cancelDeletion, finishDeletion } from "../../../src/features/accounts/repository.ts";
+import { lockWords } from "../../../src/features/childsafety/childsafety.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import { decideHidden, waitingCounts } from "../../../src/features/staff/repository.ts";
 import { decide as decideHelp } from "../../../src/features/gethelp/gethelp.ts";
@@ -378,6 +379,18 @@ describe("a decision on a post while an account it is about is being deleted", (
     expect([await db.talk.count({ where: { id: talkId } }), await db.talkReport.count({ where: { userId: leaving } }), await status(leaving)]).toEqual([0, 0, "deleted"]);
     expect(await db.heldPost.findUniqueOrThrow({ where: { id } })).toMatchObject({ decision: "kept_hidden", decidedById: rae });
   });
+});
+
+it.each(kinds)("leaves a hidden %s to the Owner while they have a case about its words", async kind => {
+  const { id } = await hide(kind), before = (await inside(waitingCounts)).held, { id: postId } = POSTS[kind];
+  await db.$transaction(tx => lockWords(tx, { kind, id: postId, lockedKey: `locked/words/${kind}/${crypto.randomUUID()}.txt`, sentAt: ago(6), writerId: writer, aiCallId: null }, new Date()));
+  expect([(await queue()).posts, (await inside(waitingCounts)).held]).toEqual([[], before - 1]);
+  expect([await decide(id, true), await decide(id, false)]).toEqual(["gone", "gone"]);
+  expect([await POSTS[kind].read(), (await held()).length]).toMatchObject([{ hiddenAt: expect.any(Date), hiddenById: null }, 1]);
+  // Once the Owner says that it isn't harm, it waits for staff like any other.
+  await db.childSafetyCase.updateMany({ where: { subjectId: postId, notHarmAt: null }, data: { notHarmAt: new Date(), notHarmById: "owner" } });
+  expect((await queue()).posts!.map(post => post.id)).toEqual([id]);
+  expect(await decide(id, false)).toEqual({ writer });
 });
 
 it("gives two people deciding at once one answer, and puts back nothing a person hid", async () => {

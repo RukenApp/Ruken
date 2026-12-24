@@ -54,9 +54,9 @@ async function watchFor({ staff }: Access, now: Date): Promise<DeskView["watch"]
     if (action === "sign_in") people.set(actorId, { name: actorName, at: [...people.get(actorId)?.at ?? [], at] });
   // The newest line is the first.
   const newest = (action: string) => lines.find(line => line.action === action), why = newest("ai.stopped")?.detail?.why;
-  const refused = newest("ai.refused") ? ["refused" as const] : [], shut = why === "key" || why === "money" ? [why] : [];
-  // With the free checker turned away too, that line says it all.
-  const stopped = (await stoppedNow()).filter(what => !shut.length || !what.startsWith("rest_"));
+  const refused = newest("ai.refused") ? ["refused" as const] : [], all = await stoppedNow(), rests = all.some(what => what.startsWith("rest_"));
+  // With the free checker turned away too, that line says it all. Our AI has a Try again only while the full check rests.
+  const shut = why === "key" || why === "money" ? [rests ? `${why}_again` as const : why] : [], stopped = all.filter(what => !shut.length || !what.startsWith("rest_"));
   return { stopped: [...stopped, ...refused, ...shut], signIns: [...people.values()], locked: lines.filter(({ action }) => action === "sign_in.locked").map(({ actorName, at }) => ({ name: actorName, at })),
     looks: (await looksLately(now)).filter(({ n }) => n >= MANY_LOOKS) };
 }

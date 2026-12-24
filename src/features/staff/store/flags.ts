@@ -12,10 +12,13 @@ import { waitingFlags } from "./reads.ts";
 const flagView = ({ wouldHide, reason: saw }: { wouldHide: boolean; reason: string }): AiView =>
   wouldHide ? { state: "sure", verdict: "no", saw } : { state: "unsure", verdict: "unsure", saw };
 
-/** The cards that wait, the most serious first, and whether there are more than fit. One whose post or person is gone by now is left out. */
+/**
+ * The cards that wait, the most serious first, and whether there are more than fit. The few about people never fall off behind the
+ * posts, as each is about a lot of posts at once. One whose post or person is gone by now is left out.
+ */
 export async function flagged() {
-  const all = await waitingFlags(), first = all.slice(0, MOST_POSTS), people = first.filter(({ kind }) => kind === "person");
-  const about = first.filter(({ kind }) => kind !== "person").map(({ kind, thingId, ...flag }) => ({ ...flag, kind: kind as PostKind, id: thingId }));
+  const all = await waitingFlags(), people = all.filter(({ kind }) => kind === "person").slice(0, MOST_POSTS);
+  const first = all.filter(({ kind }) => kind !== "person").slice(0, MOST_POSTS - people.length), about = first.map(({ kind, thingId, ...flag }) => ({ ...flag, kind: kind as PostKind, id: thingId }));
   const posts = await postsNow(about);
   const names = await prisma().user.findMany({ where: { id: { in: people.map(({ thingId }) => thingId) } }, select: { id: true, name: true } });
   const floods = [];
@@ -23,7 +26,7 @@ export async function flagged() {
     const { from, to } = chicagoDay(at), name = names.find(person => person.id === userId)?.name;
     if (name !== undefined) floods.push({ id, userId, name, at, n: await prisma().aiLook.count({ where: { personId: userId, at: { gte: from, lt: to } } }) });
   }
-  return { more: all.length > first.length, floods, posts: about.flatMap(({ kind, id, at, ...flag }) => {
+  return { more: all.length > people.length + first.length, floods, posts: about.flatMap(({ kind, id, at, ...flag }) => {
     const post = posts.get(kind + " " + id);
     if (!post || post.hiddenAt) return [];
     const { whose, name, game, title, words, to, changedAt } = post;

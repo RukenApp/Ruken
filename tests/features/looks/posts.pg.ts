@@ -7,7 +7,7 @@ import { answerReview, reviewRepository, saveReview } from "../../../src/feature
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
 import { deletePost, editReply, editTalk, moderatePost, reply, startTalk, talkRepository } from "../../../src/features/talks/talks.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
-import { createFakeLooker, type Looker } from "../../../src/lib/server/looker.ts";
+import { createFakeLooker, createOffLooker, type Looker } from "../../../src/lib/server/looker.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork, pressBy } from "../../support/press.ts";
@@ -121,6 +121,26 @@ it("a look is written down for every new review, answer, talk and reply, and aga
   expect((await looks()).review).toEqual(all(3).review);
 });
 
+it("what staff leave up after nothing checked an edit says nothing of the words our AI saw", async () => {
+  const bad = "[scam 97] Win free coins today", maker = adult(MAKERS[0].id), talks = talkRepository(clock, undefined, fake), unchecked = talkRepository(clock, undefined, createOffLooker());
+  const { result: { id } } = await inside(() => startTalk(talks, maker, key(), slug, { title: bad, body: null })) as { result: { id: string } };
+  const cards = async () => (await db.aiFlag.findMany({ where: { thingId: id }, orderBy: { at: "asc" } })).map(({ decision, decidedById }) => [decision, decidedById]);
+  await sweep();
+  clock.advance(minute);
+  expect(await inside(() => editTalk(unchecked, maker, key(), id, { title: "All good now", body: null }))).toHaveProperty("result");
+  // No look was asked for, so staff still have to say what they think.
+  expect(await cards()).toEqual([[null, null]]);
+  const { changedAt } = await db.talk.findUniqueOrThrow({ where: { id } });
+  clock.advance(minute);
+  expect(await inside(() => moderatePost(talks, adult(rae), key(), { talkId: id }, { action: "leave-up", version: changedAt.toISOString(), reason: null } as never, pressBy(rae)))).toEqual({ result: { hidden: false } });
+  expect(await cards()).toEqual([["changed", null]]);
+  // So the first words are looked at when they come back.
+  clock.advance(minute);
+  expect(await inside(() => editTalk(talks, maker, key(), id, { title: bad, body: null }))).toHaveProperty("result");
+  await sweep();
+  expect(await cards()).toEqual([["changed", null], [null, null]]);
+});
+
 type End = [talk: "up" | "hidden" | "gone", cases: number];
 type Meeting = [what: string, press: (talk: { by: string; id: string }) => Promise<unknown>, first: [answer: unknown, looks: number, end: End], after: [answer: unknown, end: End]];
 const leaves = { purgeAfter: expect.any(Date) };
@@ -131,7 +151,8 @@ describe.each<Meeting>([
     [{ result: { deleted: true } }, 1, ["gone", 0]], [{ result: { deleted: true } }, ["gone", 1]]],
   ["a person who leaves it up", ({ id }) => inside(() => moderatePost(talkRepository(clock, undefined, fake), adult(rae), key(), { talkId: id },
     { action: "leave-up", version: now().toISOString(), reason: null } as never, pressBy(rae))),
-    [{ result: { hidden: false } }, 1, ["up", 0]], [404, ["hidden", 1]]],
+    // Only the Owner ends what could be harm to a child.
+    [{ result: { hidden: false } }, 1, ["hidden", 1]], [404, ["hidden", 1]]],
   // Someone on their way out can come back, and a post of theirs is no less harmful.
   ["its writer, who leaves", ({ by }) => beginDeletion(db, by, null, clock.epochMs(), new Date(clock.epochMs() + 14 * 24 * 60 * minute)),
     [leaves, 1, ["hidden", 1]], [leaves, ["hidden", 1]]],

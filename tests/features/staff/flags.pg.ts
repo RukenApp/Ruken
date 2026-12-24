@@ -169,6 +169,15 @@ it("counts what somebody posted that day, and closes their card once a person ha
   expect(await inside(() => keepSeen(other.id, pressBy(rae), new Date()))).toBe("gone");
 });
 
+it("keeps the card about a person on the list, however many posts come before it", async () => {
+  const userId = await person("Fern"), dates = { madeAt: ago(3), changedAt: ago(3) }, talks = Array.from({ length: 100 }, () => ({ id: nextId(), gameId, userId, title: "Tips", ...dates }));
+  await db.talk.createMany({ data: talks });
+  await db.aiFlag.createMany({ data: talks.map(({ id }) => ({ kind: "talk", thingId: id, personId: userId, reason: "scam", wouldHide: true, at: ago(2) })) });
+  await db.aiFlag.create({ data: { kind: "person", thingId: userId, personId: userId, reason: "flood", wouldHide: false, at: ago(0) } });
+  const { posts, floods, more } = (await queue()).flagged;
+  expect([floods.map(({ name }) => name), posts.length, more]).toEqual([["Fern"], 99, true]);
+});
+
 it("tells whoever reads a report that the full look found nothing, and says nothing for the free checker or for older words", async () => {
   const went = async (purpose: "look" | "look_free", at: Date) => {
     const one = await post("talk"), call = await db.aiCall.create({ data: { at, port: "decisions", adapter: "fake", purpose, subjectKind: "talk", subjectId: one.id, answer: "fine" } });

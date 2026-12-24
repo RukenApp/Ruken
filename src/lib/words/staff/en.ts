@@ -16,6 +16,9 @@ const stopped = {
   rest_key: "Our key for Ruken AI was turned away, so it stopped its full check of posts.",
 };
 const thenAgain = " When that's sorted out, press Try again in Our AI.";
+const nothingChecks = " While that goes on, nothing checks new posts. People can still report them.";
+const noKey = "Our key for Ruken AI was turned away, and our free checker uses the same one." + nothingChecks;
+const noMoney = "The credit for Ruken AI is used up, and our free checker was turned away too." + nothingChecks;
 
 export const words = {
   help: "Help answers", before: "Earlier messages", player: "Player", maker: "Maker", notes: "Notes",
@@ -154,13 +157,12 @@ export const words = {
       title: "Staff sign-ins since yesterday", none: "Nobody signed in.", line: (name: string, time: string) => `${name} · ${time}`,
       locked: (name: string, time: string) => `${name} typed too many wrong codes at ${time}. That locks their staff sign-in for 15 minutes.`,
     },
-    // The last three show for a day after they last happened, so they say what goes on "while" it does, and never that it is over.
+    // From `refused` on, each shows for a day after it last happened, so it says what goes on "while" it does, and never that it is over.
     stopped: {
       words: stopped.words + thenAgain, pictures: stopped.pictures + thenAgain, staff: stopped.staff + thenAgain,
       rest_money: stopped.rest_money + thenAgain, rest_key: stopped.rest_key + thenAgain,
       refused: "Ruken AI gave no answer we could use 5 times in a row. While that goes on, it takes breaks of 10 minutes and our free checker looks at new posts.",
-      key: "Our key for Ruken AI was turned away, and our free checker uses the same one. While that goes on, nothing checks new posts. People can still report them." + thenAgain,
-      money: "The credit for Ruken AI is used up, and our free checker was turned away too. While that goes on, nothing checks new posts. People can still report them." + thenAgain,
+      key: noKey, money: noMoney, key_again: noKey + thenAgain, money_again: noMoney + thenAgain,
     },
     looks: (name: string, n: number) => `${name} looked at personal details ${n} times in the last hour.`,
     week: { title: "Your first week", line: "Practice on past cases first. Nothing you press in practice is real.", go: "Practice now" },

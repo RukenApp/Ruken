@@ -8,6 +8,7 @@ import { whole } from "../../lib/whole.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
 import { decided, fingerprint, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
+import { wordsLocked } from "../childsafety/childsafety.ts";
 import { visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
 import { appendRecord, closeFlag, tell, wantLook } from "../record/record.ts";
@@ -135,7 +136,7 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
   if (post.changedAt.toISOString() !== decision.version || reportedSince(held, whose)) return 409;
   const hidden = decision.action === "take-down", reported = await tx.reviewReport.count({ where: { reviewId, onAnswer, ...active } });
   // Our AI can ask about a post that nobody reported.
-  if (!await closeFlag(tx, { kind: change.post, thingId: reviewId }, hidden ? "taken_down" : "left_up", userId, now) && !reported) return 404;
+  if (!await closeFlag(tx, { kind: change.post, thingId: reviewId, changedAt: post.changedAt }, hidden ? "taken_down" : "left_up", userId, now) && !reported) return 404;
   if (hidden) {
     const data = { hiddenAt: now, hiddenById: userId, hiddenReason: decision.reason };
     if (onAnswer) await tx.reviewAnswer.update({ where: { reviewId }, data });
@@ -193,23 +194,24 @@ export async function hideReview(tx: Tx, kind: PostKind, id: string, changedAt: 
 
 /**
  * A person's decision on a post nobody but the AI has hidden: it stays hidden, as if they had taken it down, or it shows again.
- * Either way its reports close. The caller holds its open row in Held, and nothing else may call this. Answers who wrote it.
+ * Either way its reports close. While the Owner has a case about its words, it is theirs alone: `gone`. The caller holds its open
+ * row in Held, and nothing else may call this. Answers who wrote it.
  */
 export async function decideHiddenReview(tx: Tx, by: Decider, kind: PostKind, id: string, keep: boolean, at: Date): Promise<HiddenResult> {
-  const onAnswer = kind === "answer", mark = { userId: true, hiddenAt: true, hiddenById: true, hiddenReason: true } as const;
+  const onAnswer = kind === "answer", mark = { userId: true, changedAt: true, hiddenAt: true, hiddenById: true, hiddenReason: true } as const;
   // Nobody can report a hidden post, so these are all of them.
   await holdPeople(tx, kind, id);
   await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE id = ${id} FOR UPDATE`;
   const review = await tx.playerReview.findUnique({ where: { id }, select: { ...mark, answer: { select: mark } } });
   const post = onAnswer ? review?.answer : review;
-  if (!review || !post?.hiddenAt || post.hiddenById) return "gone";
+  if (!review || !post?.hiddenAt || post.hiddenById || await wordsLocked({ kind, id }, tx)) return "gone";
   const press = await decided(tx, by, await whoseReview(kind, id, tx));
   if (!press) return "own";
   const data = keep ? { hiddenById: by.actorId } : { hiddenAt: null, hiddenReason: null };
   if (onAnswer) await tx.reviewAnswer.update({ where: { reviewId: id }, data });
   else await tx.playerReview.update({ where: { id }, data });
   const reports = await closeReports(tx, kind, id, keep, { review: review.userId, answer: review.answer?.userId }, at);
-  await closeFlag(tx, { kind, thingId: id }, keep ? "kept_hidden" : "put_back", by.actorId, at);
+  await closeFlag(tx, { kind, thingId: id, changedAt: post.changedAt }, keep ? "kept_hidden" : "put_back", by.actorId, at);
   await appendRecord(tx, { actor: "person", ...press, at, action: keep ? "held.keep_hidden" : "held.put_back", room: "held", subjectKind: kind, subjectId: id,
     detail: { reports, ...keep && { reason: post.hiddenReason! } } });
   return { writer: post.userId };

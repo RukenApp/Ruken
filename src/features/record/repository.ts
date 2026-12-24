@@ -5,6 +5,7 @@ import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { aiCallRow, lineRow, noticeRow } from "./lines.ts";
+import { gatesOf, LOOK_SWITCHES, type LookSwitch } from "./look-gates.ts";
 import type { AiAbout, AiBudget, AiCallLine, AiFinding, AiHold, AiLane, AiStop, Detail, FreeAiCall, LineAsk, NewAiCall, NewLine, NewNotice, RecordLine, RecordShow, See, Sought, SpotCheck, Stopped } from "./ports.ts";
 import { stopFor } from "./stops.ts";
 
@@ -339,14 +340,14 @@ export async function settle(tx: Tx, hold: AiHold, call: NewAiCall): Promise<str
   return id;
 }
 
-const LOOKS = "ai_looks", LOOK_MESSAGES = "ai_look_messages", LOOK_HIDE = "ai_look_hide", LOOKS_REST = "ai_looks_rest";
+const [LOOKS, LOOK_MESSAGES, LOOK_HIDE] = LOOK_SWITCHES, LOOKS_REST = "ai_looks_rest";
 /**
  * What the AI may do with what people post. All of it starts off: no row means off here, and Slice 8's switches are on with none.
- * `rests` stops what costs money until a person ends it.
+ * One that still waits for something (`gatesOf`) is off too. `rests` stops what costs money until a person ends it.
  */
-export async function looksOn(db: Tx = prisma()) {
-  const rows = await db.staffSwitch.findMany({ where: { name: { in: [LOOKS, LOOK_MESSAGES, LOOK_HIDE, LOOKS_REST] } }, select: { name: true, off: true } });
-  const on = (name: string) => rows.some(row => row.name === name && !row.off), looks = on(LOOKS);
+export async function looksOn(looker: Pick<Looker, "name">, db: Tx = prisma()) {
+  const rows = await db.staffSwitch.findMany({ where: { name: { in: [...LOOK_SWITCHES, LOOKS_REST] } }, select: { name: true, off: true } });
+  const on = (name: LookSwitch) => !gatesOf(name, looker.name).length && rows.some(row => row.name === name && !row.off), looks = on(LOOKS);
   return { looks, messages: looks && on(LOOK_MESSAGES), hide: looks && on(LOOK_HIDE), rests: rows.some(row => row.name === LOOKS_REST && row.off) };
 }
 /** Stops the paid looks: the company's credit is used up, or it turns our key away. Only `startAgain` ends it. */
@@ -354,28 +355,40 @@ export const restLooks = (tx: Tx, why: "money" | "key", at: Date) => turnOff(tx,
 
 /**
  * Writes down that a post has new words to look at, in the transaction that saves them. An edit starts the row again: its `round`
- * goes up, so an answer about the old words is thrown away, and what staff had to decide about those closes. `harm`, the mark of
- * possible harm to a child that waits to be acted on, goes with the old words too. Nothing is written with no checker or while the
- * looks are off. The post is locked before this, and never after.
+ * goes up, so an answer about the old words is thrown away, and what staff had to decide about those closes. The mark of possible
+ * harm to a child stays, as this can't tell whether the same words were saved again: the look can. Nothing is written with no
+ * checker or while the looks are off, and then what staff had to decide still waits for them. The post is locked before this, and
+ * never after.
  */
 export async function wantLook(tx: Tx, looker: Pick<Looker, "name">, post: { kind: string; thingId: string; personId: string; at: Date }): Promise<void> {
-  if (looker.name === "off") return;
+  if (looker.name === "off" || gatesOf(LOOKS, looker.name).length) return;
   const { kind, thingId, personId, at } = post;
-  await tx.$executeRaw`
+  const queued = await tx.$executeRaw`
     INSERT INTO "AiLook" ("kind", "thingId", "personId", "state", "dueAt", "at")
     SELECT ${kind}::text, ${thingId}::text, ${personId}::text, 'waiting', ${at}::timestamptz, ${at}::timestamptz
     FROM "StaffSwitch" WHERE "name" = ${LOOKS} AND NOT "off"
     ON CONFLICT ("kind", "thingId") DO UPDATE SET "personId" = EXCLUDED."personId", "state" = 'waiting', "round" = "AiLook"."round" + 1, "tries" = 0,
-      "scores" = "AiLook"."scores" - 'harm', "dueAt" = EXCLUDED."dueAt", "at" = EXCLUDED."at", "leaseUntil" = NULL, "doneAt" = NULL`;
-  await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { decision: "changed", decidedAt: at } });
+      "dueAt" = EXCLUDED."dueAt", "at" = EXCLUDED."at", "leaseUntil" = NULL, "doneAt" = NULL`;
+  if (queued) await tx.aiFlag.updateMany({ where: { kind, thingId, decidedAt: null }, data: { decision: "changed", decidedAt: at } });
 }
 
 /**
  * Closes what our AI asked staff about a post, in the transaction of their decision on it, so one decision ends its reports and this.
- * Answers whether anything was asked. The post is locked before this, and never after.
+ * A card from before the post's `changedAt` was about other words, which nobody decided on, so it only closes as `changed`. Answers
+ * whether anything was asked. The post is locked before this, and never after.
  */
-export const closeFlag = async (tx: Tx, about: { kind: string; thingId: string }, decision: "taken_down" | "left_up" | "kept_hidden" | "put_back", decidedById: string, at: Date) =>
-  (await tx.aiFlag.updateMany({ where: { ...about, decidedAt: null }, data: { decision, decidedAt: at, decidedById } })).count > 0;
+export async function closeFlag(tx: Tx, { changedAt, ...about }: { kind: string; thingId: string; changedAt: Date }, decision: "taken_down" | "left_up" | "kept_hidden" | "put_back", decidedById: string, at: Date) {
+  const open = { ...about, decidedAt: null };
+  const old = await tx.aiFlag.updateMany({ where: { ...open, at: { lt: changedAt } }, data: { decision: "changed", decidedAt: at } });
+  const now = await tx.aiFlag.updateMany({ where: open, data: { decision, decidedAt: at, decidedById } });
+  return old.count + now.count > 0;
+}
+/**
+ * Turns round what staff said on the card of a post that was hidden at `hiddenAt`, in the transaction of the second look that shows
+ * it again. So it counts as one where staff didn't agree with our AI, and the same words are left alone. The post is locked before this.
+ */
+export const undoFlag = (tx: Tx, about: { kind: string; thingId: string }, hiddenAt: Date, decidedById: string, at: Date) => tx.aiFlag.updateMany({
+  where: { ...about, decision: { in: ["taken_down", "kept_hidden"] }, decidedAt: { gte: hiddenAt } }, data: { decision: "put_back", decidedAt: at, decidedById } });
 
 /**
  * Someone who was leaving stays, so what was skipped meanwhile waits for a look again. One being skipped right now is read again.

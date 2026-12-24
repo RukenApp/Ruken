@@ -8,6 +8,7 @@ import { whole } from "../../lib/whole.ts";
 import { isAdultOn, staffRolesOf } from "../accounts/accounts.ts";
 import { actionLimit, decided, fingerprint, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
+import { wordsLocked } from "../childsafety/childsafety.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
 import { appendRecord, closeFlag, tell, wantLook } from "../record/record.ts";
@@ -167,17 +168,18 @@ export async function hideTalk(tx: Tx, post: Post, changedAt: Date, reason: Reas
 
 /**
  * A person's decision on a post nobody but the AI has hidden: it stays hidden, as if they had taken it down, or it shows again.
- * Either way its reports close. The caller holds its open row in Held, and nothing else may call this. Answers who wrote it.
+ * Either way its reports close. While the Owner has a case about its words, it is theirs alone: `gone`. The caller holds its open
+ * row in Held, and nothing else may call this. Answers who wrote it.
  */
 export async function decideHiddenTalk(tx: Tx, by: Decider, post: Post, keep: boolean, at: Date): Promise<HiddenResult> {
-  const talkId = await lockPost(tx, post), select = { userId: true, hiddenAt: true, hiddenById: true, hiddenReason: true } as const;
+  const [kind, thingId] = keyOf(post), talkId = await lockPost(tx, post), select = { userId: true, changedAt: true, hiddenAt: true, hiddenById: true, hiddenReason: true } as const;
   const found = talkId && ("talkId" in post ? await tx.talk.findUnique({ where: { id: talkId }, select }) : await tx.talkReply.findUnique({ where: { id: post.replyId }, select }));
-  if (!talkId || !found || !found.hiddenAt || found.hiddenById) return "gone";
+  if (!talkId || !found || !found.hiddenAt || found.hiddenById || await wordsLocked({ kind, id: thingId }, tx)) return "gone";
   const press = await decided(tx, by, await whosePost(post, tx));
   if (!press) return "own";
   await mark(tx, post, talkId, keep ? { hiddenById: by.actorId } : { hiddenAt: null, hiddenReason: null });
-  const reports = await closeReports(tx, post, keep, found.userId, at), [kind, thingId] = keyOf(post);
-  await closeFlag(tx, { kind, thingId }, keep ? "kept_hidden" : "put_back", by.actorId, at);
+  const reports = await closeReports(tx, post, keep, found.userId, at);
+  await closeFlag(tx, { kind, thingId, changedAt: found.changedAt }, keep ? "kept_hidden" : "put_back", by.actorId, at);
   await appendRecord(tx, { actor: "person", ...press, at, action: keep ? "held.keep_hidden" : "held.put_back", room: "held",
     subjectKind: kind, subjectId: thingId, detail: { reports, ...keep && { reason: found.hiddenReason! } } });
   return { writer: found.userId };
@@ -281,7 +283,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
     if (target.changedAt.toISOString() !== decision.version || reportedSince(held, whose)) return 409;
     const down = decision.action === "take-down", [kind, thingId] = keyOf(change.post), reported = await tx.talkReport.count({ where: { ...change.post, user: active } });
     // Our AI can ask about a post that nobody reported.
-    if (!await closeFlag(tx, { kind, thingId }, down ? "taken_down" : "left_up", userId, now) && !reported) return 404;
+    if (!await closeFlag(tx, { kind, thingId, changedAt: target.changedAt }, down ? "taken_down" : "left_up", userId, now) && !reported) return 404;
     if (down) {
       const data = { hiddenAt: now, hiddenById: userId, hiddenReason: decision.reason };
       if (replyId) {

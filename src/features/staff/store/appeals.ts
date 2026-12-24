@@ -8,7 +8,7 @@ import { keepAppeal, LOOK_KINDS, ownOf, type AppealKind, type AppealState, type 
 import { calledByNobody } from "../../checks/checks.ts";
 import { gamesRepository, undoTakeDown } from "../../games/games.ts";
 import { undoRefusal, undoTakedown, WAITING } from "../../profiles/profiles.ts";
-import { appendRecord, blot, tell, type Press } from "../../record/record.ts";
+import { appendRecord, blot, tell, undoFlag, type Press } from "../../record/record.ts";
 import { undoHidden } from "../../reviews/reviews.ts";
 import { undoHiddenPost } from "../../talks/talks.ts";
 import { may, type Power } from "../jobs.ts";
@@ -269,9 +269,11 @@ async function undo(tx: Tx, kind: LookKind, subjectId: string, decision: Decisio
   else if (kind === "strike") await undoStrike(tx, id, { by, at });
   else if (kind === "page") await undoTakedown(tx, id, by, at);
   else if (kind === "game") await undoTakeDown(decision.subject.subjectId, !decision.wasOff, gamesRepository(prisma(), tx));
-  else if (kind === "review" || kind === "answer") await undoHidden(tx, kind, id);
-  else if (kind === "talk" || kind === "reply") await undoHiddenPost(tx, kind === "talk" ? { talkId: id } : { replyId: id });
-  else await undoRefusal(tx, id, by, at);
+  else if (isPost(kind)) {
+    if (kind === "review" || kind === "answer") await undoHidden(tx, kind, id);
+    else await undoHiddenPost(tx, kind === "talk" ? { talkId: id } : { replyId: id });
+    await undoFlag(tx, { kind, thingId: id }, decision.at, by, at);
+  } else await undoRefusal(tx, id, by, at);
 }
 
 /**

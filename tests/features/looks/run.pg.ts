@@ -103,15 +103,24 @@ describe("the switches", () => {
   it("start off, and the other two need the first", async () => {
     await db.staffSwitch.deleteMany();
     const off = { looks: false, messages: false, hide: false, rests: false };
-    expect(await inside(() => looksOn())).toEqual(off);
+    expect(await inside(() => looksOn(fake))).toEqual(off);
     for (const name of ["ai_look_messages", "ai_look_hide"]) await turn(name, false);
-    expect(await inside(() => looksOn())).toEqual(off);
+    expect(await inside(() => looksOn(fake))).toEqual(off);
     await turn("ai_looks", false);
-    expect(await inside(() => looksOn())).toEqual({ looks: true, messages: true, hide: true, rests: false });
+    expect(await inside(() => looksOn(fake))).toEqual({ looks: true, messages: true, hide: true, rests: false });
+  });
+
+  const start = (looker: Looker) => inside(() => startTalk(talkRepository(clock, undefined, looker), { userId: maker, ageBand: "adult" }, key(), slug, { title: "Hi", body: null }));
+  it("count as off with a real checker while they wait for something, whatever their rows say", async () => {
+    const real = { ...watched(), name: "vendor" } as Looker;
+    for (const name of ["ai_looks", "ai_look_messages", "ai_look_hide"]) await turn(name, false);
+    expect(await inside(() => looksOn(real))).toEqual({ looks: false, messages: false, hide: false, rests: false });
+    expect([await start(real), await db.aiLook.count()]).toMatchObject([{ result: {} }, 0]);
+    const left = await post("Hello");
+    expect([await sweep(real), (await row(left)).state, asked, glanced]).toEqual([0, "waiting", [], []]);
   });
 
   it("write no row and ask nothing while the looks were never on, are off, or have no checker", async () => {
-    const start = (looker: Looker) => inside(() => startTalk(talkRepository(clock, undefined, looker), { userId: maker, ageBand: "adult" }, key(), slug, { title: "Hi", body: null }));
     await db.staffSwitch.deleteMany();
     expect(await start(fake)).toHaveProperty("result");
     await turn("ai_looks", true);
@@ -224,13 +233,12 @@ describe("while the AI looks", () => {
     expect([asked.length, (await hiddenOf("talk", id))?.hiddenAt, await cases(id), files.keys(), (await row(id)).state]).toEqual([2, null, [], [], "done"]);
   });
 
-  it.each(["[scam 97] Win free coins today", "[child 90] Meet me"])("a person who leaves %p up wins", async words => {
-    const id = await post(words);
+  it("a person who leaves a post up wins", async () => {
+    const id = await post("[scam 97] Win free coins today");
     await sweep(watched(() => leaveUp("reply", id)));
     clock.advance(3 * minute);
     await sweep();
-    expect([asked.length, await flags(), await cases(id), (await hiddenOf("reply", id))?.hiddenAt, files.keys()]).toEqual([1, [], [], null, []]);
-    expect((await row(id)).state).not.toBe("waiting");
+    expect([asked.length, await flags(), (await hiddenOf("reply", id))?.hiddenAt, (await row(id)).state]).toEqual([1, [], null, "done"]);
   });
 
   it("the switch going off holds back a card, however long, and never possible harm to a child", async () => {
@@ -280,6 +288,41 @@ describe("while the AI looks", () => {
     expect([(await hiddenOf("reply", id))?.hiddenAt, (await cases(id)).length, await flags()]).toEqual([now(), 1, []]);
     expect(await row(id)).toMatchObject({ state: "done", scores: { got: "answers" } });
     expect((await row(id)).scores).not.toHaveProperty("harm");
+  });
+
+  it("possible harm to a child still goes to the Owner when somebody else on staff leaves the post up, while it looks or while it waits", async () => {
+    const id = await post("[child 90] Meet me");
+    await sweep(watched(() => leaveUp("reply", id)));
+    expect([(await hiddenOf("reply", id))?.hiddenAt, (await cases(id)).length]).toEqual([now(), 1]);
+    const held = await post("[child 90] Meet me on Sunday", { by: await person() });
+    await withHarmHeld(held, async mend => {
+      await leaveUp("reply", held);
+      mend();
+      clock.advance(hour);
+      await sweep();
+    });
+    expect([(await hiddenOf("reply", held))?.hiddenAt, (await cases(held)).length, await flags()]).toEqual([now(), 1, []]);
+  });
+
+  it.each([["on", false], ["off", true]] as const)("possible harm to a child isn't let go when its writer saves the same words again, with the looks %s", async (_, off) => {
+    const same = { title: "[child 90] Meet me", body: null }, id = await post(same.title, { kind: "talk", by: maker }), again = () => editTalk(repo(), pixel, key(), id, same);
+    await withHarmHeld(id, async mend => {
+      await turn("ai_looks", off);
+      clock.advance(hour);
+      expect(await inside(again)).toEqual({ result: { changed: true } });
+      mend();
+      // And once more, while the copy of the words is being kept.
+      const put = files.put.bind(files);
+      let saved = false;
+      files.put = async (to, bytes) => {
+        await put(to, bytes);
+        if (!saved) { saved = true; clock.advance(minute); await again(); }
+      };
+      for (let n = 0; n < 2; n++, clock.advance(hour)) await sweep();
+    });
+    const [locked, ...more] = await cases(id);
+    expect([asked.length, (await hiddenOf("talk", id))?.hiddenAt, more, files.keys()]).toEqual([1, locked!.lockedAt, [], [locked!.lockedKey]]);
+    expect(await row(id)).toMatchObject({ state: "done" });
   });
 
   it("possible harm to a child in words that were changed while the looks are off is let go", async () => {
@@ -334,6 +377,15 @@ it("never locks words again on a post where the Owner said they aren't harm, and
   await db.talkReply.update({ where: { id }, data: { hiddenAt: null, hiddenReason: null } });
   await wantAgain(id);
   await sweep();
+  expect([asked.length, (await hiddenOf("reply", id))?.hiddenAt, (await cases(id)).length, (await row(id)).state]).toEqual([1, null, 1, "done"]);
+  // Nor when something around them changes, such as the game's name.
+  const { name } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
+  await db.game.update({ where: { id: gameId }, data: { name: "Another name" } });
+  try {
+    clock.advance(minute);
+    await wantAgain(id);
+    await sweep();
+  } finally { await db.game.update({ where: { id: gameId }, data: { name } }); }
   expect([asked.length, (await hiddenOf("reply", id))?.hiddenAt, (await cases(id)).length, (await row(id)).state]).toEqual([1, null, 1, "done"]);
   // Nor when its writer says something else in between.
   for (const said of ["Meet me nowhere", words]) {

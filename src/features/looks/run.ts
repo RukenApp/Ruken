@@ -2,13 +2,14 @@ import { createHmac } from "node:crypto";
 import { captureException } from "@sentry/sveltekit";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { mostOf } from "../../lib/server/ai-cost.ts";
+import type { Looker } from "../../lib/server/looker.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import type { Answer } from "../actions/actions.ts";
 import { looksOn, setAside } from "../record/record.ts";
 import { wordOf, type Said } from "./levels.ts";
 import type { Word } from "./ports.ts";
 import { lookAt } from "./questions.ts";
-import { claim, close, closeOld, count, drop, finish, FREE, heldHarm, isOld, isResting, keep, later, mayPayFor, PAID, read, rest, saidBefore, tellOfFlood, tidy, type Kept, type Row } from "./repository.ts";
+import { claim, close, closeOld, count, drop, finish, FREE, heldHarm, isOld, isResting, keep, later, mayPayFor, PAID, read, rest, saidBefore, tellOfFlood, tidy, unmark, type Kept, type Row } from "./repository.ts";
 
 // Looks at what people post, once they have their answer (AI moderation spec, sections 2, 7 and 8). A post waits in its own row
 // until its look is over, so a run may stop anywhere and lose nothing.
@@ -26,8 +27,8 @@ const LATE_MS = 5 * 60_000;
 const AT_ONCE = 3, AGAIN_MS = 2_000;
 
 /** How a post is looked at now, or null while the looks are off. The free checker goes on while the paid looks rest. */
-async function howNow(now: Date): Promise<"paid" | "free" | null> {
-  const { looks, rests } = await looksOn();
+async function howNow(looker: Looker, now: Date): Promise<"paid" | "free" | null> {
+  const { looks, rests } = await looksOn(looker);
   if (!looks) return null;
   return rests || await isResting(now) ? "free" : "paid";
 }
@@ -39,16 +40,18 @@ function codeOf(said: Said, word: Word) {
 }
 
 async function lookAtRow({ looker, looks, files, clock, wait, until }: Run, row: Row, how: "paid" | "free" | null): Promise<unknown> {
-  const now = () => new Date(clock.epochMs()), known = await heldHarm(row);
+  const printOf = (said: string) => createHmac("sha256", looks.saidKey).update(said).digest("hex");
+  const now = () => new Date(clock.epochMs()), known = await heldHarm(row, printOf);
   // Possible harm to a child that we know of goes to the Owner, whatever became of the switch, the key or the words around it.
-  if (known) return finish(row, files, known, now());
+  if (known) return finish(row, { files, looker }, known, now());
   if (!how || looker.name === "off") return drop(row);
+  if (row.scores?.harm) await unmark(row);
   const post = await read(row, clock);
   if (!post) return close(row, "skipped", now());
-  const look = lookAt(post.thing, now()), print = createHmac("sha256", looks.saidKey).update(JSON.stringify(look)).digest("hex");
-  const about = ({ scores }: Pick<Kept, "scores">) => ({ changedAt: post.changedAt, wrote: post.wrote, print, word: wordOf(row.kind, look.wrote, scores) });
-  const act = (kept: Kept) => finish(row, files, { ...about(kept), kept }, now());
-  const before = await saidBefore(row, print, now());
+  const look = lookAt(post.thing, now()), print = printOf(JSON.stringify(look)), words = printOf(post.wrote);
+  const about = ({ scores }: Pick<Kept, "scores">) => ({ changedAt: post.changedAt, wrote: post.wrote, print, words, word: wordOf(row.kind, look.wrote, scores) });
+  const act = (kept: Kept) => finish(row, { files, looker }, { ...about(kept), kept }, now());
+  const before = await saidBefore(row, { print, words }, now());
   if (before === "left_up") return close(row, "done", now());
   if (before) {
     await keep(row, { ...about(before), kept: before });
@@ -87,7 +90,7 @@ async function lookAtRow({ looker, looks, files, clock, wait, until }: Run, row:
 async function lookAtRows(run: Run, most: number, whose?: { personId?: string; lateMs?: number }): Promise<number> {
   let taken = 0;
   for (; taken < most && run.clock.epochMs() <= run.until; taken++) {
-    const now = new Date(run.clock.epochMs()), how = run.looker.name === "off" ? null : await howNow(now), row = await claim(now, { ...whose, harmOnly: !how });
+    const now = new Date(run.clock.epochMs()), how = run.looker.name === "off" ? null : await howNow(run.looker, now), row = await claim(now, { ...whose, harmOnly: !how });
     if (!row) break;
     try {
       await lookAtRow(run, row, how);

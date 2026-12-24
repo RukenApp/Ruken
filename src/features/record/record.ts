@@ -4,4 +4,5 @@ export {
   aiBudget, answerSpotCheck, appendRecord, disagreeRate, findingsOf, findingsOn, namesOf, newestActor, openedSince, recordAiCall, recordLines, sentBackByAi, setAiLimit, spotChecks, tell, unanswered, wasFine,
   aiStops, lockAiLimit, setAside, settle, startAgain, STOPS, stoppedNow,
 } from "./repository.ts";
-export { chicagoDay, closeFlag, lastDone, linesBy, looksOn, restLooks, wakeLooks, wantLook } from "./repository.ts";
+export { chicagoDay, closeFlag, lastDone, linesBy, looksOn, restLooks, undoFlag, wakeLooks, wantLook } from "./repository.ts";
+export { gatesOf, LOOK_SWITCHES, type LookGate, type LookSwitch } from "./look-gates.ts";

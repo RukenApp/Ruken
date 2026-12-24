@@ -23,7 +23,7 @@ const fake = () => ({ decisions: createFakeDecisions(), writer: createFakeWriter
 
 /** Each visit has one connection, as a request on the Worker has: a read outside its open transaction would wait for itself. */
 async function visit(job: Job, address: string, { ai = fake(), params = {}, body, method = "PUT" }: { ai?: object; params?: object; body?: object; method?: "PUT" | "POST" } = {}) {
-  const userId = "job-" + job, url = new URL(origin), root = { ai, files: new MemoryFileStore(), pictures: createOffPictureChecker(), play: {} };
+  const userId = "job-" + job, url = new URL(origin), root = { ai, files: new MemoryFileStore(), pictures: createOffPictureChecker(), looker: { name: "fake" }, play: {} };
   const request = new Request(url, body && { method, body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
@@ -335,17 +335,19 @@ it("counts today's looks at new posts, what nothing looked at, and how often sta
   const look = (purpose: "look" | "look_free", said: string, at = now) => call({ at, purpose, answer: said, verdict: null, sure: null });
   for (const said of ["fine", "scam"]) await look("look", said);
   await look("look_free", "fine");
-  // One that got no answer, and yesterday's.
+  // Two that came to nothing, one that got no answer, and yesterday's.
+  const [refused, unread] = [await look("look", "refused"), await look("look_free", "unread")];
   await look("look", "later");
   await look("look_free", "key");
   await look("look", "fine", new Date(now.getTime() - 2 * 86_400_000));
   const row = { kind: "talk", personId, dueAt: now, at: now }, card = { kind: "talk", personId, reason: "scam", at: now, decidedAt: now };
   try {
     await db.aiLook.createMany({ data: [{ ...row, thingId: "missed", state: "gave_up", doneAt: now }, { ...row, thingId: "done", state: "done", doneAt: now },
+      { ...row, thingId: "left", state: "skipped", doneAt: now }, { ...row, thingId: "refused", state: "done", doneAt: now, aiCallId: refused }, { ...row, thingId: "unread", state: "done", doneAt: now, aiCallId: unread },
       { ...row, thingId: "before", state: "gave_up", doneAt: new Date(now.getTime() - 2 * 86_400_000) }] });
     await db.aiFlag.createMany({ data: [{ ...card, thingId: "a", wouldHide: true, decision: "taken_down" }, { ...card, thingId: "b", wouldHide: true, decision: "left_up" }, { ...card, thingId: "c", wouldHide: false, decision: "left_up" }] });
     await db.staffSwitch.create({ data: { name: "ai_looks", off: false, why: "", byId: "job-owner", at: now } });
-    expect((await room()).rest!.looks).toEqual({ on: true, paid: 2, free: 1, missed: 1, agreed: 1, of: 2 });
+    expect((await room()).rest!.looks).toEqual({ on: true, paid: 2, free: 1, missed: 4, agreed: 1, of: 2 });
     expect((await room("checker")).rest).toBeNull();
     // They say no more than their own word, so none is ever one of the week's five.
     await look("look", "fine", new Date(now.getTime() - WEEK));

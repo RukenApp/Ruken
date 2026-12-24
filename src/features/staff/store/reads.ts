@@ -147,9 +147,12 @@ export async function openCases({ games }: { games: boolean }): Promise<OpenCase
 
 /**
  * The posts the AI hid that still wait for a person, the longest wait first, and how many there are in all. A row stays open when
- * its writer deletes the post, and then nothing waits.
+ * its writer deletes the post, and then nothing waits. Nor does one whose words the Owner has a case about, named as that case
+ * names it: it is theirs alone until they say that it isn't harm.
  */
-export const hiddenIds = (most: number) => prisma().$queryRaw<{ id: string; total: number }[]>`
+export async function hiddenIds(most: number) {
+  const owners = (await prisma().childSafetyCase.findMany({ where: { kind: "words", notHarmAt: null }, select: { key: true } })).map(({ key }) => key);
+  return prisma().$queryRaw<{ id: string; total: number }[]>`
   SELECT h.id, count(*) OVER ()::int AS total FROM "HeldPost" h
   LEFT JOIN "PlayerReview" r ON h.kind = 'review' AND r.id = h."postId"
   LEFT JOIN "ReviewAnswer" a ON h.kind = 'answer' AND a."reviewId" = h."postId"
@@ -157,7 +160,9 @@ export const hiddenIds = (most: number) => prisma().$queryRaw<{ id: string; tota
   LEFT JOIN "TalkReply" p ON h.kind = 'reply' AND p.id = h."postId"
   WHERE h."decidedAt" IS NULL AND coalesce(r."hiddenAt", a."hiddenAt", t."hiddenAt", p."hiddenAt") IS NOT NULL
     AND coalesce(r."hiddenById", a."hiddenById", t."hiddenById", p."hiddenById") IS NULL
+    AND NOT ('words/' || h.kind::text || '/' || h."postId" || '.txt') = ANY(${owners}::text[])
   ORDER BY h."hiddenAt", h.id LIMIT ${most}`;
+}
 
 /** The most cards one look reads. Staff who are further behind than that see the worst first all the same. */
 const MOST_FLAGS = 1000;

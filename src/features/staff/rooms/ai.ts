@@ -141,8 +141,8 @@ export async function spotsLeft(now: Date): Promise<{ n: number; of: number }> {
 }
 
 /** How the checks of new posts go. */
-async function looksIn(now: Date) {
-  const { looks: on } = await looksOn(), { agreed, of } = await firstPeriod(now);
+async function looksIn({ looker }: Access, now: Date) {
+  const { looks: on } = await looksOn(looker), { agreed, of } = await firstPeriod(now);
   return { on, ...await looksToday(now), agreed, of };
 }
 
@@ -158,7 +158,7 @@ export async function ourAi(access: Access): Promise<OurAiView> {
   return { spots, rest: {
     owner, asks: owner ? [] : await limitAsks(access), now: now.getTime(), limit: Math.floor(limit / MICROS_IN_A_CENT), spent: Math.round(spent / MICROS_IN_A_CENT), held: Math.ceil(held / MICROS_IN_A_CENT), stopped,
     state: !limit ? "none" : money === "month" ? "reached" : money === "day" ? "today" : spent + held >= limit * CLOSE ? "close" : "fine",
-    ...await disagreeRate(), answers: { decisions: answers(ai.decisions), writer: answers(ai.writer) }, pictures: pictures.name !== "off", looks: await looksIn(now),
+    ...await disagreeRate(), answers: { decisions: answers(ai.decisions), writer: answers(ai.writer) }, pictures: pictures.name !== "off", looks: await looksIn(access, now),
   } };
 }
 

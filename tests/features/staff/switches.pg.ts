@@ -134,11 +134,11 @@ describe("the switches for new posts", () => {
     await limit();
     expect(await waits()).toMatchObject({ ai_looks: ["built", "privacy"] });
     expect(await statuses(...every)).toEqual([409, 409, 409]);
-    // Even with new posts checked, the other two wait for theirs.
+    // A row that says on changes nothing while that isn't there.
     await checkedFor(30 * DAY);
-    expect(await waits()).toMatchObject({ ai_look_messages: ["built", "privacy"], ai_look_hide: ["built"] });
-    expect(await statuses(...every.slice(1))).toEqual([409, 409]);
-    expect([await on(), await lines()]).toEqual([["ai_looks"], []]);
+    expect(await waits()).toEqual({ ai_looks: ["built", "privacy"], ai_look_messages: ["first", "built", "privacy"], ai_look_hide: ["first", "built"] });
+    expect(await statuses(...every)).toEqual([409, 409, 409]);
+    expect([await on(), await lines()]).toEqual([[], []]);
   });
 
   it("go on in order, and all go off with the first, each with its own line", async () => {

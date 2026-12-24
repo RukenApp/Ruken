@@ -2,8 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../../lib/server/looker.ts";
-import { LOOK_GATES, LOOK_SWITCHES, type LookGate, type LookSwitch } from "../../looks/looks.ts";
-import { aiBudget, appendRecord, blot, namesOf, type Press } from "../../record/record.ts";
+import { aiBudget, appendRecord, blot, gatesOf, LOOK_SWITCHES, namesOf, type LookGate, type LookSwitch, type Press } from "../../record/record.ts";
 import { stillOnStaff, type Presser } from "./access.ts";
 
 // What staff can turn off for everyone (staff spec, section 7.4). No row means that nobody ever did.
@@ -75,14 +74,13 @@ export type LookWait = LookGate | "checker" | "limit" | "first";
 /** Each of them as it is now: who pressed it last, and what it waits for while it is off. */
 export async function lookSwitches({ name: checker }: Pick<Looker, "name">, at: Date, db: Tx = prisma()) {
   const rows = await db.staffSwitch.findMany({ where: { name: { in: [...LOOK_SWITCHES] } } }), { limitMicros } = await aiBudget(at, db);
-  const isOn = (name: LookSwitch) => rows.some(row => row.name === name && !row.off), [first] = LOOK_SWITCHES;
+  const isOn = (name: LookSwitch) => !gatesOf(name, checker).length && rows.some(row => row.name === name && !row.off), [first] = LOOK_SWITCHES;
   return LOOK_SWITCHES.map(name => {
     const waits: LookWait[] = [];
     if (name !== first && !isOn(first)) waits.push("first");
     if (name === first && checker === "off") waits.push("checker");
     if (name === first && !limitMicros) waits.push("limit");
-    // The preview's made-up checker sends nothing to anyone, so there the switches can be tried.
-    if (checker !== "fake") waits.push(...LOOK_GATES[name]);
+    waits.push(...gatesOf(name, checker));
     return { name, on: isOn(name), row: rows.find(row => row.name === name) ?? null, waits };
   });
 }

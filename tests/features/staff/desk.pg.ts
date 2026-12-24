@@ -28,7 +28,7 @@ function writer(answer: Written = { words: "A few are open.", looked: ["reports"
 }
 async function visit(job: StaffJob, address: string, { port = createOffWriter(), ticks = [], body, method = "POST", userId = "job-" + job, firstWeek = false, client = db }:
   { client?: typeof db; port?: Writer; ticks?: Tick[]; body?: object; method?: "POST" | "PUT"; userId?: string; firstWeek?: boolean } = {}) {
-  const url = new URL(origin), root = { ai: { decisions: createFakeDecisions(), writer: port }, pictures: { name: "off" }, files: new MemoryFileStore(), play: {} };
+  const url = new URL(origin), root = { ai: { decisions: createFakeDecisions(), writer: port }, pictures: { name: "off" }, looker: { name: "off" }, files: new MemoryFileStore(), play: {} };
   const request = new Request(url, body && { method, body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
   const event = { request, url, params: {}, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks, firstWeek, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
@@ -327,8 +327,9 @@ it("tells the Owner alone, for a day, that the free checker was turned away too,
   expect(await told()).toEqual(["money"]);
   await stopped(new Date(), "key");
   expect([await told(), (await desk("lead")).watch]).toEqual([["key"], null]);
-  // That says more than that the paid looks rest.
+  // That says more than that the paid looks rest. Our AI has a Try again only while they do, so only then does it speak of one.
   await db.$transaction(tx => restLooks(tx, "key", new Date()));
+  expect(await told()).toEqual(["key_again"]);
+  expect((await visit("owner", "/api/staff/ai/again", { body: { what: "rest_key" } })).status).toBe(200);
   expect(await told()).toEqual(["key"]);
-  await db.staffSwitch.deleteMany({ where: { name: "ai_looks_rest" } });
 });

@@ -81,6 +81,9 @@ export async function lockWords(tx: Tx, post: {
 export const wasNotHarm = async (post: { kind: string; id: string }, ending: string, db = prisma()) =>
   await db.childSafetyCase.count({ where: { key: wordsKey(post), lockedKey: { endsWith: ending }, notHarmAt: { not: null } } }) > 0;
 
+/** Whether a case about this post's words stands. Only the Owner decides on the post then. */
+export const wordsLocked = async (post: { kind: string; id: string }, db: Tx) => (await lockedAmong([wordsKey(post)], db)).size > 0;
+
 /** Whether the check with this id was ever locked. */
 export const everLocked = async (subjectId: string, db: Tx) => await db.childSafetyCase.count({ where: { subjectId } }) > 0;
 

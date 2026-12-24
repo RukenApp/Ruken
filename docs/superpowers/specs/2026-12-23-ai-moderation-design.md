@@ -220,17 +220,17 @@ Locks are always taken in this order: accounts, then the writer's page, then the
 | Two runs reach the same row | The claim is one `UPDATE` with a lease of at least two minutes. One wins |
 | An edit while the AI looks | The edit raises the row's `round`. The old answer is counted and thrown away. The new words get their own look |
 | The same words again | A fingerprint finds the earlier answer and uses it for free, for 30 days from the call that gave it. Saving the words again doesn't start the 30 days over. If a person has already put those words back, they are left alone |
-| The owner said words aren't harm to a child | That answer is never used again. The same words are left alone on that post for good, also when the writer changes them and changes them back. On any other post the checker is asked anew |
+| The owner said words aren't harm to a child | That answer is never used again. The same words are left alone on that post for good, also when the writer changes them and changes them back, or when something around them changes, such as the game's name. On any other post the checker is asked anew |
 | Deleted meanwhile | Nothing to hide. The row closes |
-| A person judged it meanwhile | After the locks, we ask whether a person has decided on these same words. If so, the AI does nothing |
+| A person judged it meanwhile | After the locks, we ask whether a person has decided on these same words. If so, the AI does nothing. **Possible harm to a child is the exception:** only the owner's "not harm" ends that answer, so it still goes to them after a Checker's `Leave it up` |
 | Reported meanwhile | The report and the AI's flag are one card. One decision closes both |
 | A picture changed or was locked | The key no longer matches. The AI does nothing |
 | The switch goes off mid-look | The switch stops new questions, not an answer we have. **Possible harm to a child is hidden and goes to the owner at once, with the switch off too.** What only needs a card waits, for up to 90 days, until the switch is back on |
-| Possible harm to a child is known, and hiding it fails | The row keeps the answer, and the hourly job tries again each hour until it is done: with the switch off, with the key gone, however long it takes, and whatever changed around the words. Only a change to the words themselves, their deletion, or a person who leaves them up ends it |
+| Possible harm to a child is known, and hiding it fails | The row keeps the answer, and the hourly job tries again each hour until it is done: with the switch off, with the key gone, however long it takes, and whatever changed around the words. Only a change to the words themselves, their deletion, or the owner's "not harm" ends it. Saving the same words again doesn't, and nor does anyone else's `Leave it up` |
 | The writer is leaving, and then stays | A post skipped meanwhile is looked at once they stay |
 | The account is deleted | The purge takes the rows with it. A locked child-safety case stays, as today |
 
-The fingerprint is an HMAC of everything we would send, made with a key only the Worker has. It can't be turned back into words.
+The fingerprint is an HMAC of everything we would send, made with a key only the Worker has. It can't be turned back into words. Possible harm to a child goes by a second one, made of the member's words alone.
 
 ### Limits for one person
 
@@ -284,7 +284,7 @@ A brake counts from 50. One the checker won't answer, or whose answer we can't r
 
 **Then a first period of at least 28 days where it only lists.** Each card says whether the AI would have hidden it. Staff press `Take it down` or `Leave it up`, and Our AI counts how often they agreed.
 
-**Then the owner may press the hide switch.** The screen says "Ready" after 28 days and 50 would-have-hidden cards, with staff agreeing on at least 48 of 50. The owner can press sooner, with a reason. The 28 days count from the last time `ai_looks` went on. The 50 are the newest that a person decided.
+**Then the owner may press the hide switch.** The screen says "Ready" after 28 days and 50 would-have-hidden cards, with staff agreeing on at least 48 of 50. The owner can press sooner, with a reason. The 28 days count from the last time `ai_looks` went on. The 50 are the newest that a person decided. A post that was taken down and put back through "look again" counts as one where staff didn't agree. A card about words that were changed before anyone decided counts for nothing.
 
 **It can switch itself off.** If staff put back more than 1 in 10 of the last 30 days' hides, with at least 20 decided, the hide switch goes off and the owner's Desk says so.
 
@@ -427,7 +427,7 @@ The person who posted never notices. Their post is already up.
 | 429 for going too fast, or 500, 503, 504 | Once more after 2 seconds. Then after 1 hour, 2, 4 and 8, and a last time at 24 hours |
 | Five failures in a row | The paid looks rest for 10 minutes, so timeouts don't eat the money, and the free checker goes on. Five refused or unreadable calls in a row count too, so a change at OpenAI can't lock or list everything. Those count only when they are about more than one person's posts, so nobody can stop the looks alone. The owner's Desk says so for a day. While it goes on, the Desk is told again each day, also when only one person posts |
 | Still nothing after 24 hours | Words close as "not looked at". A picture goes on the staff list |
-| 429 because the credit or a spending limit is used up | The paid looks rest until someone presses `Try again`, and the free checker is asked. It uses the same account. We don't know yet whether it answers one with no credit: we check that once, before the switch goes on. If it is turned away too, nothing checks new posts, and the owner's Desk says so, again each day |
+| 429 because the credit or a spending limit is used up | The paid looks rest until someone presses `Try again`, and the free checker is asked. It uses the same account. We don't know yet whether it answers one with no credit: we check that once, before the switch goes on. If it is turned away too, nothing checks new posts, and the owner's Desk says so, again each day. It speaks of `Try again` only while the paid looks rest, as there is no such button otherwise |
 | 401 or 403, a bad key | The paid looks rest in the same way. The free checker uses the same key, so it is turned away too, and the Desk says that nothing checks new posts |
 | 404, a model it can't use | The paid looks rest in the same way. The free checker has a model of its own, so it goes on |
 | 400 that names the part of our call that was wrong | Our own mistake. Close it, and count it in Our AI |
@@ -480,9 +480,9 @@ This is a small unit of its own once a service says yes. The owner applies to al
 
 ## 11. What staff see
 
-- **Held** gets one more part: "Ruken AI isn't sure" (proposed). Each card has the post, what it answers, the reason, how sure, whether it would have hidden it, and `Take it down` or `Leave it up`. "Sure" is one it would have hidden, and those come first. Then the longest wait. A post that is reported, or that our AI hid, waits in that list alone, and one decision ends both. Someone who posted more than our AI looks at in full has a card of their own, with `I've looked`. Pictures get their cards with Unit G, blurred until pressed. Once Unit M is on, someone who may hurt themselves comes before all of them.
+- **Held** gets one more part: "Ruken AI isn't sure" (proposed). Each card has the post, what it answers, the reason, how sure, whether it would have hidden it, and `Take it down` or `Leave it up`. "Sure" is one it would have hidden, and those come first. Then the longest wait. A post that is reported, or that our AI hid, waits in that list alone, and one decision ends both. A post that the owner has a child-safety case about isn't in Held at all, and nobody else can decide on it. Someone who posted more than our AI looks at in full has a card of their own, with `I've looked`, and it never falls off the list behind the posts. Pictures get their cards with Unit G, blurred until pressed. Once Unit M is on, someone who may hurt themselves comes before all of them.
 - **A report** shows what the AI said when the post went up, from a full look at the words as they are now. The free checker's "fine" isn't shown: it knows too little.
-- **Our AI** gets: spent, set aside and the limit; which stop is on; looks today; how many were not looked at; how often staff agreed. What was put back comes with Unit E.
+- **Our AI** gets: spent, set aside and the limit; which stop is on; looks today; how many were not looked at, which counts those that were given up or skipped, and those the checker refused or gave no answer we could read; how often staff agreed. What was put back comes with Unit E.
 - **The Desk** says when checks have stopped, and why.
 - **Set up** gets three switches. All start off, only the Owner can press them, and each press is on the record.
 
@@ -492,7 +492,7 @@ This is a small unit of its own once a service says yes. The owner applies to al
 | `ai_look_messages` "Check help messages" | Adds the private messages | `ai_looks` is on, Unit I is done, and its Privacy line is live |
 | `ai_look_hide` "Hide clearly bad posts" | Allows the hide | `ai_looks` is on, and Unit E is done. Before section 3's "Ready", it takes a reason |
 
-What waits for a unit or a Privacy line is one short list in `src/features/looks/ready.ts`. Each unit takes its own word away. The preview's made-up checker sends nothing to anyone, so there the list doesn't count. A switch that can't go on yet is no button: it says what it waits for. Turning `ai_looks` off turns the other two off too, each with its own line in the record, and turning it on again brings neither back. Leads see all three and can't press them.
+What waits for a unit or a Privacy line is one short list in `src/features/record/look-gates.ts`. Each unit takes its own word away. **While a switch waits for anything there, it counts as off, whatever its row says.** So it isn't only the press that is refused: nothing is asked either. The preview's made-up checker sends nothing to anyone, so there the list doesn't count. A switch that can't go on yet is no button: it says what it waits for. Turning `ai_looks` off turns the other two off too, each with its own line in the record, and turning it on again brings neither back. Leads see all three and can't press them.
 
 Slice 8's own switches for games and reports count as on when they have no row. So **the new key goes to a new port and never to the old one.** Otherwise adding it would start sending games back that same minute.
 
@@ -527,7 +527,7 @@ It follows Slice 8's rules: a lock timeout, creates only, and a rollback file th
 3. Fifty calls at once, with room for ten, make ten. Spent plus set aside never passes the limit at any moment.
 4. A crash after the call counts the full hold.
 5. At $20 paid looks at words stop and pictures go on. At $25 every paid look stops, and the free checker lists, and hides only possible harm to a child. Reports, staff and "look again" work.
-6. An edit, a delete, a person's decision or a lock during a look always wins over the AI.
+6. An edit, a delete, a person's decision or a lock during a look always wins over the AI. One thing is stronger than a person's decision: an answer of possible harm to a child. Only the owner's "not harm" ends that.
 7. A post a person put back is never hidden again while its words stay the same.
 8. With the hide switch off, only possible harm to a child is hidden.
 9. A refusal is never "fine", and a picture under suspicion is never sent again.
@@ -569,12 +569,12 @@ flowchart LR
 | **A** Money and tables | The migration and rollback. `setAside`, `settle`, old holds. The staff AI's calls use holds too. The purge | 850 | no | `.pg.ts`: done 3 and 4; a hold over a month's end; the limit lowered mid-call; the day's stop; rollback rehearsed; the purge |
 | **B** The checker port | `looker.ts`, `openai.ts`, the questions, reading answers and refusals, the free checker. `root.ts` picks it. No call to OpenAI in any test | 900 | no | Unit: every answer and error in section 8 from saved made-up replies; what is sent, word for word; done 12 and 13 |
 | **C** The runner | `wantLook` in reviews, answers, talks and replies. `lookSoon`, claims, the hourly sweep, tries, rest, the fingerprint, limits for one person. It skips anyone below the lowest age where they live, by the number in `countries.ts`. **That goes for everyone whose words are sent**: a reply carries the talk's title and the words it answers, so it checks the age of each of those writers too, and leaves out the words of any who are below it. It writes flags. It treats `over` from `setAside` as a stop, like the month's. **No caller ships without its switch.** Someone whose country or region isn't known counts as living where the age is highest, and someone whose age isn't known is left out. Possible harm to a child in words is hidden and locked here: a case, and a copy of the words that no address serves. The rest of what isn't fine only gets a card, whatever `ai_look_hide` says, until E. What a picture really costs is measured in G, which has the pictures | 950 | no | `.pg.ts`: done 1, 2 and 6; two runs at once; the same words twice; a flood makes one card, and the free checker looks at the rest; after the stop the free checker lists, and hides only possible harm to a child; a reply to someone below the lowest age goes without their words; a look meets an edit, a deletion, a staff decision and a purge at the same moment |
-| **D** Staff list and switches | The new part of Held, Our AI's numbers, the Desk line, three switches that start off, the AI's word on a report | 950 | **yes** | Stories in every state; journey: `a Checker answers a post the AI wasn't sure about`; each switch refuses until it may go on. Also, **all of it before any staff AI that costs money is switched on**: `resting` and Our AI count only what is spent this month. Both have to count money set aside, the day's share and a kind that stopped itself, so the Ask box doesn't offer what `setAside` will turn down and Our AI doesn't say "working" for a kind that stopped. Words for each of those stops: today the Ask box says that the month's limit is used up even when the staff AI stopped itself. A `Try again` for each kind that stopped itself: today a changed limit starts them all again, and then it no longer does. The Desk's "Ruken AI stopped checking words" changes once the free checker goes on after a stop. OpenAI in the Owner room's list of services. Also a `Try again` for the looks, which takes the row `ai_looks_rest` away: they rest when the credit is used up or the key is turned away. The calls `look` and `look_free` carry no verdict of their own, so none is ever in the week's spot checks: staff judge those posts on their cards. **Written on `t3/ai-looks-d`, `-d2` and `-d3`, about 1,900 changed lines in all.** Left for others: what was put back (E), and the owner's yes to the screens. Set up's "Is everything working?" still says "Working" for a service that stopped itself, as before. Our AI and the Desk say that it stopped |
+| **D** Staff list and switches | The new part of Held, Our AI's numbers, the Desk line, three switches that start off, the AI's word on a report | 950 | **yes** | Stories in every state; journey: `a Checker answers a post the AI wasn't sure about`; each switch refuses until it may go on. Also, **all of it before any staff AI that costs money is switched on**: `resting` and Our AI count only what is spent this month. Both have to count money set aside, the day's share and a kind that stopped itself, so the Ask box doesn't offer what `setAside` will turn down and Our AI doesn't say "working" for a kind that stopped. Words for each of those stops: today the Ask box says that the month's limit is used up even when the staff AI stopped itself. A `Try again` for each kind that stopped itself: today a changed limit starts them all again, and then it no longer does. The Desk's "Ruken AI stopped checking words" changes once the free checker goes on after a stop. OpenAI in the Owner room's list of services. Also a `Try again` for the looks, which takes the row `ai_looks_rest` away: they rest when the credit is used up or the key is turned away. The calls `look` and `look_free` carry no verdict of their own, so none is ever in the week's spot checks: staff judge those posts on their cards. **Written on `t3/ai-looks-d`, `-d2` and `-d3`, about 1,900 changed lines in all, with a review's fixes on `-d4`.** Left for others: what was put back (E), and the owner's yes to the screens. Set up's "Is everything working?" still says "Working" for a service that stopped itself, as before. Our AI and the Desk say that it stopped |
 | **E** Hiding posts | Hide with no report. Never against a person's decision. The two notices' words. The switch that turns itself off | 700 | words only | `.pg.ts`: done 7 and 8; lock order against a report, an edit and a block; journey: `a clearly bad review is hidden, its writer reads why, and staff put it back` |
 | **F** Names, lines, links | Stand-in name, blank line, link titles, the page address. "Look again" for these | 850 | **yes**, small | `.pg.ts`: a new name closes the card; put back restores it everywhere; journey for a hidden name |
 | **G** Pictures and banners | Look after it shows. Shown to held. **A picture past its daily limit gets a staff card, and never waits unseen.** Taking hidden details out of the copy. One-hour cache. Turning 18 | 850 | no: Held's screens fit | Unit: place data gone from JPEG, PNG and WebP; `.pg.ts`: replaced or removed mid-look; done 10 |
 | **H** Harm to a child | After `t3/wrong-lock-clears`. The AI's lock for pictures. Words in a case: C locks them, and here the owner can read them, say it isn't harm, and see that our AI locked it. **`ai_looks` stays off until then, and until all of this is true too:** when the owner says that words aren't harm, the post shows again, whether or not its writer has a page (with no page there is no page row to hold, so `clearCase` takes their account `FOR UPDATE` instead); a post that staff also took down stays down after that; the words show as text, not as a picture; and the maker can answer that review again. **The writer sees "We're checking this post"**, with no reason and nothing that hints at one: no notice, no "Ask us to look again", and the same line as every post our AI hid that nobody has decided. Today it says "Ruken took this down." and offers a second look. Refusals. The owner's Desk | 850 | **yes**, small | `.pg.ts`: locked against a delete, a purge and a staff press; only the owner can open it; a picture locked by mistake goes to Held, and words go back up, for a writer with a page and for one without; both are cleared after 7 days |
-| **M** Someone who may hurt themselves | After D and H. No other unit waits for it. The question and its level (section 3), the reason `self_harm`, and the free checker's two flags. Its own switch, `ai_look_care` "Look for people who may need help", starts off, is the Owner's alone, and needs `ai_looks` on. The card comes first in Held and on the Desk. It holds the guide's steps, the help lines and one main button that sends the message, in private. Staff can't write to a member today, and the database's list of notice kinds can't gain a word, so the message needs a place of its own. `Leave it up` is for game talk. The guide is a page in How we do it. One Privacy line | 750 | **yes** | Unit: a post at 50 is listed, however much of a game it sounds, and never hidden for this; nothing is asked while the switch is off; `.pg.ts`: the message goes once, to its writer alone, with a line in the record that doesn't hold their words; the card comes before every other; the free checker's flags make one too; journey: `a Checker writes to someone who may need help` |
+| **M** Someone who may hurt themselves | After D and H. No other unit waits for it. The question and its level (section 3), the reason `self_harm`, and the free checker's two flags. Its own switch, `ai_look_care` "Look for people who may need help", starts off, is the Owner's alone, and needs `ai_looks` on. The card comes first in Held and on the Desk. It holds the guide's steps, the help lines and one main button that sends the message, in private. Staff can't write to a member today, and the database's list of notice kinds can't gain a word, so the message needs a place of its own. **The card shows what a call to 911 needs.** Held shows a Checker no phone number and no state or province today. The number is on the account page, behind a reason, and no staff page shows the state or province that the member gave us. So the card gets one press that shows both to whoever may open it, with a line in the record that holds neither, and a place to write who was called and what was shared. It also gets a press that hands the post to Child safety, which a post doesn't have today. `Leave it up` is for game talk. The guide is a page in How we do it. One Privacy line | 750 | **yes** | Unit: a post at 50 is listed, however much of a game it sounds, and never hidden for this; nothing is asked while the switch is off; `.pg.ts`: the message goes once, to its writer alone, with a line in the record that doesn't hold their words; the card comes before every other; the free checker's flags make one too; a Checker sees the number and the state or province after the press, and not before; journey: `a Checker writes to someone who may need help` |
 | **I** Help messages | Hide one message. "Look again" for it | 550 | no | `.pg.ts`: with the switch off nothing is sent; an unsure answer leaves no card |
 | **J1** Stills and speech | The encoder's stills and sound file. The transcript. They are deleted after the look | 450 | no | Encoder: a tall, a wide and a silent clip; one still a second; no place or device left in them. Unit: a clip with no speech |
 | **J2** Game clips and pictures | A look when the sizes are recorded, the word beside the game's check, the clip lock | 750 | words only | `.pg.ts`: a game can be decided with no answer; a locked clip and all its sizes answer 404; a big file is moved in pieces, as today's move holds two whole copies in memory |
@@ -653,6 +653,9 @@ The owner answered "Go with recs" to two more on 2026-12-23. Both are closed.
 
 **8. Is the staff guide in section 20 right?** Still open. It ends with three things for you to decide.
 
+**9. May a Lead turn the checks of new posts off?** Still open, and not built. Today only you can turn them on or off, and a Lead only sees them. If they did harm while you are away, nobody could stop them.
+Recommended: yes, off only. Turning them on stays yours.
+
 ## 19. What the owner does
 
 [Owner's steps for AI moderation](../owner-ai-moderation.md) has the message to OpenAI, the three applications with ready answers, and the steps to make the key.
@@ -664,15 +667,17 @@ For the owner to read. Unit M's switch stays off until they say it is right. We 
 ### Who looks, and how fast
 
 - **Who:** anyone who can open Held: the owner, a Lead or a Checker. It comes before everything else but Child safety. If you can't do it now, tell a Lead or the owner now.
-- **How fast:** as soon as you see it, and within an hour while somebody is at work (proposed). Nothing pings a phone today, so a post at night can wait until morning.
+- **How fast:** the moment you see it, before anything else you are doing.
+- **Nothing pings a phone yet.** A post that comes while nobody has Held open isn't seen until somebody opens it. Whether someone is on call, and when, is the owner's decision. Until they decide, nobody is.
 
 ### What to do
 
-1. Read the post and what is around it. "I died again" about a game is game talk: press `Leave it up`. If you can't tell, treat it as real. The US 988 Lifeline tells sites to take a post about suicide as serious, even when it may be a joke ([toolkit](https://988lifeline.org/wp-content/uploads/2022/07/SupportForSuicidalIndividuals_988.pdf)).
-2. **Could it be happening now? Go to "When to call 911".**
-3. If not, send the message below. It is private. Never answer in the talk itself.
-4. Leave the post up. Take it down only if it tells others how to do it, or urges them to. Send the message all the same.
-5. Look again the next day. The US National Institute of Mental Health lists five steps: ask, be there, help keep them safe, help them connect, follow up ([NIMH](https://www.nimh.nih.gov/health/publications/5-action-steps-to-help-someone-having-thoughts-of-suicide)). We do the last two. The help lines are trained for the rest.
+1. **Could their life be in danger now? Call 911 now, at any hour. Then tell the owner.** "When to call 911" says what to look for.
+2. Read the post and what is around it. "I died again" about a game is game talk: press `Leave it up`. If you can't tell, treat it as real. The US 988 Lifeline tells sites to take a post about suicide as serious, even when it may be a joke ([toolkit](https://988lifeline.org/wp-content/uploads/2022/07/SupportForSuicidalIndividuals_988.pdf)).
+3. If nobody has to call, send the message below. It is private. Never answer in the talk itself.
+4. **Does the post say that somebody is hurting them? Then it goes to Child safety too.** Tell the owner now and give them the post's address, as that room is theirs. Send the message all the same.
+5. Leave the post up. Take it down only if it tells others how to do it, or urges them to. Send the message all the same.
+6. Look again the next day. The US National Institute of Mental Health lists five steps: ask, be there, help keep them safe, help them connect, follow up ([NIMH](https://www.nimh.nih.gov/health/publications/5-action-steps-to-help-someone-having-thoughts-of-suicide)). We do the last two. The help lines are trained for the rest.
 
 **Signs that it is serious**, from [NIMH](https://www.nimh.nih.gov/health/publications/warning-signs-of-suicide) and [Canada's 9-8-8](https://988.ca/get-help/im-worried-about-someone-else): having a plan or looking for ways, feeling hopeless or trapped, saying goodbye, giving things away. 9-8-8 counts talk of suicide "even if it seems like they're joking".
 
@@ -682,11 +687,13 @@ For the owner to read. Unit M's switch stays off until they say it is right. We 
 >
 > You don't have to carry this alone. You can talk to a trained person right now, for free, day or night: call or text **988**. If you're in danger right now, call **911**.
 >
-> If you can, tell someone near you that you trust.
+> If you can, tell a parent or another adult you trust.
+>
+> This message comes from the people who work at Ruken. We can't read an answer here, so please call or text one of the numbers above.
 
 In Canada, add: "If you're young, you can also call Kids Help Phone at **1-800-668-6868**, or text **CONNECT** to **686868**."
 
-**Don't** ask how they would do it, argue, promise to keep a secret, give advice of your own, or give a strike for it.
+**Don't** ask how they would do it, wait for them to write back, argue, promise to keep a secret, give advice of your own, or give a strike for it.
 
 ### Help lines
 
@@ -700,7 +707,7 @@ In Canada, add: "If you're young, you can also call Kids Help Phone at **1-800-6
 
 ### When to call 911
 
-Call at once when they say that:
+**Whoever sees it calls, now, at any hour.** You don't need anyone's yes, and you don't wait for anyone. Tell the owner after the call. Call when they say that:
 
 - they are doing it now, or have hurt themselves already;
 - they have a plan and what they need for it, or a time;
@@ -709,16 +716,16 @@ Call at once when they say that:
 9-8-8 says it this way: "If you are worried about someone and think their life may be at risk, please call 911 right away."
 
 - **Say first which state or province they are in**, and ask to be passed on. Your call may reach the 911 center near you, not the one near them.
-- **Tell them** what the person wrote and when, their state or province, and their phone number. Ruken has no home address.
-- **Who calls:** the owner or a Lead (proposed). If neither answers in 10 minutes, whoever is looking calls.
-- **Then write it down** on the card: who you called, when, and what you shared.
+- **Tell them** what the person wrote and when, their state or province, and their phone number. Ruken has no home address. Until Unit M shows these on the card, the number is on their account page, once you say why you need it, and where they signed in from is next to it. Don't hold up the call to look for them.
+- **Then tell the owner**, and write it down: who you called, when, and what you shared.
+- **Is the member in Canada?** Then somebody has to tell them, in writing and without delay, what we shared and with whom. The owner names the person who does that before this is used.
 
-**May we share that?** As we read them, yes. In the United States a site may tell the authorities when it believes "in good faith" that "an emergency involving danger of death or serious physical injury to any person requires disclosure without delay" ([18 U.S.C. 2702](https://www.law.cornell.edu/uscode/text/18/2702)). In Canada a company may tell someone who needs it because of an emergency that threatens a person's life, and must then let that person know in writing without delay ([PIPEDA, section 7(3)(e)](https://laws-lois.justice.gc.ca/eng/acts/P-8.6/section-7.html)). Quebec has a law of its own that we didn't read.
+**May we share that?** As we read them, yes. In the United States a site may tell the authorities when it believes "in good faith" that "an emergency involving danger of death or serious physical injury to any person requires disclosure without delay" ([18 U.S.C. 2702](https://www.law.cornell.edu/uscode/text/18/2702)). In Canada a company may tell someone who needs it because of an emergency that threatens a person's life, and must then let that person know in writing without delay ([PIPEDA, section 7(3)(e)](https://laws-lois.justice.gc.ca/eng/acts/P-8.6/section-7.html)). **Quebec has a law of its own, and we still have to read it** before this is used.
 
 ### Three things for the owner to decide
 
-1. **Nights and weekends.** Is it fine that a post can wait until someone is at work? If not, somebody has to be on call, and a text to their phone has to be built.
-2. **Who calls 911.** The owner or a Lead, as above?
+1. **Is someone on call?** Nothing pings a phone yet, so at night and on weekends a post like this isn't seen until somebody opens Held. If that isn't fine, somebody has to be on call, and a text to their phone has to be built.
+2. **Who tells a member in Canada** what we shared? It has to be one named person.
 3. **The message.** Is it in Ruken's voice?
 
 **How this was read, on 2026-12-23.** We opened the pages of NIMH, 988.ca and the US law. The sites of the 988 Lifeline, Kids Help Phone and Canada's laws turned our reader away, so what is said of those comes from a search engine's results. **Open each link once, and check each number on its page, before anyone uses this.**
