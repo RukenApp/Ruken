@@ -96,8 +96,8 @@ test("a post that isn't harm says what becomes of it before and after, and sends
   for (const [story, result, before, after] of [
     ["ChildSafety post not harm", "up", "The post goes back up at once, just as it was.", "The post is back up."],
     ["ChildSafety post not harm, hidden for more", "down", "The post was hidden for another reason too, so it stays hidden.", "Closed. The post stays hidden for another reason."],
-    ["ChildSafety post not harm, changed", "edited", "The post says something else now, so it stays as it is.", "Closed. The post says something else now, so it stays as it is."],
-    ["ChildSafety post not harm, deleted", "kept", "The post was deleted, so nothing goes back up.", "Closed. The post was deleted, so our copy stays locked until we delete it."],
+    ["ChildSafety post not harm, changed", "edited", "The post says something else now, so it stays as it is. We delete our copy with the details.", "Closed. The post says something else now, so it stays as it is."],
+    ["ChildSafety post not harm, deleted", "kept", "The post was deleted, so nothing goes back up. We delete our copy with the details.", "Closed. The post was deleted, so our copy stays locked until we delete it."],
   ] as const) {
     await open(page, story);
     await expect(sure).toContainText(before);
