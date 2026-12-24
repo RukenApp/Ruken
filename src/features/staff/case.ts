@@ -1,9 +1,12 @@
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import { pickWords } from "../../lib/words/index.ts";
 import { GAME_PARTS, heldParts, standing, type Case, type ReviewSnapshot } from "../checks/checks.ts";
 import { ladderFolderOf, languages, mergedAnswers, serverAreas, type HeldAnswers, type Part } from "../games/games.ts";
+import type { Media } from "./views.ts";
 
 const { questions, checks, studio, content, staff, gameFiles } = pickMakerWords("en");
+const { gameCase } = pickStaffWords("en");
 const page = pickWords("en").gamePage;
 const label = (labels: Record<string, string>, key: string) => Object.hasOwn(labels, key) ? labels[key]! : key;
 const list = (labels: Record<string, string>, codes: string[]) => codes.map(key => label(labels, key)).join(", ");
@@ -28,8 +31,26 @@ function answers(game: Case) {
   };
 }
 
+const media = (key: string) => "/media/" + key;
+/** One set of what a game shows of itself: what players see, or what waits for a check. The banner is first. */
+function mediaOf(clips: Case["clips"], pictures: Case["pictures"], banner: string | null, held: boolean): Media {
+  return {
+    clips: clips.flatMap(({ key, shape, ladder }) => {
+      const size = ladder.find(n => n >= 720) ?? ladder.at(-1), folder = media(ladderFolderOf(key));
+      return size ? [{ src: folder + size + ".mp4", poster: folder + "poster.jpg", label: shape === "wide" ? studio.wide : studio.upright, held }] : [];
+    }),
+    pictures: [...banner ? [banner] : [], ...pictures.map(({ key }) => key)].map(key => ({ src: media(key), held })),
+  };
+}
+
+/** What players see of a game now. What still waits for a check is in To check. */
+export const shownOf = (game: Case) => ({
+  maker: game.maker.name, oneLine: game.oneLine, about: game.about, href: game.state === "live" ? "/g/" + game.slug : null,
+  ...mediaOf(game.clips, game.pictures, game.bannerKey, false),
+});
+
 export function caseView(game: Case, files: { path: string; bytes: number }[]) {
-  const { kind, decided } = standing(game);
+  const { kind, day } = standing(game);
   const held = new Set(heldParts(game));
   const next = { ...game, ...mergedAnswers({ ...game, heldAnswers: game.heldAnswers as HeldAnswers | null }) };
   const current = answers(game);
@@ -37,38 +58,29 @@ export function caseView(game: Case, files: { path: string; bytes: number }[]) {
     title: checks.parts[key as Part][0], value, before: held.has(key as Part) ? current[key as keyof typeof current] : null,
   }));
   const pull = game.pendingPull?.gameId === game.id ? game.pendingPull : null;
-  const open = !!(pull && game.pendingSince && !decided);
+  const open = !!(pull && game.pendingSince && !day);
   const scan = pull?.scan;
   const findings = scan?.flags.map(flag => {
     if (flag === "offline_mismatch") return gameFiles.mismatch(scan.outsideHosts.join(", "));
-    if (flag === "unlisted_host") return gameFiles.unlisted + " · " + scan.unlistedHosts.join(", ");
+    if (flag === "unlisted_host") return gameCase.unlisted + " · " + scan.unlistedHosts.join(", ");
     if (flag === "service_worker") return staff.worker;
     return staff.incomplete;
   });
   const changes = GAME_PARTS.filter(part => held.has(part)).map(part => checks.parts[part][0]);
   if (game.livePullId && pull && game.livePullId !== pull.id) changes.push(staff.newFiles);
-  const media = (key: string) => "/media/" + key;
-  const clips = [...game.heldClips, ...game.clips].flatMap(clip => {
-    const size = clip.ladder.find(n => n >= 720) ?? clip.ladder.at(-1);
-    if (!size) return [];
-    const folder = media(ladderFolderOf(clip.key));
-    return [{ src: folder + size + ".mp4", poster: folder + "poster.jpg",
-      label: clip.shape === "wide" ? studio.wide : studio.upright, held: game.heldClips.includes(clip) }];
-  });
-  const pictures = [...game.heldPictures, ...game.pictures].map(p => ({ src: media(p.key), held: game.heldPictures.includes(p) }));
-  if (game.bannerKey) pictures.unshift({ src: media(game.bannerKey), held: false });
-  if (game.heldBannerKey) pictures.unshift({ src: media(game.heldBannerKey), held: true });
+  const waiting = mediaOf(game.heldClips, game.heldPictures, game.heldBannerKey, true), live = mediaOf(game.clips, game.pictures, game.bannerKey, false);
+  const clips = [...waiting.clips, ...live.clips], pictures = [...waiting.pictures, ...live.pictures];
   const updates = game.updates.map(u => {
     const key = u.heldPictureKey ?? u.pictureKey;
-    return { title: u.heldTitle ?? u.title, body: u.heldBody ?? u.body, picture: key && media(key) };
+    return { title: u.heldTitle ?? u.title, body: u.heldBody ?? u.body, picture: key && media(key), held: !!u.heldPictureKey };
   });
   return {
-    slug: game.slug, name: next.name, maker: game.maker.name, admitted: game.maker._count.games, kind, decided,
+    slug: game.slug, name: next.name, maker: game.maker.name, admitted: game.maker._count.games, kind, day,
     version: revision(game), rows, clips, pictures, updates, changes, findings, files,
     size: pull && checks.files(pull.fileCount, Math.ceil(Number(pull.totalBytes) / 1_000_000)),
-    sites: pull && checks.sites(pull.connectHosts), outside: scan?.outsideHosts, canPlay: !!(pull && game.pendingSince),
+    sites: pull && gameCase.sites(pull.connectHosts.join(", ")), outside: scan?.outsideHosts, canPlay: !!(pull && game.pendingSince),
     waiting: open && !game.pullProblem, notCopied: open && !!game.pullProblem,
-    canRemove: !decided && (kind !== "game" || game.state === "taken_off"),
+    canRemove: !day && (kind !== "game" || game.state === "taken_off"),
     parts: GAME_PARTS.filter(p => game.state !== "live" || ["name", "one_line", "files"].includes(p) || held.has(p)),
   };
 }

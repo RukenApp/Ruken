@@ -38,7 +38,8 @@
 </script>
 
 <nav class="menu" class:rk-glass={overClip} class:solid={!overClip} aria-label={words.menu.label} data-pad-menubar="" data-state={current ?? "none"}>
-  <span class="mark"><Wordmark short {overClip} /></span>
+  <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- `home` lets a member past the front page's way to the feed. -->
+  <a class="mark" href="/?home"><Wordmark short {overClip} /></a>
   {#each places as { place, icon }, at (place)}
     {#if at === 1}
       <button class="item search" type="button" aria-label={words.common.search} onclick={onsearch}><Icon name="search" /></button>
@@ -71,17 +72,20 @@
     .item { min-width: var(--target); min-height: var(--target-small); }
   }
   /* On a computer: over a clip, one glass bar lying flat at the top left, with Ruken first and Search left to the page
-     (feed); on a solid page, bare pictures down the left edge with Ruken on top and Search among them (profile). */
+     (feed); on a solid page, bare pictures down the left edge with Ruken on top and Search among them (profile). Ruken
+     leads to the front page and takes the room of a button. */
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
     .menu { left: var(--feed-top); top: var(--feed-top); bottom: auto; transform: none; display: flex; align-items: center; border-radius: var(--menu-radius); }
-    .mark { display: grid; place-items: center; }
+    .mark { display: grid; place-items: center; min-width: var(--menu-item); min-height: var(--target); border-radius: var(--menu-item-radius); color: inherit; text-decoration: none; }
     .rk-glass { flex-direction: row; gap: var(--space-1); padding: var(--space-2); }
-    .rk-glass .mark { padding-right: var(--space-3); }
+    /* Under 71rem the feed's tabs, in the middle, leave the bar no more room than this. */
+    .rk-glass .mark { min-width: var(--target-small); }
     .rk-glass .item { min-width: var(--menu-item); min-height: var(--target); }
     .solid { flex-direction: column; gap: var(--space-3); width: var(--rail-width); padding: 0; background: none; }
-    .solid .mark { padding: var(--space-2) 0 var(--space-5); }
+    .solid .mark { margin-bottom: var(--space-3); }
     .solid .search { display: grid; }
     .solid .item { min-width: var(--menu-item); min-height: var(--menu-item); }
     .solid .on { background: var(--felt-raised); }
   }
+  @media (min-width: 71rem) and (min-height: 37.5rem) { .rk-glass .mark { min-width: var(--menu-item); } }
 </style>

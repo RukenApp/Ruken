@@ -105,9 +105,9 @@ test("a second look leaves the list once it is answered, and the focus is on wha
   await expect(asks.last()).toContainText("You made the first call, so someone else has to look.");
   await expect(asks.last().locator("[data-go]")).toHaveCount(0);
 
-  await asks.first().getByRole("button", { name: "Change the call" }).click();
+  await asks.first().getByRole("button", { name: "Lift the suspension" }).click();
   await expect(card).toContainText("Their account opens again. The strike goes too.");
-  const change = card.getByRole("button", { name: "Change the call" });
+  const change = card.getByRole("button", { name: "Lift the suspension" });
   await change.click();
   await expect(card.getByRole("alert")).toHaveText("Say why first.");
   await card.getByRole("textbox").fill("It was a joke.");
@@ -123,9 +123,9 @@ test("a second look leaves the list once it is answered, and the focus is on wha
 
   // Someone else got to the next one first.
   status = 409;
-  await asks.first().getByRole("button", { name: "Keep the call" }).click();
+  await asks.first().getByRole("button", { name: "Keep it down" }).click();
   await card.getByRole("textbox").fill("Same logo.");
-  await card.getByRole("button", { name: "Keep the call" }).click();
+  await card.getByRole("button", { name: "Keep it down" }).click();
   await expect(asks).toHaveCount(4);
   await expect(said).toHaveText("Someone changed this while you had it open. Open it again to see the latest.");
   await expect(said).toBeFocused();
@@ -138,7 +138,7 @@ test("a closed account is named as one, and nobody else is promised where it is 
   await expect(one).toContainText("A closed account · Marsh Co.");
   await expect(line).toBeVisible();
   await expect(one).toContainText("You made the first call. It's just you, so look again with fresh eyes.");
-  await one.getByRole("button", { name: "Change the call" }).click();
+  await one.getByRole("button", { name: "Open the account again" }).click();
   await expect(page.getByRole("dialog")).toContainText("Their account opens again, and so does their phone number.");
   await expect(page.getByRole("dialog")).not.toContainText("The strike goes too.");
   await open(page, "Staff", "Appeals ready");
@@ -148,7 +148,7 @@ test("a closed account is named as one, and nobody else is promised where it is 
 
 test("closing the card of a second look gives the focus back to the button that opened it", async ({ page }) => {
   await open(page, "Staff", "Appeals ready");
-  const keep = page.locator("[data-look]").nth(1).getByRole("button", { name: "Keep the call" });
+  const keep = page.locator("[data-look]").nth(1).getByRole("button", { name: "Keep it down" });
   await keep.click();
   await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -162,4 +162,20 @@ test("closing the card gives the focus back to the button that asked, though the
   await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(ask).toBeFocused();
+});
+
+test("each answer says what it does to that one, and the way to look at it is above", async ({ page }) => {
+  await open(page, "Staff", "Appeals ready");
+  const asks = page.locator("[data-look]"), said = (one: number) => asks.nth(one).locator("[data-go]").allTextContents();
+  expect(await Promise.all([0, 1, 2, 3, 4, 5].map(said))).toEqual([["Lift the suspension", "Keep the suspension"], ["Put the page back up", "Keep it down"],
+    ["Let them pick it again", "Keep it out"], ["Let the link show", "Keep it out"], ["Put the game back up", "Keep it down"], []]);
+  const link = (await asks.nth(1).getByRole("link").first().boundingBox())!, go = (await asks.nth(1).locator("[data-go=change]").boundingBox())!;
+  expect(link.y + link.height).toBeLessThanOrEqual(go.y);
+  await open(page, "Staff", "Appeals about the rest");
+  expect(await Promise.all([0, 1, 2, 3].map(said))).toEqual([["Take the strike away", "Keep the strike"], ["Put it back up", "Keep it down"],
+    ["Let them put it back up", "Keep it down"], ["Let them put it back up", "Keep it down"]]);
+  // The card's own button says the same.
+  await asks.nth(2).locator("[data-go=change]").click();
+  await expect(page.getByRole("dialog")).toContainText("It was already off Ruken when we took it down, so it stays off until they put it back.");
+  await expect(page.getByRole("dialog").getByRole("button", { name: "Let them put it back up" })).toBeVisible();
 });

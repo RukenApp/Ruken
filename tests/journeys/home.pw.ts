@@ -73,6 +73,31 @@ test("a signed-in person opening ruken.io lands on the feed", async ({ page }) =
   }
 });
 
+test("a signed-in person presses Ruken in the feed's menu, sees Home, and plays from there without being asked to sign in", async ({ page }) => {
+  const account = await player(page);
+  try {
+    await openApp(page, "/feed");
+    const mark = page.locator("nav.menu").getByRole("link", { name: "Ruken", exact: true });
+    // Only a computer's menu has room for Ruken's name.
+    if (await mark.isVisible()) await mark.click();
+    else await openApp(page, "/?home");
+    await expect(page).toHaveURL("/?home");
+    await waitForState(home(page), "game");
+    await pageHasSettled(page);
+    await expect(home(page).getByText(w.terms, { exact: true })).toHaveCount(0);
+    expect(await layoutProblems(page)).toEqual([]);
+    await page.goto("/about");
+    await expect(page.getByRole("link", { name: "Ruken", exact: true }).filter({ visible: true })).toHaveAttribute("href", "/?home");
+    await page.goto("/?home");
+    await waitForState(home(page), "game");
+    await link(page, w.play).click();
+    await expect(page).toHaveURL(new RegExp(PLAY));
+    await expect(card(page)).toHaveCount(0);
+  } finally {
+    await account.cleanup();
+  }
+});
+
 test("Home stands with no game when the database is down or never answers", async ({ page }) => {
   for (const address of [DATABASE_DOWN, DATABASE_SILENT]) {
     const response = await page.goto(address);

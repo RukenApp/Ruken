@@ -24,10 +24,11 @@
 
   const dot = " · ";
   /** What the job is, and what stands out about them: `bad` when they can't get in. */
-  function about({ job, firstWeek, paused, setUp, asked, left }: TeamRow) {
+  function about({ id, job, firstWeek, paused, setUp, asked, left }: TeamRow) {
     const { name, line } = words.jobs[job];
     if (left) return { text: w.leftOn(name, dayOf(left, locale)), marks: [] };
-    const marks = [...asked ? [{ text: w.lost, bad: true }] : [], ...paused ? [{ text: w.paused, bad: true }] : [], ...setUp ? [] : [{ text: w.notYet, bad: false }]];
+    const marks = [...asked ? [{ text: w.lost, bad: true }] : [], ...paused ? [{ text: w.paused, bad: true }] : [], ...setUp ? [] : [{ text: w.notYet, bad: false }],
+      ...now.calls[id] ? [{ text: w.calls(now.calls[id]), bad: false }] : []];
     return { text: [firstWeek ? words.jobs.firstWeek(name) : name, ...marks.length ? [] : [line]].join(" · "), marks };
   }
 </script>

@@ -28,4 +28,6 @@ export interface LookRow {
   /** `alone` may answer although they made the first call, because nobody else could. `first` leaves it to someone else. */
   seat: "second" | "alone" | "first";
 }
+/** The asks a room links to. `others` are the ones that wait for someone else, as this person made the first call. */
+export interface LooksWaiting { n: number; others: number }
 export interface LookView { now: number; rows: LookRow[] }

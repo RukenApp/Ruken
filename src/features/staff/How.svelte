@@ -74,7 +74,9 @@
   const since = $derived(page.changed?.at ?? null);
   function save() {
     empty = !typed.trim();
-    if (!empty) void press("edit", { body: stepsOf(typed).join("\n"), since });
+    // The same steps are no change, so nobody's name goes on one.
+    if (typed.trim() && stepsOf(typed).join("\n") === steps.join("\n")) void shut();
+    else if (!empty) void press("edit", { body: stepsOf(typed).join("\n"), since });
   }
   function start() {
     typed = steps.join("\n");

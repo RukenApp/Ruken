@@ -62,7 +62,7 @@ it("uses the drawn words the spec quotes", () => {
   expect([w.held.show, w.held.keep, w.held.blur, w.held.keepHidden, w.held.putBack]).toEqual([
     "Let it show", "Keep it out", "Blur it again", "Keep it hidden", "Put it back",
   ]);
-  expect([w.lookAgain.change, w.lookAgain.keep]).toEqual(["Change the call", "Keep the call"]);
+  expect([w.lookAgain.go.page.change, w.lookAgain.go.page.keep]).toEqual(["Put the page back up", "Keep it down"]);
   expect([w.messageCase.player, w.messageCase.maker]).toEqual(["A player's message", "A maker's answer"]);
   expect([w.account.onStaff, w.shell.left, w.shell.alone]).toEqual(["Take them off staff first", "Someone who left", "done alone"]);
   expect([w.team.adding.lead, w.person.lead]).toEqual(["Only the owner can make a Lead", "Only the owner can pause or take off a Lead."]);

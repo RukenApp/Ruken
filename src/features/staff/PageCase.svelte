@@ -12,6 +12,7 @@
   import { send } from "../actions/actions.browser.ts";
   import { NOTE_LETTERS } from "../checks/checks.browser.ts";
   import AIFinding from "./AIFinding.svelte";
+  import BlurredPicture from "./BlurredPicture.svelte";
   import PutUpPictures, { type Sample as LockSample } from "./PutUpPictures.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import ReportRows from "./ReportRows.svelte";
@@ -79,8 +80,10 @@
   <h1>{shell.address(view.handle)}</h1>
   <Tile title={byRuken || !view.listed ? w.page : w.visitor}>
     {#if byRuken || !view.listed}<p>{byRuken ? w.isDown : w.ownerDown}</p>{/if}
-    {#if view.banner && !locked.includes("banner")}<img src={view.banner} alt={staff.held.banner(view.name)} />{/if}
-    <div class="who"><Face size="big" src={locked.includes("photo") ? undefined : view.photo ?? undefined} name={view.name} /><b>{view.name}</b></div>
+    <!-- A reported picture can be the reason for the report, so it waits for a tap like a held one. -->
+    {#if view.banner && !locked.includes("banner")}<BlurredPicture src={view.banner} title={staff.held.banner(view.name)} />{/if}
+    <div class="who"><Face size="big" name={view.name} /><b>{view.name}</b></div>
+    {#if view.photo && !locked.includes("photo")}<BlurredPicture src={view.photo} title={staff.held.photo(view.name)} />{/if}
     {#if view.oneLine}<p>{view.oneLine}</p>{/if}
     <!-- The address is for reading. A reported link can be a bad one, so nothing here opens it. -->
     {#each view.links as link, i (i)}<p><b>{link.title}</b><br />{link.url}</p>{/each}
@@ -127,5 +130,4 @@
   .side { display: grid; gap: var(--space-4); min-width: 0; }
   .who { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
   b { min-width: 0; font-weight: var(--weight-strong); }
-  img { display: block; width: 100%; max-height: 12rem; object-fit: contain; border-radius: var(--radius-field); }
 </style>

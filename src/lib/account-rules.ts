@@ -1,5 +1,7 @@
 // Shared by the account checks and the public explanation of their limits.
 export const MIN_AGE = 13;
+/** Quebec asks for an older age to make an account (owner 2026-12-23). */
+export const MIN_AGE_QUEBEC = 14;
 export const ADULT_AGE = 18;
 export const DELETION_WAIT_DAYS = 14;
 export const PENDING_MS = 10 * 60 * 1000;
