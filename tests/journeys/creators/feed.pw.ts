@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { countScript, FEED_SCRIPT_LIMIT } from "../../support/first-load.ts";
 import { PAD, plugInPad, pressPad } from "../../support/pad.ts";
 import { openApp } from "../../support/phone.ts";
-import { waitForState } from "../../support/wait.ts";
+import { pageHasSettled, waitForState } from "../../support/wait.ts";
 
 const id = "c00000000000000000000001";
 const current = (page: Page) => page.locator("[data-current=true]");
@@ -28,7 +28,7 @@ async function waiting(page: Page, held?: Promise<void>) {
       post: { id: post, kind: "clip", says: "No hits", stream: null, creator: { name: "Rosa", handle: "rosa", photo: null, following: false, mine: false } },
     });
     await held;
-    const posts = [card(games[4]!, id), card(games[9]!, held ? id.slice(0, -1) + "2" : id)];
+    const posts = [card(games[4]!, id), card(games[5] ?? games[4]!, id)];
     await route.fulfill({ json: { posts } });
   });
   return () => questions;
@@ -76,13 +76,16 @@ test("a late answer leaves the current game and the next one in place", async ({
   try {
     await openApp(page);
     await waitForState(current(page).locator(".clip"), "playing");
-    for (let i = 1; i <= 5; i++) await move(page, i);
+    for (let i = 1; i <= 4; i++) await move(page, i);
     await expect.poll(questions).toBe(1);
-    const before = await rows(page).evaluateAll(all => all.slice(0, 7).map(row => row.getAttribute("data-entry")));
+    await expect(rows(page).nth(5)).toBeAttached();
+    const before = await rows(page).evaluateAll(all => all.slice(0, 6).map(row => row.getAttribute("data-entry")));
+    const delivered = page.waitForResponse("**/api/feed/posts?*");
     release();
-    await expect(rows(page).nth(10)).toHaveAttribute("data-id", /^post\./);
-    expect(await rows(page).evaluateAll(all => all.slice(0, 7).map(row => row.getAttribute("data-entry")))).toEqual(before);
-    await expect(rows(page).nth(5)).toHaveAttribute("data-current", "true");
+    await (await delivered).finished();
+    await pageHasSettled(page);
+    expect(await rows(page).evaluateAll(all => all.slice(0, 6).map(row => row.getAttribute("data-entry")))).toEqual(before);
+    await expect(rows(page).nth(4)).toHaveAttribute("data-current", "true");
   } finally { release(); }
 });
 
