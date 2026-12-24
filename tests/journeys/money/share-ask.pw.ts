@@ -38,7 +38,7 @@ async function anAsk(browser: Browser, page: Page, info: TestInfo, area: string)
   };
 }
 
-test("someone says no, is asked again, and says yes on another device", async ({ page, browser }, info) => {
+test("someone says no, is asked again a week later, and says yes on another device", async ({ page, browser }, info) => {
   const { db, id, maker, leo, path, on, finish } = await anAsk(browser, page, info, "824");
   try {
     const [phone, tablet, asker] = [await on(leo), await on(leo), await on(maker)];
@@ -53,6 +53,12 @@ test("someone says no, is asked again, and says yes on another device", async ({
     await isAt(phone, "no");
     await checkPage(phone);
 
+    await openApp(asker, path);
+    await expect(asker.getByRole("status")).toHaveText(/^Leo said no, so the old shares stay\. You can ask again on [A-Z][a-z]+ \d+\.$/);
+    await expect(button(asker, "Ask again")).toHaveCount(0);
+    await checkPage(asker);
+    // Their no is 9 days old now.
+    await db.sharePart.updateMany({ where: { askId: id, answer: "no" }, data: { answeredAt: new Date(Date.now() - 9 * 24 * 3600_000) } });
     await openApp(asker, path);
     await expect(asker.getByRole("status")).toHaveText("Leo said no, so the old shares stay. Talk to Leo, then ask again.");
     await checkPage(asker);
@@ -96,7 +102,7 @@ test("an ask that is taken back is gone for the person who was asked", async ({ 
     await button(asked, "Back to Studio").click();
     await expect(asked).toHaveURL("/studio");
     expect((await asked.goto(path))?.status()).toBe(404);
-    expect(await db.shareAsk.findUnique({ where: { id }, include: { parts: true, split: true } })).toMatchObject({ state: "taken_back", parts: [], split: null });
+    expect(await db.shareAsk.findUnique({ where: { id }, include: { split: true } })).toMatchObject({ state: "taken_back", split: null });
     await button(asker, "Back to Money").click();
     await expect(asker).toHaveURL("/studio/money");
     await waitForState(pageRoot(asker), "ready");

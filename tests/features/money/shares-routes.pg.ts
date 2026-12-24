@@ -20,7 +20,7 @@ afterAll(async () => { await database?.stop(); });
 const origin = "https://test.ruken.invalid";
 async function person() {
   const id = "asks" + String(++made).padStart(3, "0");
-  await db.user.create({ data: { id, name: "Private name", email: id + "@test.ruken.invalid", makerPage: { create: { handle: id, name: "Page of " + id, listed: true } } } });
+  await db.user.create({ data: { id, name: "Private name", email: id + "@test.ruken.invalid", adultOn: new Date("2015-01-01"), makerPage: { create: { handle: id, name: "Page of " + id, listed: true } } } });
   return id;
 }
 async function maker({ out = false } = {}) {
@@ -34,11 +34,11 @@ async function maker({ out = false } = {}) {
 }
 const locals = (userId: string | null) => ({ viewer: userId && { userId }, held: null, root: { auth: { production: false } } });
 type Lines = [handle: string | null, percent: number][];
-async function ask(userId: string, lines: Lines, instead: string | null = null) {
+async function ask(userId: string, lines: Lines, instead: string | null = null, agreed: string | null = null) {
   const url = new URL("/api/money/shares", origin), people = lines.map(([handle, percent]) => ({ handle, percent }));
-  const request = new Request(url, { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ people, instead }) });
+  const request = new Request(url, { method: "POST", headers: { origin, "content-type": "application/json" }, body: JSON.stringify({ people, instead, agreed }) });
   const response = await asRequest(db, () => Promise.resolve(POST({ request, url, locals: locals(userId) } as never)));
-  return response.ok ? await response.json() as { outcome: string; id?: string } : { outcome: String(response.status) };
+  return response.ok ? await response.json() as { outcome: string; id?: string | null } : { outcome: String(response.status) };
 }
 async function asked(...how: Parameters<typeof ask>) {
   const { outcome, id } = await ask(...how);
@@ -54,6 +54,8 @@ const askPage = (ask: string, userId: string) => asRequest<unknown>(db, () => Pr
   .then(() => loadAsk({ url: new URL("/studio/money/shares/" + ask, origin), request: new Request(origin), params: { ask }, setHeaders: () => {}, locals: locals(userId) } as never))
   .catch((thrown: { status?: number }) => thrown.status));
 const says = (id: string, who: string, reply: "yes" | "no" | "take_back", clock?: TestClock) => asRequest(db, () => answerShares(id, who, reply, clock));
+/** As if they had said no 8 days sooner, so they can be asked again. */
+const longAgo = (askId: string) => db.sharePart.updateMany({ where: { askId, answer: "no" }, data: { answeredAt: new Date(Date.now() - 9 * 864e5) } });
 /** What a page is given of it. */
 async function money(who: string, gate = true, clock?: TestClock) {
   const { asks, studios } = await asRequest(db, () => sharesOnMoney(who, gate, clock));
@@ -62,7 +64,7 @@ async function money(who: string, gate = true, clock?: TestClock) {
 
 it("has a form for whoever makes games, and for nobody else", async () => {
   const studio = await maker(), other = await person();
-  expect(await open(studio)).toMatchObject({ form: { studio: "Page of " + studio, lines: [{ handle: null, name: "Page of " + studio, had: 100, percent: 100 }], instead: null }, paid: true });
+  expect(await open(studio)).toMatchObject({ form: { studio: "Page of " + studio, lines: [{ handle: null, name: "Page of " + studio, had: 100, percent: 100 }], seen: { out: false, friends: false }, instead: null, agreed: null }, paid: true });
   expect([await open(other), await open(null), (await ask(other, [[null, 100]])).outcome]).toEqual([404, "/sign-in?next=" + encodeURIComponent("/studio/money/shares"), "404"]);
 });
 
@@ -84,15 +86,45 @@ it("changes the percents after a no, and never leaves two asks or none", async (
   // A mistake in the new one leaves the old one open, with its answer.
   expect((await ask(studio, [[null, 60], ["nobody-here", 40]], first)).outcome).toBe("person");
   expect(await db.shareAsk.findUnique({ where: { id: first }, include: { parts: { where: { userId: other } } } })).toMatchObject({ state: "open", parts: [{ answer: "no" }] });
+  // Nor can the maker ask them for 7 days, and the first ask stays too.
+  expect(await ask(studio, [[null, 50], [other, 50]], first)).toEqual({ outcome: "wait", names: ["Page of " + other], from: expect.stringMatching(/^\d{4}-\d\d-\d\d$/) } as never);
+  await longAgo(first);
   const second = await asked(studio, [[null, 50], [other, 50]], first);
-  expect(await db.shareAsk.findUnique({ where: { id: first }, include: { parts: true } })).toMatchObject({ state: "taken_back", parts: [] });
-  expect((await money(other)).asks).toEqual([{ id: second, asker: "Page of " + studio, answer: null }]);
+  expect(await db.shareAsk.findUnique({ where: { id: first } })).toMatchObject({ state: "taken_back" });
+  expect((await money(other)).asks).toEqual([{ id: second, asker: "Page of " + studio, handle: studio, answer: null }]);
   // Another device knows of no ask, or of the one before.
   for (const instead of [null, first]) expect(await ask(studio, [[null, 70], [other, 30]], instead)).toEqual({ outcome: "open", id: second });
   // Everyone said yes to it meanwhile, so what they typed no longer starts from the shares there are.
   expect(await says(second, other, "yes")).toBe("agreed");
   expect(await ask(studio, [[null, 70], [other, 30]], second)).toEqual({ outcome: "open", id: second });
+  // Nor from a page of before any ask, which knows of no agreed shares.
+  expect(await ask(studio, [[null, 70], [other, 30]])).toEqual({ outcome: "open", id: second });
   expect(await db.shareAsk.count({ where: { studioUserId: studio } })).toBe(2);
+  const { form } = await open(studio) as { form: { instead: string | null; agreed: string | null } };
+  expect(form).toMatchObject({ instead: null, agreed: second });
+  await asked(studio, [[null, 70], [other, 30]], form.instead, form.agreed);
+});
+
+it("keeps someone who said no to losing their share in the form, with the share they have", async () => {
+  const studio = await maker(), [stays, goes] = [await person(), await person()], first = await asked(studio, [[null, 50], [stays, 30], [goes, 20]]);
+  await says(first, stays, "yes");
+  await says(first, goes, "yes");
+  const second = await asked(studio, [[null, 60], [stays, 40]], null, first), lines = async () => ((await open(studio)) as { form: { lines: { handle: string | null; percent: number }[] } }).form.lines.map(({ handle, percent }) => [handle, percent]);
+  expect(await lines()).toEqual([[null, 60], [stays, 40]]);
+  await says(second, goes, "no");
+  expect(await lines()).toEqual([[null, 60], [stays, 40], [goes, 20]]);
+});
+
+it("says that a maker under 18 has a page only their friends can see", async () => {
+  const studio = await maker({ out: true }), other = await person(), teen = { adultOn: new Date(Date.now() + 365 * 864e5) };
+  await says(await asked(studio, [[null, 60], [other, 40]]), other, "yes");
+  const page = async () => (await money(other)).studios.map(({ page, friends }) => ({ page, friends }));
+  expect(await page()).toEqual([{ page: "/@" + studio + "/money", friends: false }]);
+  await db.user.update({ where: { id: studio }, data: teen });
+  expect(await page()).toEqual([{ page: null, friends: true }]);
+  expect(await open(studio)).toMatchObject({ form: { seen: { out: true, friends: true } } });
+  await db.makerFollow.createMany({ data: [[studio, other], [other, studio]].map(([followerId, makerId]) => ({ followerId: followerId!, makerId: makerId!, followedAt: new Date() })) });
+  expect(await page()).toEqual([{ page: "/@" + studio + "/money", friends: true }]);
 });
 
 it("lets a yes that got there first stand when the maker changes the ask", async () => {
@@ -115,19 +147,21 @@ it("puts the asks that wait for someone first on their Money, also when they nev
   const [one, two, three] = [await maker(), await maker(), await maker()], other = await person(), asks: string[] = [];
   for (const studio of [one, two, three]) asks.push(await asked(studio, [[null, 60], [other, 40]]));
   await says(asks[0]!, other, "no");
-  expect(await money(other)).toEqual({ studios: [], asks: [[1, null], [2, null], [0, "no"]].map(([at, answer]) => ({ id: asks[at as number], asker: "Page of " + [one, two, three][at as number], answer })) as never });
+  expect(await money(other)).toEqual({ studios: [], asks: [[1, null], [2, null], [0, "no"]].map(([at, answer]) => ({ id: asks[at as number], asker: "Page of " + [one, two, three][at as number], handle: [one, two, three][at as number], answer })) as never });
 });
 
 it("shows each studio someone shares, their own first, and its public page only once a game is out and the gate is open", async () => {
   const studio = await maker({ out: true }), other = await maker(), id = await asked(studio, [[null, 60], [other, 40]]);
-  const own = { id: other, yours: true, page: null, from: null, ask: null, ended: false, people: [{ you: true, percent: 100, next: 100 }] };
-  expect(await money(studio)).toMatchObject({ studios: [{ id: studio, yours: true, page: "/@" + studio + "/money", from: null, ask: { id, waitsFor: ["Page of " + other] } }] });
-  expect((await money(studio, false)).studios).toMatchObject([{ id: studio, page: null }]);
+  const own = { handle: other, yours: true, page: null, from: null, ask: null, ended: false, people: [{ you: true, percent: 100, next: 100 }] };
+  expect(await money(studio)).toMatchObject({ studios: [{ handle: studio, yours: true, page: "/@" + studio + "/money", from: null, ask: { id, waitsFor: ["Page of " + other] } }] });
+  expect((await money(studio, false)).studios).toMatchObject([{ handle: studio, page: null }]);
   expect((await money(other)).studios).toMatchObject([own]);
   await says(id, other, "yes");
   const { studios } = await money(other);
-  expect(studios).toMatchObject([own, { id: studio, name: "Page of " + studio, yours: false, ask: null, people: [{ you: false, percent: 100, next: 60 }, { you: true, percent: 0, next: 40 }] }]);
+  expect(studios).toMatchObject([own, { handle: studio, name: "Page of " + studio, yours: false, ask: null, people: [{ you: false, percent: 100, next: 60 }, { you: true, percent: 0, next: 40 }] }]);
   expect(studios[1]!.from).toMatch(/^\d{4}-\d\d$/);
+  // An address is on their page. An account's id is nowhere, so it isn't here.
+  for (const one of studios) expect(Object.keys(one).filter(key => /id$/i.test(key))).toEqual([]);
 });
 
 it("ends an ask when someone in it closes their account, and tells the maker and nobody else, until they ask again or a month has gone", async () => {

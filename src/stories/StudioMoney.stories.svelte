@@ -7,10 +7,10 @@
   const visit = () => undefined, LONG = "The Wonderfully Long Pixel Fern Workshop";
   const month = (text: string) => text as StudioMoney["open"][number]["month"];
   const bank: WayEnd = { kind: "bank", last4: "4410" }, wallet: WayEnd = { kind: "usdc", last4: "3fA9" };
-  const you: StudioSharer = { name: "Mia", you: true, percent: 60, next: 60 }, leo: StudioSharer = { name: "Leo", you: false, percent: 40, next: 40 };
-  const shares: NonNullable<StudioMoney["shares"]> = { id: "fern", name: "Pixel Fern", yours: true, page: "/@pixelfern/money", people: [you, leo], from: null, ask: null, ended: false };
+  const you: StudioSharer = { name: "Mia", you: true, percent: 60, next: 60, asked: null }, leo: StudioSharer = { name: "Leo", you: false, percent: 40, next: 40, asked: null };
+  const shares: NonNullable<StudioMoney["shares"]> = { name: "Pixel Fern", handle: "pixelfern", yours: true, friends: false, page: "/@pixelfern/money", people: [you, leo], from: null, ask: null, ended: false };
   const fern: StudioMoney = {
-    id: "fern", name: "Pixel Fern", yours: true, open: [{ month: month("2026-12"), cents: 21460, final: "2027-01-10" }], year: { cents: 256855, upTo: month("2026-11") },
+    name: "Pixel Fern", yours: true, open: [{ month: month("2026-12"), cents: 21460, final: "2027-01-10" }], year: { cents: 256855, upTo: month("2026-11") },
     statements: [
       { id: "nov", month: month("2026-11"), cents: 58840, mine: "final", paidOn: null }, { id: "oct", month: month("2026-10"), cents: 48895, mine: "paid", paidOn: "2026-11-16" },
       { id: "sep", month: month("2026-09"), cents: 41230, mine: "paid", paidOn: "2026-10-15" }, { id: "aug", month: month("2026-08"), cents: -500, mine: "final", paidOn: null },
@@ -21,9 +21,9 @@
   const waits = (state: OwnPay["state"], more: Partial<OwnPay> = {}): Page => ({ ...base, pay: { ...ready, state, coming: null, ...more } });
   const alone: StudioMoney = { ...fern, year: null, statements: [], open: [{ month: month("2026-12"), cents: 0, final: "2027-01-10" }], shares: { ...shares, people: [{ ...you, percent: 100, next: 100 }] }, waits: [null] };
   const nothing: Page = { ...waits("nothing", { cents: 0, way: null, taxDone: false }), studios: [alone] };
-  const asks: Page["asks"] = [{ id: "a".repeat(24), asker: "Kite Loft", answer: null }], held = [{ id: "held", cents: 41200, says: "Some of these plays look like one person with many accounts." }];
-  const ten = ["Mia", "Bartholomew Featherstonehaugh-Quinn", "Cleo", "Dorian", "Esme", "Florian", "Greta", "Hugo", "Ines", "Wilhelmina Vandenberghe-Okonkwo-Lee-Hart"].map((name, i): StudioSharer => ({ name, you: !i, percent: 10, next: 10 }));
-  const long: StudioMoney = { ...fern, id: "long", name: LONG, yours: false, year: { cents: 120_000_000, upTo: month("2026-11") }, statements: fern.statements.map(one => ({ ...one, id: one.id + "2", cents: 10_000_000 })), shares: { ...shares, id: "long", name: LONG, yours: false, people: ten }, waits: ten.map((_, i) => i % 3 === 1 ? "no-way" : i % 3 === 2 ? "waits" : null) };
+  const asks: Page["asks"] = [{ id: "a".repeat(24), asker: "Kite Loft", handle: "kiteloft", answer: null }], held = [{ id: "held", cents: 41200, says: "Some of these plays look like one person with many accounts." }];
+  const ten = ["Mia", "Bartholomew Featherstonehaugh-Quinn", "Cleo", "Dorian", "Esme", "Florian", "Greta", "Hugo", "Ines", "Wilhelmina Vandenberghe-Okonkwo-Lee-Hart"].map((name, i): StudioSharer => ({ name, you: !i, percent: 10, next: 10, asked: null }));
+  const long: StudioMoney = { ...fern, name: LONG, yours: false, year: { cents: 120_000_000, upTo: month("2026-11") }, statements: fern.statements.map(one => ({ ...one, id: one.id + "2", cents: 10_000_000 })), shares: { ...shares, name: LONG, handle: "longfern", yours: false, people: ten }, waits: ten.map((_, i) => i % 3 === 1 ? "no-way" : i % 3 === 2 ? "waits" : null) };
   const pay = "/studio/money/pay";
 </script>
 
@@ -35,7 +35,7 @@
 <Story asChild name="failed"><MoneyPage {visit} page={null} /></Story>
 <Story asChild name="only an ask"><MoneyPage {visit} page={{ ...base, asks, studios: [], pay: null }} /></Story>
 <Story asChild name="only an ask, answered"><MoneyPage {visit} page={{ ...base, asks: [{ ...asks[0]!, answer: "yes" }], studios: [], pay: null }} /></Story>
-<Story asChild name="asks, one of them answered"><MoneyPage {visit} {pay} page={{ ...base, asks: [...asks, { id: "b".repeat(24), asker: "Moss Works", answer: "yes" }] }} /></Story>
+<Story asChild name="asks, one of them answered"><MoneyPage {visit} {pay} page={{ ...base, asks: [...asks, { id: "b".repeat(24), asker: "Moss Works", handle: "mossworks", answer: "yes" }] }} /></Story>
 <Story asChild name="coming"><MoneyPage {visit} {pay} open page={{ ...base, asks }} /></Story>
 <Story asChild name="coming on another day than the 15th"><MoneyPage {visit} {pay} page={{ ...base, pay: { ...ready, coming: "2026-11-16" } }} /></Story>
 <Story asChild name="paid"><MoneyPage {visit} {pay} page={waits("nothing", { cents: 0, last: { cents: 35304, on: "2026-12-15", arrived: true, way: bank } })} /></Story>
@@ -65,8 +65,8 @@
 <Story asChild name="next-time, while a statement is late"><MoneyPage {visit} {pay} page={{ ...waits("next-time", { days: { next: "2026-12-15", after: null } }), late: month("2026-11") }} /></Story>
 <Story asChild name="pay-no"><MoneyPage {visit} {pay} page={waits("pay-no")} /></Story>
 <Story asChild name="small"><MoneyPage {visit} {pay} page={waits("small", { cents: 1900 })} /></Story>
-<Story asChild name="shares asked"><MoneyPage {visit} {pay} open page={{ ...base, studios: [{ ...fern, shares: { ...shares, ask: { id: "c".repeat(24), waitsFor: ["Leo", "Sam"] } } }] }} /></Story>
-<Story asChild name="shares that start next month"><MoneyPage {visit} {pay} page={{ ...base, studios: [{ ...fern, shares: { ...shares, people: [{ ...you, next: 50 }, leo, { name: "Sam", you: false, percent: 0, next: 10 }], from: month("2027-01") }, waits: [null, "no-way", null] }] }} /></Story>
+<Story asChild name="shares asked"><MoneyPage {visit} {pay} open page={{ ...base, studios: [{ ...fern, shares: { ...shares, people: [{ ...you, asked: 50 }, { ...leo, asked: 40 }, { name: "Sam", you: false, percent: 0, next: 0, asked: 10 }], ask: { id: "c".repeat(24), waitsFor: ["Leo", "Sam"], stuck: false } }, waits: [null, null, null] }] }} /></Story>
+<Story asChild name="shares that start next month"><MoneyPage {visit} {pay} page={{ ...base, studios: [{ ...fern, shares: { ...shares, people: [{ ...you, next: 50 }, leo, { name: "Sam", you: false, percent: 0, next: 10, asked: null }], from: month("2027-01") }, waits: [null, "no-way", null] }] }} /></Story>
 <Story asChild name="two studios, long names and ten people"><MoneyPage {visit} {pay} page={{ ...base, pay: { ...ready, cents: 10_000_000 }, studios: [fern, long] }} /></Story>
 <Story asChild name="the Studio's home"><StudioHome {visit} count={3} name="Pixel Fern" money={{ title: "Money", line: "December so far: $214.60" }} /></Story>
 <Story asChild name="the Studio's home, for someone an ask names"><StudioHome {visit} count={0} money={{ title: "Money", line: "Shares wait for your answer" }} /></Story>

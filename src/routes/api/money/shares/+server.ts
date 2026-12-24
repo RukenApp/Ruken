@@ -1,6 +1,6 @@
 import type { RequestHandler } from "./$types";
 import { empty, fieldsOf } from "../../../../features/actions/actions.ts";
-import { askForShares, sharesOpen, studioShares, takeShareChange, type WantedShare } from "../../../../features/money/money.ts";
+import { askForShares, sharesOpen, takeShareChange, type WantedShare } from "../../../../features/money/money.ts";
 
 const noStore = { "cache-control": "private, no-store" };
 
@@ -15,7 +15,8 @@ function wantedOf(people: unknown): WantedShare[] | null {
 }
 
 /**
- * A maker asks everyone in the old shares or the new. `instead` is their open ask, when they change one. Until the owner's date there is
+ * A maker asks everyone in the old shares or the new. `instead` is their open ask, when they change one, and `agreed` the ask that the
+ * newest agreed shares came from, both as their page knew them. Until the owner's date there is
  * no such address in production, whoever asks. `open` names the ask that they have to look at first.
  */
 export const POST: RequestHandler = async ({ request, url, locals }) => {
@@ -29,14 +30,14 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
     if (!locals.viewer) return empty(locals.held ? 403 : 401);
     const fields = await fieldsOf(request);
     if (fields instanceof Response) return fields;
-    const { people, instead, ...more } = fields, wanted = wantedOf(people);
-    if (!wanted || instead !== null && typeof instead !== "string" || Object.keys(more).length) return empty(400);
+    const { people, instead, agreed, ...more } = fields, wanted = wantedOf(people);
+    if (!wanted || instead !== null && typeof instead !== "string" || agreed !== null && typeof agreed !== "string" || Object.keys(more).length) return empty(400);
     const { userId } = locals.viewer;
     if (!await takeShareChange(userId)) return Response.json({ outcome: "many" });
-    const said = await askForShares(userId, wanted, undefined, instead);
+    const said = await askForShares(userId, wanted, undefined, instead, agreed);
     if ("asked" in said) return Response.json({ outcome: "asked", id: said.asked });
     if (said.problem === "missing") return empty(404);
-    if (said.problem !== "open") return Response.json({ outcome: said.problem });
-    return Response.json({ outcome: "open", id: (await studioShares(userId, userId))?.ask?.id ?? instead });
+    const { problem, ...about } = said;
+    return Response.json({ outcome: problem, ...about });
   }
 };

@@ -8,7 +8,7 @@
   const one = (name: string | null, had: number, percent: number, says: AskedSharer["says"], who: "you" | "asker" | "both" | "" = ""): AskedSharer =>
     ({ name, had, percent, says, you: who === "you" || who === "both", asker: who === "asker" || who === "both" });
   const mia = one("Pixel Fern", 60, 50, "yes", "asker"), sam = one("Sam", 0, 10, "waiting");
-  const ask: ShareAskView = { id: "a".repeat(24), state: "open", asker: "Pixel Fern", yours: false, replaced: false, from: toMonth("2027-02"), people: [mia, one("Leo", 40, 40, "waiting", "you"), sam] };
+  const ask: ShareAskView = { id: "a".repeat(24), state: "open", asker: "Pixel Fern", handle: "pixelfern", yours: false, adult: true, seen: { out: true, friends: false }, stuck: false, again: null, replaced: false, from: toMonth("2027-02"), people: [mia, one("Leo", 40, 40, "waiting", "you"), sam] };
   const answered = (says: "yes" | "no") => ({ ...ask, people: [mia, one("Leo", 40, 40, says, "you"), sam] });
   const loses = { ...ask, people: [one("Pixel Fern", 60, 90, "yes", "asker"), sam, one("Leo", 40, 0, "waiting", "you")] };
   const agreed = { ...ask, state: "agreed" as const, people: [mia, one("Leo", 40, 40, "yes", "you"), one("Sam", 0, 10, "yes")] };
@@ -20,6 +20,9 @@
 
 <Story asChild name="yours to answer"><ShareAskPage {...page} {ask} /></Story>
 <Story asChild name="yours to answer, once people are paid"><ShareAskPage {...page} {ask} paid /></Story>
+<Story asChild name="yours to answer, under 18"><ShareAskPage {...page} ask={{ ...ask, adult: false }} /></Story>
+<Story asChild name="yours to answer, from someone under 18 with no game out"><ShareAskPage {...page} ask={{ ...ask, seen: { out: false, friends: true } }} /></Story>
+<Story asChild name="yours to answer, but someone is closing their account"><ShareAskPage {...page} ask={{ ...ask, stuck: true, people: [mia, one("Leo", 40, 40, "waiting", "you"), one(null, 0, 10, "waiting")] }} /></Story>
 <Story asChild name="losing a share"><ShareAskPage {...page} ask={loses} /></Story>
 <Story asChild name="ten people with long names"><ShareAskPage {...page} ask={crowd} /></Story>
 <Story asChild name="you said yes"><ShareAskPage {...page} ask={answered("yes")} /></Story>
@@ -38,6 +41,8 @@
 <Story asChild name="signed out"><ShareAskPage {...page} {ask} sample={{ pressed: "yes", outcome: "gone" }} /></Story>
 <Story asChild name="you asked"><ShareAskPage {...page} ask={mine("waiting")} /></Story>
 <Story asChild name="you asked, and someone said no"><ShareAskPage {...page} ask={mine("no", "yes")} /></Story>
+<Story asChild name="you asked, someone said no, and you have to wait"><ShareAskPage {...page} ask={{ ...mine("no", "yes"), again: "2027-01-20" }} open /></Story>
+<Story asChild name="you asked, and someone is closing their account"><ShareAskPage {...page} ask={{ ...mine("no"), stuck: true, people: [one("Pixel Fern", 60, 50, "yes", "both"), one("Leo", 40, 40, "no"), one(null, 0, 10, "waiting")] }} open /></Story>
 <Story asChild name="you asked, someone said no, and you can change it"><ShareAskPage {...page} ask={mine("no", "yes")} open /></Story>
 <Story asChild name="you asked, and two said no"><ShareAskPage {...page} ask={mine("no", "no")} /></Story>
 <Story asChild name="you asked again, and someone had changed their answer"><ShareAskPage {...page} ask={mine("no", "yes")} sample={{ pressed: "again", outcome: "changed" }} /></Story>

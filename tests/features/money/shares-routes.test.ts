@@ -15,9 +15,10 @@ it("checks the origin, who asks and what they send before anything else", async 
   expect(await press({ from: "https://other.invalid" })).toBe(403);
   expect([await press({ viewer: null }), await press({ viewer: null, held: { userId: "maker" } })]).toEqual([401, 403]);
   expect(await press({ type: "text/plain" })).toBe(415);
-  expect(await press({ body: JSON.stringify({ people: [], instead: null, more: "x".repeat(9000) }) })).toBe(413);
+  expect(await press({ body: JSON.stringify({ people: [], instead: null, agreed: null, more: "x".repeat(9000) }) })).toBe(413);
   const line = { handle: null, percent: 100 };
-  for (const body of ["{", "[]", {}, { people: [line] }, { people: line, instead: null }, { people: [line], instead: 1 }, { people: [line], instead: null, clock: 1 }, { people: [null], instead: null },
-    { people: [{ percent: 100 }], instead: null }, { people: [{ handle: null, percent: "100" }], instead: null }, { people: [{ ...line, userId: "leo" }], instead: null }])
+  const knew = { instead: null, agreed: null };
+  for (const body of ["{", "[]", {}, { people: [line] }, { people: [line], instead: null }, { people: line, ...knew }, { people: [line], ...knew, instead: 1 }, { people: [line], ...knew, agreed: 1 }, { people: [line], ...knew, clock: 1 }, { people: [null], ...knew },
+    { people: [{ percent: 100 }], ...knew }, { people: [{ handle: null, percent: "100" }], ...knew }, { people: [{ ...line, userId: "leo" }], ...knew }])
     expect(await press({ body: typeof body === "string" ? body : JSON.stringify(body) }), JSON.stringify(body)).toBe(400);
 });

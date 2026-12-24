@@ -172,7 +172,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **Asking takes the ledger's lock**, and reads the clock and the accounts after it. A purge holds the same lock, so an ask names nobody whose purge is running. An answer takes the ask's row and not the ledger's lock.
 - Someone who can't be added gets the maker one answer, `person`, whatever the reason. So nobody learns that they were blocked, or that an account is on hold. Someone who shares already isn't looked at again.
 - **Only the asker learns of a no.** To the others in the ask that person hasn't answered yes yet.
-- `Ask again` keeps the asker's own yes. After a take-back only the asker can open the ask, because the others' rows are gone.
+- `Ask again` keeps the asker's own yes. After a take-back only the asker can open the ask, and it shows nobody's answers.
 - An agreed ask still shows what each person had before it.
 - The split page's names follow this: the maker always; anyone else only as an adult, with a listed page, not on hold, and with no block either way with the reader.
 - 20 presses an hour count asks and answers together. The routes of D2 and D3 ask `takeShareChange()` first.
@@ -386,6 +386,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **A line is opened for what it means.** A game's name is on its lines only when the statement has more than one game. `Ask` comes with F2, and `data-statement="late"` with it.
 - **The file has the page's lines, its total and each person's part.** Its amounts are plain numbers, so a spreadsheet can add them up. It uses the same cells as the staff record's file (`src/lib/csv.ts`). A stranger who asks for it gets `401`, because a sign-in page would be saved as the file. The page says `Saving` and not that it was saved, because only the browser knows that. A file whose statement didn't load is `503`, and what the database said about it is told to nobody.
 
+
 **What Unit L adds to sections 9 and 10.**
 
 - **The seed is one transaction, written once.** The first payment is the mark that it is all in, because nothing can delete that row. **A preview whose books began without it gets none of it**, with a `::warning::` in the job, because nothing may go into a month from before its first. The rest of the seed goes on. So the preview has to be seeded before `/jobs/money` first runs there.
@@ -429,7 +430,7 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 - **One page for everyone in an ask.** Whoever asked opens the same address and sees what `#shares.asked` draws: `Waiting for everyone`, with each answer, `Ask again` after a no, and `Take it back` at any time. `data-ask` is `yes` for them while the ask is open. D3's page of all shares can link here and needs no waiting card of its own.
 - **Someone who is signed out gets `404` too while there is no such ask.** With one, they are sent to sign in and come back. So the address tells them only whether an ask with that id exists. The command answers them `401` either way, before it looks.
 - **The command needs a viewer, and that is how it refuses a closed or held account**: `locals.viewer` is null for both.
-- **An ask that was taken back is gone for the others**, because their parts are. So the page says `This ask is over. It changed nothing.` to them only when they had it open and press. Opened again, it is `404`. Whoever asked reads the same line. `#sharesyes.gone` draws `Mia took this ask back`, and `#shares` has `Ask taken back. Old shares stay.` Neither fits, because an ask also ends when someone in it closes their account (what J must do), and then their share can change.
+- **An ask that was taken back is gone for the others.** So the page says `This ask is over. It changed nothing.` to them only when they had it open and press. Opened again, it is `404`. Whoever asked reads the same line. `#sharesyes.gone` draws `Mia took this ask back`, and `#shares` has `Ask taken back. Old shares stay.` Neither fits, because an ask also ends when someone in it closes their account (what J must do), and then their share can change.
 - **A yes that waited for a take-back** gets `404` and not `over`: by then the ask isn't theirs to see.
 - **The answer to a press brings the ask as it is after it**, so the page never loads again. An ask that ended in that moment is `404` to the press, and the page says that it is over in place of the site's error page.
 - **`Ask again` sends what the asker saw everyone say.** It wipes every answer, so when one has changed since then it does nothing and answers `changed`. The page says first that everyone else has to answer again.
@@ -444,9 +445,19 @@ Slices 8 and 9 have merged. Every name this spec takes from them is there but fo
 
 - **One gate, shut in production by default**: `SHARES_SINCE` in `src/features/money/shares.ts` (section 5).
 - **`/studio/money/shares` is only the form.** It starts from the shares of next month, or from the open ask when there is one. The waiting card is D2's page of that ask.
-- **A maker can change an ask, after a no or at any time.** `POST /api/money/shares` takes `instead`, the ask they change. That ask is taken back and the new one made in one transaction, and only when nothing is wrong with the new one. When the open ask isn't the one the page knew of, the answer is `open` with its id, and nothing changes.
+- **A maker can change an ask, after a no or at any time.** `POST /api/money/shares` takes `instead`, the ask they change, and `agreed`, the ask that the newest agreed shares came from, both as the page knew them. That ask is taken back and the new one made in one transaction, and only when nothing is wrong with the new one. When the open ask or the agreed shares aren't the ones the page knew of, the answer is `open` with its id, and nothing changes.
 - **`studioShares()` gives each person once**, with what they have now and from next month on. Addresses are only in `shareForm()`, which is the maker's alone.
-- **The maker is told when an ask ended without them.** Nothing kept says whether they took it back or someone in it closed their account, and keeping that would name a fact no Privacy line names. So one line fits both. It stands on `Who gets a share` for 30 days, or until they ask again: `Your last ask is over. It changed nothing. An ask ends when you take it back, or when someone in it closes their account.`
+- **The maker is told when an ask ended without them.** Nothing kept says whether they took it back or someone in it closed their account, and keeping that would name a fact no Privacy line names. So one line fits both. It stands on `Who gets a share` for 30 days, or until they ask again: `Your last ask is over. It changed nothing. An ask ends when you take it back, or when someone in it can't be asked any more.`
+- **A no holds for 7 days.** The same maker can't ask that person again until the 8th day after it in Chicago, by `Ask again` or by a new ask, with these percents or others. It holds for someone who shares already too. The answer is `wait`, with who said no and the day, and the maker reads `Leo said no. You can ask again on January 20.` and nothing more of why. It is worked out from the answers, with no new column.
+- **One maker can ask 5 different people a day who don't share yet** (`FRESH_A_DAY`), over all of that day's asks, taken back or not. So one ask can't name more than 5 new people. The answer is `fresh`.
+- **So an ask that is taken back keeps its parts for 9 days.** No reader shows them to anyone, not even to the asker. The hourly job deletes them (`forgetAsks()`). What is kept in the end is still only who said yes.
+- **A block ends the open ask** between the maker and the person, whoever of the two blocked, unless they share that studio's money already. Then both still need a way to change it. A block between two people who are only asked by the same maker ends nothing. `endBlockedAsks()` runs after the block is saved, and a yes or an `Ask again` looks once more. A maker can't ask someone they blocked. The maker reads the same line as after a take-back, so it tells nobody of a block.
+- **Someone under 18 can be asked only by a friend** (both follow each other) **or by someone they share a studio's money with.** Everyone else gets `person`. Someone whose age isn't known counts as under 18.
+- **Someone in the 14 days before their account goes** can't be asked: a new person is `person`, and one who shares already is `leaving`. An open ask with them says that it can't finish, and takes no yes until they stay.
+- **The row and the ask show the asker's Ruken address**, because two studios can have one name.
+- **Who can see a share is said as it is.** Only the maker's friends can while the maker is under 18, and there is no page before a game is out. Someone under 18 reads that they show there as `A team member`.
+- **The form keeps someone who said no to losing their share**, with the share they have.
+- **For the join with F1:** `sharesOnMoney()` names a studio by its `handle`, and gives no other maker's user id. While an ask is open, `people` also has those it would add, so `under` has a line for each of them.
 - **The split page asks the profile's own rules first**, through `openPageOf()` in `profiles`, and then for the shares. A wrong address, a page that is down, a block, a maker under 18 whose friend the reader isn't, and a studio with no game out all get the same `404`. Someone who closed their account is `A team member` there like anyone without an open page, so it doesn't say that they left.
 - **The split page leaves two drawn sentences out**: the creator pool's 10%, which isn't built, and the one about bringing someone, which comes with Unit G. It says `Every studio with a game out has one`, and that nobody pays yet.
 - **For the join with F1.** Money's rows are two components that F1's page places: `ShareAsks`, first on the page, and `SharesCard`, once for each studio. `sharesOnMoney(userId, sharesOpen(root))` gives both what they show. `SharesCard` takes the place of F1's own card and takes its `waits` lines through `under`. `HOME` in `ask.ts` becomes `/studio/money`. The journey's step "finds the ask from the Studio's home" comes with the join, because the way there is F1's. F1's page is `404` in production while nobody can be paid. These rows have to be reachable there once the gate opens, so before that day its `404` must also let in whoever shares, or is asked.
@@ -508,7 +519,7 @@ US rules moved after the mockup was drawn: the $600 line on the staff screen is 
 
 | Command | Body | Unit |
 |---|---|---|
-| `PUT /api/money/shares/[ask=id]`; `POST /api/money/shares` | `{ answer: "yes" \| "no" \| "again" \| "take_back" }`; `{ people: [{ handle, percent }], instead }` | D2; D3 |
+| `PUT /api/money/shares/[ask=id]`; `POST /api/money/shares` | `{ answer: "yes" \| "no" \| "again" \| "take_back" }`; `{ people: [{ handle, percent }], instead, agreed }` | D2; D3 |
 | `POST /api/money/sure` | `{ password }`, or `{ text: true }`, or `{ code }`; answers a ten-minute proof | E2 |
 | `POST /api/money/pay/bank`; `PUT /api/money/pay/bank` | `{ proof }`, answers the form's address and an hour-long proof; `{ proof }` with that one, when the form is done | E2 |
 | `PUT /api/money/pay/wallet`; `PUT /api/money/pay/confirm` | `{ address, proof }`; `{ way, proof }` | E2 |
@@ -823,14 +834,14 @@ Local, CI and previews are always open, because nobody real is there. **Opening 
 ### 5.1 Who shares it
 
 - **A studio's money is split by whole percents that add up to 100**, at least 1 each, at most 10 people. With no split made, all of it is the maker's.
-- **People are added by their Ruken address.** The mockup says "To share the money, add people in Team first." Teams come with slice 4b, so until then the address is the way in. Someone who blocked the maker, or whose account is closed or on hold, can't be added.
+- **People are added by their Ruken address.** The mockup says "To share the money, add people in Team first." Teams come with slice 4b, so until then the address is the way in. Someone who blocked the maker, whom the maker blocked, or whose account is closed or on hold, can't be added. Someone under 18 can be added only by a friend, or by someone they share money with.
 - **Only the studio's maker asks.** With 4b, an Owner.
 
 ### 5.2 Everyone says yes
 
 1. The maker sends the new shares. One `ShareAsk` is open for a studio at a time; the database holds that.
-2. **Everyone in the old split or the new one must say yes**, someone losing their share too. The asker's own yes is given by asking. Each person sees old and new side by side, and `People can see your share on this studio's money page` (proposed words).
-3. A person can change their answer while the ask is open. A no leaves the old shares as they are. The maker can ask again, which clears every answer, or take it back, which deletes the ask's `SharePart` rows. So what is kept in the end is who said yes, as the Privacy line says.
+2. **Everyone in the old split or the new one must say yes**, someone losing their share too. The asker's own yes is given by asking. Each person sees old and new side by side, and who will see their share: `Anyone can see your name and your share on Pixel Fern's money page, but never how much.` (proposed words).
+3. A person can change their answer while the ask is open. A no leaves the old shares as they are. The maker can ask again, which clears every answer, or take it back. Then nobody sees the ask's `SharePart` rows any more, and they are deleted 9 days later. Until then they hold who said no, so the maker can't ask that person again for 7 days. So what is kept in the end is who said yes, as the Privacy line says.
 4. The last yes, in one transaction holding the ask's row, writes a `SplitVersion` that starts **the month after**, by the server's clock in Chicago. So no month that has begun ever changes shares, and none that is final can.
 5. Two last answers at once: one waits for the other, and the second sees every answer. A take-back and a last yes: whichever holds the row first wins, and the other is told.
 
@@ -1270,7 +1281,7 @@ Three folders, after `20261225100200_slice9_membership_money`: the first two in 
 | Table | Columns | Rules in SQL |
 |---|---|---|
 | `ShareAsk` | `id`, `studioUserId`, `state` (`open`, `agreed`, `taken_back`), `askedAt`, `endedAt?` | forward-only; partial unique `studioUserId` where `open` |
-| `SharePart` | `askId`, `userId`, `percent`, `answer?` (`yes`, `no`), `answeredAt?` | primary key `(askId, userId)`; CHECK 0 to 100, where 0 is someone losing their share; CHECK that an answer has its time; index `userId` |
+| `SharePart` | `askId`, `userId`, `percent`, `answer?` (`yes`, `no`), `answeredAt?` | primary key `(askId, userId)`; CHECK 0 to 100, where 0 is someone losing their share; CHECK that an answer has its time; index `userId`. Deleted 9 days after a take-back |
 | `SplitVersion` | `id`, `studioUserId`, `fromPeriod`, `askId`, `at` | append-only; unique `askId`; index `(studioUserId, fromPeriod)` |
 | `SplitShare` | `versionId`, `userId`, `percent` | append-only; primary key `(versionId, userId)`; CHECK 1 to 100; a deferred trigger that a version's percents add up to 100; index `userId` |
 | `StatementQuestion` | `id`, `statementId`, `lineKey`, `userId`, `says`, `askedAt`, `answer?`, `answeredById?`, `answeredAt?` | CHECK lengths; CHECK the three answer columns set together; index `(userId, askedAt)`; partial index where unanswered |

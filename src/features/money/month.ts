@@ -236,9 +236,8 @@ export interface OwnPay {
   held: { id: string; cents: number; says: string }[];
 }
 
-/** One studio's money, for its maker and whoever shares it. */
+/** One studio's money, for its maker and whoever shares it. It holds nobody's id. */
 export interface StudioMoney {
-  id: string;
   name: string | null;
   yours: boolean;
   /** Months that aren't final, the newest first: extras and fans, without the pool. `final` is the day its statement is due, once that has passed null. */
@@ -248,7 +247,7 @@ export interface StudioMoney {
   statements: { id: string; month: Month; cents: number; /** `part`: some of it is held, or was let go and hasn't gone out. */ mine: "paid" | "waits" | "part" | "final"; paidOn: Day | null }[];
   /** None for someone who shares it no more. */
   shares: SharesOnMoney["studios"][number] | null;
-  /** One for each of the people in `shares`, in their order. */
+  /** One for each of the people in `shares`, in their order. Null too for someone an open ask would add. */
   waits: Waits[];
 }
 

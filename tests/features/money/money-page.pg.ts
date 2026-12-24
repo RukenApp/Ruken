@@ -54,7 +54,7 @@ describe("what a maker and whoever shares with them see", () => {
     expect(studios).toHaveLength(1);
     // October's three Lantern oils and three Comet trails, 658 and 1,338 each, and 235 from the fan who stayed.
     expect(studios[0]).toMatchObject({
-      id: moneyId("lantern"), name: "Test Lantern Workshop", yours: true, year: { cents: 14_160, upTo: SEPTEMBER },
+      name: "Test Lantern Workshop", yours: true, year: { cents: 14_160, upTo: SEPTEMBER },
       open: [{ month: NOVEMBER, cents: 0, final: "2026-12-10" }, { month: OCTOBER, cents: 6223, final: "2026-11-10" }],
       statements: [{ month: SEPTEMBER, cents: 6684, mine: "part", paidOn: null }, { month: "2026-08", cents: 7476, mine: "final", paidOn: null }],
       shares: { yours: true, people: [{ name: "Test Lantern Workshop", you: true, percent: 60, next: 60 }, { name: "Test Wilhelmina Vandenberghe-Okonkwo-Lee", you: false, percent: 40, next: 40 }], from: null, ask: null, ended: false }, waits: [null, null],
@@ -63,7 +63,7 @@ describe("what a maker and whoever shares with them see", () => {
 
   it("shows someone who shares it the same studio and their own pay", async () => {
     const { studios, pay } = await page("wilhelmina"), [lantern] = (await page("lantern")).studios;
-    expect(studios.map(({ id, yours }) => [id, yours])).toEqual([[moneyId("lantern"), false]]);
+    expect(studios.map(({ name, yours }) => [name, yours])).toEqual([["Test Lantern Workshop", false]]);
     expect([studios[0]!.open, studios[0]!.year, studios[0]!.statements]).toEqual([lantern!.open, lantern!.year, lantern!.statements]);
     expect([pay!.cents, pay!.way, pay!.held.map(({ cents }) => cents)]).toEqual([5483, { kind: "usdc", last4: "a1b2" }, [181]]);
   });
@@ -94,12 +94,12 @@ describe("what a maker and whoever shares with them see", () => {
     });
     const { pay, ...seen } = await page("ines");
     expect(pay!.state).toBe("small");
-    expect(seen.studios[0]!.shares!.people.find(({ name }) => name === "Test Harbor Collective")).toEqual({ name: "Test Harbor Collective", you: false, percent: 20, next: 20 });
+    expect(seen.studios[0]!.shares!.people.find(({ name }) => name === "Test Harbor Collective")).toEqual({ name: "Test Harbor Collective", you: false, percent: 20, next: 20, asked: null });
     expect(waitsIn(seen.studios[0]!)["Test Harbor Collective"]).toBe("no-way");
-    // What is in the page is all a sharer can find out: no state, no id of anyone but the studio's, and nothing of where anyone is paid.
+    // What is in the page is all a sharer can find out: no state, nobody's id, and nothing of where anyone is paid.
     const all = JSON.stringify(seen);
     for (const word of ["suspended", "under-18", "bank-no", "confirm", "check", "tax", "refused", "last4", "adultOn"]) expect(all).not.toContain(word);
-    for (const code of ["ansel", "greta", "hugo"]) expect(all).not.toContain(moneyId(code));
+    for (const code of ["harbor", "ansel", "greta", "hugo"]) expect(all).not.toContain(moneyId(code));
   });
 });
 
@@ -184,19 +184,23 @@ it("lets in someone only an ask names, with no amount, until it is taken back", 
   expect([await mine(), await line()]).toEqual([null, null]);
   const ask = await asRequest(db, () => askForShares(moneyId("lantern"), [{ handle: null, percent: 50 }, { handle: "test-money-wilhelmina", percent: 40 }, { handle: id, percent: 10 }], clock));
   if ("problem" in ask) throw new Error(ask.problem);
-  expect(await mine()).toEqual({ asks: [{ id: ask.asked, asker: "Test Lantern Workshop", answer: null }], studios: [], pay: null, under18: false, leastCents: 2500, paused: false, late: null });
+  expect(await mine()).toEqual({ asks: [{ id: ask.asked, asker: "Test Lantern Workshop", handle: "test-money-lantern", answer: null }], studios: [], pay: null, under18: false, leastCents: 2500, paused: false, late: null });
   expect(await line()).toEqual({ asked: true, soFar: null });
   // What they said doesn't wait for them any more, and still lets them in.
   expect(await asRequest(db, () => answerShares(ask.asked, id, "yes", clock))).toBe("open");
-  expect([(await mine())!.asks, await line()]).toEqual([[{ id: ask.asked, asker: "Test Lantern Workshop", answer: "yes" }], { asked: false, soFar: null }]);
-  // The two who share it now see who it waits for.
-  for (const code of ["lantern", "wilhelmina"]) expect((await page(code)).studios[0]!.shares!.ask).toEqual({ id: ask.asked, waitsFor: ["Test Wilhelmina Vandenberghe-Okonkwo-Lee"] });
+  expect([(await mine())!.asks, await line()]).toEqual([[{ id: ask.asked, asker: "Test Lantern Workshop", handle: "test-money-lantern", answer: "yes" }], { asked: false, soFar: null }]);
+  // The two who share it now see who it waits for, and nothing about the pay of someone who has no part yet.
+  for (const code of ["lantern", "wilhelmina"]) {
+    const { studios: [lantern] } = await page(code);
+    expect(lantern!.shares!.ask).toEqual({ id: ask.asked, waitsFor: ["Test Wilhelmina Vandenberghe-Okonkwo-Lee"], stuck: false });
+    expect([lantern!.shares!.people.find(({ name }) => name === "Asked"), waitsIn(lantern!).Asked]).toEqual([{ name: "Asked", you: false, percent: 0, next: 0, asked: 10 }, null]);
+  }
   expect(await asRequest(db, () => answerShares(ask.asked, moneyId("lantern"), "take_back", clock))).toBe("taken_back");
   expect([await mine(), await line()]).toEqual([null, null]);
 });
 
 it("opens a studio to someone new from the last yes on, and shows nothing it made before they share it", async () => {
-  const { id } = await db.shareAsk.findFirstOrThrow({ where: { studioUserId: moneyId("kite"), state: "open" } }), kite = async (at: string) => (await page("pebble", at)).studios.find(one => one.id === moneyId("kite"));
+  const { id } = await db.shareAsk.findFirstOrThrow({ where: { studioUserId: moneyId("kite"), state: "open" } }), kite = async (at: string) => (await page("pebble", at)).studios.find(({ yours }) => !yours);
   expect(await kite(EARLY)).toBeUndefined();
   expect(await asRequest(db, () => answerShares(id, moneyId("pebble"), "yes", new TestClock(EARLY)))).toBe("agreed");
   expect(await kite(EARLY)).toMatchObject({ yours: false, open: [], year: null, statements: [], shares: { from: addMonths(NOVEMBER, 1), ask: null, people: [{ percent: 100, next: 70 }, { you: true, percent: 0, next: 30 }] }, waits: ["waits", null] });

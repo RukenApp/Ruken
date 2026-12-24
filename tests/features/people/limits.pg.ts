@@ -26,6 +26,21 @@ beforeAll(async () => {
 }, 60000);
 afterAll(async () => { await database?.stop(); });
 
+it("ends the open ask for shares that names someone the maker blocks, and only with a block that was saved", () => inside(async () => {
+  const askedAt = new Date(), of = (userId: string) => ({ userId, percent: 50 });
+  const { id } = await db().shareAsk.create({ data: { studioUserId: "tabs", askedAt, parts: { create: [{ ...of("tabs"), answer: "yes", answeredAt: askedAt }, of("large")] } } });
+  const state = async () => (await db().shareAsk.findUnique({ where: { id } }))?.state;
+  await call(200, { user: "tabs", handle: "large" });
+  await call(200, { user: "tabs", handle: "large", kind: "block", body: '{"on":false}' });
+  await call(404, { user: "tabs", handle: "missing", kind: "block" });
+  await call(200, { user: "tabs", handle: "third", kind: "block" });
+  expect(await state()).toBe("open");
+  await call(200, { user: "tabs", handle: "large", kind: "block" });
+  expect(await state()).toBe("taken_back");
+  for (const handle of ["large", "third"]) await call(200, { user: "tabs", handle, kind: "block", body: '{"on":false}' });
+  await call(200, { user: "tabs", handle: "large", body: '{"on":false}' });
+}));
+
 it("replays the saved answer, hides missing and ineligible targets and lets a down page be removed", () => inside(async () => {
   for (const handle of ["missing", "viewer", "ruken-custodian"]) await call(404, { handle });
   const id = crypto.randomUUID();

@@ -9,5 +9,5 @@ export * from "./pay-state.ts";
 export type { LastPay } from "./last-pay.ts";
 export { default as LastPayLines } from "./LastPayLines.svelte";
 export type * from "./shares.ts";
-export { typedHandle } from "./shares.ts";
+export { FRESH_A_DAY, typedHandle } from "./shares.ts";
 export { default as SplitPage } from "./SplitPage.svelte";

@@ -251,7 +251,7 @@ async function ownPay(userId: string, one: PersonOwed, payouts: Awaited<ReturnTy
  */
 export async function moneyPage(userId: string, { on, open: mayAsk }: { on: boolean; open: boolean }, clock: Clock = systemClock): Promise<MoneyPage | null> {
   const db = prisma(), now = clock.epochMs(), month = monthOf(now), pays = paidNext(now), year = month.slice(0, 5);
-  const { asks, studios: shared, idsOf } = await sharesOnMoney(userId, mayAsk, clock), sharesOf = new Map(shared.map(shares => [shares.id, shares]));
+  const { asks, studios: shared, whose } = await sharesOnMoney(userId, mayAsk, clock), sharesOf = new Map(whose.map(({ id, ids }, at) => [id, { ids, shares: shared[at]! }]));
   const rows = await db.statement.findMany({ where: readableBy(userId), orderBy: { period: "desc" }, select: { id: true, document: true, totalsHash: true } });
   const written = Map.groupBy(rows.map(row => ({ id: row.id, ...readStatement(row) })), ({ makerUserId }) => makerUserId);
   const makers = [...new Set([...sharesOf.keys(), ...written.keys()])].sort((a, b) => Number(b === userId) - Number(a === userId));
@@ -260,15 +260,18 @@ export async function moneyPage(userId: string, { on, open: mayAsk }: { on: bool
 
   const splits = await splitsOf(makers), open = await soFarOf(makers, userId, splits, clock), payouts = await payoutsOf(userId);
   const inYear = await db.statement.groupBy({ by: ["makerUserId"], where: { makerUserId: { in: makers }, period: { startsWith: year } }, _count: { _all: true } });
-  const payees = await payeesOf([...new Set([userId, ...[...idsOf.values()].flat()])], clock), names = await namesOf(makers);
+  const payees = await payeesOf([...new Set([userId, ...whose.flatMap(({ ids }) => ids)])], clock), names = await namesOf(makers);
   const me = { ...payees.get(userId)!, off: !on }, stuck = waitsOf(me, pays) !== null, paid = payouts.filter(({ state }) => state === "paid").reverse(), held = await heldFor(userId), payday = await paydayNow(clock);
 
   const studios = makers.map((id): StudioMoney => {
-    const statements = written.get(id) ?? [], shares = sharesOf.get(id) ?? null, these = statements.filter(one => one.month.startsWith(year));
+    const statements = written.get(id) ?? [], seen = sharesOf.get(id), shares = seen?.shares ?? null, these = statements.filter(one => one.month.startsWith(year));
     return {
-      id, name: names.get(id) ?? null, yours: id === userId, open: open(id), shares,
-      // Nothing is said of the pay of someone who left.
-      waits: (idsOf.get(id) ?? []).map((one, at) => one === userId || !shares?.people[at]?.name ? null : waitsOf(payees.get(one), pays)),
+      name: names.get(id) ?? null, yours: id === userId, open: open(id), shares,
+      // Nothing is said of the pay of someone who left, or of someone who is only asked: they have no part yet.
+      waits: (seen?.ids ?? []).map((one, at) => {
+        const person = shares?.people[at];
+        return one === userId || !person?.name || !person.percent && !person.next ? null : waitsOf(payees.get(one), pays);
+      }),
       // Someone who came later in the year doesn't see what the studio made before that, and so not the sum either.
       year: these[0] && these.length === inYear.find(({ makerUserId }) => makerUserId === id)?._count._all ? { cents: these.reduce((all, { cents }) => all + cents, 0), upTo: these[0].month } : null,
       statements: statements.map(one => {

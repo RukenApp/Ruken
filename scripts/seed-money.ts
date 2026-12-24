@@ -10,6 +10,7 @@ import { createHash } from "node:crypto";
 import { Temporal } from "@js-temporal/polyfill";
 import { takingsOf } from "../src/features/money/adapters.ts";
 import { addDays, closesOn, finalFrom, paydayOf, startOf, toMonth, type Month } from "../src/features/money/calendar.ts";
+import { FRESH_A_DAY } from "../src/features/money/shares.ts";
 import { addFix, FIX_ASK } from "../src/features/money/store/fixes.ts";
 import { postPayments, postRefunds, type Counted, type MoneyDay } from "../src/features/money/store/incoming.ts";
 import { inLedger, lockLedger, openMonth, postEntry, type LedgerTx } from "../src/features/money/store/ledger.ts";
@@ -88,7 +89,7 @@ const PLAYS = [
 ] as const;
 const PLAYED_ON = [22, 25, 28];
 
-/** How Harbor's money is shared. Harbor's own part comes first. */
+/** How Harbor's money is shared. Harbor's own part comes first, and the first five others were asked a day before the rest. */
 const HARBOR = [["harbor", 20], ["ansel", 10], ["bartholomew", 10], ["cleo", 10], ["dorian", 10], ["esme", 10], ["florian", 10], ["greta", 8], ["hugo", 8], ["ines", 4]] as const;
 
 interface SeededWay {
@@ -294,7 +295,12 @@ export async function seedMoney(db: PrismaClient, players: readonly { id: string
     await asTheApp(tx, async () => {
       // In July, so the shares count from August on.
       await share("lantern", [["lantern", 60], ["wilhelmina", 40]], on(7, 20), ["wilhelmina"]);
-      await share("harbor", HARBOR, on(7, 21), HARBOR.slice(1).map(([code]) => code));
+      // One maker can ask five new people a day. Hugo is under 18, so only a friend can ask them.
+      await tx.makerFollow.createMany({ data: [["harbor", "hugo"], ["hugo", "harbor"]].map(([follower, maker]) =>
+        ({ id: moneyId("follow" + follower), followerId: moneyId(follower!), makerId: moneyId(maker!), followedAt: on(7, 19) })) });
+      const five = HARBOR.slice(1, 1 + FRESH_A_DAY);
+      await share("harbor", [["harbor", 50], ...five], on(7, 21), five.map(([code]) => code));
+      await share("harbor", HARBOR, on(7, 22), HARBOR.slice(1).map(([code]) => code));
       await tx.gameExtra.createMany({ data: MONEY_EXTRAS.map(({ id, gameId, code, name, says, priceCents }) =>
         ({ id, gameId, code, name, says, priceCents, kind: "keep" as const, position: 0, version: 1, acceptedAt: on(7, 25) })) });
       await tx.membershipStart.createMany({ data: PAYS_ON.map(([player, day]) => {

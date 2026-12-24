@@ -98,11 +98,18 @@ test("one no keeps the old shares", async ({ page, browser }, info) => {
     expect(await db.splitVersion.count({ where: { studioUserId: maker } })).toBe(0);
     // The maker offers other shares, which start from the ones they asked for.
     await openApp(asker, path);
-    await expect(asker.getByRole("status")).toHaveText("Leo said no, so the old shares stay. Talk to Leo, then ask again.");
+    await expect(asker.getByRole("status")).toHaveText(/^Leo said no, so the old shares stay\. You can ask again on [A-Z][a-z]+ \d+\.$/);
+    await expect(button(asker, "Ask again")).toHaveCount(0);
+    await checkPage(asker);
     await button(asker, "Change shares").click();
     await expect(asker.getByLabel("Leo's share, in percent")).toHaveValue("40");
     await asker.getByLabel("Leo's share, in percent").fill("45");
     await asker.getByLabel("Pixel Fern's share, in percent").fill("55");
+    await button(asker, "Ask everyone").click();
+    // Leo hears nothing from the maker for 7 days, whatever the percents are.
+    await expect(asker.getByRole("alert")).toHaveText(/^Leo said no\. You can ask again on [A-Z][a-z]+ \d+\.$/);
+    await checkPage(asker);
+    await db.sharePart.updateMany({ where: { userId: leo, answer: "no" }, data: { answeredAt: new Date(Date.now() - 9 * 24 * 3600_000) } });
     await button(asker, "Ask everyone").click();
     await expect(asker).toHaveURL(url => url.pathname !== path && /shares\/[a-z0-9]{24}$/.test(url.pathname));
     await isAt(asker, "yes");

@@ -49,7 +49,7 @@ test("says when the money comes, from where, and what a month made so far", asyn
   await expect(page.locator(".stat")).toHaveText([/Coming on December 15\s*\$353\.04\s*Cash to your bank, ending 4410/, /December so far\s*\$214\.60\s*Final on January 10/, /Pixel Fern this year\s*\$2,568\.55\s*Up to November/]);
   await expect(money(page)).toContainText("We pay on the 15th, once you're owed $25.");
   // An ask of someone else is the first thing under the title.
-  await expect(page.locator("[data-asks]")).toHaveText(/Kite Loft wants to change shares\s*Everyone has to say yes\s*Look at it/);
+  await expect(page.locator("[data-asks]")).toHaveText(/Kite Loft wants to change shares\s*@kiteloft · Everyone has to say yes\s*Look at it/);
   await expect(page.locator("[data-statements] li")).toHaveText([/November 2026 · final\s*\$588\.40/, /October 2026 · paid November 16\s*\$488\.95/]);
   await page.getByRole("button", { name: "Older months" }).click();
   await expect(page.locator("[data-statements] li")).toHaveCount(4);
@@ -89,7 +89,7 @@ test("says why money waits, and one thing about it at a time", async ({ page }) 
 
 test("an ask that was answered no longer stands first", async ({ page }) => {
   await open(page, "asks, one of them answered");
-  await expect(page.locator("[data-asks]")).toHaveText([/Kite Loft wants to change shares\s*Everyone has to say yes\s*Look at it/, /Moss Works wants to change shares\s*You said yes/]);
+  await expect(page.locator("[data-asks]")).toHaveText([/Kite Loft wants to change shares\s*@kiteloft · Everyone has to say yes\s*Look at it/, /Moss Works wants to change shares\s*@mossworks · You said yes/]);
   // The studio is before it.
   expect(await page.evaluate(() => [...document.querySelectorAll("[data-asks], [data-studio]")].map(one => one.hasAttribute("data-asks")))).toEqual([true, false, true]);
   await expect(page.locator("[data-asks] a").last()).toHaveAttribute("href", "/studio/money/shares/" + "b".repeat(24));

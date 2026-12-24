@@ -722,7 +722,7 @@ describe("the preview seed, on Postgres", () => {
       FROM "Payout" p JOIN "PayRun" r ON r.id=p."runId"`)).rows)
       .toEqual([{ state: "sending", userId: moneyId("kite"), cents: 4445, run: "approved", day: "2026-09-15", answers: ["asking", "seen"] }]);
     expect((await db.query(`SELECT "studioUserId", state::text FROM "ShareAsk" ORDER BY "askedAt"`)).rows).toEqual([
-      { studioUserId: moneyId("lantern"), state: "agreed" }, { studioUserId: moneyId("harbor"), state: "agreed" }, { studioUserId: moneyId("kite"), state: "open" },
+      { studioUserId: moneyId("lantern"), state: "agreed" }, { studioUserId: moneyId("harbor"), state: "agreed" }, { studioUserId: moneyId("harbor"), state: "agreed" }, { studioUserId: moneyId("kite"), state: "open" },
     ]);
   });
 

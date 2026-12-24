@@ -29,7 +29,8 @@
   const { locale } = getWords(), w = pickMoneyWords(locale), f = moneyFormat(locale);
   /** How many statements are there before Older months is pressed. */
   const FIRST = 2;
-  const older = new SvelteSet<string>();
+  /** The studios whose older statements are shown, by their place on the page. */
+  const older = new SvelteSet<number>();
 
   const own = $derived(page?.pay ?? null), studios = $derived(page?.studios ?? []), many = $derived(studios.length > 1), phase = $derived(moneyState(page));
   const off = $derived(own?.state === "off"), empty = $derived(!!page && (off || isEmpty(page))), young = $derived(page?.under18 ?? false);
@@ -49,7 +50,7 @@
   const said = ({ month, mine, paidOn }: StudioMoney["statements"][number]) =>
     mine === "paid" && paidOn ? w.statements.paid(f.monthYear(month), f.day(paidOn)) : w.statements[mine === "paid" ? "final" : mine](f.monthYear(month));
   /** Shows the rest of a studio's statements, and goes on at the first of them. */
-  async function showOlder(event: MouseEvent, studio: string) {
+  async function showOlder(event: MouseEvent, studio: number) {
     const list = (event.currentTarget as HTMLElement).closest("[data-statements]");
     older.add(studio);
     await tick();
@@ -118,7 +119,7 @@
       {#if mine}<div class="stats">{@render myTile()}</div>{/if}
       {@render paidHow()}
     {/if}
-    {#each studios as studio (studio.id)}
+    {#each studios as studio, at (at)}
       <div class="stack" data-studio>
         {#if many}<h2>{name(studio.name)}</h2>{/if}
         {#if !empty}
@@ -138,14 +139,14 @@
             <svelte:element this={many ? "h3" : "h2"}>{w.statements.title}</svelte:element>
             {#if studio.statements.length}
               <ul>
-                {#each older.has(studio.id) ? studio.statements : studio.statements.slice(0, FIRST) as statement (statement.id)}
+                {#each older.has(at) ? studio.statements : studio.statements.slice(0, FIRST) as statement (statement.id)}
                   <li class="line opens">
                     <span>{said(statement)}</span><strong>{f.price(statement.cents)}</strong>
                     <a href={resolve("/studio/money/statements/[statement=id]", { statement: statement.id })} aria-label={many ? w.statements.openOf(f.monthYear(statement.month), name(studio.name)) : w.statements.openOne(f.monthYear(statement.month))}>{w.statements.open}</a>
                   </li>
                 {/each}
               </ul>
-              {#if studio.statements.length > FIRST && !older.has(studio.id)}<div><Button variant="quiet" onclick={event => showOlder(event, studio.id)}>{w.statements.older}</Button></div>{/if}
+              {#if studio.statements.length > FIRST && !older.has(at)}<div><Button variant="quiet" onclick={event => showOlder(event, at)}>{w.statements.older}</Button></div>{/if}
             {:else}<p class="hint">{w.statements.none}</p>{/if}
           </div>
         {/if}
