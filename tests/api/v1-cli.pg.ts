@@ -994,7 +994,17 @@ it("makes an extra from the terminal and sends it until it is on sale, and only 
     await cli(0, "send", "lily-pond", "frog-island");
     expect(await cli(0, "lily-pond")).not.toContain("Why we sent it back");
     await accept(await waits(), 3);
-    expect(await cli(0, "lily-pond")).toBe(`frog-island · Frog Island · Something to keep · $4.99 · You get about $3.18 · Has a picture · In the store${says}\n`);
+    const now = `frog-island · Frog Island · Something to keep · $4.99 · You get about $3.18 · Has a picture · In the store${says}\n`;
+    expect(await cli(0, "lily-pond")).toBe(now);
+    // Why no player sees it stands above what is in it, as in the Store room.
+    const closed = async () => (await (await dispatch(new Request(url, { headers: { authorization } }))).json()).closed;
+    expect(await closed()).toBeNull();
+    await db.prisma.gameStoreOff.create({ data: { gameId, why: "Too many reports", byId: owner, at: new Date() } });
+    expect(await closed()).toBe("Your store is off while we look at reports.");
+    expect(await cli(0, "lily-pond")).toBe("Your store is off while we look at reports.\n" + now);
+    await db.prisma.gameStoreOff.delete({ where: { gameId } });
+    Object.assign(root.auth, { production: true });
+    try { expect(await closed()).toBe("Players will see your store when buying opens."); } finally { Object.assign(root.auth, { production: false }); }
   } finally {
     await server.stop(true);
     rmSync(dir, { recursive: true, force: true });

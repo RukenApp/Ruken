@@ -36,7 +36,8 @@ async function run(args, ctx) {
   const [action = "", game, target, ...rest] = args, { usage } = words;
   const path = `/api/v1/games/${segment(args.length === 1 ? action : game, usage)}/extras`;
   if (args.length === 1) {
-    const { extras } = await askOrTell(ctx, "GET", path);
+    const { closed, extras } = await askOrTell(ctx, "GET", path);
+    if (closed) ctx.out(plain(closed));
     if (!extras.length) ctx.out(words.empty);
     for (const extra of extras) ctx.out(plain(words.row(extra)));
     return;
