@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -19,6 +19,12 @@ it("installs the tarball outside the workspace and runs npx ruken --help", () =>
     });
     for (const name of ["set_banner", "add_extra", "show_money", "ask_about_money"]) expect(JSON.parse(tools).result.tools).toContainEqual(expect.objectContaining({ name }));
     expect(help).toContain("npx ruken video <game> upright|wide <file>");
+    const installed = join(cwd, "node_modules", "ruken");
+    const shut = /fan[ _-]?clips?|twitch|kick\.com|live[ _-]?streams?|\bstreams\b|streams?[_-](?:list|unlink)|creator[s]?[ _-]?(?:pool|earnings|pay)|money[ /_-]creators/i;
+    for (const entry of readdirSync(installed, { recursive: true, withFileTypes: true })) {
+      if (entry.isFile()) expect(entry.name + "\n" + readFileSync(join(entry.parentPath, entry.name), "utf8"), entry.name).not.toMatch(shut);
+    }
+    expect(help + tools).not.toMatch(shut);
   } finally {
     rmSync(cwd, { recursive: true, force: true });
   }

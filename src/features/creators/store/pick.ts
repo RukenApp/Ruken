@@ -6,7 +6,7 @@ import { notApart } from "../../people/people.ts";
 import type { ClipGame } from "../ports.ts";
 
 /** The session alone doesn't tell an unknown birthday from somebody under 16. */
-export async function mayPost(viewer: Viewer, young: boolean, clock: Clock = systemClock): Promise<"age" | "young" | null> {
+export async function mayPost(viewer: Pick<Viewer, "userId" | "ageBand">, young: boolean, clock: Clock = systemClock): Promise<"age" | "young" | null> {
   const person = await prisma().user.findFirst({ where: { id: viewer.userId, status: "active", holds: { none: heldAt(new Date(clock.epochMs())) } }, select: { adultOn: true } });
   if (!person?.adultOn) return "age";
   return viewer.ageBand !== "adult" && !young ? "young" : null;

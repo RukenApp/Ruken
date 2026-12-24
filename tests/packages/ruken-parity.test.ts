@@ -244,7 +244,8 @@ it("reads money and asks about it through the CLI and MCP with the same requests
 
   // The routes only read but for the one that asks, and no tool or command changes who gets money or where it goes.
   const root = "src/routes/api/v1/money", routes = readdirSync(root, { recursive: true, encoding: "utf8" }).map(path => slashed(path)).filter(path => path.endsWith("+server.ts"));
-  expect(routes).toHaveLength(4);
+  expect(routes).toHaveLength(5);
+  expect(routes).toContain("creators/+server.ts");
   for (const route of routes) expect(Object.keys(await import("../../" + join(root, route))), route).toEqual([route.startsWith("questions/") ? "POST" : "GET"]);
   expect(rows.filter(({ command }) => command.split(" ")[0] === "money").map(({ mcp, actions }) => [mcp, actions])).toEqual([["show_money", []], ["show_statement", []], ["show_shares", []], ["ask_about_money", []]]);
 });

@@ -48,6 +48,8 @@ export const ROUTES = {
   "/media/fan/[post=id]/[round]/[file]": clips,
   "/jobs/look-clip": clips,
   "/api/v1/fan-clips": clips,
+  "/api/v1/fan-clips/[post=id]": clips,
+  "/api/v1/fan-clips/[post=id]/file": clips,
 
   "/studio/creator/streams": streams,
   "/studio/creator/streams/back/[place=place]": streams,
@@ -56,6 +58,7 @@ export const ROUTES = {
   "/api/creators/on-air": streams,
   "/api/creators/stream/[post=id]": streams,
   "/api/v1/streams": streams,
+  "/api/v1/streams/[place=place]": streams,
 
   "/studio/creator/earned": pool,
   "/studio/creator/earned/[month=month]": pool,

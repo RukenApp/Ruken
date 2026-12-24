@@ -33,7 +33,7 @@ export async function canBeLookedAt({ looker }: Pick<AppRoot, "looker">, now: Da
 }
 
 /** Makes the draft, and counts it. `game` is the game's name in its address. */
-export async function startClip(root: AppRoot, viewer: Viewer, { game, bytes, type }: { game: string; bytes: number; type: string },
+export async function startClip(root: AppRoot, viewer: Pick<Viewer, "userId" | "ageBand">, { game, bytes, type }: { game: string; bytes: number; type: string },
   clock: Clock = systemClock): Promise<{ id: string } | { problem: NoClip }> {
   const now = new Date(clock.epochMs()), young = mayYoung(root, clock);
   if (viewer.ageBand !== "adult" && !young) return { problem: "age" };
@@ -47,7 +47,7 @@ export async function startClip(root: AppRoot, viewer: Viewer, { game, bytes, ty
  * here yet, or it was sent already and no new one came. The words of a clip that can still change are kept whatever stops it. Whoever
  * calls it has read them: 1 to 100 letters, or none.
  */
-export async function sendClip(root: AppRoot, viewer: Viewer, postId: string, wanted: { says: string | null; send: boolean },
+export async function sendClip(root: AppRoot, viewer: Pick<Viewer, "userId" | "ageBand">, postId: string, wanted: { says: string | null; send: boolean },
   clock: Clock = systemClock): Promise<"kept" | "sent" | "missing" | "changed" | { problem: NoClip }> {
   const now = new Date(clock.epochMs()), poster = { ...viewer, young: mayYoung(root, clock) };
   const stopped = wanted.send && !await canBeLookedAt(root, now);
