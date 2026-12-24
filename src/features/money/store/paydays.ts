@@ -46,7 +46,7 @@ export async function paydayNow(month: Month, clock: Clock = systemClock): Promi
   const people = await whoIsPaid(prisma(), month, clock), ways = await waysWith(people.flatMap(({ wayId }) => wayId ?? []));
   const held = await prisma().journalLine.aggregate({ where: { account: { startsWith: "held:" } }, _sum: { amount: true } });
   return {
-    people, list: listOf(month, people), heldCents: -Number(held._sum.amount ?? 0n), leastCents: Number(rulesFor(month).leastCents),
+    people, list: listOf(month, people), heldCents: Number(-(held._sum.amount ?? 0n)), leastCents: Number(rulesFor(month).leastCents),
     listed: people.flatMap(({ userId, owedCents, wayId }): ListedPay[] => wayId ? [{ id: null, userId, cents: Number(owedCents), state: "ready", reason: null, way: ways.get(wayId) ?? null }] : []).sort((a, b) => b.cents - a.cents),
   };
 }

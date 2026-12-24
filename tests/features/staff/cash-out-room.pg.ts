@@ -227,6 +227,20 @@ describe("a cash-out", () => {
     expect((await yes("ava", (await page("ava")).ask!.id)).status).toBe(200);
   });
 
+  it.each(leaves)("isn't agreed to when whoever asked for it %s while Coinflow is asked, right before the yes itself", async (_, tick, goes) => {
+    if (tick) here.noor = await atWork(db, idOf("noor"), "help", ["money"]);
+    const id = await cashAsked(db, idOf("noor"), 20_000);
+    held.mockImplementationOnce(async () => {
+      await goes(db, idOf("noor"));
+      return { readyCents: 1_000_000, comingCents: 0, owedCents: 0 };
+    });
+    expect(await yes("ava", id)).toMatchObject({ status: 409, says: LEFT });
+    expect([held.mock.calls.length, await runs(), await open(), await lines()]).toEqual([1, ["asked"], 1, []]);
+    // The next yes finds them gone at once, and takes the ask back.
+    expect(await yes("ava", id)).toMatchObject({ status: 409, says: LEFT });
+    expect([held.mock.calls.length, await runs(), await open()]).toEqual([1, ["stopped"], 0]);
+  });
+
   it("is agreed to when whoever asked for it has another job that can ask for it too", async () => {
     const id = await cashAsked(db, idOf("noor"), 20_000);
     await atWork(db, idOf("noor"), "lead");

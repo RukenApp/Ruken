@@ -447,7 +447,7 @@ describe("an answer", () => {
     expect(await asRequest(db, () => fightDispute(root, id, "They played it.", clock, lostCall))).toBe("unsure");
     // The call can still be on its way for a minute. After that the provider says that it never had it.
     expect(await fight(id, "done", open)).toBe("sending");
-    expect([await ours(sale), await claims(), asked.length]).toEqual([before, ["too_late", "unsure"], 1]);
+    expect([await ours(sale), (await claims()).sort(), asked.length]).toEqual([before, ["too_late", "unsure"], 1]);
     clock.advance(60_000);
     expect(await fight(id, "done", open)).toBe("done");
     expect(await ours(sale)).toMatchObject({ state: "answered", answer: "fight", answeredAt: now(), turn: 0, endedAt: null });

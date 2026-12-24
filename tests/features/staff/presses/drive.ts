@@ -21,11 +21,12 @@ export type Made = {
  * `again` marks a press that is a new one each time it is sent, and `alone` one whose line is all it writes. `room` is the
  * line's room when the address does not say it, and `limit` what the press counts against when that is not every decision's.
  * `later` marks one whose line is kept when somebody outside has answered. Without its line it stays started, which its own test holds.
+ * `hides` is what it throws instead of why its line couldn't be kept, when that could name something nobody may read.
  * `also` has the actions of the lines it writes before its own.
  * `status` is what it answers when that is not 200. `by` is the job that presses, when the last one with the power has nothing to press.
  */
 export type Whose = { writer?: string; reporter?: string; maker?: string };
 export type Drive = {
-  press: string; action: string; own?: (keyof Whose)[]; again?: true; same?: true; alone?: true; later?: true; room?: string; limit?: string; also?: string[]; status?: number; by?: StaffJob;
+  press: string; action: string; own?: (keyof Whose)[]; hides?: string; again?: true; same?: true; alone?: true; later?: true; room?: string; limit?: string; also?: string[]; status?: number; by?: StaffJob;
   make: (db: Db, whose: Whose) => Promise<Made>;
 };

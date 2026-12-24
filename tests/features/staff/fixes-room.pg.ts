@@ -7,6 +7,7 @@ import type { FixLook, FixView } from "../../../src/features/staff/rooms/fixes.b
 import { asRequest, stoppingAt } from "../../support/books.ts";
 import { codeApps, numbersNow, sealKey, wrongNumbers } from "../../support/code-app.ts";
 import { bankSays, disputed, hears, sharesWith } from "../../support/dispute.ts";
+import { empty } from "../../support/empty.ts";
 import { atWork, leaves, LEFT } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -25,8 +26,8 @@ beforeAll(async () => {
 afterAll(async () => { listed?.mockRestore(); await database?.stop(); });
 beforeEach(async () => {
   await db.rateLimit.deleteMany();
-  await db.staffAsk.updateMany({ where: { answer: null }, data: { answer: "taken_back", answeredAt: new Date(), answeredById: idOf("ava") } });
-  // The books' people have the same ids in every test, and some of them leave.
+  // The books' people and payments have the same ids in every test, so what was said or settled about one before isn't about this one. Some of the people leave.
+  await empty(db, "StaffRecord", "StaffAsk");
   await db.user.updateMany({ where: { status: "deleted" }, data: { status: "active" } });
   here = {} as typeof here;
   for (const who of people) here[who] = await atWork(db, idOf(who), crew[who]);

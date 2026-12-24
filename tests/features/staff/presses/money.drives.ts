@@ -7,7 +7,7 @@ import { codeApps, numbersNow, sealKey } from "../../../support/code-app.ts";
 import { disputed } from "../../../support/dispute.ts";
 import { finalMonth, heldOf } from "../../../support/final-month.ts";
 import { aStatement } from "../../../support/statement.ts";
-import { lastMonth, listed, lostPay, owing, payee, toStart, walletOf } from "../../../support/payday.ts";
+import { lastMonth, listed, lostPay, owing, toStart, walletOf } from "../../../support/payday.ts";
 import type { TestDatabase } from "../../accounts/database.ts";
 import type { Drive } from "./drive.ts";
 
@@ -146,7 +146,9 @@ export const drives: Drive[] = [
   } },
   // Whether a new wallet is really theirs.
   { press: "POST /api/staff/money/people/[id=id]/confirm", action: "money.confirm", room, limit: standing, make: async db => {
-    const id = await payee(db, "press-wallet");
+    const id = "press-wallet";
+    // The wallet is for last month's payday, so that is the month that has to be final.
+    await owing(db, [id, 50_000]);
     await db.payoutWay.deleteMany({ where: { userId: id } });
     await walletOf(db, id);
     return { params: { id }, body: { ask: true }, subject: { kind: "account", id } };
@@ -168,7 +170,7 @@ export const drives: Drive[] = [
     const { id } = await db.payRun.findFirstOrThrow({ where: { askId: await cashAsked(db, "job-lead", 20_000) } });
     return { params: { run: id }, body: { stop: true, why: words }, subject: { kind: "cash_out", id: "ruken" }, why: words, detail: { cents: 20_000 } };
   } },
-  { press: "PUT /api/staff/money/way", action: "ask.make", room, limit: standing, make: async db => {
+  { press: "PUT /api/staff/money/way", action: "ask.make", room, limit: standing, hides: "Where Ruken's money goes wasn't saved", make: async db => {
     await ownMoney(db, 50_000);
     await codeApps(db, "job-owner");
     return { params: {}, body: { kind: "bank", code: await numbersNow(), alone: false }, subject: { kind: "ruken_way", id: "bank" }, why: "Where Ruken's money goes." };

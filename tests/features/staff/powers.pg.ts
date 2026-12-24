@@ -91,7 +91,8 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/money/way": { ...owner, press: { kind: "bank", code: "123456", alone: false } },
   "/api/staff/money/reserve": { ...owner, press: { costsCents: 0, backCents: 0 } },
   "/staff/money/payments/[payment=id]": { params: payment, jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
-  "/api/staff/money/payments/[payment=id]": { params: payment, jobs: ["owner", "lead", "money"], tick: "money", press: { why: "money" } },
+  // It opens an account, so read only needs a tick that opens those.
+  "/api/staff/money/payments/[payment=id]": { params: payment, jobs: ["owner", "lead", "money"], tick: ["money", "safety"], press: { why: "money" } },
   // A Checker holds money and sees none of the rest, and the money tick doesn't open what they hold.
   "/staff/money-held": { jobs: ["owner", "lead", "checker", "money"] },
   "/staff/money-held/plays": { jobs: ["owner", "lead", "checker", "money"] },

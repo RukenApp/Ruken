@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, spyOn, type Mock } from "bun:test";
 import { payoutsOf } from "../../../src/features/money/adapters.ts";
-import { addMonths, paydayOf } from "../../../src/features/money/calendar.ts";
+import { addMonths, monthOf as thisMonth, paydayOf } from "../../../src/features/money/calendar.ts";
 import type { Says } from "../../../src/features/money/looks.ts";
 import { askAbout, askAboutRefused, payHour } from "../../../src/features/money/payday.ts";
 import type { Payouts } from "../../../src/features/money/ports.ts";
+import { inLedger, postEntry } from "../../../src/features/money/store/ledger.ts";
 import { paydayRoom, paydayRow, staffLoad, whoRoom, type Access } from "../../../src/features/staff/staff.ts";
 import type { CoinflowSays } from "../../../src/features/staff/rooms/asks.browser.ts";
 import type { PayoutAnswer } from "../../../src/features/staff/rooms/lost-pay.browser.ts";
@@ -84,6 +85,8 @@ const two = () => owing(db, ["fern", 90_000], ["moss", 40_000]);
 async function goes(userId: string, to: "sending" | "sent" | "failed" | "returned") {
   const { id, cents } = await db.payout.findFirstOrThrow({ where: { userId, state: "ready" } }), at = new Date();
   await db.payout.update({ where: { id }, data: { state: "sending", sentCents: cents, sendingAt: at } });
+  // What a bank refused or sent back is owed again, so only these two leave the books changed.
+  if (to === "sending" || to === "sent") await asRequest(db, () => inLedger(tx => postEntry(tx, { key: `payout:${id}:start`, period: thisMonth(Date.now()), kind: "transfer", lines: [[`maker:${userId}:payable`, BigInt(cents)], ["payouts:sending", -BigInt(cents)]] })));
   if (to === "sent" || to === "returned") await db.payout.update({ where: { id }, data: { state: "sent", sentAt: at, providerId: "co-" + userId } });
   if (to === "failed" || to === "returned") await db.payout.update({ where: { id }, data: { state: to, reason: "bank", endedAt: at } });
   return id;
@@ -363,7 +366,7 @@ describe("a payout nobody can explain", () => {
 
   it.each([["arrived", "paid", "arrived"], ["not_sent", "failed", "not-sent"], ["came_back", "returned", "came-back"]] as const)("goes where Coinflow wrote with two people: %s", async (wrote, ends, state) => {
     const { id } = await lostPay(db, "wren"), ask = await asked(id, wrote);
-    expect(await about("sam", id, await says(wrote))).toMatchObject({ status: 409, says: "Somebody asked for this already." });
+    expect(await about("sam", id, await says(wrote))).toMatchObject({ status: 409, says: "Someone already asked for this. It waits for a second yes." });
     expect((await page("ava")).lost).toMatchObject([{ state: "asked", can: [], ask: { seat: "second", by: "noor", why: WROTE, code: true, about: { name: "wren" }, said: wrote, number: wrote === "not_sent" ? null : "co-77", cents: 50_000 } }]);
     expect((await answer("noor", ask, { do: "yes", code: await numbersNow(1) })).status).toBe(404);
     expect(await answer("ava", ask, { do: "yes", code: await wrongNumbers() })).toMatchObject({ status: 409, code: "wrong" });
@@ -597,8 +600,9 @@ describe("a second list", () => {
     // Somebody takes that one back, and by then Coinflow says that it never had it.
     expect((await answer("noor", (await page()).ask!.id, { do: "take-back" })).status).toBe(200);
     found.mockImplementation(async () => ({ none: true }));
-    expect(await start("noor")).toMatchObject({ status: 409, view: { next: { count: 2, cents: 130_000 } } });
-    expect([await whyNot("fern"), (await start("noor")).status]).toEqual([undefined, 200]);
+    const code = await numbersNow(1);
+    expect(await start("noor", { code })).toMatchObject({ status: 409, view: { next: { count: 2, cents: 130_000 } } });
+    expect([await whyNot("fern"), (await start("noor", { code })).status]).toEqual([undefined, 200]);
   });
 
   it("doesn't pay one that got there after all a second time", async () => {

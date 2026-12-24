@@ -35,7 +35,7 @@ const answers = async (answer = "Four fans paid that month.") => {
 };
 
 it("asks about a line and about someone's part, once until it is answered", async () => {
-  expect([await asks(maker, "fans"), await asks(maker, "fans"), await asks(maker, "fans", "And why is it late?"), await asks(maker, "person:1")]).toEqual(["sent", "sent", "asked", "sent"]);
+  expect([await asks(maker, "fans"), await asks(maker, "fans"), await asks(maker, "fans", "And why is it late?"), await asks(maker, "person:1", undefined, "2026-12-11T18:00:01Z")]).toEqual(["sent", "sent", "asked", "sent"]);
   expect((await reads(maker)).questions).toEqual([{ line: "fans", says: "Why so few?", answer: null, answeredOn: null }, { line: "person:1", says: "Why so few?", answer: null, answeredOn: null }]);
   await answers();
   expect(await asks(maker, "fans", "And why is it late?")).toBe("sent");

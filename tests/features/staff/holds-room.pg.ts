@@ -43,7 +43,7 @@ const room = (who: Who = "noor") => reads(who, "money_hold", access => holdsRoom
 const row = async (who: Who = "noor"): Promise<HeldMoneyRow> => (await room(who)).rows[0]!;
 const line = (who: Who) => reads(who, "money_see", holdsRow);
 async function answered(run: () => Promise<Response> | Response) {
-  const response = await asRequest(db, async () => run()), raw = await response.text(), said = (raw ? JSON.parse(raw) : {}) as { says?: string; code?: string; cents?: number; done?: boolean };
+  const response = await asRequest(db, async () => run()), raw = await response.text(), said = (raw ? JSON.parse(raw) : {}) as { says?: string; code?: string; cents?: number; done?: boolean; standing?: null };
   return { status: response.status, ...said };
 }
 async function hold(who: Who, body: object, more?: Sent) {
