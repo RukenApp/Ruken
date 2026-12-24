@@ -119,9 +119,12 @@ async function behindTheDoor(
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
-  if (signInPath(event.route?.id ?? null, event.url.pathname)) hideSignIn(event);
+  const id = event.route?.id ?? null, trip = signInPath(id, event.url.pathname);
+  if (trip) hideSignIn(event);
   const location = httpsAddress(event.url) ?? oldAddress(event.url, event.request.method);
   const response = location ? moved(location) : await serve({ event, resolve });
+  if ((trip || (id ?? event.url.pathname).startsWith("/studio/creator/")) && !response.headers.has("cache-control"))
+    response.headers.set("cache-control", "private, no-store");
   if (unlisted(event.url)) response.headers.set("x-robots-tag", "noindex");
   if (isPublicHost(event.url.hostname) && event.url.protocol === "https:") response.headers.set("strict-transport-security", "max-age=31536000");
   return response;
@@ -154,7 +157,7 @@ const serve: Handle = ({ event, resolve }) => {
   return sequence(startSentry(errors), watchRequest, app)({ event, resolve });
 };
 
-const privateTrip = (event: RequestEvent) => event.route.id === "/api/creators/streams" || signInPath(event.route.id, event.url.pathname);
+const privateTrip = (event: RequestEvent) => event.route?.id === "/api/creators/streams" || signInPath(event.route?.id ?? null, event.url.pathname);
 const report = handleErrorWithSentry();
 export const handleError: typeof report = async input => {
   if (privateTrip(input.event)) return;

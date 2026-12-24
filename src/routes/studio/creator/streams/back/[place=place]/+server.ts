@@ -2,7 +2,7 @@ import { finishLink, gate, signInQuery } from "../../../../../../features/creato
 import { match } from "../../../../../../params/place.ts";
 import type { RequestHandler } from "./$types";
 
-const noStore = { "cache-control": "no-store", "referrer-policy": "no-referrer" };
+const noStore = { "cache-control": "private, no-store", "referrer-policy": "no-referrer" };
 
 export const GET: RequestHandler = async ({ locals, params }) => {
   if (!gate(locals.root, "/studio/creator/streams/back/[place=place]")) return new Response(null, { status: 404, headers: noStore });
