@@ -92,6 +92,10 @@ it("adds the chats and a lane and nothing else, keeps each rule of a chat, refus
     await db.query(sql(unit));
     expect(await whole(db)).toEqual(forward);
     for (const folder of folders) if (folder > unit) await db.query(sql(folder));
+    // Since the next one, a chat that is over can wait too, but only with a reason, and one that was answered can't.
+    await undone(db, chat("done", "'report'", "now()", "now()"));
+    for (const bad of [chat("done", "NULL", "now()", "now()"), chat("answered", "'asked'", "now()"), chat("helper", "NULL", "now()"), chat("waiting", "'asked'")])
+      await expect(undone(db, bad), bad).rejects.toMatchObject({ constraint: "RukenChat_state_check" });
     execFileSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"], {
       env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: address, DIRECT_DATABASE_URL: address },
     });

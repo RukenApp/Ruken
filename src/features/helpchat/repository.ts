@@ -30,9 +30,14 @@ async function held(tx: Tx, id: string, userId?: string) {
 /** The time of a new message. Never that of one before it or earlier, so a chat reads in the order it was written. */
 const after = ({ lastAt }: { lastAt: Date }, at: Date) => lastAt >= at ? new Date(lastAt.getTime() + 1) : at;
 
+/** The reasons a person has to see first, the gravest first. One of these takes the place of a lesser one, and of any other. */
+const GRAVE: readonly Why[] = ["danger", "young", "legal", "report"];
+const gravity = (why: Why) => GRAVE.includes(why) ? GRAVE.indexOf(why) : GRAVE.length;
+const graver = (had: Why | null, why: Why) => had && gravity(had) <= gravity(why) ? had : why;
+
 /** What a chat has once a person has to answer it. One that waited already keeps its place. */
 const toPerson = (why: Why, at: Date, chat: { why: Why | null; waitsAt: Date | null }) =>
-  ({ state: "waiting" as const, why: chat.why ?? why, waitsAt: chat.waitsAt ?? at, askingAt: null, doneAt: null, closedById: null });
+  ({ state: "waiting" as const, why: graver(chat.why, why), waitsAt: chat.waitsAt ?? at, askingAt: null, doneAt: null, closedById: null });
 
 const wordsLimit = (userId: string, clock: Clock) => () => createRateLimiter(prisma(), clock).hit("api:ruken:say:" + userId, { max: A_DAY, windowMs: DAY_MS });
 const pressLimit = (userId: string, clock: Clock) => () => createRateLimiter(prisma(), clock).hit("api:ruken:press:" + userId, { max: 30, windowMs: HOUR_MS });
@@ -52,7 +57,7 @@ export async function say({ userId }: Player, id: string, words: string, chatId:
     if (chat.state === "done") return 409;
     const at = after(chat, pressed);
     await tx.rukenChatMessage.create({ data: { chatId: chat.id, writer: "member", words, madeAt: at } });
-    const why = chat.why ?? person;
+    const why = person ?? chat.why;
     // An ask that is still out was about the words before these, so it is over.
     await tx.rukenChat.update({ where: { id: chat.id }, data: { lastAt: at, askingAt: null, ...why && toPerson(why, at, chat) } });
     return { result: { threadId: chat.id, existing: false } };
@@ -87,9 +92,10 @@ export async function reportAnswer({ userId }: Player, id: string, messageId: st
     if (!message) return 404;
     const chat = (await held(tx, message.chatId))!;
     await tx.rukenChatReport.upsert({ where: { messageId }, create: { messageId, reason, note, madeAt: at }, update: { reason, note } });
-    // With another chat open this one can't open again, and staff find the report in Answered.
-    if (chat.state !== "done" || !await tx.rukenChat.count({ where: { userId, state: { not: "done" } } }))
-      await tx.rukenChat.update({ where: { id: chat.id }, data: { ...toPerson("report", at, chat), takenById: null, takenAt: null } });
+    const { state, why, waitsAt, ...open } = toPerson("report", at, chat);
+    // With another chat open this one can't open again, so it stays over and its report waits for a person.
+    const stays = chat.state === "done" && await tx.rukenChat.count({ where: { userId, state: { not: "done" } } }) > 0;
+    await tx.rukenChat.update({ where: { id: chat.id }, data: { why, waitsAt, ...!stays && { state, ...open }, lastAt: at, takenById: null, takenAt: null } });
     return { result: { reported: true } };
   }, clock);
 }
@@ -172,16 +178,18 @@ const nobody = (team: readonly string[]) => ({ OR: [{ takenById: null }, { taken
 const CARD = {
   id: true, userId: true, state: true, why: true, gist: true, draft: true, waitsAt: true, takenAt: true, lastAt: true, doneAt: true, takenById: true, closedById: true,
   user: { select: { name: true, status: true } }, takenBy: { select: { name: true } }, closedBy: { select: { name: true } },
-  messages: { orderBy: inOrder, select: { id: true, writer: true, words: true, page: true, madeAt: true, by: { select: { name: true } }, report: { select: { reason: true, note: true } } } },
+  messages: { orderBy: inOrder, select: { id: true, writer: true, words: true, page: true, madeAt: true, byId: true, by: { select: { name: true } }, report: { select: { reason: true, note: true } } } },
 } satisfies Prisma.RukenChatSelect;
 export type StaffChatRow = Prisma.RukenChatGetPayload<{ select: typeof CARD }>;
 
+/** One that waits for a person: they wrote, or they reported an answer, also in a chat that is over. */
+const WAITS = { waitsAt: { not: null } };
 /** What each list of the Help room holds. `team` is everyone at work who may answer. */
 const lists = (userId: string, team: readonly string[]) => ({
-  nobody: { state: "waiting" as const, ...nobody(team) },
-  mine: { takenById: userId, state: { in: ["waiting" as const, "answered" as const] } },
+  nobody: { ...WAITS, ...nobody(team) },
+  mine: { takenById: userId, OR: [WAITS, { state: "answered" as const }] },
   // A chat that only the helper answered was never a person's.
-  answered: { why: { not: null }, state: { in: ["answered" as const, "done" as const] } },
+  answered: { why: { not: null }, waitsAt: null },
 });
 export type ChatList = keyof ReturnType<typeof lists>;
 /** The most chats a list shows. */
@@ -194,11 +202,16 @@ export async function chatsFor(list: ChatList, userId: string, team: readonly st
 export async function chatCounts(userId: string, team: readonly string[]) {
   const { nobody, mine } = lists(userId, team);
   const [none, own, oldest] = await Promise.all([prisma().rukenChat.count({ where: nobody }), prisma().rukenChat.count({ where: mine }),
-    prisma().rukenChat.findFirst({ where: { state: "waiting", OR: [nobody, { takenById: userId }] }, orderBy: { waitsAt: "asc" }, select: { waitsAt: true } })]);
-  return { nobody: none, mine: own, waiting: await prisma().rukenChat.count({ where: { state: "waiting", OR: [nobody, { takenById: userId }] } }), since: oldest?.waitsAt ?? null };
+    prisma().rukenChat.findFirst({ where: { ...WAITS, OR: [nobody, { takenById: userId }] }, orderBy: { waitsAt: "asc" }, select: { waitsAt: true } })]);
+  return { nobody: none, mine: own, waiting: await prisma().rukenChat.count({ where: { ...WAITS, OR: [nobody, { takenById: userId }] } }), since: oldest?.waitsAt ?? null };
 }
 export const chatForStaff = (id: string): Promise<StaffChatRow | null> => prisma().rukenChat.findUnique({ where: { id }, select: CARD });
 
+/** Whose case a chat is, so none of them decides it while somebody else can: whoever asked, and whoever at Ruken wrote an answer that was reported. */
+export const whoseChat = (userId: string, messages: { byId: string | null; report: unknown }[]) =>
+  ({ writer: userId, reporters: messages.flatMap(({ byId, report }) => report && byId ? [byId] : []) });
+/** Whose chat it is, before anything is held. */
+export const chatOwner = async (tx: Tx, id: string) => (await tx.rukenChat.findUnique({ where: { id }, select: { userId: true } }))?.userId;
 /** The chat a staff press is about, held. */
 export const holdChat = (tx: Tx, id: string) => held(tx, id);
 export type HeldChat = NonNullable<Awaited<ReturnType<typeof held>>>;

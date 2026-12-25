@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
-import { askHelper, chatPage, press, reportAnswer, sweepChats, tellRuken } from "../../../src/features/helpchat/helpchat.ts";
+import { askHelper, chatCounts, chatPage, chatsFor, press, reportAnswer, sweepChats, tellRuken } from "../../../src/features/helpchat/helpchat.ts";
 import { inboxNew, inboxPage } from "../../../src/features/inbox/repository.ts";
 import { setAiLimit } from "../../../src/features/record/record.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
@@ -187,6 +187,43 @@ it("gives a reported answer to somebody else, and lets nobody report their own w
   expect(await report(me, theirs!.id)).toEqual({ result: { reported: true } });
   expect(await db().rukenChat.findUnique({ where: { id } })).toMatchObject({ state: "waiting", takenById: null });
   expect((await seen(me, id)).messages.map(({ reported }) => reported)).toEqual([false, true]);
+}));
+
+it("puts someone in danger first, whatever a person had the chat for", inside(async () => {
+  const me = await person(), id = await started(me, "I want to talk to a person"), { waitsAt } = await db().rukenChat.findUniqueOrThrow({ where: { id } });
+  expect((await seen(me, id)).danger).toBe(false);
+  clock.advance(MINUTE);
+  await say(me, "I want to kill myself", { chat: id });
+  expect(await db().rukenChat.findUnique({ where: { id } })).toMatchObject({ state: "waiting", why: "danger", waitsAt });
+  expect((await seen(me, id)).danger).toBe(true);
+  // Nothing less takes its place, and so for a chat that the switch sent to a person.
+  await say(me, "My lawyer will call you", { chat: id });
+  expect(await db().rukenChat.findUnique({ where: { id } })).toMatchObject({ why: "danger" });
+  const you = await person(), off = await started(you, "Hello", false);
+  await say(you, "I want to kill myself", { chat: off, on: false });
+  expect(await db().rukenChat.findUnique({ where: { id: off } })).toMatchObject({ why: "danger" });
+}));
+
+it("brings a person to a reported answer in a chat that is over, also with another chat open", inside(async () => {
+  const me = await person(), old = await started(me, "My code never came");
+  await answered(me, old);
+  await press(me, crypto.randomUUID(), old, "fixed", clock);
+  const next = await started(me, "My code never came"), answer = (await seen(me, old)).messages[1]!;
+  clock.advance(MINUTE);
+  expect(await reportAnswer(me, crypto.randomUUID(), answer.id, "other", null, clock)).toEqual({ result: { reported: true } });
+  const at = new Date(clock.epochMs());
+  expect(await db().rukenChat.findUnique({ where: { id: old } })).toMatchObject({ state: "done", why: "report", waitsAt: at, lastAt: at, takenById: null });
+  expect((await chatsFor("nobody", "hal", ["hal"])).map(({ id }) => id)).toEqual([old]);
+  expect(await chatCounts("hal", ["hal"])).toMatchObject({ nobody: 1, waiting: 1, since: at });
+  expect([await seen(me, old), await seen(me, next)]).toMatchObject([{ state: "done" }, { state: "helper" }]);
+}));
+
+it("never tells the helper a card's number or a code", inside(async () => {
+  const asks: HelpAsk[] = [], fake = createFakeHelper() as Extract<Helper, { help: unknown }>;
+  helper = { ...fake, help: ask => { asks.push(ask); return fake.help(ask); } } as Helper;
+  const me = await person();
+  await answered(me, await started(me, "Is 4242 4242 4242 4242 OK? My code is 123456"));
+  expect(asks.map(({ said }) => said)).toEqual([[{ from: "member", words: "Is ••• OK? My code is •••" }]]);
 }));
 
 it("takes 40 messages a day", inside(async () => {

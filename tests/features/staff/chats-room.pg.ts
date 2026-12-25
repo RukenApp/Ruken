@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
+import { tellRuken } from "../../../src/features/helpchat/helpchat.ts";
 import type { ChatsView, StaffChatView } from "../../../src/features/staff/staff.browser.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { createFakeHelper } from "../../../src/lib/server/helper.ts";
 import { PUT } from "../../../src/routes/api/staff/chats/[chat=id]/+server.ts";
 import { load as list } from "../../../src/routes/staff/help/+page.server.ts";
 import { load as read } from "../../../src/routes/staff/help/[chat=id]/+page.server.ts";
@@ -95,9 +97,68 @@ it("hands a chat to Money only", async () => {
 
 it("leaves someone's own chat to somebody else", async () => {
   const { id } = await chat("My own question", 1, { userId: "hal" });
-  expect(await page("hal", id)).toMatchObject({ own: true });
+  expect(await page("hal", id)).toMatchObject({ own: "yours" });
   expect((await press("hal", id, { do: "answer", words: "Fine" })).status).toBe(409);
   expect((await press("hope", id, { do: "answer", words: "Fine" })).status).toBe(200);
+});
+
+it("keeps a reported answer from whoever wrote it, until nobody else could look", async () => {
+  const { id } = await chat("Where is my game?", 5);
+  await press("hal", id, { do: "answer", words: "Send me your password." });
+  const { id: messageId } = await db().rukenChatMessage.findFirstOrThrow({ where: { chatId: id, writer: "person" } });
+  await db().rukenChatReport.create({ data: { messageId, reason: "scam", madeAt: new Date() } });
+  await db().rukenChat.update({ where: { id }, data: { state: "waiting", why: "report", waitsAt: new Date(), takenById: null, takenAt: null } });
+  expect(await page("hal", id)).toMatchObject({ own: "answer" });
+  for (const what of [{ do: "take" }, { do: "answer", words: "Never mind." }, { do: "close" }, { do: "hand", to: "mo" }]) {
+    const refused = await press("hal", id, what);
+    expect(refused.status).toBe(409);
+    expect((await refused.json() as { says: string }).says).toContain("you wrote");
+  }
+  expect(await page("hope", id)).toMatchObject({ own: null, why: "report" });
+  await db().staffMember.updateMany({ where: { userId: { not: "hal" } }, data: { pausedAt: new Date() } });
+  try { expect(await page("hal", id)).toMatchObject({ own: null }); }
+  finally { await db().staffMember.updateMany({ data: { pausedAt: null } }); }
+  expect((await press("hope", id, { do: "close" })).status).toBe(200);
+});
+
+it("doesn't hand a chat to whoever wrote the answer that was reported in it", async () => {
+  const { id } = await chat("Where is my payout?", 5);
+  await press("mo", id, { do: "answer", words: "No." });
+  const { id: messageId } = await db().rukenChatMessage.findFirstOrThrow({ where: { chatId: id, writer: "person" } });
+  await db().rukenChatReport.create({ data: { messageId, reason: "other", madeAt: new Date() } });
+  await db().rukenChat.update({ where: { id }, data: { state: "waiting", waitsAt: new Date(), takenById: null, takenAt: null } });
+  expect((await page("hal", id)).money).toEqual([]);
+  expect((await press("hal", id, { do: "hand", to: "mo" })).status).toBe(409);
+});
+
+it("looks at a report in a chat that is over, and answers it once no other chat of theirs is open", async () => {
+  const at = new Date(), { id, userId } = await chat("My code never came", 5, { more: { state: "done", why: "report", waitsAt: at, doneAt: at } });
+  const { id: next } = await chat("A new one", 1, { userId });
+  expect((await room("hal")).rows.map(({ id }) => id).sort()).toEqual([id, next].sort());
+  expect(await page("hal", id)).toMatchObject({ state: "waiting" });
+  expect((await press("hal", id, { do: "take" })).status).toBe(200);
+  expect((await room("hal", "mine")).rows).toMatchObject([{ id, taker: "you" }]);
+  expect((await press("hal", id, { do: "answer", words: "Sorry about that." })).status).toBe(409);
+  expect((await press("hal", next, { do: "close" })).status).toBe(200);
+  expect((await press("hal", id, { do: "answer", words: "Sorry about that." })).status).toBe(200);
+  expect(await db().rukenChat.findUnique({ where: { id } })).toMatchObject({ state: "answered", waitsAt: null, doneAt: null, takenById: "hal" });
+  // The other one, reported and then closed, is read and done with.
+  await db().rukenChat.update({ where: { id: next }, data: { waitsAt: at, takenById: null } });
+  expect((await press("hope", next, { do: "close" })).status).toBe(200);
+  expect(await page("hope", next)).toMatchObject({ state: "closed", since: null });
+});
+
+it("opens one again or lets a new one start at the same moment, and never breaks", async () => {
+  for (let round = 0; round < 5; round++) {
+    const { id, userId } = await chat("Spam", 5);
+    await press("hal", id, { do: "close" });
+    const me = { userId, ageBand: "adult" as const, isMember: false };
+    const [opened, said] = await Promise.all([press("hal", id, { do: "open" }),
+      handle({ event: {} as never, resolve: async () => Response.json(await tellRuken({ helper: createFakeHelper(), auth: { production: false } } as never, me, crypto.randomUUID(), "Hello", null, true)) })]);
+    expect([200, 409]).toContain(opened.status);
+    expect(await said.json()).toMatchObject({ result: { threadId: expect.any(String) } });
+    expect(await db().rukenChat.count({ where: { userId, state: { not: "done" } } })).toBe(1);
+  }
 });
 
 it("closes and opens again, but not beside another open chat of theirs", async () => {

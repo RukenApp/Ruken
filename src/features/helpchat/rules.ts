@@ -11,6 +11,16 @@ const AT_ONCE: readonly [PersonWhy, RegExp][] = [
   ["money", /\b(?:refund\w*|money back|chargeback|charged (?:me|twice)|unauthori[sz]ed)\b/i],
   ["asked", /\b(?:real|actual) (?:person|human)\b|\b(?:talk|speak|chat) (?:to|with) (?:a|an|some)? ?(?:person|human|someone|somebody)\b/i],
 ];
+/** A card's number, however it is spaced, and a number in the shape of a code Ruken texts. */
+const CARD = /(?<!\p{N})\p{N}(?:[ .-]?\p{N}){12,18}(?!\p{N})/gu, SIX = /(?<!\p{N})\p{N}{3}[ -]?\p{N}{3}(?!\p{N})/gu;
+/** Any other short number, in words that speak of a code. */
+const SHORT = /(?<!\p{N})\p{N}(?:[ -]?\p{N}){2,7}(?!\p{N})/gu, OF_CODES = /code|c[oó]digo|\b(?:pin|otp|cvv|cvc|password|passcode)\b|コード|코드|验证码|驗證碼/iu;
+/** What somebody wrote, without a card's number or a code. The helper never needs one. */
+export const hideNumbers = (words: string) => {
+  const hidden = words.replace(CARD, "•••").replace(SIX, "•••");
+  return OF_CODES.test(words) ? hidden.replace(SHORT, "•••") : hidden;
+};
+
 /** Why a person has to take these words, before our AI is asked anything. */
 export const personFor = (words: string): PersonWhy | null => AT_ONCE.find(([, says]) => says.test(words))?.[0] ?? null;
 
@@ -36,7 +46,7 @@ You can't change an account, look anything up, give money back or promise anythi
 
 const LONGEST = 600;
 /** An address of any site. A file's name isn't one. */
-const ADDRESS = /\b(?:https?:\/\/|www\.)|\b[a-z0-9-]+\.(?!(?:html?|js|css|json|zip|wasm|mp4|mov|webm|png|jpe?g|webp)\b)[a-z]{2,}\b/i;
+const ADDRESS = /\b(?:https?:\/\/|www\.)|[\p{L}\p{N}-]\.(?!(?:html?|js|css|json|zip|wasm|mp4|mov|webm|png|jpe?g|webp)(?![\p{L}\p{N}]))\p{L}{2,}/iu;
 const RUKEN = /(?<![\w.@-])ruken\.io(?:\/[\w/@-]*)?(?![\w@-]|\.\w)/i;
 /** A number, with its dollar or percent sign, and the words that make a price or a date. */
 const FACTS = /\$? ?\d(?:[\d.,:]*\d)?%?|\b(?:dollars?|cents?|bucks|free|january|february|march|april|may(?= \d)|june|july|august|september|october|november|december|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?|tomorrow|tonight)\b/gi;

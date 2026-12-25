@@ -31,7 +31,7 @@ enum RukenChatWhy {
 
 /// One chat with Ruken. It goes 90 days after its last message, and with its account.
 /// SQL: partial unique index "RukenChat_open_key" (one chat that isn't done for each person), and CHECKs
-/// "RukenChat_state_check" (a person has it only with a reason, and `doneAt` only when it's done) and
+/// "RukenChat_state_check" (a person has it only with a reason, `doneAt` only when it's done, and `waitsAt` only when it waits or is done) and
 /// "RukenChat_words_check" (gist 300, draft 1,000).
 model RukenChat {
   id         String         @id @default(cuid(2))
@@ -47,7 +47,7 @@ model RukenChat {
   askingAt   DateTime?      @db.Timestamptz
   takenById  String?
   takenAt    DateTime?      @db.Timestamptz
-  /// Since when it waits for a person.
+  /// Since when it waits for a person. One that is done waits when an answer in it was reported while its person has another open.
   waitsAt    DateTime?      @db.Timestamptz
   madeAt     DateTime       @db.Timestamptz
   lastAt     DateTime       @db.Timestamptz

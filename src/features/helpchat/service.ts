@@ -8,7 +8,7 @@ import { blot, setAside } from "../record/record.ts";
 import { WORDS_MOST } from "./kinds.ts";
 import { helpPages } from "./pages.ts";
 import { chatFor, endAsking, gamesFor, say, startAsking } from "./repository.ts";
-import { outcomeOf, personFor, RULES } from "./rules.ts";
+import { hideNumbers, outcomeOf, personFor, RULES } from "./rules.ts";
 
 type Root = Pick<AppRoot, "auth" | "helper">;
 export type Asker = Player & { isMember: boolean };
@@ -40,8 +40,8 @@ export async function askHelper(root: Root, viewer: Asker, chatId: string, langu
     return true;
   }
   const pages = helpPages(moneyOn(root)), unknown = pickHelpChatWords(languages).unknown;
-  // A phone number, an email or a birth date somebody typed never leaves Ruken.
-  const ask = { rules: RULES, pages, about: { member: viewer.isMember, games: await gamesFor(viewer.userId) }, said: asking.said.map(({ from, words }) => ({ from, words: blot(words, asking.at) })) };
+  // A card's number, a code, a phone number, an email or a birth date somebody typed never leaves Ruken.
+  const ask = { rules: RULES, pages, about: { member: viewer.isMember, games: await gamesFor(viewer.userId) }, said: asking.said.map(({ from, words }) => ({ from, words: blot(hideNumbers(words), asking.at) })) };
   const hold = helper.name === "vendor" ? await setAside({ lane: "help", micros: mostOf(helper, ask), at: asking.at }) : null;
   if (typeof hold === "string") {
     await endAsking(asking, "limit", unknown, null, now());

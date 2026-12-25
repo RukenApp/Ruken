@@ -97,7 +97,7 @@
         {/each}
       </ol>
     </Tile>
-    {#if now.own}<p>{w.own}</p>
+    {#if now.own}<p>{w.own[now.own]}</p>
     {:else if done}<Button variant="quiet" state={stateOf("open")} busyWord={staff.shell.saving} onclick={() => press("open", {}, w.opened)}>{w.again}</Button>
       {#if wrong}<p role="alert">{wrong}</p>{/if}
     {:else}

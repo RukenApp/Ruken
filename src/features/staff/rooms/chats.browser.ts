@@ -21,8 +21,8 @@ export interface ChatRow {
 export interface ChatsView { now: number; list: ChatListName; counts: { nobody: number; mine: number }; rows: ChatRow[] }
 export interface StaffChatView extends Omit<ChatRow, "says"> {
   now: number;
-  /** It is the reader's own, and someone else can answer it. */
-  own: boolean;
+  /** Why someone else has to look at it: the reader asked it, or wrote an answer in it that was reported. Null when it's theirs to answer. */
+  own: keyof HelpDeskWordsShape["own"] | null;
   /** Their account, for someone who may open one. */
   account: string | null;
   gist: string | null; draft: string | null;

@@ -1139,6 +1139,7 @@ Built and shut: `HELP_CHAT_SINCE` in `src/features/helpchat/gate.ts` is null, so
 - `tests/journeys/ask-ruken.pw.ts` › `Help leads to Ask Ruken, the helper answers from a page, and That fixed it ends the chat`
 - `tests/journeys/ask-ruken.pw.ts` › `a person at Ruken takes a chat over, answers it in the Help room, and the inbox says so`
 - `tests/journeys/ask-ruken.pw.ts` › `words that don't send are kept, and sent once on the next press`
+- `tests/journeys/ask-ruken.pw.ts` › `words written in another tab while the helper answers get an answer too`
 - `tests/journeys/ask-ruken.pw.ts` › `a helper that is down hands the chat to a person`
 - `tests/journeys/ask-ruken.pw.ts` › `a reported answer goes to a person`
 - `tests/journeys/ask-ruken.pw.ts` › `keys alone can ask Ruken and reach a person`

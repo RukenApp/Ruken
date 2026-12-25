@@ -114,6 +114,19 @@ test("words that don't send are kept, and sent once on the next press", async ({
   } finally { await finish(account); }
 });
 
+test("words written in another tab while the helper answers get an answer too", async ({ page }, info) => {
+  const account = await settingsFixture(page, info, "789");
+  try {
+    // The first ask is dropped, as the server does when newer words came.
+    let asks = 0;
+    await page.route("**/api/ruken/*/answer", route => ++asks === 1 ? route.fulfill({ status: 200, json: {} }) : route.continue());
+    await ask(page, "My code never came");
+    await waitForState(chat(page), "helper");
+    await expect(chat(page).locator('[data-from="helper"]')).toContainText("Send it again");
+    expect(asks).toBe(2);
+  } finally { await finish(account); }
+});
+
 test("a helper that is down hands the chat to a person", async ({ page }, info) => {
   const account = await settingsFixture(page, info, "785");
   try {

@@ -1,8 +1,8 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { pickHelpDeskWords } from "../../../lib/words/helpdesk/index.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
-import { empty } from "../../actions/actions.ts";
-import { chatCounts, chatForStaff, chatsFor, firstName, savedAnswers, WORDS_MOST, type StaffChatRow } from "../../helpchat/helpchat.ts";
+import { empty, ownOf } from "../../actions/actions.ts";
+import { chatCounts, chatForStaff, chatsFor, firstName, savedAnswers, whoseChat, WORDS_MOST, type StaffChatRow } from "../../helpchat/helpchat.ts";
 import { moneyOn } from "../../money/money.ts";
 import { textAnswer } from "../../texts/texts.ts";
 import { may } from "../jobs.ts";
@@ -23,7 +23,8 @@ function rowOf(row: StaffChatRow, userId: string, team: readonly string[]): Chat
   return {
     id, name: user.status === "active" ? user.name : null, why: why!, says: gist ?? ([...first].length > START ? [...first].slice(0, START).join("") + "…" : first), since: waitsAt?.toISOString() ?? null, at: lastAt.toISOString(),
     taker: takenById === userId ? "you" : takenById && takenBy && team.includes(takenById) ? { name: firstName(takenBy.name) } : null,
-    state: state === "done" ? closedById ? "closed" : "fixed" : state === "answered" ? "answered" : messages.some(({ writer }) => writer === "person") ? "back" : "waiting",
+    // One that is over with a report in it waits like any other.
+    state: state === "done" && !waitsAt ? closedById ? "closed" : "fixed" : state === "answered" ? "answered" : messages.some(({ writer }) => writer === "person") ? "back" : "waiting",
   };
 }
 
@@ -38,13 +39,14 @@ export const chatRoom = async (access: Access, id: string, root: Pick<AppRoot, "
   // Only what a person has to answer is read here. What the helper answered by itself stays between it and them.
   if (!row || row.why === null || row.state === "helper") throw new GameError("", 404);
   const team = (await atWork())("chats"), { name, why, since, at, taker, state } = rowOf(row, userId, team);
-  const own = row.userId === userId && !await aloneWith(["chats"], { writer: "", reporters: [userId] });
+  const whose = whoseChat(row.userId, row.messages), mineOf = ownOf(whose, userId);
+  const own = mineOf && !await aloneWith(["chats"], whose) ? mineOf === "yours" ? "yours" : "answer" : null;
   const [mine, nobody, money] = await Promise.all([chatsFor("mine", userId, team), chatsFor("nobody", userId, team), moneyPeople()]);
   return {
     id, name, why, since, at, taker, state, now: systemClock.epochMs(), own, gist: row.gist, draft: row.draft, most: WORDS_MOST,
     account: name !== null && may(staff.job, staff.ticks, "look_up") ? accountAddress(row.userId) ?? null : null,
     messages: row.messages.map(({ id, writer, words, madeAt, by, report }) => ({ id, from: writer, words, at: madeAt.toISOString(), name: writer === "member" ? name : by && firstName(by.name), reported: report })),
-    money: money.filter(({ id }) => id !== userId && id !== row.userId && id !== row.takenById).map(({ id, name }) => ({ id, name: firstName(name) })),
+    money: money.filter(({ id }) => id !== userId && !ownOf(whose, id) && id !== row.takenById).map(({ id, name }) => ({ id, name: firstName(name) })),
     saved: savedAnswers(moneyOn(root)), next: [...mine.filter(({ state }) => state === "waiting"), ...nobody].find(other => other.id !== id)?.id ?? null,
   };
 };
@@ -69,5 +71,5 @@ export const pressHelpChat: PressRun = async (access, fields, { locals, params: 
   // Their answer is kept whether or not the text goes.
   if (typeof done === "object" && done.answer) await textAnswer(locals.root, done.userId, done.answer).catch(cause => console.error("help chat: the text about an answer failed", cause instanceof Error ? cause.name : ""));
   const now = await chatRoom(access, chat, locals.root);
-  return typeof done === "object" ? Response.json(now) : Response.json({ says: { own: w.own, fresh: w.fresh, changed: w.changedNow, busy: w.busy }[done], now }, { status: 409 });
+  return typeof done === "object" ? Response.json(now) : Response.json({ says: { own: w.own[now.own ?? "yours"], fresh: w.fresh, changed: w.changedNow, busy: w.busy }[done], now }, { status: 409 });
 };

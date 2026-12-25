@@ -13,7 +13,7 @@ export const words = {
     down: "The AI didn't answer", limit: "The AI's limit ran out", off: "The AI helper is off", report: "Reported our answer",
   },
   waiting: (time: string) => `waiting ${time}`, takenBy: (name: string) => `${name} is looking`, takenYou: "you took it", wroteBack: "New answer", open: "Open", answered: "Answered", closed: "Closed", fixed: "Fixed",
-  own: "This is your own chat. Someone else has to answer it.",
+  own: { yours: "This is your own chat. Someone else has to answer it.", answer: "They reported an answer you wrote. Someone else has to look at it." },
   soFar: "So far", ai: "Ruken AI", noGist: "The AI said nothing about this one. Read the chat.",
   chat: "The chat", person: (name: string | null) => name ?? "Someone who left", helper: "Ruken helper (AI)", staff: (name: string | null) => name ? `${name} at Ruken` : "A person at Ruken",
   reported: (reason: string) => `Reported: ${reason}`,

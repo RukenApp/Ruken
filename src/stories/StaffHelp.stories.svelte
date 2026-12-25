@@ -10,7 +10,7 @@
     { ...row, id: "4", name: null, why: "report" },
   ];
   const list: ChatsView = { now, list: "nobody", counts: { nobody: 4, mine: 1 }, rows };
-  const view: StaffChatView = { ...row, now, own: false, account: "/staff/accounts/" + "a".repeat(24), gist: "Their sign-in code never comes.", draft: "Sorry about that. Is the number on your account still yours?", most: 1000, next: "3",
+  const view: StaffChatView = { ...row, now, own: null, account: "/staff/accounts/" + "a".repeat(24), gist: "Their sign-in code never comes.", draft: "Sorry about that. Is the number on your account still yours?", most: 1000, next: "3",
     messages: [
       { id: "1", from: "member", name: "Mia Fern", words: "My code never came. I tried it twice.", at: "2026-12-18T10:55:00.000Z", reported: null },
       { id: "2", from: "helper", name: null, words: "Check the phone number is right.\nThen tap Send it again.", at: "2026-12-18T10:55:10.000Z", reported: null },
@@ -35,7 +35,8 @@
 <Story asChild name="Chat not sent">{@render chat(view, { answer: "It's fixed now.", says: "They wrote more. Read it first." })}</Story>
 <Story asChild name="Chat closing">{@render chat(view, { closing: true })}</Story>
 <Story asChild name="Chat reported">{@render chat({ ...view, why: "report", messages: view.messages.map(one => one.from === "helper" ? { ...one, reported: { reason: "other", note: "That isn't true." } } : one) })}</Story>
-<Story asChild name="Chat your own">{@render chat({ ...view, own: true })}</Story>
+<Story asChild name="Chat your own">{@render chat({ ...view, own: "yours" })}</Story>
+<Story asChild name="Chat with your reported answer">{@render chat({ ...view, own: "answer" })}</Story>
 <Story asChild name="Chat answered">{@render chat({ ...done, state: "answered" })}</Story>
 <Story asChild name="Chat fixed">{@render chat({ ...done, state: "fixed" })}</Story>
 <Story asChild name="Chat closed">{@render chat({ ...done, state: "closed", taker: { name: "Jo" } })}</Story>

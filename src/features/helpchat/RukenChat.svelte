@@ -47,7 +47,8 @@
         if (!ok) break;
         if (status !== 202) {
           await onrefresh?.();
-          return;
+          // Words from another tab may have come after the ones that were asked about.
+          if (!chat?.asks) return;
         }
         await new Promise(done => setTimeout(done, 3000));
       }

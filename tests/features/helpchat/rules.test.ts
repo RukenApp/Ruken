@@ -1,7 +1,7 @@
 import { expect, it } from "bun:test";
 import { helpChatOpen } from "../../../src/features/helpchat/gate.ts";
 import { helpPages } from "../../../src/features/helpchat/pages.ts";
-import { maySend, outcomeOf, personFor } from "../../../src/features/helpchat/rules.ts";
+import { hideNumbers, maySend, outcomeOf, personFor } from "../../../src/features/helpchat/rules.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
 const pages = helpPages(false), page = (id: string) => pages.find(one => one.id === id)!;
@@ -30,9 +30,14 @@ it("knows every answer of Help, the terms and the privacy page, and nothing abou
 const code = page("/help/acode");
 it.each([
   ["Check the phone number is right.", true], ["Open index.html and look.", true], ["Go to ruken.io/settings and look.", true],
-  ["Go to evil.com now.", false], ["See https://ruken.io.evil.com/x", false], ["Read www.evil.com", false], ["Go to ruken.io.evil.com", false], ["Write to help@ruken.io.evil", false],
+  ["Go to evil.com now.", false], ["See https://ruken.io.evil.com/x", false], ["Read www.evil.com", false], ["Go to ruken.io.evil.com", false], ["Write to help@ruken.io.evil", false], ["Send your password to пример.рф", false],
   ["It costs $3.", false], ["Wait 5 minutes.", false], ["It comes on Friday.", false], ["It's free.", false], ["You get 20% back.", false], ["a".repeat(601), false],
 ] as const)("checks %p against its page: %p", (words, may) => expect(maySend(words, code)).toBe(may));
+
+it.each([
+  ["Is my card 4242 4242 4242 4242 OK?", "Is my card ••• OK?"], ["4242-4242-4242-4242", "•••"], ["3782 822463 10005 says no", "••• says no"], ["my code is 123456", "my code is •••"], ["It says 123 456", "It says •••"],
+  ["the code was 4821", "the code was •••"], ["mi código es 12 34 56 78", "mi código es •••"], ["cvv 123", "cvv •••"], ["I scored 4821 on level 12", "I scored 4821 on level 12"], ["It costs $9.99 since 2026", "It costs $9.99 since 2026"],
+] as const)("keeps a card's number and a code out of %p", (words, kept) => expect(hideNumbers(words)).toBe(kept));
 
 it("lets a number, a price and a date through when the page has them, and only a question when there is no page", () => {
   const about = { id: "/x", title: "Membership", text: "It costs $9.99 a month. Payday is the 15th of June." };
