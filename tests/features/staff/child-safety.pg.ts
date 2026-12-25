@@ -257,7 +257,7 @@ it("locks a picture or a banner for everyone who may decide, tells nobody, and c
       subjectId: id, why: null, doneAlone: false, aiCallId: row.aiCallId, detail: { case: row.id } });
   }
   const { facts } = await db.childSafetyCase.findFirstOrThrow();
-  expect(facts).toEqual({ name: "Name of leo", handle: "leo", phone: "+13125550100", paidWith: "leo@paper.test", adultOn: "2010-03-04", country: "US", region: "IL",
+  expect(facts).toEqual({ name: "Name of leo", handle: "leo", phone: "+13125550100", email: null, paidWith: "leo@paper.test", adultOn: "2010-03-04", country: "US", region: "IL",
     joined: expect.any(String), signIns: [{ ip: "203.0.113.0", from: "phone, IL, US", at: expect.any(String), seen: expect.any(String) }] });
   expect(await db.moderationNotice.count()).toBe(0);
   // Their page keeps its old picture, and says nothing about the new one.

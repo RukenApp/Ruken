@@ -148,6 +148,11 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-signup.pw.ts` › `a 13-year-old who picks Quebec only after signing up has the new account removed`. An account made over 24 hours ago, one that ever had a place, and one with anything of its own stay: `tests/features/accounts/new-account.pg.ts`
 - `tests/journeys/accounts-signup.pw.ts` › `a new account removed while the connection drops starts over on the next try`
 - `tests/journeys/accounts-signup.pw.ts` › `a closed country shows Tell me when and records the waitlist request without texting`
+- Everything a phone number does here, an email does too, with the same codes, limits, pauses and bans: `tests/features/accounts/email-sign-in.pg.ts`
+- `tests/journeys/accounts-email.pw.ts` › `a teen joins with an email, asks a parent by email, forgets the password and signs back in`
+- `tests/journeys/accounts-email.pw.ts` › `someone with a phone number adds an email in Settings, then signs in with it`
+- `tests/journeys/accounts-email.pw.ts` › `a closed country takes an email to tell, and China points to email`
+- The migration and its rollback are rehearsed in `tests/scripts/slice11-email-sign-in.pg.ts`
 
 - First-visit cookies notice saves choices, switches language, and gates telemetry: `tests/journeys/consent-notice.pw.ts` › `the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry`
 - Returning visitors can save both choices in the notice — `tests/journeys/consent-notice.pw.ts` › `Save replaces V1 HttpOnly consent and keeps both services on across reload`

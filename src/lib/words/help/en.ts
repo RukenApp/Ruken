@@ -18,10 +18,11 @@ export const words = {
   missing: "We couldn't find that answer", moved: "It may have moved. Search Help or pick a topic.",
   changed: (day: string) => "Last updated " + day,
   answers: {
-    acode: { title: "I didn't get my code", lines: ["Check the phone number is right.", "Tap Send it again."], note: code, action: signIn },
-    aforgot: { title: "I forgot my password", lines: ["On Sign in, tap Forgot your password?", "We text a code to your phone.", "Type the code, then pick a new password."], note: code, action: signIn },
-    atries: { title: "It says too many tries", lines: ["Wait a little, then try again.", "Check the phone number is right before you send a code."], note: "This keeps your account safe from people guessing.", action: signIn },
+    acode: { title: "I didn't get my code", lines: ["Check the phone number or email is right.", "If we emailed it, look in your spam or junk.", "Tap Send it again."], note: code, action: signIn },
+    aforgot: { title: "I forgot my password", lines: ["On Sign in, tap Forgot your password?", "Type your phone number or email, and we send you a code.", "Type the code, then pick a new password."], note: code, action: signIn },
+    atries: { title: "It says too many tries", lines: ["Wait a little, then try again.", "Check the phone number or email is right before you send a code."], note: "This keeps your account safe from people guessing.", action: signIn },
     anewnum: { title: "I have a new phone number", lines: ["Use a phone or computer where you're still signed in.", "Open Settings, then Phone number.", "Type your password, then your new number and the code we text to it."], note: "We also text your old number to say it changed.", action: settings },
+    anemail: { title: "Sign in with my email", lines: ["Open Settings, then Email.", "Type your password, then your email and the code we send to it.", "From then on, sign in with your phone number or your email."], note: "Joined with your email? Add your phone number the same way.", action: settings },
     "account-paused": { title: "My account is paused", lines: ["You can't use your account for now. Open Ruken to see why, and the day it ends.", "It opens again by itself on that day. You don't have to do anything.", "What you made stays where it is."] },
     astart: { title: "A game won't start", lines: ["Check your Wi-Fi or data.", "Tap Try again.", "If it still won't start, tap Tell the maker about it."], action: { href: "/feed", label: "Go to the feed" } },
     apad: { title: "How do I use a gamepad?", lines: ["Connect it to your phone, tablet or computer.", "Press any button. A ring shows what you'll pick.", "Press the small gamepad button to see what each button does."] },
@@ -80,7 +81,7 @@ export const words = {
   need: "What you need", needs: ["Your game, running in a web browser. It starts from a file called index.html.", "Your game on GitHub.", "A clip of your game being played. Upright clips are for phones and wide ones are for computers.", maker.questions.pictures, ...clips],
   steps: "Step by step",
   guide: [
-    { title: "1. Join Ruken", lines: ["Join Ruken with your phone number. We text you a code to check it's you. Already joined? Sign in."] },
+    { title: "1. Join Ruken", lines: ["Join Ruken with your phone number or email. We send you a code to check it's you. Already joined? Sign in."] },
     { title: "2. Add your game", lines: [
       "Open Studio. Give your studio a name and press Add a game.",
       "Give your game a name and one line about it. Press Connect GitHub, choose your project and tell Ruken which branch and folder hold index.html. Press Copy my game.",

@@ -1,6 +1,6 @@
 import type { Choices } from "../shell/consent.ts";
 
-export const sections = ["name", "phone", "password", "devices", "membership", "cookies", "language", "delete", "feed", "video", "people", "friends"] as const;
+export const sections = ["name", "phone", "email", "password", "devices", "membership", "cookies", "language", "delete", "feed", "video", "people", "friends"] as const;
 export type Section = typeof sections[number];
 export type Device = "phone" | "tablet" | "computer";
 export interface Devices {
@@ -12,7 +12,10 @@ export interface Settings {
   handle: string;
   /** What else a new address changes for them, in words. */
   addressNote?: string;
+  /** The last four numbers of their phone, or empty for someone who has none here. */
   ending: string;
+  /** The email they sign in with, mostly hidden, or empty for someone who has none. */
+  email: string;
   count: number;
   maker: boolean;
   teen: boolean;

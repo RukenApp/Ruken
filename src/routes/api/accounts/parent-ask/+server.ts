@@ -9,9 +9,10 @@ export const POST: RequestHandler = async ({ request, locals, url }) => {
   const name = data?.name ?? viewer.name;
   const country = data?.country ?? data?.countryCode;
   const phone = data?.phone ?? data?.phoneNumber;
-  if (typeof name !== "string" || typeof country !== "string" || typeof phone !== "string")
+  const email = typeof data?.email === "string" ? data.email : "";
+  if (typeof name !== "string" || typeof country !== "string" || (!email && typeof phone !== "string"))
     return Response.json({ outcome: "bad-phone" });
-  const answer = await accountsOf(root).parents().ask(viewer.userId, { name, country, phone }, url.origin);
+  const answer = await accountsOf(root).parents().ask(viewer.userId, { name, country, phone, email }, url.origin);
   const outcome = answer === "bad-number" ? "bad-phone" :
     ["bad-name", "refused-number", "adult"].includes(answer) ? "not-sent" : answer;
   return Response.json({ outcome });

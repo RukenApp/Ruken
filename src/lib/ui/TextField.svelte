@@ -16,6 +16,7 @@
     placeholder,
     hint,
     error,
+    labelAloud = false,
     most,
     clear = false,
     type = "text",
@@ -31,6 +32,8 @@
     placeholder?: string;
     hint?: string;
     error?: string;
+    /** The label is only read aloud: something right above the box says it already. */
+    labelAloud?: boolean;
     most?: number;
     clear?: boolean;
     type?: "text" | "email" | "url";
@@ -55,7 +58,7 @@
 </script>
 
 <label class="field" data-state={now}>
-  <span class="label">{label}</span>
+  <span class="label" class:aloud={labelAloud}>{label}</span>
   <span class="box rk-field" class:wrong={error}>
     <input
       bind:this={input}
@@ -87,6 +90,7 @@
 <style>
   .field { display: grid; gap: var(--space-2); width: 100%; }
   .label { font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
+  .aloud { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
   .box { display: flex; align-items: center; gap: var(--space-2); min-height: var(--field-height); padding: 0 var(--space-2) 0 var(--space-4); border-radius: var(--radius-field); background: var(--field-bg); color: var(--field-ink); }
   .wrong { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
   input { flex: 1; width: 0; min-width: 0; min-height: var(--target-small); border: 0; background: none; color: inherit; font: var(--weight-text) var(--text-lg) / 1 var(--font-text); }

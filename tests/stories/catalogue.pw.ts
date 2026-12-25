@@ -687,7 +687,7 @@ async function checkSheet(page: Page, name: string, height: number) {
   }
   if (name === "signin locked") {
     await expect(card.getByRole("alert")).toHaveCount(1);
-    await expect(card.getByRole("alert")).toContainText("Text me the code");
+    await expect(card.getByRole("alert")).toContainText("we'll text you a code");
     await expect(card.getByRole("button", { name: "Forgot your password?" })).toHaveCount(0);
   }
 }

@@ -271,7 +271,7 @@ model AccountHold {
   @@index([userId, until])
 }
 
-/// A keyed hash of a banned person's number, and nothing that names them. It stays when the account is purged.
+/// A keyed hash of a banned person's number, or of their email address, and nothing that names them. Someone with both has two rows. It stays when the account is purged.
 model BannedPhone {
   phoneHash String   @id
   at        DateTime @db.Timestamptz

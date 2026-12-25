@@ -104,6 +104,29 @@ function parseAllowlist(value: string | undefined): Set<string> | null {
   return addresses.length === 0 ? null : new Set(addresses);
 }
 
+export interface FakeMailer extends Mailer {
+  /** The last mail to an address, with its code when it has one, as the made-up texts have. */
+  last(email: string): { subject: string; body: string; code?: string } | null;
+}
+
+/** For previews and tests: keeps the last mail to each made-up address (example.com), and sends nothing. */
+export function createFakeMailer(): FakeMailer {
+  const mails = new Map<string, MailMessage>();
+  return {
+    send(message) {
+      if (!message.to.endsWith("@example.com")) return Promise.resolve(false);
+      mails.set(message.to, message);
+      return Promise.resolve(true);
+    },
+    last(email) {
+      const mail = mails.get(email);
+      if (!mail) return null;
+      const code = /\b\d{6}\b/.exec(mail.text)?.[0];
+      return { subject: mail.subject, body: mail.text, ...code && { code } };
+    },
+  };
+}
+
 export function createSinkMailer(): Mailer {
   return { send: () => Promise.resolve(true) };
 }

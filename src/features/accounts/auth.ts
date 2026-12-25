@@ -4,11 +4,11 @@ import { APIError, createAuthMiddleware } from "better-auth/api";
 import { phoneNumber } from "better-auth/plugins";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { RunInBackground } from "./ports.ts";
-import { type AccountDatabase, accountByPhone, authAdapter, hasMoney, isTaken } from "./repository.ts";
+import { type AccountDatabase, accountBy, authAdapter, hasMoney, isTaken } from "./repository.ts";
 import { bannedPhoneKey } from "../../lib/server/keys.ts";
-import { mailFailureCode, type Mailer } from "../../lib/server/mail.ts";
+import type { Mailer } from "../../lib/server/mail.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
-import { isMadeUpNumber, TextError, textFailureCode, type Texter } from "../../lib/server/text.ts";
+import { isMadeUpNumber, type Texter } from "../../lib/server/text.ts";
 import { authLimitsPlugin } from "./auth-limits-plugin.ts";
 import { resetChannel, resetCodeMessage, type CodeWent } from "./changed-hands.ts";
 import { removeAllComputers } from "./computer-keys.ts";
@@ -16,11 +16,19 @@ import { WELCOME_BACK_COOKIE, WELCOME_BACK_MAX_AGE_SECONDS, type CookiePolicy } 
 import { restoreOnSignIn } from "./deletion.ts";
 import { signInPausePlugin } from "./sign-in-pause-plugin.ts";
 import { clearSignInFailures } from "./sign-in-guards.ts";
-import { alreadyText, passwordChangedText } from "./text-words.ts";
+import { isEmail, namesOf, signsInWith, typedEmail } from "./email.ts";
+import { sendFailureCode, sendNotice } from "./notices.ts";
+import { alreadyText, passwordChangedText, SUBJECTS } from "./text-words.ts";
 
 // better-auth at /api/auth, configured to fit the tables in prisma/schema/accounts.prisma:
 // - ids come from Prisma's cuid2 defaults (`generateId: false`);
 // - rate-limit counters go to the `RateLimit` table (better-auth's database storage).
+//
+// People sign in with a phone number or an email address, and both go through the phone plugin, in its `phoneNumber` field.
+// So one set of limits, pauses, codes and tries holds for both, and an address can never be the way around one of them.
+// Two places tell them apart: `authAdapter` (repository.ts) finds the account with that address, and `user.create` below
+// keeps the address in `email`. better-auth's own email plugin can't check a code without also signing in or changing a
+// password, which "Is it you?" and a new address in Settings both need.
 
 /** The header that carries the client address into better-auth. Routes always overwrite it. */
 export const CLIENT_IP_HEADER = "x-ruken-client-ip";
@@ -59,7 +67,7 @@ export interface AuthOptions {
   secret: string;
   /** BETTER_AUTH_URL: the site's own origin, e.g. https://ruken.example. */
   baseURL: string;
-  /** Sends the one mail left: a reset code to the email a member pays with. */
+  /** Sends every email: codes and notices for people who sign in with an address, and a reset code to the one a member pays with. */
   mailer: Mailer;
   /** Sends every text: codes through Twilio Verify, notices through Ruken's own numbers. */
   texter: Texter;
@@ -92,50 +100,52 @@ export function createAuth(options: AuthOptions) {
    * Sends a text or a mail after the answer. Why not wait for it: only real accounts get one, so an answer
    * that waited for Twilio or the mail server would come back measurably later for a number with an account,
    * and the form would tell a stranger who has one. A failed send is logged by its code only, never
-   * the error's message, which can hold the number or address (textFailureCode, mailFailureCode).
+   * the error's message, which can hold the number or address (sendFailureCode).
    */
-  function sendLater(
-    what: string,
-    send: () => Promise<unknown>,
-    failureCode: (error: unknown) => string,
-  ): void {
+  function sendLater(what: string, send: () => Promise<unknown>): void {
     runInBackground(async () => {
       try {
         await send();
       } catch (error) {
-        log(`${what} not sent: ${failureCode(error)}`);
+        log(`${what} not sent: ${sendFailureCode(error)}`);
       }
     });
   }
-  const textLater = (what: string, send: () => Promise<unknown>): void => {
-    sendLater(what, send, textFailureCode);
-  };
 
   /**
    * A sign-up code. A number nobody has gets the code, through Twilio Verify. A number that already has an account
    * gets no code at all (a code that could never work would be worse than none) and one text that says so instead;
    * the form asks for both the same way, so the answer, its time and its limits are the same (audit 6). Until the
    * carriers approve Ruken's numbers that text does not reach a real United States phone, and the code screen's "No
-   * text?" line is what the person has. A banned number is told the same as one with an account.
+   * text?" line is what the person has. A banned number is told the same as one with an account. An address gets the same two
+   * as emails.
    */
   async function sendSignUpCode(number: string, code: string): Promise<void> {
     if (await isTaken(prisma, number, bannedPhoneKey(options.secret))) {
-      await texter.send({ to: number, line: "account", body: alreadyText(options.baseURL) });
+      await sendNotice({ texter, mailer }, number, { subject: SUBJECTS.already, body: alreadyText(options.baseURL) });
+    } else if (isEmail(number)) {
+      await mailer.send(resetCodeMessage(number, code));
     } else {
       await texter.sendCode(number, code);
     }
   }
 
-  /** A reset code: by text, to the email the member pays with, or held for help (changed-hands.ts). Answers which. */
+  /**
+   * A reset code: to the address they signed in with, or for a number by text, to an email of theirs, or held for help
+   * (changed-hands.ts). Answers which.
+   */
   async function sendResetCode(number: string, code: string): Promise<CodeWent> {
-    const account = await accountByPhone(prisma, number);
-    if (account?.phoneNumber == null) return "failed";
+    const account = await accountBy(prisma, number);
+    if (account === null) return "failed";
+    if (isEmail(number)) return await mailer.send(resetCodeMessage(number, code)) ? "email" : "failed";
+    if (account.phoneNumber === null) return "failed";
+    const inbox = signsInWith(account).email ?? account.paperEmail;
     const channel = await resetChannel(
       { db: prisma, texter, hasMoney: options.hasMoney ?? ((id) => hasMoney(prisma, id)) },
-      { id: account.id, phoneNumber: account.phoneNumber, paperEmail: account.paperEmail },
+      { id: account.id, phoneNumber: account.phoneNumber, paperEmail: inbox },
     );
     if (channel === "text") return (await texter.sendCode(number, code)).sent ? "text" : "failed";
-    if (channel === "email" && account.paperEmail !== null) return await mailer.send(resetCodeMessage(account.paperEmail, code)) ? "email" : "failed";
+    if (channel === "email" && inbox !== null) return await mailer.send(resetCodeMessage(inbox, code)) ? "email" : "failed";
     // The number may have changed hands and there is no email to send to. No number in the line.
     log("reset held for help");
     return "help";
@@ -157,8 +167,8 @@ export function createAuth(options: AuthOptions) {
     // them. A code works for ten minutes and allows three tries, and a copy of the table is a copy of codes that have
     // mostly run out already.
 
-    // Email sign-up and sign-in are not offered: a person is their phone number. better-auth still reads this block
-    // for its password rules and for what happens after a forgot-password reset.
+    // better-auth's own email sign-up and sign-in stay off: an address goes through the phone plugin (see the top). better-auth
+    // still reads this block for its password rules and for what happens after a forgot-password reset.
     emailAndPassword: {
       enabled: false,
       minPasswordLength: PASSWORD_LENGTHS.min,
@@ -176,17 +186,18 @@ export function createAuth(options: AuthOptions) {
         } catch {
           log("computer keys not removed after a reset");
         }
-        const number = (user as { phoneNumber?: string | null }).phoneNumber;
-        if (number == null) return;
-        try {
-          // A finished reset lifts the sign-in pause: the person has just proved they hold the number.
-          await clearSignInFailures(guards, number);
-        } catch {
-          log("sign-in pause not lifted after a reset");
+        // Someone with a number and an address hears it at both, so a thief who has one of them can't hide it from the other.
+        for (const name of namesOf(signsInWith({ ...user, phoneNumber: (user as { phoneNumber?: string | null }).phoneNumber ?? null }))) {
+          try {
+            // A finished reset lifts the sign-in pause: the person has just proved the account is theirs.
+            await clearSignInFailures(guards, name);
+          } catch {
+            log("sign-in pause not lifted after a reset");
+          }
+          sendLater("password changed notice", () =>
+            sendNotice({ texter, mailer }, name, { subject: SUBJECTS.passwordChanged, body: passwordChangedText(options.baseURL) }),
+          );
         }
-        textLater("password changed notice", () =>
-          texter.send({ to: number, line: "account", body: passwordChangedText(options.baseURL) }),
-        );
       },
     },
 
@@ -262,16 +273,17 @@ export function createAuth(options: AuthOptions) {
         signedInHeader: SIGNED_IN_HEADER,
       }),
       // Ten wrong passwords for one number pause password sign-in for that number for an hour.
-      signInPausePlugin({ guards, prisma, texter, siteUrl: options.baseURL, log, runInBackground }),
+      signInPausePlugin({ guards, prisma, texter, mailer, siteUrl: options.baseURL, log, runInBackground }),
       // better-auth makes and checks every code (six digits, ten minutes, three tries); Twilio Verify only carries it.
       // `sendOTP` and `sendPasswordResetOTP` hand the send on and return at once.
       phoneNumber({
         otpLength: 6,
         expiresIn: TEN_MINUTES_SECONDS,
         allowedAttempts: 3,
-        phoneNumberValidator: (number) => /^\+[0-9]{8,15}$/.test(number) && (options.production || isMadeUpNumber(number)),
+        phoneNumberValidator: (number) => isEmail(number) ? typedEmail(number, options.production) === number :
+          /^\+[0-9]{8,15}$/.test(number) && (options.production || isMadeUpNumber(number)),
         sendOTP: ({ phoneNumber: number, code }) => {
-          textLater("sign-up code", () => sendSignUpCode(number, code));
+          sendLater("sign-up code", () => sendSignUpCode(number, code));
           return Promise.resolve();
         },
         sendPasswordResetOTP: ({ phoneNumber: number, code }) => {
@@ -287,8 +299,6 @@ export function createAuth(options: AuthOptions) {
                 throw error;
               }
             },
-            // A text's failure is logged by its Twilio code, a mail's by its own; neither holds the number or address.
-            (error) => (error instanceof TextError ? textFailureCode(error) : mailFailureCode(error)),
           );
           return Promise.resolve();
         },
@@ -311,6 +321,16 @@ export function createAuth(options: AuthOptions) {
     },
 
     databaseHooks: {
+      user: {
+        create: {
+          // Someone who joined with an address: the code they typed proved it, and they have no number.
+          before: (user) => {
+            const { phoneNumber: name } = user as { phoneNumber?: string | null };
+            if (name == null || !isEmail(name)) return Promise.resolve();
+            return Promise.resolve({ data: { ...user, email: name, emailVerified: true, phoneNumber: null, phoneNumberVerified: false } });
+          },
+        },
+      },
       session: {
         create: {
           // Signing in within 14 days of asking to delete the account undoes it. The next page then says "Welcome

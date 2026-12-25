@@ -2,7 +2,7 @@ export const topics = ["signing-in", "playing", "buying", "making"] as const;
 export type Topic = typeof topics[number];
 
 export const byTopic = {
-  "signing-in": ["acode", "aforgot", "atries", "anewnum", "account-paused"],
+  "signing-in": ["acode", "aforgot", "atries", "anewnum", "anemail", "account-paused"],
   playing: ["astart", "apad", "how-the-feed-works"],
   buying: ["what-does-ruken-cost"],
   making: ["get-your-game-on-ruken", "github", "record-screen", "mblack", "msent", "why-we-check-games", "mpaid", "how-the-feed-works"],
