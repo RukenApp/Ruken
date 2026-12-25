@@ -163,7 +163,7 @@ So iPhone alerts, `https` links and store buying get a second, short round of te
 
 The website launches first, and the owner says when this starts.
 
-1. The company and its EIN, then the carrier registration.
+1. The company and its EIN, then the carrier registration. Before the texts gate opens: `TWILIO_AUTH_TOKEN` set on the Worker, both Twilio services sending what they receive to `/webhooks/twilio`, and the words for STOP, START and HELP set there.
 2. Apple Developer and Google Play accounts. A company account avoids Google's rule that a new personal one needs [12 testers for 14 days](https://support.google.com/googleplay/android-developer/answer/14151465), as far as we can tell: the rule names personal accounts only.
 3. Signing for iPhone, Mac and Windows, and the updater's key.
 4. The second round of testing above.

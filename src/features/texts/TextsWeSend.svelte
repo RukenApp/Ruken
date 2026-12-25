@@ -46,7 +46,7 @@
 <Card open look="solid" title={w.title} {onback} {onclose} {onlanguage}>
   <div data-texts data-state={phase}>
     <p>{w.line}</p>
-    {#if choices.stopped}<div class="stopped" role="status"><b>{w.stopped.title}</b><span>{w.stopped.line}</span></div>{/if}
+    {#if choices.stopped}<div class="stopped" role="status"><b>{w.stopped.title}</b><span>{w.stopped.line}</span>{#if choices.stopped === "account"}<span>{w.stopped.account}</span>{/if}</div>{/if}
     {#each TEXT_KINDS as kind (kind)}
       <Switch title={w.kinds[kind].title} line={w.kinds[kind].line || undefined} bind:checked={checked[kind]}
         state={states[kind] === "saving" ? "saving" : "rest"} onchange={on => save(kind, on)} />

@@ -1117,7 +1117,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 
 ## Texts we send (slice 11a)
 
-Built and shut: `NOTICE_TEXTS_SINCE` in `src/features/texts/gate.ts` is null, so ruken.io doesn't offer the card and texts no notice. Previews have it, and their texts go nowhere. A STOP is always heard.
+Built and shut: `NOTICE_TEXTS_SINCE` in `src/features/texts/gate.ts` is null, so ruken.io doesn't offer the card and texts no notice. Previews have it, and their texts go nowhere. A STOP is heard, shut or open, from the day `TWILIO_AUTH_TOKEN` is set.
 
 - `tests/journeys/texts.pw.ts` › `Settings turns a text on and off, and a texted STOP turns them all off until START`
 - `tests/journeys/texts.pw.ts` › `a text choice that doesn't save goes back, says so, and saves on the next press`

@@ -22,20 +22,24 @@ const saidYes = (userId: Prisma.Sql, kind: Prisma.Sql) => sql`(SELECT c.yes FROM
 const notStopped = (line: TextLine) => sql`NOT EXISTS (SELECT 1 FROM "TextStop" s
   WHERE s."userId" = u.id AND s.line = ${line} AND s."phoneNumber" = u."phoneNumber")`;
 
+/** Whether the account "u" may use Ruken: not leaving, not closed for good and not on a break we gave it. */
+const welcome = (now: Date) => sql`u.status = 'active' AND NOT EXISTS (SELECT 1 FROM "AccountHold" h
+  WHERE h."userId" = u.id AND h."liftedAt" IS NULL AND (h.until IS NULL OR h.until > ${now}))`;
+
 export async function choicesOf(userId: string): Promise<TextChoices> {
-  const [row] = await prisma().$queryRaw<{ on: TextKind[]; stopped: boolean }[]>(sql`
+  const [row] = await prisma().$queryRaw<{ on: TextKind[]; account: boolean; news: boolean }[]>(sql`
     SELECT array(SELECT kind::text FROM (SELECT DISTINCT ON (kind) kind, yes FROM "TextChoice"
         WHERE "userId" = u.id ORDER BY kind, id DESC) newest WHERE yes) AS "on",
-      NOT (${notStopped("account")} AND ${notStopped("news")}) AS stopped
+      NOT ${notStopped("account")} AS account, NOT ${notStopped("news")} AS news
     FROM "User" u WHERE u.id = ${userId}`);
   return {
     on: Object.fromEntries(TEXT_KINDS.map(kind => [kind, !!row?.on.includes(kind)])) as TextChoices["on"],
-    stopped: !!row?.stopped,
+    stopped: row?.account ? "account" : row?.news ? "news" : null,
   };
 }
 
 /** `shown` is every word the person read beside the switch. It is kept with a yes, and so is their time zone. */
-export async function chooseText({ userId }: Player, id: string, { kind, on, zone }: { kind: TextKind; on: boolean; zone: string },
+export async function chooseText({ userId }: Player, id: string, { kind, on, zone }: { kind: TextKind; on: boolean; zone: string | null },
   shown: string, clock = systemClock) {
   return receipted({
     userId, id, kind: "text-choice", fingerprint: await fingerprint("text-choice", { kind, on, zone }),
@@ -68,8 +72,8 @@ export async function heardStart(phoneNumber: string, line: TextLine) {
 
 /** Where the people who want a notice live, as the time zones their browsers gave. */
 export async function zonesToText(): Promise<string[]> {
-  const rows = await prisma().textChoice.findMany({ where: { yes: true }, distinct: ["zone"], select: { zone: true } });
-  return rows.flatMap(({ zone }) => zone ? [zone] : []);
+  const rows = await prisma().$queryRaw<{ zone: string }[]>`SELECT DISTINCT zone FROM "TextChoice" WHERE yes`;
+  return rows.map(({ zone }) => zone);
 }
 
 export interface Due {
@@ -89,7 +93,7 @@ export async function dueTexts(zones: string[], { opensAt, clock = systemClock }
       SELECT u.id, u."phoneNumber", c.kind, c.at FROM (
         SELECT DISTINCT ON ("userId", kind) * FROM "TextChoice" ORDER BY "userId", kind, id DESC
       ) c JOIN "User" u ON u.id = c."userId"
-      WHERE c.yes AND c.zone = ANY(${zones}) AND u.status = 'active' AND u."phoneNumber" IS NOT NULL AND u."phoneNumberVerified"
+      WHERE c.yes AND c.zone = ANY(${zones}) AND ${welcome(now)} AND u."phoneNumber" IS NOT NULL AND u."phoneNumberVerified"
         AND u."adultOn" <= ${today}::date AND ${notStopped("news")}
     ), found(person, kind, key, game, extra, at) AS (
       SELECT w.id, w.kind, p.id, p."gameId", NULL, p."decidedAt"
@@ -126,10 +130,15 @@ export async function dueTexts(zones: string[], { opensAt, clock = systemClock }
  * never changes, so a text that may have gone is never sent again.
  */
 export async function claimText({ userId, phoneNumber, kind, key }: Due, clock = systemClock) {
-  return await prisma().$executeRaw(sql`
+  const at = new Date(clock.epochMs());
+  return prisma().$transaction(async tx => {
+    // Held first, so the insert reads what a STOP, a new number or a deletion that was being saved left behind.
+    await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR SHARE`;
+    return await tx.$executeRaw(sql`
     INSERT INTO "TextSent" (id, "userId", kind, key, line, "sentAt")
-    SELECT ${crypto.randomUUID()}, u.id, ${kind}, ${key}, 'news', ${new Date(clock.epochMs())} FROM "User" u
-    WHERE u.id = ${userId} AND u.status = 'active' AND u."phoneNumber" = ${phoneNumber}
+    SELECT ${crypto.randomUUID()}, u.id, ${kind}, ${key}, 'news', ${at} FROM "User" u
+    WHERE u.id = ${userId} AND ${welcome(at)} AND u."phoneNumber" = ${phoneNumber}
       AND ${saidYes(sql`u.id`, sql`${kind}::"NoticeTextKind"`)} AND ${notStopped("news")}
     ON CONFLICT ("userId", kind, key) DO NOTHING`) === 1;
+  });
 }

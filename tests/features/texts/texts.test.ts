@@ -50,6 +50,8 @@ it("is day from 9:00 until 20:00 where the person is, through the clock changes"
 it("takes one switch, on or off, with a real time zone, and nothing else", () => {
   const good = { kind: "extra", on: true, zone: "America/Chicago" };
   expect(readChoice(good)).toEqual(good as never);
+  // A no is never refused over a zone.
+  for (const zone of [good.zone, "Etc/Unknown", undefined]) expect(readChoice({ ...good, on: false, zone })).toEqual({ kind: good.kind, on: false, zone: null } as never);
   for (const bad of [{}, { ...good, kind: "likes" }, { ...good, on: "yes" }, { ...good, zone: "Mars/Base" }, { ...good, zone: undefined }, { ...good, words: "mine" }])
     expect(readChoice(bad)).toBeNull();
 });

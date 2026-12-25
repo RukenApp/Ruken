@@ -14,7 +14,10 @@ type Root = Pick<AppRoot, "auth" | "opensAt" | "play" | "texter" | "texts">;
 
 export function readChoice(fields: Record<string, unknown>) {
   const kind = TEXT_KINDS.find(one => one === fields.kind), { on, zone } = fields;
-  return kind && typeof on === "boolean" && typeof zone === "string" && isZone(zone) && Object.keys(fields).length === 3 ? { kind, on, zone } : null;
+  if (!kind || Object.keys(fields).some(name => !["kind", "on", "zone"].includes(name))) return null;
+  // A no needs nothing else, so it always saves.
+  if (on === false) return { kind, on, zone: null };
+  return on === true && typeof zone === "string" && isZone(zone) ? { kind, on, zone } : null;
 }
 
 /** Everything the card says about one switch, which is what a person says yes to. */
@@ -23,7 +26,7 @@ export function wordsOfYes(kind: TextKind, language: string | readonly string[])
   return [w.title, w.line, title, line, w.fine].filter(Boolean).join("\n");
 }
 
-export const choose = (viewer: Player, id: string, choice: { kind: TextKind; on: boolean; zone: string }, language: string | readonly string[], clock = systemClock) =>
+export const choose = (viewer: Player, id: string, choice: { kind: TextKind; on: boolean; zone: string | null }, language: string | readonly string[], clock = systemClock) =>
   chooseText(viewer, id, choice, wordsOfYes(choice.kind, language), clock);
 
 /** Answers whether Twilio signed it. We send nothing back: Twilio answers STOP, START and HELP itself, in the words set there. */
@@ -42,7 +45,8 @@ function bodyOf(host: string, { kind, game, slug, maker, extra }: Due) {
 
 /** Twilio's answer when the number said STOP and we never heard it. */
 const SAID_STOP = 21610;
-/** An answer about this one text: another may still go. Anything else says that Twilio, or our account there, has a problem. */
+/** An answer about this one text: another may still go, unless that many in a row get one. Anything else says that Twilio, or our account there, has a problem. */
+const MOST_REFUSED = 5;
 const onlyThisText = (error: unknown) => error instanceof TextError && error.responseCode === 400;
 
 /** Sends each notice that is due, to the people it is day for. The hourly job calls it, and what waits goes an hour later. */
@@ -50,15 +54,16 @@ export async function sendNoticeTexts(root: Root, clock: Clock = systemClock, op
   if (!open) return 0;
   const zones = (await zonesToText()).filter(zone => awake(zone, clock.epochMs()));
   const host = new URL(root.play.siteOrigin).host;
-  let sent = 0;
+  let sent = 0, refused = 0;
   for (const due of await dueTexts(zones, { opensAt: root.opensAt, clock })) {
     if (!await claimText(due, clock)) continue;
     try {
       if ((await root.texter.send({ to: due.phoneNumber, line: "news", body: bodyOf(host, due) })).sent) sent += 1;
+      refused = 0;
     } catch (error) {
       console.error(`notice texts: one did not go: ${textFailureCode(error)}`);
       if (error instanceof TextError && error.twilioCode === SAID_STOP) await heardStop(due.phoneNumber, "news", clock);
-      if (!onlyThisText(error)) break;
+      if (!onlyThisText(error) || ++refused === MOST_REFUSED) break;
     }
   }
   return sent;

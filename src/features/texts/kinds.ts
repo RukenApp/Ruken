@@ -2,5 +2,5 @@
 export const TEXT_KINDS = ["playtest", "answer", "extra", "wishlist"] as const;
 export type TextKind = typeof TEXT_KINDS[number];
 
-/** `stopped`: they said STOP to one of our numbers, which lets nothing through until they text START. */
-export interface TextChoices { on: Record<TextKind, boolean>; stopped: boolean }
+/** `stopped`: the number of ours they said STOP to, which lets nothing through until they text START. The account number also carries texts about their account. */
+export interface TextChoices { on: Record<TextKind, boolean>; stopped: "account" | "news" | null }

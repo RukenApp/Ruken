@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, beforeEach, expect, it, spyOn } from "bun:test";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
-import { choicesOf } from "../../../src/features/texts/repository.ts";
+import { choicesOf, claimText, dueTexts, heardStop } from "../../../src/features/texts/repository.ts";
 import { sendNoticeTexts } from "../../../src/features/texts/service.ts";
 import { twilioSignature } from "../../../src/features/texts/twilio.ts";
-import { TextError } from "../../../src/lib/server/text.ts";
+import { TextError, type TextLine } from "../../../src/lib/server/text.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { PUT } from "../../../src/routes/api/texts/+server.ts";
 import { POST } from "../../../src/routes/webhooks/twilio/+server.ts";
@@ -47,6 +47,15 @@ const yes = (userId: string, kind: "playtest" | "extra" | "wishlist" | "answer",
   db().textChoice.create({ data: { userId, kind, yes: true, by: "settings", words: "shown", zone, at } });
 const letIn = (gameId: string, userId: string, more: object = {}) =>
   db().playtester.create({ data: { gameId, userId, state: "in", via: "invite", decidedAt: said(-30), ...more } });
+const hold = (userId: string, until: Date | null, more: object = {}) =>
+  db().accountHold.create({ data: { userId, kind: until ? "days" : "for_good", reason: "copied", fromAt: said(-100), until, madeById: userId, ...more } });
+/** Returns once some other query waits for a lock. */
+async function waiting() {
+  for (;;) {
+    const [row] = await db().$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    if (row!.n) return;
+  }
+}
 const run = () => sendNoticeTexts(root(), clock);
 const bodies = () => texter.sent.map(({ body }) => body);
 
@@ -64,19 +73,20 @@ function textUs(from: string, Body: string, { service = services.news, key = tok
 
 it("starts with every switch off, saves each with its words and zone, and replays a repeated press", () => inside(async () => {
   const who = await person(), off = { playtest: false, answer: false, extra: false, wishlist: false };
-  expect(await choicesOf(who.id)).toEqual({ on: off, stopped: false });
+  expect(await choicesOf(who.id)).toEqual({ on: off, stopped: null });
   const id = crypto.randomUUID();
   for (let i = 0; i < 2; i++) {
     const answer = await press(who, on, { id });
     expect([answer.status, await answer.json(), answer.headers.get("cache-control")]).toEqual([200, { on: true }, "private, no-store"]);
   }
   expect((await press(who, { ...on, on: false }, { id })).status).toBe(409);
-  expect(await choicesOf(who.id)).toEqual({ on: { ...off, playtest: true }, stopped: false });
+  expect(await choicesOf(who.id)).toEqual({ on: { ...off, playtest: true }, stopped: null });
   const [row, ...others] = await db().textChoice.findMany({ where: { userId: who.id } });
   expect(others).toEqual([]);
   expect(row).toMatchObject({ yes: true, by: "settings", zone });
   expect(row!.words).toContain("When a maker lets you in");
-  await press(who, { ...on, on: false });
+  // A no saves from a browser whose zone we don't know, too.
+  expect((await press(who, { ...on, on: false, zone: "Etc/Unknown" })).status).toBe(200);
   expect((await choicesOf(who.id)).on).toEqual(off);
   expect(await db().textChoice.count({ where: { userId: who.id } })).toBe(2);
 }));
@@ -133,19 +143,87 @@ it("texts nothing from before the yes, after a no, or to someone it may not reac
   const people = {
     before: await person(), no: await person(), young: await person({ adultOn: new Date("2030-01-01") }), unknown: await person({ adultOn: null }),
     unproven: await person({ phoneNumberVerified: false }), nobody: await person({ phoneNumber: null }), leaving: await person({ status: "deleted" }),
-    blocks: await person(), blocked: await person(), mutes: await person(), declined: await person(), link: await person(),
+    blocks: await person(), blocked: await person(), mutes: await person(), declined: await person(), link: await person(), resting: await person(), closed: await person(),
   };
   for (const [why, { id }] of Object.entries(people)) {
     await yes(id, "playtest", why === "before" ? { at: said(-10) } : {});
     await letIn(leaf.id, id, why === "declined" ? { state: "declined", via: "ask", askedAt: said(-60) } : why === "link" ? { via: "link" } : {});
   }
   await db().textChoice.create({ data: { userId: people.no.id, kind: "playtest", yes: false, by: "settings", at: said(-20) } });
+  await hold(people.resting.id, said(60));
+  await hold(people.closed.id, null);
   const limit = (userId: string, otherId: string, kind: "block" | "mute") => ({ userId, otherId, kind, madeAt: said(-20) });
   await db().personLimit.createMany({ data: [limit(people.blocks.id, maker.id, "block"), limit(maker.id, people.blocked.id, "block"), limit(people.mutes.id, maker.id, "mute")] });
   for (const { id, userId } of [{ id: hidden.id, userId: people.before.id }, { id: mine.id, userId: own.id }]) await letIn(id, userId);
   await yes(own.id, "playtest");
   expect(await run()).toBe(0);
   expect(bodies()).toEqual([]);
+}));
+
+it("texts someone again once their break is over or was lifted", () => inside(async () => {
+  const maker = await person(), leaf = await game(maker.id, "Leaf Jump"), over = await person(), lifted = await person();
+  await hold(over.id, said(-5));
+  await hold(lifted.id, null, { liftedAt: said(-5), liftedById: maker.id });
+  for (const { id } of [over, lifted]) {
+    await yes(id, "playtest");
+    await letIn(leaf.id, id);
+  }
+  expect(await run()).toBe(2);
+}));
+
+it("asks once more just before each text, so a change since the list was read stops it", () => inside(async () => {
+  const maker = await person(), leaf = await game(maker.id, "Leaf Jump");
+  const changes: Record<string, (who: { id: string; phoneNumber: string }) => Promise<unknown>> = {
+    nothing: async () => {},
+    no: ({ id }) => db().textChoice.create({ data: { userId: id, kind: "playtest", yes: false, by: "settings", at: said(0) } }),
+    // A STOP alone, with the switch still on.
+    stop: ({ id, phoneNumber }) => db().textStop.create({ data: { userId: id, line: "news", phoneNumber, at: said(0) } }),
+    leaving: ({ id }) => db().user.update({ where: { id }, data: { status: "pending_deletion" } }),
+    number: ({ id }) => db().user.update({ where: { id }, data: { phoneNumber: "+12125557777" } }),
+    closed: ({ id }) => hold(id, null),
+  };
+  const people = await Promise.all(Object.keys(changes).map(() => person()));
+  for (const { id } of people) {
+    await yes(id, "playtest");
+    await letIn(leaf.id, id);
+  }
+  const due = await dueTexts([zone], { opensAt: null, clock });
+  expect(due).toHaveLength(people.length);
+  const claimed: Record<string, boolean> = {};
+  for (const [n, [why, change]] of Object.entries(changes).entries()) {
+    await change(people[n]!);
+    claimed[why] = await claimText(due.find(({ userId }) => userId === people[n]!.id)!, clock);
+  }
+  expect(claimed).toEqual({ nothing: true, no: false, stop: false, leaving: false, number: false, closed: false });
+}));
+
+it("waits for a STOP that is being saved", () => inside(async () => {
+  const maker = await person(), who = await person();
+  await yes(who.id, "playtest");
+  await letIn((await game(maker.id, "Leaf Jump")).id, who.id);
+  const [due] = await dueTexts([zone], { opensAt: null, clock });
+  let claim: Promise<boolean>;
+  await db().$transaction(async tx => {
+    await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${who.id} FOR UPDATE`;
+    await tx.textStop.create({ data: { userId: who.id, line: "news", phoneNumber: who.phoneNumber, at: said(0) } });
+    claim = claimText(due!, clock);
+    await waiting();
+  });
+  expect(await claim!).toBe(false);
+}));
+
+it("a STOP waits its turn behind whoever holds the account", () => inside(async () => {
+  const who = await person();
+  await yes(who.id, "playtest");
+  let stop: Promise<void>;
+  await db().$transaction(async tx => {
+    await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${who.id} FOR SHARE`;
+    stop = heardStop(who.phoneNumber, "news", clock);
+    await waiting();
+    expect(await tx.textStop.count({ where: { userId: who.id } })).toBe(0);
+  });
+  await stop!;
+  expect((await choicesOf(who.id)).stopped).toBe("news");
 }));
 
 it("tells wishlisters a game is out once it is, and not one that came out before they added it", () => inside(async () => {
@@ -188,7 +266,7 @@ it("makes one text of a game's new extras, for people who bought in that game an
 }));
 
 it("STOP to either number turns all four off and says so, START lets texts through again, and turning one on is still a choice", () => inside(async () => {
-  for (const service of Object.values(services)) {
+  for (const [line, service] of Object.entries(services)) {
     const who = await person();
     await yes(who.id, "playtest");
     await yes(who.id, "extra");
@@ -198,10 +276,10 @@ it("STOP to either number turns all four off and says so, START lets texts throu
       const answer = await textUs(who.phoneNumber, "Stop", { service });
       expect([answer.status, await answer.text()]).toEqual([200, "<Response/>"]);
     }
-    expect(await choicesOf(who.id)).toEqual({ on: { playtest: false, answer: false, extra: false, wishlist: false }, stopped: true });
+    expect(await choicesOf(who.id)).toEqual({ on: { playtest: false, answer: false, extra: false, wishlist: false }, stopped: line as TextLine });
     expect(await db().textChoice.count({ where: { userId: who.id, by: "stop" } })).toBe(2);
     await textUs(who.phoneNumber, "START", { service });
-    expect(await choicesOf(who.id)).toMatchObject({ on: { playtest: false }, stopped: false });
+    expect(await choicesOf(who.id)).toMatchObject({ on: { playtest: false }, stopped: null });
   }
   expect((await textUs("+12125559999", "STOP")).status).toBe(200);
 }));
@@ -220,7 +298,7 @@ it("a new phone number has said STOP to nothing", () => inside(async () => {
   const who = await person();
   await textUs(who.phoneNumber, "STOP");
   await db().user.update({ where: { id: who.id }, data: { phoneNumber: "+12125558888" } });
-  expect((await choicesOf(who.id)).stopped).toBe(false);
+  expect((await choicesOf(who.id)).stopped).toBeNull();
 }));
 
 it("never sends again after an unclear answer, learns a STOP from Twilio's refusal, and stops the run when Twilio is down", () => inside(async () => {
@@ -241,10 +319,26 @@ it("never sends again after an unclear answer, learns a STOP from Twilio's refus
     };
     expect(await run()).toBe(0);
     expect(tried).toEqual([people[0]!.phoneNumber, people[1]!.phoneNumber]);
-    expect(await choicesOf(people[0]!.id)).toMatchObject({ on: { playtest: false }, stopped: true });
+    expect(await choicesOf(people[0]!.id)).toMatchObject({ on: { playtest: false }, stopped: "news" });
     expect(await run()).toBe(1);
     expect(tried).toEqual(people.map(({ phoneNumber }) => phoneNumber));
     expect(JSON.stringify(log.mock.calls)).not.toContain("+1212");
+  } finally { log.mockRestore(); }
+}));
+
+it("stops after five refusals in a row, which says the trouble is ours", () => inside(async () => {
+  const log = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const maker = await person(), leaf = await game(maker.id, "Leaf Jump");
+    for (let n = 0; n < 7; n++) {
+      const { id } = await person();
+      await yes(id, "playtest");
+      await letIn(leaf.id, id);
+    }
+    let tried = 0;
+    texter.send = async () => { tried += 1; throw new TextError(400, 21606); };
+    expect(await run()).toBe(0);
+    expect(tried).toBe(5);
   } finally { log.mockRestore(); }
 }));
 

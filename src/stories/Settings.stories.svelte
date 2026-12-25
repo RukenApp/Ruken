@@ -95,10 +95,11 @@
 <Story asChild name="sfriends rest"><AppShell><FriendsSee {values} initial="rest" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
 <Story asChild name="sfriends saving"><AppShell><FriendsSee values={{ ...values, playing: false }} initial="saving" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
 <Story asChild name="sfriends failed"><AppShell><FriendsSee {values} initial="failed" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
-<Story asChild name="snote rest"><AppShell><TextsWeSend choices={{ on: allTexts, stopped: false }} onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
-<Story asChild name="snote saving"><AppShell><TextsWeSend choices={{ on: allTexts, stopped: false }} initial="saving" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
-<Story asChild name="snote failed"><AppShell><TextsWeSend choices={{ on: noTexts, stopped: false }} initial="failed" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
-<Story asChild name="snote rest, stopped"><AppShell><TextsWeSend choices={{ on: noTexts, stopped: true }} onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
+<Story asChild name="snote rest"><AppShell><TextsWeSend choices={{ on: allTexts, stopped: null }} onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
+<Story asChild name="snote saving"><AppShell><TextsWeSend choices={{ on: allTexts, stopped: null }} initial="saving" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
+<Story asChild name="snote failed"><AppShell><TextsWeSend choices={{ on: noTexts, stopped: null }} initial="failed" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
+<Story asChild name="snote rest, stopped"><AppShell><TextsWeSend choices={{ on: noTexts, stopped: "news" }} onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
+<Story asChild name="snote rest, account stopped"><AppShell><TextsWeSend choices={{ on: noTexts, stopped: "account" }} onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
 <Story asChild name="smem free"><AppShell><Membership membership={free} {...leave} /></AppShell></Story>
 <Story asChild name="smem paid"><AppShell><Membership membership={paid} {...leave} /></AppShell></Story>
 <Story asChild name="smem paid no payment"><AppShell><Membership membership={failing} {...leave} /></AppShell></Story>
