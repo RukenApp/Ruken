@@ -2,7 +2,7 @@ import { send, type Mark } from "../actions/actions.browser.ts";
 import type { FeedClip, FeedPage, FeedPost } from "./service.ts";
 import type { ListedItem } from "./item-list.ts";
 export { default as Info } from "./CreatorInfo.svelte";
-export { default as Panel } from "./CreatorPanel.svelte";
+export const loadPanel = () => import("./CreatorPanel.svelte").then(module => module.default);
 
 export const mark = (post: string, kind: Mark, id: string, on: boolean) =>
   send("/api/creators/posts/" + post + "/mark", { method: "PUT", id, body: { kind, on } });

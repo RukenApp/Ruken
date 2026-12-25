@@ -569,7 +569,9 @@
     {/snippet}
     {#if !watching}{@render feedback()}{/if}
     {#if item?.post && extra && (taste || share || watching)}
-      <extra.Panel {signedIn} notice={feedback} {share} {watching} {press} {item} onclose={close} onhide={() => item && hideGame(target(item))} />
+      {#await extra.loadPanel() then Panel}
+        <Panel {signedIn} notice={feedback} {share} {watching} {press} {item} onclose={close} onhide={() => item && hideGame(target(item))} />
+      {:catch}<FailedState onretry={close} />{/await}
     {:else if taste && item}
       {#await import("./TasteCard.svelte") then card}
         <card.default removeLabel={data.tabWords?.removeLabel} onremove={() => press("remove")} game={item} onclose={close} onhide={hideGame} />

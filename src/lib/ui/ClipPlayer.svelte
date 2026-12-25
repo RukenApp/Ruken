@@ -169,22 +169,22 @@
     ></video>
   {/if}
   {#if shown === "stalled" || (shown === "loading" && !still)}
-    <span class="middle rk-glass round" role="status" aria-label={words.common.loading}><Spinner /></span>
+    <span class="middle round" class:rk-glass={!solidSound} class:solid={solidSound} role="status" aria-label={words.common.loading}><Spinner /></span>
   {:else if shown === "paused"}
-    <span class="middle"><IconButton overClip icon="play" label={words.viewer.play} onclick={toggle} /></span>
+    <span class="middle"><IconButton overClip={!solidSound} icon="play" label={words.viewer.play} onclick={toggle} /></span>
   {:else if shown === "ended"}
-    <span class="middle"><Button overClip onclick={again}>{words.clip.again}</Button></span>
+    <span class="middle"><Button overClip={!solidSound} onclick={again}>{words.clip.again}</Button></span>
   {:else if shown === "failed"}
     {#if failed}{@render failed()}{:else}
-    <span class="middle failed rk-glass"><span>{words.clip.didntPlay}</span><Button overClip onclick={retry}>{words.common.tryAgain}</Button></span>
+    <span class="middle failed" class:rk-glass={!solidSound} class:solid={solidSound}><span>{words.clip.didntPlay}</span><Button overClip={!solidSound} onclick={retry}>{words.common.tryAgain}</Button></span>
     {/if}
   {/if}
   <span class="sound">
     <!-- It stays while the clip waits for more to arrive, so the focus on it isn't lost each time. -->
     {#if controls && (shown === "playing" || shown === "paused" || shown === "stalled")}
-      <IconButton overClip icon={shown === "paused" ? "play" : "pause"} label={shown === "paused" ? words.viewer.play : words.viewer.pause} onclick={toggle} />
+      <IconButton overClip={!solidSound} icon={shown === "paused" ? "play" : "pause"} label={shown === "paused" ? words.viewer.play : words.viewer.pause} onclick={toggle} />
     {/if}
-    {#if sound && !(solidSound && (shown === "failed" || shown === "loading"))}<IconButton overClip={!solidSound} icon={muted ? "muted" : "sound"} label={muted ? words.sound.turnOn : words.sound.turnOff} on={!muted} onclick={() => (muted = !muted)} />{/if}
+    {#if sound && !(solidSound && (shown === "failed" || shown === "loading" || shown === "stalled"))}<IconButton overClip={!solidSound} icon={muted ? "muted" : "sound"} label={muted ? words.sound.turnOn : words.sound.turnOff} on={!muted} onclick={() => (muted = !muted)} />{/if}
   </span>
 </div>
 
@@ -197,6 +197,7 @@
   .backdrop, .clip[data-state="failed"] :is(video, .still) { filter: var(--clip-dim); transform: scale(var(--clip-blur-scale)); }
   .still :global(> *) { width: 100%; height: 100%; object-fit: cover; }
   .middle { position: absolute; top: var(--clip-middle, 50%); left: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; }
+  .solid { background: var(--felt-raised); }
   .round { width: var(--target-big); height: var(--target-big); border-radius: var(--radius-round); }
   .failed { gap: var(--space-3); max-width: calc(100% - var(--space-6)); padding: var(--space-4) var(--space-5); border-radius: var(--radius-tile); font: var(--weight-strong) var(--text-md) / 1.3 var(--font-text); text-align: center; }
   .sound { position: absolute; bottom: var(--space-3); left: var(--space-3); display: flex; gap: var(--space-2); }

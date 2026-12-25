@@ -64,3 +64,25 @@ test("with the gates shut Delete acts at once and Unlink asks first", async ({ p
   await expect(page.locator("[data-left=channels]")).toHaveCount(0);
   expect(calls).toEqual(["DELETE", "DELETE"]);
 });
+
+for (const state of ["loading", "failed"]) test(`Writing during upload keeps the ${state} clip solid and silent`, async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const video = "**/*.mp4";
+  const hold = Promise.withResolvers<void>();
+  await page.route(video, async route => {
+    if (state === "loading") await hold.promise;
+    await route.abort();
+  });
+  try {
+    await page.goto(storyPath("studio-post-a-fan-clip--writing-during-upload"), { waitUntil: "domcontentloaded" });
+    await expect(page.locator(".clip")).toHaveAttribute("data-state", state);
+    const glass = await page.locator(".studio, .studio *").evaluateAll(elements =>
+      elements.filter(el => getComputedStyle(el).backdropFilter !== "none").length);
+    expect(glass).toBe(0);
+    await expect(page.locator(".clip .rk-glass")).toHaveCount(0);
+    await expect(page.locator(".clip .sound button")).toHaveCount(0);
+  } finally {
+    hold.resolve();
+    await page.unrouteAll({ behavior: "wait" });
+  }
+});
