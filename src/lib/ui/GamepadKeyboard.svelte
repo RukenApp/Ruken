@@ -78,7 +78,8 @@
     if (host) hideOnTop(host);
     tell(0);
     const to = then === "next" ? (after(from) ?? from) : from;
-    to.focus({ focusVisible: true });
+    // WebKit alone would scroll to it a moment later, and a quick press before that finds it off screen and goes elsewhere.
+    giveFocus(to, { focusVisible: true });
   }
 
   function write(next: string): void {
