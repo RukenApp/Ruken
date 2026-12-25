@@ -116,7 +116,7 @@
         <div class="danger">
           <b>{w.danger}</b>
           {#if details}
-            <dl tabindex="-1" bind:this={facts}><div><dt>{w.phone}</dt><dd>{details.phone ?? w.noPhone}</dd></div><div><dt>{w.place}</dt><dd>{details.place ?? w.noPlace}</dd></div></dl>
+            <dl tabindex="-1" bind:this={facts}><div><dt>{w.phone}</dt><dd>{details.phone ?? w.noPhone}</dd></div>{#if details.email}<div><dt>{w.email}</dt><dd>{details.email}</dd></div>{/if}<div><dt>{w.place}</dt><dd>{details.place ?? w.noPlace}</dd></div></dl>
             <p>{w.after}</p>
           {:else}<Button wide variant="quiet" state={stateOf("care-details")} busyWord={w.showing} onclick={event => { opener = event.currentTarget as HTMLElement; show(); }}>{w.show}</Button>{/if}
         </div>

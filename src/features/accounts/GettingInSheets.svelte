@@ -15,6 +15,7 @@
   import PhoneField from "../../lib/ui/PhoneField.svelte";
   import PickerList from "../../lib/ui/PickerList.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
+  import TwoWays from "../../lib/ui/TwoWays.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { dialedNumber, rejectedCode } from "./getting-in.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
@@ -26,9 +27,11 @@
   const words = getWords();
   const w = words.gettingIn;
   type Sheet = keyof typeof w.title;
+  /** What they sign in with. Both go through the same cards and the same checks. */
+  type Way = "phone" | "email";
   type Part = "month" | "day" | "year" | "country" | "region";
   type Choice = { value: string; label: string; aside?: string };
-  type Sample = { state: string; phone?: string; password?: string; name?: string; handle?: string; suggestions?: string[]; code?: string; says?: string };
+  type Sample = { state: string; way?: Way; phone?: string; email?: string; password?: string; name?: string; handle?: string; suggestions?: string[]; code?: string; says?: string };
   let { start, country, region, signedIn, adult = false, resume, sample, onstep, onclose, ondone }: {
     start: Sheet; country?: string | null; region?: string | null; signedIn?: boolean; adult?: boolean;
     resume?: string | null; sample?: Sample;
@@ -39,8 +42,16 @@
   const initial = untrack(() => sample);
   let sheet = $state<Sheet>(untrack(() => signedIn && start === "signup" &&
     (resume === "name" || resume === "about" || resume === "parent") ? resume : start));
+  /** Opened again halfway, so whether a phone number told us where they live isn't known. */
+  const cameBack = untrack(() => !!signedIn && !!resume);
   let isAdult = $state(untrack(() => adult));
+  let way = $state<Way>(initial?.way ?? "phone");
+  const ways = [{ value: "phone", label: w.ways.phone }, { value: "email", label: w.ways.email }] as const;
+  /** The words that depend on the way. */
+  const by = $derived(way === "email" ? { ...w, ...w.byEmail, title: { ...w.title, ...w.byEmail.title } } : w);
+  const codeWords = $derived(way === "email" ? { ...words.code, ...words.code.byEmail } : words.code);
   let phone = $state(initial?.phone ?? "");
+  let email = $state(initial?.email ?? "");
   let password = $state(initial?.password ?? "");
   let digits = $state(initial?.code ?? "");
   let name = $state(initial?.name ?? "");
@@ -56,12 +67,18 @@
   const asksRegion = $derived(sheet === "about" ? !!selected.subdivisionKind : sheet === "signup" && regionSetsAge(selected));
   const minAge = $derived(minAgeIn(selected.code, subdivision));
   const places = $derived(COUNTRIES.filter(c => sheet !== "about" || c.open).map(c => ({
-    value: c.code, label: c.name, aside: sheet === "about" ? undefined : c.open ? c.dialing : c.dialing + " · " + w.closed,
+    value: c.code, label: c.name, aside: sheet === "about" ? undefined :
+      [way === "phone" && c.dialing, !c.open && w.closed].filter(Boolean).join(" · ") || undefined,
   })));
-  const number = $derived(dialedNumber(selected.dialing, phone));
+  /** What they typed for the way they picked, and how it reads back to them. */
+  const typed = $derived(way === "email" ? email.trim() : phone);
+  const number = $derived(way === "email" ? typed : dialedNumber(selected.dialing, phone));
+  /** Joining with an email asks where they live. A phone number says it. */
+  const asksCountry = $derived(sheet === "signup" && way === "email");
+  const picksWay = $derived(sheet === "signin" || sheet === "signup" || sheet === "forgot" || sheet === "parent");
   let picker = $state<{ part: Part; choices: Choice[] } | null>(null);
   const labels = $derived({ month: words.field.month, day: words.field.day, year: words.field.year,
-    country: w.country, region: w[selected.subdivisionKind ?? "region"] });
+    country: asksCountry ? w.live : w.country, region: w[selected.subdivisionKind ?? "region"] });
   if (initial?.state === "yrpick") picker = { part: "year", choices: years.map(y => ({ value: String(y), label: String(y) })) };
   if (initial?.state === "ccpick" || initial?.state === "pickc") picker = { part: "country", choices: untrack(() => places) };
   if (initial?.state === "pick") picker = { part: "region", choices: untrack(() => regions) };
@@ -85,8 +102,9 @@
   const codeState = $derived<CodeState>(drawn === "old" ? "tooOld" : drawn === "many" ? "tooMany" :
     drawn === "wrong" || drawn === "resent" || drawn === "checking" ? drawn : $challenge);
   const fresh = $derived(sheet === "signup" || sheet === "newpw");
-  const phoneError = $derived(reason === "badphone" ? words.field.phoneTooShort :
-    reason === "taken" || reason === "own" || reason === "nophone" ? w[reason] : undefined);
+  const badName = $derived(way === "email" ? words.field.emailWrong : words.field.phoneTooShort);
+  const nameError = $derived(reason === "badphone" ? badName :
+    reason === "taken" || reason === "own" || reason === "nophone" ? by[reason] : undefined);
 
   function list(part: Part, choices: Choice[]) {
     picker = { part, choices };
@@ -117,7 +135,7 @@
     tries = 0;
     formMachine = form.create();
     challenge = code.create();
-    if (next === "parent" || next === "name") phone = "";
+    if (next === "parent" || next === "name") phone = email = "";
     if (next !== "code" && !(next === "signup" && sheet === "code")) password = "";
     sheet = next;
     if (next === "signin" || next === "signup" || next === "forgot")
@@ -152,7 +170,7 @@
     if (sheet === "forgot" && reason === "nophone") return turn("signup");
     if (sheet === "young" || reason === "told") return close();
     if (sheet === "parentsent" && !resend) return ondone?.();
-    if ((sheet === "signin" || sheet === "forgot") && !selected.open) { reason = "nophone"; return; }
+    if ((sheet === "signin" || sheet === "forgot") && way === "phone" && !selected.open) { reason = "nophone"; return; }
     if (sheet === "signup" && !selected.open) return turn("nocountry");
     if (sheet === "signup" && !(day && year && month)) { reason = "nobday"; return; }
     if (sheet === "signup" && asksRegion && !subdivision) { reason = "noprovince"; return; }
@@ -168,10 +186,10 @@
       if (formMachine.can("complete")) formMachine.send("complete");
       formMachine.send(formMachine.can("retry") ? "retry" : "send");
     }
-    const fields = { country: selected.code, phone };
+    const fields = way === "email" ? { country: selected.code, email } : { country: selected.code, phone };
     const payload = step === "name" ? { step, name, handle } :
       step === "about" ? { step, country: selected.code, region: subdivision } :
-      step === "nocountry" ? { country: selected.code, phone: number.replace(/[^+0-9]/g, "") } :
+      step === "nocountry" ? way === "email" ? fields : { country: selected.code, phone: number.replace(/[^+0-9]/g, "") } :
       step === "signup" ? { step, ...fields, ...(regionSetsAge(selected) && { region: subdivision }), password, day, month, year } :
       step === "signin" || step === "newpw" ? { step, ...fields, password, code: digits } :
       step === "code" ? { step, ...fields, code: digits } : { step, ...fields };
@@ -245,14 +263,14 @@
   }
 
   const primary = $derived({
-    signin: reason === "locked" ? w.text : w.signIn, signup: reason === "taken" ? w.instead : w.text,
-    name: w.next, about: isAdult ? w.done : w.next, parent: w.parent, parentsent: w.games,
-    forgot: reason === "nophone" ? w.title.signup : w.text, newpw: w.save, code: words.code.check,
+    signin: reason === "locked" ? by.text : w.signIn, signup: reason === "taken" ? w.instead : by.text,
+    name: w.next, about: isAdult ? w.done : w.next, parent: by.parent, parentsent: w.games,
+    forgot: reason === "nophone" ? w.title.signup : by.text, newpw: w.save, code: words.code.check,
     young: w.clips, nocountry: reason === "told" ? w.clips : w.tell,
   }[sheet]);
-  const disabled = $derived(sheet === "signin" ? !phone || (!password && reason !== "locked") :
-    sheet === "signup" ? !phone || (!password && selected.open) :
-    sheet === "forgot" || sheet === "parent" ? !phone :
+  const disabled = $derived(sheet === "signin" ? !typed || (!password && reason !== "locked") :
+    sheet === "signup" ? !typed || (!password && selected.open) :
+    sheet === "forgot" || sheet === "parent" ? !typed :
     checking ? digits.length !== 6 || (sheet === "newpw" && !password) || codeState === "tooMany" :
     sheet === "name" ? !name.trim() || !handle : asksRegion && !subdivision);
 </script>
@@ -271,48 +289,60 @@
   </Card>
 {:else}
   {#key sheet}
-    <Card open look="solid" title={reason === "told" ? w.told : sheet === "young" ? w.title.young(minAge) : w.title[sheet]} onclose={close} onlanguage={() => (language = true)}>
-      <form id={formId} class="fields" data-sheet={sheet} data-state={drawn} inert={busy} oninput={edit}
+    <Card open look="solid" title={reason === "told" ? w.told : sheet === "young" ? w.title.young(minAge) : by.title[sheet]} onclose={close} onlanguage={() => (language = true)}>
+      <form id={formId} class="fields" novalidate data-sheet={sheet} data-way={way} data-picks={picksWay || undefined} data-state={drawn} inert={busy} oninput={edit}
         onsubmit={(event) => { event.preventDefault(); if (!disabled) void submit(); }}>
         {#if sheet === "forgot"}<p>{w.forgot}</p>{/if}
         {#if sheet === "parent"}<p>{w.ask}</p>{/if}
-        {#if ["signin","signup","forgot","parent"].includes(sheet)}
-          <PhoneField label={sheet === "parent" ? w.parentPhone : words.field.phone} bind:value={phone}
-            country={selected.dialing} placeholder={w.phoneHint} error={phoneError} oncountry={() => list("country", places)} />
+        {#if picksWay}
+          {@const parent = sheet === "parent"}
+          <div class="way"><TwoWays label={w.way} {ways} bind:value={way} onchange={edit} /></div>
+          {#if way === "email"}
+            <TextField label={parent ? by.parentPhone : words.field.email} labelAloud={!parent} type="email" inputmode="email" bind:value={email}
+              autocomplete={parent ? "off" : "email"} placeholder={parent ? by.parentPhone : by.phoneHint} error={nameError} />
+          {:else}
+            <PhoneField label={parent ? w.parentPhone : words.field.phone} labelAloud={!parent} bind:value={phone}
+              country={selected.dialing} placeholder={parent ? w.parentPhone : w.phoneHint} error={nameError} oncountry={() => list("country", places)} />
+          {/if}
         {/if}
         {#if checking}
-          <p>{w.sent(number)}</p>
-          <CodeBoxes fieldsOnly bind:value={digits} now={codeState} oncomplete={sheet === "code" ? () => submit() : undefined} />
+          <p>{by.sent(number)}</p>
+          <CodeBoxes fieldsOnly label={codeWords.label} wrong={codeWords.wrong} resent={codeWords.resent} bind:value={digits} now={codeState} oncomplete={sheet === "code" ? () => submit() : undefined} />
         {/if}
         {#if sheet === "signin" || fresh}
           <PasswordField label={sheet === "signin" ? w.password : sheet === "signup" ? w.pickPassword : w.newPassword}
             {fresh} bind:value={password} placeholder={fresh ? w.passwordHint : w.yourPassword}
-            locked={reason === "locked"} error={reason === "locked" || reason === "short" || reason === "wrongpw" ? w[reason] : undefined} />
+            locked={reason === "locked"} error={reason === "locked" || reason === "short" || reason === "wrongpw" ? by[reason] : undefined} />
         {/if}
         {#if sheet === "signup"}
           <BirthdayField label={w.birthday} {years} bind:day bind:month bind:year onlist={list} error={reason === "nobday" ? w.nobday : undefined} />
+          {#if asksCountry}
+            <div class="region field live">{w.live}<ListPick label={w.live} choices={places} value={selected.code} onopen={() => list("country", places)} /></div>
+          {/if}
           {#if asksRegion}{@render regionPick()}{/if}
-          {#if !reason || reason === "blank"}<p class="explain">{w.hint(minAge)}</p>{/if}
+          {#if way === "phone" && selected.code === "CN"}
+            <p>{w.texts} <Button variant="link" onclick={() => { way = "email"; edit(); }}>{w.useEmail}</Button></p>
+          {:else if !reason || reason === "blank"}<p class="explain">{by.hint(minAge)}</p>{/if}
         {:else if sheet === "name"}
           <TextField label={w.display} bind:value={name} most={40} />
           <AddressField label={w.address} bind:value={handle} taken={reason === "taken"} {suggestions}
             picked={reason === "picked"} oninput={(value) => { if (suggestions.includes(value)) reason = "picked"; }} />
           {#if reason === "badaddr"}<FieldError text={w.badaddr} />{:else if reason !== "taken"}<p>{w.nameHint}</p>{/if}
         {:else if sheet === "about"}
-          <p>{w.guessed}</p>
+          <p>{cameBack ? w.byEmail.guessed : by.guessed}</p>
           <div>{w.country}<ListPick label={w.country} choices={places} value={selected.code} onopen={() => list("country", places)} /></div>
           {#if asksRegion}{@render regionPick()}{/if}
           <p>{w.birthday} <strong>{birthday}</strong></p><p>{w.placeHint}</p>
         {:else if sheet === "parent"}<p>{w.skipHint}</p>
         {:else if sheet === "parentsent"}<p>{w.parentSent(number)}</p>{#if reason === "resent"}<p>{w.again}</p>{/if}
-        {:else if sheet === "nocountry"}<p>{reason === "told" ? w.wait(number) : w.notOpen}</p>
+        {:else if sheet === "nocountry"}<p>{reason === "told" ? by.wait(number) : w.notOpen}</p>
         {:else if sheet === "young"}<p>{w.young}</p>{/if}
         {#if reason === "noconn" || (reason === "many" && !checking)}
           <FieldError text={w[reason]} />
         {:else if reason === "joining-closed"}<FieldError text={closed} />
         {:else if reason === "too-young" && sheet === "about"}<FieldError text={w.title.young(minAge)} />
-        {:else if reason === "failed"}<FieldError text={sheet === "parent" ? w.parentFailed : w.failed} />
-        {:else if reason === "badphone" && sheet === "nocountry"}<FieldError text={words.field.phoneTooShort} />{/if}
+        {:else if reason === "failed"}<FieldError text={sheet === "parent" ? by.parentFailed : w.failed} />
+        {:else if reason === "badphone" && sheet === "nocountry"}<FieldError text={badName} />{/if}
       </form>
       {#snippet actions()}
         <div class="buttons" class:joining={sheet === "signup"} class:paired={sheet === "parent" || reason === "locked"} inert={busy}>
@@ -320,7 +350,7 @@
             <Button wide onclick={() => submit(true)} state={wait ? "disabled" : "rest"}>{words.code.resend}</Button>
           {:else}
             <Button wide data-pad-first="" state={busy ? "busy" : disabled ? "disabled" : "rest"}
-              busyWord={checking ? words.code.checking : sheet === "signin" ? w.signInBusy : drawn === "saving" ? words.common.saving : w.texting}
+              busyWord={checking ? words.code.checking : sheet === "signin" ? w.signInBusy : drawn === "saving" ? words.common.saving : sheet === "parent" ? by.parentTexting : by.texting}
               form={formId} type="submit">{primary}</Button>
           {/if}
           {#if sheet === "signin"}
@@ -340,7 +370,7 @@
               {:else if codeState !== "tooOld"}
                 <Button variant="quiet" state={wait || busy ? "disabled" : "rest"} onclick={() => submit(true)}>{wait ? words.code.wait(wait) : words.code.again}</Button>
               {/if}
-              <Button variant="quiet" onclick={changeNumber}>{words.code.changeNumber}</Button>
+              <Button variant="quiet" onclick={changeNumber}>{sheet === "nocountry" && way === "email" ? w.changeCountry : codeWords.changeNumber}</Button>
             </div>
           {/if}
         </div>
@@ -353,11 +383,12 @@
 <style>
   .fields, .buttons { display: grid; gap: var(--space-3); min-width: 0; }
   .buttons { gap: var(--space-1); }
+  .fields :global(.under:not(:has(*))) { display: none; }
   :global(.card.typing) .fields:has(:global(input:focus)) > :global(:not(:has(input:focus))) { display: none; }
   :global(.card.typing) .buttons > :global(:not(:first-child)) { display: none; }
   .buttons p, .fields p { color: var(--sage); margin: 0; font-size: var(--text-sm); line-height: var(--line-text); }
   .buttons p { text-align: center; }
-  .buttons p :global(.button) { display: inline; padding: 0; font-size: inherit; min-height: 0; text-decoration: underline; }
+  .buttons p :global(.button), .fields p :global(.button) { display: inline; padding: 0; font-size: inherit; min-height: 0; text-decoration: underline; }
   .about { display: grid; place-items: center; min-height: var(--target-small); grid-column: 1 / -1; }
   a, strong { color: var(--chalk); }
   /* Beside the phone number and the birthday, it looks as they do. */
@@ -368,12 +399,25 @@
   :global(dialog.card:has([data-sheet]) .top) { flex: none; }
   .buttons :global(.main:disabled) { background: var(--pay); opacity: 0.8; }
   @media (max-width: 37.5rem) and (orientation: portrait) {
+    /* The globe alone shares the top row with the title, so the main button stays in view. */
+    :global(dialog.card:has(:is([data-sheet="signin"], [data-sheet="signup"])) .top) { flex-wrap: nowrap; }
+    :global(dialog.card:has(:is([data-sheet="signin"], [data-sheet="signup"])) .title) { order: -1; flex: 1 1 auto; }
+    :global(dialog.card:has(:is([data-sheet="signin"], [data-sheet="signup"])) .lang .word) { display: none; }
+    :global(dialog.card:has([data-sheet="signup"])) { max-height: calc(100dvh - var(--space-2)); }
+    :global(dialog.card:has([data-sheet="signup"]) .title) { font-size: var(--text-lg); }
     :global(dialog.card:has([data-sheet])) { gap: var(--space-2); }
     .fields { gap: var(--space-2); }
     .buttons p { font-size: var(--text-xs); }
     .fields :global(.three) { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.2fr); }
     .fields :global(.three > :first-child) { grid-column: auto; }
     .fields :global(.rk-pick) { padding-inline: var(--space-2); gap: var(--space-1); }
+  }
+  /* Joining with an email has one box more. */
+  @media (max-width: 37.5rem) and (max-height: 43.75rem) and (orientation: portrait) {
+    :global(dialog.card:has([data-sheet="signup"][data-way="email"])) { --target: var(--target-small); padding-block: var(--space-2); }
+    :global(dialog.card:has([data-sheet="signup"][data-way="email"]) .actions) { padding: 0; margin: 0; }
+    .fields[data-sheet="signup"][data-way="email"] :global(.field) { gap: var(--space-1); }
+    .fields[data-sheet="signup"][data-way="email"] :global(legend) { margin-bottom: var(--space-1); }
   }
   @media (max-height: 35rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
     :global(dialog.card:has([data-sheet])) {
@@ -389,9 +433,20 @@
     .fields .explain { display: none; }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
+    /* The switch sits in the top row, left of the round buttons, and each box shows its label so that pairs line up. */
+    .way { position: absolute; top: var(--space-2); right: calc(var(--target) + var(--space-7)); width: var(--ways-width); }
+    :global(dialog.card:has([data-picks]) .lang) { order: -1; }
+    :global(dialog.card:has([data-picks]) .lang .word) { display: none; }
+    :global(dialog.card:has([data-picks]) .top) { min-height: calc(var(--target-small) + 2 * var(--space-1)); }
+    :global(dialog.card:has([data-picks]) .title) { padding-right: calc(var(--ways-width) + var(--space-2)); }
+    :global(dialog.card:has([data-sheet="forgot"]) .title) { font-size: var(--text-lg); }
+    .fields :global(.label.aloud) { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
     .fields { align-items: start; }
     .fields, .buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
     .fields > p, .fields > :global(fieldset), .buttons > :global(:first-child), .buttons > :global(:only-child), .pair { grid-column: 1 / -1; }
+    .fields[data-sheet="signup"][data-way="email"] { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); }
+    .fields[data-sheet="signup"][data-way="email"] > :global(fieldset) { grid-column: 1; }
+    .fields[data-way="email"] :global(.rk-pick) { padding-inline: var(--space-2); gap: var(--space-1); }
     :global(dialog.card:has([data-sheet="signup"])) { gap: var(--space-1); }
     .joining { row-gap: var(--space-1); }
     .paired > :global(:first-child), .joining > :global(:first-child) { grid-column: 1; }
@@ -400,6 +455,11 @@
     .fields[data-sheet="code"], .fields[data-sheet="parent"], .fields[data-sheet="forgot"] { grid-template-columns: 1fr; }
   }
   @media (max-height: 22rem) and (orientation: landscape) {
+    :global(dialog.card:has(:is([data-sheet="signup"], [data-sheet="parent"]))) { padding-block: var(--space-1); }
+    .fields[data-sheet="parent"] p { line-height: var(--line-tight); }
+  }
+  @media (max-height: 35rem) and (orientation: portrait) {
+    :global(dialog.card:has([data-sheet="parent"])), .fields[data-sheet="parent"] { gap: var(--space-1); }
     .fields[data-sheet="parent"] p { line-height: var(--line-tight); }
   }
 </style>

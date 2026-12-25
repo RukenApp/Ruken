@@ -73,6 +73,7 @@
     {#if phase === "open" && details}
       <Button wide variant="quiet" onclick={() => { hide(); refocus(); }}>{w.hide}</Button>
       <Row title={details.phone ?? w.noPhone} line={details.phone ? w.phone : undefined} />
+      {#if details.email}<Row title={details.email} line={w.email} />{/if}
       <div class="places">
         <p>{w.signsIn}</p>
         {#each details.places as { id, device, place, at } (id)}

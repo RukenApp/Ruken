@@ -170,6 +170,11 @@ it("reads no detail before the why is written, and writes no why when the read f
     await expect((async () => await db.extraPurchase.findFirst({ where: { userId: dana }, select: { extraId: true } }))()).rejects.toThrow("read before the why");
     expect((await press("details", { why: "help" })).said).toMatchObject({ phone: "+1 312 555 0142", extras: ["Frog Island", "Red hat"], places: [{ place: "AUSTIN, TX" }] });
   });
+  // An address they proved shows too. A stand-in never does.
+  expect((await press("details", { why: "help" })).said).not.toHaveProperty("email");
+  const { email } = await db.user.update({ where: { id: dana }, data: { emailVerified: true } });
+  expect((await press("details", { why: "help" })).said).toMatchObject({ email });
+  await db.user.update({ where: { id: dana }, data: { emailVerified: false } });
   const before = await lines("account.details");
   await withNoRecord(() => expect(press("details", { why: "help" })).rejects.toThrow());
   // The read breaks after the line is written, so the line goes with it.

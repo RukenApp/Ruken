@@ -96,10 +96,10 @@ export const showDetails: PressRun = async (access, fields, { locals, params }) 
   if (!why || Object.keys(fields).length !== 1) return empty(400);
   if (why === "law" && !lawful(access)) return empty(404);
   if (!(await takeWhy(access.userId)).allowed) throw new GameError(words.limited, 429);
-  const shown = await underWhy(id, access.staff, { why: details.why[why], detail: { why } }, async (tx, phone): Promise<Details> => {
+  const shown = await underWhy(id, access.staff, { why: details.why[why], detail: { why } }, async (tx, phone, email): Promise<Details> => {
     // Nobody is "here" on someone else's list, so it is asked with no session.
     const sessions = await accountsOf(locals.root, tx as Parameters<typeof accountsOf>[1]).sessions({ userId: id, sessionId: "" } as Viewer);
-    return { phone: phone && shownAs(phone), extras: (await ownedExtras(id, tx)).map(({ name }) => name), places: sessions.map(({ id, device, place, when }) => ({ id, device, place, at: when.toISOString() })) };
+    return { phone: phone && shownAs(phone), ...email && { email }, extras: (await ownedExtras(id, tx)).map(({ name }) => name), places: sessions.map(({ id, device, place, when }) => ({ id, device, place, at: when.toISOString() })) };
   });
   return shown ? Response.json(shown) : empty(404);
 };

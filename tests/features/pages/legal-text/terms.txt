@@ -2,7 +2,7 @@ Terms
 Changed on December 20, 2026
 This is a draft. A lawyer has not checked it yet. It says how Ruken works today, and it will change before Ruken's public launch.
 The short version
-One account per person. Sign in with your phone number and a password. Keep your code to yourself: Ruken never asks for it.
+One account per person. Sign in with your phone number or email, and a password. Keep your code to yourself: Ruken never asks for it.
 Games run in your browser. Your saves stay with your account. A game can be taken down; if it is, your saves are kept.
 Extras and season passes are yours to keep, even if the maker takes them out of the store. They can't be refunded.
 Free while Ruken is in public beta. $9.99 a month from launch. You won't be charged unless you add a payment method.
@@ -17,8 +17,8 @@ Playing needs a membership. Some games are free for everyone, and they say so.
 Makers put their games on Ruken. Each maker has a page with their games and links.
 Who can join
 You must be 13 or older to make an account.
-Sign-up is open to phone numbers in the United States and Canada.
-One person, one account. Use a phone number that's yours.
+Sign-up is open in the United States and Canada.
+One person, one account. Use a phone number or email that's yours.
 If you're under 18, you don't see games made for adults.
 Before your first 18+ game, Didit checks your age.
 Your account

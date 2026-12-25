@@ -1,9 +1,12 @@
 import { afterAll, beforeAll, beforeEach, expect, it } from "bun:test";
 import { accountsOf, closeForGood, newBrowserValue } from "../../../src/features/accounts/accounts.ts";
+import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { isTaken, undoHold } from "../../../src/features/accounts/repository.ts";
 import { bannedPhoneKey } from "../../../src/lib/server/keys.ts";
 import { createFakeMailer } from "../../../src/lib/server/mail.ts";
 import { createFakeTexter } from "../../../src/lib/server/text.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "./database.ts";
 
@@ -12,6 +15,7 @@ const clock = new TestClock(new Date().toISOString()), secret = "test-secret-lon
 let texter = createFakeTexter(), mailer = createFakeMailer(), moved = false;
 const tasks: Promise<void>[] = [];
 const root = {
+  parentAsks: {},
   auth: { baseURL: "http://localhost:5173", secret, production: false },
   get mailer() { return mailer; },
   get texter() { return moved ? { ...texter, changedHands: async () => "yes" as const } : texter; },
@@ -165,4 +169,28 @@ it("keeps an address that waits for a country once, and forgets it", async () =>
   expect(await waiting()).toEqual([{ email: "waits@example.com", phoneNumber: null, countryCode: "GB" }]);
   for (const data of [{ countryCode: "GB" }, { countryCode: "GB", email: "both@example.com", phoneNumber: "+447700900001" }])
     expect(await database.prisma.countryWaitlist.create({ data }).then(() => "kept", () => "refused")).toBe("refused");
+});
+
+it("knows a teen's own inbox in another spelling, and keeps a parent's address only as a hash", async () => {
+  const { id, email } = await join("teen@example.com"), db = database.prisma;
+  await db.user.update({ where: { id }, data: { name: "Sam", adultOn: new Date(clock.epochMs() + 500 * 86400000) } });
+  const ask = (to: string) => service.parents().ask(id, { name: "Sam", country: "US", phone: "", email: to }, "https://ruken.test");
+  for (const own of [email, "teen+mum@example.com"]) expect(await ask(own)).toBe("own");
+  expect(await ask("mum")).toBe("bad-number");
+  expect(await ask("mum@example.com")).toBe("texted");
+  expect(mailer.last("mum@example.com")).toEqual({ subject: "Sam asked you about Ruken", body: expect.stringMatching(/^Your teen Sam asked .*https:\/\/ruken\.test\/parent\/\S+$/) });
+  expect(JSON.stringify(await db.parentAsk.findMany({ where: { teenUserId: id } }))).not.toContain("mum");
+});
+
+it("forgets the address and everything kept by it when the account is gone", async () => {
+  const { id, email } = await join("leaves@example.com"), db = database.prisma;
+  expect(await service.signIn(email, "notright", address)).toBe("wrongpw");
+  expect(await service.forgot(email, "192.0.2.9")).toBe("sent");
+  await settled();
+  await requestDeletion({ prisma: db, clock }, id);
+  clock.advance(15 * 86400000);
+  await purgeDueAccounts({ prisma: db, clock, files: new MemoryFileStore(), secret, money: leavers(false, clock, db) });
+  expect(await db.user.findUnique({ where: { id }, select: { email: true, emailVerified: true } })).not.toMatchObject({ email });
+  expect(await db.verification.count({ where: { identifier: { startsWith: email } } })).toBe(0);
+  expect(await isTaken(db, email, bannedPhoneKey(secret))).toBe(false);
 });

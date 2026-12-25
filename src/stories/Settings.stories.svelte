@@ -55,6 +55,12 @@
 <Story asChild name="sphone sppw"><AppShell><SettingsScreen {visit} {settings} section="phone" /></AppShell></Story>
 <Story asChild name="sphone"><AppShell><SettingsScreen {visit} {settings} section="phone" sample="phone" /></AppShell></Story>
 <Story asChild name="scode"><AppShell><SettingsScreen {visit} {settings} section="phone" sample="confirm" /></AppShell></Story>
+<Story asChild name="settings, email alone"><AppShell><SettingsScreen {visit} settings={{...settings, ending: "", email: "ro•••@example.com"}} /></AppShell></Story>
+<Story asChild name="semail first"><AppShell><SettingsScreen {visit} {settings} section="email" /></AppShell></Story>
+<Story asChild name="semail"><AppShell><SettingsScreen {visit} {settings} section="email" sample="email" /></AppShell></Story>
+<Story asChild name="semail change"><AppShell><SettingsScreen {visit} settings={{...settings, email: "ro•••@example.com"}} section="email" sample="email" /></AppShell></Story>
+<Story asChild name="semail code"><AppShell><SettingsScreen {visit} {settings} section="email" sample="confirm" /></AppShell></Story>
+<Story asChild name="sphone, email alone"><AppShell><SettingsScreen {visit} settings={{...settings, ending: "", email: "ro•••@example.com"}} section="phone" sample="phone" /></AppShell></Story>
 <Story asChild name="spass"><AppShell><SettingsScreen {visit} {settings} section="password" /></AppShell></Story>
 <Story asChild name="sdev"><AppShell><SettingsScreen {visit} {settings} section="devices" /></AppShell></Story>
 <Story asChild name="slang"><AppShell><SettingsScreen {visit} {settings} section="language" /></AppShell></Story>

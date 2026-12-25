@@ -75,7 +75,7 @@ export interface CareCard {
 export interface CareQueue { steps: string[]; cards: CareCard[]; more: boolean }
 export type CareAction = "care-write" | "care-leave" | "care-details";
 /** What a call to 911 needs. */
-export interface CareDetails { phone: string | null; place: string | null }
+export interface CareDetails { phone: string | null; /** For someone who signs in with one. */ email?: string; place: string | null }
 /** What our AI asks a person, shown before the first page of the rest too. `more`: there are more than fit. */
 export interface Flagged { posts: FlaggedPost[]; labels: FlaggedLabel[]; floods: Flood[]; more: boolean }
 export interface HeldClip {

@@ -16,7 +16,7 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   let { settings, eventsOf, games = 0, gamesLabel, fromPeople = false, membershipLabel, membershipValue, peopleLabel, peopleValue, friendsLabel, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample, lastPay, deleteReady = true }: {
-    settings: Settings; /** Whose events a no deletes, as the page has it. */ eventsOf?: string | null; games?: number; gamesLabel?: string; fromPeople?: boolean; membershipLabel?: string; membershipValue?: string; peopleLabel?: string; peopleValue?: string; friendsLabel?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "confirm" | "ask";
+    settings: Settings; /** Whose events a no deletes, as the page has it. */ eventsOf?: string | null; games?: number; gamesLabel?: string; fromPeople?: boolean; membershipLabel?: string; membershipValue?: string; peopleLabel?: string; peopleValue?: string; friendsLabel?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "email" | "confirm" | "ask";
     /** For someone who is owed money, on the delete card and while the 14 days run: when it goes and what is paid first, in place of the first line. */ lastPay?: Snippet<[day: string]>;
     deleteReady?: boolean;
   } = $props();
@@ -85,7 +85,8 @@
           <Row title={gamesLabel} value={games ? String(games) : undefined}
             onclick={navigate(games ? "/make" : "/studio")} />
         {/if}
-        <Row title={w.phone} value={settings.ending && "•••• " + settings.ending} onclick={navigate("/settings/phone")} />
+        <Row title={w.phone} value={settings.ending ? "•••• " + settings.ending : w.add} onclick={navigate("/settings/phone")} />
+        <Row title={words.field.email} value={settings.email || w.add} onclick={navigate("/settings/email")} />
         <Row title={words.gettingIn.password} onclick={navigate("/settings/password")} />
         <Row title={w.devices} value={w.places(settings.count)} onclick={navigate("/settings/devices")} />
         {#if membershipLabel}<Row title={membershipLabel} value={membershipValue} onclick={navigate("/settings/membership")} />{/if}

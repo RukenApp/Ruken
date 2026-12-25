@@ -77,7 +77,7 @@ export const words = {
     fan: "Bring a fan, and for their first 12 months half of their makers' share is yours, whatever they play.",
     seePaid: "See how makers are paid",
     how: "How to send a game in",
-    join: { title: "Join Ruken", detail: "With a US or Canadian phone number. It's free." },
+    join: { title: "Join Ruken", detail: "With your phone number or email. It's free." },
     add: { title: "Add your game", detail: "Open Studio, connect GitHub and choose your game's files. Add clips of it being played." },
     try: { title: "Try it, then send it", detail: "Play it on Ruken yourself first. Then press Send for a check." },
     /** The sentence from `looks` comes before this one. */

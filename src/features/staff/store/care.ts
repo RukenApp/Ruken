@@ -62,5 +62,5 @@ export const answerCare = (id: string, by: Decider, answer: "wrote" | "left", at
 /** Whose card this is, while it waits. */
 export const careFor = async (id: string) => (await prisma().aiFlag.findFirst({ where: { id, kind: "care", decidedAt: null }, select: { personId: true } }))?.personId;
 /** Their phone number and where they live, for a call to 911. The line that says why is written first, as on their account page. */
-export const careDetails = (personId: string, by: Presser, why: string) => underWhy(personId, by, { why, detail: { why: "danger" } }, async (tx, phone) =>
-  ({ phone, ...await tx.user.findUniqueOrThrow({ where: { id: personId }, select: { countryCode: true, regionCode: true } }) }));
+export const careDetails = (personId: string, by: Presser, why: string) => underWhy(personId, by, { why, detail: { why: "danger" } }, async (tx, phone, email) =>
+  ({ phone, email, ...await tx.user.findUniqueOrThrow({ where: { id: personId }, select: { countryCode: true, regionCode: true } }) }));

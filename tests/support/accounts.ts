@@ -22,10 +22,11 @@ export function accountFixture(page: Page, info: TestInfo, area: string) {
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
   const phone = phoneOf(info, area);
   const numberHash = createHmac("sha256", secret).update("phone:" + phone).digest("hex");
-  const text = async () => (await page.request.get("/api/test-sink/texts", { params: { number: phone } })).json();
-  async function readCode() {
-    await expect.poll(async () => (await text())?.code).toMatch(/^\d{6}$/);
-    return (await text()).code as string;
+  const text = async (to = phone) => (await page.request.get("/api/test-sink/texts", { params: { number: to } })).json();
+  /** The last code sent to their number, or to an address. */
+  async function readCode(to = phone) {
+    await expect.poll(async () => (await text(to))?.code).toMatch(/^\d{6}$/);
+    return (await text(to)).code as string;
   }
   return { db, phone, numberHash, text, readCode,
     button: (name: string) => page.getByRole("dialog").getByRole("button", { name, exact: true }),
