@@ -1,8 +1,10 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import type { RunInBackground } from "./ports.ts";
-import { type AccountDatabase, accountByPhone } from "./repository.ts";
-import { textFailureCode, type Texter } from "../../lib/server/text.ts";
+import { type AccountDatabase, accountBy } from "./repository.ts";
+import type { Mailer } from "../../lib/server/mail.ts";
+import type { Texter } from "../../lib/server/text.ts";
+import { sendFailureCode, sendNotice } from "./notices.ts";
 import {
   clearSignInFailures,
   recordWrongPassword,
@@ -10,7 +12,7 @@ import {
   reserveSignInAttempt,
   type SignInGuards,
 } from "./sign-in-guards.ts";
-import { signInPausedText } from "./text-words.ts";
+import { signInPausedText, SUBJECTS } from "./text-words.ts";
 
 // The account-level pause on password sign-in: at most ten password guesses for one phone number
 // inside an hour, and a wrong tenth pauses password sign-in for that number for an hour. The rules
@@ -45,6 +47,7 @@ export interface SignInPauseOptions {
   guards: SignInGuards;
   prisma: AccountDatabase;
   texter: Texter;
+  mailer: Mailer;
   /** BETTER_AUTH_URL: the address the notice's link points at. */
   siteUrl: string;
   /** Called with a line of text when the notice could not be sent. Gets no number. */
@@ -69,16 +72,15 @@ function numberOf(body: unknown): string | undefined {
 }
 
 export function signInPausePlugin(options: SignInPauseOptions): BetterAuthPlugin {
-  const { guards, prisma, texter, siteUrl, log, runInBackground } = options;
+  const { guards, prisma, texter, mailer, siteUrl, log, runInBackground } = options;
 
   /** Tells the account's owner their password sign-in is paused. Never throws: it runs after the answer is decided. */
   async function sendPauseNotice(number: string): Promise<void> {
     try {
-      const user = await accountByPhone(prisma, number);
-      if (user?.phoneNumber == null) return;
-      await texter.send({ to: user.phoneNumber, line: "account", body: signInPausedText(siteUrl) });
+      if (await accountBy(prisma, number) === null) return;
+      await sendNotice({ texter, mailer }, number, { subject: SUBJECTS.signInPaused, body: signInPausedText(siteUrl) });
     } catch (error) {
-      log(`sign-in pause notice not sent: ${textFailureCode(error)}`);
+      log(`sign-in pause notice not sent: ${sendFailureCode(error)}`);
     }
   }
 
@@ -99,7 +101,7 @@ export function signInPausePlugin(options: SignInPauseOptions): BetterAuthPlugin
                 code: SIGN_IN_PAUSED,
               });
             }
-            const account = await accountByPhone(prisma, number);
+            const account = await accountBy(prisma, number);
             if (account === null) {
               const typed = (ctx.body as { password?: unknown } | undefined)?.password;
               await ctx.context.password.verify({

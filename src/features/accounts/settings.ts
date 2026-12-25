@@ -12,7 +12,10 @@ export interface Settings {
   handle: string;
   /** What else a new address changes for them, in words. */
   addressNote?: string;
+  /** The last four numbers of their phone, or empty for someone who has none here. */
   ending: string;
+  /** The email they sign in with, mostly hidden, or empty for someone who has none. */
+  email: string;
   count: number;
   maker: boolean;
   teen: boolean;

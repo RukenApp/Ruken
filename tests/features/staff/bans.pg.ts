@@ -263,7 +263,7 @@ it("bans the number that is on the account, though it changes at the same moment
     const { id, phoneNumber } = await signedIn(), ask = await asked("theo", id);
     await db.account.create({ data: { userId: id, providerId: "credential", accountId: id, password: "hash" } });
     const { id: sessionId } = await db.session.findFirstOrThrow({ where: { userId: id } });
-    await Promise.all([send("sam", ask, yes), repository(db, systemClock).replacePhone({ userId: id, sessionId } as never, phoneNumber, "hash", numberOf(++made))]);
+    await Promise.all([send("sam", ask, yes), repository(db, systemClock).replaceName({ userId: id, sessionId } as never, { phoneNumber, email: null }, "hash", numberOf(++made))]);
     expect(await isBanned((await db.user.findUniqueOrThrow({ where: { id } })).phoneNumber!)).toBe(true);
   }
 }, 30_000);

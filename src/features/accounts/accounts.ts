@@ -17,6 +17,7 @@ import { DiditAgeVerifier } from "./didit.ts";
 import { FakeAgeVerifier } from "./fake-age-check.ts";
 import { COUNTRIES, countryOf, minAgeIn, regionSetsAge } from "./countries.ts";
 import { typedNumber, hashNumber } from "./phone.ts";
+import { isEmail, typedEmail } from "./email.ts";
 import { ageBand, ageCheck, isAdultOn, type BirthDate } from "./age.ts";
 import { keepPending, takePending } from "./pending-sign-up.ts";
 import { makeAccount, removeHalfMadeAccount } from "./sign-up-account.ts";
@@ -37,6 +38,9 @@ export { setBirthDate, isKnownAdult } from "./birthday.ts";
 export { typedNumber, shownAs } from "./phone.ts";
 export type { ParentChoice, ParentPage } from "./parent-asks.ts";
 export type { HeldSession, WaitingSession } from "./ports.ts";
+
+/** Codes one place can ask for in half a day to join with an email. The limiter keeps nothing longer than a day. */
+const EMAIL_SIGN_UPS = { max: 10, windowMs: 12 * 60 * 60_000 };
 
 /** Strikes and suspensions. */
 export const standing = (db = database(), clock = systemClock) => standingRows(db, clock);
@@ -96,13 +100,20 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
         await removeHalfMadeAccount(db, user.id);
         return "failed" as const;
       }
-      root.runInBackground(() => root.texter.codeUsed(number));
+      if (!isEmail(number)) root.runInBackground(() => root.texter.codeUsed(number));
       return { cookies: response.headers.getSetCookie(), adult: isAdultOn(kept.adultOn, clock) };
     });
   }
+  /**
+   * What the form says somebody signs in with, written one way: the address when it has one, else the number. Null when it can't be
+   * one. From here on both are called `number`: every limit, code and pause below holds for either (auth.ts).
+   */
+  const nameOf = ({ country, phone, email }: { country: string; phone: string; email?: string }) =>
+    email ? typedEmail(email, production) : typedNumber(country, phone);
   return {
     auth,
     clock,
+    nameOf,
     credentials: credentials({ db, clock, root, auth, limiter, send: (path, address, body) => postPhone(path, address, body, true), codeFailure, codeWent: async () => await resetWent ?? "failed" }),
     available: rows.available,
     revoke: rows.revoke,
@@ -123,15 +134,17 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       if (!info) return null;
       return { identity: await rows.identity(info.sessionId, info.userId), setCookies: info.setCookies ?? [] };
     },
-    async beginSignUp(input: { country: string; region: string | null; phone: string; birthDate: BirthDate; password: string; browser: string; address: string }) {
+    async beginSignUp(input: { country: string; region: string | null; phone: string; email?: string; birthDate: BirthDate; password: string; browser: string; address: string }) {
       const country = countryOf(input.country);
       if (!country) return "closed";
       if (regionSetsAge(country) && !country.subdivisions?.some(r => r.code === input.region)) return "no-region";
       const age = ageCheck(input.birthDate, clock, minAgeIn(input.country, input.region));
       if (age.kind === "invalid" || age.kind === "too-young") return age.kind;
-      const number = typedNumber(input.country, input.phone);
-      if (!number || (!production && !isMadeUpNumber(number))) return "bad-phone";
+      const number = nameOf(input);
+      if (!number || (!production && !isEmail(number) && !isMadeUpNumber(number))) return "bad-phone";
       if (!input.browser || input.password.length < 8 || input.password.length > 128) return "invalid";
+      // New addresses are free to make and numbers are not, so one place gets fewer goes at them in a day.
+      if (isEmail(number) && !(await limiter.hit(`api:signup-email:${input.address}`, EMAIL_SIGN_UPS)).allowed) return "too-many";
       const context = await auth().$context;
       const passwordHash = await context.password.hash(input.password);
       await keepPending(pending, { number, browser: input.browser, passwordHash, adultOn: new Date(age.adultOn) });
@@ -161,17 +174,18 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       if (answer.status === 429) return "many";
       return answer.status === 401 ? "wrongpw" : "failed";
     },
-    async waitlist(country: string, phone: string, address: string) {
+    async waitlist(country: string, phone: string, address: string, email?: string) {
       if (!secret) return 503;
       const entry = COUNTRIES.find(c => c.code === country && !c.open);
-      if (!entry || !/^\+[1-9]\d{7,14}$/.test(phone) || (production && !phone.startsWith(entry.dialing)) ||
-          (!production && !isMadeUpNumber(phone))) return 400;
+      const typed = email ? typedEmail(email, production) : null;
+      if (!entry || (email ? !typed : !/^\+[1-9]\d{7,14}$/.test(phone) || (production && !phone.startsWith(entry.dialing)) ||
+          (!production && !isMadeUpNumber(phone)))) return 400;
       if (!(await limiter.hit(`api:waitlist:${hashNumber(address, secret)}`, { max: 10, windowMs: 3600000 })).allowed) return 429;
-      await rows.waitlist(country, phone);
+      await rows.waitlist(country, typed ?? phone);
       return 200;
     },
     parents: (teenPersonal = false) => createParentAsks({
-      db, clock, texting: () => ({ secret, texter: root.texter }), teenPersonal: () => teenPersonal,
+      db, clock, texting: () => ({ secret, texter: root.texter, mailer: root.mailer, production }), teenPersonal: () => teenPersonal,
       limits: () => readParentAskLimits(root.parentAsks.limits, console.warn),
     }),
     async startAgeCheck(userId: string, returnUrl: string) {

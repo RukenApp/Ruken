@@ -2,6 +2,7 @@ import { createHmac } from "node:crypto";
 import type { Viewer } from "./ports.ts";
 import { sessionDetails } from "./session-label.ts";
 import { hashNumber } from "./phone.ts";
+import { inboxOf, isEmail, maskedEmail, namesOf, signsInWith, type SignsInWith } from "./email.ts";
 import { isSignInPaused, SIGN_IN_FAILURE_LIMIT, SIGN_IN_KEPT_MS, SIGN_IN_PAUSE_MS, SIGN_IN_WINDOW_MS } from "./sign-in-guard.ts";
 import type { ComputerDeps, AnswerResult } from "./computer-keys.ts";
 import type { PendingSignUp } from "./pending-sign-up.ts";
@@ -21,7 +22,24 @@ import { DAYS_OFF, daysAfter, fadesAfter, nextStep, saidReason, strikeState, typ
 export type AccountDatabase = PrismaClient;
 export type AccountTx = Prisma.TransactionClient;
 export const database = prisma;
-export const authAdapter = (db: AccountDatabase) => prismaAdapter(db, { provider: "postgresql" });
+/** The account that signs in with this number or address. A stand-in address, which nobody proved, finds nobody. */
+const signsInAs = (name: string) => isEmail(name) ? { email: name, emailVerified: true } : { phoneNumber: name };
+/**
+ * better-auth's phone plugin looks people up by `phoneNumber`, and an address goes through it too (auth.ts). So a look for an
+ * address there is turned into one for the account that proved it.
+ */
+export function authAdapter(db: AccountDatabase): ReturnType<typeof prismaAdapter> {
+  const make = prismaAdapter(db, { provider: "postgresql" });
+  return options => {
+    const adapter = make(options);
+    return { ...adapter, findOne: query => {
+      const [only, ...others] = query.where;
+      const name = query.model === "user" && only?.field === "phoneNumber" && !others.length ? only.value : null;
+      return adapter.findOne(typeof name !== "string" || !isEmail(name) ? query :
+        { ...query, where: Object.entries(signsInAs(name)).map(([field, value]) => ({ field, value })) });
+    } };
+  };
+}
 
 /**
  * Whether money hangs on an account: they paid, they earned or are owed, a pay of theirs was listed or sent, they saved a way to be paid, or
@@ -42,29 +60,37 @@ export const heldAt = (now: Date) => ({ liftedAt: null, OR: [{ until: null }, { 
 const running = (now: Date) => ({ where: heldAt(now), orderBy: { until: "desc" } }) satisfies Prisma.User$holdsArgs;
 const longestHold = (now: Date) => ({ ...running(now), take: 1 }) satisfies Prisma.User$holdsArgs;
 
-/** A banned number as it is kept: a keyed hash of the whole number, so a copy of the table names nobody. */
-const bannedHash = (phoneNumber: string, key: Uint8Array) => createHmac("sha256", key).update(phoneNumber).digest("hex");
+/** A banned number or inbox as it is kept: a keyed hash of the whole of it, so a copy of the table names nobody. */
+const bannedHash = (name: string, key: Uint8Array) => createHmac("sha256", key).update(isEmail(name) ? inboxOf(name) : name).digest("hex");
+/** What a ban on this person keeps: a hash of each thing they sign in with. */
+const bannedHashes = (user: Parameters<typeof signsInWith>[0], key: Uint8Array) => namesOf(signsInWith(user)).map(name => bannedHash(name, key));
+const waysIn = { phoneNumber: true, email: true, emailVerified: true } as const;
 /**
- * Whether nobody can join with this number, because an account has it or because it was banned. Nothing says which, so a ban
+ * Whether nobody can join with this number or address, because an account has it or because it was banned. Nothing says which, so a ban
  * is never given away.
  */
-export async function isTaken(db: AccountDatabase, phoneNumber: string, key: Uint8Array) {
+export async function isTaken(db: AccountDatabase, name: string, key: Uint8Array) {
   // Always both, so that how long it takes says nothing either.
-  const found = await Promise.all([db.user.count({ where: { phoneNumber } }), db.bannedPhone.count({ where: { phoneHash: bannedHash(phoneNumber, key) } })]);
+  const found = await Promise.all([db.user.count({ where: signsInAs(name) }), db.bannedPhone.count({ where: { phoneHash: bannedHash(name, key) } })]);
   return found.some(count => count > 0);
 }
+
+/** Still signs in with exactly these, so nothing saved over a change that came in between. */
+const stillSignsInWith = ({ phoneNumber, email }: SignsInWith) =>
+  ({ phoneNumber, ...email === null ? { emailVerified: false } : { email, emailVerified: true } });
 
 export function repository(db: AccountDatabase, clock: Clock) {
   return {
     async settings(id: string) {
       const user = await db.user.findUniqueOrThrow({ where: { id }, select: {
-        name: true, phoneNumber: true, adultOn: true, feedPersonal: true,
+        name: true, ...waysIn, adultOn: true, feedPersonal: true,
         makerPage: { select: { handle: true } },
         parentAsks: { orderBy: { askedAt: "desc" }, take: 1, select: { answer: true } },
         _count: { select: { sessions: { where: { expiresAt: { gt: new Date(clock.epochMs()) } } } } },
       } });
+      const { phoneNumber, email } = signsInWith(user);
       return {
-        name: user.name, handle: user.makerPage?.handle ?? "", ending: user.phoneNumber?.slice(-4) ?? "",
+        name: user.name, handle: user.makerPage?.handle ?? "", ending: phoneNumber?.slice(-4) ?? "", email: email === null ? "" : maskedEmail(email),
         count: user._count.sessions, teen: !isAdultOn(user.adultOn, clock), learning: user.feedPersonal,
         refused: user.parentAsks[0]?.answer === "no",
         maker: !!await db.game.count({ where: { makerUserId: id, state: "live" } }),
@@ -94,21 +120,23 @@ export function repository(db: AccountDatabase, clock: Clock) {
     }),
     /** Null for an account that isn't active any more. */
     credentials: (id: string) => db.user.findUnique({ where: { id, status: "active" }, select: {
-      phoneNumber: true, accounts: { where: { providerId: "credential" }, select: { password: true } },
+      ...waysIn, accounts: { where: { providerId: "credential" }, select: { password: true } },
     } }),
-    async replacePhone(viewer: Viewer, old: string, hash: string, phoneNumber: string) {
+    /** Saves a new number or address, in place of the one of its kind they had, if they had one. */
+    async replaceName(viewer: Viewer, old: SignsInWith, hash: string, next: string) {
       try {
         const now = new Date(clock.epochMs());
         return await db.$transaction(async tx => {
           // A ban holds this row until it has kept the number that is on it and ended the session asked for below.
           await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${viewer.userId} FOR UPDATE`;
           const { count } = await tx.user.updateMany({
-            where: { id: viewer.userId, phoneNumber: old, status: "active",
+            where: { id: viewer.userId, ...stillSignsInWith(old), status: "active",
               accounts: { some: { providerId: "credential", password: hash } },
               sessions: { some: { id: viewer.sessionId, expiresAt: { gt: now } } } },
-            data: { phoneNumber, phoneNumberVerified: true, phoneConfirmedAt: now },
+            data: isEmail(next) ? { email: next, emailVerified: true } : { phoneNumber: next, phoneNumberVerified: true, phoneConfirmedAt: now },
           });
-          if (count) await tx.countryWaitlist.deleteMany({ where: { phoneNumber: old } });
+          const gone = isEmail(next) ? old.email : old.phoneNumber;
+          if (count && gone !== null) await tx.countryWaitlist.deleteMany({ where: isEmail(gone) ? { email: gone } : { phoneNumber: gone } });
           return count > 0;
         });
       } catch (error) {
@@ -116,12 +144,12 @@ export function repository(db: AccountDatabase, clock: Clock) {
         throw error;
       }
     },
-    replacePassword({ userId, sessionId }: Viewer, phoneNumber: string, old: string, password: string) {
+    replacePassword({ userId, sessionId }: Viewer, names: SignsInWith, old: string, password: string) {
       return db.$transaction(async tx => {
         await lockComputers(tx, userId);
         const changed = await tx.account.updateMany({
           where: { userId, providerId: "credential", password: old,
-            user: { status: "active", phoneNumber, sessions: { some: { id: sessionId, expiresAt: { gt: new Date(clock.epochMs()) } } } } },
+            user: { status: "active", ...stillSignsInWith(names), sessions: { some: { id: sessionId, expiresAt: { gt: new Date(clock.epochMs()) } } } } },
           data: { password },
         });
         if (!changed.count) return false;
@@ -171,7 +199,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
     // Only a verified reset clears this device's password attempts. Other limits and devices stay intact.
     clearPasswordAttempts: (numberHash: string, address: string) =>
       db.rateLimit.deleteMany({ where: { key: `api:auth:/sign-in/phone-number:${address}:${numberHash}` } }),
-    isTaken: (phoneNumber: string, key: Uint8Array) => isTaken(db, phoneNumber, key),
+    isTaken: (name: string, key: Uint8Array) => isTaken(db, name, key),
     async whoIs(id: string) {
       const user = await db.user.findUniqueOrThrow({ where: { id }, select: {
         phoneNumber: true, makerPage: { select: { handle: true } },
@@ -229,9 +257,14 @@ export function repository(db: AccountDatabase, clock: Clock) {
       return count ? "saved" : "failed";
     },
 
-    async waitlist(countryCode: string, phoneNumber: string) {
-      const data = { countryCode, phoneNumber };
-      await db.countryWaitlist.upsert({ where: { phoneNumber_countryCode: data }, update: {}, create: data });
+    async waitlist(countryCode: string, name: string) {
+      if (isEmail(name)) {
+        const data = { countryCode, email: name };
+        await db.countryWaitlist.upsert({ where: { email_countryCode: data }, update: {}, create: data });
+      } else {
+        const data = { countryCode, phoneNumber: name };
+        await db.countryWaitlist.upsert({ where: { phoneNumber_countryCode: data }, update: {}, create: data });
+      }
     },
 
     async recordAttempt(userId: string, provider: string, providerSessionId: string) {
@@ -264,8 +297,9 @@ export function repository(db: AccountDatabase, clock: Clock) {
   };
 }
 
-export function accountByPhone(db: AccountDatabase, phoneNumber: string) {
-  return db.user.findUnique({ where: { phoneNumber }, select: { id: true, phoneNumber: true, paperEmail: true } });
+/** The account that signs in with this number or address. */
+export function accountBy(db: AccountDatabase, name: string) {
+  return db.user.findFirst({ where: signsInAs(name), select: { id: true, ...waysIn, paperEmail: true } });
 }
 
 export function recordBirthday(db: AccountDatabase, id: string, adultOn: Date) {
@@ -462,17 +496,18 @@ export function dropPending(db: Pick<AccountDatabase, "pendingSignUp">, numberHa
 }
 
 /**
- * A code is kept by the number (and, for a password reset, by the number and a suffix), a mail link by address or by the person's
- * id, so every way is cleared. A sign-up kept for the number goes too.
+ * A code is kept by the number or address (and, for a password reset, by it and a suffix), a mail link by the person's id, so every
+ * way is cleared. A sign-up kept for either goes too.
  */
 async function forgetCodes(tx: Prisma.TransactionClient, person: { userId: string; email: string; phoneNumber: string | null }, secret: string) {
   const { userId, email, phoneNumber } = person;
-  const kept = [{ identifier: email }, { value: email }, { value: userId }];
-  if (phoneNumber !== null) {
-    kept.push({ identifier: phoneNumber }, { identifier: `${phoneNumber}-request-password-reset` });
-    await dropPending(tx, hashNumber(phoneNumber, secret));
-    await clearSignInFailures({ db: tx, secret }, phoneNumber);
-    await tx.countryWaitlist.deleteMany({ where: { phoneNumber } });
+  const kept: Prisma.VerificationWhereInput[] = [{ value: email }, { value: userId }];
+  // A stand-in address has none of these, and looking costs nothing.
+  for (const name of namesOf({ phoneNumber, email })) {
+    kept.push({ identifier: name }, { identifier: `${name}-request-password-reset` });
+    await dropPending(tx, hashNumber(name, secret));
+    await clearSignInFailures({ db: tx, secret }, name);
+    await tx.countryWaitlist.deleteMany({ where: isEmail(name) ? { email: name } : { phoneNumber: name } });
   }
   await tx.verification.deleteMany({ where: { OR: kept } });
 }
@@ -484,7 +519,7 @@ export async function saveCredential(db: AccountDatabase, input: PendingSignUp &
     if (await tx.account.count({ where: { userId, providerId: "credential" } })) throw new Error("Account already exists");
     await tx.account.create({ data: { userId, providerId: "credential", accountId: userId, password: passwordHash } });
     await tx.user.updateMany({ where: { id: userId, adultOn: null }, data: { adultOn } });
-    await tx.user.update({ where: { id: userId }, data: { phoneConfirmedAt: now } });
+    await tx.user.updateMany({ where: { id: userId, phoneNumber: { not: null } }, data: { phoneConfirmedAt: now } });
     await dropPending(tx, numberHash);
   });
 }
@@ -723,9 +758,9 @@ export async function closeForGood(tx: StandingTx, userId: string, { reason, cal
 }): Promise<Awaited<ReturnType<typeof closable>>["refusal"]> {
   const { refusal } = await closable(tx, userId, at);
   if (refusal) return refusal;
-  const { phoneNumber } = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { phoneNumber: true } });
+  const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: waysIn });
   await tx.accountHold.create({ data: { userId, kind: "for_good", reason, fromAt: at, madeById: calledById } });
-  if (phoneNumber) await tx.bannedPhone.createMany({ data: [{ phoneHash: bannedHash(phoneNumber, phoneKey), at }], skipDuplicates: true });
+  await tx.bannedPhone.createMany({ data: bannedHashes(user, phoneKey).map(phoneHash => ({ phoneHash, at })), skipDuplicates: true });
   await tx.session.deleteMany({ where: { userId } });
   await tx.computerKey.deleteMany({ where: { userId } });
   await tx.computerSignIn.deleteMany({ where: { userId } });
@@ -739,16 +774,16 @@ export const undoStrike = async (tx: StandingTx, id: string, { by, at }: { by: s
 
 /**
  * Ends one suspension, or opens an account that was closed for good, in the transaction of the second look that says the
- * first call was wrong. The strike it came from goes too, so the next one isn't harder for it, and a number that was banned
- * can be used again. Any other suspension runs on. Answers false when this one had ended by then.
+ * first call was wrong. The strike it came from goes too, so the next one isn't harder for it, and a number or address that was
+ * banned can be used again. Any other suspension runs on. Answers false when this one had ended by then.
  */
 export async function undoHold(tx: StandingTx, id: string, { by, at, phoneKey }: { by: string; at: Date; phoneKey: Uint8Array }): Promise<boolean> {
-  const hold = await tx.accountHold.findFirst({ where: { id, ...heldAt(at) }, select: { kind: true, strikeId: true, user: { select: { phoneNumber: true } } } });
+  const hold = await tx.accountHold.findFirst({ where: { id, ...heldAt(at) }, select: { kind: true, strikeId: true, user: { select: waysIn } } });
   if (!hold) return false;
-  const lifted = { liftedAt: at, liftedById: by }, { phoneNumber } = hold.user;
+  const lifted = { liftedAt: at, liftedById: by };
   await tx.accountHold.update({ where: { id }, data: lifted });
   if (hold.strikeId) await undoStrike(tx, hold.strikeId, { by, at });
-  if (hold.kind === "for_good" && phoneNumber) await tx.bannedPhone.deleteMany({ where: { phoneHash: bannedHash(phoneNumber, phoneKey) } });
+  if (hold.kind === "for_good") await tx.bannedPhone.deleteMany({ where: { phoneHash: { in: bannedHashes(hold.user, phoneKey) } } });
   return true;
 }
 
@@ -1337,13 +1372,21 @@ async function takeGamesOff(
   }
 }
 
+/**
+ * Accounts visitors made on a preview: with a made-up number, or with an example address alone. One with a number and such an address
+ * may be a sample account that a visitor gave an address to, so it stays.
+ */
+const stalePreview = (cutoff: Date) => ({
+  OR: [{ email: { endsWith: "@preview.ruken.invalid" } }, { email: { endsWith: "@example.com" }, phoneNumber: null }], createdAt: { lt: cutoff },
+}) satisfies Prisma.UserWhereInput;
+
 export async function stalePreviewUsers(prisma: AccountDatabase, cutoff: Date) {
-  const stale = { email: { endsWith: "@preview.ruken.invalid" }, createdAt: { lt: cutoff } };
+  const stale = stalePreview(cutoff);
   return prisma.user.findMany({ where: stale, select: { id: true } });
 }
 
 export async function claimPreview(prisma: AccountDatabase, userId: string, now: Date, cutoff: Date) {
-  const stale = { email: { endsWith: "@preview.ruken.invalid" }, createdAt: { lt: cutoff } };
+  const stale = stalePreview(cutoff);
   return prisma.$transaction(async tx => {
     await lockComputers(tx, userId);
     const claimed = await tx.user.updateMany({
@@ -1393,7 +1436,7 @@ export function parentRepository(db: AccountDatabase, clock: Clock, lifetime: nu
       return db.$transaction(async (tx) => {
         // The teen's row is locked first, so two asks at once are counted one after the other.
         await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${teenUserId} FOR UPDATE`;
-        const user = await tx.user.findUnique({ where: { id: teenUserId, status: "active" }, select: { adultOn: true } });
+        const user = await tx.user.findUnique({ where: { id: teenUserId, status: "active" }, select: { adultOn: true, email: true, emailVerified: true } });
         if (user === null || isAdultOn(user.adultOn, clock)) return "adult" as const;
         if ((await tx.parentAsk.count({ where: { teenUserId, answer: "yes", revokedAt: null } })) > 0)
           return "has-yes" as const;
@@ -1403,13 +1446,12 @@ export function parentRepository(db: AccountDatabase, clock: Clock, lifetime: nu
         });
         if (today >= textsPerDay) return "too-many" as const;
         // A parent's number, never a teen's: not the teen's own, and not one on any account that is not a known adult's.
-        const holder = await tx.user.findUnique({
-          where: { phoneNumber: number },
-          select: { id: true, adultOn: true },
-        });
+        const holder = await tx.user.findFirst({ where: signsInAs(number), select: { id: true, adultOn: true } });
+        // Another spelling of the teen's own inbox is still their own.
+        const own = holder?.id === teenUserId || (isEmail(number) && user.emailVerified && inboxOf(user.email) === inboxOf(number));
         await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${phoneHash}, 0))`;
         const refused =
-          (holder !== null && (holder.id === teenUserId || !isAdultOn(holder.adultOn, clock))) ||
+          own || (holder !== null && !isAdultOn(holder.adultOn, clock)) ||
           // A parent who said no is not texted again by this teen.
           (await tx.parentAsk.count({ where: { teenUserId, phoneHash, answer: "no" } })) > 0 ||
           // One number is texted only so often a day, from every teen together, so nobody can flood a stranger's phone.
@@ -1423,7 +1465,7 @@ export function parentRepository(db: AccountDatabase, clock: Clock, lifetime: nu
             data: { teenUserId, phoneHash, tokenHash, askedAt: now(), revokedAt: now() },
             select: { id: true },
           });
-          return holder?.id === teenUserId ? "own" as const : "refused-number" as const;
+          return own ? "own" as const : "refused-number" as const;
         }
         // An ask that ran out of days is ended for good, so a teen only ever has one ask open.
         await tx.parentAsk.updateMany({

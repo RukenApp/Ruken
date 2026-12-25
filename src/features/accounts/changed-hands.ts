@@ -22,7 +22,7 @@ export type CodeWent = ResetChannel | "failed";
  * 1. since is the newest of the account's sessions and its last confirmation;
  * 2. Twilio says the number did not change hands since then: text;
  * 3. Twilio cannot say and the account never touched money: text (locking out everyone who never paid would be worse);
- * 4. otherwise (changed hands, or cannot say with money): the email the member pays with, or help when there is none.
+ * 4. otherwise (changed hands, or cannot say with money): the email they sign in or pay with, or help when there is none.
  */
 export async function resetChannel(
   deps: ResetChannelDeps,
@@ -36,8 +36,8 @@ export async function resetChannel(
 }
 
 /**
- * The code's email, for a member whose number may have changed hands. Sent to the email they paid with. The same code picks a new password
- * and says it's them before how they're paid is changed, so the line is true of both.
+ * The code's email: for someone who joins or signs in with an address, and for a member whose number may have changed hands. The same
+ * code joins, picks a new password, adds an address and says it's them before how they're paid is changed, so the line is true of all.
  */
 export function resetCodeMessage(to: string, code: string): MailMessage {
   return {

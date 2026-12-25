@@ -280,7 +280,7 @@ describe("a database that is not the preview's", () => {
     expect(writes).toEqual([]);
   });
 
-  it("counts every account outside the three synthetic domains", async () => {
+  it("counts every account outside the four synthetic domains", async () => {
     let asked: unknown;
     const db = {
       user: { count: async (args: unknown) => ((asked = args), 1), upsert: async () => null },
@@ -289,6 +289,7 @@ describe("a database that is not the preview's", () => {
     expect(asked).toEqual({ where: { NOT: { OR: [
       { email: { endsWith: "@test.ruken.invalid" } },
       { email: { endsWith: "@preview.ruken.invalid" } },
+      { email: { endsWith: "@example.com" } },
       { email: { endsWith: "@deleted.invalid" } },
     ] } } });
   });

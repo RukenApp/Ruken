@@ -76,6 +76,7 @@ export const words = {
     checkPhone: "We text a code to check it's yours.", savedPhone: "Phone number changed",
     changedPhone: (phone: string) => `From now on, sign in with ${phone}. We also texted your old number to say it changed.`,
     changedText: (site: string) => `Your Ruken phone number changed. If this wasn't you, visit ${site} for help.`,
+    emailChangedText: (site: string) => `Your Ruken email changed. If this wasn't you, visit ${site} for help.`,
     usedph: "Someone already uses this number on Ruken. Type a different one.",
     shutph: "Ruken isn't open in that country yet.", expired: "Time ran out. Please start again.",
     forgot: (end: string) => `We'll text a code to your phone, the one ending in ${end}. Then you pick a new password.`,

@@ -27,18 +27,19 @@ model User {
   friendSettings FriendSettings?
   id            String     @id @default(cuid(2))
   name          String
+  /// A sign-in too, once `emailVerified`: the person typed a code we sent there. Until then it is a stand-in ending `.invalid`,
+  /// because better-auth cannot do without one, and nothing is ever sent to it.
   email         String     @unique
   emailVerified Boolean    @default(false)
-  /// The sign-in. E.164: a "+" and 8 to 15 digits, one account for each. The column is named as better-auth's
-  /// phone-number plugin reads it. A person who deleted their account has it set to null.
+  /// A sign-in. E.164: a "+" and 8 to 15 digits, one account for each. The column is named as better-auth's
+  /// phone-number plugin reads it. Null for a person who joined with an email, or deleted their account.
   /// SQL: CHECK "User_phoneNumber_check".
   phoneNumber         String?   @unique
   phoneNumberVerified Boolean   @default(false)
   /// When the person last typed a code that proved they hold the number. Null until they have.
   phoneConfirmedAt    DateTime? @db.Timestamptz
   /// The address a member pays with, kept for the few legal emails and for a reset code when Twilio cannot say the
-  /// number is still theirs. Nobody types it into Ruken; checkout hands it over. Not the sign-in: `email` above is a
-  /// stand-in for better-auth, which cannot do without one.
+  /// number is still theirs. Nobody types it into Ruken; checkout hands it over. Not the sign-in, which is `email` above.
   paperEmail          String?
   image         String?
   status        UserStatus @default(active)
@@ -283,8 +284,8 @@ model RateLimit {
   lastRequest BigInt
 }
 
-/// Failed password sign-ins per phone number. Ten failures inside an hour pause password sign-in for
-/// that number for an hour. The key is a keyed hash of the number, not the user id: the
+/// Failed password sign-ins per phone number or email address (`hashNumber` takes either). Ten failures inside an hour pause
+/// password sign-in for that number for an hour. The key is a keyed hash of the number, not the user id: the
 /// table also holds numbers with no account, so a pause looks the same for every number and no
 /// stranger's number is stored in the clear. Rows expire by their own times (`windowStartedAt` + 1 h,
 /// `pausedUntil`), so no job is needed for the rules to be right. The hourly sweep deletes a row a day after
@@ -386,16 +387,18 @@ model ComputerSignIn {
   @@index([expiresAt])
 }
 
-/// SQL checks the two-letter country code and E.164 number. A row goes once its one text has been sent, and when the
-/// person changes their number or deletes their account. `notifiedAt` is set just before the text is sent, so it is never sent twice.
+/// SQL checks the two-letter country code, the E.164 number and the address, and that a row has one of the two. A row goes once its one text or email has been sent, and when
+/// the person changes that number or address or deletes their account. `notifiedAt` is set just before it is sent, so it is never sent twice.
 model CountryWaitlist {
   id          String    @id @default(cuid(2))
   countryCode String
-  phoneNumber String
+  phoneNumber String?
+  email       String?
   createdAt   DateTime  @default(now()) @db.Timestamptz
   notifiedAt  DateTime? @db.Timestamptz
 
   @@unique([phoneNumber, countryCode])
+  @@unique([email, countryCode])
   @@index([countryCode])
 }
 

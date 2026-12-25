@@ -492,7 +492,7 @@ export const words = {
     cleared: "Details cleared", factsCleared: "The lock was a mistake and nothing was reported, so we cleared their name, phone number and the rest about them. The account's id stays.",
     fact: {
       what: "What it is", file: "Type of file", sent: "Sent", seen: "Was it up before", locked: "Locked", account: "Account", name: "Name", address: "Page",
-      phone: "Phone", paidWith: "Email they pay with", adultOn: "Day they turn 18", place: "Country and region", joined: "Joined Ruken", signIn: "Signed in",
+      phone: "Phone", email: "Email they sign in with", paidWith: "Email they pay with", adultOn: "Day they turn 18", place: "Country and region", joined: "Joined Ruken", signIn: "Signed in",
       game: "Game", post: "Where it was", answers: "What it answers",
     },
     wasUp: "Yes", wasHeld: "No", postAt: (path: string) => "ruken.io" + path,
