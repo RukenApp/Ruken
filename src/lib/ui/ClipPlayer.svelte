@@ -196,7 +196,7 @@
   .contained video { object-fit: contain; }
   .backdrop, .clip[data-state="failed"] :is(video, .still) { filter: var(--clip-dim); transform: scale(var(--clip-blur-scale)); }
   .still :global(> *) { width: 100%; height: 100%; object-fit: cover; }
-  .middle { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; }
+  .middle { position: absolute; top: var(--clip-middle, 50%); left: 50%; transform: translate(-50%, -50%); display: grid; place-items: center; }
   .round { width: var(--target-big); height: var(--target-big); border-radius: var(--radius-round); }
   .failed { gap: var(--space-3); max-width: calc(100% - var(--space-6)); padding: var(--space-4) var(--space-5); border-radius: var(--radius-tile); font: var(--weight-strong) var(--text-md) / 1.3 var(--font-text); text-align: center; }
   .sound { position: absolute; bottom: var(--space-3); left: var(--space-3); display: flex; gap: var(--space-2); }

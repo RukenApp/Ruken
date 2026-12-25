@@ -86,4 +86,5 @@
   .screen :global(button.round) { width: var(--feed-round); height: var(--feed-round); }
   .empty { background: var(--felt); align-content: start; padding: var(--feed-empty-top) var(--space-3) var(--feed-bottom); }
   .video::after { content: ""; position: absolute; inset: 0; background: var(--feed-shade); pointer-events: none; }
+  @media (orientation: portrait) and (max-width: 37.5rem) { .video { --clip-middle: 35%; } }
 </style>

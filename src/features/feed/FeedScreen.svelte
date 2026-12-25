@@ -585,6 +585,7 @@
 </AppShell>
 <style>
   @media (orientation: portrait) and (max-width: 37.5rem) {
+    .feed { --clip-middle: 35%; }
     :global(body:has([data-feed]) .toast.top) {
       left: var(--feed-edge);
       max-width: calc(100% - var(--feed-clear) - var(--feed-edge));
