@@ -71,5 +71,5 @@ export const pressHelpChat: PressRun = async (access, fields, { locals, params: 
   // Their answer is kept whether or not the text goes.
   if (typeof done === "object" && done.answer) await textAnswer(locals.root, done.userId, done.answer).catch(cause => console.error("help chat: the text about an answer failed", cause instanceof Error ? cause.name : ""));
   const now = await chatRoom(access, chat, locals.root);
-  return typeof done === "object" ? Response.json(now) : Response.json({ says: { own: w.own[now.own ?? "yours"], fresh: w.fresh, changed: w.changedNow, busy: w.busy }[done], now }, { status: 409 });
+  return typeof done === "object" ? Response.json(now) : Response.json({ says: { own: w.own[now.own ?? "yours"], fresh: w.fresh, changed: w.changedNow, busy: w.busy, with_helper: w.withHelper }[done], now }, { status: 409 });
 };

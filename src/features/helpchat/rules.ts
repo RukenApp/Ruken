@@ -1,4 +1,5 @@
 import type { HelpPage, Helped, PersonWhy } from "../../lib/server/helper.ts";
+import { blot } from "../record/record.ts";
 
 // What the helper is told, and the checks on what it says. The checks are code, so no clever message can talk it out of them.
 
@@ -11,15 +12,20 @@ const AT_ONCE: readonly [PersonWhy, RegExp][] = [
   ["money", /\b(?:refund\w*|money back|chargeback|charged (?:me|twice)|unauthori[sz]ed)\b/i],
   ["asked", /\b(?:real|actual) (?:person|human)\b|\b(?:talk|speak|chat) (?:to|with) (?:a|an|some)? ?(?:person|human|someone|somebody)\b/i],
 ];
-/** A card's number, however it is spaced, and a number in the shape of a code Ruken texts. */
-const CARD = /(?<!\p{N})\p{N}(?:[ .-]?\p{N}){12,18}(?!\p{N})/gu, SIX = /(?<!\p{N})\p{N}{3}[ -]?\p{N}{3}(?!\p{N})/gu;
-/** Any other short number, in words that speak of a code. */
+/** A card's number, with up to three spaces, dots, dashes or slashes between its digits. */
+const CARD = /(?<!\p{N})\p{N}(?:[\s./-]{0,3}\p{N}){12,18}(?!\p{N})/gu;
+/** Six digits are the shape of a code Ruken texts. A count of that size is hidden too, which costs the helper less than a code costs its owner. */
+const SIX = /(?<!\p{N})\p{N}(?:[ -]?\p{N}){5}(?!\p{N})/gu;
+/** Any other short number, for words that speak of a code or hold a card. */
 const SHORT = /(?<!\p{N})\p{N}(?:[ -]?\p{N}){2,7}(?!\p{N})/gu, OF_CODES = /code|c[oó]digo|\b(?:pin|otp|cvv|cvc|password|passcode)\b|コード|코드|验证码|驗證碼/iu;
-/** What somebody wrote, without a card's number or a code. The helper never needs one. */
-export const hideNumbers = (words: string) => {
-  const hidden = words.replace(CARD, "•••").replace(SIX, "•••");
-  return OF_CODES.test(words) ? hidden.replace(SHORT, "•••") : hidden;
-};
+/**
+ * What somebody wrote, without a card's number, an email, a phone number, a birth date or a code. The helper never needs one. The longest
+ * shapes go first, so no part of one is left over.
+ */
+export function hidePrivate(words: string, at: Date): string {
+  const cardless = words.replace(CARD, "•••"), hidden = blot(cardless, at);
+  return hidden.replace(cardless !== words || OF_CODES.test(words) ? SHORT : SIX, "•••");
+}
 
 /** Why a person has to take these words, before our AI is asked anything. */
 export const personFor = (words: string): PersonWhy | null => AT_ONCE.find(([, says]) => says.test(words))?.[0] ?? null;
@@ -46,8 +52,8 @@ You can't change an account, look anything up, give money back or promise anythi
 
 const LONGEST = 600;
 /** An address of any site. A file's name isn't one. */
-const ADDRESS = /\b(?:https?:\/\/|www\.)|[\p{L}\p{N}-]\.(?!(?:html?|js|css|json|zip|wasm|mp4|mov|webm|png|jpe?g|webp)(?![\p{L}\p{N}]))\p{L}{2,}/iu;
-const RUKEN = /(?<![\w.@-])ruken\.io(?:\/[\w/@-]*)?(?![\w@-]|\.\w)/i;
+const ADDRESS = /\b(?:https?:\/\/|www\.)|[\p{L}\p{M}\p{N}-]\.(?!(?:html?|js|css|json|zip|wasm|mp4|mov|webm|png|jpe?g|webp)(?![\p{L}\p{M}\p{N}]))[\p{L}\p{M}]{2,}/iu;
+const RUKEN = /(?<![\p{L}\p{M}\p{N}_.@-])ruken\.io(?:\/[\w/@-]*)?(?![\p{L}\p{M}\p{N}_@-]|\.[\p{L}\p{M}\p{N}_])/iu;
 /** A number, with its dollar or percent sign, and the words that make a price or a date. */
 const FACTS = /\$? ?\d(?:[\d.,:]*\d)?%?|\b(?:dollars?|cents?|bucks|free|january|february|march|april|may(?= \d)|june|july|august|september|october|november|december|mondays?|tuesdays?|wednesdays?|thursdays?|fridays?|saturdays?|sundays?|tomorrow|tonight)\b/gi;
 const factsIn = (words: string) => (words.match(FACTS) ?? []).map(fact => fact.replaceAll(" ", "").toLowerCase());

@@ -19,7 +19,7 @@ const ACTIONS = { take: "chat.take", answer: "chat.answer", hand: "chat.hand", c
  * a chat with more in it isn't answered or closed before someone reads that. Nobody handles their own, or one
  * with a reported answer of theirs in it, while somebody else can.
  */
-export const pressChat = (staff: Presser, id: string, press: ChatPress, seen: string): Promise<"missing" | "own" | "fresh" | "changed" | "busy" | { userId: string; answer: string | null }> => prisma().$transaction(async tx => {
+export const pressChat = (staff: Presser, id: string, press: ChatPress, seen: string): Promise<"missing" | "own" | "fresh" | "changed" | "busy" | "with_helper" | { userId: string; answer: string | null }> => prisma().$transaction(async tx => {
   // Whoever asked is held first, as when they write, so a chat of theirs can't start while this one opens again.
   if (!await stillOnStaff(tx, staff, await chatOwner(tx, id))) return "missing";
   const chat = await holdChat(tx, id), at = new Date(systemClock.epochMs());
@@ -33,6 +33,11 @@ export const pressChat = (staff: Presser, id: string, press: ChatPress, seen: st
   const over = chat.state === "done";
   if ((press.do === "open") !== (over && !chat.waitsAt)) return "changed";
   let answer: string | null = null;
+  // One that is over opens for an answer too, which it can't beside another open one.
+  if (press.do === "open" || over && press.do === "answer") {
+    const opened = await openChat(tx, chat, staff.userId, at);
+    if (opened !== "opened") return opened;
+  }
   switch (press.do) {
     case "take":
       if (chat.takenById === staff.userId) return "changed";
@@ -42,13 +47,8 @@ export const pressChat = (staff: Presser, id: string, press: ChatPress, seen: st
       if (ownOf(whose, press.to) || press.to === staff.userId || press.to === chat.takenById || !(await moneyPeople(tx)).some(one => one.id === press.to) || !(await atWork(tx))("chats").includes(press.to)) return "changed";
       await giveChat(tx, id, press.to, at);
       break;
-    case "answer":
-      // One that is over opens for the answer, which it can't beside another open one.
-      if (over && !await openChat(tx, chat, staff.userId, at)) return "busy";
-      answer = await answerChat(tx, chat, press.words, staff.userId, at);
-      break;
-    case "close": await closeChat(tx, id, staff.userId, at); break;
-    case "open": if (!await openChat(tx, chat, staff.userId, at)) return "busy";
+    case "answer": answer = await answerChat(tx, chat, press.words, staff.userId, at); break;
+    case "close": await closeChat(tx, chat, staff.userId, at); break;
   }
   await appendRecord(tx, { actor: "person", actorId: staff.userId, job: staff.job, doneAlone: own, at, action: ACTIONS[press.do], room: "help", subjectKind: "account", subjectId: chat.userId });
   return { userId: chat.userId, answer };

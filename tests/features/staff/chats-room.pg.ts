@@ -146,6 +146,14 @@ it("looks at a report in a chat that is over, and answers it once no other chat 
   await db().rukenChat.update({ where: { id: next }, data: { waitsAt: at, takenById: null } });
   expect((await press("hope", next, { do: "close" })).status).toBe(200);
   expect(await page("hope", next)).toMatchObject({ state: "closed", since: null });
+  // Beside a chat with the helper, which staff can't open, it says so. Read and closed, it stays as its person ended it.
+  const { id: fixed, userId: other } = await chat("Thanks", 5, { more: { state: "done", why: "report", waitsAt: at, doneAt: at } });
+  await chat("New", 1, { userId: other, more: { state: "helper", why: null, waitsAt: null } });
+  const refused = await press("hal", fixed, { do: "answer", words: "Sorry." });
+  expect([refused.status, (await refused.json() as { says: string }).says]).toEqual([409, expect.stringContaining("with the AI helper")]);
+  expect((await press("hal", fixed, { do: "close" })).status).toBe(200);
+  expect(await page("hal", fixed)).toMatchObject({ state: "fixed", since: null });
+  expect(await db().rukenChat.findUnique({ where: { id: fixed } })).toMatchObject({ doneAt: at, closedById: null });
 });
 
 it("opens one again or lets a new one start at the same moment, and never breaks", async () => {

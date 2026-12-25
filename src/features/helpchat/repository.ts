@@ -223,11 +223,13 @@ export async function answerChat(tx: Tx, chat: HeldChat, words: string, byId: st
   await tx.rukenChat.update({ where: { id: chat.id }, data: { state: "answered", waitsAt: null, lastAt: at, draft: null, ...chat.takenById !== byId && { takenById: byId, takenAt: at } } });
   return id;
 }
-export const closeChat = (tx: Tx, id: string, closedById: string, at: Date) =>
-  tx.rukenChat.update({ where: { id }, data: { state: "done", doneAt: at, waitsAt: null, closedById } });
-/** Opens one again for whoever pressed. False when its person has another one open. */
-export async function openChat(tx: Tx, chat: HeldChat, userId: string, at: Date): Promise<boolean> {
-  if (await tx.rukenChat.count({ where: { userId: chat.userId, state: { not: "done" } } })) return false;
+/** Closes one. One that was over, with a report in it, stays over as it ended. */
+export const closeChat = (tx: Tx, chat: HeldChat, closedById: string, at: Date) =>
+  tx.rukenChat.update({ where: { id: chat.id }, data: chat.state === "done" ? { waitsAt: null } : { state: "done", doneAt: at, waitsAt: null, closedById } });
+/** Opens one again for whoever pressed. Not when its person has another one open: with the helper, or one a person has. */
+export async function openChat(tx: Tx, chat: HeldChat, userId: string, at: Date): Promise<"opened" | "busy" | "with_helper"> {
+  const other = await tx.rukenChat.findFirst({ where: { userId: chat.userId, state: { not: "done" } }, select: { state: true } });
+  if (other) return other.state === "helper" ? "with_helper" : "busy";
   await tx.rukenChat.update({ where: { id: chat.id }, data: { ...toPerson("asked", at, chat), takenById: userId, takenAt: at } });
-  return true;
+  return "opened";
 }

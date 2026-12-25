@@ -24,7 +24,7 @@ export const words = {
   saved: "Saved answers", savedLine: "These are the answers in Help. Pick one, then change what you need.", insert: "Use this one",
   send: "Send", sent: "Sent. They see it in their inbox. It's in the record.", empty: "Write an answer first.", next: "Next chat",
   hand: "Hand it on", take: "Take it", took: "It's yours. Nobody else will answer it.", money: (name: string) => `To Money (${name})`, handed: (name: string) => `Handed to ${name}. It's off your list.`,
-  close: "Close without an answer", closeSure: "Close it without an answer?", closeLine: "They read that this chat is over. They can still say they need help.", closedNow: "Closed without an answer. It's in the record.", again: "Open it again", opened: "It's open again, and it's yours.", busy: "They have another chat open. Answer that one.",
+  close: "Close without an answer", closeSure: "Close it without an answer?", closeLine: "They read that this chat is over. They can still say they need help.", closedNow: "Closed without an answer. It's in the record.", again: "Open it again", opened: "It's open again, and it's yours.", busy: "They have another chat open. Answer that one.", withHelper: "They have a newer chat open with the AI helper. Look again once that one is over.",
   marks: "Sending your answer marks it answered.", account: "Open their account", gone: "Their account is gone.",
   changedNow: "This chat changed while you had it open. Look again.", fresh: "Something new was written in this chat. Read it, then answer.",
 } as const;
