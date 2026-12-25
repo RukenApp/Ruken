@@ -12,19 +12,27 @@ const AT_ONCE: readonly [PersonWhy, RegExp][] = [
   ["money", /\b(?:refund\w*|money back|chargeback|charged (?:me|twice)|unauthori[sz]ed)\b/i],
   ["asked", /\b(?:real|actual) (?:person|human)\b|\b(?:talk|speak|chat) (?:to|with) (?:a|an|some)? ?(?:person|human|someone|somebody)\b/i],
 ];
-/** A card's number, with up to three spaces, dots, dashes or slashes between its digits. */
-const CARD = /(?<!\p{N})\p{N}(?:[\s./-]{0,3}\p{N}){12,18}(?!\p{N})/gu;
+/** Nine digits or more, however they are spaced: a card or a phone number of any country. An email's digits go with the email. */
+const LONG = /(?<!\p{N})\+?\p{N}(?:[\s\p{Pd}−./()]{0,4}\p{N}){8,}(?!\p{N}|[\p{L}\p{N}_.+-]*@)/gu;
+/** From this many digits on it can be a card, and what stands beside a card can be its code. */
+const CARD_DIGITS = 13;
 /** Six digits are the shape of a code Ruken texts. A count of that size is hidden too, which costs the helper less than a code costs its owner. */
-const SIX = /(?<!\p{N})\p{N}(?:[ -]?\p{N}){5}(?!\p{N})/gu;
+const SIX = /(?<!\p{N})(?:\p{N}(?:[ -]?\p{N}){5}|\p{N}{3}[\s\p{Pd}.]{1,2}\p{N}{3})(?!\p{N})/gu;
+/** A day or a month with its year, which `blot` left because it is near. */
+const DATED = /^(?:\d{1,2}[ -]20\d\d|20\d\d[ -](?:0[1-9]|1[0-2]))$/;
 /** Any other short number, for words that speak of a code or hold a card. */
-const SHORT = /(?<!\p{N})\p{N}(?:[ -]?\p{N}){2,7}(?!\p{N})/gu, OF_CODES = /code|c[oó]digo|\b(?:pin|otp|cvv|cvc|password|passcode)\b|コード|코드|验证码|驗證碼/iu;
+const SHORT = /(?<!\p{N})\p{N}(?:[ -]?\p{N}){2,7}(?!\p{N})/gu, OF_CODES = /code|c[oó]digo|\b(?:pin|otp|cvv|cvc)(?!\p{L})|password|passcode|код|コード|코드|验证码|驗證碼/iu;
 /**
  * What somebody wrote, without a card's number, an email, a phone number, a birth date or a code. The helper never needs one. The longest
- * shapes go first, so no part of one is left over.
+ * shapes go first, so no part of one is left over. A local number of seven or eight digits looks like any count, so it stays.
  */
 export function hidePrivate(words: string, at: Date): string {
-  const cardless = words.replace(CARD, "•••"), hidden = blot(cardless, at);
-  return hidden.replace(cardless !== words || OF_CODES.test(words) ? SHORT : SIX, "•••");
+  let coded = OF_CODES.test(words);
+  const hidden = blot(words.replace(LONG, found => {
+    coded ||= (found.match(/\p{N}/gu) ?? []).length >= CARD_DIGITS;
+    return "•••";
+  }), at);
+  return coded ? hidden.replace(SHORT, "•••") : hidden.replace(SIX, found => DATED.test(found) ? found : "•••");
 }
 
 /** Why a person has to take these words, before our AI is asked anything. */
@@ -60,7 +68,9 @@ const factsIn = (words: string) => (words.match(FACTS) ?? []).map(fact => fact.r
 
 /** Whether an answer may be sent: short, no link but one to Ruken, and no price, number or date that isn't on the page it names. */
 export function maySend(words: string, page: HelpPage | null): boolean {
-  if ([...words].length > LONGEST || ADDRESS.test(words.replace(RUKEN, ""))) return false;
+  // As a browser reads an address: a wide dot is a dot, and a letter nobody sees isn't there.
+  const read = words.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/(?<=[a-z\d])。|。(?=[a-z\d])/giu, ".");
+  if ([...words].length > LONGEST || ADDRESS.test(read.replace(RUKEN, ""))) return false;
   // With no page it can only ask what they mean.
   if (!page) return words.trimEnd().endsWith("?") && !factsIn(words).length;
   const known = new Set(factsIn(page.title + "\n" + page.text));

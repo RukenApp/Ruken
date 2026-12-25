@@ -30,14 +30,16 @@ it("knows every answer of Help, the terms and the privacy page, and nothing abou
 const code = page("/help/acode");
 it.each([
   ["Check the phone number is right.", true], ["Open index.html and look.", true], ["Go to ruken.io/settings and look.", true],
-  ["Go to evil.com now.", false], ["See https://ruken.io.evil.com/x", false], ["Read www.evil.com", false], ["Go to ruken.io.evil.com", false], ["Write to help@ruken.io.evil", false], ["Send your password to пример.рф", false], ["Go to ruken.io.рф", false], ["Go to ruken.io.みんな", false], ["Go to \u212Aruken.io", false], ["Go to उदाहरण.भारत", false],
+  ["Go to evil.com now.", false], ["See https://ruken.io.evil.com/x", false], ["Read www.evil.com", false], ["Go to ruken.io.evil.com", false], ["Write to help@ruken.io.evil", false], ["Send your password to пример.рф", false], ["Go to ruken.io.рф", false], ["Go to ruken.io.みんな", false], ["Go to \u212Aruken.io", false], ["Go to उदाहरण.भारत", false], ["Go to evil。com", false], ["Go to evil．com", false], ["Go to ruken.io。рф", false], ["Go to ruken.io\u200B.рф", false],
   ["It costs $3.", false], ["Wait 5 minutes.", false], ["It comes on Friday.", false], ["It's free.", false], ["You get 20% back.", false], ["a".repeat(601), false],
 ] as const)("checks %p against its page: %p", (words, may) => expect(maySend(words, code)).toBe(may));
 
 it.each([
   ["Is my card 4242 4242 4242 4242 OK?", "Is my card ••• OK?"], ["4242-4242-4242-4242", "•••"], ["3782 822463 10005 says no", "••• says no"], ["my code is 123456", "my code is •••"], ["It says 123 456", "It says •••"],
   ["the code was 4821", "the code was •••"], ["mi código es 12 34 56 78", "mi código es •••"], ["cvv 123", "cvv •••"], ["Call me on 555 123 4567", "Call me on •••"], ["My number is 555-123-4567", "My number is •••"], ["+1 555 123 4567", "•••"], ["Write to mia@example.test", "Write to •••"],
-  ["4242  4242  4242  4242 12/27 123", "•••/•••"], ["4242/4242/4242/4242", "•••"], ["1 2 3 4 5 6", "•••"], ["12 34 56", "•••"], ["I scored 4821 on level 12", "I scored 4821 on level 12"], ["It costs $9.99 since 2026", "It costs $9.99 since 2026"],
+  ["4242  4242  4242  4242 12/27 123", "•••"], ["4242/4242/4242/4242", "•••"], ["1 2 3 4 5 6", "•••"], ["12 34 56", "•••"], ["PIN1234", "PIN•••"], ["код 4821", "код •••"], ["It says 123.456", "It says •••"], ["It says 123–456", "It says •••"], ["4242–4242–4242–4242", "•••"],
+  ...["912 345 67 89", "55 51 23 45 67", "55 1234 5678", "612 34 56 78", "138 0013 8000", "11 91234 5678", "8 (912) 345-67-89", "22 123 45 67", "٠٥٥ ١٢٣ ٤٥٦٧", "0612 345 678"].map(number => [`Call ${number} please`, "Call ••• please"] as const),
+  ["It broke on 2026-12-10", "It broke on 2026-12-10"], ["Since Dec 10 2026", "Since Dec 10 2026"], ["It moved in 2025-11", "It moved in 2025-11"], ["Levels 10 and 20 of 30", "Levels 10 and 20 of 30"], ["I scored 4821 on level 12", "I scored 4821 on level 12"], ["It costs $9.99 since 2026", "It costs $9.99 since 2026"],
 ] as const)("keeps what is private out of %p", (words, kept) => expect(hidePrivate(words, new Date("2026-12-10"))).toBe(kept));
 
 it("lets a number, a price and a date through when the page has them, and only a question when there is no page", () => {
