@@ -208,17 +208,14 @@ export async function padReachesEverything(page: Page): Promise<void> {
 
   // Where the pad's focus is: a control Tab reached, or one only the pad reaches (the other buttons of a radio group,
   // which Tab passes over as one stop), marked so the walk goes on from it too.
+  let nextPadStop = 0;
   const stopHere = () =>
-    page.evaluate(() => {
+    page.evaluate((stop) => {
       const focused = document.activeElement;
       if (!(focused instanceof HTMLElement) || focused === document.body) return null;
-      if (!focused.hasAttribute("data-tab-stop"))
-        focused.setAttribute(
-          "data-tab-stop",
-          `pad-${String(document.querySelectorAll("[data-tab-stop]").length)}`,
-        );
+      if (!focused.hasAttribute("data-tab-stop")) focused.setAttribute("data-tab-stop", stop);
       return focused.getAttribute("data-tab-stop");
-    });
+    }, `pad-${nextPadStop++}`);
   // Blurring leaves the browser's Tab starting point on the old control, so a lone control would be passed over: a
   // brief focusable marker at the top of the page moves the starting point there, then goes.
   await page.evaluate(() => {

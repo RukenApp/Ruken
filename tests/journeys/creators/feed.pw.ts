@@ -14,18 +14,19 @@ async function move(page: Page, to: number) {
   await expect(page.locator("[data-moving]")).toHaveAttribute("data-moving", "no");
 }
 
-// Keep this synthetic post out of other journeys' feeds. Use the same playable media as the current game.
+// Keep this synthetic post out of other journeys' feeds. The clip must outlast the three-second watch threshold.
 async function waiting(page: Page, held?: Promise<void>, place?: "twitch" | "kick") {
   let questions = 0;
+  await page.route("**/media/fan/**/*.mp4*", route => route.fulfill({ path: "tests/support/maker-clip.mp4", contentType: "video/mp4" }));
   await page.route("**/api/feed/posts?*", async route => {
     questions++;
     const games = new URL(route.request().url()).searchParams.get("games")!.split(",");
     const url = await current(page).locator("video").evaluate((video: HTMLVideoElement) => video.currentSrc || video.src);
     expect(url).not.toBe("");
-    const source = { poster: "", files: [{ size: 240, url }] };
+    const source = (post: string) => ({ poster: "", files: [{ size: 360, url: "/media/fan/" + post + "/1/360.mp4" }] });
     const card = (after: string, post: string) => ({
       after, key: "c." + post + "~" + after, id: "post." + post, slug: "test-orbit-hop", gameId: games[0], name: "Orbit Hop",
-      oneLine: "", wide: source, upright: source, friends: { faces: [], more: 0 },
+      oneLine: "", wide: source(post), upright: source(post), friends: { faces: [], more: 0 },
       maker: { name: "Pixel", handle: "pixel", listed: true, following: false, mine: false, photo: null },
       marks: { liked: false, saved: false, reposted: false, likes: 0, saves: 0, reposts: 0 },
       post: { id: post, kind: place ? "stream" : "clip", says: place ? "Only on the stream card" : "No hits",

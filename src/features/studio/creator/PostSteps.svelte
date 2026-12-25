@@ -2,6 +2,7 @@
 <script lang="ts">
   import { onDestroy, tick, untrack } from "svelte";
   import { resolve } from "$app/paths";
+  import type { PlayerState } from "../../../lib/machines/player.ts";
   import Button from "../../../lib/ui/Button.svelte";
   import ClipPlayer from "../../../lib/ui/ClipPlayer.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
@@ -24,6 +25,7 @@
   let query = $state(""), results = $state.raw(initial.games), looking = $state(false), missed = $state(false);
   let game = $state.raw<ClipGame | null>(initial.picked), post = $state(initial.post), says = $state(initial.says);
   let input = $state<HTMLInputElement>(), phase = $state<State>(story?.phase ?? (initial.uploaded ? "ready" : "empty")), progress = $state(story ? 0.64 : 0), problem = $state("");
+  let clipState = $state<PlayerState>("loading");
   let preview = $state(story?.preview ?? ""), info = $state(""), sending = $state(false), sendError = $state("");
   let file: File | undefined, search: AbortController | undefined, attempt: AbortController | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
@@ -42,6 +44,7 @@
     attempt?.abort();
     file = undefined;
     if (preview.startsWith("blob:")) URL.revokeObjectURL(preview);
+    clipState = "loading";
     preview = info = problem = sendError = "";
     progress = 0;
     phase = "empty";
@@ -180,7 +183,11 @@
           {#if start.young}<p class="hint">{w.say.young}</p>{/if}
           {#if preview}
             <div class="preview" role="group" aria-label={w.say.preview}>
-              <div class="film"><ClipPlayer contained fixedWide solidSound wide={preview} label={words.clip.of(game.name)} /></div>
+              <div class="film">
+                <ClipPlayer contained fixedWide solidSound wide={preview} label={words.clip.of(game.name)}
+                  onstate={(state) => (clipState = state)}
+                  sound={clipState === "playing" || clipState === "paused" || clipState === "ended"} />
+              </div>
               <div class="group"><b>{start.name}</b><b>{game.name}</b><span class="hint">{words.clip.by(game.maker)}</span><span>{says}</span></div>
             </div>
           {/if}
