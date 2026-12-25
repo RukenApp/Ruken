@@ -1,3 +1,4 @@
+export { default as ClipCase } from "../ClipCase.svelte";
 export { default as ReportsList } from "../ReportsList.svelte";
 export { default as ReportCase } from "../ReportCase.svelte";
 export { default as PostCase } from "../PostCase.svelte";

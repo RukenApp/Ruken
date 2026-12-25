@@ -4,9 +4,10 @@ import { monthOf, toMonth } from "../calendar.ts";
 import { newsSince, type AskedAbout, type MoneyNews, type MoneyTold } from "../news.ts";
 import { wayState } from "../pay-state.ts";
 import { heldId, personKey } from "../questions.ts";
+import { creatorFields, readCreator } from "./creator-earned.ts";
 import { payeesOf } from "./payday.ts";
 import { namesOf, sharedWith } from "./shares.ts";
-import { homeReads, linesOf, moneyRow, readEach, statementsFor, type Changed, type HomeReads } from "./statements.ts";
+import { homeReads, linesOf, moneyRow, readEach, statementsFor, StatementChanged, type Changed, type HomeReads } from "./statements.ts";
 import { checksOf, isYoung, waysOf } from "./ways.ts";
 
 // What the Studio inbox tells someone about money. Each row is read from the thing itself, so nothing is written for it, no row can be
@@ -32,7 +33,7 @@ const paidFor = (userId: string, at: Within) => prisma().payout.findMany({ where
   select: { id: true, cents: true, sentCents: true, wayId: true, sentAt: true, paidAt: true, createdAt: true } });
 /** Their parts of what is held, and what came of it. Once a later pay went, what was let go went with it. */
 async function heldFor(userId: string, at: Within, payouts: Promise<{ createdAt: Date }[]>) {
-  const parts = await prisma().moneyHoldPart.findMany({ where: { userId, cents: { gt: 0 }, hold: { OR: [{ state: "held", at }, { endedAt: at }] } }, select: { cents: true, hold: { select: { id: true, state: true, at: true, endedAt: true } } } });
+  const parts = await prisma().moneyHoldPart.findMany({ where: { userId, cents: { gt: 0 }, hold: { OR: [{ state: "held", at }, { endedAt: at }] } }, select: { cents: true, hold: { select: { id: true, creator: { select: { holdId: true } }, state: true, at: true, endedAt: true } } } });
   const went = await payouts;
   return parts.filter(({ hold }) => hold.state !== "paid" || !went.some(({ createdAt }) => createdAt >= hold.endedAt!));
 }
@@ -71,7 +72,7 @@ async function ownNews(userId: string, at: Within, clock: Clock): Promise<News[]
     ...stops,
     ...payouts.map(({ id, cents, sentCents, wayId, sentAt, paidAt }): News => ({ kind: "paid", id, at: sentAt ?? paidAt, cents: sentCents ?? cents, way: end(wayId) })),
     ...ways.filter(({ addedAt }) => isWithin(addedAt, at)).map(({ id, addedAt }): News => ({ kind: "changed", id, at: addedAt, now: id === ways[0]!.id ? end(id) : null })),
-    ...parts.map(({ cents, hold: { id, state, at, endedAt } }): News => ({ kind: HELD[state], id, at: endedAt ?? at, cents })),
+    ...parts.map(({ cents, hold: { id, creator, state, at, endedAt } }): News => ({ kind: HELD[state], id, ...creator && state === "fake" && { creator: true as const }, at: endedAt ?? at, cents })),
   ];
 }
 
@@ -88,16 +89,48 @@ async function answerNews(userId: string, at: Within, changed: Changed): Promise
   });
 }
 
+const unanswered = (userId: string) => ({ userId, answer: null, ask: { state: "open" as const, studioUserId: { not: userId } } });
+const earned = (userId: string, at: Within) => ({ creatorUserId: userId, ledgerPeriod: { state: "final" as const, finalAt: at } });
+const answered = (userId: string, at: Within) => ({ userId, answeredAt: at, statement: { creatorUserId: userId, ledgerPeriod: { state: "final" as const } } });
+
+async function poolNews(userId: string): Promise<News[]> {
+  const asks = await prisma().poolAnswer.findMany({ where: unanswered(userId), select: { askId: true, ask: { select: { studioUserId: true, askedAt: true } } } });
+  const names = await namesOf(asks.map(({ ask }) => ask.studioUserId));
+  return asks.map(({ askId, ask }) => ({ kind: "pool", id: askId, at: ask.askedAt, name: names.get(ask.studioUserId) ?? null }));
+}
+
+async function earnedNews(userId: string, at: Within, changed: Changed): Promise<News[]> {
+  const rows = await prisma().creatorStatement.findMany({ where: earned(userId, at), select: { ...creatorFields, ledgerPeriod: { select: { finalAt: true } } } });
+  return rows.flatMap((row): News[] => {
+    try {
+      const { month, cents } = readCreator(row);
+      return [{ kind: "earned", id: row.id, at: row.ledgerPeriod.finalAt, month, cents }];
+    } catch (cause) {
+      if (!(cause instanceof StatementChanged)) throw cause;
+      changed.set(row.id, cause);
+      return [];
+    }
+  });
+}
+
+async function creatorAnswers(userId: string, at: Within): Promise<News[]> {
+  const rows = await prisma().creatorQuestion.findMany({ where: answered(userId, at), select: { id: true, answeredAt: true, statement: { select: { period: true } } } });
+  return rows.map(({ id, answeredAt, statement }) => ({ kind: "creator-answer", id, at: answeredAt, month: toMonth(statement.period) }));
+}
+
 const lastLooked = async (userId: string) => (await prisma().inboxState.findUnique({ where: { userId }, select: { studioSeenAt: true } }))?.studioSeenAt;
 
 /**
- * Everything about money the Studio inbox tells someone, the newest first. While nobody can be paid only shares are told: `on` is `moneyOn(root)`.
+ * Everything about money the Studio inbox tells someone, the newest first. Pool news, like shares, can be read without a payout provider. `on` is `moneyOn(root)`.
  * It is news for 90 days, but what waits for them stays until they did it. Each kind is read by itself, so one that can't be read never
  * hides that their bank said no. So is each statement: one that isn't as it was written is in `missed`, and the others are told.
  */
-export async function moneyNews(userId: string, on: boolean, clock: Clock = systemClock): Promise<MoneyTold> {
+export async function moneyNews(userId: string, on: boolean, clock: Clock = systemClock, pool = false): Promise<MoneyTold> {
   const now = clock.epochMs(), at: Within = { gte: newsSince(now), lte: new Date(now) }, changed: Changed = new Map();
-  const [seen, kinds] = await Promise.all([lastLooked(userId), Promise.allSettled([shareNews(userId, at, clock), ...on ? [statementNews(userId, at, changed), ownNews(userId, at, clock), answerNews(userId, at, changed)] : []])]);
+  const [seen, kinds] = await Promise.all([lastLooked(userId), Promise.allSettled([
+    shareNews(userId, at, clock),
+    ...pool ? [poolNews(userId), earnedNews(userId, at, changed), creatorAnswers(userId, at)] : [],
+    ...on ? [statementNews(userId, at, changed), ownNews(userId, at, clock), answerNews(userId, at, changed)] : []])]);
   const turn = ({ at }: News) => at ? +at : Infinity;
   return {
     news: kinds.flatMap(kind => kind.status === "fulfilled" ? kind.value : []).map((one): MoneyNews => ({ ...one, fresh: !seen || !one.at || one.at > seen })).sort((a, b) => turn(a) === turn(b) ? 0 : turn(b) - turn(a)),
@@ -106,17 +139,19 @@ export async function moneyNews(userId: string, on: boolean, clock: Clock = syst
 }
 
 /** How many of those wait for them or are new, for the Studio's home. It reads no statement, line or name, so it asks the database as often for one statement as for a hundred. */
-async function toLookAt(userId: string, on: boolean, clock: Clock, { shared, written }: HomeReads): Promise<number> {
+async function toLookAt(userId: string, on: boolean, clock: Clock, { shared, written }: HomeReads, pool: boolean): Promise<number> {
   const db = prisma(), now = clock.epochMs(), seen = await lastLooked(userId), at: Within = { gte: newsSince(now), lte: new Date(now), ...seen && { gt: seen } };
   const waiting = shared.then(({ asks }) => asks.filter(({ answer }) => answer === null).length), agreed = agreedFor(userId, at).then(({ length }) => length);
   const paying = on ? paidFor(userId, at) : Promise.resolve([]);
-  return (await Promise.all([waiting, agreed, ...on ? [
+  return (await Promise.all([waiting, agreed, ...pool ? [
+    db.poolAnswer.count({ where: unanswered(userId) }), db.creatorStatement.count({ where: earned(userId, at) }), db.creatorQuestion.count({ where: answered(userId, at) }),
+  ] : [], ...on ? [
     written.then(all => all.filter(({ finalAt }) => isWithin(finalAt, at)).length), stopFor(userId, clock).then(({ stop }) => Number(!!stop)), paying.then(({ length }) => length),
     heldFor(userId, at, paying).then(({ length }) => length), db.payoutWay.count({ where: { userId, addedAt: at } }), db.statementQuestion.count({ where: { userId, answeredAt: at } }),
   ] : []])).reduce((all, one) => all + one, 0);
 }
 /** Money on the Studio's home: the line about it, and how much of it in the Studio inbox there is to look at. What both need is read once. */
-export function moneyHome(userId: string, on: boolean, clock: Clock = systemClock) {
+export function moneyHome(userId: string, on: boolean, clock: Clock = systemClock, pool = false) {
   const reads = homeReads(userId, on, clock);
-  return { row: moneyRow(userId, on, clock, reads), toLookAt: toLookAt(userId, on, clock, reads) };
+  return { row: moneyRow(userId, on, clock, reads), toLookAt: toLookAt(userId, on, clock, reads, pool) };
 }

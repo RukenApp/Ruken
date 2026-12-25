@@ -6,12 +6,12 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { HelpCase } from "../gethelp/gethelp.browser.ts";
   import AIFinding from "./AIFinding.svelte";
+  import type { AiView } from "./finding.ts";
   import HarmLine from "./HarmLine.svelte";
   import { lockPost } from "./lock.ts";
   import LockButton from "./LockButton.svelte";
   import ReasonCard from "./ReasonCard.svelte";
   import RoomsButton from "./RoomsButton.svelte";
-  import type { AiView } from "./finding.ts";
   import { harmOfPost, postAddress } from "./views.ts";
 
   type Case = ComponentProps<typeof HelpCase>;

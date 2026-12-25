@@ -8,7 +8,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import { isMadeUpNumber } from "../../lib/server/text.ts";
 import { birthdayOf, database, repository, standingRows } from "./repository.ts";
-import { DELETION_WAIT_DAYS, requestDeletion, restoreOnSignIn, purgeDueAccounts, type LeaverMoney } from "./deletion.ts";
+import { DELETION_WAIT_DAYS, requestDeletion, restoreOnSignIn, purgeDueAccounts, type LeaverMoney, type PurgeDeps } from "./deletion.ts";
 import { createAuth, sessionInfo, CLIENT_IP_HEADER, SIGNED_IN_HEADER } from "./auth.ts";
 import type { CodeWent } from "./changed-hands.ts";
 import { cookiePolicy } from "./cookies.ts";
@@ -32,7 +32,7 @@ export { purgePreviewAccounts } from "./deletion.ts";
 export { outcomes, type AgeOutcome } from "./age-check.ts";
 export { placeWarning, placeWords, WORDS as COMPUTER_WORDS } from "./computer-keys.ts";
 export { newBrowserValue, PENDING_MS } from "./pending-sign-up.ts";
-export { isAdultOn, isOldEnough } from "./age.ts";
+export { ageBand, isAdultOn, isOldEnough } from "./age.ts";
 export { setBirthDate, isKnownAdult } from "./birthday.ts";
 export { typedNumber, shownAs } from "./phone.ts";
 export type { ParentChoice, ParentPage } from "./parent-asks.ts";
@@ -187,9 +187,9 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       !production && rows.complete(result, userId),
     requestDeletion: (userId: string, keepSessionId: string | null) => requestDeletion(deps, userId, keepSessionId),
     restoreOnSignIn: (userId: string) => restoreOnSignIn(db, clock, userId),
-    purge(money: LeaverMoney) {
+    purge(money: LeaverMoney, closeCreator: NonNullable<PurgeDeps["closeCreator"]>) {
       if (!secret) throw new Error("Authentication unavailable");
-      return purgeDueAccounts({ ...deps, secret, files: root.files, money });
+      return purgeDueAccounts({ ...deps, secret, files: root.files, money, closeCreator });
     },
     startSignIn: (input: Parameters<typeof computers.startSignIn>[1]) => computers.startSignIn(deps, input),
     lookAtSignIn: (code: string, address: string) => computers.lookAtSignIn(deps, code, address),

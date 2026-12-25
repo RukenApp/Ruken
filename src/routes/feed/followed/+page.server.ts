@@ -1,16 +1,16 @@
 import { pickSendWords } from "../../../lib/words/sends/index.ts";
 import { feedOf } from "../../../features/feed/feed.ts";
 import { pickActionWords } from "../../../lib/words/actions/index.ts";
-import { withBadges } from "../viewer.server.ts";
+import { fileReader, withBadges } from "../viewer.server.ts";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ locals, setHeaders, parent }) => {
+export const load: PageServerLoad = async ({ locals, setHeaders, parent, cookies }) => {
   setHeaders({ "cache-control": "no-store" });
   const { languages } = await parent();
   const tabWords = pickActionWords(languages).followed;
   const { viewer, root } = locals;
   if (!viewer) return { tabWords, first: null };
-  const { page, following } = await feedOf(root).followedPage(viewer.userId, viewer.ageBand);
+  const { page, following } = await feedOf(root, fileReader(locals, cookies)).followedPage(viewer.userId, viewer.ageBand);
   const unseenLabel = page.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined;
   return { tabWords, unseenLabel, first: await withBadges(page, locals), following };
 };

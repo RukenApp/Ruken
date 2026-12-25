@@ -25,6 +25,8 @@ export interface PlaysGame {
   accounts: PlaysAccount[] | null; more: boolean;
 }
 export interface PlaysView {
+  creators?: { id: string; name: string | null }[];
+  creator?: { id: string; source: string | null; players: { id: string; made: string; came: string | null; cents: number }[] };
   /** May pick "The law" as a why. */
   law: boolean;
   /** The newest months that are final, as 2027-03, and the one that is shown. */
@@ -46,7 +48,7 @@ export const MOST_GAMES = 50;
 export const MORE_ACCOUNTS = 100, MOST_ACCOUNTS = 1000;
 
 /** What the page's address holds. */
-export const playsQuery = (asked: { month: string; at?: string; game?: string; show?: number }) =>
+export const playsQuery = (asked: { month: string; at?: string; creator?: string; game?: string; show?: number }) =>
   String(new URLSearchParams(Object.entries(asked).flatMap(([name, value]) => value ? [[name, String(value)]] : [])));
 
 /** Whose an account is, and where it opens. */
@@ -61,7 +63,7 @@ export async function whoseIs(body: { studio: string; month: string; game: strin
 }
 
 /** Holds money. `cents` is what was held. `late`: no answer came back, and it may have been held. */
-export async function holdIt(body: { studio: string; month: string; game?: string; people?: string[]; reason: HoldReason; note: string; owed: number }, { shell, failed }: StaffWords): Promise<{ cents?: number; says?: string; late?: true }> {
+export async function holdIt(body: { studio: string; month: string; creator?: string; game?: string; people?: string[]; reason: HoldReason; note: string; owed: number }, { shell, failed }: StaffWords): Promise<{ cents?: number; says?: string; late?: true }> {
   try {
     const response = await send("/api/staff/money/holds", { method: "POST", body }, ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(MONEY_WAIT_MS) })) as typeof fetch);
     if (response.ok || response.status === 409) return await response.json() as { cents?: number; says?: string };

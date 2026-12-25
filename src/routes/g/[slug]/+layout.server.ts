@@ -4,7 +4,7 @@ import { reportsOpen } from "../../../features/kit/kit.ts";
 import type { LayoutServerLoad } from "./$types";
 
 export const load: LayoutServerLoad = async ({ locals, params, setHeaders, url }) => {
-  setHeaders({ "cache-control": "no-store" });
+  setHeaders({ "cache-control": "private, no-store" });
   // Recheck permissions on every inner page and provider return, even for the same slug.
   const game = await gamePage(params.slug, locals.viewer);
   if (game.state === "missing") error(404);

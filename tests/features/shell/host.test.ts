@@ -1,6 +1,6 @@
 import { expect, mock, test } from "bun:test";
 import "../../support/worker.ts";
-import { httpsAddress, isPublicHost, publicAddress } from "../../../src/features/shell/host.ts";
+import { httpsAddress, isPublicHost, publicAddress, unlisted } from "../../../src/features/shell/host.ts";
 import { GET as robots } from "../../../src/routes/robots.txt/+server.ts";
 
 const worker = "https://ruken.example.workers.dev";
@@ -60,6 +60,12 @@ test("leaves HTTPS, other hosts and non-default HTTP ports alone", () => {
   }
 });
 
+test("keeps search engines out of every preview, and on the public host out of what creators post, however its address is written", () => {
+  for (const path of ["/c/abc", "/c/", "/%63/abc", "/c/abc?a=1", "/c/a/b", "/media/fan/a", "/%6dedia/%66an/a"]) expect(unlisted(new URL(site + path)), path).toBeTrue();
+  for (const path of ["/", "/c", "/cookies", "/g/c", "/g/c/x", "/@c/"]) expect(unlisted(new URL(site + path)), path).toBeFalse();
+  expect(unlisted(new URL(worker + "/"))).toBeTrue();
+});
+
 test("redirects before reading cookies and sends HSTS only on public HTTPS", async () => {
   mock.module("$app/env", () => ({ version: "test" }));
   mock.module("../../../src/lib/server/generated/prisma/client.ts", () => import("../../support/generated/prisma/client.ts"));
@@ -73,4 +79,25 @@ test("redirects before reading cookies and sends HSTS only on public HTTPS", asy
   expect((await visit("http://ruken.io/followed")).headers.get("location")).toBe(site + "/followed");
   expect((await visit(site + "/followed")).headers.get("strict-transport-security")).toBe("max-age=31536000");
   expect((await visit(worker + "/followed")).headers.has("strict-transport-security")).toBeFalse();
+  expect((await visit(site + "/followed")).headers.has("x-robots-tag")).toBeFalse();
+  expect((await visit(worker + "/followed")).headers.get("x-robots-tag")).toBe("noindex");
+  // Every answer under /c/, and not only the page.
+  expect((await visit("http://ruken.io/c/abc")).headers.get("x-robots-tag")).toBe("noindex");
+  const path = "/studio/creator/streams/back/twitch";
+  const url = new URL("http://ruken.io" + path + "?state=private&code=private");
+  const event = { url, locals: {}, request: new Request(url) };
+  const moved = await handle({ event } as never);
+  expect(moved.headers.get("location")).toBe(site + path);
+  expect(event.request.url).toBe("http://ruken.io" + path);
+  for (const encoded of ["/%73tudio/creator/streams/back/kick", "/studio/creator/streams/fake/%73ign-in", "/studio/creator/streams/back/%zz"]) {
+    const url = new URL("http://ruken.io" + encoded + "?state=private&code=private");
+    const request = { url, locals: {}, request: new Request(url) };
+    const answer = await handle({ event: request } as never);
+    expect(answer.headers.get("location")).toBe(site + encoded);
+    expect(answer.headers.get("cache-control")).toBe("private, no-store");
+    expect(request.request.url).toBe("http://ruken.io" + encoded);
+  }
+  for (const path of ["/studio/creator", "/studio/creator/", "/studio/creator/streams"])
+    expect((await visit("http://ruken.io" + path)).headers.get("cache-control")).toBe("private, no-store");
+  expect((await visit("http://ruken.io/studio/creators")).headers.has("cache-control")).toBeFalse();
 });

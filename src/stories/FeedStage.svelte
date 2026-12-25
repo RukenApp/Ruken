@@ -1,6 +1,6 @@
 <!-- Full-screen Reels examples with the real overlay and a local clip. -->
 <script lang="ts">
-  import { FeedClip, FeedEnd, FeedOverlay, SoundCue } from "../features/feed/feed.browser.ts";
+  import { creatorPosts, FeedClip, FeedEnd, FeedOverlay, SoundCue } from "../features/feed/feed.browser.ts";
   import TopRow from "../lib/ui/TopRow.svelte";
   import Tabs from "../lib/ui/Tabs.svelte";
   import IconButton from "../lib/ui/IconButton.svelte";
@@ -11,12 +11,18 @@
   import wide from "./clips/wide.mp4";
   import tall from "./clips/ladder/tall/240.mp4";
 
-  let { tab = "fresh", end = false, failed = false, cue = false, card }: {
+  let { tab = "fresh", end = false, failed = false, cue = false, card, name = "Orbit", playing, playtestBadge, fan, stream }: {
+    stream?: "twitch" | "kick" | "ended" | "external";
+    fan?: string;
     tab?: "fresh" | "followed" | "your-turn";
     end?: boolean;
     failed?: boolean;
     cue?: boolean;
     card?: "share" | "ways" | "qr" | "ask";
+    name?: string;
+    /** How many are playing it now. */
+    playing?: number;
+    playtestBadge?: boolean;
   } = $props();
   const empty = $derived(end || tab !== "fresh");
   const tabs = [
@@ -25,13 +31,20 @@
     { value: "your-turn", label: "Your turn" },
   ];
   const source = (url: string) => ({ poster: "", files: [{ size: 360, url }] });
-  const item = {
-    id: "orbit", key: "orbit", slug: "orbit", name: "Orbit", oneLine: "Hop from moon to moon.",
+  const place = $derived(stream === "kick" ? "kick" as const : "twitch" as const);
+  const item = $derived({
+    post: fan ? { id: "sample", kind: stream ? "stream" as const : "clip" as const, says: stream === "ended" ? null : "Made it without a single hit!",
+      stream: stream ? { place, channel: "rosa", live: stream !== "ended", watching: stream === "ended" ? null : 1234,
+        endedAt: stream === "ended" ? "2026-12-22T01:00:00Z" : null, endedAgoMs: stream === "ended" ? 7_200_000 : undefined,
+        pages: { channel: "/studio/creator/streams/fake/channel?name=rosa&place=" + place,
+          frame: stream === "twitch" ? "/studio/creator/streams/fake/player?name=rosa&place=twitch" : null } } : null,
+      creator: { name: fan, handle: "rosa", photo: null, following: false, mine: false }, by: { name: "Pixel", handle: "pixel" } } : undefined,
+    id: "orbit", key: "orbit", slug: "orbit", name, playing, playtestBadge, oneLine: "Hop from moon to moon.",
     wide: source(wide), upright: source(tall),
     maker: { name: "Pixel", handle: "pixel", listed: true, mine: false, following: false, photo: null },
     marks: { likes: 1200, saves: 318, reposts: 96, liked: false, saved: false, reposted: false },
     friends: { faces: [], more: 0 },
-  };
+  });
   const noop = () => {};
 </script>
 
@@ -50,7 +63,13 @@
       <div class="video">
         <FeedClip {item} active ahead={false} next={noop} failure={noop} playing={noop} now={failed ? "failed" : undefined} />
       </div>
-      <FeedOverlay {item} {failed} {volume} press={noop} move={noop} />
+      {#if fan}
+        {#await creatorPosts() then posts}
+          <FeedOverlay {item} {failed} {volume} press={noop} move={noop} info={posts.Info} />
+        {/await}
+      {:else}
+        <FeedOverlay {item} {failed} {volume} press={noop} move={noop} />
+      {/if}
     {/if}
     <MenuBar current="feed" overClip />
   </div>
@@ -67,4 +86,5 @@
   .screen :global(button.round) { width: var(--feed-round); height: var(--feed-round); }
   .empty { background: var(--felt); align-content: start; padding: var(--feed-empty-top) var(--space-3) var(--feed-bottom); }
   .video::after { content: ""; position: absolute; inset: 0; background: var(--feed-shade); pointer-events: none; }
+  @media (orientation: portrait) and (max-width: 37.5rem) { .video { --clip-middle: 35%; } }
 </style>

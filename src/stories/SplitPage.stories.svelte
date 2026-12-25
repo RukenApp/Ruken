@@ -16,3 +16,4 @@
 <Story asChild name="a maker under 18"><SplitPage {...page} split={{ ...page.split, friends: true }} /></Story>
 <Story asChild name="someone whose name isn't shown"><SplitPage {...page} split={{ ...page.split, shares: [{ name: "Pixel Fern", percent: 60 }, { name: null, percent: 40 }] }} /></Story>
 <Story asChild name="ten people with long names"><SplitPage {...page} handle={"a".repeat(30)} split={{ studio: long, friends: true, shares: ten }} /></Story>
+<Story asChild name="Public split"><SplitPage {...page} pool={10} /></Story>

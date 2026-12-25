@@ -57,10 +57,10 @@ async function reader(access: Access, { show, search = "" }: Ask) {
 
 /** Whose money each line about held money is about, how much it is, how many accounts brought it and which end was asked for, by the line's id. */
 async function holdsIn(lines: RecordLine[]) {
-  const about = lines.filter(({ subjectKind }) => subjectKind === "hold"), holds = await holdsNamed([...new Set(about.map(({ subjectId }) => subjectId!))]), name = await namesOf(holds.map(({ studioUserId }) => studioUserId));
+  const about = lines.filter(({ subjectKind }) => subjectKind === "hold"), holds = await holdsNamed([...new Set(about.map(({ subjectId }) => subjectId!))]), name = await namesOf(holds.flatMap(({ studioUserId, source }) => [studioUserId, source ?? null]));
   // A line keeps the cents it moved, which are fewer than the hold's when some of it stayed held.
-  return new Map(about.flatMap(({ id, subjectId, detail }) => holds.filter(hold => hold.id === subjectId).map(({ studioUserId, cents, accounts, people }) =>
-    [id, { name: name(studioUserId), people, held: { cents: Number(detail?.cents ?? cents), accounts, ...(detail?.end === "pay" || detail?.end === "fake") && { end: detail.end } } }] as const)));
+  return new Map(about.flatMap(({ id, subjectId, detail }) => holds.filter(hold => hold.id === subjectId).map(({ studioUserId, source, cents, accounts, people }) =>
+    [id, { name: name(studioUserId), people, held: { ...source && { source: name(source) }, cents: Number(detail?.cents ?? cents), accounts, ...(detail?.end === "pay" || detail?.end === "fake") && { end: detail.end } } }] as const)));
 }
 
 /** The lines as this person's screen reads them, and a file of them. */

@@ -16,8 +16,8 @@ const FINE = 1_000_000_000n;
 /** The weight of money nobody's play can move. No game's id is empty. */
 const CARRY = "";
 
-const byText = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
-const sum = (amounts: Iterable<bigint>) => { let all = 0n; for (const amount of amounts) all += amount; return all; };
+export const byText = (a: string, b: string) => a < b ? -1 : a > b ? 1 : 0;
+export const sum = (amounts: Iterable<bigint>) => { let all = 0n; for (const amount of amounts) all += amount; return all; };
 const add = (to: Map<string, bigint>, key: string, amount: bigint) => to.set(key, (to.get(key) ?? 0n) + amount);
 
 export interface Hours {
@@ -141,6 +141,8 @@ export interface MoneyLine<Cents = bigint> {
   sales?: number;
   seconds?: number;
   fans?: number;
+  /** The creator pool comes off before shares. These are the game's final amounts, even if the deal changes later. */
+  creators?: { percent: number; games: { gameId: string; madeCents: number; cents: number }[] };
   /** Why, on a fix, and the month it puts right. */
   says?: string;
   aboutPeriod?: Month;
@@ -232,9 +234,9 @@ export interface OwnPay {
   fixTax: boolean;
   taxDone: boolean;
   /** Theirs of what is held while a person looks. */
-  held: { id: string; cents: number; says: HoldReason; ask?: HeldAsk }[];
+  held: { id: string; cents: number; creator?: true; says: HoldReason; ask?: HeldAsk }[];
   /** Theirs of what turned out to be from fake plays and went back to the pool, with the month it was of, for 90 days. */
-  fake: { id: string; cents: number; month: Month }[];
+  fake: { id: string; cents: number; creator?: true; month: Month }[];
 }
 
 /** One studio's money, for its maker and whoever shares it. It holds nobody's id. */
@@ -292,7 +294,8 @@ export interface StatementPage {
   people: { key: string; name: string | null; you: boolean; percent: number; cents: number; way: WayEnd | null; mine: "waits" | "part" | null; waits: Waits }[];
 }
 
-function plain(cents: bigint): number {
+/** Cents as plain JSON has them. */
+export function plain(cents: bigint): number {
   if (!Number.isSafeInteger(Number(cents))) throw new RangeError("An amount is too large to write down exactly");
   return Number(cents);
 }

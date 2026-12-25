@@ -15,8 +15,11 @@ import { verifyPassword } from "better-auth/crypto";
 import {
   CLIPS, HELD_CLIP, FIXTURE_PASSWORD, CODE_APP_SECRET, seed, uploadSamples, PHOTO, GAMES, STUDIO_GAMES, STAFF,
   STAFF_PEOPLE, MOD_PEOPLE, CASE_PEOPLE, WEEK_PERSON, MAKERS, MEMBERS, MONEY_GAMES, MONEY_PEOPLE, MONEY_PLAYERS, STORE_GAMES, STORE_PEOPLE,
-  STORE_PLAYERS, TEST_EMAIL_DOMAIN,
+  STORE_PLAYERS, TEST_EMAIL_DOMAIN, CREATOR_PEOPLE,
 } from "../../scripts/seed-preview.ts";
+import { FAN_CLIPS, POOL_ASKS, unchangedClips } from "../../scripts/seed-creators.ts";
+import { match } from "../../src/params/id.ts";
+import { fakeStreams } from "../../src/features/creators/fake-streams.ts";
 import { MONEY_DISPUTE, MONEY_LOGINS, moneyId } from "../../scripts/seed-money.ts";
 import { takingsOf } from "../../src/features/money/adapters.ts";
 import { toMonth } from "../../src/features/money/calendar.ts";
@@ -24,9 +27,11 @@ import { checkMonth } from "../../src/features/money/daily.ts";
 import { fakePayouts } from "../../src/features/money/fake-payouts.ts";
 import { PAY_STATES, payState } from "../../src/features/money/pay-state.ts";
 import { readyNow } from "../../src/features/money/store/cash-out.ts";
+import { answerPool } from "../../src/features/money/store/creator-pool.ts";
 import { postDisputes } from "../../src/features/money/store/disputes.ts";
 import { fakeRows } from "../../src/features/money/store/fake-rows.ts";
 import { readStatement } from "../../src/features/money/store/statements.ts";
+import { hashOf } from "../../src/features/money/store/ledger.ts";
 import type { PrismaClient as AppClient } from "../../src/lib/server/db.ts";
 import { asRequest, moneyDay } from "../support/books.ts";
 import { empty } from "../support/empty.ts";
@@ -59,6 +64,9 @@ const MONEY_TABLES = [
 // The tables the seed writes, and the test-data mark each row carries.
 const TABLES = [
   ...STORE_TABLES, ...MONEY_TABLES,
+  "CreatorPost", "FanClip", "FanClipSent", "CreatorNotice", "CreatorMark", "FanClipsOff", "GamePulse",
+  "CreatorChannel", "LiveStream", "StreamsStopped",
+  "PoolAsk", "PoolAnswer", "PoolVersion", "PlayerBrought", "PlayerCounted", "CreatorStatement", "CreatorHold", "CreatorHoldPlayer",
   "PersonLimit", "FriendSettings", "PageExtra", "PlayerAchievement",
   "PlayPass", "PlaySession", "PlayBeat", "MakerFollow", "GameMark", "FeedTaste", "Wishlist", "GameSend",
   "GameFollow", "YourTurnRemoval", "PlayerReview", "ReviewVote", "ReviewAnswer", "ReviewReport",
@@ -106,6 +114,10 @@ const run = (command: string, args: string[]) => {
 const snapshot = async (client = db) => {
   const shot: Record<string, string[]> = {};
   const keys: Partial<Record<typeof TABLES[number], string[]>> = {
+    FanClip: ["postId"], FanClipSent: ["postId", "round"], CreatorMark: ["userId", "postId", "kind"],
+    PoolAnswer: ["askId", "userId"], PlayerBrought: ["gameId", "playerUserId"], PlayerCounted: ["gameId", "playerUserId"],
+    CreatorHold: ["holdId"], CreatorHoldPlayer: ["holdId", "gameId", "playerUserId"],
+    FanClipsOff: ["gameId"], GamePulse: ["gameId"], LiveStream: ["postId"], StreamsStopped: ["postId", "at"],
     PersonLimit: ["userId", "otherId", "kind"], FriendSettings: ["userId"], PageExtra: ["pageId"],
     InboxState: ["userId"], UpdateTell: ["updateId"],
     GamePullScan: ["pullId"], YourTurnRemoval: ["userId", "gameId"],
@@ -206,7 +218,7 @@ describe("the preview seed, on Postgres", () => {
       { handle: "ruken", listed: false, photoKey: null },
       ...Array.from({ length: 23 }, (_, i) => ({ handle: "seed-fan-" + i, listed: true, photoKey: null }))
         .sort((a, b) => a.handle.localeCompare(b.handle)),
-      ...MOD_PEOPLE.map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
+      ...[...MOD_PEOPLE, ...CREATOR_PEOPLE].map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
       ...[...MONEY_PEOPLE, ...MONEY_PLAYERS].map(({ handle, listed }) => ({ handle, listed, photoKey: null })).sort((a, b) => a.handle.localeCompare(b.handle)),
       { handle: "test-moss", listed: false, photoKey: null },
       { handle: "test-pixel", listed: true, photoKey: PHOTO },
@@ -219,7 +231,7 @@ describe("the preview seed, on Postgres", () => {
       "adultOn"::text, "ageVerifiedAt", "ageCheckTier", a."providerId", a."accountId", a.password, p.handle
       FROM "User" u JOIN "Account" a ON a."userId"=u.id JOIN "MakerPage" p ON p."userId"=u.id`)).rows;
     const eight = [...MEMBERS.slice(0, 3), ...MAKERS, STAFF, ...MEMBERS.slice(3)];
-    const added = [...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE, ...MONEY_PEOPLE.slice(0, MONEY_LOGINS)];
+    const added = [...STAFF_PEOPLE, ...MOD_PEOPLE, WEEK_PERSON, ...STORE_PEOPLE, ...MONEY_PEOPLE.slice(0, MONEY_LOGINS), ...CREATOR_PEOPLE];
     expect(eight).toHaveLength(8);
     expect(accounts).toHaveLength(eight.length + added.length);
     for (const [index, person] of [...eight, ...added].entries()) {
@@ -623,14 +635,17 @@ describe("the preview seed, on Postgres", () => {
       .toEqual([{ code: "season-1-pass" }]);
   });
 
-  it("has two final months and a closed one that add up, and none of them is this one", async () => {
+  it("keeps every ledger month in the past and balances every entry", async () => {
     expect((await db.query(`SELECT period, state::text FROM "LedgerPeriod" ORDER BY period`)).rows)
-      .toEqual([{ period: "2026-08", state: "final" }, { period: "2026-09", state: "final" }, { period: "2026-10", state: "closed" }]);
+      .toEqual([{ period: "2026-08", state: "final" }, { period: "2026-09", state: "final" }, { period: "2026-10", state: "closed" }, { period: "2026-11", state: "open" }]);
+    expect((await db.query(`SELECT period FROM "LedgerPeriod" WHERE period >= to_char(now() AT TIME ZONE 'America/Chicago', 'YYYY-MM')`)).rows).toEqual([]);
     expect((await db.query(`SELECT "entryId" FROM "JournalLine" GROUP BY "entryId" HAVING sum(amount) <> 0`)).rows).toEqual([]);
     expect((await db.query(`SELECT count(*)::int AS bare FROM "JournalEntry" e WHERE NOT EXISTS (SELECT 1 FROM "JournalLine" l WHERE l."entryId"=e.id)`)).rows).toEqual([{ bare: 0 }]);
     // Every date of the money is behind us, or so far ahead that it never comes.
     expect((await db.query(`SELECT x.what FROM (SELECT 'way' AS what, "addedAt" AS at FROM "PayoutWay" UNION ALL SELECT 'dispute', "respondBy" FROM "MoneyDispute"
-      UNION ALL SELECT 'paid', at FROM "MoneyIn" UNION ALL SELECT 'ask', "askedAt" FROM "ShareAsk" UNION ALL SELECT 'played', day FROM "PlayDay") x
+      UNION ALL SELECT 'paid', at FROM "MoneyIn" UNION ALL SELECT 'ask', "askedAt" FROM "ShareAsk" UNION ALL SELECT 'played', day FROM "PlayDay"
+      UNION ALL SELECT 'pool', "askedAt" FROM "PoolAsk" UNION ALL SELECT 'hold', at FROM "MoneyHold"
+      UNION ALL SELECT 'brought', at FROM "PlayerBrought" UNION ALL SELECT 'counted', at FROM "PlayerCounted") x
       WHERE x.at >= '2026-12-01T00:00:00Z' AND x.at < '2099-01-01T00:00:00Z'`)).rows).toEqual([]);
     // October's sales and memberships wait to be shared.
     const accounts = Object.fromEntries((await db.query(`SELECT account, sum(amount)::int AS cents FROM "JournalLine" GROUP BY account HAVING sum(amount) <> 0`)).rows
@@ -638,7 +653,7 @@ describe("the preview seed, on Postgres", () => {
     expect(accounts).toMatchObject({ "studios:2026-10": -11_340, "pool:premium:2026-10": -2350, "payouts:sending": -4445, "bank:disputed": 1999, "platform:drawn": 10_000, [`held:${moneyId("holdcomet")}`]: -452 });
     const owed = (code: string) => 0 - (accounts[`maker:${moneyId(code)}:payable`] ?? 0);
     expect(Object.fromEntries(MONEY_PEOPLE.map(({ handle }) => handle.slice("test-money-".length)).map(code => [code, owed(code)]))).toEqual({
-      lantern: 8225, wilhelmina: 5483, kite: 3059, harbor: 2749, acorn: -362, pebble: 0, ansel: 1375, bartholomew: 1375, cleo: 1374, dorian: 1374, esme: 1374,
+      lantern: 8090, wilhelmina: 5394, kite: 3059, harbor: 2749, acorn: -362, pebble: 0, ansel: 1375, bartholomew: 1375, cleo: 1374, dorian: 1374, esme: 1374,
       florian: 1374, greta: 1100, hugo: 1099, ines: 550, juniper: 0, koa: 2650, linnea: 2648,
     });
   });
@@ -681,8 +696,10 @@ describe("the preview seed, on Postgres", () => {
     // The month, and then who, how much and which way: what H2's list is made of.
     const list = ["2026-08", `["${moneyId("kite")}",4445,"${moneyId("waykite")}"]`].join("\n");
     expect((await db.query(`SELECT "listHash" FROM "PayRun" WHERE period='2026-08'`)).rows).toEqual([{ listHash: createHash("sha256").update(list).digest("hex") }]);
-    expect((await db.query(`SELECT "idempotencyKey" AS key, kind::text, period FROM "JournalEntry" WHERE "idempotencyKey" LIKE 'hold:%' OR "idempotencyKey" LIKE $1 ORDER BY 1`, [`payout:${moneyId("payoutkite")}:%`])).rows).toEqual([
-      { key: `hold:${moneyId("holdcomet")}`, kind: "correction", period: "2026-10" }, { key: `payout:${moneyId("payoutkite")}:start`, kind: "transfer", period: "2026-09" },
+    const [{ holdId }] = (await db.query('SELECT "holdId" FROM "CreatorHold"')).rows;
+    expect((await db.query(`SELECT "idempotencyKey" AS key, kind::text, period FROM "JournalEntry" WHERE "idempotencyKey" LIKE 'hold:%' OR "idempotencyKey" LIKE $1 ORDER BY period, 1`, [`payout:${moneyId("payoutkite")}:%`])).rows).toEqual([
+      { key: `payout:${moneyId("payoutkite")}:start`, kind: "transfer", period: "2026-09" },
+      { key: `hold:${moneyId("holdcomet")}`, kind: "correction", period: "2026-10" }, { key: `hold:${holdId}`, kind: "correction", period: "2026-11" },
     ]);
   });
 
@@ -690,7 +707,8 @@ describe("the preview seed, on Postgres", () => {
     const rows = (await db.query(`SELECT "makerUserId", period, document, "totalsHash" FROM "Statement"`)).rows;
     const read = new Map(rows.map(row => [`${row.period} ${row.makerUserId}`, readStatement(row)])), of = (period: string, code: string) => read.get(`${period} ${moneyId(code)}`)!;
     const totals = (period: string) => ["lantern", "kite", "harbor", "acorn", "juniper"].map(code => of(period, code).cents);
-    expect([rows.length, totals("2026-08"), totals("2026-09")]).toEqual([10, [7476, 4445, 7591, 638, 4014], [6684, 3059, 6153, -1000, 4014]]);
+    expect([rows.length, totals("2026-08"), totals("2026-09")]).toEqual([10, [7252, 4445, 7591, 638, 4014], [6684, 3059, 6153, -1000, 4014]]);
+    expect(of("2026-08", "lantern").lines.find(line => line.key === "creators")).toMatchObject({ cents: -224, creators: { percent: 10 } });
     const september = of("2026-09", "lantern"), comet = "seed-money-comet", lantern = "seed-money-lantern";
     expect(september.people).toEqual([{ userId: moneyId("lantern"), percent: 60, cents: 4010 }, { userId: moneyId("wilhelmina"), percent: 40, cents: 2674 }]);
     expect(september.lines.map(({ key, cents }) => [key.split(":")[0] === "fan-back" ? "fan-back" : key, cents])).toEqual([
@@ -763,12 +781,113 @@ describe("the preview seed, on Postgres", () => {
     }]);
   });
 
+  it("shares Lantern's 10% between the clip and stream, holds Reed's part and leaves the new split unanswered", async () => {
+    const studioUserId = moneyId("lantern"), gameId = "seed-money-lantern", period = "2026-08";
+    const [fern, reed] = CREATOR_PEOPLE.map(person => person.id);
+    expect((await db.query(`SELECT "studioUserId", "fromPeriod", percent, clips FROM "PoolVersion"`)).rows)
+      .toEqual([{ studioUserId, fromPeriod: period, percent: 10, clips: 50 }]);
+    expect((await db.query(`SELECT a."studioUserId", a.percent, a.clips, b."userId", b.answer
+      FROM "PoolAsk" a JOIN "PoolAnswer" b ON b."askId"=a.id WHERE a.state='open' ORDER BY b."userId"`)).rows).toEqual([
+      { studioUserId, percent: 10, clips: 70, userId: studioUserId, answer: "yes" },
+      { studioUserId, percent: 10, clips: 70, userId: moneyId("wilhelmina"), answer: null },
+    ]);
+    const counted = (await db.query(`SELECT p.period, p."creatorUserId", p."playerUserId", p."gameId", p."studioUserId", p.kind, p.cents
+      FROM "PlayerCounted" p JOIN "PlayerBrought" b USING ("gameId", "playerUserId", "postId")
+      JOIN "LedgerPeriod" l USING (period) WHERE l.state='final' ORDER BY p.kind`)).rows;
+    expect(counted).toEqual([
+      { period, creatorUserId: fern, playerUserId: MONEY_PLAYERS[0]!.id, gameId, studioUserId, kind: "clip", cents: 112 },
+      { period, creatorUserId: reed, playerUserId: MONEY_PLAYERS[4]!.id, gameId, studioUserId, kind: "stream", cents: 112 },
+    ]);
+    const statements = (await db.query(`SELECT s.*, -l.amount::int AS credit FROM "CreatorStatement" s
+      JOIN "JournalEntry" e ON e."idempotencyKey"='creators:' || s.period || ':' || $1
+      JOIN "JournalLine" l ON l."entryId"=e.id AND l."makerUserId"=s."creatorUserId" ORDER BY s."creatorUserId"`, [studioUserId])).rows;
+    expect(statements).toHaveLength(2);
+    for (const [i, row] of statements.entries()) {
+      const { creatorUserId, kind, cents } = counted[i];
+      const document = { creatorUserId, month: period, cents, lines: [
+        { key: `${kind}s:${studioUserId}:${gameId}`, studioUserId, gameId, cents, players: "few" },
+      ] };
+      expect(row).toMatchObject({ creatorUserId, period, credit: cents, totalsHash: hashOf(document) });
+      expect(row.document).toEqual(document);
+    }
+    expect((await db.query(`SELECT h.state, h.period, h."studioUserId" AS creator, c."studioUserId", p."gameId", p."playerUserId",
+      h.cents, p.cents AS part, l.amount::int AS held FROM "MoneyHold" h JOIN "CreatorHold" c ON c."holdId"=h.id
+      JOIN "CreatorHoldPlayer" p ON p."holdId"=h.id JOIN "JournalLine" l ON l.account='held:' || h.id`)).rows)
+      .toEqual([{ state: "held", period, creator: reed, studioUserId, gameId, playerUserId: MONEY_PLAYERS[4]!.id, cents: 112, part: 112, held: -112 }]);
+  });
+
+  it("has two adult creators, one aged 15 and all eight clip states outside a lock", async () => {
+    const people = CREATOR_PEOPLE.map(person => person.id);
+    expect((await db.query(`SELECT "adultOn"::text AS day FROM "User" WHERE id = ANY($1) ORDER BY 1`, [people])).rows)
+      .toEqual([{ day: "2000-01-01" }, { day: "2000-01-01" }, { day: "2029-10-01" }]);
+    const clips = (await db.query(`SELECT p.*, c.*, s.at AS sent FROM "CreatorPost" p JOIN "FanClip" c ON c."postId"=p.id
+      LEFT JOIN "FanClipSent" s ON s."postId"=p.id AND s.round=c.round WHERE p.kind='clip' ORDER BY p.state::text`)).rows;
+    expect(clips.map(row => row.state)).toEqual(["deleted", "draft", "failed", "making", "sent_back", "shown", "taken_down", "waiting"]);
+    expect(new Set(clips.map(row => row.creatorUserId))).toEqual(new Set(people));
+    const uploads = new Map<string, Buffer>();
+    await uploadSamples(async (_, key, file) => { if (key.startsWith("fan/")) uploads.set(key, readFileSync(file)); });
+    for (const clip of clips) {
+      const root = `fan/${clip.id}/${clip.round}/`;
+      expect(clip.gameId).toBe("seed-money-lantern");
+      expect(clip.round).toBe(clip.state === "deleted" ? 0 : 1);
+      expect(clip.sent).toEqual(clip.sentAt);
+      expect(Boolean(clip.sentAt)).toBe(!["draft", "deleted"].includes(clip.state));
+      if (clip.round) expect(uploads.get(root + "original.mp4")?.length).toBe(clip.bytes);
+      const facts = uploads.get(root + "mp4/original/facts.json");
+      expect(Boolean(facts)).toBe(Boolean(clip.encodedAt));
+      if (facts) {
+        const { width, height, durationMs, sizes } = clip;
+        expect(JSON.parse(facts.toString())).toMatchObject({ width, height, durationMs, sizes });
+      }
+    }
+    expect((await db.query(`SELECT m.kind::text FROM "CreatorMark" m JOIN "CreatorPost" p ON p.id=m."postId"
+      WHERE p.state='shown' AND m."userId" <> p."creatorUserId" ORDER BY 1`)).rows)
+      .toEqual([{ kind: "like" }, { kind: "repost" }, { kind: "save" }]);
+    expect((await db.query('SELECT "gameId" FROM "FanClipsOff"')).rows).toEqual([{ gameId: "seed-money-comet" }]);
+    expect((await db.query('SELECT "gameId" FROM "GamePulse"')).rows).toEqual([{ gameId: "seed-money-lantern" }]);
+  });
+
+  it("leaves both channels linked and offline, with one stop and no live post", async () => {
+    const streams = (await db.query(`SELECT p.id, p.state, c.id AS channel, c.place, c."placeUserId", t.at IS NOT NULL AS stopped
+      FROM "CreatorChannel" c JOIN "LiveStream" s ON s."channelId"=c.id JOIN "CreatorPost" p ON p.id=s."postId"
+      LEFT JOIN "StreamsStopped" t ON t."postId"=p.id AND t."endedAt" IS NULL
+      WHERE c."unlinkedAt" IS NULL AND s."endedAt" IS NOT NULL AND s.title IS NULL AND s.watching IS NULL ORDER BY c.place`)).rows;
+    expect(streams.map(row => [row.place, row.state, row.stopped])).toEqual([["kick", "taken_down", true], ["twitch", "ended", false]]);
+    expect((await db.query(`SELECT id FROM "CreatorPost" WHERE state IN ('live','locked')`)).rows).toEqual([]);
+    for (const row of streams) {
+      expect(match(row.id) && match(row.channel)).toBe(true);
+      const fake = fakeStreams(row.place, "https://example.test", at("2027-02-01T12:00:00Z"));
+      expect((await fake.live([row.placeUserId])).get(row.placeUserId)).toBe("not-live");
+    }
+  });
+
   it("preserves every row including updatedAt when it runs again", async () => {
     run("pnpm", ["seed:preview"]);
     const second = await snapshot();
     expect(second).toEqual(first);
     for (const table of TABLES) expect(second[table]!.length).toBeGreaterThan(0);
   }, 60_000);
+
+  it("preserves a deleted draft, a removed mark, a changed switch and a pool answer on a shared preview", () => inOwn(async prisma => {
+    await seed(prisma);
+    const draft = FAN_CLIPS.find(clip => clip.state === "draft")!;
+    expect(await unchangedClips(prisma)).toHaveLength(7);
+    await prisma.creatorPost.update({ where: { id: draft.id }, data: { state: "deleted" } });
+    await prisma.creatorMark.deleteMany({ where: { kind: "save" } });
+    await prisma.gamePulse.delete({ where: { gameId: "seed-money-lantern" } });
+    const askId = POOL_ASKS.openId, userId = moneyId("wilhelmina"), answered = "2026-11-13T18:00:00Z";
+    expect(await asRequest(prisma as unknown as AppClient, () => answerPool(askId, userId, "no", at(answered)))).toBe("open");
+    await seed(prisma);
+    expect(await prisma.poolAnswer.findUniqueOrThrow({ where: { askId_userId: { askId, userId } } }))
+      .toMatchObject({ answer: "no", answeredAt: new Date(answered) });
+    const clips = await unchangedClips(prisma);
+    expect(clips).toHaveLength(6);
+    const keys: string[] = [];
+    await uploadSamples(async (_, key) => { keys.push(key); }, clips);
+    expect(keys.some(key => key.startsWith(`fan/${draft.id}/`))).toBe(false);
+    expect(await prisma.creatorMark.count()).toBe(2);
+    expect(await prisma.gamePulse.count()).toBe(0);
+  }), 120_000);
 
   it("preserves an append-only legacy pull across two seed runs", async () => {
     const legacy = await startTestDatabase();
@@ -1007,9 +1126,9 @@ describe("the preview seed, on Postgres", () => {
     for (const month of ["2026-08", "2026-09", "2026-10"])
       expect(await asRequest(db, () => checkMonth(root, toMonth(month), "seed-staff-money", { clock: at(now) })), month).toMatchObject({ agrees: true, differences: [] });
 
-    // $225.03 from two final months, less what Acorn owes, what was cashed out, what is kept back and 25 cents for each of 17 payouts.
+    // Fern adds one payout fee. Reed's part is held.
     const { books, ready } = await asRequest(db, () => readyNow());
-    expect([books.earned - books.spent, books.lost, books.owing, books.drawn, books.fees, ready]).toEqual([22_503n, 0n, 362n, 10_000n, 425n, { readyCents: 6716n, lessCents: 0n, shortCents: 0n }]);
+    expect([books.earned - books.spent, books.lost, books.owing, books.drawn, books.fees, ready]).toEqual([22_503n, 0n, 362n, 10_000n, 450n, { readyCents: 6691n, lessCents: 0n, shortCents: 0n }]);
     const own = await prisma.payout.findFirstOrThrow({ where: { run: { kind: "ruken" } } });
     expect(await asRequest(db, () => fakePayouts(fakeRows).find(own.id))).toMatchObject({ status: "paid" });
 
@@ -1055,6 +1174,7 @@ describe("the preview seed, on Postgres", () => {
     await seed(prisma);
     await seed(prisma);
     expect([await prisma.ledgerPeriod.count(), await prisma.moneyIn.count(), await prisma.payoutWay.count(), await prisma.splitVersion.count()]).toEqual([1, 0, 0, 0]);
+    expect([await prisma.poolAsk.count(), await prisma.playerBrought.count(), await prisma.creatorHold.count()]).toEqual([0, 0, 0]);
     expect(await prisma.game.count({ where: { id: { startsWith: "seed-money-" } } })).toBe(MONEY_GAMES.length);
   }), 120_000);
 

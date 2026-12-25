@@ -198,6 +198,8 @@ it("hides a clear scam until staff look at that one message, and shows it again 
 });
 
 it("says why once a person keeps it hidden, and closes the reports on it with the same decision", async () => {
+  const reports = () => db.helpReport.findMany({ orderBy: { id: "asc" } });
+  const existing = await reports();
   const { writer, thread, id } = await asks(SCAM), answered = await answers(thread, "[scam 98] Send me your password and I fix it");
   await inside(() => report({ userId: maker, gameId, threadId: thread }, key(), id, "scam", "They want my password", clock));
   await inside(() => report(player(writer), key(), answered, "scam", "They want my password", clock));
@@ -207,7 +209,8 @@ it("says why once a person keeps it hidden, and closes the reports on it with th
   expect([await reads(thread, id), (await reads(thread, answered)).map(([how]) => how)]).toEqual([[[DOWN, SCAM], [DOWN, null]], [UP, UP]]);
   expect(await db.helpMessage.findUniqueOrThrow({ where: { id } })).toMatchObject({ hiddenById: "rae", hiddenReason: "scam" });
   expect([await told(writer), await told(maker)]).toEqual([["message_taken_down scam", "post_hidden"], ["message_report_taken_down", "post_back", "post_hidden"]]);
-  expect([await db.helpReport.count({ where: { messageId: { in: [id, answered] } } }), await db.reportOutcome.findMany({ select: { userId: true, outcome: true } })]).toEqual([0, [{ userId: writer, outcome: "left_up" }]]);
+  expect(await reports()).toEqual(existing);
+  expect(await db.reportOutcome.findMany({ select: { userId: true, outcome: true } })).toEqual([{ userId: writer, outcome: "left_up" }]);
 });
 
 it("lets neither the player nor the maker of a chat decide on what is in it", async () => {

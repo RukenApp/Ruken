@@ -6,4 +6,5 @@ import { consentRoute } from "./consent-routes.ts";
 const inside = new Set(["/studio/money/pay/done", "/studio/money/pay/test-form"]);
 
 /** No page of its own that a person opens, so nothing is asked, moved or remembered there. */
-export const machineRoute = (routeId: string) => inside.has(routeId) || consentRoute(routeId) === "machine";
+export const machineRoute = (routeId: string) => routeId === "/studio/creator/streams/back/[place=place]" ||
+  routeId === "/studio/creator/streams/fake/[page]" || inside.has(routeId) || consentRoute(routeId) === "machine";

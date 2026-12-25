@@ -5,7 +5,7 @@ import { empty } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import {
   anyPaid, askAboutRefused, askForPayday, buildPayday, HELD_TOO_LITTLE, isListed, PAYDAY_ASK, paydayMonth, paydayNow, paydayOf, PaydayRefused, paydayRuns, payoutsOn, refusedBefore, stopPayday, toMonth,
-  agreedOn, bigPays, leftOf, newWallets, studioNow, youngShares, type AgreedList, type Heard, type ListedPay, type Month, type OnList, type PaydayPerson, type PaydayRun,
+  agreedOn, bigPays, creatorLooks, paidCreators, leftOf, newWallets, studioNow, youngShares, type AgreedList, type Heard, type ListedPay, type Month, type OnList, type PaydayPerson, type PaydayRun,
 } from "../../money/money.ts";
 import { appendRecord, blot, namesOf, recordLines } from "../../record/record.ts";
 import { forOthers, may, type Power } from "../jobs.ts";
@@ -79,15 +79,20 @@ async function refusedOf(listed: readonly ListedPay[]) {
   return listed.filter(({ userId }) => before.has(userId)).length;
 }
 /** What somebody should look at before a list is agreed to: plain counts, and no AI. They only point, and a person decides. A game's share that is partly their own is only counted, while somebody else can look. */
-async function lookRows({ staff, userId: me }: Access, month: Month, people: readonly OnList[], clock: Clock): Promise<PaydayLookRow[]> {
-  const [shares, wallets, big, can] = await Promise.all([youngShares(month), newWallets(month, people, clock), bigPays(people), atWork()]), name = await namesOf([...wallets, ...big].map(({ userId }) => userId));
+async function lookRows({ staff, userId: me, pool }: Access, month: Month, people: readonly OnList[], clock: Clock): Promise<PaydayLookRow[]> {
+  const [shares, wallets, big, can, creators] = await Promise.all([youngShares(month), newWallets(month, people, clock), bigPays(people), atWork(), pool ? creatorLooks(month) : []]), name = await namesOf([...wallets, ...big].map(({ userId }) => userId));
   const asks = may(staff.job, staff.ticks, "money_move"), others = can("money_move").some(one => one !== me);
   const own = new Set((await Promise.all([...new Set(shares.map(({ studio }) => studio))].map(async studio =>
     forOthers(can, me, [studio, ...(await studioNow(studio, month))?.sharers.map(({ userId }) => userId) ?? []]) ? [studio] : []))).flat());
-  const young = shares.filter(({ studio }) => !own.has(studio)), n = shares.length - young.length;
+  const young = shares.filter(({ studio }) => !own.has(studio)), othersToCheck = creators.filter(({ id }) => id !== me || !others);
+  const n = shares.length - young.length + creators.length - othersToCheck.length;
   return [
     ...n ? [{ kind: "own", id: "own", name: null, n } satisfies PaydayLookRow] : [],
     ...young.map(({ gameId, name, cents }): PaydayLookRow => ({ kind: "young", id: gameId, name, cents: Number(cents) })),
+    ...othersToCheck.flatMap(({ id, open, few, games, people, young, refunded }): PaydayLookRow[] => [
+      ...young || refunded ? [{ kind: "players", id, open, name: null, young, refunded } satisfies PaydayLookRow] : [],
+      ...few ? [{ kind: "few", id, open, name: null, games, people } satisfies PaydayLookRow] : [],
+    ]),
     ...wallets.map(({ userId, handle, addedAt, first, not: no }): PaydayLookRow => {
       const not = !no && userId === me && others ? "own" : no;
       return { kind: "wallet", id: userId, name: name(userId), handle, at: addedAt.toISOString(), first, not, ask: asks && !not };
@@ -104,16 +109,20 @@ export async function paydayRoom(access: Access, wanted: string | null = null, p
   const now = old || !final ? null : await paydayNow(final.month, clock), owed = now?.people.filter(({ owedCents }) => owedCents > 0n) ?? [], starts = !old && mayStart(state);
   // Nobody can put those right, so they aren't among the ones who can't be paid yet. Who can be paid has them apart.
   const gone = await leftOf(owed.map(({ userId }) => userId)), cant = owed.filter(({ userId, state }) => !gone.has(userId) && state !== "small" && !isListed(state));
+  const listed = starts && now ? now.listed : run ? await payoutsOn(run.id) : [];
+  const month = old ? run!.month : final?.month ?? next;
+  const creators = access.pool && listed.length ? await paidCreators(listed.map(one => one.userId), month) : null;
   return {
     now: clock.epochMs(), can, alone: can && await aloneWith(["money_move"], { writer: access.userId, reporters: [] }), state,
-    day: old ? run!.day : final?.day ?? null, month: old ? run!.month : final?.month ?? next, finalOn: old ? null : final?.on ?? null, waitsFor: !old && (state === "not-yet" || state === "done") ? next : null,
+    day: old ? run!.day : final?.day ?? null, month, finalOn: old ? null : final?.on ?? null, waitsFor: !old && (state === "not-yet" || state === "done") ? next : null,
     off: !(await switches()).payouts,
     owed: now && { all: sumOf(owed).cents, least: now.leastCents, held: now.heldCents, small: sumOf(owed.filter(({ state }) => state === "small")), cant: sumOf(cant) },
     look: final && now && (starts ? now.list.count : state === "asked") ? await lookRows(access, final.month, state === "asked" ? await agreedOn(run!.id) : now.people, clock) : null, opens: mays("look_up"), holds: mays("money_hold"),
     next: starts && now ? { ...seenOf(now.list), refused: await refusedOf(now.listed) } : null,
     run: run && await runSeen(run, access.userId),
     // A list that stopped says who it paid, and what can be started now says who comes next.
-    people: await rowsOf(starts && now ? now.listed : run ? await payoutsOn(run.id) : [], now?.people),
+    people: await rowsOf(listed, now?.people),
+    ...creators && { creators: { listed: creators.size, sent: listed.filter(one => creators.has(one.userId) && ["sending", "sent", "paid"].includes(one.state)).length } },
     ask: run?.state === "asked" ? (await paydayAsks(access)).find(({ day }) => day === run.day) ?? null : null,
     lost: await lostPays(access, payout && /^[\w-]{1,64}$/.test(payout) ? payout : null, { alone: old, of: "makers" }),
     before: runs.filter(one => one !== run || starts).map((one): PastList => ({ id: one.id, day: one.day, state: one.state, went: went(one) })),

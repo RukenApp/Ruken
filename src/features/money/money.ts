@@ -1,3 +1,5 @@
+// What creators earn, and the pool a studio gives them, are behind a gate and aren't here. A route imports `creators.ts`, `creator-pool.ts`
+// and `store/creator-pool.ts` by their own path, so the rule about the gate sees which routes do.
 export type * from "./ports.ts";
 export * from "./adapters.ts";
 export * from "./sums.ts";
@@ -32,7 +34,7 @@ export * from "./store/shares.ts";
 export { checksOf, markWay, waysOf, type KeptWay, type Payer, type ShownWay } from "./store/ways.ts";
 // What sets a payout's money aside or settles it is for payday.ts alone.
 export {
-  approveCashOut, approvePayday, buildCashOut, buildPayday, HELD_TOO_LITTLE, PaydayRefused, peopleOwed, stopPayday, whoIsPaid, type AgreedList, type OnList, type PaydayList, type PaydayPerson, type PaydayProblem, type PersonOwed,
+  approveCashOut, approvePayday, buildCashOut, buildPayday, HELD_TOO_LITTLE, PaydayRefused, creatorLooks, paidCreators, peopleOwed, stopPayday, whoIsPaid, type AgreedList, type OnList, type PaydayList, type PaydayPerson, type PaydayProblem, type PersonOwed,
 } from "./store/payday.ts";
 export {
   coinflowSaid, standsAt, unexplained, WrittenRefused, writtenProblem, type Stands, type Unexplained, type WrittenAnswer, type WrittenProblem,
@@ -44,7 +46,7 @@ export * from "./store/cases.ts";
 export {
   askStops, CashOutRefused, cashOuts, changePlace, keepBack, oddPayouts, readyNow, reserveNow, rukenPlaces, type CashOut, type CashOutProblem, type HeldReady, type NewPlace, type RukenPlace,
 } from "./store/cash-out.ts";
-export * from "./store/questions.ts";
+export { askAboutLine, keepAnswer, moneyQuestions, questionsToAnswer, questionToAnswer } from "./store/questions.ts";
 export * from "./store/news.ts";
 export * from "./store/fans.ts";
 export * from "./store/earned.ts";

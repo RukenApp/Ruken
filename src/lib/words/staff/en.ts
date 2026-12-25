@@ -245,6 +245,7 @@ export const words = {
   },
   // What our AI found, on a case. `sure` is the word for its score; people press every button.
   finding: {
+    otherGame: "It isn't this game",
     title: "What our AI found", sure: "Sure", fairly: "Fairly sure", unsure: "Not sure",
     saw: "What it saw", would: "What it would do", advice: "This is advice. You decide.", from: "In the record.",
     does: { fine: "Leave it up", no: "Take it down", unsure: "Ask a person" },
@@ -476,7 +477,7 @@ export const words = {
     none: "Nothing to report", waiting: "Not reported yet", answered: "Reported and closed",
     waits: (n: number) => `${n} to report`,
     toReport: (n: number, age: string) => n === 1 ? `1 to report, locked ${age}` : `${n} to report, the first locked ${age}`,
-    kinds: { photo: "A picture on a profile", banner: "A banner on a profile", words: "Words in a post", clip: "A clip of a game", game_picture: "A picture of a game" },
+    kinds: { photo: "A picture on a profile", banner: "A banner on a profile", words: "Words in a post", clip: "A clip of a game", fan_clip: "A fan clip", game_picture: "A picture of a game" },
     row: (name: string, said: string) => `${name} · ${said}`,
     locked: (age: string) => `locked ${age}`, reported: (age: string) => `reported ${age}`, notHarm: (age: string) => `not harm, ${age}`,
     putUp: "Pictures on their page", replaced: "This picture isn't the same now. They may have changed it, or someone on staff may have locked it. Open the page again to see what's there.",
@@ -646,7 +647,7 @@ export const words = {
       reply: (game: string | null) => game === null ? "a reply" : `a reply about ${game}`,
       message: (game: string | null) => game === null ? "a help message" : `a help message about ${game}`,
       photo: (name: string | null) => name ?? "a picture", banner: (name: string | null) => name ?? "a banner", link: (name: string | null) => name ?? "a link",
-      clip: (name: string | null) => name ?? "a clip of a game", game_picture: (name: string | null) => name ?? "a picture of a game",
+      clip: (name: string | null) => name ?? "a clip of a game", fan_clip: (name: string | null) => name ?? "a fan clip", game_picture: (name: string | null) => name ?? "a picture of a game",
       name: (name: string | null) => name === null ? "a name" : `the name of ${name}`, line: (name: string | null) => name === null ? "a line about someone" : `the line about ${name}`,
       handle: (name: string | null) => name === null ? "a page's address" : `the page address of ${name}`,
       extra: (game: string | null) => game === null ? "an extra" : `an extra of ${game}`,

@@ -13,9 +13,10 @@ export interface WantedShare {
  * `person`: someone can't be added. It never says who or why, so it tells nobody that they were blocked, or that an account is on
  * hold. `open`: the open ask or the agreed shares aren't the ones the asker knew of. `missing`: the asker makes no games. `leaving`:
  * someone who shares is closing their account, so nobody can get their yes. `wait`: someone said no and can't be asked again yet. `today`:
- * someone was asked today already and didn't answer. `fresh`: too many new people in one day.
+ * someone was asked today already and didn't answer. `fresh`: too many new people in one day. `pool`: the maker is asking about the pool for
+ * creators, and one question about money at a time is enough.
  */
-export type AskProblem = SplitProblem | "person" | "open" | "missing" | "leaving" | "wait" | "today" | "fresh";
+export type AskProblem = SplitProblem | "person" | "open" | "missing" | "leaving" | "wait" | "today" | "fresh" | "pool";
 /** What asking came to. A `wait` says who said no and the day they can be asked again, `today` who has to wait until tomorrow, and `open` names the ask to look at first. */
 export type AskAnswer = { asked: string } | { problem: Exclude<AskProblem, "wait" | "today" | "open"> } | { problem: "open"; id: string | null }
   | { problem: "wait"; names: (string | null)[]; from: Day } | { problem: "today"; names: (string | null)[] };

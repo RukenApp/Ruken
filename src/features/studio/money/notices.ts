@@ -20,6 +20,9 @@ function aboutOf(about: Extract<MoneyNews, { kind: "answer" }>["about"], w: Mone
 function rowOf(one: MoneyNews, words: MoneyPageWords, f: MoneyFormat): Row {
   const { inbox: w, statement: { left } } = words;
   switch (one.kind) {
+    case "pool": return { title: w.pool(one.name ?? left), line: w.sharesLine, needs: w.look, href: MONEY + "/creators/" + one.id, face: one.name ?? left };
+    case "earned": return { title: w.earned(f.month(one.month)), line: f.price(one.cents), href: "/studio/creator/earned/" + one.month };
+    case "creator-answer": return { title: w.answer, line: w.earned(f.month(one.month)), href: "/studio/creator/earned/" + one.month };
     case "final": return { title: w.final(f.month(one.month)), line: w.made(one.studio ?? left, f.price(one.cents)), href: statement(one.statement) };
     case "paid": return { title: w.paid(f.price(one.cents)), line: one.way ? (one.way.kind === "bank" ? w.paidBank : w.paidWallet)(one.way.last4) : null, href: MONEY };
     case "no": return { title: one.way === "bank" ? w.bankNo : w.walletNo, line: one.cents > 0 ? w.noLine(f.price(one.cents)) : w.noNext, needs: w.fix, href: PAY, icon: "info" };
@@ -28,7 +31,7 @@ function rowOf(one: MoneyNews, words: MoneyPageWords, f: MoneyFormat): Row {
     case "tax": return { title: w.tax, line: w.taxLine, needs: w.fix, href: MONEY + "/tax", icon: "info" };
     case "held": return { title: w.held(f.price(one.cents)), href: MONEY };
     case "held-paid": return { title: w.heldPaid(f.price(one.cents)), href: MONEY };
-    case "held-fake": return { title: w.heldFake(f.price(one.cents)), href: MONEY };
+    case "held-fake": return { title: (one.creator ? words.held.creatorFake : w.heldFake)(f.price(one.cents)), href: MONEY };
     case "shares": return { title: w.shares(one.name ?? left), line: w.sharesLine, needs: w.look, href: shares(one.ask), face: one.name ?? left };
     case "agreed": return { title: w.agreed, line: w.agreedLine(one.studio ?? left, f.day(one.from + "-01")), href: shares(one.ask), icon: "check" };
     case "answer": return { title: w.answer, line: w.about(f.month(one.month), aboutOf(one.about, words, f)), href: statement(one.statement) };

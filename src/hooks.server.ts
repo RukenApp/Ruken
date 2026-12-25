@@ -3,18 +3,19 @@
 // requests that reach this hook (spec slice 1, criterion 10: the server's own errors, nothing from the device),
 // when the Worker has Sentry's address; each report names its environment and the commit (src/features/shell/errors.ts).
 import { handleErrorWithSentry, initCloudflareSentryHandle, sentryHandle } from "@sentry/sveltekit";
-import type { Handle } from "@sveltejs/kit/hooks";
+import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
 import { sequence } from "@sveltejs/kit/hooks";
 import type { RequestEvent } from "@sveltejs/kit";
 import { version } from "$app/env";
 import { accountsOf, cookiePolicy, copyAuthCookies } from "./features/accounts/accounts.ts";
+import { gate, hideSignIn, isGoodAddress, signInPath } from "./features/creators/creators.ts";
 import { isStaffAccount, STAFF_HEADERS, STAFF_SIGN_IN, staffOf, staffRoute } from "./features/staff/staff.ts";
 import { premiumAccess } from "./features/membership/membership.ts";
 import { systemClock } from "./lib/clock.ts";
 import { machineRoute } from "./features/shell/machine-routes.ts";
 import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
 import { environmentOf, cacheHandles, sentryOptions } from "./features/shell/errors.ts";
-import { httpsAddress, isPublicHost, publicAddress } from "./features/shell/host.ts";
+import { httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
 import { oldAddress } from "./features/shell/old-addresses.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
 import { databasePerRequest } from "./lib/server/db.ts";
@@ -52,8 +53,15 @@ const identify: Handle = async ({ event, resolve }) => {
   locals.pendingDeletion = null;
   locals.held = null;
   locals.choiceOf = null;
+  const cookie = cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName);
+  // A fan clip plays in many pieces. At an address that is still good for this reader, none of them asks the database anything, not even who they are.
+  if (event.route.id === "/media/fan/[post=id]/[round]/[file]") {
+    if (!gate(locals.root, "/media/fan/[post=id]/[round]/[file]")) return resolve(event);
+    locals.fanAddressUntil = isGoodAddress(locals.root, url, cookie || null) ? Number(url.searchParams.get("until")) : null;
+    if (locals.fanAddressUntil !== null) return resolve(event);
+  }
   let refreshed: string[] = [];
-  if (!url.pathname.startsWith("/api/v1/") && cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName)) {
+  if (!url.pathname.startsWith("/api/v1/") && cookie) {
     const session = await accountsOf(locals.root).session(request.headers);
     if (session?.identity) {
       locals.choiceOf = session.identity.userId;
@@ -83,6 +91,8 @@ const identify: Handle = async ({ event, resolve }) => {
   if (staffAddress) return behindTheDoor(event, resolve, staffAddress, refreshed);
   const response = await resolve(event);
   if (studio) response.headers.set("cache-control", "no-store");
+  // A shut gate answers before the page can set headers. Its 404 must stay private too.
+  if (/^\/(?:api|studio)\/money\/creators(?:\/|$)/.test(url.pathname)) response.headers.set("cache-control", "private, no-store");
   return response;
 };
 
@@ -115,12 +125,14 @@ async function behindTheDoor(
 }
 
 export const handle: Handle = async ({ event, resolve }) => {
-  const encrypted = httpsAddress(event.url);
-  if (encrypted) return moved(encrypted);
-  const location = oldAddress(event.url, event.request.method);
+  const id = event.route?.id ?? null, trip = signInPath(id, event.url.pathname);
+  if (trip) hideSignIn(event);
+  const location = httpsAddress(event.url) ?? oldAddress(event.url, event.request.method);
   const response = location ? moved(location) : await serve({ event, resolve });
-  if (!isPublicHost(event.url.hostname)) response.headers.set("x-robots-tag", "noindex");
-  else if (event.url.protocol === "https:") response.headers.set("strict-transport-security", "max-age=31536000");
+  if (unlisted(event.url) || event.url.pathname.startsWith("/media/fan/")) response.headers.set("x-robots-tag", "noindex");
+  if ((trip || /^\/studio\/creator(?:\/|$)/.test(id ?? event.url.pathname)) && !response.headers.has("cache-control"))
+    response.headers.set("cache-control", "private, no-store");
+  if (isPublicHost(event.url.hostname) && event.url.protocol === "https:") response.headers.set("strict-transport-security", "max-age=31536000");
   return response;
 };
 
@@ -144,9 +156,16 @@ const serve: Handle = ({ event, resolve }) => {
     } });
   });
   const app = sequence(scope, identify);
+  // Don't instrument a provider call, its arguments or the return, even when a provider throws.
+  if (privateTrip(event)) return app({ event, resolve });
   const { errors } = telemetryOf(root.services, event.url.hostname, version);
   if (errors.dsn === "") return app({ event, resolve });
   return sequence(startSentry(errors), watchRequest, app)({ event, resolve });
 };
 
-export const handleError = handleErrorWithSentry();
+const report = handleErrorWithSentry<HandleServerError>();
+const privateTrip = (event: RequestEvent) => event.route?.id === "/api/creators/streams" || signInPath(event.route?.id ?? null, event.url.pathname);
+export const handleError: typeof report = async input => {
+  if (privateTrip(input.event)) return;
+  return report(input);
+};

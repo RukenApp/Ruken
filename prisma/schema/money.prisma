@@ -38,9 +38,12 @@ model LedgerPeriod {
   finalAt   DateTime?         @db.Timestamptz
   createdAt DateTime          @default(now()) @db.Timestamptz
 
-  entries    JournalEntry[]
-  poolRun    PoolRun?
-  statements Statement[]
+  entries           JournalEntry[]
+  poolRun           PoolRun?
+  statements        Statement[]
+  playersCounted    PlayerCounted[]
+  creatorLines      CreatorLine[]
+  creatorStatements CreatorStatement[]
 }
 
 /// One thing that happened to the money, with the lines that say where it went. Added and never changed.
@@ -400,6 +403,7 @@ model MoneyIn {
   maker    User?          @relation(fields: [makerUserId], references: [id], onDelete: Restrict)
   backs    MoneyBack[]
   disputes MoneyDispute[]
+  players  PlayerCounted[]
 
   @@unique([kind, sourceId])
   @@index([makerUserId, period])
@@ -788,6 +792,7 @@ model MoneyHold {
   accounts MoneyHoldAccount[]
   cover    MoneyHoldCover?    @relation("HoldCover")
   rest     MoneyHoldCover?    @relation("HoldRest")
+  creator  CreatorHold?
 
   @@index([state])
   @@index([studioUserId, period])

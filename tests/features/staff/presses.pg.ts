@@ -202,12 +202,13 @@ describe("a staff press", () => {
       const event = { params, url: new URL(origin), locals: { root, viewer: { userId: "jobchecker" }, staff: { userId: "jobchecker", job: "checker", ticks: [], solo: true } } };
       return (await databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => Response.json(await load(event)) })).json();
     };
-    const address = { games: "games/[slug]", reports: "reports/[slug]", page: "reports/page/[handle]", posts: "reports/post/[kind=post]/[id=id]", help: "reports/help/[id=id]", listings: "store/[listing=id]" };
+    const address = { creators: "reports/clip/[post=id]", games: "games/[slug]", reports: "reports/[slug]", page: "reports/page/[handle]", posts: "reports/post/[kind=post]/[id=id]", help: "reports/help/[id=id]", listings: "store/[listing=id]" };
     for (const { drive, whose } of [...cases, ...drives.filter(({ own }) => own).map(drive => ({ drive, whose: "nobody" }))]) {
       // Held is one list, and tests/features/staff/held.pg.ts reads whose each card is. The queue has no case of its own to open.
-      // A lock is pressed on the pages of the others, which are here with their own presses.
-      if (drive.room === "held" || drive.alone || drive.press.includes("/child-safety")) continue;
-      const { params } = await drive.make(db, { [whose]: "jobchecker" }), room = (drive.press.includes("/page/") ? "page" : drive.press.split("/")[3]) as keyof typeof address;
+      if (drive.room === "held" || drive.alone) continue;
+      // Locking a game file has no page of its own. Open the game check or report that holds the button.
+      const screen = drive.press === "POST /api/staff/child-safety" ? drives.find(other => other.press === `POST /api/staff/${drive.room}/[slug]`)! : drive;
+      const { params } = await screen.make(db, { [whose]: "jobchecker" }), room = (screen.press.includes("/page/") ? "page" : screen.press.split("/")[3]) as keyof typeof address;
       const at = room === "help" ? { id: params.message } : params, own = { writer: "yours", reporter: "reported", maker: "on_your_game" }[whose] ?? null;
       expect((await page(address[room], at)).view.own, drive.action + " " + whose).toBe(own);
       expect((await withNobodyElse(db, () => page(address[room], at))).view.own).toBeNull();

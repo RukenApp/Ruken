@@ -66,7 +66,7 @@
           <ul>
             {#each found.slice(0, most) as one (one.id)}
               <li data-person={one.id}>
-                <Row icon={picked === "held" ? "lock" : "you"} title={nameOf(one)} line={picked === "held" ? w.heldRow(money(one.cents)) : w.row(whyOf(one), money(one.cents))} href={view.opens && one.name && picked !== "gone" ? accountAddress(one.id) : undefined} />
+                <Row icon={picked === "held" ? "lock" : "you"} title={nameOf(one)} line={picked === "held" ? one.creatorCents ? w.heldCreator(money(one.cents), money(one.creatorCents)) : w.heldRow(money(one.cents)) : w.row(whyOf(one), money(one.cents))} href={view.opens && one.name && picked !== "gone" ? accountAddress(one.id) : undefined} />
                 {#if one.not}<p class="hint" data-not={one.not}>{w.not[one.not]}</p>{/if}
                 {#if one.ask && picked !== "held"}<Button variant="quiet" state={saving === one.id ? "busy" : saving ? "disabled" : "rest"} busyWord={words.shell.saving} onclick={() => ask(one)}>{w.confirm}</Button>{/if}
               </li>

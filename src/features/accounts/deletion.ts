@@ -42,6 +42,8 @@ export interface PurgeDeps extends DeletionDeps {
   readonly files: Pick<FileStore, "delete" | "deleteAll" | "list" | "put">;
   readonly secret: string;
   readonly money: LeaverMoney;
+  /** Supplied by the jobs that can have creator posts. Only unlocked clip folders come back. */
+  readonly closeCreator?: (tx: AccountTx, userId: string, now: Date) => Promise<string[] | "waits">;
 }
 
 /**
@@ -124,6 +126,13 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
   // up or not, under the lock that press takes: one locked before this isn't among the keys below, and none is after.
   const games = await prisma.$transaction(async tx => {
     if (!await startPurge(tx, id, now)) return null;
+    let folders: string[] = [];
+    if (deps.closeCreator) {
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+      const result = await deps.closeCreator(tx, userId, now);
+      if (result === "waits") return result;
+      folders = result;
+    }
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
     // What our AI still looks at, or found possible harm to a child in, keeps its file until the Owner has it.
     if (await lookGoesOn(tx, userId, now)) return "waits" as const;
@@ -132,11 +141,12 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
     await tx.mediaCheck.createMany({ skipDuplicates: true,
       data: up.flatMap(({ kind, key }) => key ? { ownerId: userId, kind, key, state: "refused" as const, at: now } : []) });
     await tx.mediaCheck.updateMany({ where: { ownerId: userId, kind: { in: ["photo", "banner"] } }, data: { state: "refused" } });
-    return leaveGames(tx, userId);
-  });
+    return { ...await leaveGames(tx, userId), folders };
+  }, { timeout: 60_000 });
   if (!games) return false;
   if (games === "waits") return games;
-  const { removed, waiting } = games;
+  const { removed, waiting, folders } = games;
+  for (const folder of folders) await files.deleteAll(folder);
   // Delete these files while the request is open. Until a file is gone its row still holds its key, so the next run finishes one that fails.
   // A retry can safely delete a missing file.
   const { checkedKeys, photoKey, bannerKey, held } = await accountFiles(prisma, userId);

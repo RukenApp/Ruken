@@ -4,7 +4,7 @@
   import Card from "../../lib/ui/Card.svelte";
   import Spinner from "../../lib/ui/Spinner.svelte";
   import { getWords } from "../../lib/ui/words.ts";
-  import { loadGrownUpGate } from "./games.browser.ts";
+  import { loadGrownUpGate } from "./load-gate.ts";
 
   let props: ComponentProps<Awaited<ReturnType<typeof loadGrownUpGate>>> = $props();
   const words = getWords();

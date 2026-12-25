@@ -12,10 +12,18 @@
   import LoadMore from "../../lib/ui/LoadMore.svelte";
   import ReviewCard from "../../lib/ui/ReviewCard.svelte";
   import Skeleton from "../../lib/ui/Skeleton.svelte";
+  import { getWords } from "../../lib/ui/words.ts";
+  import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
   import type { PeopleWordsShape } from "../../lib/words/people/index.ts";
-  import type { PersonItem, PersonTab, PersonList } from "./ports.ts";
+  import type { FanClips, ProfileChannel, PersonItem, PersonTab, PersonList } from "./ports.ts";
+  import Channels from "./Channels.svelte";
+  import ClipGrid from "./ClipGrid.svelte";
 
-  let { handle, name, copy, tabs, initial, read = request }: {
+  let { handle, name, copy, tabs, initial, fanClips, channels, own = false, languages, read = request }: {
+    fanClips?: FanClips;
+    channels?: ProfileChannel[];
+    own?: boolean;
+    languages?: readonly string[];
     tabs: PersonTab[]; handle: string; name: string; copy: PeopleWordsShape["page"]; initial?: PersonTab;
     read?: (tab: PersonTab, offset: number) => Promise<PersonList>;
   } = $props();
@@ -50,15 +58,33 @@
   }
 
   const lists = { reposts: list("reposts"), reviews: list("reviews") };
+  const words = getWords();
+  const creators = $derived((fanClips || channels) && pickCreatorsWords(languages ?? words.locale));
+  const choices = $derived([
+    ...fanClips && creators ? [{ value: "clips", label: creators.profile.clips }] : [],
+    ...channels && creators ? [{ value: "streams", label: creators.profile.streams,
+      ...channels[0]?.live ? { unseen: true, ariaLabel: creators.profile.streams + ", " + creators.feed.liveNow } : {} }] : [],
+    ...tabs.map(value => ({ value, label: copy[value] })),
+  ]);
   // svelte-ignore state_referenced_locally
-  let value = $state<string>(initial && tabs.includes(initial) ? initial : tabs[0]!);
+  let value = $state<string>(initial && tabs.includes(initial) ? initial : choices[0]!.value);
   onMount(() => {
     for (const tab of tabs) void lists[tab].load();
   });
 </script>
 
-<section class="person">
-  <Tabs manual label={name} bind:value tabs={tabs.map(value => ({ value, label: copy[value] }))} />
+<section class="person" class:with-clips={choices.length >= 3} class:four-tabs={choices.length >= 4}>
+  <Tabs manual label={name} bind:value tabs={choices} />
+  {#if fanClips && creators}
+    <div hidden={value !== "clips"} data-person-tab="clips" data-state="ready">
+      {#if value === "clips"}<ClipGrid {fanClips} {languages} />{/if}
+    </div>
+  {/if}
+  {#if channels}
+    <div hidden={value !== "streams"} data-person-tab="streams" data-state="ready">
+      {#if value === "streams"}<Channels {channels} {languages} {own} />{/if}
+    </div>
+  {/if}
   {#each tabs as tab (tab)}
     {@const list = tab === "reposts" ? lists.reposts : lists.reviews}
     <div hidden={value !== tab} data-person-tab={tab}
@@ -97,6 +123,12 @@
 <style>
   .person { width: min(100%, var(--reading-width)); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
   .person :global(.rk-tabs) { justify-self: center; }
+  :global([data-themed="true"]) .person :global(.rk-tab[data-state="active"]) { background: var(--pg-text); color: var(--pg-bg); --chalk: var(--pg-bg); --felt-raised: var(--pg-text); }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .with-clips :global(.rk-tabs) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: auto; }
+    .with-clips :global(.rk-tab) { padding-inline: var(--space-1); font-size: var(--text-xs); }
+    .four-tabs :global(.rk-tab .icon) { display: none; }
+  }
   .items { display: grid; gap: var(--space-3); }
   .games { grid-template-columns: repeat(auto-fit, min(var(--game-tile), (100% - var(--space-3)) / 2)); justify-content: center; }
   a { text-decoration: none; color: inherit; }

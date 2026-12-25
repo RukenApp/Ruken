@@ -1,7 +1,9 @@
 import { error, redirect } from "@sveltejs/kit";
 import { safeNext } from "../../features/accounts/accounts.ts";
+import { gate } from "../../features/creators/creators.ts";
 import { feedOf } from "../../features/feed/feed.ts";
-import { gameSlugOfNext, isBuying } from "../../features/membership/membership.ts";
+import { gamePage } from "../../features/games/games.ts";
+import { gameSlugOfNext, isBuying, playOfNext } from "../../features/membership/membership.ts";
 import { fansOpen } from "../../features/money/money.ts";
 import type { LayoutServerLoad } from "./$types";
 
@@ -21,13 +23,17 @@ export const load: LayoutServerLoad = async ({ url, route, locals, setHeaders })
   const age = viewer?.ageBand ?? null;
   const target = member && slug ? await feed.pageForSlug(slug, undefined, null, age) : null;
   const page = target ?? await feed.page(null, undefined, null, age);
-  const game = target?.clips[0];
+  // Which post brought them goes along to the game, once that is kept at all.
+  const play = gate(root, "brings") ? playOfNext(next) : null;
+  // The feed has no game for over 18. Whoever came to join from its play page still goes back there, by its name.
+  const asked = !target && member && slug && play ? await gamePage(slug, viewer) : null;
+  const game = target?.clips[0] ?? (asked?.state === "ready" ? { name: asked.name, slug: slug! } : null);
   const clips = page.clips.flatMap(clip => {
     const source = clip.wide ?? clip.upright;
     return source?.files[0] ? [{ label: clip.name, src: source.files[0].url, poster: source.poster }] : [];
   }).slice(0, 3);
   return {
     fullBleed: true, menu: false, next, clips, member, signedOut: !viewer,
-    game: game ? { name: game.name, slug: game.slug } : null,
+    game: game ? { name: game.name, slug: game.slug, ...play && { href: play } } : null,
   };
 };

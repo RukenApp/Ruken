@@ -1,5 +1,7 @@
+import { captureException } from "@sentry/sveltekit";
 import { hasUnseen, yourTurn } from "../sends/sends.ts";
 import { followedAmong, followedMakerIds, marksOf, friendLikesOf, markCounts } from "../actions/actions.ts";
+import { playingNow, pulseOpen } from "../play/play.ts";
 export { earlyButtons } from "./repository.ts";
 import type { ListAge } from "./list-age.ts";
 import { createSearch } from "./search.ts";
@@ -7,11 +9,12 @@ import { systemClock } from "../../lib/clock.ts";
 import type { Root } from "../../lib/server/root.ts";
 import { readFeedPublic } from "./feed-public.ts";
 import { media, type Ranker } from "./ports.ts";
+import { feedPosts, type FileReader } from "./posts.ts";
 import { isRankedPageOrBadCursor, type FeedNote } from "./ranker.ts";
 import { feedRepository } from "./repository.ts";
 import { createFeedService, InvalidRankerAnswer } from "./service.ts";
 
-export type { FeedPage, FeedClip, ShownGame, ClipSource } from "./service.ts";
+export type { FeedPage, FeedClip, FeedPost, ShownGame, ClipSource } from "./service.ts";
 
 function rankerOf(root: Root): Ranker | null {
   const rpc = root.privateFeed();
@@ -38,9 +41,13 @@ function rankerOf(root: Root): Ranker | null {
   };
 }
 
-export function feedOf(root: Root) {
+/** `reader`: whose browser gets the files of fan clips. A page that has no posts needs none. */
+export function feedOf(root: Root & Parameters<typeof playingNow>[0], reader?: FileReader) {
   return createFeedService({
-    ...feedRepository(), hasUnseen, yourTurn, followedAmong, followedMakerIds, marksOf, friendLikesOf, markCounts,
+    ...feedRepository(systemClock, () => pulseOpen(root)), hasUnseen, yourTurn, followedAmong, followedMakerIds, marksOf, friendLikesOf, markCounts,
+    playingNow: () => playingNow(root),
+    posts: feedPosts(root, reader, systemClock),
+    reportPosts: captureException,
     clock: systemClock,
     media,
     logMissing: true,

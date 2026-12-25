@@ -10,6 +10,8 @@
 @font-face { font-family: "Schibsted Grotesk"; font-weight: 600; font-display: swap; src: url("./fonts/schibsted-grotesk-latin-600-normal.woff2") format("woff2"); }
 
 :root {
+  --stream-width: 400px;
+  --stream-height: 300px;
   color-scheme: dark;
 
   /* Colour: Deep Slate Green, Dusky Green, Black, White, Glaucous Green, Blue, Pale King's Blue, Scarlet, Lilac. */
@@ -381,6 +383,14 @@ body { margin: 0; font-family: var(--font-text); color: var(--chalk); background
 
 [data-plain] .rk-glass, [data-plain] .rk-tabs.rk-glass {
   background: var(--felt-raised);
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  text-shadow: none;
+}
+/* The clip player's replay and retry buttons also stay solid in the studio. */
+.studio[data-plain] .rk-glass-pay {
+  background: var(--pay);
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
   box-shadow: none;

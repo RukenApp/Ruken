@@ -117,7 +117,7 @@ describe("ci.yml: fast PR checks and full main builds", () => {
     const { engine, piece, exclude } = (jobOf(ci, "stories").strategy as unknown as { matrix: { engine: string[]; piece: string[]; exclude: { engine: string; piece: string }[] } }).matrix;
     const runs = (one: string) => piece.filter(at => !exclude.some(out => out.engine === one && out.piece === at));
     expect(engine).toEqual(["chromium", "webkit"]);
-    expect(runs("chromium")).toEqual(pieces(6));
+    expect(runs("chromium")).toEqual(pieces(8));
     expect(runs("webkit")).toEqual(pieces(12));
     expect(jobOf(ci, "journeys").strategy).toEqual({
       "fail-fast": false, matrix: { engine: ["chromium", "webkit"], piece: [1, 2, 3, 4, 5, 6] },
@@ -146,7 +146,12 @@ describe("ci.yml: the app's jobs", () => {
   test("every app job has a Postgres 16 to talk to", () => {
     expect(jobOf(ci, "postgres").services?.postgres?.image).toBe("postgres:16");
     expect(jobOf(ci, "journeys").services?.postgres?.image).toBe("postgres:16");
-    expect(step(jobOf(ci, "postgres"), "Run the database tests").run).toContain("pnpm test:pg");
+    const postgres = jobOf(ci, "postgres");
+    expect(postgres.name).toBe("postgres (${{ matrix.piece }}/2)");
+    expect(postgres.strategy).toEqual({ "fail-fast": false, matrix: { piece: [1, 2] } });
+    const database = step(postgres, "Run the database tests");
+    expect(database.env?.PIECE).toBe("${{ matrix.piece }}");
+    expect(database.run).toContain('pnpm test:pg --shard="$PIECE/2"');
   });
 
 });

@@ -20,7 +20,7 @@ export function languagesFrom<T>(files: Record<string, T>): Map<string, T> {
 function folder(): Record<string, WordsShape> {
   try {
     // Vite turns this into one import per file at build time.
-    return import.meta.glob<WordsShape>(["./*.ts", "!./index.ts", "!./format.ts", "!./short.ts", "!./shape.ts"], {
+    return import.meta.glob<WordsShape>(["./*.ts", "!./index.ts", "!./relative-time.ts", "!./format.ts", "!./short.ts", "!./shape.ts"], {
       eager: true,
       import: "words",
     });

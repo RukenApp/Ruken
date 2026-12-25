@@ -124,8 +124,10 @@ it("authenticates beacons by token and serializes simultaneous first beats", asy
     const started = await playOf(settings).startPlay({ ...input, slug: GAMES[1].slug });
     if ("refused" in started) throw new Error(started.refused);
     const { id: session, token } = started.session;
+    const url = new URL("https://app.test/api/play/beat");
     const post = async (value: string) => (await beat({
-      request: new Request("https://app.test/api/play/beat", { method: "POST", body: value }),
+      url, request: new Request(url, { method: "POST", body: value }),
+      get locals() { throw new Error("A beacon without an Origin read the viewer."); },
     } as never)).status;
     const body = JSON.stringify({ session, token, attentive: true });
     expect(await post("{")).toBe(400);

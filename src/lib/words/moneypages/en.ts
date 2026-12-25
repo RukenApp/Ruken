@@ -31,6 +31,7 @@ export const words = {
       today: (names: string) => `You already asked ${names} today. You can ask again tomorrow.`,
       fresh: (most: number) => `You can ask ${most} new people a day. Take someone out, or ask tomorrow.`,
       leaving: "Someone who shares is closing their account, so the shares can't change yet. Try again in two weeks.",
+      pool: "You're asking everyone about the creator pool right now. Wait for their answers, or take that back first.",
       over: "This ask is over, so your answer can't change.", changed: "Someone just changed their answer. Look again before you ask again.",
     },
   },
@@ -103,6 +104,7 @@ export const words = {
   split: {
     title: (studio: string) => `How ${studio}'s money is shared`, address: (handle: string) => `ruken.io/@${handle}/money`,
     line: (address: string) => `Anyone can see this page at ${address}. Every studio with a game out and its own page up has one. It shows shares, never amounts.`,
+    pool: (part: string) => `First, ${part} goes to the creator pool, for creators whose fan clips and streams bring players. What's left is shared:`,
     // While the maker is under 18.
     lineFriends: (studio: string, address: string) => `For now, only ${studio}'s friends can see this page at ${address}. Every studio with a game out and its own page up has one. It shows shares, never amounts.`,
     today: `${nobodyPays} This is how it works from launch.`,
@@ -112,6 +114,8 @@ export const words = {
     inside: (studio: string) => `Inside ${studio}`, member: teamMember,
   },
   inbox: {
+    pool: (name: string) => `${name} wants to change the creator pool`,
+    earned: (month: string) => `Your creator pay for ${month}`,
     final: (month: string) => `Your ${month} statement is final`, made: (studio: string, amount: string) => `${studio} · ${amount}`,
     paid: (amount: string) => `We sent you ${amount}`, paidBank: (end: string) => `To your bank, ending ${end}. It can take your bank a while to show it.`, paidWallet: (end: string) => `To your USDC wallet, ending ${end}`,
     bankNo: "Your bank said no", walletNo: "Your pay didn't get to your wallet", noLine: (amount: string) => `Your ${amount} is safe with us. Fix it, and it goes on the next payday you can be paid on.`, noNext: "Fix it, so your next pay can get to you.", fix: "Fix it",

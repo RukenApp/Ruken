@@ -1,5 +1,6 @@
 import { DELETION_WAIT_DAYS } from "../../../lib/account-rules.ts";
 import { systemClock } from "../../../lib/clock.ts";
+import { creatorCases, heldClips } from "../../creators/creators.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import { createRateLimiter, type RateLimitResult } from "../../../lib/server/rate-limit.ts";
 import { whole } from "../../../lib/whole.ts";
@@ -31,13 +32,13 @@ export async function reportsWaiting(): Promise<Count> {
     db.talkReport.groupBy({ by: ["replyId"], where: { ...active, reply: { is: { ...up, talk: up, OR: [{ parentId: null }, { parent: up }] } } }, _min }),
     db.helpReport.groupBy({ by: ["messageId"], where: { ...active, message: { hiddenAt: null } }, _min }),
   ]);
-  return countOf(things.flat().map(({ _min: { madeAt } }) => madeAt!));
+  return countOf([...things.flat().map(({ _min: { madeAt } }) => madeAt!), ...(await creatorCases()).filter(row => row.count > 0).map(row => row.since)]);
 }
 
 /** The pictures, banners and links that wait for a person, the posts the AI hid until one looks, and what it isn't sure about. */
 export async function heldWaiting(): Promise<Count> {
   const { _count, _min } = await prisma().mediaCheck.aggregate({ where: { state: { in: [...WAITING] }, ...await notOnCards() }, _count: true, _min: { at: true } });
-  const posts = countOf([...(await hiddenPosts()).map(({ hiddenAt }) => hiddenAt), ...(await waitingFlags()).map(({ at }) => at)]), dates = [_min.at, posts.since].filter(at => at !== null);
+  const posts = countOf([...(await hiddenPosts()).map(({ hiddenAt }) => hiddenAt), ...(await heldClips()).map(({ at }) => at), ...(await waitingFlags()).map(({ at }) => at)]), dates = [_min.at, posts.since].filter(at => at !== null);
   return { n: _count + posts.n, since: countOf(dates).since };
 }
 

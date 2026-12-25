@@ -16,6 +16,8 @@
   const tabs = ["Fresh", "Followed", "Your turn"].map((label) => ({ value: label, label }));
 </script>
 
+<Story asChild name="Fan clip"><FeedStage fan="Rosa" /></Story>
+<Story asChild name="Long fan clip"><FeedStage fan="A very long creator name that still leaves room to follow" name="The longest journey to the far side of the moon" /></Story>
 <Story asChild name="ClipInfo"
   ><Stage clip
     ><ClipInfo
@@ -46,6 +48,9 @@
 >
 
 <Story asChild name="Fresh playing"><FeedStage /></Story>
+<Story asChild name="Playing now"><FeedStage name="Moss Runner" playing={310} /></Story>
+<Story asChild name="Playing now beside a long name"><FeedStage name="The Extraordinary Adventures of Captain Marmalade" playing={990} /></Story>
+<Story asChild name="Playing now in thousands, with the playtest mark"><FeedStage name="Moss Runner" playing={12300} playtestBadge /></Story>
 <Story asChild name="Sound pulse"><FeedStage cue /></Story>
 <Story asChild name="Clip failed"><FeedStage failed /></Story>
 <Story asChild name="FeedEnd"><FeedStage end /></Story>

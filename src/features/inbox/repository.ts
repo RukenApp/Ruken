@@ -6,9 +6,10 @@ import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { fingerprint, receipted, type Player } from "../actions/actions.ts";
 import { visibleAges } from "../games/games.ts";
+import { gate, noticesOf } from "../creators/creators.ts";
 import { encodeCursor, type Cursor, type InboxFilter, type InboxRow } from "./rows.ts";
 
-type Options = { opensAt: Date | null; clock?: Clock };
+type Options = { opensAt: Date | null; clock?: Clock; production?: boolean; since?: Parameters<typeof gate>[3] };
 const { sql } = Prisma;
 
 export function inboxLimit(userId: string, action: "read" | "seen" | "alerts", clock = systemClock) {
@@ -16,11 +17,30 @@ export function inboxLimit(userId: string, action: "read" | "seen" | "alerts", c
     { max: action === "read" ? 120 : 30, windowMs: 60_000 });
 }
 
-async function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>) {
+async function creatorRows(userId: string, root: { auth: { production: boolean } }, clock: Clock, now: Date, since: Options["since"]) {
+  const clips = gate(root, "/studio/creator/clip/[post=id]", undefined, since, clock);
+  const streams = gate(root, "/studio/creator/streams", undefined, since, clock);
+  if (!clips && !streams) return Prisma.empty;
+  const news = (await noticesOf(userId, clock)).filter(({ kind }) =>
+    kind === "streams_on" || kind === "streams_stopped" ? streams : clips);
+  if (!news.length) return Prisma.empty;
+  // Page and count the same events. A game's visibility today cannot erase an earlier decision.
+  return sql`UNION ALL
+    SELECT 'creator:' || c.id, 'creator', c.at, NULL, NULL, NULL, c.game->>'name', NULL,
+      NULL, c.post, jsonb_strip_nulls(jsonb_build_object('event', c.kind, 'reason', c.why)), 1
+    FROM jsonb_to_recordset(${JSON.stringify(news)}::jsonb)
+      AS c(id text, kind text, at timestamptz, post text, game jsonb, why text)
+    WHERE c.at <= ${now}`;
+}
+
+async function noticeRows(viewer: Player, { opensAt, clock = systemClock, production = true, since: gates }: Options, filter: InboxFilter = "everything") {
   const now = new Date(clock.epochMs());
   const since = new Date(now.getTime() - 90 * 86_400_000);
   const me = viewer.userId;
-  const { muted } = await apartOf(me);
+  const [creators, { muted }] = await Promise.all([
+    filter === "everything" ? creatorRows(me, { auth: { production } }, clock, now, gates) : Prisma.empty,
+    apartOf(me),
+  ]);
   const allowed = (id: Prisma.Sql) => sql`${apartSql(me, id)} AND ${id} <> ALL(${[...muted]}::text[])`;
   // Keep candidate ids viewer-scoped. UNION deduplicates replies reaching us by both paths.
   const body = sql`
@@ -140,6 +160,7 @@ async function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>)
         AND (s.actor IS NULL OR (u.status = 'active' AND u.id <> ${me} AND ${allowed(sql`u.id`)}))
         AND (s.game IS NULL OR (g.state = 'live' AND g."ageRating" IN (${Prisma.join(visibleAges(viewer))})
           AND (kind IN ('playtest','wishlist_out','game_update') OR g."livePullId" IS NOT NULL)))
+      ${creators}
     )`;
   return { body, now };
 }
@@ -147,9 +168,9 @@ async function noticeRows(viewer: Player, { opensAt, clock }: Required<Options>)
 const answers = sql`kind IN ('talk_reply','review_answer','help_answer')`;
 const games = sql`kind IN ('playtest','wishlist_out','game_update')`;
 
-export async function inboxPage(viewer: Player, { opensAt, clock = systemClock }: Options,
+export async function inboxPage(viewer: Player, options: Options,
   filter: InboxFilter = "everything", cursor: Cursor | null = null) {
-  const { body, now } = await noticeRows(viewer, { opensAt, clock });
+  const { body, now } = await noticeRows(viewer, options, filter);
   const where = filter === "answers" ? answers : filter === "games" ? games : sql`true`;
   const before = cursor ? sql`AND (at, key) < (${new Date(cursor.at)}, ${cursor.key})` : Prisma.empty;
   type RecordRow = Omit<InboxRow, "at"> & { at: Date | null; seenAt: Date };
@@ -169,8 +190,8 @@ export async function inboxPage(viewer: Player, { opensAt, clock = systemClock }
     asOf: now.toISOString(), seenAt: (records[0]?.seenAt ?? new Date(0)).toISOString() };
 }
 
-export async function inboxNew(viewer: Player, { opensAt, clock = systemClock }: Options) {
-  const { body } = await noticeRows(viewer, { opensAt, clock });
+export async function inboxNew(viewer: Player, options: Options) {
+  const { body } = await noticeRows(viewer, options);
   const [row] = await prisma().$queryRaw<{ n: number }[]>(sql`${body}
     SELECT count(*)::int AS n FROM (
       SELECT 1 FROM notices CROSS JOIN settings WHERE at > "seenAt" AND CASE
@@ -178,7 +199,7 @@ export async function inboxNew(viewer: Player, { opensAt, clock = systemClock }:
         WHEN kind = 'playtest' THEN playtests
         WHEN kind = 'wishlist_out' THEN wishlist
         WHEN kind = 'game_update' THEN updates
-        WHEN kind IN ('parent_answer', 'report_outcome', 'talk_shared', 'moderation', 'refund', 'care') THEN true
+        WHEN kind IN ('parent_answer', 'report_outcome', 'talk_shared', 'moderation', 'refund', 'care', 'creator') THEN true
         ELSE likes END LIMIT 100
     ) pinging`);
   return Math.min(99, row!.n);

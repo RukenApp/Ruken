@@ -107,7 +107,7 @@ function waitsBelow(element: Element): boolean {
 }
 
 /** The box the element scrolls in (a list of results, a long page), or null when nothing round it scrolls. */
-function scrollerOf(element: Element): Element | null {
+function scrollerOf(element: Element, verticalOnly = false): Element | null {
   for (
     let at = element.parentElement;
     at !== null && at !== document.documentElement;
@@ -116,7 +116,7 @@ function scrollerOf(element: Element): Element | null {
     const look = getComputedStyle(at);
     const down = /auto|scroll/.test(look.overflowY) && at.scrollHeight > at.clientHeight + 1;
     const across = /auto|scroll/.test(look.overflowX) && at.scrollWidth > at.clientWidth + 1;
-    if (down || across) return at;
+    if (down || (!verticalOnly && across)) return at;
     // A fixed part that does not scroll itself (a bar, a pinned row) has nothing scrolling between it and the window;
     // one that scrolls (an open card taller than the screen) is checked above and is its own content's scroller.
     if (look.position === "fixed") return null;
@@ -178,7 +178,7 @@ export function onScreen(element: Element): boolean {
 export function clearing(element: Element): number {
   if (pinned(element) || onScreen(element)) return 0;
   const box = element.getBoundingClientRect();
-  const container = scrollerOf(element);
+  const container = scrollerOf(element, true);
   if (container) {
     const top = container.getBoundingClientRect().top;
     if (box.top < top || box.bottom > top + container.clientHeight) return 0;
@@ -201,7 +201,8 @@ function scrollsItself(element: Element): boolean {
 const page = (): Element => document.scrollingElement ?? document.documentElement;
 
 function scrolling(element: Element): Element {
-  return scrollerOf(element) ?? page();
+  // A horizontal strip cannot move a tile out from under the pinned header.
+  return scrollerOf(element, true) ?? page();
 }
 
 /** Whether the box has anything left to show that way. */
@@ -217,7 +218,7 @@ function canScroll(box: Element, by: -1 | 1): boolean {
 export function covered(element: Element): boolean {
   const box = element.getBoundingClientRect();
   if (box.top < 0 || box.bottom > innerHeight) return false;
-  const container = scrollerOf(element);
+  const container = scrollerOf(element, true);
   if (container) {
     const top = container.getBoundingClientRect().top;
     if (box.top < top || box.bottom > top + container.clientHeight) return false;
@@ -266,6 +267,7 @@ function focusedControl(where: Element | Document): HTMLElement | null {
   // A roving group (radios, tabs, a listbox) gives its other items tabindex -1; the one holding the focus still counts.
   const roving =
     focused.matches("[role=radio], [role=tab], [role=option]") &&
+    (focused.getAttribute("tabindex") === "0" || focused.getAttribute("tabindex") === "-1") &&
     focused.closest("[inert], [aria-hidden='true']") === null &&
     isShown(focused, { visibility: true });
   return (isControl(focused) || roving) && onScreen(focused) ? focused : null;
@@ -372,6 +374,10 @@ export function startPad(options: PadOptions): () => void {
         };
       return;
     }
+    // Native focus scrolling can leave a tile under the pinned header. Keep moving from it
+    // when a scroll can reveal it, instead of jumping back to the first visible control.
+    const active = document.activeElement;
+    if (active instanceof HTMLElement && where.contains(active) && isControl(active) && clearable(active)) focusOn(active);
     const from = focusedControl(where);
     if (from === null) {
       const start = startingControl(where);
@@ -390,10 +396,13 @@ export function startPad(options: PadOptions): () => void {
       if (next !== undefined) focusOn(next);
       return;
     }
-    // Up and down keep to the menu down the side while it has more that way, though something in the page is nearer.
-    const column = way === "up" || way === "down" ? from.closest("[data-pad-column]") : null;
-    if (column !== null) {
-      const lines = others.filter((control) => column.contains(control));
+    // Follow the menu or thumbnail strip to its end before leaving for a nearby control.
+    const vertical = way === "up" || way === "down";
+    const group = from.closest(vertical ? "[data-pad-column]" : "[data-pad-row]");
+    if (group !== null) {
+      // Tiles in one row can have different heights. Up and down should leave that row.
+      const row = vertical ? from.closest("[data-pad-row]") : null;
+      const lines = others.filter((control) => group.contains(control) && !row?.contains(control));
       const next = lines[nextBox(from.getBoundingClientRect(), lines.map((control) => control.getBoundingClientRect()), way)];
       if (next !== undefined) {
         focusOn(next);

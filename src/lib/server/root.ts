@@ -190,7 +190,10 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
     client: sharedClient,
     afterAnswer: waitUntil,
     root: {
-      encoder: binding ? { stream: (key, look) => binding.get(binding.idFromName(key)).stream(key, look) } : null,
+      encoder: binding ? {
+        stream: (key, look) => binding.get(binding.idFromName(key)).stream(key, look),
+        line: key => binding.get(binding.idFromName("fan-clips")).line(key),
+      } : null,
       opensAt: parsed && !Number.isNaN(parsed.getTime()) ? parsed : null,
       auth: {
         production, baseURL: env.BETTER_AUTH_URL || origin, secret,

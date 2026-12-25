@@ -6,6 +6,7 @@ import { playedBy } from "../play/play.ts";
 import { playtestsOf } from "../playtest/playtest.ts";
 import { sentBy } from "../sends/sends.ts";
 import { ownedExtras } from "../store/store.ts";
+import { markedPosts } from "../creators/creators.ts";
 
 export async function library(viewer: Player, opensAt: Date | null, now = new Date(systemClock.epochMs())) {
   const [history, wishes, playtests] = await Promise.all([
@@ -56,15 +57,18 @@ export async function home(viewer: Player, opensAt: Date | null) {
 }
 
 const marks = { saved: "save", liked: "like", reposts: "repost" } as const;
-export async function list(viewer: Player, tab: keyof typeof marks | "sent") {
-  const rows = tab === "sent"
-    ? await sentBy(viewer)
-    : (await markedGames(viewer, marks[tab])).map(({ game }) => ({ id: game.id, friends: 0 }));
+export async function list(viewer: Player, tab: keyof typeof marks | "sent", reader?: Parameters<typeof markedPosts>[0]) {
+  const [rows, posts] = await Promise.all([
+    tab === "sent" ? sentBy(viewer).then(sent => sent.map(row => ({ ...row, at: 0 })))
+      : markedGames(viewer, marks[tab]).then(games => games.map(({ game, madeAt }) => ({ id: game.id, friends: 0, at: madeAt.getTime() }))),
+    tab !== "sent" && reader ? markedPosts(reader, viewer, marks[tab]) : [],
+  ]);
   const cards = await gameCards(viewer, rows.map(row => row.id));
-  return rows.flatMap(({ id, friends }) => {
+  const games = rows.flatMap(({ id, friends, at }) => {
     const card = cards.get(id);
-    return card?.slug ? [{ ...card, slug: card.slug, friends }] : [];
+    return card?.slug ? [{ at, tile: { ...card, slug: card.slug, friends } }] : [];
   });
+  return [...games, ...posts.map(({ at, ...tile }) => ({ at: at.getTime(), tile }))].sort((a, b) => b.at - a.at).map(row => row.tile);
 }
 
 export async function preferences(viewer: Player, languages: string[] = []) {

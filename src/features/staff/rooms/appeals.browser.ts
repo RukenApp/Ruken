@@ -14,6 +14,8 @@ export interface LookRow {
   who: { id: string; name: string | null };
   /** Their page's address, for an ask about the page. */
   handle: string | null;
+  clip?: string;
+  sentBack?: { video: string; caption: string | null };
   says: string; at: string;
   /** The reason the first call gave, as its code, and what staff wrote then. A game has the words its maker was told. */
   reason: string; note: string | null;

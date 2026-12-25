@@ -8,6 +8,10 @@ import { waitForState } from "../support/wait.ts";
 const feed = (page: Page) => page.locator("[data-feed]");
 const current = (page: Page) => page.locator("[data-current=true]");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
+async function countedButton(page: Page, name: string) {
+  const count = await page.locator(`[data-action="${name.toLowerCase()}"] .count`).innerText();
+  return button(page, name + " " + count);
+}
 async function ready(page: Page, path = "/feed") {
   await openApp(page, path);
   if (path.startsWith("/g/")) await button(page, "Back").click();
@@ -119,11 +123,12 @@ test("every signed-out action asks first and both account destinations return to
     "Like",
     "Save",
     "Repost",
-    page.viewportSize()?.width === 360 ? "More" : "More or less like this",
+    page.viewportSize()?.width === 360 ? "More" : "Settings · More or less like this",
     "Inbox",
     "You",
   ]) {
-    await button(page, name).click();
+    const control = ["Like", "Save", "Repost"].includes(name) ? await countedButton(page, name) : button(page, name);
+    await control.click();
     await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -213,9 +218,9 @@ test("keys keep the control slot, shortcuts and desktop step buttons work", asyn
   await page.keyboard.press("Escape");
   await expect(button(page, "Play")).toBeFocused();
   await page.keyboard.press("ArrowRight");
-  await expect(button(page, "Like")).toBeFocused();
+  await expect(await countedButton(page, "Like")).toBeFocused();
   await step(page, "ArrowDown");
-  await expect(button(page, "Like")).toBeFocused();
+  await expect(await countedButton(page, "Like")).toBeFocused();
   await page.keyboard.press("r");
   await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
   await page.keyboard.press("Escape");
@@ -324,7 +329,7 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
   await selectClip(page, "test-orbit-hop");
   await button(page, "Play").focus();
   await page.keyboard.press("ArrowRight");
-  await expect(button(page, "Like")).toBeFocused();
+  await expect(await countedButton(page, "Like")).toBeFocused();
   await ring(page, true);
   await page.keyboard.press("ArrowLeft");
   await expect(button(page, "Play")).toBeFocused();
@@ -348,7 +353,7 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
   await expect(button(page, "Play")).toBeFocused();
   await ring(page, true);
   await pressPad(page, PAD.right);
-  await expect(button(page, "Like")).toBeFocused();
+  await expect(await countedButton(page, "Like")).toBeFocused();
   await ring(page, true);
   await pressPad(page, PAD.left);
   await expect(button(page, "Play")).toBeFocused();
@@ -373,7 +378,7 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
   await expect(primary).toBeFocused();
   await ring(page, true);
   await page.keyboard.press("ArrowRight");
-  await expect(button(page, "Like")).toBeFocused();
+  await expect(await countedButton(page, "Like")).toBeFocused();
   await current(page).locator("video").dispatchEvent("error");
   await waitForState(current(page).locator(".clip"), "failed");
   await expect(primary).toBeFocused();

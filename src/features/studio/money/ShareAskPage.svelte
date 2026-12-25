@@ -12,7 +12,8 @@
   import { ask as send, HOME, payday, signInTo } from "./ask.ts";
   import "../studio.css";
 
-  let { visit = (path: string) => location.assign(path), ask: loaded, begun = false, paid = false, open = false, sample }: {
+  let { visit = (path: string) => location.assign(path), ask: loaded, pool, begun = false, paid = false, open = false, sample }: {
+    pool?: number;
     visit?: (path: string) => void;
     ask: ShareAskView; /** The month its shares start in has come. */ begun?: boolean; /** Someone can be paid by now. */ paid?: boolean; /** Shares are open: there is a public page, and whoever asked may change what they ask for. */ open?: boolean;
     /** For the catalogue: what they pressed last, and what it was answered. */ sample?: { pressed?: ShareReply; outcome?: string; changing?: boolean };
@@ -94,6 +95,7 @@
     {#if !ask.yours && ask.handle}<p class="hint">{"@" + ask.handle}</p>{/if}
     {#if at !== "taken-back" && at !== "agreed"}
       <p>{ask.asker === null ? shares.oldStay : answer.line(ask.asker)}</p>
+      {#if pool !== undefined}<p>{pool ? w.pool.before(day, percent(pool)) : w.pool.stops(day)}</p>{/if}
       {#if at === "mine-to-answer" && ask.asker !== null}<p class="hint">{answer.what(ask.asker)}</p>{/if}
       {#if !paid}<p class="hint">{answer.today}</p>{/if}
     {/if}

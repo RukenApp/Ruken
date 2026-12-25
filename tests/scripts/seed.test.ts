@@ -6,6 +6,10 @@ import { outsideRepo, previewFile, sampleRepo } from "../../src/features/gamefil
 // seed.pg.ts (the postgres job).
 import { describe, expect, it } from "bun:test";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
+import { isSample } from "../../src/features/creators/samples.ts";
+import { CHANNELS, CREATORS, CREATOR_MONTH, FAN_CLIPS, POOL_ASKS, seedCreatorMoney } from "../../scripts/seed-creators.ts";
+import { monthOf, toMonth } from "../../src/features/money/calendar.ts";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
@@ -100,6 +104,12 @@ describe("where the seed may write", () => {
 });
 
 describe("what the seed puts in", () => {
+  it("keeps creator earnings historical and refuses to post the hold while it is still November in Chicago", async () => {
+    expect(CREATOR_MONTH).toBe(toMonth("2026-08"));
+    expect(FAN_CLIPS.every(clip => monthOf(clip.createdAt.getTime()) === CREATOR_MONTH)).toBe(true);
+    await expect(seedCreatorMoney({} as never, [], Date.parse("2026-12-01T05:59:59Z"))).rejects.toThrow("November 2026");
+  });
+
   it.each([
     // Every day of one week, at noon in Chicago, looks back at the same one.
     ...[21, 22, 23, 24, 25, 26, 27].map(day => [`2026-12-${day}T18:00:00Z`, "2026-12-14", "2026-12-16T18:00:00Z"]),
@@ -122,14 +132,16 @@ describe("what the seed puts in", () => {
 
   it("gives every route-addressed fixture a fixed id the router accepts", () => {
     const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES, ...HELP_THREADS, ...HELP_MESSAGES, ...MOD_ADDRESSED, ...CASE_PEOPLE, WEEK_PERSON,
-      ...STORE_PEOPLE, ...EXTRAS, ...EXTRA_DRAFTS, RETIRED, ACHIEVEMENT_DRAFT, RACE_EXTRA, ...RACE_AWARDS, ...MONEY_PEOPLE, ...MONEY_EXTRAS];
-    expect(new Set(rows.map(row => row.id)).size).toBe(123);
+      ...STORE_PEOPLE, ...EXTRAS, ...EXTRA_DRAFTS, RETIRED, ACHIEVEMENT_DRAFT, RACE_EXTRA, ...RACE_AWARDS, ...MONEY_PEOPLE, ...MONEY_EXTRAS,
+      ...CREATORS, ...FAN_CLIPS, ...CHANNELS, ...CHANNELS.map(({ postId }) => ({ id: postId })), ...Object.values(POOL_ASKS).map(id => ({ id }))];
+    expect(new Set(rows.map(row => row.id)).size).toBe(140);
     for (const { id } of rows) expect(match(id), id).toBe(true);
   });
 
   it("never updates or deletes rows through append-only Prisma delegates", () => {
-    const source = ["seed-preview", "seed-store", "seed-money"].map(name => readFileSync(join(ROOT, `scripts/${name}.ts`), "utf8")).join("\n");
+    const source = ["seed-preview", "seed-store", "seed-money", "seed-creators"].map(name => readFileSync(join(ROOT, `scripts/${name}.ts`), "utf8")).join("\n");
     const delegates = [
+      "fanClipSent", "lockedPostDeleted", "poolVersion", "playerCounted", "creatorStatement", "creatorLine", "creatorHold", "creatorHoldPlayer",
       "membershipPayment", "membershipStart", "gamePull", "playPass", "playSession", "playBeat", "gameReview",
       "makerAgreement", "wishlistMail", "journalEntry", "gameReviewPart", "textSent", "decisionDay", "decisionOutcome",
       "staffRecord", "aiCall", "staffNote", "staffLookOver", "moderationNotice", "bannedPhone",
@@ -191,13 +203,25 @@ describe("what the seed puts in", () => {
   it("uploads every clip, picture and game to the preview bucket, and only there", async () => {
     const sent: { bucket: string; key: string; file: string; bytes: number }[] = [];
     const types: Record<string, string> = {
-      html: "text/html; charset=utf-8", jpg: "image/jpeg", png: "image/png", json: "application/json", mp4: "video/mp4",
+      html: "text/html; charset=utf-8", jpg: "image/jpeg", png: "image/png", json: "application/json", mp4: "video/mp4", m4a: "audio/mp4",
     };
     await uploadSamples(async (bucket, key, file, contentType) => {
       expect(contentType).toBe(types[key.split(".").pop()!]!);
+      if (key.startsWith("fan/") && key.endsWith(".mp4")) {
+        const bytes = readFileSync(file);
+        expect(isSample({ bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") }), key).toBe(true);
+      }
       sent.push({ bucket, key, file, bytes: statSync(file).size });
     });
     const expected = [...CLIPS, HELD_CLIP].map(clip => clip.key);
+    for (const { id, state } of FAN_CLIPS) {
+      if (state === "deleted") continue;
+      const root = `fan/${id}/1/`, folder = root + "mp4/original/";
+      expected.push(root + "original.mp4");
+      if (["draft", "making", "failed"].includes(state)) continue;
+      for (const name of ["240.mp4", "360.mp4", "poster.jpg", "facts.json"]) expected.push(folder + name);
+      if (state === "waiting") expected.push(...Array.from({ length: 16 }, (_, i) => folder + "look/" + String(i + 1).padStart(3, "0") + ".jpg"), folder + "look/sound.m4a");
+    }
     for (const clip of [...CLIPS, HELD_CLIP]) {
       if (clip.gameId === "seed-game-cloud") continue;
       const folder = clip.key.replace("/" + clip.shape, "/mp4/" + clip.shape).slice(0, -4);

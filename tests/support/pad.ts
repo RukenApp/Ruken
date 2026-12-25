@@ -208,17 +208,27 @@ export async function padReachesEverything(page: Page): Promise<void> {
 
   // Where the pad's focus is: a control Tab reached, or one only the pad reaches (the other buttons of a radio group,
   // which Tab passes over as one stop), marked so the walk goes on from it too.
-  const stopHere = () =>
-    page.evaluate(() => {
+  // A clip change remounts its controls. Reuse their stops so the walk can finish.
+  const padStops = new Map<string, string>();
+  const stopHere = async () => {
+    const stop = await page.evaluate((entries) => {
       const focused = document.activeElement;
       if (!(focused instanceof HTMLElement) || focused === document.body) return null;
-      if (!focused.hasAttribute("data-tab-stop"))
-        focused.setAttribute(
-          "data-tab-stop",
-          `pad-${String(document.querySelectorAll("[data-tab-stop]").length)}`,
-        );
-      return focused.getAttribute("data-tab-stop");
-    });
+      const existing = focused.getAttribute("data-tab-stop");
+      if (existing !== null) return { id: existing, key: null };
+
+      const label = (el: HTMLElement) => (el.getAttribute("aria-label") ?? el.innerText).trim();
+      const name = label(focused);
+      const peers = Array.from(document.getElementsByTagName(focused.tagName))
+        .filter(el => el instanceof HTMLElement && label(el) === name);
+      const key = JSON.stringify([focused.tagName, name, peers.indexOf(focused)]);
+      const id = new Map(entries).get(key) ?? `pad-${entries.length}`;
+      focused.setAttribute("data-tab-stop", id);
+      return { id, key };
+    }, [...padStops]);
+    if (stop?.key) padStops.set(stop.key, stop.id);
+    return stop?.id ?? null;
+  };
   // Blurring leaves the browser's Tab starting point on the old control, so a lone control would be passed over: a
   // brief focusable marker at the top of the page moves the starting point there, then goes.
   await page.evaluate(() => {

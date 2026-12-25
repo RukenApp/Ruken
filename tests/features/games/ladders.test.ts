@@ -10,9 +10,13 @@ import {
   dropClipLook,
   encoderOver,
   failedMarkOf,
+  failureOf,
+  fanFacts,
+  isFanClipKey,
   isLadderKey,
   factsKeyOf,
   makeLadder,
+  makeFanLadder,
   ladderFolderOf,
   lookFolderOf,
   type Encoder,
@@ -36,6 +40,62 @@ const LADDER = {
   "360.mp4": "x".repeat(150001),
   "poster.jpg": "poster",
 };
+
+describe("a fan clip on the line", () => {
+  const key = "fan/abcdefghijklmnopqrstuvwx/2/original.mov", folder = ladderFolderOf(key);
+  const pieces = { ...LADDER, "facts.json": JSON.stringify({ ...FACTS, durationMs: 15_000 }), "look/001.jpg": "first" };
+  const filesForFan = async () => {
+    const files = new MemoryFileStore();
+    await files.put(key, VIDEO);
+    return files;
+  };
+
+  test("only its own route can serve a size, and a late alarm leaves it alone after the original goes", async () => {
+    const files = await filesForFan();
+    expect(isFanClipKey(key)).toBe(true);
+    for (const wrong of [key.replace("/2/", "/0/"), key.replace("/2/", "/../"), key + ".txt", CLIP]) expect(isFanClipKey(wrong)).toBe(false);
+    expect(isLadderKey(folder + "240.mp4")).toBe(false);
+    const deps = { files, now: () => NOW, encode: () => tarOf({ ...pieces, "a.mp4": "no", "look/no.jpg": "no" }) };
+    expect(await makeFanLadder(deps, key)).toBe("done");
+    expect((await files.list(folder)).sort()).toEqual(Object.keys(pieces).map(name => folder + name).sort());
+    expect(await fanFacts(files, key)).toMatchObject({ tries: 1, durationMs: 15_000 });
+    expect((await clipLook(files, key))?.stills).toHaveLength(1);
+    await files.delete(key);
+    const before = files.keys();
+    expect(await makeLadder(deps, key)).toBe("made");
+    expect(files.keys()).toEqual(before);
+    await files.put(key, VIDEO);
+    await deleteLadderOf(files, key);
+    expect(await makeFanLadder(deps, key)).toBe("done");
+    expect(await files.head(folder + "240.mp4")).not.toBeNull();
+  });
+
+  test.each(["look/001.jpg", "look/sound.m4a"])("a missing %s leaves no facts mark", async missing => {
+    const files = await filesForFan();
+    const encode = () => tarOf({ ...pieces, "facts.json": JSON.stringify({ ...FACTS, durationMs: 15_000, hasAudio: true }), "look/sound.m4a": "voice", [missing]: "" });
+    expect(await makeFanLadder({ files, now: () => NOW, encode }, key)).toBe("retry");
+    expect(await files.list(folder)).toEqual([failedMarkOf(key)]);
+  });
+
+  test("a partial tar leaves only its try, and the next complete one publishes once", async () => {
+    const files = await filesForFan(), deps = { files, now: () => NOW };
+    const encode = () => tarOf({ ...pieces, "360.mp4": "" });
+    expect(await makeFanLadder({ ...deps, encode }, key)).toBe("retry");
+    expect(await files.list(folder)).toEqual([failedMarkOf(key)]);
+    expect(await makeFanLadder({ ...deps, encode: () => tarOf(pieces) }, key)).toBe("done");
+    expect(await fanFacts(files, key)).toMatchObject({ tries: 2 });
+    expect(await failureOf(files, key)).toBeNull();
+  });
+
+  test.each(["too_short", "too_long", "too_slow", "unreadable"])("%s is final on the first try", async why => {
+    const files = await filesForFan();
+    const encode = encoderOver({ fetch: (async () => new Response(null, { status: 422, headers: { "x-refused": why } })) as unknown as typeof fetch },
+      "http://encoder", new AbortController().signal);
+    for (let i = 0; i < 2; i++) expect(await makeFanLadder({ files, encode, now: () => NOW }, key)).toBe("done");
+    expect(await failureOf(files, key)).toEqual({ tries: 1, at: NOW, why });
+    expect(await files.list(folder)).toEqual([failedMarkOf(key)]);
+  });
+});
 
 /** An encoder that answers LADDER and counts the bytes it was sent, with a hook run before it answers. */
 function encoderOf(before: () => Promise<void> = () => Promise.resolve()) {

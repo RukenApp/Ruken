@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it, spyOn } from "bun:test";
-import { moneyId } from "../../../scripts/seed-money.ts";
+import { moneyId, seedMoney } from "../../../scripts/seed-money.ts";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { addMonths, toMonth } from "../../../src/features/money/calendar.ts";
 import type { MoneyPage } from "../../../src/features/money/month.ts";
@@ -21,7 +21,8 @@ let database: TestDatabase, db: TestDatabase["prisma"];
 beforeAll(async () => {
   database = await startTestDatabase();
   db = database.prisma;
-  await seed(db as unknown as PrismaClient);
+  // These statements use the original split before Lantern set up a creator pool.
+  await seed(db as unknown as PrismaClient, false, undefined, seedMoney);
 }, 120_000);
 afterAll(async () => { await database?.stop(); });
 

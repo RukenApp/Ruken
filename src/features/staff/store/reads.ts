@@ -186,7 +186,7 @@ const MOST_FLAGS = 1000;
  * a line or a link that was locked is the Owner's alone.
  */
 export async function waitingFlags() {
-  const flags = await prisma().aiFlag.findMany({ where: { kind: { not: "care" }, decidedAt: null, person: { status: "active" } },
+  const flags = await prisma().aiFlag.findMany({ where: { kind: { notIn: ["care", "fan_clip"] }, decidedAt: null, person: { status: "active" } },
     orderBy: [{ wouldHide: "desc" }, { at: "asc" }, { id: "asc" }], take: MOST_FLAGS, select: { id: true, kind: true, thingId: true, personId: true, reason: true, wouldHide: true, at: true } });
   const ids = (kind: string) => ({ in: flags.flatMap(flag => flag.kind === kind ? [flag.thingId] : []) }), quiet = { none: active };
   const [reviews, answers, talks, replies, pictures, hidden, owners, locked] = await Promise.all([
@@ -220,17 +220,17 @@ export async function notOnCards() {
 /** What waits for a person in each room, as plain counts. A report on a post that doesn't show waits for nobody. */
 export async function waitingCounts() {
   const unchecked = { state: "waiting" as const, game: { state: { notIn: ["taken_down" as const, "thrown_away" as const] } } }, listed = await notOnCards();
-  const [games, extras, achievements, pages, gameReports, reviews, talks, messages, checks, posts, flags, care] = await Promise.all([
+  const [games, extras, achievements, pages, gameReports, reviews, talks, messages, checks, posts, flags, care, clips] = await Promise.all([
     prisma().game.findMany({ where: sentIn, select: { state: true, pendingPullId: true, changedAt: true, reviews: { where: onItsDay, select: { pullId: true, decidedAt: true } } } }),
     prisma().extraDraft.count({ where: unchecked }), prisma().achievementDraft.count({ where: unchecked }),
     prisma().pageReport.count(), prisma().gameReport.count(),
     prisma().reviewReport.count({ where: { ...active, OR: [{ onAnswer: false, review: { ...up, game: live } }, { onAnswer: true, review: { ...up, game: live, answer: { is: up } } }] } }),
     prisma().talkReport.count({ where: { ...active, OR: [{ talk: up }, { reply: { ...up, ...inTalk } }] } }),
     prisma().helpReport.count({ where: { ...active, message: { hiddenAt: null } } }), prisma().mediaCheck.count({ where: { state: { in: ["checking", "held"] }, ...listed } }),
-    hiddenIds(1), waitingFlags(), waitingCare(),
+    hiddenIds(1), waitingFlags(), waitingCare(), prisma().aiFlag.count({ where: { kind: "fan_clip", decidedAt: null, person: { status: "active" } } }),
   ]);
   return { games: games.filter(game => !decided(game)).length + extras + achievements, reports: pages + gameReports + reviews + talks + messages,
-    held: checks + (posts[0]?.total ?? 0) + flags.length + care.length };
+    held: checks + (posts[0]?.total ?? 0) + flags.length + care.length + clips };
 }
 
 /** One account in numbers: what is out, what was reported, and what was decided. */

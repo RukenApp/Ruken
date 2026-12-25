@@ -157,8 +157,10 @@ it("keeps all of a day or none of it", async () => {
   await books.charge("2027-03-05T12:00:00Z");
   const member = await books.person();
   await books.plays(member, await game(), "2027-03-05T15:00:00Z", 600);
-  await expect(addUp("2027-03-06T09:17:00Z", stoppingAt(db, 1))).rejects.toThrow("stopped");
-  expect([await db.playDay.count(), await db.playDayRun.count()]).toEqual([0, 0]);
+  for (const n of [1, 2]) {
+    await expect(addUp("2027-03-06T09:17:00Z", stoppingAt(db, n))).rejects.toThrow("stopped");
+    expect([await db.playDay.count(), await db.playDayRun.count()]).toEqual([0, 0]);
+  }
   await addUp("2027-03-06T09:17:00Z");
   expect(await playOf(member)).toEqual({ "2027-03-05": 600 });
 });

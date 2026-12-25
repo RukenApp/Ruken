@@ -76,6 +76,8 @@ stateDiagram-v2
 - In: "About Ruken", Help, Terms and Privacy in Settings; the footer; a link in a text; "How we decide" from an inbox note about a decision; the cookie note's "Read the whole Cookies page"; a search engine.
 - Out: Start playing (the feed); Join Ruken (`join.html#join.signedout`); Add your game (`studio.html#home.signedout`); the maker agreement (`studio.html#agree`); Make your page (sign up); the code on GitHub; Open Membership and Open Texts we send (Settings on the profile); Open your inbox.
 
+Slice 10a adds no public page. With the production gates shut, Help, the sitemap and the legal dates stay as they were. A shared `/c/<post>` belongs to [the feed](feed.md) and stays out of search results.
+
 ## What it needs from the server
 
 `site`: nothing for the landing page beyond the signed-in state and the language. `help`: topics, answers, search, "did this help", and the hand-off to the Ruken thread. `legal`: the four long reads, each with a version and a date, in every language. `account`: the cookie switches. `apps`: the newest download per device, the store links, register a phone for alerts, a phone store's receipt to check a buy.

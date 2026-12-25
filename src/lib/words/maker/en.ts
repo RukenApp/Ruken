@@ -354,4 +354,9 @@ export const words = {
     gambling: "We can't take games with real-money gambling. Pick another answer to go on.",
     adult: "You need to be 18 or older to send an 18+ game.",
   },
+  inFeed: {
+    title: "In the feed", playing: "Playing now", off: "Off. Turn it on to show how many are playing beside the name.",
+    on: (people: string) => `On. ${people} playing now. When fewer than 10 are playing, the mark hides.`,
+    few: "On. Fewer than 10 playing now, so the mark hides.", unknown: "On. We couldn't count who's playing just now.",
+  },
 } as const;

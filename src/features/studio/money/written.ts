@@ -1,6 +1,6 @@
 import { localeOf, makeFormat } from "../../../lib/words/format.ts";
 import type { MoneyWords } from "../../../lib/words/money/index.ts";
-import type { AskedLine, MoneyPage, SharesOnMoney, StatementPage, StudioMoney, Waits, WayEnd } from "../../money/money.browser.ts";
+import type { EarnedLine, AskedLine, MoneyPage, SharesOnMoney, StatementPage, StudioMoney, Waits, WayEnd } from "../../money/money.browser.ts";
 
 /** Amounts, days and months as the money pages write them. A payday is a day already, so no time zone may move it. */
 export function moneyFormat(language: string) {
@@ -26,8 +26,8 @@ export const wayIn = ({ kind, last4 }: WayEnd, { ways }: MoneyWords) => (kind ==
 
 const HOUR = 3600;
 /** What a statement calls one of its lines, and what it says when it is opened. */
-export function lineWords({ key, sales = 0, seconds = 0, fans = 0, says, aboutPeriod, percents = [] }: StatementPage["lines"][number],
-  { statement: { lines, more } }: MoneyWords, { percent, monthYear, list }: MoneyFormat): { title: string; more?: string } {
+export function lineWords({ key, sales = 0, seconds = 0, fans = 0, says, aboutPeriod, percents = [], creators }: StatementPage["lines"][number],
+  { statement: { lines, more }, pool }: MoneyWords, { percent, monthYear, list, price }: MoneyFormat): { title: string; more?: string } {
   const kind = key.split(":")[0] as keyof typeof lines;
   switch (kind) {
     case "sales": return { title: lines.sales(sales) };
@@ -35,6 +35,7 @@ export function lineWords({ key, sales = 0, seconds = 0, fans = 0, says, aboutPe
     // Under an hour is an hour: there is money for it.
     case "pool": return { title: lines.pool(Math.max(1, Math.round(seconds / HOUR))), more: more.pool };
     case "fans": return { title: lines.fans(fans), more: more.fans };
+    case "creators": return { title: creators ? lines.creators(percent(creators.percent), price(creators.games.reduce((sum, game) => sum + game.madeCents, 0))) : pool.title, more: more.creators };
     case "fix": return { title: lines.fix(aboutPeriod ? monthYear(aboutPeriod) : ""), more: says };
     default: return { title: lines[kind], more: more[kind] };
   }
@@ -131,4 +132,10 @@ export function moneyState(page: MoneyPage | null): "nothing" | "coming" | "owed
   if (!page) return "failed";
   if (!page.pay || nothingYet(page)) return "nothing";
   return page.paused ? "paused" : page.pay.coming ? "coming" : "owed";
+}
+
+export function earnedTitle({ players, source, game, studio }: EarnedLine, { earned, pool, statement }: MoneyWords) {
+  const count = players === "few" ? pool.few : pool.players(players);
+  return source === "players-back" || source === "players-again" ? earned[source](count)
+    : [game ?? pool.game, studio ?? statement.left, earned[source], earned.brought(count)].join(" · ");
 }

@@ -8,6 +8,7 @@
   import Row from "../../lib/ui/Row.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickCreatorDeskWords } from "../../lib/words/creatordesk/index.ts";
   import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
@@ -31,12 +32,14 @@
   const uid = $props.id();
   const { locale } = getWords();
   const staff = pickStaffWords(locale), { queue: w, shell } = staff, help = pickGetHelpWords(locale).report.reasons, { off } = pickSellingWords(locale);
+  const creator = pickCreatorDeskWords(locale);
   const notes = { done: "", gone: staff.held.gone, changed: w.again, limited: shell.limited, failed: staff.failed };
   const isHelp = (kind: ReportRow["kind"]) => kind === "maker" || kind === "player";
   const keyOf = ({ kind, id }: Pick<ReportRow, "kind" | "id">) => kind + "/" + id;
 
   const start = untrack(() => ({ view, sample }));
   let rows = $state(start.view.rows), show = $state<string>(start.sample?.show ?? "everything");
+  const cases = $derived(show === "everything" ? view.creators ?? [] : []);
   let picked = $state(start.view.rows.filter(({ own }) => !own).slice(0, start.sample?.picked ?? 0).map(keyOf));
   let results = $state<Record<string, Result>>(Object.fromEntries((start.sample?.results ?? []).map((result, i) => [keyOf(start.view.rows[i]!), result])));
   let ask = $state<"leave" | "down" | undefined>(start.sample?.ask), going = $state<Go | undefined>();
@@ -145,7 +148,7 @@
   }
 </script>
 
-<StaffPage {onback} title={staff.reports} room="reports" back="/staff/desk" phase={shown.length ? "ready" : "empty"} blocked={!!ask}>
+<StaffPage {onback} title={staff.reports} room="reports" back="/staff/desk" phase={shown.length || cases.length ? "ready" : "empty"} blocked={!!ask}>
   {#if again?.n}<LookAgainRow {...again} />{/if}
   {#if view.stores.length}
     <div class="stores" data-stores-off>
@@ -156,6 +159,10 @@
   {/if}
   <Chips label={staff.reports} chips={[{ value: "everything", label: w.everything }, { value: "yours", label: w.yours }]}
     bind:value={() => [show], ([value]) => { if (value) show = value; }} onpick={() => { picked = []; }} />
+  {#each cases as row (row.id)}
+    <Row icon="flag" title={creator.report.title[row.kind](row.game)}
+      line={row.harm ? creator.report.reasons.child : row.count ? staff.count(row.count) : creator.streams.on} href={"/staff/reports/clip/" + row.id} />
+  {/each}
   {#if shown.length}<p>{w[sortedBy(shown)]}</p>{/if}
   <div class="list" tabindex="-1" data-view={show} bind:this={list} style:--bar-height={chosen.length || failed ? `${barHeight / 16}rem` : undefined}>
     {#each shown as row (keyOf(row))}
@@ -175,7 +182,7 @@
       </article>
     {:else}
       {#if show === "yours"}<EmptyState icon="check" title={w.noneYours} line={w.noneYoursLine} />
-      {:else}<EmptyState icon="check" title={w.done} line={w.noReports} />{/if}
+      {:else if !cases.length}<EmptyState icon="check" title={w.done} line={w.noReports} />{/if}
     {/each}
   </div>
   {#if failed}

@@ -23,6 +23,12 @@ Only here:
 | **FeedEnd** | the last card of a tab: "That's all for now", Back to Fresh or Watch them again | `#qr .empty` blocks |
 | **SoundCue** | the first time Ruken opens, the Sound button pulses; no words, no card (owner, 2026-12-06 00:25 UTC) | `.hints` |
 
+## What Slice 10a built
+
+With the gates shut in production, the feed gets games alone. On a preview, the first move lets the feed ask `/api/feed/posts` for posts. The first can follow five games. A shared `/c/<post>` opens that post first or gives the same missing page as any other hidden post.
+
+**CreatorInfo** puts the creator first and the maker under the game. **CreatorPanel** opens Share, More, **ClipReport** or **StreamViewer**. Playing now shows beside a game only when its maker allows it and at least ten people count.
+
 ## State machines
 
 ### The feed page
@@ -128,7 +134,9 @@ A game opens its game page; a maker or member opens their profile; Follow works 
 
 ### Watch here (StreamViewer)
 
-`loading` (`#fresh.live.watch.wload`) → `playing` (`#fresh.live.watch`, Twitch or `.kick`) → `ended` ("Rosa's stream ended", Play Moss Runner, Back to the feed) or `failed` (`.wfail`, Try again, Open on Twitch).
+Ask first → `loading` (`#fresh.live.watch.wload`) → `playing` (`#fresh.live.watch`, Twitch) → `too-narrow`, `ended` ("Rosa's stream ended", Play Moss Runner, Back to the feed) or `failed` (`.wfail`, Try again, Open on Twitch).
+
+Kick opens the channel outside Ruken. The viewer checks `/api/creators/stream/<post>` for the end of a stream.
 
 ### Report
 

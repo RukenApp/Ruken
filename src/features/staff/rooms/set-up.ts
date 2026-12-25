@@ -2,6 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
+import { gate } from "../../creators/creators.ts";
 import { GameError } from "../../games/games.ts";
 import { moneyOn } from "../../money/money.ts";
 import { shutOut } from "../../looks/looks.ts";
@@ -39,7 +40,7 @@ export async function upNow({ askDatabase, ai, pictures, links }: Root, looks: S
 }
 
 /** Whether a switch is here at all. Where nobody can be paid there are no payouts to turn off. */
-const isHere = (name: string, root: Room) => name !== "payouts" || moneyOn(root);
+const isHere = (name: string, root: Room) => name === "live_streams" ? gate(root, "streams") : name !== "payouts" || moneyOn(root);
 
 /** The switches for new posts, what each still waits for, and how the time before hiding goes. */
 async function looksNow({ staff }: Access, { looker }: Room): Promise<LooksView> {

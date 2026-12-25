@@ -11,15 +11,21 @@
   import AskAgain from "./AskAgain.svelte";
   import GameAction from "./GameAction.svelte";
   import HeldChanges from "./HeldChanges.svelte";
+  import InFeed, { type Pulse } from "./InFeed.svelte";
+  import type { FanSetting } from "../creators/creators.browser.ts";
   import type { Closed } from "./extras.ts";
   import { release, type Game } from "./rooms.ts";
   import "./studio.css";
 
-  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards }: {
+  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion }: {
+    fans?: FanSetting;
+    fanQuestion?: boolean;
     /** How many extras players can buy, how many wait for a check, and why no player sees them. Null when they didn't load. */
     store?: { selling: number; waiting: number; closed: Closed } | null;
     /** How many achievements players can earn, and how many wait for a check. Null when they didn't load, and nothing while no game may have one. */
     awards?: { live: number; waiting: number } | null;
+    /** What the feed shows of how many are playing now. Nothing while the owner hasn't opened that, and when it didn't load. */
+    pulse?: Pulse;
     game: Game; waiting?: string | null; reason?: string | null; /** A machine sent it back last, so no person has looked yet. */ byAi?: boolean; /** Where the ask to look again stands. */ look?: AppealState | null; confirm?: "take-off" | "throw-away";
   } = $props();
   let off = $state(untrack(() => confirm === "take-off"));
@@ -88,6 +94,9 @@
           </a>
         {/each}
       </nav>
+      {#if pulse !== undefined || fans}
+        <InFeed slug={game.slug} name={game.name} away={view === "off"} {pulse} {fans} {fanQuestion} />
+      {/if}
     {/if}
   </div>
   {#if game.state === "live"}

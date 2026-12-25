@@ -977,6 +977,87 @@ These have no journey on purpose, because each would change the books that every
 - The page and the card that Money places, at the four layouts with a long name, what each state says, and the link on the clipboard: the stories of `Studio/Bring a fan`, checked by `tests/stories/studio-fans.pw.ts` and the catalogue. Money has the card under the maker's own studio, and only while makers have links: `tests/stories/studio-money.pw.ts` and `tests/features/money/money-page.pg.ts`.
 - The join page from a maker's link: the stories of `Membership/Join`, checked by the same test.
 
+## Creators (slice 10a)
+
+The gates are shut in production. The journeys use preview games, channels and money.
+
+### Playing now
+
+- `tests/journeys/creators/pulse.pw.ts` › `a maker turns Playing now on and the feed shows how many`
+- `tests/journeys/creators/pulse.pw.ts` › `with fewer than 10 the feed shows nothing and the maker reads Fewer than 10`
+- Shut in production until the owner's day, `PULSE_SINCE` in `src/features/play/playing-now.ts`: no card in the Studio, nothing counted, and nothing more in the feed. Checked by `tests/features/play/playing-now.test.ts`.
+- Who counts, one answer for each five-minute mark, and what the count costs: `tests/features/play/playing-now.pg.ts`. Which clips have a number: `tests/features/feed/service.test.ts` and `tests/features/feed/repository.pg.ts`.
+- The mark beside a long name, in thousands and with the playtest mark, and the maker's switch in each state, at the four layouts: the stories `Playing now` and `live playing now`, checked by `tests/stories/playing-now.pw.ts` and the catalogue.
+
+### Creator studio
+
+- `tests/journeys/creator-streams.pw.ts` › `the local form needs no app script, and only a linked player's beat follows through to on-air`
+- `tests/journeys/creators/post.pw.ts` › `keys only: pick a game, write during upload and see the checked clip`
+- `tests/journeys/creators/post.pw.ts` › `Go on resumes an uploaded draft without another upload`
+- `tests/journeys/creators/post.pw.ts` › `pad only: replace a sent-back clip on the same post and keep its words`
+- `tests/journeys/creators/post.pw.ts` › `a break is visible before a game or a file can be picked`
+- `tests/journeys/creators/post.pw.ts` › `reject size and length before upload, stop, then retry after losing the connection`
+- The Studio tile, private clip totals, Delete and Unlink after the gates close are covered by `tests/features/creators/own.pg.ts`.
+- Each clip state, empty lists, long names, keyboard and gamepad are covered by `tests/stories/creator-studio.pw.ts`.
+- Picking a game, posting, replacing a file, limits and two uploads at once are in `tests/features/creators/pick.pg.ts`, `posts.pg.ts` and `files.pg.ts`. The upload and file addresses have fast checks in `upload.test.ts` and `files.test.ts`.
+- Linking a channel and going live while playing are in `tests/features/creators/channels.pg.ts`, `on-air.pg.ts` and `fake-streams.test.ts`. See `tests/stories/creator-streams.pw.ts`.
+
+### In the feed, on the game and on a person's page
+
+- `tests/journeys/creators/feed.pw.ts` › `Watch here asks first and covers nothing`
+- `tests/journeys/creators/feed.pw.ts` › `a stream that ends says so, and a failed check can be retried`
+- `tests/journeys/creators/feed.pw.ts` › `Kick opens only its local channel, never a player`
+- `tests/journeys/creators/feed.pw.ts` › `no creator script or question before moving, then one fan clip after five games`
+- `tests/journeys/creators/feed.pw.ts` › `Back restores the stream card without its old title or audience`
+- `tests/journeys/creators/feed.pw.ts` › `Enter follows the creator link and Back restores the fan clip`
+- `tests/journeys/creators/feed.pw.ts` › `a late answer leaves the current game and the next one in place`
+- `tests/journeys/creators/feed.pw.ts` › `a failed posts module leaves the next game playable`
+- `tests/journeys/creators/game-fans.pw.ts` › `the maker keeps fan clips, hides them and brings them back from the game page`
+- `tests/journeys/creators/pages.pw.ts` › `a game shows who is live and its clips`
+- `tests/journeys/creators/pages.pw.ts` › `a creator's page has clips and streams`
+- `tests/journeys/creators/pages.pw.ts` › `a stranger sees no more of someone under 18`
+- Shut in production with the gates `uploads` and `streams`: a page says nothing of posts, and `GET /api/feed/posts` answers `404`.
+- Which post goes after which clip, over 1,000 seeds: `tests/features/creators/feed-posts.test.ts`.
+- The ranker's page and cursor stay as they are, a first page brings no post itself, and Followed: `tests/features/feed/posts.test.ts`.
+- Who sees a post, what its card says, what a list of one's own can ask, and what the reading costs: `tests/features/creators/cards.pg.ts`.
+- `/c/<post>` opens the feed with that post first, is one missing page for every post somebody can't see, and names no creator in a link's preview: `tests/features/creators/post-page.pg.ts`. No answer under it is for search engines: `tests/features/shell/host.test.ts`.
+- The gated game tile, its newest twelve signed posters and the maker's switch for both clips and streams are covered by `tests/features/creators/game-fans.pg.ts` and `tests/stories/game-fans.pw.ts`.
+- Who can see a post and who can mark it are in `tests/features/creators/can-see.test.ts` and `marks.pg.ts`. The profile has `tests/features/profiles/fan-clips.pg.ts` and `tests/stories/profile-clips.pw.ts`.
+- See `tests/stories/creator-feed.pw.ts` and `tests/stories/stream-viewer.pw.ts` for the card and player. The feed journeys refuse outside requests. The phone budget is under [The feed](#the-feed-slice-2) in `tests/journeys/site/feed-budget.pw.ts`.
+
+### Checks, reports and the inbox
+
+- `tests/journeys/staff/fan-clips.pw.ts` › `a clip that may harm a child goes to the owner alone and comes back when it isn't harm`
+- `tests/journeys/creators/report.pw.ts` › `a member reports a fan clip and staff takes it down`
+- A reported fan clip stays blurred and silent until opened in `tests/stories/reports.pw.ts`.
+- The look and the lock each have a Postgres check in `tests/features/looks/fan-clips.pg.ts` and `tests/features/childsafety/fan-clips.pg.ts`. Reports, appeals and Delete with an open child report are in `tests/features/creators/reports.pg.ts`. Leaving and the sweep are in `tests/features/creators/leaving.pg.ts`.
+- Which notices go out and where they lead are in `tests/features/creators/notices.pg.ts`, `tests/features/inbox/creators.pg.ts` and `tests/stories/inbox-creators.pw.ts`.
+
+### Who brought a player
+
+- `tests/journeys/creators/brought.pw.ts` › `someone signed out opens a game from a clip, signs in, joins and plays, and the clip counts`
+- `tests/journeys/creators/brought.pw.ts` › `Play in the feed, signed out, keeps the clip through sign-in`
+- `tests/journeys/creators/brought.pw.ts` › `an adult opens an 18+ game from a clip, passes the age check, joins and plays, and the clip counts`
+- Shut in production until the owner's day, `BRINGS_SINCE` in `src/features/creators/gates.ts`: which post somebody came from isn't read. Checked by `tests/features/creators/brought.pg.ts`.
+- Who counts as new, two posts at once, and that the game opens before it is kept and when it can't be: `tests/features/creators/brought.pg.ts`.
+- The return to Play shares the [age check journey](#slice-3-game-pages-and-age-check) in `tests/journeys/age-check.pw.ts`.
+
+### The pool and what a creator earned
+
+- `tests/journeys/money/creator-earned.pw.ts` › `read and ask about posting by keys`
+- `tests/journeys/money/creator-earned.pw.ts` › `read and ask about posting by pad`
+- `tests/journeys/money/creator-pool.pw.ts` › `everyone agrees and it starts next month`
+- `tests/journeys/money/creator-pool.pw.ts` › `one no changes nothing, and nobody is asked again for 7 days`
+- `tests/features/money/leaving.pg.ts` checks when a creator sees their pay while deleting an account.
+- In `tests/features/money/`, `creators.test.ts`, `creator-pool.test.ts` and `made-up-creators.test.ts` check the split, consent and 10,000 made-up months. The pool, final month, statements and payday have `creator-pool.pg.ts`, `pool-pages.pg.ts`, `creator-final.pg.ts`, `creator-earned.pg.ts` and `creator-lines.pg.ts`.
+- `tests/features/money/creator-lines.pg.ts` checks holds, refunds and reversals in different orders against an independent calculation. `tests/features/money/creator-budget.pg.ts` times the split across 1,000 studios.
+- The stories are in `tests/stories/creator-pool.pw.ts`, `tests/stories/earned.pw.ts` and `tests/stories/creator-payday.pw.ts`.
+
+### What stays shut
+
+- `tests/features/creators/gates.test.ts` checks the dates and both production hosts. `tests/architecture.test.ts` checks imports, table access, route coverage and unfinished stubs. Key access has `tests/api/v1-creators.test.ts`, `tests/api/v1-creators.pg.ts` and `tests/api/v1-cli.pg.ts`.
+- The four migration and rollback rehearsals are in `tests/scripts/slice10a-*.pg.ts`. [Section 13](specs/2026-12-22-slice-10a-creators-design.md#13-verification-matrix-and-feature-map) lists the full checks still to verify, including the encoder, late scripts, accessibility and both browsers.
+
 ## Public pages
 
 - The frame round every public page: `src/features/pages/frame/`, drawn by `src/routes/(public)/+layout.svelte`. Its stories: `tests/stories/public.pw.ts`.

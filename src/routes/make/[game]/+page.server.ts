@@ -3,13 +3,15 @@ import { redirect } from "@sveltejs/kit";
 import { createChecks } from "../../../features/checks/checks.ts";
 import { firstUnanswered } from "../../../features/games/games.ts";
 import { makingAchievements, reportsOpen } from "../../../features/kit/kit.ts";
+import { pulseCard } from "../../../features/play/play.ts";
+import { fanSetting } from "../../../features/creators/creators.ts";
 import { makingExtras } from "../../../features/store/store.ts";
 import { awardTally, roomGame, tally } from "../../../features/studio/studio.ts";
 import { owned, storeClosed } from "../studio.server.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async event => {
-  const { game, games, userId } = await owned(event, event.params.game);
+  const { game, games, userId } = await owned(event, event.params.game, "private, no-store");
   if (game.state === "draft") {
     const next = firstUnanswered(game) ?? (await games.hasAgreed(userId) ? "check" : "agreement");
     redirect(303, "/make/" + game.slug + "/" + next);
@@ -21,9 +23,12 @@ export const load: PageServerLoad = async event => {
     captureException(cause);
     return null;
   };
-  const [store, awards] = await Promise.all([
+  const [store, awards, pulse, fans] = await Promise.all([
     Promise.all([makingExtras(event.locals.root.files, game).list(), storeClosed(event.locals, game)]).then(([extras, closed]) => ({ ...tally(extras), closed }), failed),
     reportsOpen(event.locals.root) ? makingAchievements(game).list().then(awardTally, failed) : undefined,
+    game.state === "live" ? pulseCard(event.locals.root, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
+    game.state === "live" || game.state === "taken_off"
+      ? fanSetting(event.locals.root, event.locals.viewer!, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
   ]);
-  return { menu: false, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look, store, awards };
+  return { menu: false, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, ...(fans && { fans }) };
 };

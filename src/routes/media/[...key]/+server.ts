@@ -5,12 +5,7 @@ import { mayLockPosts } from "../../../features/looks/looks.ts";
 import { mediaAccess } from "../../../features/profiles/profiles.ts";
 import { may } from "../../../features/staff/staff.ts";
 import { extraPicture } from "../../../features/store/store.ts";
-import { matchesEtag, parseRange } from "../../../lib/files/byte-range.ts";
-import { servedTypeFor } from "../../../lib/files/content-types.ts";
-
-function missing() {
-  return new Response(null, { status: 404, headers: { "cache-control": "no-store", "x-content-type-options": "nosniff" } });
-}
+import { missing, sendFile } from "../../../lib/files/send.ts";
 
 export const GET: RequestHandler = async ({ locals, params, request }) => {
   const key = params.key ?? "";
@@ -22,37 +17,9 @@ export const GET: RequestHandler = async ({ locals, params, request }) => {
     // A lock deletes a clip's sizes a moment after it. Once staff can lock one, its case says no in that moment too, which is one more read for each size.
     : isLadderKey(key) && !(mayLock && await isLocked(clipsBehind(key))) ? "public" : null;
   if (!access) return missing();
-  const stored = await files.head(key);
-  if (!stored) return missing();
-
-  const { size, etag } = stored;
-  const headers = new Headers({
-    "accept-ranges": "bytes",
-    // None of these ever changes, so a browser keeps it for a year. Once staff can lock a game's files too (`POST_LOCK_SINCE`), it asks again after an
-    // hour, and for a day more shows its own copy while it asks. Someone who had one that is gone by then can so see it once more.
-    "cache-control": access === "private" ? "private, no-store" : mayLock ? "public, max-age=3600, stale-while-revalidate=86400" : "public, max-age=31536000, immutable",
-    "content-type": servedTypeFor(key).contentType,
-    "x-content-type-options": "nosniff",
-    etag,
-  });
-  if (access === "private") headers.set("vary", "Cookie");
-  if (matchesEtag(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
-
-  const range = parseRange(request.headers.get("range"), size);
-  if (range === "unsatisfiable") {
-    headers.set("content-range", `bytes */${String(size)}`);
-    return new Response(null, { status: 416, headers });
-  }
-  if (range === "none") {
-    headers.set("content-length", String(size));
-  } else {
-    headers.set("content-length", String(range.length));
-    headers.set("content-range", `bytes ${String(range.offset)}-${String(range.offset + range.length - 1)}/${String(size)}`);
-  }
-  const status = range === "none" ? 200 : 206;
-  if (request.method === "HEAD") return new Response(null, { status, headers });
-  const found = await files.get(key, range === "none" ? undefined : range);
-  return found ? new Response(found.body, { status, headers }) : missing();
+  return sendFile(files, key, request, access === "private"
+    ? { "cache-control": "private, no-store", vary: "Cookie" }
+    : { "cache-control": mayLock ? "public, max-age=3600, stale-while-revalidate=86400" : "public, max-age=31536000, immutable" });
 };
 
 export const HEAD = GET;

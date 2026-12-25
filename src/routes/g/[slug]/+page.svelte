@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { loadFanTile, type GameFans } from "../../../features/creators/creators.browser.ts";
   import { afterNavigate, beforeNavigate, goto, invalidateAll } from "$app/navigation";
   import { onDestroy } from "svelte";
   import { match, resolve } from "$app/paths";
@@ -20,6 +21,19 @@
   import TalksSlot from "./TalksSlot.svelte";
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
+  // Ask only after the page is on screen. A missing tile never holds up Play.
+  let fans = $state.raw<GameFans>();
+  $effect(() => {
+    const slug = data.fans;
+    fans = undefined;
+    if (!slug || revealed) return;
+    const controller = new AbortController(), { signal } = controller;
+    void fetch(resolve("/api/games/[slug]/fan-clips", { slug }), { signal })
+      .then(response => response.ok ? response.json() : null)
+      .then(tile => { if (!signal.aborted && tile) fans = tile; })
+      .catch(() => {});
+    return () => controller.abort();
+  });
   let look = $derived(data.look);
   const words = getWords();
   const copy = pickActionWords(words.locale);
@@ -194,6 +208,14 @@
       {/snippet}
       {#snippet feedback()}{#if actions}<PageFeedback commands={actions.commands} />{/if}{/snippet}
       {#snippet reviews()}<ReviewsSlot />{/snippet}
+      {#snippet fansSlot()}
+        {#if fans}
+          {@const tile = fans}
+          {#await loadFanTile() then FanTile}
+            <div class="fans"><FanTile fans={tile} {visit} languages={data.languages} poster={data.game.state === "ready" ? data.game.media[0]?.poster : undefined} /></div>
+          {:catch}<!-- The rest of the page stays usable. -->{/await}
+        {/if}
+      {/snippet}
       {#snippet talks()}<TalksSlot />{/snippet}
       {#snippet sendCard(onclose, onsignin)}
         {#if sharing && data.game.state === "ready"}

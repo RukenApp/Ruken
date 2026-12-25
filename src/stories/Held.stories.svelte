@@ -4,6 +4,8 @@
   import { careLines, pickInboxWords } from "../lib/words/inbox/index.ts";
   import { pickStaffWords } from "../lib/words/staff/index.ts";
   import photo from "./clips/ladder/maker-photo.jpg";
+  import video from "./clips/ladder/tall/240.mp4";
+  import poster from "./clips/ladder/tall/poster.jpg";
   import wide from "./clips/ladder/wide/poster.jpg";
   const { Story } = defineMeta({ title: "Staff" });
   const row = { handle: "fastfrog", name: "Fast Frog", link: null, picture: null, said: null, own: null };
@@ -13,6 +15,7 @@
     { ...row, id: "link", kind: "link", since: "2026-12-17T16:00Z", said: "short", link: { title: "My shop", url: "https://bit.ly/fastfrog" } },
   ];
   const view: HeldQueue = { owner: false, locks: true, now: Date.parse("2026-12-17T18:00Z"), show: "everything", rows, next: null, posts: [], flagged: { posts: [], labels: [], floods: [], more: false }, care: { steps: [], cards: [], more: false } };
+  const fan = { ...view, rows: [], clips: [{ id: "fan", game: "Moss Runner", name: "rosaplays", caption: "Past the last frog!", video, poster }] };
   const long: HeldRow = { ...rows[2]!, id: "long", name: "Bartholomew Featherstonehaugh-Cholmondeley", handle: "bartholomew-featherstonehaugh",
     said: "letters", link: { title: "Every game I have ever made, all in one place", url: "https://xn--rken-1ra.example/" + "all-of-my-games/".repeat(12) } };
   const post: HiddenPost = { id: "post", postId: "hiddenreview", version: "sample", kind: "review", name: "Pebble", game: "Moss Runner", title: null, words: "Send me your password for free coins.", since: "2026-12-17T17:00Z",
@@ -44,6 +47,9 @@
   const own = (kind: "other" | "alone"): HeldQueue => ({ ...view, rows: [{ ...rows[1]!, own: kind }, rows[2]!] });
   const onback = () => {};
 </script>
+
+<Story asChild name="Held fan clip blurred"><Held view={fan} {onback} /></Story>
+<Story asChild name="Held fan clip send back"><Held view={fan} {onback} sample={{ clip: "back" }} /></Story>
 
 {#snippet needs(sample: import("svelte").ComponentProps<typeof CareCards>["sample"])}<StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><CareCards care={careOf(said)} now={view.now} owner={false} locks {sample} onask={() => {}} /></StaffPage>{/snippet}
 <Story asChild name="Held someone may need help"><Held {onback} view={{ ...view, posts: [post], care: needy }} /></Story>

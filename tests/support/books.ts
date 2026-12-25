@@ -26,8 +26,13 @@ export function stoppingAt(db: PrismaClient, nth: number, times = 1): PrismaClie
     const value: unknown = Reflect.get(whole, name), own = typeof value === "function" ? value.bind(whole) : value;
     return typeof name === "string" ? get(name, own) : own;
   } });
-  const stops = (tx: object) => over(tx, (_, table) => typeof table !== "object" || !table ? table : over(table, (asks, ask) =>
-    /^create/.test(asks) && typeof ask === "function" ? (...input: unknown[]) => ++added >= nth && added < nth + times ? Promise.reject(new Error("stopped")) : ask(...input) : ask));
+  const stop = () => ++added >= nth && added < nth + times;
+  const stops = (tx: object) => over(tx, (name, table) => {
+    if (name === "$executeRaw" && typeof table === "function") return (sql: TemplateStringsArray, ...args: unknown[]) =>
+      /^\s*INSERT INTO\b/i.test(sql[0] ?? "") && stop() ? Promise.reject(new Error("stopped")) : table(sql, ...args);
+    return typeof table !== "object" || !table ? table : over(table, (asks, ask) =>
+      /^create/.test(asks) && typeof ask === "function" ? (...input: unknown[]) => stop() ? Promise.reject(new Error("stopped")) : ask(...input) : ask);
+  });
   return over(db, (name, value) => name !== "$transaction" ? value
     : (work: (tx: object) => Promise<unknown>, options?: { maxWait?: number; timeout?: number }) => db.$transaction(tx => work(stops(tx)), options));
 }

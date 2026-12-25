@@ -1,10 +1,12 @@
 import { afterAll, beforeAll, beforeEach, expect, it, spyOn } from "bun:test";
 import { appendRecord } from "../../../src/features/record/record.ts";
 import { rolesOf } from "../../../src/features/staff/jobs.ts";
-import { questionsRoom, questionsRow, staffLoad } from "../../../src/features/staff/staff.ts";
+import { gate } from "../../../src/features/creators/creators.ts";
+import { answerMoneyQuestion, questionsRoom, questionsRow, staffLoad } from "../../../src/features/staff/staff.ts";
 import type { QuestionsView } from "../../../src/features/staff/rooms/questions.browser.ts";
 import { PUT } from "../../../src/routes/api/staff/money/questions/[question=id]/+server.ts";
 import { asRequest } from "../../support/books.ts";
+import { creatorMonth } from "../../support/creator-statement.ts";
 import { atWork } from "../../support/press.ts";
 import { aStatement } from "../../support/statement.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -26,6 +28,7 @@ beforeEach(async () => {
   started = Date.now();
   await db.rateLimit.deleteMany();
   await db.statementQuestion.deleteMany();
+  await db.creatorQuestion.deleteMany();
   here = {} as typeof here;
   for (const who of people) here[who] = await atWork(db, idOf(who), crew[who]);
 });
@@ -116,6 +119,36 @@ it("answers once, and the record has neither the question nor the answer", async
   const lines = await db.staffRecord.findMany({ where: { action: "question.answer", at: { gte: new Date(started) } } });
   expect(lines).toMatchObject([{ actorId: idOf("noor"), job: "money", room: "money", subjectKind: "account", subjectId: maker, why: null, detail: null, doneAlone: false }]);
   expect(JSON.stringify(lines)).not.toMatch(/so few|Four fans/);
+});
+
+it("keeps maker questions open but omits creator counts, rows and answers when the pool gate is shut", async () => {
+  const userId = idOf("noor"), statementId = await creatorMonth(db, userId, "1911-04", maker, "game");
+  const { id } = await db.creatorQuestion.create({ data: { statementId, userId, lineKey: "players-back", says: "What changed?", askedAt: new Date() } });
+  const other = await asks("Which month?");
+  const request = event("ava", { question: id }, { answer: "A refund." });
+  await asRequest(db, () => staffLoad(request, "money_move", async access => {
+    const pool = gate({ auth: { production: true } }, "pool");
+    expect(pool).toBe(false);
+    const shut = { ...access, pool };
+    expect(await questionsRoom(shut)).toMatchObject({ n: 1, rows: [{ id: other }] });
+    expect(await questionsRow(pool)).toBeNull();
+    expect(await questionsRow(true)).toBe(2);
+    expect((await answerMoneyQuestion(shut, { answer: "A refund." }, request)).status).toBe(404);
+  }));
+  expect((await db.creatorQuestion.findUniqueOrThrow({ where: { id } })).answer).toBeNull();
+});
+
+it("merges both queues and takes only one answer from somebody else for posting", async () => {
+  const userId = idOf("noor"), statementId = await creatorMonth(db, userId, "1911-05", maker, "game");
+  const { id } = await db.creatorQuestion.create({ data: { statementId, userId, lineKey: "players-back", says: "Why did this change?", askedAt: new Date(0) } });
+  const other = await asks("How much?");
+  expect(await room("noor")).toMatchObject({ n: 2, rows: [{ id: other }, { id, own: true, posting: true }] });
+  expect(await room("ava")).toMatchObject({ n: 2, rows: [{ id, about: "Fewer than 10 players got their money back" }, { id: other }] });
+  expect((await press("noor", id, "My answer")).status).toBe(409);
+  expect((await press("ava", id, "A payment went back.")).status).toBe(200);
+  expect((await press("ava", id, "Again")).status).toBe(409);
+  expect(await db.creatorQuestion.findUnique({ where: { id } })).toMatchObject({ answer: "A payment went back.", answeredById: idOf("ava") });
+  expect((await room("ava")).n).toBe(1);
 });
 
 it("lets nobody answer about their own money while somebody else can", async () => {

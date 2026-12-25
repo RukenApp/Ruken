@@ -50,10 +50,14 @@ jobs:
       - run: pnpm build
 
   postgres:
-    name: postgres
+    name: postgres (${{ matrix.piece }}/2)
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        piece: [1, 2]
     services:
       postgres:
         image: postgres:16
@@ -85,7 +89,9 @@ jobs:
           bun-version: 1.4.5
       - run: pnpm install --frozen-lockfile
       - name: Run the database tests
-        run: pnpm test:pg
+        env:
+          PIECE: ${{ matrix.piece }}
+        run: pnpm test:pg --shard="$PIECE/2"
 
   stories:
     name: stories (${{ matrix.engine }} ${{ matrix.piece }})
@@ -97,9 +103,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # WebKit hit the 30-minute timeout with 8 shards, so split it into 12.
+        # Chromium hit the 30-minute timeout with 6 shards and WebKit with 8. Split them into 8 and 12 respectively.
         engine: [chromium, webkit]
-        piece: [1/6, 2/6, 3/6, 4/6, 5/6, 6/6, 1/12, 2/12, 3/12, 4/12, 5/12, 6/12, 7/12, 8/12, 9/12, 10/12, 11/12, 12/12]
+        piece: [1/8, 2/8, 3/8, 4/8, 5/8, 6/8, 7/8, 8/8, 1/12, 2/12, 3/12, 4/12, 5/12, 6/12, 7/12, 8/12, 9/12, 10/12, 11/12, 12/12]
         exclude:
           - { engine: chromium, piece: 1/12 }
           - { engine: chromium, piece: 2/12 }
@@ -113,12 +119,14 @@ jobs:
           - { engine: chromium, piece: 10/12 }
           - { engine: chromium, piece: 11/12 }
           - { engine: chromium, piece: 12/12 }
-          - { engine: webkit, piece: 1/6 }
-          - { engine: webkit, piece: 2/6 }
-          - { engine: webkit, piece: 3/6 }
-          - { engine: webkit, piece: 4/6 }
-          - { engine: webkit, piece: 5/6 }
-          - { engine: webkit, piece: 6/6 }
+          - { engine: webkit, piece: 1/8 }
+          - { engine: webkit, piece: 2/8 }
+          - { engine: webkit, piece: 3/8 }
+          - { engine: webkit, piece: 4/8 }
+          - { engine: webkit, piece: 5/8 }
+          - { engine: webkit, piece: 6/8 }
+          - { engine: webkit, piece: 7/8 }
+          - { engine: webkit, piece: 8/8 }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

@@ -1,6 +1,7 @@
 import type { Section } from "./sections.ts";
 import type { PageLook } from "../../lib/ui/PageColours.svelte";
 import type { Viewer } from "../accounts/accounts.browser.ts";
+import type { OwnState, Place } from "../creators/creators.browser.ts";
 import type { LinkInput } from "./links.ts";
 import type { SocialSite } from "./social.ts";
 
@@ -9,6 +10,21 @@ export type Visitor = Pick<Viewer, "userId" | "ageBand"> | null;
 export type PersonTab = "reposts" | "reviews";
 export type PersonItem = { slug: string; name: string; poster: string | null; review?: { stars: number; text: string } };
 export type PersonList = { items: PersonItem[]; next: number | null };
+export type ProfileClip = { id: string; name: string } & (
+  | { state: OwnState; poster: string | null }
+  | { state: null; poster: string; watched: number }
+);
+export interface ProfileChannel {
+  place: Place;
+  name: string;
+  href: string;
+  live: { post: string; game: string } | null;
+}
+export interface FanClips {
+  own: boolean;
+  canPost: boolean;
+  clips: ProfileClip[];
+}
 
 export type ActivityLine = Pick<PersonItem, "slug" | "name" | "poster"> &
   ({ kind: "playing" | "played" } | { kind: "earned"; title: string });
@@ -28,6 +44,8 @@ export type HidWords = "waits" | "down" | null;
 
 export interface MakerPage {
   activity?: ActivityLine[];
+  fanClips?: FanClips;
+  channels?: ProfileChannel[];
   sections: Section[];
   relation: "self" | "none" | "friend" | "blocked" | "muted";
   kinds: ("member" | "maker")[];

@@ -16,6 +16,7 @@ import { looksToAnswer } from "../../../src/features/staff/staff.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { moveClip } from "../../support/fan-clips.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -117,6 +118,17 @@ async function thing(kind: AppealKind, by: Who = "theo"): Promise<Thing> {
     ({ about: { kind, id }, owner, subject: { kind, id }, room: "reports", back, still: hidden, undone: { hiddenAt: null, hiddenById: null, hiddenReason: null } });
   const select = { hiddenAt: true, hiddenById: true, hiddenReason: true } as const;
   switch (kind) {
+    case "fan_clip": {
+      const id = "c" + String(made).padStart(23, "0");
+      await db.creatorPost.create({ data: { id, kind: "clip", creatorUserId: owner, gameId: game.id, state: "draft", createdAt: at,
+        clip: { create: { uploads: 1, round: 1, cameAt: at, type: "video/mp4", bytes: 1000, says: "Level 4" } } } });
+      for (const state of ["making", "waiting", "shown"] as const) await moveClip(db, id, state, at);
+      const still = { state: "taken_down", downAt: at, downById: byId, why: "other" } as const;
+      await db.creatorPost.update({ where: { id }, data: still });
+      return { about: { kind, id }, owner, subject: { kind, id }, room: "reports", still,
+        undone: { state: "shown", downAt: null, downById: null, why: null },
+        back: () => db.creatorPost.findUniqueOrThrow({ where: { id }, select: { state: true, downAt: true, downById: true, why: true } }) };
+    }
     case "hold": {
       const { id } = await hold(owner, { by });
       return { about: { kind }, owner, subject: { kind: "account", id: owner }, room: "safety", back: async () => (await db.accountHold.findUniqueOrThrow({ where: { id } })).liftedById, still: null, undone: staffer("sam") };
@@ -622,6 +634,7 @@ it("leaves a maker's private message to someone other than the player it was sen
 
 it("takes an ask off the list once there is nothing left to look at, and never changes a thing that moved on", async () => {
   const gone: Record<AppealKind, (made: Thing) => Promise<unknown>> = {
+    fan_clip: ({ subject }) => db.creatorPost.update({ where: { id: subject.id }, data: { state: "shown", downAt: null, downById: null, why: null } }),
     hold: ({ owner }) => db.accountHold.updateMany({ where: { userId: owner }, data: { liftedAt: new Date(), liftedById: staffer("ava") } }),
     strike: ({ about }) => db.accountStrike.update({ where: { id: about.id! }, data: { fadesAt: new Date(Date.now() - 1) } }),
     page: ({ owner }) => db.pageTakedown.updateMany({ where: { pageUserId: owner }, data: { liftedAt: new Date() } }),
@@ -659,6 +672,7 @@ const waitingForLocks = async (n: number) => {
 };
 
 it("takes turns with the deletion of the account that asked", async () => {
+  const retained: { id: string; words: string; decision: "changed" }[] = [];
   for (const kind of APPEAL_KINDS) {
     const { owner, about } = await thing(kind), at = new Date();
     expect((await ask(owner, about))[0], kind).toBe(200);
@@ -675,7 +689,9 @@ it("takes turns with the deletion of the account that asked", async () => {
       await waitingForLocks(2);
     }, { timeout: 20_000 });
     expect(await Promise.all([answered, purged]), kind).toEqual([200, 1]);
-    expect(await asks(), kind).toEqual([]);
+    // A fan clip keeps the decision for 90 days, with the person's words erased.
+    if (kind === "fan_clip") retained.push({ id, words: "", decision: "changed" });
+    expect((await asks()).map(({ id, words, decision }) => ({ id, words, decision })), kind).toEqual(retained);
   }
 });
 

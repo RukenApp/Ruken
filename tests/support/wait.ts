@@ -40,6 +40,9 @@ export async function pageHasSettled(page: Page, root = "[data-state]"): Promise
 export const stopClock = (page: Page) =>
   expect(async () => page.clock.pauseAt(await page.evaluate(() => Date.now() + 1000))).toPass({ timeout: WAIT_BUDGET_MS });
 
+/** Looks again until what `look` expects is there, for what one look can miss: a page read at the turn of a five-minute mark. */
+export const lookAgain = (look: () => Promise<void>) => expect(look).toPass({ timeout: WAIT_BUDGET_MS * 3 });
+
 /** Runs `work` while no other journey holds `name`, for what the whole site has only one of. A turn may last as long as one test. */
 export const inTurn = <T>(db: PrismaClient, name: string, work: () => Promise<T>): Promise<T> => db.$transaction(async turn => {
   await turn.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${"journey:" + name}, 0))`;

@@ -71,6 +71,8 @@ stateDiagram-v2
 - In: Play for a signed-in non-member (feed, game page, profile); Join Ruken on the landing page; Join again or Change card from Settings, Membership.
 - Out: You're in → the game. Back and Not now → where they came from. Signed out → Sign in or Make an account, then straight back here. Terms and Privacy → ruken.io.
 
+- From a creator's clip or stream, Join keeps the return to `/play/<slug>?from=<post>` through to You're in. The production gate for counting that player is shut (Slice 10a).
+
 ## What it needs from the server
 
 `membership`: the plans and their prices by place and by app; start a membership through Coinflow (card, Apple Pay, Google Pay, crypto) or confirm a store purchase; is this person a member; the "where to go after" address.

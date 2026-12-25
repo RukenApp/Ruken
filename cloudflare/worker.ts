@@ -4,15 +4,28 @@
 // wrangler.jsonc without one shows as a failed run instead of doing nothing.
 import app from "../.svelte-kit/cloudflare/_worker.js";
 
-export { ClipEncoder } from "./encoder/durable-object.ts";
+import { ClipEncoder as Encoder, type EncoderEnv } from "./encoder/durable-object.ts";
+
+/** Keep the built app and its jobs credential out of the encoder and the container. */
+export class ClipEncoder extends Encoder {
+  constructor(ctx: DurableObjectState, env: Env & EncoderEnv) {
+    super(ctx, env, async (post, round) => {
+      const response = await app.fetch(new Request("http://ruken.internal/jobs/look-clip", {
+        method: "POST", headers: { authorization: `Bearer ${env.JOBS_SECRET ?? ""}`, "content-type": "application/json" },
+        body: JSON.stringify({ post, round }),
+      }), env, ctx);
+      void response.body?.cancel().catch(() => {});
+      if (!response.ok) throw new Error("The fan clip job did not answer");
+    });
+  }
+}
 
 const JOBS: Readonly<Record<string, readonly string[]>> = {
   // 09:17 UTC every day: the books (slice 10), then the account purge (slice 3). With no payment provider the first does nothing.
   "17 9 * * *": ["/jobs/money", "/jobs/purge-accounts"],
   // Every hour on the hour: record and retry clips, send out due decisions, sweep old receipts, send the payouts two people
-  // agreed to (slice 10), ask the staff AI about what waits, and look at the posts nobody looked at yet. With no payment provider
-  // or AI service those last three do nothing. The payouts come before the two that wait for an AI, so a slow one never holds up pay.
-  "0 * * * *": ["/jobs/encode-clips", "/jobs/decision-day", "/jobs/sweep-commands", "/jobs/payouts", "/jobs/staff-ai", "/jobs/look-posts"],
+  // agreed to (slice 10), clean up creator posts and then run the two AI jobs. A slow look never holds up pay or cleanup.
+  "0 * * * *": ["/jobs/encode-clips", "/jobs/decision-day", "/jobs/sweep-commands", "/jobs/payouts", "/jobs/creators", "/jobs/staff-ai", "/jobs/look-posts"],
 };
 
 interface Env {
@@ -44,6 +57,7 @@ export default {
           env,
           ctx,
         );
+        void answer.body?.cancel().catch(() => {});
         if (answer.status !== 200) failures.push(`${path} answered ${answer.status}`);
       } catch (error) {
         failures.push(`${path} stopped: ${error instanceof Error ? error.name : "unknown"}`);

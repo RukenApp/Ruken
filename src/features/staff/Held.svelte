@@ -14,6 +14,7 @@
   import { send } from "../actions/actions.browser.ts";
   import CareCards from "./CareCards.svelte";
   import FlaggedPosts from "./FlaggedPosts.svelte";
+  import HeldClip from "./HeldClip.svelte";
   import HeldCard from "./HeldCard.svelte";
   import HiddenPosts from "./HiddenPosts.svelte";
   import ReasonCard from "./ReasonCard.svelte";
@@ -29,7 +30,7 @@
   type Ask = { go: Go; rows: HeldRow[]; bar: boolean };
   let { view, onback, sample }: {
     view: HeldQueue; onback?: () => void;
-    sample?: { phase?: Phase; ask?: Go; picked?: number; clear?: boolean; results?: Result[]; said?: string; post?: PostAsk };
+    sample?: { clip?: "back"; phase?: Phase; ask?: Go; picked?: number; clear?: boolean; results?: Result[]; said?: string; post?: PostAsk };
   } = $props();
   const { held: w, queue, shell, secondYes, failed: unsure, down, reason: whyDown, reasons } = pickStaffWords(getWords().locale);
   const shows = [
@@ -41,8 +42,9 @@
   const harmOf = ({ kind }: HeldRow) => kind !== "link" ? w.harm.card : view.owner ? w.harm.linkOwner : w.harm.link;
   const start = untrack(() => ({ view, sample }));
   /** The posts that wait, over the pictures and links. */
-  let top = $state.raw<Pick<HeldQueue, "care" | "posts" | "flagged">>(start.view);
-  const flags = $derived(top.flagged.posts.length + top.flagged.labels.length + top.flagged.floods.length), onTop = $derived(top.care.cards.length + top.posts.length + flags > 0);
+  let top = $state.raw<Pick<HeldQueue, "care" | "posts" | "flagged" | "clips">>(start.view);
+  let pickingClip = $state(start.sample?.clip ? start.view.clips?.[0]?.id : undefined);
+  const flags = $derived(top.flagged.posts.length + top.flagged.labels.length + top.flagged.floods.length), onTop = $derived((top.clips?.length ?? 0) + top.care.cards.length + top.posts.length + flags > 0);
   /** A post that is taken down or locked asks first, on a card over the whole page, and is answered here. */
   let postAsk = $state.raw<{ about: PostAsk; answer: (reason: string | null) => void } | undefined>(start.sample?.post && { about: start.sample.post, answer: () => {} });
   let why = $state(start.sample?.post && "why" in start.sample.post ? start.sample.post.why : "");
@@ -175,6 +177,7 @@
     {#if phase !== "loading" && phase !== "failed"}
       {#if top.care.cards.length}<CareCards care={top.care} {now} owner={view.owner} locks={view.locks} {onask} />{/if}
       {#if top.posts.length}<HiddenPosts posts={top.posts} {now} owner={view.owner} locks={view.locks} {onask} />{/if}
+      {#each top.clips ?? [] as clip (clip.id)}<HeldClip {clip} bind:pickingClip />{/each}
       {#if flags}<FlaggedPosts flagged={top.flagged} {now} owner={view.owner} locks={view.locks} {onask} />{/if}
     {/if}
     {#if phase === "loading"}<Skeleton />

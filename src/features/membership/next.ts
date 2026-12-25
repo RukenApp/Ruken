@@ -1,5 +1,13 @@
+import { playAddress } from "../../lib/play-address.ts";
+
 export function gameSlugOfNext(next?: string | null): string | null {
   return /^\/(?:play|g)\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/store)?\/?(?:[?#].*)?$/.exec(next ?? "")?.[1] ?? null;
+}
+
+/** The address that opens the game they came to join from, with the post that brought them there. Null when they came from anywhere but a game to play. */
+export function playOfNext(next: string): string | null {
+  const [, slug, query] = /^\/play\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\?([^#]*))?(?:#.*)?$/.exec(next) ?? [];
+  return slug ? playAddress(slug, { from: new URLSearchParams(query).get("from") }) : null;
 }
 
 /** Someone who came from an extra goes back to its store. The extra's own address would only send them here again. */

@@ -7,6 +7,8 @@ import { createHash } from "node:crypto";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path/posix";
 import ts from "typescript";
+import { streamsOf } from "../src/features/creators/adapters.ts";
+import { NO_GATE, ROUTES, SINCE, type Gate } from "../src/features/creators/gates.ts";
 import { POWERS, ROOMS } from "../src/features/staff/jobs.ts";
 import { roomAt } from "../src/features/staff/room-at.ts";
 import { presses } from "./features/staff/presses.ts";
@@ -29,6 +31,7 @@ const LAYERS = [
   "src/features/play",
   "src/features/actions",
   "src/features/sends",
+  "src/features/creators",
   "src/features/feed",
   "src/features/gamefiles",
   "src/features/kit",
@@ -51,9 +54,14 @@ const LAYERS = [
 ] as const;
 
 const BARRELS = [
-  "record", "accounts", "membership", "people", "games", "play", "actions", "sends", "feed", "gamefiles",
+  "record", "accounts", "membership", "people", "games", "play", "actions", "sends", "creators", "feed", "gamefiles",
   "kit", "store", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "looks", "staff",
 ];
+
+/** What creators earn, and the pool a studio gives them. They are left out of `money.ts`, and whoever may use them imports them by their own path, so a rule can see which routes do. */
+const OWN_PATH = ["creators.ts", "creator-pool.ts", "store/creator-pool.ts", "store/creators.ts", "store/creator-lines.ts", "store/creator-earned.ts", "store/creator-questions.ts"].map(file => "src/features/money/" + file);
+/** The money files that use those as more than types. No barrel may be here: what one takes, every route can have. */
+const POOL_USERS = ["creator-pool.ts", "store/creator-pool.ts", "store/creators.ts", "store/holds.ts", "store/payday.ts", "store/statements.ts", "store/creator-earned.ts", "store/news.ts", "store/creator-questions.ts", "store/questions.ts"].map(file => "src/features/money/" + file);
 
 /** Prisma's own code, generated or not, the file that holds the request's client and the one that opens its connections. */
 const PRISMA = /(^@prisma\/|^prisma$|generated\/prisma|server\/(?:db|pool)(\.ts)?$|^pg$)/;
@@ -76,6 +84,12 @@ function proves(rule: (one: Source) => string[], refused: Source[], allowed: Sou
 
 /** A real file with one more line at its end. */
 const plus = (path: string, line: string): Source => [path, readFileSync(path, "utf8") + "\n" + line];
+
+/** What a browser's command answers to another site, letter for letter. */
+const ORIGIN = 'if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });';
+/** How a route of creators asks its gate, letter for letter, and for its own address. */
+const gateLines = (path: string) => ["event.locals", "locals"].flatMap(from => ["error(404)", "return empty(404)", "return new Response(null, { status: 404, headers: noStore })"]
+  .map(shut => `if (!gate(${from}.root, "${addressOf(path)}")) ${shut};`));
 
 /** Every file that these load, and what those load, by the imports `read` counts. `changed` stands in for one of them. */
 function reach(starts: string[], read: (path: string, source?: string) => string[], [changed, text]: Source = [""]) {
@@ -180,10 +194,10 @@ describe("the layer rule", () => {
     expect(wrong).toEqual([]);
   });
 
-  it("only feature repositories outside shell, pages and you, the store's second one and the stores of staff and money, may reach Prisma or the database client", () => {
+  it("only feature repositories outside shell, pages and you, the store's second one and the stores of staff, money and creators, may reach Prisma or the database client", () => {
     const strays = ([path, source]: Source) => imports(path, source)
       .filter((from) => PRISMA.test(from))
-      .filter((from) => !/^src\/features\/(?:(?!shell\/|pages\/|you\/|staff\/|money\/)[^/]+\/repository|store\/selling-repository|(?:staff|money)\/store\/[^/]+)\.ts$/.test(path) ||
+      .filter((from) => !/^src\/features\/(?:(?!shell\/|pages\/|you\/|staff\/|money\/|creators\/)[^/]+\/repository|store\/selling-repository|(?:staff|money|creators)\/store\/[^/]+)\.ts$/.test(path) ||
         !/(generated\/prisma|lib\/server\/db(\.ts)?$)/.test(from))
       .map((from) => `${path} -> ${from}`);
     expect([...files("src/routes"), ...files("src/features")].flatMap((path) => strays([path]))).toEqual([]);
@@ -192,8 +206,9 @@ describe("the layer rule", () => {
       ["src/features/store/buying.ts", db], ["src/features/store/other-selling-repository.ts", db], ["src/features/kit/making.ts", db],
       ["src/features/kit/selling-repository.ts", db], [selling, 'import pg from "pg";'],
       ["src/features/money/payday.ts", db], ["src/features/money/repository.ts", db], ["src/features/store/store/months.ts", db],
+      ["src/features/creators/posts.ts", db], ["src/features/creators/repository.ts", db],
       ["src/features/store/repository.ts", 'import { connectRequest } from "../../lib/server/pool.ts";'],
-    ], [[selling, db], ["src/features/money/store/months.ts", db], ["src/features/store/repository.ts", db], ["src/features/kit/repository.ts", db]]);
+    ], [[selling, db], ["src/features/money/store/months.ts", db], ["src/features/creators/store/posts.ts", db], ["src/features/store/repository.ts", db], ["src/features/kit/repository.ts", db]]);
   });
 
   it.each(BARRELS)("other features and routes use the %s barrels", (name) => {
@@ -203,11 +218,35 @@ describe("the layer rule", () => {
       if (path.startsWith(dir)) continue;
       for (const from of imports(path)) {
         const to = target(path, from);
-        if (to?.startsWith(dir) && ![dir + name + ".ts", dir + name + ".browser.ts"].includes(to))
+        if (to?.startsWith(dir) && ![dir + name + ".ts", dir + name + ".browser.ts", ...OWN_PATH].includes(to))
           wrong.push(`${path} -> ${to}`);
       }
     }
     expect(wrong).toEqual([]);
+  });
+
+  it("only routes, and the money files named here, use what creators earn or the pool, and any other file knows their types alone", () => {
+    /** The text without what it only imports as types, which hands nobody a function. */
+    const untyped = (path: string, source: string): string => path.endsWith(".svelte")
+      ? source.replace(/(<script[^>]*>)([\s\S]*?)(<\/script>)/g, (_, open: string, script: string, close: string) => open + untyped("script.ts", script) + close)
+      : parse(path, source).statements.filter(one => ts.isImportDeclaration(one) && one.importClause?.isTypeOnly)
+        .reduceRight((rest, one) => rest.slice(0, one.getStart()) + rest.slice(one.end), source);
+    const users = ([path, source = readFileSync(path, "utf8")]: Source) => path.startsWith("src/routes/") || POOL_USERS.includes(path) ? []
+      : imports(path, untyped(path, source)).map(from => target(path, from)).filter(to => to && [to, to + ".ts"].some(file => OWN_PATH.includes(file))).map(to => `${path} -> ${to}`);
+    const barrel = "src/features/money/money.ts", month = "src/features/money/month.ts", page = "src/features/studio/money/CreatorPool.svelte";
+    proves(users, [
+      [barrel, 'export * from "./creators.ts";'], [barrel, 'import { askPool } from "./store/creator-pool.ts";\nexport { askPool };'],
+      ["src/features/money/pool-page.ts", 'import { askPool } from "./store/creator-pool.ts";\nexport const ask = () => askPool("one", deal);'],
+      ["src/features/studio/studio.ts", 'export { askPool } from "../money/store/creator-pool.ts";'], ["src/features/studio/studio.ts", 'export const ask = () => import("../money/store/creator-pool.ts");'],
+      [month, 'import { type PoolDeal, shareCreators } from "./creators";'], [month, '// import type\nimport { shareCreators } from "./creators.ts";'],
+      [page, '<script lang="ts">\n  import { isPoolDeal } from "../../money/creator-pool.ts";\n</script>'],
+    ], [
+      ["src/routes/api/money/creators/+server.ts", 'import { askPool } from "../../../../features/money/store/creator-pool.ts";'],
+      ["src/features/money/store/creator-pool.ts", 'import { dealIn } from "../creator-pool.ts";'], [month, 'import type { PoolDeal } from "./creators.ts";'],
+      [page, '<script lang="ts">\n  import type { StudioPool } from "../../money/creator-pool.ts";\n</script>'],
+    ]);
+    expect([...OWN_PATH, ...POOL_USERS].filter(path => !onDisk.has(path))).toEqual([]);
+    expect(files("src").flatMap(path => users([path]))).toEqual([]);
   });
 
   it("only the composition root reads the platform's env or names a binding", () => {
@@ -253,25 +292,35 @@ it.each(BARRELS)("the %s browser barrel cannot reach server code, repositories o
 
 /** What the feed loads, at once or behind a tap, that it may not. */
 const feedStrays = (changed?: Source) => reach(["src/features/feed/feed.browser.ts"], imports, changed).filter(path => outsideFeed.test(path) ||
-  /^src\/(features\/(kit|store|money|playtest|profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(store|selling|money|moneypages|moneydesk|maker|staff|site|legal|help|inbox|gethelp|public|makerpages|company))\//.test(path));
+  /^src\/(features\/(kit|store|money|playtest|profiles|checks|studio|staff|record|pages|inbox|gethelp)|lib\/words\/(store|selling|money|moneypages|moneydesk|creatordesk|maker|staff|site|legal|help|inbox|gethelp|public|makerpages|company))\//.test(path));
 
 /** What a person who opens the feed waits for: nothing in it is behind a tap. */
 const FIRST_LOAD = ["src/features/feed/feed.browser.ts", "src/routes/+layout.svelte", "src/routes/feed/+layout.svelte", "src/routes/feed/+page.svelte"];
 const firstLoadStrays = (changed?: Source) => reach(FIRST_LOAD, staticImports, changed).filter(path => outsideFeed.test(path) ||
-  /^src\/(?:features\/(?:kit|store|money|sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:store|selling|money|moneypages|moneydesk|actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff|public|makerpages|company))\//.test(path));
+  /^src\/(?:features\/(?:kit|store|money|creators|sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:store|selling|money|moneypages|moneydesk|creators|creatordesk|actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff|public|makerpages|company))\//.test(path));
 
 it("the feed never loads the store, the kit, the money or their words, at first or behind a tap", () => {
   expect(feedStrays()).toEqual([]);
   expect(firstLoadStrays()).toEqual([]);
   const barrel = "src/features/feed/feed.browser.ts", screen = "src/features/feed/FeedScreen.svelte";
   const banned = ["../kit/kit.browser.ts", "../store/store.browser.ts", "../../lib/words/store/index.ts", "../../lib/words/selling/index.ts",
-    "../money/money.browser.ts", "../../lib/words/money/index.ts", "../../lib/words/moneypages/index.ts", "../../lib/words/moneydesk/index.ts"];
+    "../money/money.browser.ts", "../../lib/words/money/index.ts", "../../lib/words/moneypages/index.ts", "../../lib/words/moneydesk/index.ts", "../../lib/words/creatordesk/index.ts"];
   const added = banned.flatMap(from => [plus(barrel, `export * from "${from}";`), plus(screen, `<script>import * as one from "${from}";</script>`)]);
   const tapped = banned.map(from => plus(barrel, `export const later = () => import("${from}");`));
   const harmless = plus(barrel, 'export * from "../../lib/clock.ts";');
   proves(feedStrays, [...added, ...tapped], [harmless]);
   // Behind a tap it isn't in the first load, so there only the walk above refuses it.
   proves(firstLoadStrays, added, [...tapped, harmless]);
+});
+
+it("the feed loads creators and their words only once a page has a post, and never the staff's words about them", () => {
+  const barrel = "src/features/feed/feed.browser.ts", screen = "src/features/feed/FeedScreen.svelte", module = "../creators/creators.browser.ts";
+  const ours = "../../lib/words/creators/index.ts", desk = "../../lib/words/creatordesk/index.ts";
+  const early = [module, ours, desk].flatMap(from => [plus(barrel, `export * from "${from}";`), plus(screen, `<script>import * as one from "${from}";</script>`)]);
+  // Behind a tap: both of ours come with the first post, and the staff's never.
+  const behind = (from: string) => plus(barrel, `export const later = () => import("${from}");`), later = [module, ours].map(behind);
+  proves(firstLoadStrays, early, later);
+  proves(feedStrays, [behind(desk)], later);
 });
 
 /** What a file loads when it runs. A type is gone by then. */
@@ -315,7 +364,10 @@ it("Money and statements leave the secondary money words to their own pages", ()
 
 it("the money browser barrel and studio money pages keep Temporal out of their first load", () => {
   const barrel = "src/features/money/money.browser.ts";
-  const pages = ["src/routes/studio/money/+page.svelte", "src/routes/studio/money/statements/[statement=id]/+page.svelte"];
+  const pages = [
+    "src/routes/studio/money/+page.svelte", "src/routes/studio/money/statements/[statement=id]/+page.svelte",
+    "src/routes/studio/creator/earned/+page.svelte", "src/routes/studio/creator/earned/[month=month]/+page.svelte",
+  ];
   const cache = new Map<string, string[]>();
   function strays(changed?: Source) {
     const wrong: string[] = [];
@@ -401,9 +453,9 @@ it("only actions and accounts write User.feedPersonal and User.feedResetAt", () 
   }
 });
 
-it("keeps the id, post and limit matchers independent of feature imports during server routing", async () => {
+it("keeps the id, post, limit and place matchers independent of feature imports during server routing", async () => {
   const { params } = await import("../src/params/index.ts");
-  for (const name of ["id", "post", "limit"] as const) expect(imports(`src/params/${name}.ts`)).toEqual([]);
+  for (const name of ["id", "post", "limit", "place"] as const) expect(imports(`src/params/${name}.ts`)).toEqual([]);
   const id = "a" + "1".repeat(23);
   expect(params.id["~standard"].validate(id)).toEqual({ value: id });
   for (const bad of [id.slice(1), id + "0", id.toUpperCase(), "1" + id.slice(1), "seed-game-orbit"])
@@ -462,7 +514,23 @@ it("imports UI components directly, never through the folder or index", () => {
 it("checks address shapes before queries and requires a strict Origin check on each browser API mutation", () => {
   // sendBeacon authenticates a beat only with the play token in its body.
   const beat = "src/routes/api/play/beat/+server.ts";
-  expect(readFileSync(beat, "utf8")).not.toMatch(/\b(locals|cookies)\b/);
+  // Only the optional stream follow-up may read the viewer, inside the same-origin branch.
+  function safeBeat(source: string) {
+    const file = parse(beat, source);
+    function unsafe(node: ts.Node): boolean {
+      if (ts.isIfStatement(node) && node.expression.getText(file) === 'request.headers.get("origin") === url.origin')
+        return !!node.elseStatement && unsafe(node.elseStatement);
+      if (ts.isIdentifier(node) || ts.isStringLiteralLike(node)) return node.text === "locals";
+      return !!ts.forEachChild(node, unsafe);
+    }
+    return !/\bcookies\b/.test(source) && !unsafe(file);
+  }
+  expect(safeBeat(readFileSync(beat, "utf8"))).toBe(true);
+  const same = 'if (request.headers.get("origin") === url.origin)';
+  expect(safeBeat(`${same} use(event.locals);`)).toBe(true);
+  for (const bad of [`${same} use(event.cookies);`, `${same} ok(); else use(event.locals);`,
+    `${same} ok(); use(event["locals"]);`, 'if (request.headers.get("origin")) use(event.locals);',
+    `const { locals } = event; ${same} ok();`]) expect(safeBeat(bad), bad).toBe(false);
   const handler = /^(GET|HEAD|OPTIONS|POST|PUT|PATCH|DELETE|fallback)$/;
   const mutation = /^(POST|PUT|PATCH|DELETE|fallback)$/;
   function hasCallAwaitOrNew(node: ts.Node): boolean {
@@ -501,7 +569,7 @@ it("checks address shapes before queries and requires a strict Origin check on e
         const index = statements.findIndex(s => ts.isIfStatement(s) && shape.test(s.expression.getText(file)) &&
           ts.isReturnStatement(s.thenStatement) && /\b404\b/.test(s.thenStatement.getText(file)));
         expect(index, `${path} ${method} needs a ${param} guard`).toBeGreaterThanOrEqual(0);
-        for (const statement of statements.slice(0, index))
+        for (const statement of statements.slice(0, index).filter(node => !gateLines(path).includes(node.getText(file))))
           expect(statement.getText(file), path).not.toMatch(/\bawait\b|\bparams\b|\b(?:slug|handle)\b/);
       }
       if (!origin || !mutation.test(method)) return;
@@ -548,17 +616,19 @@ it("checks address shapes before queries and requires a strict Origin check on e
     expect(() => guards(`src/routes/${folder}/+server.ts`, source), `${folder}: ${source}`).toThrow();
 });
 
-it("stores a picture a person sends only from the two places that clean it, and cleans each once more before our AI gets a copy", () => {
+it("stores a picture a person sends only from the places that clean it", () => {
   const using = (call: RegExp) => files("src").filter(path => call.test(readFileSync(path, "utf8"))).sort();
   expect(using(/\bcleanPicture\(/)).toEqual(["src/features/games/pictures.ts", "src/features/looks/repository.ts", "src/features/profiles/editor.ts", "src/lib/files/picture.ts"]);
   expect(using(/\bstoreUpload\(/)).toEqual(["src/features/games/clips.ts", "src/features/games/pictures.ts"]);
-  // The rest store a game's own files, a clip's versions, a short-lived note, or an exact copy of a locked file. A new
+  // The rest store a game's own files, a fan clip, a clip's versions, a short-lived note, or an exact copy of a locked file. A new
   // place that stores what a person sends as a picture cleans it first.
   expect(using(/\bfiles\.put(?:Stream)?\(/)).toEqual([
-    "src/features/childsafety/move.ts", "src/features/gamefiles/pull.ts", "src/features/games/fake-encoder.ts",
+    "src/features/childsafety/move.ts", "src/features/creators/files.ts", "src/features/gamefiles/pull.ts", "src/features/games/fake-encoder.ts",
     "src/features/games/ladders.ts", "src/features/games/media.ts", "src/features/games/undo.ts", "src/features/profiles/editor.ts",
     "src/features/record/repository.ts",
   ]);
+  expect(readFileSync("src/features/creators/files.ts", "utf8").match(/\bfiles\.put(?:Stream)?\([^;]+/g))
+    .toEqual(["files.putStream(key, passing, bytes)"]);
 });
 
 it("every route that saves what people post writes down its look, and has it looked at", () => {
@@ -657,7 +727,7 @@ it("allows only the preview encoder branch to construct the fake", async () => {
   expect(files("src").filter(path => imports(path).some(name => name.includes("fake-encoder"))))
     .toEqual(["src/features/games/clips.ts"]);
   const { encoderOf } = await import("../src/features/games/clips.ts");
-  const real = { stream: async () => {} };
+  const real = { stream: async () => {}, line: async () => {} };
   const root = { auth: { production: true }, encoder: real };
   expect(encoderOf(root as never)).toBe(real);
   expect(() => encoderOf({ ...root, encoder: null } as never)).toThrow();
@@ -718,6 +788,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     accounts: "Own account and purge",
     checks: "Staff and Studio views are unfiltered",
     childsafety: "The Owner's cases",
+    creators: "Posts through canSee; own drafts, marks and channels by person; staff by power",
     gamefiles: "Game files only",
     games: "Maker credits remain visible",
     kit: "A person's own reports; makers' totals",
@@ -733,8 +804,8 @@ it("classifies every repository and tracks adoption of the people rule", () => {
   };
   const stores = new Set(files("src/features").flatMap(path => /^src\/features\/[^/]+\/store(?=\/)/.exec(path) ?? []));
   const found = [...files("src/features", /repository\.ts$/), ...stores], classified = [
-    // Money has a folder of them and no other.
-    ...[...showing, ...Object.keys(exceptions)].map(name => "src/features/" + name + (name === "money" ? "/store" : "/repository.ts")),
+    // Money and creators have a folder of them and no other.
+    ...[...showing, ...Object.keys(exceptions)].map(name => "src/features/" + name + (name === "money" || name === "creators" ? "/store" : "/repository.ts")),
     // The store's second one, for makers and staff, and the rest of staff's.
     "src/features/store/selling-repository.ts", "src/features/staff/store",
   ];
@@ -844,26 +915,27 @@ it("keeps the record directly above the shell, with only library dependencies", 
     expect(target(path, from) ?? from, path).toMatch(/^src\/(?:lib|features\/record)\//);
 });
 
-describe("the store, the kit and the money", () => {
+describe("the store, the kit, the money and creators", () => {
   const store = "src/features/store/", players = store + "repository.ts", buying = store + "buying.ts";
   const money = "src/features/money/", ledger = money + "store/ledger.ts", payday = money + "payday.ts";
   const all = (kinds = /\.ts$/): Source[] => files("src", kinds).map(path => [path]);
 
   /** The innermost named function a node is written in. */
-  function home(node: ts.Node): string {
+  function owner(node: ts.Node): { name: string; body: ts.FunctionLikeDeclaration } | undefined {
     for (let at: ts.Node | undefined = node.parent; at; at = at.parent) {
-      if ((ts.isFunctionDeclaration(at) || ts.isMethodDeclaration(at)) && at.name) return at.name.getText();
+      if ((ts.isFunctionDeclaration(at) || ts.isMethodDeclaration(at)) && at.name) return { name: at.name.getText(), body: at };
       if ((ts.isVariableDeclaration(at) || ts.isPropertyAssignment(at)) && at.initializer &&
-        (ts.isArrowFunction(at.initializer) || ts.isFunctionExpression(at.initializer))) return at.name.getText();
+        (ts.isArrowFunction(at.initializer) || ts.isFunctionExpression(at.initializer))) return { name: at.name.getText(), body: at.initializer };
     }
-    return "";
+    return undefined;
   }
+  const home = (node: ts.Node) => owner(node)?.name ?? "";
 
   /** Each place that names one of these tables, by its Prisma name or in a string, and what it asks of it. */
   function uses([path, source]: Source, tables: string[]) {
     // A second relation to one table is the plural and more, as `extraPurchasesAsMaker` is.
     const own = new RegExp(`^(?:${tables.join("|")})(?:s\\w*)?$`), written = new RegExp(`\\b(?:${tables.join("|")})(?:s\\w*)?\\b`, "i");
-    const found: { asks: string; text: string; home: string }[] = [];
+    const found: { asks: string; text: string; home: string; node: ts.Node }[] = [];
     // Most files name none of them, and parsing all of src/ is slow.
     if (written.test(source ?? readFileSync(path, "utf8"))) (function visit(node: ts.Node) {
       const quoted = ts.isStringLiteralLike(node) || ts.isTemplateHead(node) || ts.isTemplateMiddleOrTemplateTail(node);
@@ -871,7 +943,7 @@ describe("the store, the kit and the money", () => {
         // `tx.table.find` and `tx["table"].find` ask it of the whole left side, and `table.find` of the name alone.
         const { parent } = node, table = ts.isPropertyAccessExpression(parent) && parent.name === node || ts.isElementAccessExpression(parent) ? parent : node;
         const asks = ts.isPropertyAccessExpression(table.parent) && table.parent.expression === table ? table.parent.name.text : "";
-        found.push({ asks, text: quoted ? node.text : parent.getText(), home: home(node) });
+        found.push({ asks, text: quoted ? node.text : parent.getText(), home: home(node), node });
       }
       ts.forEachChild(node, visit);
     })(parse(path, source));
@@ -880,16 +952,21 @@ describe("the store, the kit and the money", () => {
 
   it("each imports only the features named for it", () => {
     // Money asks the people rule whom a maker may ask to share, and who can open the page that shows the shares.
-    const may = { kit: "shell|record|accounts|games|play|actions|kit", store: "record|accounts|membership|games|play|actions|kit|store", money: "record|accounts|membership|people|games|play|store|money" };
+    const may = { kit: "shell|record|accounts|games|play|actions|kit", store: "record|accounts|membership|games|play|actions|kit|store", money: "record|accounts|membership|people|games|play|creators|store|money",
+      creators: "record|accounts|people|games|play|actions|creators" };
     const strays = (name: keyof typeof may) => ([path, source]: Source) => imports(path, source).map(to => target(path, to) ?? "src/lib/")
       .filter(to => !new RegExp(`^src/(?:lib|features/(?:${may[name]}))/`).test(to)).map(to => `${path} -> ${to}`);
-    for (const name of ["kit", "store", "money"] as const) expect(files("src/features/" + name).flatMap(path => strays(name)([path]))).toEqual([]);
+    for (const name of ["kit", "store", "money", "creators"] as const) expect(files("src/features/" + name).flatMap(path => strays(name)([path]))).toEqual([]);
     const kit = "src/features/kit/kit.ts", from = (path: string) => `import { one } from "${path}";`;
     proves(strays("kit"), [[kit, from("../store/store.ts")], [kit, from("../membership/membership.ts")], [kit, 'const one = await import("../studio/studio.ts");']],
       [[kit, from("../play/play.ts")], [kit, from("../shell/consent.ts")], [kit, from("../../lib/clock.ts")]]);
     proves(strays("store"), [[players, from("../checks/checks.ts")], [players, 'export { one } from "../staff/staff.ts";'], [players, from("../../routes/make/studio.server.ts")]],
       [[players, from("../kit/kit.ts")], [players, from("../membership/membership.ts")]]);
-    proves(strays("money"), [[payday, from("../staff/staff.ts")], [payday, from("../kit/kit.ts")]], [[payday, from("../store/store.ts")], [payday, from("../people/people.ts")], [payday, 'import { z } from "zod";']]);
+    proves(strays("money"), [[payday, from("../staff/staff.ts")], [payday, from("../kit/kit.ts")]], [[payday, from("../store/store.ts")], [payday, from("../people/people.ts")], [payday, from("../creators/creators.ts")], [payday, 'import { z } from "zod";']]);
+    // Nothing of creators can touch the ledger, lock a post or look at one: whoever composes them hands the function over.
+    const posts = "src/features/creators/posts.ts";
+    proves(strays("creators"), [[posts, from("../money/money.ts")], [posts, from("../childsafety/childsafety.ts")], [posts, from("../looks/looks.ts")], [posts, from("../feed/feed.ts")]],
+      [[posts, from("../games/games.ts")], [posts, from("../people/people.ts")], [posts, from("./states.ts")]]);
   });
 
   /** The functions that may read a draft, as `path name`: all for the maker, staff or the purge. A unit that writes one adds it here. */
@@ -992,10 +1069,22 @@ describe("the store, the kit and the money", () => {
   });
 
   /** Entries and their lines are each added in one place, the ledger. Nothing changes or removes either. */
+  // In postEntries alone, accept exactly the two parameterized inserts. Inspect the whole template, including everything after a bind.
+  const batches = [
+    'INSERT INTO "JournalEntry" (id, "idempotencyKey", period, kind, "gameId", "linesHash") SELECT * FROM unnest( ?::text[], ?::text[], ?::text[], ?::"JournalEntryKind"[], ?::text[], ?::text[] )',
+    'INSERT INTO "JournalLine" (id, "entryId", account, amount, "makerUserId") SELECT * FROM unnest( ?::text[], ?::text[], ?::text[], ?::bigint[], ?::text[] )',
+  ];
+  function ledgerBatch(node: ts.Node) {
+    if (!ts.isTemplateHead(node) || home(node) !== "postEntries" || !ts.isTemplateExpression(node.parent)) return false;
+    const tag = node.parent.parent;
+    if (!ts.isTaggedTemplateExpression(tag) || tag.tag.getText() !== "tx.$executeRaw") return false;
+    const query = node.text + node.parent.templateSpans.map(span => "?" + span.literal.text).join("");
+    return batches.includes(query.trim().replace(/\s+/g, " "));
+  }
   function posts(all: Source[]): string[] {
     const writes = all.flatMap(one => uses(one, ["journalEntry", "journalLine"])
-      .filter(({ asks, text }) => asks ? !READS.test(asks) : CHANGES.test(text)).map(({ asks, text }) => ({ path: one[0], asks, text })));
-    const wrong = writes.filter(({ path, asks }) => path !== ledger || !/^create(?:Many)?(?:AndReturn)?$/.test(asks)).map(({ path, text }) => `${path} writes the ledger: ${text}`);
+      .filter(({ asks, text }) => asks ? !READS.test(asks) : CHANGES.test(text)).map(({ asks, text, node }) => ({ path: one[0], asks, text, node })));
+    const wrong = writes.filter(({ path, asks, node }) => path !== ledger || !/^create(?:Many)?(?:AndReturn)?$/.test(asks) && !ledgerBatch(node)).map(({ path, text }) => `${path} writes the ledger: ${text}`);
     for (const table of [/journalEntry/i, /journalLine/i]) if (writes.filter(({ text }) => table.test(text)).length > 1) wrong.push(`${table} is written in more than one place`);
     return wrong;
   }
@@ -1004,7 +1093,11 @@ describe("the store, the kit and the money", () => {
     expect(posts(all())).toEqual([]);
     const entry = "tx.journalEntry.create({ data });", lines = "tx.journalLine.createMany({ data });";
     expect(posts([[ledger, entry + lines], [payday, "tx.journalLine.findMany({})"]])).toEqual([]);
+    const bulk = 'function postEntries() { tx.$executeRaw`' + batches[1]!.replaceAll("?", '${column}') + '`; }';
+    expect(posts([[ledger, bulk]])).toEqual([]);
     for (const [path, source] of [
+      [payday, bulk], [ledger, bulk + bulk], [ledger, bulk.replace("postEntries", "elsewhere")],
+      [ledger, bulk.replace("`;", ' ON CONFLICT DO NOTHING`;')], [ledger, bulk.replace("amount", "other")],
       [payday, entry], [ledger, entry + entry], [ledger, "tx.journalLine.updateMany({})"], [ledger, "tx.journalEntry.delete({})"], [ledger, "const { journalLine } = tx; journalLine.deleteMany();"],
       [ledger, 'tx.$executeRaw`UPDATE "JournalLine" SET amount = 0`'], ["src/features/accounts/repository.ts", "tx.user.update({ data: { journalLines: { deleteMany: {} } } })"],
     ] as const) expect(posts([[path, source]]), source).not.toEqual([]);
@@ -1125,6 +1218,471 @@ describe("the store, the kit and the money", () => {
       ["src/routes/staff/money-held/+page.server.ts", "staff.solo;"], ["src/routes/api/staff/money/fix/+server.ts", "staff.solo;"],
     ], [["src/routes/staff/money/+page.server.ts", "// Not solo.\nconst alone = true;"], ["src/features/staff/AskCard.svelte", "{w.solo}"]]);
   });
+
+  /** The rules of creators, after section 10 of the Slice 10a spec. */
+  describe("creators", () => {
+    const creators = "src/features/creators/", barrel = creators + "creators.ts", posts = creators + "store/posts.ts";
+    const everything = () => all(/\.(?:ts|svelte)$/);
+    const read = ([path, source]: Source) => source ?? readFileSync(path, "utf8");
+
+    it("keeps unfinished stubs out of src", () => {
+      const stub = /notBuilt|not-built|Not built yet/;
+      const unfinished = (one: Source) => stub.test(one[0]) || stub.test(read(one)) ? [one[0]] : [];
+      expect(everything().flatMap(unfinished)).toEqual([]);
+      proves(unfinished, [
+        ["src/lib/not-built.ts", ""],
+        ["src/lib/example.ts", "export const notBuilt = true;"],
+        ["src/features/feed/Example.svelte", "<p>Not built yet</p>"],
+      ], [["src/lib/example.ts", "export const ready = true;"]]);
+    });
+
+    /** All tables of creators. A unit that adds one adds it here. */
+    const TABLES = ["creatorPost", "lockedPostDeleted", "fanClip", "fanClipSent", "fanClipsOff", "creatorMark", "creatorReport", "creatorNotice", "postDay", "creatorChannel", "channelAsk", "liveStream", "streamsStopped"];
+    const named = (tables: string[]) => new RegExp(`"(?:${tables.map(table => table[0]!.toUpperCase() + table.slice(1)).join("|")})\\w*"`);
+    /** Whether this use asks a table something: by a call, in SQL, through a row beside it, or by handing the table on. */
+    const reaches = (tables: string[]) => ({ asks, text }: { asks: string; text: string }) => asks ? /^(?:find|count|aggregate|groupBy|create|update|upsert|delete)/.test(asks)
+      : named(tables).test(text) || new RegExp(`\\.(?:${tables.join("|")})$|^(?:${tables.join("|")})s?\\s*:\\s*(?:true\\b|\\{(?!\\s*connect\\b))`).test(text);
+
+    /** The files of other features that may ask creators' tables something, and why. Those of the looks, the lock and the money come here, and no other needs one. */
+    const OUTSIDE: Record<string, string> = {
+      "src/features/looks/repository.ts": "look at the submitted round and move only that clip when its look ends",
+      "src/features/childsafety/repository.ts": "lock the submitted round when a look finds possible harm",
+      [money + "store/creators.ts"]: "the final and earnings page check the post and open harm reports before counting its players",
+      [money + "store/leaving.ts"]: "check a departing creator's uncounted players and delete their taps at purge",
+    };
+    const outside = (may: Record<string, string>) => (one: Source): string[] => one[0].startsWith(creators + "store/") || Object.hasOwn(may, one[0]) ? []
+      : uses(one, TABLES).filter(reaches(TABLES)).map(({ text }) => `${one[0]} asks a table of creators: ${text}`);
+
+    it("asks creators' tables only in their own store, or where a reason is written down", () => {
+      expect(all().flatMap(outside(OUTSIDE))).toEqual([]);
+      const room = "src/features/staff/rooms/reports.ts", look = "src/features/looks/fan-clips.ts";
+      proves(outside({ [look]: "the look" }), [
+        [room, "await prisma().creatorPost.findMany({ where });"], [room, "await prisma().liveStream.count();"], [room, 'await tx.$queryRaw`SELECT 1 FROM "FanClipSent"`;'],
+        [room, "const posts = tx.creatorPost;"], [room, 'await tx["creatorReport"].findFirst({ where });'], [room, "tx.user.findUnique({ where, select: { creatorPosts: { select: { id: true } } } });"],
+        [creators + "posts.ts", "await prisma().creatorPost.findMany({ where });"], ["src/routes/c/[post=id]/+page.server.ts", "await db.postDay.findMany();"],
+      ], [
+        [look, "await tx.creatorPost.findUnique({ where });"], [creators + "store/marks.ts", "await tx.creatorMark.findMany({ where });"],
+        [room, "const { fanClipsToEncode } = await jobs(); await fanClipsToEncode(files);"], [room, "const view = { liveStreams: count };"],
+      ]);
+    });
+
+    /** The functions that find posts for nobody who looks at them, as `path name`, and why. A unit that writes one adds it here. */
+    const FOR_NOBODY: Record<string, string> = {
+      [creators + "store/people-look.ts heldClips"]: "staff only, current uploads with an open fan clip flag",
+      [creators + "store/reports.ts creatorCases"]: "queue of reported game names and outstanding stops, including after gates shut",
+      [creators + "store/reports.ts priorHides"]: "count earlier harm hides without returning another post",
+      [creators + "store/reports.ts fanDecisionSql"]: "check whether the appealed upload or takedown still stands",
+      [creators + "store/reports.ts fanMakerSql"]: "exclude the game's maker from answering their own appeal",
+      [creators + "store/settings.ts takesFans"]: "read only the maker's switch for this game",
+      [creators + "store/cards.ts watchedOf"]: "aggregate views only for posts already signed for this viewer",
+      [posts + " fromLock"]: "apply the Owner's decision to the locked post and its reports",
+      [creators + "store/own.ts ownFacts"]: "details of own clips after canSee, restricted again by creator id",
+      [creators + "store/own.ts clipsLeft"]: "only game and day to delete an own clip with uploads shut",
+      [creators + "store/leaving.ts closeCreator"]: "hold a departing creator's posts and preserve those with a case",
+      [creators + "store/leaving.ts forgetOld"]: "remove expired stream titles and audience counts",
+      [creators + "store/leaving.ts endOldStops"]: "check the stream is not locked before ending a closed account's stop",
+      [creators + "store/leaving.ts dueChannels"]: "find unlinked channels with nothing left to decide",
+      [creators + "store/leaving.ts sweepChannel"]: "lock a channel's stream posts before detaching the channel",
+      [creators + "store/leaving.ts abandoned"]: "find old uploads that no look or case still needs",
+      [posts + " postForCase"]: "hold the post before its case and keep only the facts needed for the lock",
+      [creators + "store/encoding.ts toMake"]: "sent rounds that still need sizes, for the hourly job",
+      [creators + "store/encoding.ts releaseRebuilt"]: "release playback after the sizes commit unless another lock won",
+      [creators + "store/encoding.ts recordEncoding"]: "hold the post to record its sizes or tell its creator of a failure",
+      [creators + "store/on-air.ts eligible"]: "check for harm reports on all of the player's streams before posting",
+      [creators + "store/on-air.ts current"]: "hold a channel's live post before ending or refreshing it",
+      [creators + "store/on-air.ts show"]: "count this person's posts today at this place before adding one",
+      [creators + "store/channels.ts unlink"]: "end the creator's own live stream and remember an unlink beside a lock, without returning a post",
+      [posts + " countsOf"]: "how many clips there are, for the limits", [posts + " addDraft"]: "a creator's own empty draft, given back instead of a second", [posts + " holdOwn"]: "a creator's own clip, by their id, for what they do with it",
+      [posts + " takesFile"]: "an upload, of the person's own post, which answers a number and nothing of the post",
+      [posts + " unsentSince"]: "the sweep of what nobody sent", [creators + "store/notices.ts noticesFor"]: "what a creator was told, with the id of their own post",
+      [creators + "store/brought.ts addBrought"]: "which post brought a player, once `seenPosts` said that they can see it",
+    };
+    const POSTS = ["creatorPost", "fanClip", "liveStream", "post", "streams"];
+    /** Whether the function round this hands `canSee()` whom it was told of, and uses what that answers. One for staff is told of nobody, and says so. */
+    function asksWho(node: ts.Node): boolean {
+      const body = owner(node)?.body, told = body?.parameters.filter(one => /:\s*(?:Asker|Person)\b/.test(one.getText())).map(one => one.name.getText()) ?? [];
+      let asks = false;
+      if (body) (function visit(one: ts.Node) {
+        if (ts.isCallExpression(one) && one.expression.getText() === "canSee" && (told.length ? told : ['"reports"']).includes(one.arguments[0]?.getText() ?? "") &&
+          !ts.isExpressionStatement(one.parent) && !ts.isVoidExpression(one.parent)) asks = true;
+        ts.forEachChild(one, visit);
+      })(body);
+      return asks;
+    }
+    const unasked = (forNobody: Record<string, string>) => (one: Source): string[] => one[0].startsWith(creators + "store/")
+      ? uses(one, POSTS).filter(use => (!use.asks || use.asks.startsWith("find")) && reaches(POSTS)(use) && (!CHANGES.test(use.text) || /\bSELECT\b/i.test(use.text)))
+        .filter(({ home, node }) => !Object.hasOwn(forNobody, `${one[0]} ${home}`) && !asksWho(node)).map(({ home }) => `${one[0]} ${home || "(no function)"} finds posts and doesn't ask who may see them`) : [];
+
+    it("finds posts only to ask canSee about each, or for a reason that is written down", () => {
+      expect(all().flatMap(unasked(FOR_NOBODY))).toEqual([]);
+      const rows = "const rows = await prisma().creatorPost.findMany({ where: { gameId: id } });", seen = "return rows.map(row => canSee(asker, factsOf(root, row)));";
+      proves(unasked({ [posts + " toMake"]: "the encoder" }), [
+        [posts, "export const postsOf = (id: string) => prisma().creatorPost.findMany({ where: { gameId: id } });"],
+        [posts, "export async function oneOf(id: string) { return prisma().fanClip.findUnique({ where: { postId: id } }); }"], [posts, "export const live = (id: string) => prisma().liveStream.findMany({ where: { id } });"],
+        [creators + "store/marks.ts", "export const saved = (userId: string) => prisma().creatorMark.findMany({ where: { userId }, select: { post: { select: { id: true } } } });"],
+        [creators + "store/channels.ts", "export const linked = (userId: string) => prisma().creatorChannel.findMany({ where: { userId }, select: { streams: { select: { postId: true } } } });"],
+        [posts, 'export const postsOf = (id: string) => prisma().$queryRaw`SELECT p.id FROM "CreatorPost" p WHERE p."gameId" = ${id}`;'], [posts, "const rows = await prisma().creatorPost.findMany();"],
+        [posts, 'export const held = (tx: Tx) => tx.$queryRaw`SELECT id FROM "LiveStream" FOR UPDATE `;'], [posts, "export const postsOf = (id: string) => { const table = prisma().creatorPost; return table.findMany({ where: { id } }); };"],
+        // It is told who asks, and forgets them, asks for somebody else, or drops the answer.
+        [posts, `export async function postsOf(asker: Asker, id: string) { ${rows} return rows; }`], [posts, `export async function postsOf(asker: Asker, id: string) { ${rows} ${seen.replace("(asker,", "(null,")} }`],
+        [posts, `export async function postsOf(asker: Asker, id: string) { ${rows} canSee(asker, rows[0]); return rows; }`], [posts, `export async function postsOf(id: string) { ${rows} ${seen} }`],
+        [posts, `export async function postsOf(asker: Asker, id: string) { ${rows} ${seen.replace("(asker,", '("reports",')} }`],
+      ], [
+        [posts, `export async function postsOf(asker: Asker, id: string) { ${rows} ${seen} }`], [posts, `export const postsOf = async (root: Root, asker: Person, id: string) => { ${rows} ${seen} };`],
+        [posts, `export async function reported(id: string) { ${rows} ${seen.replace("(asker,", '("reports",')} }`],
+        [posts, "export const toMake = () => prisma().fanClip.findMany({ where: { encodedAt: null } });"],
+        [posts, "export const made = (userId: string) => prisma().creatorPost.count({ where: { creatorUserId: userId } });"],
+        [posts, 'export const drop = (id: string) => prisma().$executeRaw`UPDATE "CreatorPost" SET state = \'deleted\' WHERE id = ${id}`;'],
+      ]);
+    });
+
+    /** What only a real adapter of Twitch or Kick may do, and there is none yet: load their player, or call them. Nothing of theirs goes into a look. */
+    function theirs([path, source]: Source): string[] {
+      const text = read([path, source]), wrong: string[] = [];
+      if (/\bplayer\.(?:twitch\.tv|kick\.com)\b/i.test(text)) wrong.push(path + " loads their player");
+      if (/\b(?:api|id)\.(?:twitch\.tv|kick\.com)\b/i.test(text) || path.startsWith(creators) && path.endsWith(".ts") && /\bfetch\b/.test(code(path, source)))
+        wrong.push(path + " calls them");
+      if (path !== creators + "adapters.ts" && imports(path, source).some(from => (target(path, from) ?? from).includes("fake-streams"))) wrong.push(path + " imports the fake");
+      if (/^src\/features\/(?:looks|childsafety)\/.*\.ts$/.test(path) && uses([path, source], ["liveStream"]).length) wrong.push(path + " looks at what is theirs");
+      return wrong;
+    }
+
+    it("reaches neither Twitch nor Kick, and production never gets the fake", () => {
+      expect(everything().flatMap(theirs)).toEqual([]);
+      proves(theirs, [
+        [creators + "StreamViewer.svelte", '<iframe src="https://player.twitch.tv/?channel=rosa"></iframe>'], [creators + "adapters.ts", 'const player = "https://player.kick.com/rosa";'],
+        [creators + "adapters.ts", 'const all = "https://api.twitch.tv/helix/streams";'], ["src/routes/jobs/creators/+server.ts", 'const all = "https://api.kick.com/public/v1/channels";'],
+        [creators + "on-air.ts", "await fetch(address);"], [creators + "on-air.ts", 'import { fakeStreams } from "./fake-streams.ts";'],
+        ["src/features/looks/repository.ts", "tx.liveStream.findUnique({ where, select: { title: true } });"], ["src/features/childsafety/fan-clips.ts", 'tx.$queryRaw`SELECT title FROM "LiveStream"`;'],
+      ], [
+        [creators + "adapters.ts", 'import { fakeStreams } from "./fake-streams.ts";'], [creators + "on-air.ts", "// No fetch here.\nconst live = await streams.live([id]);"],
+        ["src/features/profiles/social.ts", 'const twitch = ["twitch.tv"];'],
+      ]);
+      for (const place of ["twitch", "kick"] as const) expect(streamsOf({ auth: { production: true, baseURL: "https://ruken.test" } }, place).name).toBe("off");
+    });
+
+    /** Addresses that belong to creators, whatever their files load. */
+    const OURS = /^\/(?:c|studio\/(?:creator|money\/creators)|media\/fan|staff\/reports\/clip|api\/(?:creators|staff\/creators|money\/creators|v1\/(?:fan-clips|streams|money\/creators)))(?:\/|$)/;
+    /** Files of creators, with the `.ts` or without it. */
+    const PARTS = /^src\/(?:features\/creators\/|features\/money\/(?:store\/)?creators?(?:-\w+)?(?:\.ts)?$|lib\/words\/(?:creators|creatordesk)\/)/;
+    /** What the money barrel has of creator pay. */
+    const PAY = /\b(?:askCreator|takeCreatorQuestion|askPool|answerPool|poolFor|payCreators|shareCreators|creatorStatementOf|earnedBy|holdCreator|creatorLooks|paidCreators)\b/;
+    /** Pages that are there without creators, each with the test that shuts its part while the gate is. A unit that adds a part adds its page. */
+    const WITHOUT_THEM: Record<string, string> = {
+      "src/routes/settings/+page.server.ts": "tests/features/money/leaving.pg.ts",
+      "src/routes/settings/[section]/+page.server.ts": "tests/features/money/leaving.pg.ts",
+      "src/routes/held/+page.server.ts": "tests/features/money/leaving.pg.ts",
+      "src/routes/studio/+page.server.ts": "tests/features/creators/own.pg.ts",
+      "src/routes/make/inbox/+page.server.ts": "tests/features/money/creator-lines.pg.ts",
+      "src/routes/api/play/beat/+server.ts": "tests/features/creators/on-air.pg.ts",
+      "src/routes/g/[slug]/+page.server.ts": "tests/features/creators/game-fans.pg.ts",
+      "src/routes/g/[slug]/+page.svelte": "tests/features/creators/game-fans.pg.ts",
+      "src/routes/make/[game]/+page.server.ts": "tests/features/creators/game-fans.pg.ts",
+      "src/routes/play/[slug]/+page.server.ts": "tests/features/creators/brought.pg.ts",
+      "src/routes/join/+layout.server.ts": "tests/features/creators/brought.pg.ts",
+      "src/routes/[handle=at]/+page.server.ts": "tests/features/profiles/fan-clips.pg.ts",
+      "src/routes/studio/money/+page.server.ts": "tests/features/money/pool-pages.pg.ts",
+      "src/routes/[handle=at]/money/+page.server.ts": "tests/features/money/pool-pages.pg.ts",
+      "src/routes/studio/money/statements/[statement=id]/+page.server.ts": "tests/features/money/pool-pages.pg.ts",
+      "src/routes/studio/money/statements/[statement=id]/file/+server.ts": "tests/features/money/pool-pages.pg.ts",
+      "src/routes/studio/money/shares/[ask=id]/+page.server.ts": "tests/features/money/pool-pages.pg.ts",
+    };
+
+    /**
+     * Each file of a route that shows or takes something of creators and isn't in the table of `gates.ts`, each handler there that doesn't ask its own gate
+     * first, and each that must answer with its gate shut and asks one.
+     */
+    function ungated(routes: Source[], without = WITHOUT_THEM): string[] {
+      const of = new Map(routes.map(([path, source]) => [path, source]));
+      /** Whether a file has something of creators, or a file under `src/routes/` that it loads does, with its ending or without. */
+      const has = (named: string, seen = new Set<string>()): boolean => {
+        const path = [named, named + ".ts", named + "/index.ts"].find(one => of.has(one) || onDisk.has(one));
+        if (!path || seen.has(path)) return false;
+        seen.add(path);
+        const to = imports(path, of.get(path)).map(from => target(path, from) ?? "");
+        // What a file in a folder of the table passes on is behind that folder's gate too, whatever it is.
+        return PAY.test(read([path, of.get(path)])) || to.some(one => PARTS.test(one)) || to.some(one => one.startsWith("src/routes/") && (Object.hasOwn(ROUTES, addressOf(one)) || has(one, seen)));
+      };
+      return routes.flatMap(([path, source]) => {
+        const at = addressOf(path), file = path.slice(path.lastIndexOf("/") + 1), free: readonly string[] = Object.hasOwn(NO_GATE, at) ? NO_GATE[at as keyof typeof NO_GATE] : [];
+        if (!Object.hasOwn(ROUTES, at) && !free.length) return Object.hasOwn(without, path) || !OURS.test(at) && !has(path) ? [] : [path + " isn't in the table of gates.ts"];
+        if (/^\+page(?:@[^.]*)?\.svelte$/.test(file)) {
+          const load = path.slice(0, -file.length) + "+page.server.ts";
+          return of.has(load) && exportsOf(load, of.get(load)).some(({ name }) => name === "load") ? [] : [path + " needs a load that asks its gate"];
+        }
+        if (!/^\+(?:server|(?:page|layout)\.server)\.ts$/.test(file)) return [];
+        const handlers = exportsOf(path, source).filter(({ name }) => !/^(?:ssr|csr|trailingSlash|config)$/.test(name));
+        const asks = parse(path, source).statements.some(node => ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier) &&
+          target(path, node.moduleSpecifier.text) === barrel && /\{[^}]*(?<!\bas )\bgate\b(?! as\b)/.test(node.importClause?.getText() ?? ""));
+        const stuck = handlers.filter(({ name, value }) => free.includes(name) && /\bgate\(/.test(value?.getText() ?? "")).map(({ name }) => `${path} ${name} must answer whatever its gate says`);
+        return [...stuck, ...handlers.filter(({ name, value }) => {
+          if (free.includes(name)) return false;
+          // `HEAD` can be `GET`, which is read by itself.
+          if (value && ts.isIdentifier(value)) return !handlers.some(({ name }) => name === value.text);
+          if (!asks || !value || !(ts.isArrowFunction(value) || ts.isFunctionExpression(value)) || !ts.isBlock(value.body) || value.parameters.some(one => one.getText().includes("="))) return true;
+          const [first = "", second = ""] = value.body.statements.map(one => one.getText());
+          return !gateLines(path).includes(first === ORIGIN ? second : first);
+        }).map(({ name }) => `${path} ${name} must ask its own gate before anything else`)];
+      });
+    }
+
+    it("every route of creators is in the table, and asks its gate before it reads, counts or answers anything", () => {
+      expect(ungated(files("src/routes").map((path): Source => [path]))).toEqual([]);
+      for (const [path, test] of Object.entries(WITHOUT_THEM)) {
+        expect(readFileSync(test, "utf8"), path).toMatch(/\bgate\b|_SINCE\b/);
+        expect(readFileSync(test, "utf8"), test + " must load the page it is named for").toContain(path.slice("src/".length));
+      }
+
+      const up = (path: string) => "../".repeat(path.split("/").length);
+      const from = (path: string, names: string, feature = "creators") => `import { ${names} } from "${up(path)}features/${feature}/${feature}.ts";\n`;
+      const shut = (address: string, on = "event.locals", then = "error(404)") => `if (!gate(${on}.root, "${address}")) ${then};`;
+      const home = "studio/creator/+page.server.ts", pick = "studio/creator/post/+page.server.ts", clip = "c/[post=id]/+page.server.ts", answer = "api/staff/creators/posts/[post=id]/+server.ts";
+      const own = "api/creators/posts/[post=id]/+server.ts", sweep = "jobs/creators/+server.ts", report = "api/creators/posts/[post=id]/report/+server.ts", media = "media/fan/[post=id]/[round]/[file]/+server.ts";
+      const press = (body: string) => `export const POST: RequestHandler = async ({ request, url, locals }) => { ${body} };`;
+      const load = (body: string) => `export const load: PageServerLoad = async event => { ${body} };`;
+      const reported = shut("/api/creators/posts/[post=id]/report", "locals", "return empty(404)"), gone = "return new Response(null, { status: 404, headers: noStore })";
+      const route = ([path, source]: readonly [string, string]): Source => ["src/routes/" + path, source];
+      proves(one => ungated([one], { "src/routes/g/[slug]/+page.server.ts": "a test" }), ([
+        // Not in the table: by what it loads, by its address, and by what it takes from the money.
+        ["api/v1/games/[game]/fans/+server.ts", from("api/v1/games/[game]/fans/+server.ts", "postsOfGame") + "export const GET = () => read();"],
+        ["staff/desk/+page.server.ts", from("staff/desk/+page.server.ts", "postForAddress") + "export const load = () => read();"],
+        ["studio/money/pool/+page.server.ts", from("studio/money/pool/+page.server.ts", "poolFor", "money") + "export const load = () => read();"],
+        ["studio/money/pool/+page.server.ts", `import { dealsOf } from "${up("studio/money/pool/+page.server.ts")}features/money/store/creator-pool";\nexport const load = () => read();`],
+        ["studio/money/pool/+page.server.ts", 'import { ask } from "../creators/ask.server.ts";\nexport const load = () => ask();'], ["studio/money/ask.server.ts", 'export { ask } from "./creators/ask.server";'],
+        ["feed/+page.svelte", `<script>import { pick } from "${up("feed/+page.svelte")}lib/words/creators/index.ts";</script>`], ["(rooms)/studio/creator/more/+page.svelte", "<h1>More</h1>"],
+        ["api/v1/streams/link/+server.ts", "export const DELETE = () => read();"], ["staff/reports/clip/+page.server.ts", "export const load = () => read();"],
+        ["studio/money/creators/old/+page.server.ts", "export const load = () => read();"],
+        // In it, and shut for nobody, too late, for another address, by another function, or drawn before anybody asks.
+        [pick, from(pick, "gate") + load("return { games: await read() };")], [pick, from(pick, "gate") + load(`const games = await read(); ${shut("/studio/creator/post")} return { games };`)],
+        [pick, from(pick, "gate") + load(`${shut("/c/[post=id]")} return {};`)], [pick, load(`${shut("/studio/creator/post")} return {};`)],
+        [pick, from(pick, "isSample as gate") + load(`${shut("/studio/creator/post")} return {};`)],
+        [pick, from(pick, "gate") + load(`if (event.locals.viewer) { ${shut("/studio/creator/post")} } return {};`)], [pick, `${from(pick, "gate")}export const prerender = true;`],
+        [pick, `${from(pick, "gate")}export const load = async (event, view = await read(event)) => { ${shut("/studio/creator/post")} return view; };`],
+        [report, from(report, "gate") + press(`${ORIGIN} return save();`)], [report, from(report, "gate") + press(`${ORIGIN} const said = await request.json(); ${reported} return save(said);`)],
+        ["c/[post=id]/+page.svelte", "<h1>A clip</h1>"],
+        // Taking back what is one's own waits for no gate, and neither does what staff still owe an answer. Sending does.
+        [home, from(home, "gate") + load(`${shut("/studio/creator")} return {};`)], [home, from(home, "sendClip") + `${load("return mine();")}\nexport const actions = { send };`],
+        [answer, from(answer, "gate, answerReport") + `export const PUT: RequestHandler = async ({ locals }) => { ${shut("/api/staff/creators/posts/[post=id]", "locals", "return empty(404)")} return save(); };`],
+        [own, from(own, "gate, deletePost") + `export const DELETE: RequestHandler = async ({ locals }) => { ${shut("/api/creators/posts/[post=id]", "locals", "return empty(404)")} return drop(); };`],
+        [own, from(own, "sendClip") + "export const DELETE: RequestHandler = async () => drop();\nexport const PUT: RequestHandler = async () => send();"],
+        [sweep, from(sweep, "gate, sweepCreators") + 'export const POST: RequestHandler = async ({ locals }) => { if (!gate(locals.root, "uploads")) return empty(404); return sweep(); };'],
+      ] as const).map(route), ([
+        [pick, from(pick, "gate, postsOfPerson") + load(`${shut("/studio/creator/post")} return {};`)], [home, from(home, "postsOfPerson") + load("return mine();")],
+        [answer, from(answer, "answerReport") + "export const PUT: RequestHandler = async () => save();"], [clip, from(clip, "gate") + load(`${shut("/c/[post=id]")} return {};`)],
+        [report, from(report, "gate") + press(`${ORIGIN} ${reported} return save();`)],
+        [media, `${from(media, "gate")}export const GET: RequestHandler = async ({ locals }) => { ${shut("/media/fan/[post=id]/[round]/[file]", "locals", gone)} return read(); };\nexport const HEAD = GET;`],
+        ["g/[slug]/+page.server.ts", from("g/[slug]/+page.server.ts", "postsOfGame") + "export const load = () => read();"],
+        [own, from(own, "deletePost") + "export const DELETE: RequestHandler = async () => drop();"], [sweep, from(sweep, "sweepCreators") + "export const POST: RequestHandler = async () => sweep();"],
+        ["studio/money/+page.server.ts", from("studio/money/+page.server.ts", "shareForm", "money") + "export const load = () => read();"],
+        ["studio/money/shares/+page.server.ts", 'import { shares } from "../reader.server.ts";\nexport const load = () => shares();'],
+        ["studio/money/creators/ask.server.ts", from("studio/money/creators/ask.server.ts", "inLedger", "money") + "export const ask = () => inLedger();"],
+      ] as const).map(route));
+      // A page is shut by its load, and not only by one beside it that has none.
+      const page = route([clip.replace(".server.ts", ".svelte"), "<h1>A clip</h1>"]);
+      expect(ungated([page, route([clip, from(clip, "gate") + load(`${shut("/c/[post=id]")} return {};`)])])).toEqual([]);
+      expect(ungated([page, route([clip, "export const ssr = false;"])])).not.toEqual([]);
+      // Nor does a helper hide where it comes from, one step away or two.
+      const desk = route(["staff/desk/+page.server.ts", 'import { latest } from "../latest.server.ts";\nexport const load = () => latest();']), helper = "staff/latest.server.ts", third = "c/[post=id]/third.server.ts";
+      expect(ungated([desk, route([helper, "export const latest = () => [];"])])).toEqual([]);
+      for (const beside of [[route([helper, from(helper, "postsOfGame") + "export const latest = () => postsOfGame();"])],
+        [route([helper, 'export { latest } from "../c/[post=id]/third.server.ts";']), route([third, from(third, "postsOfGame") + "export const latest = () => postsOfGame();"])]])
+        expect(ungated([desk, ...beside]).filter(one => one.startsWith("src/routes/staff/desk/"))).not.toEqual([]);
+      const bare = route(["staff/desk/+page.server.ts", 'import { latest } from "../latest.server";\nexport const load = () => latest();']);
+      expect(ungated([bare, route([helper, from(helper, "postsOfGame") + "export const latest = () => postsOfGame();"])]).filter(one => one.startsWith("src/routes/staff/desk/"))).not.toEqual([]);
+    });
+
+    /** Something of creators that another feature hands on as its own. A route could use it there, and the rule above would see nothing. */
+    function passesOn([path, source]: Source): string[] {
+      const ours = (from: string) => (target(path, from) ?? "").startsWith(creators);
+      if (!path.startsWith("src/features/") || path.startsWith(creators) || !imports(path, source).some(ours)) return [];
+      const file = parse(path, source), names = new Set<string>(), from = (node: ts.Expression | undefined) => !!node && ts.isStringLiteral(node) && ours(node.text);
+      /** Whether this has one of them as it is, wherever in it. Calling one doesn't, and a function of its own is its own. */
+      const has = (node: ts.Node): boolean => ts.isIdentifier(node) ? names.has(node.text) : ts.isFunctionLike(node) || ts.isTypeNode(node) ? false
+        : ts.isPropertyAccessExpression(node) ? has(node.expression) : ts.isPropertyAssignment(node) ? has(node.initializer)
+        : ts.isCallExpression(node) ? node.arguments.some(has) : ts.forEachChild(node, has) ?? false;
+      for (const one of file.statements) if (ts.isImportDeclaration(one) && from(one.moduleSpecifier)) {
+        const named = one.importClause?.namedBindings;
+        if (named) for (const { name } of ts.isNamespaceImport(named) ? [named] : named.elements) names.add(name.text);
+      }
+      // Under a name of the file's own it is still theirs.
+      for (const one of file.statements) if (ts.isVariableStatement(one)) for (const { name, initializer } of one.declarationList.declarations)
+        if (initializer && has(initializer)) names.add(name.getText());
+      return file.statements.filter(one => ts.isExportAssignment(one) ? has(one.expression) : ts.isExportDeclaration(one) && !one.isTypeOnly
+        ? from(one.moduleSpecifier) || !one.moduleSpecifier && !!one.exportClause && ts.isNamedExports(one.exportClause) && one.exportClause.elements.some(({ propertyName, name }) => names.has((propertyName ?? name).text))
+        : ts.isVariableStatement(one) && /^export\b/.test(one.getText()) && one.declarationList.declarations.some(({ initializer }) => initializer && has(initializer)))
+        .map(one => `${path} hands on what is of creators: ${one.getText().slice(0, 80)}`);
+    }
+
+    it("no other feature hands on what is of creators as its own", () => {
+      expect(all().flatMap(passesOn)).toEqual([]);
+      const feed = "src/features/feed/feed.ts", barrelOf = '"../creators/creators.ts"';
+      proves(passesOn, [
+        [feed, `export { postsOfGame } from ${barrelOf};`], [feed, `export * from ${barrelOf};`], [feed, `import { postsOfGame } from ${barrelOf};\nexport { postsOfGame as latest };`],
+        [feed, `import { postsOfGame } from ${barrelOf};\nexport const latest = postsOfGame;`], [feed, `import * as creators from ${barrelOf};\nexport const latest = creators.postsOfGame;`],
+        [feed, `import { postsOfGame } from ${barrelOf};\nexport default postsOfGame;`], [feed, `import { postsOfGame } from ${barrelOf};\nexport default { latest: postsOfGame };`],
+        [feed, `import { postsOfGame } from ${barrelOf};\nexport const posts = { postsOfGame };`], [feed, `import * as creators from ${barrelOf};\nexport const posts = Object.freeze({ all: [creators.postsOfGame] });`],
+        [feed, `import { postsOfGame } from ${barrelOf};\nconst posts = { latest: postsOfGame };\nexport { posts };`],
+      ], [
+        [feed, `import { postsForPage } from ${barrelOf};\nexport default { postsForPage: (seed: string) => postsForPage(seed, [], []) };`],
+        [feed, `export type { PostCard } from ${barrelOf};`], [feed, `import { postsForPage } from ${barrelOf};\nexport const page = (seed: string) => postsForPage(seed, [], []);`],
+        [feed, 'export { feedPage } from "./service.ts";'],
+      ]);
+    });
+
+    /** What the terminal, the help and the sitemap may say only once the gate is open. */
+    const SAID = ([["uploads", "fan[ _-]?clips?"], ["streams", "twitch|kick\\.com|live[ _-]?streams?|ruken[ _-]streams?|streams[ _-]unlink"], ["pool", "creators?[ _-]pool|money[ _-]creators"]] as const)
+      .map(([door, words]) => [door, new RegExp(`(?<![a-z])(?:${words})(?![a-z])`, "i")] as const);
+    const early = (since: Readonly<Record<Gate, string | null>>) => (one: Source) =>
+      SAID.filter(([door, words]) => since[door] === null && words.test(read(one))).map(([door]) => `${one[0]} speaks of ${door}`);
+
+    it("nothing in public speaks of a door that is shut", () => {
+      const inPublic = [...files("packages/ruken", /\.(?:js|json|md)$/), ...["src/lib/words/help", "src/features/pages/help", "src/routes/sitemap.xml"].flatMap(folder => files(folder))];
+      expect(inPublic.flatMap(path => early(SINCE)([path]))).toEqual([]);
+      const none = { uploads: null, young: null, streams: null, playerHere: null, brings: null, pool: null, peopleLook: null }, help = "src/lib/words/help/en.ts", games = "packages/ruken/words/games.js";
+      proves(early(none), [
+        [help, 'title: "How do I post a fan clip?"'], [games, 'usage: "ruken fan-clips"'], [games, 'name: "set_fan_clips"'], [games, "const fan_clips_post = true;"], [games, 'usage: "ruken streams"'],
+        [games, 'name: "ruken_streams_unlink"'], [games, 'name: "money_creators"'], [games, 'says: "Link your Twitch"'], ["packages/ruken/parity/money.json", '{ "command": "money creators" }'],
+      ], [[help, 'title: "How do I post a video?"'], [games, "// Sends the file as a stream."]]);
+      proves(early({ ...none, uploads: "2027-06-01" }), [[games, 'says: "Link your Twitch"']], [[help, 'title: "How do I post a fan clip?"']]);
+    });
+
+    /** What a player brought and what is owed back are each written in one file of money. The second has the line of a hold's end too. */
+    function counted(all: Source[]): string[] {
+      return ([["playerCounted", "store/creators.ts", 1], ["creatorLine", "store/creator-lines.ts", 2]] as const).flatMap(([table, file, most]) => {
+        const writes = all.flatMap(one => uses(one, [table]).filter(({ asks, text }) => asks ? !READS.test(asks) : CHANGES.test(text)).map(({ asks, text }) => ({ path: one[0], asks, text })));
+        // The 50,000-player insert has one array per column. Only that insert, in the same file, may use SQL.
+        const bulk = /^\s*INSERT INTO "PlayerCounted"\s*\([^()]*\)\s*SELECT \* FROM unnest\(\s*$/;
+        const wrong = writes.filter(({ path, asks, text }) => path !== money + file ||
+          !/^create(?:Many)?(?:AndReturn)?$/.test(asks) && !(table === "playerCounted" && !asks && bulk.test(text)))
+          .map(({ path, text }) => `${path} writes what creators are owed: ${text}`);
+        return writes.length > most ? [...wrong, `${table} is written in too many places`] : wrong;
+      });
+    }
+
+    it("only one place counts a player for a creator, and only one file takes some of it back", () => {
+      expect(counted(all())).toEqual([]);
+      const add = "tx.playerCounted.createMany({ data });", back = "tx.creatorLine.create({ data });", pays = money + "store/creators.ts", lines = money + "store/creator-lines.ts";
+      expect(counted([[pays, add + "tx.creatorLine.findMany({});"], [lines, back + back]])).toEqual([]);
+      const bulk = 'tx.$executeRaw`INSERT INTO "PlayerCounted" (cents) SELECT * FROM unnest(${values}::int[])`;';
+      expect(counted([[pays, bulk]])).toEqual([]);
+      for (const [path, source] of [
+        [posts, bulk], [pays, bulk + add], [pays, bulk + bulk], [pays, 'tx.$executeRaw`DELETE FROM "PlayerCounted"`;'],
+        [payday, add], [pays, add + add], [pays, "tx.playerCounted.updateMany({});"], [pays, back], [lines, back + back + back], [lines, 'tx.$executeRaw`DELETE FROM "CreatorLine"`;'],
+        [posts, 'tx.$executeRaw`INSERT INTO "PlayerCounted" DEFAULT VALUES`;'],
+      ] as const) expect(counted([[path, source]]), source).not.toEqual([]);
+    });
+
+    /** What only `states.ts` makes: the facts, what `canSee()` answered, and what has that in it. */
+    const MADE = "(?:PostFacts|SeenPost|SignedPost|PostCard|PlacedPost)";
+    const forged = new RegExp(`\\bas\\s[^;,(){}=]*\\b${MADE}\\b|(?<![\\w$])<\\s*(?:readonly\\s+)?${MADE}(?:\\[\\])?\\s*>\\s*[({[\\w]`), touches = new RegExp(`\\b(?:${MADE}|encoder)\\b|\\.seen\\b`);
+    /** A file's address is made from what `canSee()` answered, which nothing else can make, and only the line of fan clips makes their sizes. */
+    function goesRound(one: Source): string[] {
+      const [path, source] = one, wrong: string[] = [];
+      // Most files name none of these, and printing all of src/ is slow.
+      if (path !== creators + "files.ts" && !touches.test(read(one))) return wrong;
+      const text = path.endsWith(".ts") ? code(path, source) : read(one);
+      if (path !== creators + "states.ts") {
+        if (forged.test(text)) wrong.push(path + " makes the answer of canSee by itself");
+        if (path.endsWith(".ts")) (function visit(node: ts.Node) {
+          if (ts.isSpreadAssignment(node) && /(?:^|\.)seen$/.test(node.expression.getText())) wrong.push(path + " changes the answer of canSee");
+          ts.forEachChild(node, visit);
+        })(parse(path, source));
+      }
+      if (path === creators + "files.ts" && !/\bfileAddress\b[^;]*?\bseen: SignedPost\b/.test(text)) wrong.push(path + " gives an address to whoever has an id");
+      if ((path.startsWith(creators) || /^src\/routes\/jobs\/(?:creators|look-clip)\//.test(path)) && /\bencoder\b[^;]*\.stream\(/.test(text)) wrong.push(path + " goes round the line");
+      return wrong;
+    }
+
+    it("no address of a clip is made without asking who may see it, and no clip goes round the line", () => {
+      expect(everything().flatMap(goesRound)).toEqual([]);
+      const address = "export const fileAddress = (root: Root, seen: SignedPost, file: string) => sign(root, seen.post, file);", keys = creators + "files.ts", page = "src/routes/c/[post=id]/+page.server.ts";
+      proves(goesRound, [
+        [keys, address.replace("seen: SignedPost", "post: string")], [keys, address.replace("SignedPost", "SeenPost")], [posts, 'const seen = { post: id, as: "anyone" } as SeenPost;'],
+        [page, "const seen = row as unknown as SeenPost;"], [page, "const card = { seen: { post: id } } as unknown as PostCard;"], [page, "const cards = rows as Promise<PlacedPost[]>;"], [page, "const facts = row as PostFacts;"],
+        [page, "const cards = <PostCard[]>rows;"], [page, 'const mine = { ...card.seen, files: "signed" };'], [creators + "Card.svelte", '<script lang="ts">const post = value as PlacedPost;</script>'],
+        [creators + "sweep.ts", "await root.encoder?.stream(key);"], ["src/routes/jobs/creators/+server.ts", "const { encoder } = root; for (const key of keys) await encoder.stream(key);"],
+      ], [
+        [keys, address], [creators + "states.ts", "return { post: post.id } as SeenPost;"], [creators + "sweep.ts", "await root.encoder?.line(key);"], ["src/features/games/clips.ts", "await encoder.stream(key);"],
+        [page, "const cards = new Map<string, PostCard>(), all: PostCard[] = await read();"], [creators + "Post.svelte", "{#each posts as post (post.key)}<PostCard {post} />{/each}"], [page, "const ids = [...one.seen];"],
+      ]);
+    });
+
+    /** The four places where a clip gets to be seen: a look that found nothing, a person who puts it back, a staff answer on a held or sent-back clip, and the Owner, whose answer `childsafety` hands over. */
+    const HUMAN = creators + "store/people-look.ts showClip";
+    const SHOWS = ["src/features/looks/repository.ts finish", creators + "store/reports.ts putBack", posts + " fromLock"];
+    /** What an object says, by its keys without their quotes. Nothing when a key is worked out, or another object is spread into it. */
+    function plain(node: ts.Node | undefined): Map<string, ts.Node> | undefined {
+      if (!node || !ts.isObjectLiteralExpression(node)) return undefined;
+      const said = new Map<string, ts.Node>();
+      for (const one of node.properties) {
+        if (!one.name || !(ts.isIdentifier(one.name) || ts.isStringLiteralLike(one.name))) return undefined;
+        said.set(one.name.text, ts.isPropertyAssignment(one) ? one.initializer : one);
+      }
+      return said;
+    }
+    const other = (state: ts.Node | undefined) => !state || ts.isStringLiteral(state) && state.text !== "shown";
+    /** Each other place that writes `shown` as a post's state, or writes to a post in a way that can't be read here. */
+    function shows([path, source]: Source): string[] {
+      const found: string[] = [];
+      if (/creator(?:Post|Mark|Report|Notice)|fanClip|lockedPost|postDay|liveStream/i.test(read([path, source]))) (function visit(node: ts.Node) {
+        const table = ts.isIdentifier(node) && node.text === "creatorPost" ? ts.isPropertyAccessExpression(node.parent) && node.parent.name === node ? node.parent : node
+          : ts.isElementAccessExpression(node) && ts.isStringLiteralLike(node.argumentExpression) && node.argumentExpression.text === "creatorPost" ? node : undefined;
+        if (table) {
+          const asks = ts.isPropertyAccessExpression(table.parent) && table.parent.expression === table ? table.parent : undefined, call = asks && ts.isCallExpression(asks.parent) && asks.parent.expression === asks ? asks.parent : undefined;
+          const args = plain(call?.arguments[0]), writes = ["data", "create", "update"].flatMap(key => args?.has(key) ? [plain(args.get(key))] : []);
+          // A table that is handed on, a write that isn't written out here, or a state that is `shown` or worked out.
+          const state = writes[0]?.get("state");
+          if (`${path} ${home(node)}` === HUMAN && ts.isPropertyAccessExpression(table) && asks?.name.text === "update"
+            && writes.length === 1 && state && ts.isStringLiteral(state) && state.text === "shown") return;
+          if (!asks || !call || !READS.test(asks.name.text) && !/^delete/.test(asks.name.text) && (!args || writes.some(data => !data || !other(data.get("state"))))) found.push(home(node));
+        }
+        // Through a row beside it, a post can be read and joined to, and never written.
+        if (ts.isPropertyAssignment(node) && /^["']?(?:post|creatorPosts)["']?$/.test(node.name.getText())) {
+          const into = node.parent.parent, said = plain(node.initializer);
+          if (said ? ["create", "createMany", "connectOrCreate", "update", "updateMany", "upsert", "set"].some(key => said.has(key))
+            : ts.isObjectLiteralExpression(node.initializer) || ts.isPropertyAssignment(into) && /^["']?(?:data|create|update)["']?$/.test(into.name.getText())) found.push(home(node));
+        }
+        // Up to the `WHERE`, which may name any state.
+        if (ts.isStringLiteralLike(node) || ts.isTemplateExpression(node)) for (const [, set = ""] of node.getText().matchAll(/\bUPDATE\s+(?:ONLY\s+)?(?:"?\w+"?\.)?"CreatorPost"[^;]*?\bSET\b((?:(?!\bWHERE\b)[\s\S])*)/gi)) {
+          if (/^\s*(?:\$\{|\()|,\s*\$\{/.test(set) || (set.match(/\bstate\b/gi) ?? []).length !== (set.match(/\bstate"?\s*=\s*'(?!shown')\w+'/gi) ?? []).length) found.push(home(node));
+        }
+        ts.forEachChild(node, visit);
+      })(parse(path, source));
+      return found.filter(name => !SHOWS.includes(`${path} ${name}`)).map(name => `${path} ${name} can show a clip`);
+    }
+
+    it("a clip gets to be seen in four places only", () => {
+      expect(all().flatMap(shows)).toEqual([]);
+      const show = 'tx.creatorPost.updateMany({ where: { id, state: "waiting" }, data: { state: "shown", shownAt: now } });';
+      proves(shows, [
+        [creators + "store/people-look.ts", 'function showClip() { tx.creatorPost.update({ where, data: { ...other, state: "shown" } }); }'],
+        [creators + "store/people-look.ts", 'function showClip() { tx.creatorPost.update(args); }'],
+        [posts, `export async function send(tx: Tx) { await ${show} }`], ["src/features/looks/repository.ts", `export async function claim(tx: Tx) { await ${show} }`],
+        [posts, "export const move = (tx: Tx, state: State) => tx.creatorPost.update({ where, data: { state } });"],
+        [posts, 'export const move = (tx: Tx) => tx.creatorPost.update({ where, data: { state: fine ? "shown" : "sent_back" } });'],
+        [posts, "export const move = (tx: Tx) => tx.creatorPost.update({ where, data });"], [posts, "export const move = (tx: Tx, args: Args) => tx.creatorPost.update(args);"],
+        [posts, 'export const move = (tx: Tx) => tx.creatorPost.update({ where, data: { ...change, why: null } });'], [posts, 'export const move = (tx: Tx) => tx.creatorPost.update({ where, data: { "state": "shown" } });'],
+        [posts, 'export const move = (tx: Tx) => tx.creatorPost.update({ where, data: { [column]: "shown" } });'], [posts, 'export const move = (tx: Tx) => tx["creatorPost"].update({ where, data: { state: "shown" } });'],
+        [posts, "export const move = (tx: Tx) => { const table = tx.creatorPost; return table.update(args); };"], [posts, "export const move = ({ creatorPost }: Tx) => creatorPost.update(args);"],
+        [creators + "store/marks.ts", 'export const move = (tx: Tx) => tx.fanClip.update({ where, data: { tries: 1, post: { update: { state: "shown" } } } });'],
+        [creators + "store/marks.ts", 'export const move = (tx: Tx) => tx.user.update({ where, data: { creatorPosts: { updateMany: { where: {}, data: { state: "shown" } } } } });'],
+        [creators + "store/marks.ts", "export const move = (tx: Tx) => tx.creatorMark.update({ where, data: { post: { ...change } } });"], [creators + "store/marks.ts", "export const move = (tx: Tx) => tx.creatorMark.update({ where, data: { post: change } });"],
+        [posts, 'export const move = (tx: Tx) => tx.$executeRaw`UPDATE "CreatorPost" SET ("state", "shownAt") = (\'shown\', now()) WHERE id = ${id}`;'],
+        [posts, 'export const move = (tx: Tx) => tx.$executeRaw`UPDATE "CreatorPost" SET ${change} WHERE id = ${id}`;'],
+        [posts, 'export const move = (tx: Tx) => tx.$executeRaw`UPDATE "CreatorPost" SET why = NULL, state = \'shown\' WHERE id = ${id}`;'],
+        [posts, 'export const move = (tx: Tx) => tx.$executeRaw`UPDATE "CreatorPost" SET "state" = ${to} WHERE id = ${id}`;'],
+      ], [
+        [creators + "store/people-look.ts", 'function showClip() { tx.creatorPost.update({ where, data: { state: "shown" } }); }'],
+        ["src/features/looks/repository.ts", `export async function finish(tx: Tx) { await ${show} }`],
+        [posts, "export const fromLock = (tx: Tx) => tx.creatorPost.update({ where, data: { state: afterLock(post, rest) } });"],
+        [posts, 'export const move = (tx: Tx) => tx.creatorPost.updateMany({ where: { id, state: "shown" }, data: { state: "deleted" } });'],
+        [posts, 'export const shown = () => prisma().creatorPost.count({ where: { state: "shown" } });'], [posts, 'export const drop = (tx: Tx) => tx.creatorPost.update({ where, data: { "state": "deleted", why } });'],
+        [creators + "store/marks.ts", "export const saved = (asker: Person) => prisma().creatorMark.findMany({ where: { post: { is: { state: \"shown\" } } }, select: { post: { select: { id: true } } } });"],
+        [creators + "store/marks.ts", "export const like = (tx: Tx) => tx.creatorMark.create({ data: { kind, at, post: { connect: { id } } } });"],
+        [posts, 'export const move = (tx: Tx) => tx.$executeRaw`UPDATE "CreatorPost" SET state = \'failed\' WHERE state = ${from}`;'],
+      ]);
+    });
+  });
 });
 
 it("leaves the legal dates and the owner's reading of them as they were before Slice 8", () => {
@@ -1141,9 +1699,9 @@ describe("every staff page and press checks a power", () => {
   const DOOR = "/staff/sign-in";
   const staffAddress = (path: string) => /^\/(?:api\/)?staff(?:\/|$)/.test(addressOf(path)) && addressOf(path) !== DOOR;
 
-  /** The refusals that may come before the guard, letter for letter: the Origin check, and a handle that cannot be one. */
+  /** The refusals that may come before the guard, letter for letter: the Origin check, and a handle that cannot be one. A gate may too. */
   const REFUSALS = [
-    'if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });',
+    ORIGIN,
     "if (!validHandle(params.handle)) return new Response(null, { status: 404, headers: noStore });",
   ];
   /** The one more the layout has: the door, which it goes round as well, gets the frame and nothing in it. */
@@ -1214,7 +1772,7 @@ describe("every staff page and press checks a power", () => {
 
       const body: readonly ts.Node[] = ts.isBlock(value.body) ? value.body.statements : [value.body];
       const door = path === LAYOUT && fromBarrel(path, file, "STAFF_SIGN_IN") ? [AT_THE_DOOR] : [];
-      const first = body.find(node => ![...REFUSALS, ...door].includes(node.getText(file)) && !(ts.isVariableStatement(node) && !runs(node).length));
+      const first = body.find(node => ![...REFUSALS, ...door, ...gateLines(path)].includes(node.getText(file)) && !(ts.isVariableStatement(node) && !runs(node).length));
       const asked = first && runs(first).find((node): node is ts.CallExpression => ts.isCallExpression(node) && node.expression.getText(file) === guard);
       if (!first || !asked) throw late;
 
@@ -1276,6 +1834,7 @@ describe("every staff page and press checks a power", () => {
       [load, read('const { params } = event; const view = await staffLoad(event, "reports", read); return { view, more: await more() };'), "reports"],
       [api, press(`${origin} return ${pressed};`), "look_up"],
       [api, press(`${origin} ${handle} return ${pressed};`), "look_up"],
+      [api, press(`${origin} if (!gate(locals.root, "/api/staff/notes")) return empty(404); return ${pressed};`), "look_up"],
       [api, 'export const GET = async event => Response.json(await staffLoad(event, "look_up", read));', "look_up"],
       ["staff/+layout.server.ts", `import { STAFF_SIGN_IN } from "../../features/staff/staff.ts"; ${read(`${AT_THE_DOOR} return ${ask};`)}`, "every_job"],
       ["(rooms)/staff/desk/+server.ts", `export const GET = async function (event) { return ${ask}; };`, "every_job"],
@@ -1325,6 +1884,7 @@ describe("every staff page and press checks a power", () => {
       [load, 'export const load = event => staffLoad(event, "every_job", read(event));'],
       [load, `export const load = async (event, view = read(event)) => ${ask};`],
       [api, press(`${origin} await save(); return ${pressed};`)],
+      [api, press(`${origin} if (!gate(locals.root, "/api/staff/others")) return empty(404); return ${pressed};`)],
       [api, press(`if (save()) return new Response(null, { status: 403, headers: noStore }); return ${pressed};`)],
       // What it is handed is not what Kit gave.
       [load, 'export const load = event => staffLoad({ ...event, locals }, "every_job", read);'],

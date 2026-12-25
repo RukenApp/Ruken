@@ -194,6 +194,14 @@ export const words = {
   },
   // Money we aren't paying yet.
   hold: {
+    creators: "Creator pay", source: (name: string) => `Creator pay from ${name}`, came: (day: string) => `First played on ${day}`,
+    players: (n: number) => `${n} ${n === 1 ? "player" : "players"}`,
+    studioFirst: "Decide about the studio's held money for this month first.", conflict: "Someone else has to decide. Some of this money could come back to you.",
+    creatorTwo: "Two people decide what happens to held creator pay.",
+    creatorFake: "If we already took the money off, this covers it. The rest goes back to the studio. If the studio is gone or its plays were fake, the makers' pool gets it.",
+    creatorAsk: (who: string, name: string, amount: string) => `${who} thinks ${name} earned ${amount} from fake plays. Do you agree?`,
+    creatorAsked: "Asked someone else to check for fake plays.", creatorDone: "We recorded that the plays were fake.",
+    markFake: (about: string) => `mark ${about} as fake play`, markedFake: (who: string, about: string) => `${who} marked ${about} as fake play`,
     title: "Held payouts", line: "Money we're not paying yet, and why. They see the reason.", two: "Paying it, or sending fake-play money back to the makers' pool, needs two people.",
     none: "Nothing held", noneLine: "No money is waiting for a look.", one: (name: string, amount: string) => `${name} · ${amount}`, by: (name: string, day: string) => `Held by ${name} on ${day}`, reads: (why: string) => `They read: "${why}"`,
     go: "Hold it", ask: (name: string, amount: string) => `Hold ${name}'s ${amount}?`, whole: (month: string, n: number) => `${month}'s share for ${people(n)}.`, part: (month: string, game: string) => `The part of ${month}'s share that came from ${game}.`,
@@ -223,8 +231,13 @@ export const words = {
   payday: {
     name: "Payday", title: (day: string) => `Payday, ${day}`, line: (least: string, owed: string) => `This pays everyone owed ${least} or more: ${owed} is owed in all.`, closed: (month: string, day: string) => `${month} closed on ${day}.`,
     start: "Start payday", starting: "Asking Coinflow…", again: "Start it again", notYet: (month: string) => `Payday can start once ${month} is final.`, nobody: "Nobody can be paid this time.",
+    roles: (n: number, creators: number) => `${people(n)} · ${n - creators} maker${n - creators === 1 ? "" : "s"}, ${creators} creator${creators === 1 ? "" : "s"}`,
     toPay: "To pay", sent: "Sent", paid: "Paid", people, held: "Held", notIn: "Not in this payday", next: "Waits for next month", under: (n: number, least: string) => `${people(n)} owed under ${least}`, cant: "Can't be paid yet",
     look: {
+      players: "New or refunded", few: "Always the same few",
+      same: (n: number, games: number) => `The same ${people(n)}, in ${games} game${games === 1 ? "" : "s"}`,
+      newPlayers: "More than half the accounts were under 30 days old.",
+      refunds: "At least 3 players got refunds.",
       title: "Look at these first", line: "They may be fine. You decide.", none: "Nothing looks odd.",
       young: (game: string, amount: string) => `${game}'s share: ${amount}`, youngLine: "Over half of its paid hours came from accounts under 30 days old.", plays: "See the plays",
       wallet: (name: string) => `${name} changed their wallet`, firstWallet: (name: string) => `${name} added a wallet`, walletLine: (day: string) => `They saved it on ${day}, just before the 10th.`, confirm: "Ask them to confirm", asked: (name: string) => `We asked ${name} to confirm their new wallet.`,
@@ -279,7 +292,7 @@ export const words = {
     title: "Who can be paid", line: (n: number, month: string) => n === 1 ? `1 person is owed for ${month}.` : `${n.toLocaleString("en-US")} people are owed for ${month}.`,
     tabs: { cant: "Can't be paid yet", small: (least: string) => `Under ${least}`, held: "Held", ready: "Ready", gone: "Left Ruken" },
     all: "Everyone can be paid", allLine: "Nobody is missing a bank, a wallet or a tax form.", waits: (n: number, amount: string) => n === 1 ? `This person is owed ${amount}. It waits for them.` : `These ${n.toLocaleString("en-US")} are owed ${amount} in all. It waits for them.`,
-    row: (why: string, amount: string) => `${why} · owed ${amount}`, heldRow: (amount: string) => `Held · ${amount}`, owes: (amount: string) => `Owes ${amount} from later months`,
+    row: (why: string, amount: string) => `${why} · owed ${amount}`, heldCreator: (amount: string, part: string) => `Held · ${amount} · ${part} in creator pay`, heldRow: (amount: string) => `Held · ${amount}`, owes: (amount: string) => `Owes ${amount} from later months`,
     /** Staff read why. The keys are what `payState()` answers. */
     why: {
       off: "Payouts aren't on", suspended: "Suspended", "in-flight": "We're asking Coinflow about their last pay", owes: "Below zero", nothing: "Nothing owed", "under-18": "Under 18", "no-way": "No bank or wallet", "bank-no": "Bank or wallet said no last payday",
@@ -311,7 +324,8 @@ export const words = {
     keep: { title: "What Ruken keeps back", costs: "For running costs, in US dollars", back: "For refunds and disputes, in US dollars", save: "Save", saved: `Saved. ${recorded}`, wrong: "Type an amount of money, like 600. It can be 0." },
   },
   questions: {
-    title: "Money questions", line: "Makers ask about a line on a statement, or about held money. One answer each, so make it whole.", none: "No questions", noneLine: "Nobody is asking about money.",
+    posting: "Open what they earned", private: "Never name players, give counts below 10 or name a game for returned money.",
+    title: "Money questions", line: "People ask about a line on a statement, or about held money. One answer each, so make it whole.", none: "No questions", noneLine: "Nobody is asking about money.",
     one: (name: string, month: string, line: string) => `${name} · ${month} · ${line}`, asked: (when: string) => `Asked ${when}`, statement: "Open the statement", here: "They ask about this:", held: "Held money",
     label: "Your answer", hint: "Say it plainly, with the numbers. Never say which player or fan it was, or why someone else's pay waits.", send: "Send the answer", sent: `Sent. They read it in their Studio inbox. ${recorded}`, empty: "Write an answer first.", long: (most: number) => `Keep it to ${most} letters.`,
     right: "They're right? Send this, then add a fix line.", fix: "Add a fix line", already: "Someone already answered this.", own: "This is about your own money, so someone else answers.",

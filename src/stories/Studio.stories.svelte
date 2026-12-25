@@ -27,6 +27,10 @@
       why: "Your words don't say how to earn it. Say what a player has to do. Say which level it is in." },
   ];
   const paid = { kind: "money" as const, line: null, needs: null, icon: "coin" as const, face: null, href: "/studio/money", at: "2026-12-17T09:00:00.000Z", fresh: true };
+  const creatorMoney = [
+    { ...paid, id: "pool:ask", href: "/studio/money/creators/ask", title: "Pixel Fern wants to change the creator pool", line: "Everyone has to say yes", needs: "Look at it", face: "Pixel Fern" },
+    { ...paid, id: "earned:month", href: "/studio/creator/earned/2026-11", title: "Your creator pay for November", line: "$19.07" },
+  ];
   const money = [
     { ...paid, id: "shares", title: "Mia Vandenberghe-Okonkwo-Lee wants to change shares", line: "Everyone has to say yes", needs: "Look at it", face: "Mia" },
     { ...paid, id: "no", title: "Your bank said no", line: "Your $412.50 is safe with us. Fix it, and it goes on the next payday you can be paid on.", needs: "Fix it", icon: "info" as const },
@@ -98,6 +102,14 @@
 <Story asChild name="down kept"><GameHome game={{ ...game, state: "taken_down" }} reason="It copies another game's art." look="kept" /></Story>
 <Story asChild name="golive"><AcceptedScreen {game} count={8} sample /></Story>
 <Story asChild name="live"><GameHome {game} store={{ selling: 3, waiting: 1, closed: null }} awards={{ live: 12, waiting: 2 }} /></Story>
+<Story asChild name="live playing now off"><GameHome {game} pulse="off" /></Story>
+<Story asChild name="live fans"><GameHome {game} fans={{ kind: "both", on: true, count: 12 }} pulse="off" /></Story>
+<Story asChild name="live fans off"><GameHome {game} fans={{ kind: "both", on: false, count: 12 }} pulse={310} /></Story>
+<Story asChild name="live fans question"><GameHome {game} fans={{ kind: "both", on: true, count: 12 }} fanQuestion pulse="off" /></Story>
+<Story asChild name="live clips alone"><GameHome {game} fans={{ kind: "clips", on: true, count: 0 }} /></Story>
+<Story asChild name="live playing now on"><GameHome {game} pulse={310} /></Story>
+<Story asChild name="live playing now with few"><GameHome {game} pulse="few" /></Story>
+<Story asChild name="live playing now not counted"><GameHome {game} pulse={null} /></Story>
 <Story asChild name="r-page"><GamePageRoom game={{ ...game, parts: ["about"] }} {answers} posts={[post]} /></Story>
 <Story asChild name="r-post"><UpdatePost {game} studio={maker.name} post={null} pictures={[]} /></Story>
 <Story asChild name="r-post telling followers"><UpdatePost {game} studio={maker.name} {post} pictures={[{ key: "moss", src: wide }, { key: "hill", src: upright }]} /></Story>
@@ -140,6 +152,7 @@
 <Story asChild name="StudioInbox only what Ruken decided"><StudioInbox inbox={{ ...inbox, notices, rows: [] }} show="news" /></Story>
 <Story asChild name="StudioInbox an extra passed and an achievement came back"><StudioInbox inbox={{ ...inbox, notices: [...listings, notices[2]!] }} show="everything" /></Story>
 <Story asChild name="StudioInbox news it has no words for"><StudioInbox inbox={{ ...inbox, notices: [...["new_kind", "constructor"].map(kind => ({ ...notices[0]!, id: kind, kind: kind as "appeal_kept" })), notices[2]!] }} show="everything" /></Story>
+<Story asChild name="StudioInbox creator money"><StudioInbox inbox={{ ...inbox, rows: [] }} money={creatorMoney} show="everything" /></Story>
 <Story asChild name="StudioInbox money"><StudioInbox inbox={{ ...inbox, notices: [notices[2]!] }} {money} show="everything" /></Story>
 <Story asChild name="StudioInbox only money that waits"><StudioInbox inbox={{ ...inbox, rows: [] }} money={money.slice(0, 2)} show="needs" /></Story>
 <Story asChild name="StudioInbox money didn't load"><StudioInbox {inbox} moneyFailed show="everything" /></Story>

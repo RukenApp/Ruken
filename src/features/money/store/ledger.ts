@@ -1,4 +1,4 @@
-import { createHash, randomUUID } from "node:crypto";
+import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { prisma } from "../../../lib/server/db.ts";
 import type { JournalEntryKind, Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { addMonths, toMonth, type Month } from "../calendar.ts";
@@ -14,7 +14,7 @@ type Account =
   | "platform:revenue:extras" | "platform:revenue:premium"
   | `studios:${string}` | `pool:premium:${string}` | `maker:${string}:payable` | `held:${string}`;
 /** What an entry's key begins with. A month that holds an entry with another one, which V1 may have left, never closes. */
-export const ENTRY_KEYS = ["extra", "membership", "later", "refund", "dispute", "pool", "carry", "release", "hold", "payout", "fix"] as const;
+export const ENTRY_KEYS = ["extra", "membership", "later", "refund", "dispute", "pool", "carry", "release", "creators", "hold", "payout", "fix"] as const;
 export type LedgerLine = readonly [account: Account, cents: bigint];
 export interface LedgerEntry {
   /** What happened, by its own id. It is posted once. */
@@ -29,6 +29,12 @@ export interface LedgerEntry {
 export class LedgerClash extends Error {
   override readonly name = "LedgerClash";
 }
+
+/** The same facts give the same hash, whatever order their keys come in: the database keeps those of a document in an order of its own. */
+export const hashOf = (facts: unknown) => createHash("sha256").update(JSON.stringify(facts, (_, part: unknown) => typeof part === "bigint" ? part.toString()
+  : part instanceof Set ? [...part].sort()
+  : part && typeof part === "object" && !Array.isArray(part) ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => a < b ? -1 : 1))
+  : part)).digest("hex");
 
 /**
  * Everything that posts takes turns. It is the first lock of a transaction, but for a purge's `User` row. Whoever holds it locks no
@@ -79,9 +85,23 @@ export async function postEntries(tx: LedgerTx, entries: readonly LedgerEntry[])
   // The ids are made here, so the lines can name their entries.
   const fresh = asked.filter(({ key, moved }) => !kept.has(key) && moved.length).map(entry => ({ ...entry, id: randomUUID() }));
   if (!fresh.length) return 0;
-  await tx.journalEntry.createMany({ data: fresh.map(({ id, key, period, kind, gameId, linesHash }) => ({ id, idempotencyKey: key, period, kind, gameId, linesHash })) });
-  await tx.journalLine.createMany({ data: fresh.flatMap(({ id, moved }) => moved.map(([account, amount]) =>
-    ({ entryId: id, account, amount, makerUserId: /^maker:(.+):payable$/.exec(account)?.[1] }))) });
+  // One array per column keeps the query size constant. Amounts go as decimal strings, including beyond Number's exact range.
+  const lines = fresh.flatMap(({ id, moved }) => moved.map(([account, amount]) => ({
+    id: "l" + randomBytes(12).toString("hex").slice(1), entryId: id, account, amount: String(amount),
+    makerUserId: /^maker:(.+):payable$/.exec(account)?.[1] ?? null,
+  })));
+  await tx.$executeRaw`
+    INSERT INTO "JournalEntry" (id, "idempotencyKey", period, kind, "gameId", "linesHash")
+    SELECT * FROM unnest(
+      ${fresh.map(e => e.id)}::text[], ${fresh.map(e => e.key)}::text[], ${fresh.map(e => e.period)}::text[],
+      ${fresh.map(e => e.kind)}::"JournalEntryKind"[], ${fresh.map(e => e.gameId ?? null)}::text[], ${fresh.map(e => e.linesHash)}::text[]
+    )`;
+  await tx.$executeRaw`
+    INSERT INTO "JournalLine" (id, "entryId", account, amount, "makerUserId")
+    SELECT * FROM unnest(
+      ${lines.map(l => l.id)}::text[], ${lines.map(l => l.entryId)}::text[], ${lines.map(l => l.account)}::text[],
+      ${lines.map(l => l.amount)}::bigint[], ${lines.map(l => l.makerUserId)}::text[]
+    )`;
   return fresh.length;
 }
 

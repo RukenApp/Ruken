@@ -25,7 +25,7 @@ export interface Said {
 }
 
 /** What someone asks about: a line of a statement, or money that is held, which counts to its month's statement. */
-export interface About { statement: string; line: string; /** It in words. */ title: string; /** What the line says it is. */ amount?: string; held?: boolean }
+export interface About { earnedMonth?: string; statement: string; line: string; /** It in words. */ title: string; /** What the line says it is. */ amount?: string; held?: boolean }
 
 /** Money, where these pages go back to for whoever it opens for. */
 export const HOME = "/studio/money";
@@ -44,6 +44,7 @@ export async function ask(method: "POST" | "PUT", path: string, body: object): P
     location.assign("/held");
     return new Promise(() => {});
   }
+  if (response.status === 429) return { outcome: "many" };
   if (!response.ok) return { outcome: response.status === 401 ? "gone" : response.status === 404 ? "missing" : "failed" };
   return response.json().catch(() => ({ outcome: "failed" }));
 }

@@ -12,18 +12,20 @@ Owner, 2026-12-11 18:05 UTC: after the mockups and before any building, first a 
 | File | What it maps | Mockup | Built in slice |
 |---|---|---|---|
 | [`components.md`](components.md) | Every shared building block, the shared state machines, and the places the mockups draw the same thing two ways | all | Component library (task 3) |
-| [`getting-in.md`](getting-in.md) | Opening Ruken, cookies, language, sign in, make an account, the code, name, about you, ask a parent, no connection | `loading.html`, `sheets.html` | 2 and 3 |
+| [`getting-in.md`](getting-in.md) | Opening Ruken, cookies, language, sign in, make an account, the code, name, about you, ask a parent, no connection | `loading.html`, `sheets.html` | 2, 3, 10a |
 | [`feed.md`](feed.md) | The feed, its three tabs, search, share, report, fan clips, live streams | `feed-a-reels.html` | 2, 5, 10a |
-| [`play.md`](play.md) | A game running, the Play card, reviews, report a problem, extras, achievements | `play.html`, `loading.html` | 3, 5, 9 |
-| [`game.md`](game.md) | The game page and its inner pages, store, talks, reviews, Make it yours | `game.html` | 3, 4, 5, 9 |
-| [`join.md`](join.md) | Join Ruken, pay, You're in, joining in the phone apps | `join.html` | 3, 11 |
-| [`inbox.md`](inbox.md) | Inbox, alerts, help from a studio, Ask Ruken | `inbox.html` | 5, 11 |
-| [`profile.md`](profile.md) | The one page for members, makers, creators and studios, Edit page, Settings | `profile.html` | 3, 4, 7 |
+| [`play.md`](play.md) | A game running, the Play card, reviews, report a problem, extras, achievements | `play.html`, `loading.html` | 3, 5, 9, 10a |
+| [`game.md`](game.md) | The game page and its inner pages, store, talks, reviews, Make it yours | `game.html` | 3, 4, 5, 9, 10a |
+| [`join.md`](join.md) | Join Ruken, pay, You're in, joining in the phone apps | `join.html` | 3, 10a, 11 |
+| [`inbox.md`](inbox.md) | Inbox, alerts, help from a studio, Ask Ruken | `inbox.html` | 5, 10a, 11 |
+| [`profile.md`](profile.md) | The one page for members, makers, creators and studios, Edit page, Settings | `profile.html` | 3, 4, 7, 10a |
 | [`studio.md`](studio.md) | Studio home, Maker studio, Creator studio, money | `studio.html` | 4, 9, 10, 10a |
 | [`site.md`](site.md) | ruken.io: landing, Terms, Privacy, Cookies, How Ruken decides, Help, apps, texts | `site.html` | 6, 11 |
-| [`staff.md`](staff.md) | The staff portal and its 14 rooms | `staff.html` | 8, 10 |
+| [`staff.md`](staff.md) | The staff portal and its 14 rooms | `staff.html` | 8, 10, 10a |
 
 `feed-b-slab.html`, `feed-c-card.html` and `playtesters.html` are not mapped: the first two are feed directions the owner did not pick (A was picked 2026-12-04 23:06 UTC), and `playtesters.html` only forwards to `studio.html#testers`.
+
+Slice 10a is built behind shut production gates. The [feature map](../features.md#creators-slice-10a) lists the preview journeys. Opening a gate takes a separate change.
 
 ## How each page file is laid out
 
@@ -136,7 +138,7 @@ The spec's section 11 stands: hexagonal slices, one composition root, route → 
 | `shell` | App frame, top row, menu bar, toasts, language, cookies notice, connection, gamepad layer | 1 |
 | `feed` | Feed, tabs, search, taste card, clip player | 2 |
 | `accounts` | Sign in, make an account, code, name, about you, parent, forgot password, Settings rows for name, phone, password, devices, delete | 3 |
-| `play` | Loading a game, the game frame, the Play card | 3 |
+| `play` | Loading a game, the game frame, the Play card, Playing now | 3, 10a |
 | `games` | Game page and its inner pages | 3, 4 |
 | `membership` | Join, pay, You're in, Settings Membership | 3 |
 | `makers` | Maker studio: adding a game, the check, a live game's rooms, team, verify, keys | 4 |
@@ -148,8 +150,8 @@ The spec's section 11 stands: hexagonal slices, one composition root, route → 
 | `people` | Profile page, Edit page, followers, block, mute, restrict, Settings People and What friends see | 7 |
 | `staff` | The staff portal | 8 |
 | `store` | Game page store, buy card, Extras while playing, achievements pop-up, what you own | 9 |
-| `money` | Studio money, statements, cash out, tax form, creator pool, Bring a fan, staff money rooms | 10 |
-| `creators` | Creator studio, fan clips, streams, the playing-now mark | 10a |
+| `money` | Studio money, statements, cash out, tax form, creator pool, Bring a fan, staff money rooms | 10, 10a |
+| `creators` | Creator studio, fan clips, streams, reports and who brought a player | 10a |
 | `moderation` | Report card everywhere, the Check machine's server side | 2 onward |
 
 ### Proposed addresses
@@ -170,7 +172,10 @@ Addresses a mockup shows are marked "drawn". The rest are proposals for the slic
 | `/@<name>` (drawn on the profile page) | Profile page for a member, maker, creator or studio (owner card, 2026-12-12 06:59 UTC) |
 | `/settings`, `/settings/<row>` | Settings, opened from the profile gear |
 | `/studio`, `/studio/games`, `/studio/g/<game>/…`, `/studio/team`, `/studio/money/…` | Maker studio |
-| `/studio/creator`, `/studio/creator/post`, `/studio/creator/clip/<id>`, `/studio/creator/earned` | Creator studio |
+| `/c/<post>` | A shared clip or stream first in the feed |
+| `/studio/money/creators`, `/studio/money/creators/<ask>` | The pool and each person's answer |
+| `/studio/creator/earned/<month>`, `/studio/creator/earned/<month>/file` | One month's statement and its download |
+| `/studio/creator`, `/studio/creator/post`, `/studio/creator/clip/<id>`, `/studio/creator/streams`, `/studio/creator/earned` | Creator studio |
 | `/p/<maker>/split` | The public page of how a studio's money is shared |
 | `/terms`, `/privacy`, `/cookies`, `/decide`, `/help`, `/help/<article>`, `/apps`, `/texts` | Ruken's own pages |
 | `/parent/<token>` | What a parent sees from the texted link (ported address) |

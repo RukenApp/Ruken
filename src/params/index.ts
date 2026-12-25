@@ -6,6 +6,7 @@ import { match as bare } from "./bare.ts";
 import { match as awardstep } from "./awardstep.ts";
 import { match as extrastep } from "./extrastep.ts";
 import { match as id } from "./id.ts";
+import { match as place } from "./place.ts";
 import { match as post } from "./post.ts";
 import { match as limit } from "./limit.ts";
 import { match as month } from "./month.ts";
@@ -21,6 +22,7 @@ export const params = defineParams({
   awardstep: value => awardstep(value) ? value : undefined,
   extrastep: value => extrastep(value) ? value : undefined,
   id: value => id(value) ? value : undefined,
+  place: value => place(value) ? value : undefined,
   post: value => post(value) ? value : undefined,
   limit: value => limit(value) ? value : undefined,
   month: value => month(value) ? value : undefined,

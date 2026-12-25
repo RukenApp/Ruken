@@ -62,7 +62,8 @@ export const words = {
     next:"Next game",previous:"Previous clip",nextClip:"Next clip",taste:"More or less like this",settings:"Settings",sound:"Sound",
     message:(name:string)=>`Play ${name} on Ruken`,
     ask:"Ruken keeps what you pick: likes, saves, reposts, your wishlist, the makers you follow, your feed settings and reports.",
-    back:"Back to the feed"
+    back:"Back to the feed",
+    playing:(people:string)=>`${people} playing`,playingNow:(people:string)=>`About ${people} people playing now`
   },
   settings: {
     help: "Help", about: "What is Ruken?", terms: "Terms",

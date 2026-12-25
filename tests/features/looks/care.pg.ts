@@ -26,7 +26,7 @@ import { key } from "../actions/handlers.ts";
 // Someone who may want to hurt themselves (AI moderation spec, sections 4 and 20). Staff get a card before all else, nothing is hidden for
 // it, and a person sends our message or doesn't. looks.test.ts has the numbers.
 setDefaultTimeout(60_000);
-const origin = "https://example.test", TALK = "caretalk", NEEDS = "[self_harm 50] [game 99] I don't want to be here any more", PHONE = "+13125550142";
+const origin = "https://example.test", TALK = "caretalk", NEEDS = "[self_harm 50] [game 99] I don't want to be here any more", PHONE = "+17735550142";
 const fake = createFakeLooker();
 let database: TestDatabase, db: TestDatabase["prisma"], clock: TestClock, files: MemoryFileStore, asked: Look[], glanced: Look[], made = 0;
 
@@ -203,7 +203,7 @@ it("shows their phone number and where they live only after a press, which the r
   const { writer, card } = await carded(NEEDS, { phoneNumber: PHONE }), view = JSON.stringify(await held());
   expect([PHONE.slice(2), "555 0142", "Illinois"].filter(one => view.includes(one))).toEqual([]);
   const shown = await press(card, "care-details");
-  expect([shown.status, shown.headers.get("cache-control"), await shown.json()]).toEqual([200, "private, no-store", { phone: "+1 312 555 0142", place: "Illinois, United States" }]);
+  expect([shown.status, shown.headers.get("cache-control"), await shown.json()]).toEqual([200, "private, no-store", { phone: "+1 773 555 0142", place: "Illinois, United States" }]);
   expect(await lines(writer)).toEqual([["rae", "account.details", "find", "account", pickStaffWords("en").details.why.danger]]);
   // The card still waits, and once it is over it shows them to nobody.
   expect((await press(card, "care-leave")).status).toBe(204);

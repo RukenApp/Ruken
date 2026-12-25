@@ -11,6 +11,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { playClip } from "../../lib/machines/player.ts";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickCreatorDeskWords } from "../../lib/words/creatordesk/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import { STILLS, unpackStills } from "../childsafety/childsafety.browser.ts";
@@ -28,16 +29,17 @@
     view: CaseView; onback?: () => void; /** For the catalogue. */ sample?: { picture?: string | string[]; wrote?: string; ask?: Ask; answer?: NotHarm; number?: string; failed?: string; close?: CloseSample };
   } = $props();
   const { locale } = getWords();
-  const words = pickStaffWords(locale);
+  const words = pickStaffWords(locale), creators = pickCreatorDeskWords(locale).childSafety;
   const start = untrack(() => ({ view, sample }));
   /** A case about words, or about a game's clip or picture, says a few things in another way. */
   const ofPost = words.childSafety.ofPost, isLabel = $derived(["name", "line", "handle"].some(kind => kind === view.post?.kind));
-  const isClip = $derived(view.kind === "clip"), ofGame = $derived(isClip || view.kind === "game_picture");
+  const isClip = $derived(view.kind === "clip" || view.kind === "fan_clip"), ofGame = $derived(view.kind === "clip" || view.kind === "game_picture");
   /** Its owner took it away before it was locked. Of a clip that was gone we keep the pictures our AI was sent, and of some we keep no file. */
   const taken = $derived(view.facts?.taken), isStills = $derived(view.type === STILLS), lost = $derived(taken === "lost");
-  const w = $derived({ ...words.childSafety, ...ofGame && words.childSafety.ofGame, ...isClip && words.childSafety.ofClip, ...isStills && words.childSafety.ofStills,
+  const w = $derived({ ...words.childSafety, ...ofGame && words.childSafety.ofGame, ...isClip && words.childSafety.ofClip,
+    ...view.kind === "fan_clip" && creators.ofFan, ...view.stream && creators.ofStream, ...isStills && words.childSafety.ofStills,
     ...taken && words.childSafety.ofTaken, ...lost && words.childSafety.ofTaken.lost, ...view.post && ofPost, ...view.post && !view.wasUp && ofPost.older, ...isLabel && ofPost.label, ...view.post?.kind === "handle" && ofPost.handle });
-  const thing = $derived(view.post ? words.queue.kinds[view.post.kind] : w.kinds[view.kind]);
+  const thing = $derived(view.stream ? creators.kinds.stream : view.post ? words.queue.kinds[view.post.kind] : w.kinds[view.kind]);
   let pictures = $state<string[]>([start.sample?.picture ?? []].flat()), wrote = $state(start.sample?.wrote), number = $state(start.sample?.number ?? ""), wrong = $state("");
   /** The picture or the words were on this page since it was opened. Nobody says what a thing is that they haven't seen, and the server refuses it too. */
   let seen = $state(start.sample?.picture !== undefined || start.sample?.wrote !== undefined);
@@ -53,8 +55,8 @@
 
   const { facts } = $derived(view);
   const known = $derived([
-    [w.fact.what, thing], ...view.post || lost ? [] : [[w.fact.file, isStills ? words.childSafety.ofStills.type : view.type]], [w.fact.sent, view.sentAt && at(view.sentAt)], [w.fact.seen, view.wasUp ? w.wasUp : w.wasHeld],
-    ...facts?.post ? [...facts.post.game ? [[w.fact.game, facts.post.game]] : [], [w.fact.post, w.postAt(facts.post.address)], ...facts.post.answers ? [[w.fact.answers, facts.post.answers]] : []] : [],
+    [w.fact.what, thing], ...view.post || view.stream || lost ? [] : [[w.fact.file, isStills ? words.childSafety.ofStills.type : view.type]], [w.fact.sent, view.sentAt && at(view.sentAt)], [w.fact.seen, view.wasUp ? w.wasUp : w.wasHeld],
+    ...facts?.post ? [...facts.post.game ? [[w.fact.game, facts.post.game]] : [], [w.fact.post, w.postAt(facts.post.address)], ...facts.post.answers ? [[view.stream ? creators.fact.channel : w.fact.answers, facts.post.answers]] : []] : [],
     [w.fact.locked, w.lockedBy(at(view.lockedAt), view.byAi ? w.byAi : view.lockedBy ?? words.shell.left)], [w.fact.account, view.uploaderId],
     ...facts ? [
       [w.fact.name, facts.name], [w.fact.address, facts.handle && words.shell.address(facts.handle)], [w.fact.phone, facts.phone], [w.fact.paidWith, facts.paidWith],
@@ -66,7 +68,7 @@
   const text = $derived(known.map(({ name, value }) => `${name}: ${value}`).join("\n"));
   const reported = $derived(!!view.reportedAt || answer === "reported");
   const closed = $derived(!reported && (!!view.notHarmAt || !!answer));
-  const outcomeOf = (now: NotHarm) => now === "back" ? w.back : now === "kept" ? w.kept : ofPost[now];
+  const outcomeOf = (now: NotHarm) => view.destination && !taken ? creators.went[view.destination] : now === "back" ? w.back : now === "kept" ? w.kept : ofPost[now];
   /** The lock's own hide is all that keeps it from others, so that is still so. */
   const hidden = $derived(view.post?.back === "up" && !closed);
   /** A wrong call that isn't cleared yet, so a report can still take its place. */
@@ -79,7 +81,7 @@
   }
   $effect(() => hide);
 
-  // A clip is as much as 30 MB to open or to move, so a slow connection gets longer for one.
+  // Allow a slow connection more time for a clip.
   const post = (body: object) => send("/api/staff/child-safety/" + view.id, { method: "POST", body },
     ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(isClip ? 6 * WAIT_BUDGET_MS : WAIT_BUDGET_MS) })) as typeof fetch);
   const said = (status: number) => status === 409 ? words.shell.changed : status === 429 ? words.shell.limited : words.failed;
@@ -99,7 +101,7 @@
       if (!response.ok) showProblem = response.status === 409 || response.status === 429 ? said(response.status) : w.showFailed;
       // Words are only ever text, so nothing in them is drawn, followed or run.
       else {
-        if (view.post) wrote = await response.text();
+        if (view.post || view.stream) wrote = await response.text();
         else pictures = (isStills ? unpackStills(await response.arrayBuffer()).map(still => new Blob([still], { type: "image/jpeg" })) : [await response.blob()]).map(file => URL.createObjectURL(file));
         // A clip counts once it plays: not every browser can play every kind.
         if (!isClip || isStills) seen = true;
@@ -159,6 +161,8 @@
   <h1>{thing}</h1>
   {#if hidden}<p><b>{view.byAi ? ofPost.hidden : ofPost.byStaff}</b></p>{/if}
   {#if view.post?.kind === "handle" && !closed}<p><b>{ofPost.address}</b></p>{/if}
+  {#if view.stream && !closed}<p>{creators.noFile}</p>{/if}
+  {#if view.pageGone && view.kind === "fan_clip" && !taken && !closed}<p>{creators.deleted}</p>{/if}
   {#if taken && !closed}<p><b>{w.takenLine}</b></p>{/if}
   <p class="rule">{w.rule}</p>
   {#if view.moving && !closed}<p role="status">{w.moving}</p>{/if}
@@ -212,7 +216,7 @@
 </StaffPage>
 {#if ask}
   {@const what = ask}
-  {@const after = view.post ? ofPost.after[view.post.back] : view.pageGone ? w.wrongGone : w.wrongLine}
+  {@const after = view.destination && !taken ? creators.goes[view.destination] : view.post ? ofPost.after[view.post.back] : view.pageGone ? w.wrongGone : w.wrongLine}
   <ReasonCard title={what === "report" ? w.sure(number) : w.wrongSure} lead={what === "report" ? undefined : after} lines={what === "report" ? [...closed ? [w.sureLate] : [], w.sureLine] : [w.wrongAsk, w.wrongClears]}
     go={what === "report" ? w.done : view.post?.back === "up" ? ofPost.putBack : w.wrong} onclose={close} onpick={() => decide(what)} />
 {/if}

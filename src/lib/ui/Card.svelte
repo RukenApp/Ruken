@@ -172,7 +172,11 @@
   $effect(() => {
     const box = body;
     if (!scrolls || !box) return;
-    const sizes = new ResizeObserver(() => look()), look = () => (reads = box.scrollHeight > box.clientHeight + 1 && [...box.querySelectorAll(CONTROLS)].every((one) => one.matches("textarea, :disabled") || one.closest("[inert]")));
+    // While saving, controls inside an inert group cannot take focus to scroll the card.
+    const look = () => {
+      reads = box.scrollHeight > box.clientHeight + 1 && [...box.querySelectorAll(CONTROLS)].every(one => one.matches("textarea, :disabled") || one.closest("[inert]"));
+    };
+    const sizes = new ResizeObserver(look);
     const watch = () => {
       for (const part of [box, ...box.children]) sizes.observe(part);
       look();

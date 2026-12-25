@@ -11,7 +11,7 @@
   "scripts": {
     "generate": "svelte-kit sync && prisma generate",
     "lint": "eslint . && node scripts/library-lint.ts",
-    "check": "pnpm generate && svelte-check --tsconfig ./tsconfig.json --fail-on-warnings",
+    "check": "pnpm generate && node scripts/check.ts",
     "build:app": "pnpm generate && vite build",
     "build": "pnpm build:app && storybook build --quiet -o storybook-static",
     "storybook": "storybook dev -p 6006",

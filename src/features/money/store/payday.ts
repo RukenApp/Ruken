@@ -11,6 +11,7 @@ import { isAmount, RUKEN } from "../cash-out.ts";
 import type { Payouts, Way } from "../ports.ts";
 import { shareOut } from "../sums.ts";
 import { CashOutRefused, cashOutStops, cashOutWaits, oddOnes, readyNow, rukenWay, silentOnes, type HeldReady } from "./cash-out.ts";
+import { payWaits } from "./creator-lines.ts";
 import { inLedger, openMonth, postEntry, type LedgerLine, type LedgerTx } from "./ledger.ts";
 import { splitsOf } from "./shares.ts";
 import { markWay } from "./ways.ts";
@@ -66,14 +67,18 @@ export async function lossesOf(tx: LedgerTx, people: readonly string[]): Promise
 
 /**
  * What each person can be paid from final months, below zero when they owe it. Money that is held and money that is on its way have
- * left this account already. Someone who is leaving isn't paid what open months take from them. Nobody at 0 is in it, but for them.
+ * left this account already. A creator waits for players' paid days to end. Someone leaving waits for open months' losses.
+ * Both may be here at zero, and neither wait turns a positive balance into a debt.
  */
-async function owedNow(tx: LedgerTx, only?: readonly string[]): Promise<Map<string, bigint>> {
+async function owedNow(tx: LedgerTx, clock: Clock, only?: readonly string[]): Promise<Map<string, bigint>> {
   const sums = await tx.journalLine.groupBy({ by: ["account"], where: { account: only ? { in: only.map(id => `maker:${id}:payable`) } : PAYABLE }, _sum: { amount: true } });
   const owed = new Map(sums.map(({ account, _sum }) => [account.slice(PAYABLE.startsWith.length, -PAYABLE.endsWith.length), -(_sum.amount ?? 0n)] as const).filter(([, cents]) => cents));
-  const leaving = await tx.moneyLeaving.findMany({ where: { userId: { in: [...owed].filter(([, cents]) => cents > 0n).map(([userId]) => userId) } }, select: { userId: true } });
-  for (const [userId, lost] of await lossesOf(tx, leaving.map(({ userId }) => userId))) {
-    const left = owed.get(userId)! - lost;
+  const people = [...owed].filter(([, cents]) => cents > 0n).map(([userId]) => userId);
+  const leaving = await tx.moneyLeaving.findMany({ where: { userId: { in: people } }, select: { userId: true } });
+  const losses = await lossesOf(tx, leaving.map(({ userId }) => userId));
+  const waits = await payWaits(tx, people, new Date(clock.epochMs()));
+  for (const userId of people) {
+    const left = owed.get(userId)! - (losses.get(userId) ?? 0n) - (waits.get(userId) ?? 0n);
     owed.set(userId, left > 0n ? left : 0n);
   }
   return owed;
@@ -134,11 +139,11 @@ async function peopleWith(tx: LedgerTx, owed: ReadonlyMap<string, bigint>, clock
  */
 export async function peopleOwed(tx: LedgerTx, clock: Clock = systemClock, only?: string): Promise<PersonOwed[]> {
   const ids = only === undefined ? only : [only];
-  return peopleWith(tx, await owedNow(tx, ids), clock, ids);
+  return peopleWith(tx, await owedNow(tx, clock, ids), clock, ids);
 }
 /** The same of each of these people, also of those who are owed nothing. Money and a statement read it, so nobody is told another amount than payday pays. */
 export async function payeesOf(ids: readonly string[], clock: Clock = systemClock, tx: LedgerTx = prisma()): Promise<Map<string, PersonOwed>> {
-  const owed = await owedNow(tx, ids);
+  const owed = await owedNow(tx, clock, ids);
   return new Map((await peopleWith(tx, new Map(ids.map(id => [id, owed.get(id) ?? 0n])), clock, ids)).map(person => [person.userId, person]));
 }
 
@@ -178,6 +183,34 @@ export const whoIsPaid = async (tx: LedgerTx, month: Month, clock: Clock = syste
   const state = payState(person, month);
   return { userId: person.userId, owedCents: person.owedCents, state, wayId: isListed(state) ? wayFor(person.ways, month)!.id : null };
 });
+
+/** A person with a creator statement counts as a creator, including when they also make games. */
+export async function paidCreators(ids: string[], month: Month): Promise<Set<string>> {
+  const rows = await prisma().creatorStatement.groupBy({ by: ["creatorUserId"],
+    where: { creatorUserId: { in: ids }, period: { lte: month }, ledgerPeriod: { state: "final" } } });
+  return new Set(rows.map(row => row.creatorUserId));
+}
+
+/** Only aggregate counts leave the store. Refunds count people, even when a payment covered several games. */
+export async function creatorLooks(month: Month) {
+  return prisma().$queryRaw<{ id: string; open: boolean; people: number; games: number; few: boolean; young: boolean; refunded: boolean }[]>`
+    WITH recent AS (
+      SELECT period FROM "LedgerPeriod" WHERE state = 'final' AND period <= ${month} ORDER BY period DESC LIMIT 3
+    ), counts AS (
+      SELECT p."creatorUserId" AS id, count(*) AS n, count(DISTINCT p."playerUserId")::int AS people,
+        count(DISTINCT p."gameId")::int AS games,
+        count(DISTINCT p."playerUserId") FILTER (WHERE p.period = ${month} AND u."createdAt" > p.at - interval '30 days') * 2
+          > count(DISTINCT p."playerUserId") FILTER (WHERE p.period = ${month}) AS young,
+        count(DISTINCT p."playerUserId") FILTER (WHERE p.period = ${month} AND EXISTS (
+          SELECT FROM "MoneyBack" b WHERE b."moneyInId" = p."moneyInId" AND b.kind = 'refund'
+        )) >= 3 AS refunded
+      FROM "PlayerCounted" p JOIN recent USING (period) JOIN "User" u ON u.id = p."playerUserId"
+      GROUP BY p."creatorUserId"
+    )
+    SELECT id, EXISTS (SELECT FROM "User" creator WHERE creator.id = counts.id AND creator.status <> 'deleted') AS open,
+      people, games, n >= 3 AND people * 2 <= n AS few, young, refunded
+    FROM counts WHERE young OR refunded OR (n >= 3 AND people * 2 <= n) ORDER BY id`;
+}
 
 /** What the second person says yes to. */
 export interface AgreedList { count: number; totalCents: bigint; hash: string }

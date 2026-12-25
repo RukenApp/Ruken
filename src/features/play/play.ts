@@ -9,6 +9,7 @@ export { deviceOf, mayPlay, playBasis, type PlayBasis, type PlayGame, type PlayV
 export { type PlaySettings, type BeatResult } from "./sessions.ts";
 export { GAME_FRAME_ALLOW, GAME_FRAME_SANDBOX } from "./frame.ts";
 export { playedBy, playedSecondsOf } from "./played.ts";
+export { forgetPulse, makersPulse, playingNow, pressedPulse, pulseCard, pulseOpen, setPlayingNow } from "./playing-now.ts";
 export { playRepository } from "./repository.ts";
 export { countedMs, LONGEST_COUNTED_GAP_MS, PLAY_SESSION_LIFE_MS } from "./time.ts";
 
@@ -18,8 +19,8 @@ export function playOf(settings: PlaySettings) {
 }
 
 // Neither endpoint needs the signing secret.
-export function takeBeat(input: Parameters<typeof recordBeat>[2]) {
-  return recordBeat(playRepository(), systemClock, input);
+export function takeBeat(input: Parameters<typeof recordBeat>[2], follow?: Parameters<typeof playRepository>[1], clock = systemClock) {
+  return recordBeat(playRepository(undefined, follow), clock, input);
 }
 
 /** The token check of a beat, for anything else a page sends about its play. */

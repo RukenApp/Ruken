@@ -15,6 +15,7 @@
     picture,
     below,
     href,
+    external = false,
     onclick,
   }: {
     title: string;
@@ -28,8 +29,10 @@
     below?: Snippet;
     /** Where the row goes, when it goes to an address. */
     href?: string;
+    external?: boolean;
     onclick?: () => void;
   } = $props();
+  const externalRel = "external noopener noreferrer";
 </script>
 
 {#snippet inside()}
@@ -45,7 +48,8 @@
 
 {#if href}
   <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The caller supplies the full address. -->
-  <a class="row" {href} data-state={fresh ? "new" : "rest"}>{@render inside()}</a>
+  <a class="row" {href} target={external ? "_blank" : undefined} rel={external ? externalRel : undefined}
+    data-state={fresh ? "new" : "rest"}>{@render inside()}</a>
 {:else if onclick}
   <button type="button" class="row" data-state={fresh ? "new" : "rest"} {onclick}>{@render inside()}</button>
 {:else}

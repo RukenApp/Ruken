@@ -5,12 +5,33 @@ import { execFileSync } from "node:child_process";
 import { COMMANDS, main } from "../../packages/ruken/cli.js";
 import { achievements } from "../../packages/ruken/words/achievements.js";
 import { slashed } from "../../scripts/paths.ts";
+import { gate, ROUTES, type Address } from "../../src/features/creators/gates.ts";
+import { PULSE_SINCE } from "../../src/features/play/playing-now.ts";
 
 const directory = "packages/ruken/parity";
 type Row = { id: string; command: string; mcp: string | null; built: boolean; actions: string[] };
 const rows: Row[] = readdirSync(directory).filter(name => name.endsWith(".json") && name !== "not-carried.json")
   .flatMap(name => JSON.parse(readFileSync(join(directory, name), "utf8")));
 const exceptions: { action: string; why: string }[] = JSON.parse(readFileSync(join(directory, "not-carried.json"), "utf8"));
+
+/** Whether a route of creators is still shut on ruken.io. Its command comes with the change that opens it, and not before. */
+const shut = (action: string) => {
+  const address = "/" + action.split("#")[0]!;
+  return Object.hasOwn(ROUTES, address) && !gate({ auth: { production: true } }, address as Address);
+};
+
+/**
+ * Presses that are a 404 on ruken.io until the owner's day, each with its gate and that gate's day. Their command comes with the PR that
+ * opens the gate, so nobody has a command that can't work yet. From the day on they need one like every other press.
+ */
+const waiting: { action: string; gate: string; since: string | null }[] = [
+  { action: "api/make/[game]/playing-now#PUT", gate: "PULSE_SINCE", since: PULSE_SINCE },
+];
+/** The presses with no command, each with its gate when that is what has opened. */
+const missing = (actions: string[], covered: ReadonlySet<string>, gates = waiting) => actions.filter(action => !covered.has(action)).flatMap(action => {
+  const gate = gates.find(one => one.action === action);
+  return !gate ? [action] : gate.since === null ? [] : [action + ", as " + gate.gate + " has a day"];
+});
 
 const asked = "\nWe'll tell you in your Studio inbox when it's checked.";
 
@@ -20,7 +41,7 @@ it("covers every maker endpoint, form action and game state action", async () =>
     expect(why.length).toBeGreaterThan(0);
     covered.add(action);
   }
-  const actions = [];
+  const actions: string[] = [];
   for (const folder of ["make", "api/make"]) {
     const root = join("src/routes", folder);
     for (const file of readdirSync(root, { recursive: true, encoding: "utf8" }).map(path => slashed(path))) {
@@ -36,11 +57,23 @@ it("covers every maker endpoint, form action and game state action", async () =>
     }
   }
   expect(actions.length).toBeGreaterThan(30);
-  expect(actions.filter(action => !covered.has(action))).toEqual([]);
+  expect(missing(actions.filter(action => !shut(action)), covered)).toEqual([]);
+  expect([...covered].filter(shut)).toEqual([]);
+  // The list names only what is there.
+  expect(waiting.filter(({ action }) => !actions.includes(action))).toEqual([]);
   for (const row of rows) {
     expect(row.built).toBe(true);
     expect(COMMANDS.some(command => command.name === row.command.split(" ")[0]), row.command).toBe(true);
   }
+});
+
+it("wants a command for a press that waited, once its gate has a day", () => {
+  const action = "api/make/[game]/new#PUT", none = new Set<string>(), gate = (since: string | null) => [{ action, gate: "NEW_SINCE", since }];
+  expect(missing([action], none, gate(null))).toEqual([]);
+  expect(missing([action], none, gate("2027-01-31"))).toEqual([action + ", as NEW_SINCE has a day"]);
+  expect(missing([action], new Set([action]), gate("2027-01-31"))).toEqual([]);
+  // One that isn't on the list never waits.
+  expect(missing([action], none, [])).toEqual([action]);
 });
 
 it("offers exactly the parity tools over stdio", () => {
@@ -211,7 +244,8 @@ it("reads money and asks about it through the CLI and MCP with the same requests
 
   // The routes only read but for the one that asks, and no tool or command changes who gets money or where it goes.
   const root = "src/routes/api/v1/money", routes = readdirSync(root, { recursive: true, encoding: "utf8" }).map(path => slashed(path)).filter(path => path.endsWith("+server.ts"));
-  expect(routes).toHaveLength(4);
+  expect(routes).toHaveLength(5);
+  expect(routes).toContain("creators/+server.ts");
   for (const route of routes) expect(Object.keys(await import("../../" + join(root, route))), route).toEqual([route.startsWith("questions/") ? "POST" : "GET"]);
   expect(rows.filter(({ command }) => command.split(" ")[0] === "money").map(({ mcp, actions }) => [mcp, actions])).toEqual([["show_money", []], ["show_statement", []], ["show_shares", []], ["ask_about_money", []]]);
 });

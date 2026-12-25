@@ -1,4 +1,6 @@
 import { error } from "@sveltejs/kit";
+import { gate } from "../../../features/creators/creators.ts";
+import { dealsOf } from "../../../features/money/store/creator-pool.ts";
 import type { PageServerLoad } from "./$types";
 import { fansOpen, moneyOn, monthOf, publicSplit, rulesFor, sharesOpen } from "../../../features/money/money.ts";
 import { openPageOf } from "../../../features/profiles/profiles.ts";
@@ -13,6 +15,7 @@ export const load: PageServerLoad = async ({ locals, params, parent, setHeaders 
   const handle = params.handle.slice(1), maker = await openPageOf(handle, locals.viewer);
   const split = maker && await publicSplit(maker, locals.viewer?.userId ?? null);
   if (!split) error(404);
-  const { extraPercent } = rulesFor(monthOf(systemClock.epochMs()));
-  return { handle, split, extraPercent, paid: moneyOn(locals.root), fans: fansOpen(locals.root), title: pickMoneyWords((await parent()).languages).title, backTo: "/@" + handle };
+  const month = monthOf(systemClock.epochMs()), { extraPercent } = rulesFor(month);
+  const pool = maker && gate(locals.root, "pool") ? (await dealsOf([maker]))(maker, month)?.percent : undefined;
+  return { handle, split, extraPercent, ...pool && { pool }, paid: moneyOn(locals.root), fans: fansOpen(locals.root), title: pickMoneyWords((await parent()).languages).title, backTo: "/@" + handle };
 };

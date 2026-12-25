@@ -43,16 +43,19 @@
   let typed = $state(untrack(() => view.at)), language = $state(false), toast = $state({ message: "", bad: false }), who = $state(start?.who ?? ""), asking = $state(false), top: HTMLElement;
 
   const money = (cents: number) => dollars(cents, locale), named = (month: string) => monthOf(month + "-15", locale);
-  const { studio, game, month } = $derived(view), people = $derived(studio?.people ?? []), left = $derived(BigInt(game?.left ?? 0));
+  const { studio, game, month, creator } = $derived(view), people = $derived(studio?.people ?? []), left = $derived(BigInt(game?.left ?? 0));
   const share = $derived({ cents: BigInt(game?.cents ?? 0), weight: BigInt(game?.weight ?? 0) });
   const broughtBy = ({ weight }: PlaysAccount) => Number(broughtCents([BigInt(weight)], share));
   const sumOf = ({ id, weight, held }: PlaysAccount) => ({ userId: id, weight: BigInt(weight), held }), free = (one: PlaysAccount) => canTick(sumOf(one), share);
   /** What is ticked and can still be held. Somebody else can hold one while this page is open. */
   const picked = $derived(game?.accounts?.filter(one => ticked.includes(one.id) && free(one)) ?? []), brought = $derived(tickedCents(picked.map(sumOf), share).cents);
   /** What each of the three comes to, as the server will work it out. */
-  const comes = $derived({ ticked: heldCents(left, people, brought), game: heldCents(left, people), month: studio?.owed ?? 0 });
+  const selected = $derived(creator?.players.filter(p => ticked.includes(p.id)) ?? []);
+  const available = (players: { cents: number }[]) => Math.min(studio?.owed ?? 0, players.reduce((n, p) => n + p.cents, 0));
+  const comes = $derived(creator ? { ticked: available(selected), game: 0, month: available(creator.players) }
+    : { ticked: heldCents(left, people, brought), game: heldCents(left, people), month: studio?.owed ?? 0 });
   const maker = $derived(studio?.name ?? words.shell.left), title = $derived(game ? game.name ?? w.game : "");
-  const full = $derived(picked.length >= MOST_TICKED);
+  const full = $derived((creator ? selected : picked).length >= MOST_TICKED);
   const list = (at = view.at) => here + playsQuery({ month: month ?? "", at });
 
   const less = (cents: number) => left ? desk.hold.most(money(cents)) : desk.hold.already;
@@ -86,7 +89,7 @@
       return;
     }
     [saving, says] = [true, ""];
-    const owed = studio.owed, answer = await holdIt({ studio: studio.id, month, reason: reason as HoldReason, note: note.trim(), owed, ...what !== "month" && game && { game: game.id }, ...what === "ticked" && { people: picked.map(({ id }) => id) } }, words);
+    const owed = studio.owed, answer = await holdIt({ studio: studio.id, month, reason: reason as HoldReason, note: note.trim(), owed, ...creator && { creator: creator.id }, ...what !== "month" && game && { game: game.id }, ...what === "ticked" && { people: (creator ? selected : picked).map(({ id }) => id) } }, words);
     await onagain();
     await tick();
     saving = false;
@@ -103,11 +106,33 @@
   }
 </script>
 
-<StaffPage {onback} title={game ? w.title(title) : desk.hold.title} room="money_held" back={game ? list() : "/staff/money-held"} phase={saving ? "saving" : what || asking ? "asking" : month ? "ready" : "empty"} blocked={!!what}>
+<StaffPage {onback} title={game ? w.title(title) : desk.hold.title} room="money_held" back={game || creator ? list() : "/staff/money-held"} phase={saving ? "saving" : what || asking ? "asking" : month ? "ready" : "empty"} blocked={!!what}>
   <!-- The card with the whys is in this column, so what is around it is kept from the keys one by one. -->
   <div class="plays" tabindex="-1" bind:this={top}>
     {#if !month}
       <EmptyState icon="lock" title={desk.hold.none} line={w.notFinal} />
+    {:else if creator && studio}
+      <Tile title={maker}>
+        <p>{desk.hold.source(creator.source ?? words.shell.left)} · {named(month)}</p>
+        <p>{desk.hold.players(creator.players.length)} · {desk.hold.most(money(comes.month))}</p>
+      </Tile>
+      <div class="list">
+        {#each creator.players as one (one.id)}
+          {@const on = ticked.includes(one.id)}
+          <article>
+            <PickBox {on} about={uid + one.id} disabled={saving || full && !on} onclick={() => pick(one.id)} />
+            <div id={uid + one.id}><Row title={w.made(dayOf(one.made, locale))} line={one.came ? desk.hold.came(dayOf(one.came, locale)) : undefined} value={money(one.cents)} /></div>
+          </article>
+        {/each}
+      </div>
+      <div class="bar">
+        {#if selected.length}
+          <p>{w.ticked(selected.length, money(comes.ticked))}</p>
+          <Button wide data-hold="ticked" state={comes.ticked ? "rest" : "disabled"} onclick={() => open("ticked")}>{w.hold(money(comes.ticked))}</Button>
+        {:else}
+          <Button wide data-hold="month" state={comes.month ? "rest" : "disabled"} onclick={() => open("month")}>{w.hold(money(comes.month))}</Button>
+        {/if}
+      </div>
     {:else if game && studio}
       <p>{[maker, named(month), w.share(money(game.cents))].join(" · ")}</p>
       {#if !game.accounts}
@@ -162,6 +187,13 @@
           {:else}<p>{w.nothing}</p>{/if}
         </Tile>
       {/if}
+      {#if view.creators?.length}
+        <Tile title={desk.hold.creators}>
+          {#each view.creators as one (one.id)}
+            <Row title={one.name ?? words.shell.left} href={here + playsQuery({ month, at: view.at, creator: one.id })} />
+          {/each}
+        </Tile>
+      {/if}
       {#if view.games.length}
         <Tile title={words.find.games}>
           <div>{#each view.games as one (one.id)}<Row icon="games" title={one.name ?? w.game} line={one.studio ?? words.shell.left} value={money(one.cents)} href={here + playsQuery({ month, at: view.at, game: one.id })} />{/each}</div>
@@ -174,7 +206,7 @@
 {#if what && studio && month}
   {@const cents = comes[what]}
   <Card open scrolls look="solid" title={desk.hold.ask(maker, money(cents))} busy={saving} holdsWords={!!note.trim()} onlanguage={() => language = true} onclose={close}>
-    <p>{what === "month" ? desk.hold.whole(named(month), people.length) : desk.hold.part(named(month), title)}</p>
+    <p>{creator ? desk.hold.source(creator.source ?? words.shell.left) : what === "month" ? desk.hold.whole(named(month), people.length) : desk.hold.part(named(month), title)}</p>
     <p>{desk.hold.safe}{view.two ? " " + desk.hold.safeTwo : ""}</p>
     <section inert={saving}><h3>{desk.hold.why}</h3><ChoiceList label={desk.hold.why} {choices} bind:value={() => reason, one => { reason = one; says = ""; }} /></section>
     <TextArea label={desk.hold.note} hint={desk.hold.noNames} most={HOLD_NOTE_LONGEST} disabled={saving} bind:value={note} oninput={() => says = ""} />

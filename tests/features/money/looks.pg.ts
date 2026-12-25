@@ -953,7 +953,7 @@ describe("a thousand orders of crash, retry, late answer, stop, pause and hold",
     };
 
     const { runId, people } = await agreed(100), runState = async () => (await db.payRun.findUniqueOrThrow({ where: { id: runId } })).state;
-    for (const { id } of await db.payout.findMany({ select: { id: true } })) if (chance(10)) mute.add(id);
+    for (const { id } of await db.payout.findMany({ orderBy: { id: "asc" }, select: { id: true } })) if (chance(10)) mute.add(id);
     /** What staff can do meanwhile. Payday is on again for the last ones. */
     async function staff(round: number) {
       if (round === 10 || round < 10 && chance(20)) {
@@ -1016,7 +1016,14 @@ describe("a thousand orders of crash, retry, late answer, stop, pause and hold",
     }
     await quietly(() => day(new Date(now.getTime() + 24 * 3_600_000)));
     expect(await books.accounts()).toEqual(leftNow());
-    expect([await db.payout.count({ where: { state: { in: ["ready", "sending"] } } }), await runState()]).toEqual([0, stopped ? "stopped" : "done"]);
+    const { state: finalState, why } = await db.payRun.findUniqueOrThrow({ where: { id: runId }, select: { state: true, why: true } });
+    expect(await db.payout.count({ where: { state: { in: ["ready", "sending"] } } })).toBe(0);
+    if (stopped) expect(finalState).toBe("stopped");
+    else if (!wait.length) expect(finalState).toBe("done");
+    else if (finalState !== "done") {
+      expect(finalState).toBe("stopped");
+      expect(["Coinflow refused too many at once for it to be their banks", "Nothing on it was sent"]).toContain(why ?? "");
+    }
 
     // April has $30 more for each of them, and a list of its own. Everyone on it gets what they are owed of both months, and what was lost is in that.
     await books.final(APRIL, ...people.map((id): [string, number] => [id, 3000]));

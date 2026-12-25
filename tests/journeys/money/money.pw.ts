@@ -19,10 +19,11 @@ test("a maker sees what they earned and when it's paid", async ({ page }) => {
     await expect(page).toHaveURL(/\/studio\/money$/);
     await expect(money(page)).toHaveAttribute("data-pay", "ready");
     await waitForState(pageRoot(page), "ready");
-    await expect(page.locator(".stat").first()).toContainText("$82.25");
+    // August paid $1.12 each to the clip and stream before the studio split.
+    await expect(page.locator(".stat").first()).toContainText("$80.90");
     // October made this and waits for its statement.
     await expect(page.locator(".stat", { hasText: "October so far" })).toContainText("$62.23");
-    await expect(page.locator("[data-statements] li")).toHaveText([/September 2026 · part of your share waits\s*\$66\.84/, /August 2026 · final\s*\$74\.76/]);
+    await expect(page.locator("[data-statements] li")).toHaveText([/September 2026 · part of your share waits\s*\$66\.84/, /August 2026 · final\s*\$72\.52/]);
     await expect(page.locator("[data-shares] li")).toHaveText([/You\s*60%/, /Test Wilhelmina Vandenberghe-Okonkwo-Lee\s*40%/]);
     await expect(page.locator("[data-held]")).toContainText("$2.71 waits while we look");
     await checkPage(page);
@@ -33,9 +34,9 @@ test("someone who shares a studio's money sees the studio's and only their own p
   const wilhelmina = await signInAs(page, "wilhelmina");
   try {
     await openApp(page, "/studio/money");
-    await expect(page.locator(".stat").first()).toContainText("$54.83");
+    await expect(page.locator(".stat").first()).toContainText("$53.94");
     await expect(page.locator("[data-statements] li").first()).toContainText("$66.84");
-    expect(await page.content()).not.toContain("82.25");
+    expect(await page.content()).not.toContain("80.90");
     await checkPage(page);
   } finally { await wilhelmina.out(); }
 });

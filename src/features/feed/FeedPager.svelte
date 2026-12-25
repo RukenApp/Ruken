@@ -27,8 +27,21 @@
     if (count === 0 || count < previous || at === previous) pager.scrollTop = at * pager.clientHeight;
     previous = count;
   });
+  let height = 0;
+  function resize() {
+    if (covered || !pager.clientHeight) return false;
+    if (!height) {
+      height = pager.clientHeight;
+      return false;
+    }
+    if (pager.clientHeight === height) return false;
+    height = pager.clientHeight;
+    pager.scrollTop = index * height;
+    return true;
+  }
   function scroll() {
-    if (!pager.clientHeight) return;
+    // WebKit can scroll before the resize observer runs.
+    if (!pager.clientHeight || resize()) return;
     moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     cancelAnimationFrame(frame);
     const top = pager.scrollTop;
@@ -46,13 +59,17 @@
         });
       });
   }
-  export function restore(at: number) { pager.scrollTop = at * pager.clientHeight; }
+  export function restore(at: number) {
+    height = pager.clientHeight;
+    pager.scrollTop = at * height;
+  }
   export function move(by: number) {
     const at = Math.min(items.length, Math.max(0, index + by));
     if (at === index) return;
     moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+    height = pager.clientHeight;
     pager.scrollTo({
-      top: at * pager.clientHeight,
+      top: at * height,
       behavior: moving ? "smooth" : "instant",
     });
   }
@@ -60,10 +77,17 @@
   // one swiped before this script arrived: keep its place.
   let early = true;
   $effect(() => {
-    if (!covered) untrack(() => early && pager.scrollTop ? scroll() : restore(index));
+    if (covered) {
+      height = 0;
+      return;
+    }
+    untrack(() => early && pager.scrollTop ? scroll() : restore(index));
     early = false;
   });
   onMount(() => {
+    if (!covered) height = pager.clientHeight;
+    const sizes = new ResizeObserver(resize);
+    sizes.observe(pager);
     const record = (entries: PerformanceEntry[]) => {
       for (const entry of entries)
         if (entry.name.startsWith(location.origin + "/media/") && entry.name.endsWith(".mp4"))
@@ -73,13 +97,14 @@
     const observer = new PerformanceObserver((list) => record(list.getEntries()));
     observer.observe({ entryTypes: ["resource"] });
     return () => {
+      sizes.disconnect();
       observer.disconnect();
       cancelAnimationFrame(frame);
     };
   });
 </script>
 
-<div class="pager" tabindex="-1" data-moving={covered ? undefined : moving ? "yes" : "no"} data-pad={covered ? undefined : "line"} bind:this={pager} onscroll={scroll}>
+<div class="pager" inert={covered} tabindex="-1" data-moving={covered ? undefined : moving ? "yes" : "no"} data-pad={covered ? undefined : "line"} bind:this={pager} onscroll={scroll}>
   {#each items as item, i (item.entryKey)}
     <section data-id={item.id} data-entry={item.entryKey} data-slug={item.slug} data-current={!covered && i === index} inert={i !== index}>
       {#if Math.abs(i - index) <= 1}

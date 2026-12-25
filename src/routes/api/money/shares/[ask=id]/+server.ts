@@ -25,7 +25,7 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
     const { userId } = locals.viewer;
     // Where nobody can ask, a press for no ask writes nothing.
     if (!sharesOpen(locals.root) && !await isShareAsk(params.ask)) return empty(404);
-    if (!await takeShareChange(userId)) return Response.json({ outcome: "many" });
+    if (!(await takeShareChange(userId)).allowed) return Response.json({ outcome: "many" });
     const outcome = await answerShares(params.ask, userId, reply, undefined, isSeen(seen) ? seen : undefined);
     // An answer that waited for a take-back comes too late, and one can be taken back right after it. By then the ask isn't theirs to see.
     const ask = outcome === "missing" ? null : await shareAskFor(params.ask, userId);

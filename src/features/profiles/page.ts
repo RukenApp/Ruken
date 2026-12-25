@@ -1,6 +1,9 @@
 import { pickProfileWords } from "../../lib/words/profiles/index.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
+import type { AppRoot } from "../../lib/server/root.ts";
+import { creatorStudio, fileAddress, gate, myChannels, postsOfPerson, streamsHidden, streamsOf, watchedOf, type PostCard } from "../creators/creators.ts";
+import { apartOf } from "../people/people.ts";
 import { cleanLinkUrl, siteNameOf } from "./links.ts";
 import { bannerUrl } from "./banner.ts";
 import { ownPictures } from "./checks.ts";
@@ -9,7 +12,7 @@ import { isPhotoKey, photoUrl } from "./photo.ts";
 import { socialSiteOf } from "./social.ts";
 import { pageLook } from "./themes.ts";
 import { profileRepository } from "./repository.ts";
-import type { FollowCursor, FollowPage, FollowTab, MakerPage, PersonTab, Visitor } from "./ports.ts";
+import type { FanClips, ProfileChannel, FollowCursor, FollowPage, FollowTab, MakerPage, PersonTab, Visitor } from "./ports.ts";
 
 type Audience = NonNullable<Awaited<ReturnType<ReturnType<typeof profileRepository>["audience"]>>>;
 
@@ -36,9 +39,47 @@ export async function personItems(handle: string, viewer: Visitor, tab: PersonTa
   return userId === null ? null : rows.items(userId, viewer, tab, offset);
 }
 
+type Reader = Pick<AppRoot, "auth"> & { cookie(): string | null };
+
+async function channelsFor(reader: Reader, userId: string, cards: PostCard[], clock: Clock): Promise<ProfileChannel[]> {
+  const linked = await myChannels(userId);
+  if ((!linked.twitch && !linked.kick) || await streamsHidden(userId)) return [];
+  const channels: ProfileChannel[] = [];
+  for (const place of ["twitch", "kick"] as const) {
+    const channel = linked[place];
+    if (!channel || channel.gone) continue;
+    const service = streamsOf(reader, place, clock);
+    if (service.name === "off") continue;
+    const href = service.pages(channel.name, new URL(reader.auth.baseURL).hostname).channel.href;
+    const card = cards.find(({ seen, about }) => seen.state === "live" && !seen.hidden &&
+      "place" in about && about.place === place && about.channel === channel.name);
+    channels.push({ place, name: channel.name, href, live: card ? { post: card.seen.post, game: card.game.name } : null });
+  }
+  return channels.sort((a, b) => Number(!!b.live) - Number(!!a.live));
+}
+
+/** The page has already checked friendship and blocks. Only a creator gets studio states, never the reason or their private numbers. */
+async function clipsFor(reader: Reader, userId: string, viewer: Visitor, friend: boolean, clock: Clock, cards: PostCard[]): Promise<FanClips | null> {
+  if (viewer?.userId === userId) {
+    const studio = await creatorStudio(reader, viewer, reader.cookie(), clock);
+    if (!studio?.clips?.some(clip => clip.state !== "draft")) return null;
+    return { own: true, canPost: !studio.tooYoung, clips: studio.clips.map(({ id, game, state, poster }) => ({
+      id, name: game.name, state, poster,
+    })) };
+  }
+  const visible = cards.flatMap(({ seen, game }) =>
+    seen.kind === "clip" && seen.as === "anyone" && seen.files === "signed" && (!seen.nicknameOnly || friend)
+      ? [{ seen, name: game.name }] : []);
+  if (!visible.length) return null;
+  const watched = await watchedOf(visible.map(card => card.seen)), cookie = reader.cookie();
+  return { own: false, canPost: false, clips: visible.map(({ seen, name }) => ({
+    id: seen.post, name, state: null, poster: fileAddress(reader, seen, "poster.jpg", cookie, clock), watched: watched.get(seen.post) ?? 0,
+  })) };
+}
+
 /** `earns` is whether an achievement can be earned here. Without it "Just earned" says nothing, even to the person themselves. */
 export async function makerPage(handle: string, viewer: Visitor, clock: Clock = systemClock,
-  rows = profileRepository(clock), languages: readonly string[] = [], earns = false): Promise<MakerPage | null> {
+  rows = profileRepository(clock), languages: readonly string[] = [], earns = false, reader?: Reader): Promise<MakerPage | null> {
   const page = await rows.page(handle, viewer);
   if (!page) return null;
   const { blockedMe, blocked, muted, restricted } = await rows.relationTo(viewer?.userId ?? null, page.userId);
@@ -78,7 +119,16 @@ export async function makerPage(handle: string, viewer: Visitor, clock: Clock = 
       if (site) details.social.push({ id, title, site });
     } else details.links.push({ id, title, gameOn: kind === "game_elsewhere" ? siteNameOf(url, sites) : null });
   }
-  return { ...top, sections, details, games, ...activity.length ? { activity } : {}, ...takenDown ? { takenDown } : {} };
+  const result = { ...top, sections, details, games, ...activity.length ? { activity } : {}, ...takenDown ? { takenDown } : {} };
+  if (!reader || privacy === "friends" || muted) return result;
+  const streams = adult && gate(reader, "streams", undefined, undefined, clock), uploads = gate(reader, "uploads", undefined, undefined, clock);
+  const asker = viewer && { ...viewer, apart: await apartOf(viewer.userId) };
+  const cards = streams || (uploads && !own) ? await postsOfPerson(reader, asker, page.userId, clock) : [];
+  const [fanClips, channels] = await Promise.all([
+    uploads && clipsFor(reader, page.userId, viewer, relation === "friend", clock, cards),
+    streams ? channelsFor(reader, page.userId, cards, clock) : [],
+  ]);
+  return { ...result, ...fanClips ? { fanClips } : {}, ...channels.length ? { channels } : {} };
 }
 
 export async function outgoing(id: string, viewer: Visitor, clock: Clock = systemClock, rows = profileRepository(clock)) {

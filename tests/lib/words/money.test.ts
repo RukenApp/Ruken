@@ -138,11 +138,23 @@ it("writes a studio's address with its @", () => {
 
 it("leaves out what the owner cut, what isn't approved, and any amount or time we'd have to keep", () => {
   for (const { at, text } of [...makers, ...staff]) {
-    expect(text, at).not.toMatch(/Ruken AI|\bcreators?\b|\bRemind\b|Bitcoin|Solana|\bSSN\b|Social Security|digital dollar/i);
+    expect(text, at).not.toMatch(/Ruken AI|\bRemind\b|Bitcoin|Solana|\bSSN\b|Social Security|digital dollar/i);
     expect(text, at).not.toMatch(/\$\d/);
     expect(text, at).not.toMatch(/\b(he|she|him|his|her)\b/i);
     // The Privacy lines ship with the units that keep the facts, on the owner's date.
     expect(text, at).not.toMatch(/without your name|Who brought you|Who shares your studio's money/);
   }
   for (const { at, text } of makers) expect(text, at).not.toMatch(/\b(in|within) (\d|an? )/i);
+});
+
+it("names creators only in the pool, its statements and questions, the split, inbox, payday and creator holds", () => {
+  expect([...makers, ...staff].filter(({ text }) => /\bcreators?\b/i.test(text)).map(({ at }) => at)).toEqual([
+    "money.held.creator", "money.earned.home", "money.earned.line", "money.statement.lines.creators", "money.statement.lines.creators-back",
+    "money.statement.more.creators", "money.statement.more.creators-back",
+    ...["line", "change", "paid", "payout", "who", "limited", "title", "wants", "before", "stops"].map(key => "money.pool." + key),
+    "money.shares.wrong.pool", "money.split.pool", "money.inbox.pool", "money.inbox.earned",
+    "moneydesk.hold.creators", "moneydesk.hold.source", "moneydesk.hold.creatorTwo", "moneydesk.payday.roles", "moneydesk.who.heldCreator",
+  ]);
+  expect(money.pool.paid("$1.88", 1)).toBe("$1.88 to 1 creator");
+  expect(money.pool.ended).not.toMatch(/said no|refused|rejected/i);
 });

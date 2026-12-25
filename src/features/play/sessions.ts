@@ -74,7 +74,7 @@ export async function provenSession(repository: PlayRepository, clock: Clock, { 
   return { gameId, userId, basis };
 }
 
-export type BeatResult = "recorded" | "too_soon" | "over" | "unknown";
+export type BeatResult = "recorded" | "follow" | "too_soon" | "over" | "unknown";
 
 export async function recordBeat(
   repository: PlayRepository, clock: Clock, input: SessionProof & { attentive: boolean },

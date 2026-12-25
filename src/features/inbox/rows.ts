@@ -1,10 +1,11 @@
+import { pickCreatorsWords, type CreatorsWords } from "../../lib/words/creators/index.ts";
 import { careLines, type InboxWordsShape } from "../../lib/words/inbox/index.ts";
 import type { ProfileWords } from "../../lib/words/profiles/index.ts";
 import type { IconName } from "../../lib/ui/icons.ts";
 
 export type InboxFilter = "everything" | "answers" | "games";
 const kinds = ["help_answer", "talk_shared", "talk_reply", "review_answer", "review_liked", "talk_liked", "follower",
-  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome", "moderation", "refund", "care"] as const;
+  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome", "moderation", "refund", "care", "creator"] as const;
 export type NoticeKind = typeof kinds[number];
 /** What Ruken decided about them, by the database's own names. The Studio inbox shows the rest. */
 type Told = keyof InboxWordsShape["told"];
@@ -41,6 +42,7 @@ export interface InboxRow {
     via?: "ask" | "invite";
     answer?: "yes" | "no";
     told?: Told;
+    event?: Exclude<keyof CreatorsWords["notice"], "of">;
     /** A code, for `whys`. */
     reason?: string;
     /** The picture is a banner. */
@@ -124,6 +126,20 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
       const [icon, link] = told[about], more = w.toldMore[about as keyof typeof w.toldMore];
       return item((extra.banner ? w.toldBanner[about as keyof typeof w.toldBanner] : undefined) ?? w.told[about],
         [about === "appeal_changed" ? extra.reason && w.pickAgain : extra.reason && whyOf(about, extra.reason, w, own), more].filter(Boolean).join(" ") || undefined, link, icon, undefined, extra.strike);
+    }
+    case "creator": {
+      const { notice, broke, why } = pickCreatorsWords(w.locale);
+      const event = extra.event, reason = extra.reason;
+      if (!event || !Object.hasOwn(notice, event)) return item(w.toldOther, undefined, null, "info");
+      if (typeof notice[event] !== "string") return item(w.toldOther, undefined, null, "info");
+      if (event === "streams_on" || event === "streams_stopped")
+        return item(notice[event], undefined, "/studio/creator/streams", event === "streams_on" ? "check" : "info");
+      let line: string | undefined;
+      if (event === "failed" && reason && Object.hasOwn(broke, reason)) line = broke[reason as keyof typeof broke];
+      if (event === "sent_back" || event === "taken_down")
+        line = reason && Object.hasOwn(why, reason) ? why[reason as keyof typeof why].what : why.other.what;
+      return item(notice[event], game ? notice.of(game) : undefined, row.targetId ? "/studio/creator/clip/" + row.targetId : null,
+        event === "shown" ? "check" : "info", line);
     }
     case "care": return item(w.care.title, undefined, null, "heart", undefined, undefined, careLines(w, !!extra.canada));
     case "parent_answer": return extra.answer === "yes"

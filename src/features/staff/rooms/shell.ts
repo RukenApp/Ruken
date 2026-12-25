@@ -5,6 +5,7 @@ import { createChecks } from "../../checks/checks.ts";
 import { safetyRows } from "../../childsafety/childsafety.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { GameError, slugProblem } from "../../games/games.ts";
+import { gate } from "../../creators/creators.ts";
 import { moneyOn } from "../../money/money.ts";
 import { isMoney, may, roomAddress, ROOMS, roomsOf, type Power, type Room, type Subject } from "../jobs.ts";
 import type { Shell } from "./shell.browser.ts";
@@ -28,7 +29,7 @@ function access({ locals, params }: Event, power: Power) {
   const { slug } = params;
   if (slug !== undefined && slugProblem(slug)) throw missing();
   return {
-    staff, viewer, power, open, userId: staff.userId, slug: slug ?? "", checks: createChecks(locals.root), ai: locals.root.ai, pictures: locals.root.pictures, looker: locals.root.looker, looks: locals.root.looks,
+    staff, viewer, power, open, pool: isMoney(power) && gate(locals.root, "pool"), userId: staff.userId, slug: slug ?? "", checks: createChecks(locals.root), ai: locals.root.ai, pictures: locals.root.pictures, looker: locals.root.looker, looks: locals.root.looks,
     /** Stops here unless this person also has `power`, over the account the press is about when it has one. */
     needs(power: Power, on?: Subject) {
       if (!open(power) || !may(staff.job, staff.ticks, power, on)) throw missing();

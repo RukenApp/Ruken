@@ -26,6 +26,7 @@
 </script>
 
 <Story asChild name="SetUp up now"><SetUp {closed} {onback} {onagain} {view} /></Story>
+<Story asChild name="SetUp live streams"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: [...switches, { name: "live_streams", off: null }] }} /></Story>
 <Story asChild name="SetUp database down"><SetUp {closed} {onback} {onagain} view={down} /></Story>
 <Story asChild name="SetUp checking"><SetUp {closed} {onback} {onagain} {view} sample={{ checking: true }} /></Story>
 <Story asChild name="SetUp some off"><SetUp {closed} {onback} {onagain} view={{ ...view, switches: stopped("sign_ups", "ai_game_check") }} /></Story>
