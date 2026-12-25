@@ -1,0 +1,177 @@
+# Slice 11: Texts, help and apps — design and plan
+
+Status: **draft, waiting for the owner's yes.** No code, package, account or workflow has been changed for it.
+
+Roadmap "Slice 11: Texts, help and apps" in `docs/superpowers/plan.md`. Read at `main` `3e6cd2c9`. V1 is read at `fc1b05c3`: its apps, help chat and texts-not-email specs.
+
+Order of authority where sources differ: the newest dated owner line, then the approved mockup, then V1, then this spec.
+
+## Outcome
+
+- **Texts.** A person picks what Ruken texts them. Each text has one link at most, and STOP is honoured.
+- **Ask Ruken.** An AI helper answers from Ruken's own Help pages, in the inbox or by text. A person at Ruken takes over when needed.
+- **Apps.** The same screens on Android, iPhone, iPad, Mac, Windows and Linux, with alerts, links that open in the app, buying through the stores and Restore purchases.
+- Everything merges shut. Each gate opens on the owner's word, in a PR of its own.
+
+## Spend: free first
+
+Owner, 2026-12-25 19:54 UTC: "We do the Apple Developer and Google Play last - the app will be THOROUGLY tested for free until we start spending money."
+
+| What | Cost | When | Source |
+|---|---|---|---|
+| Apple Developer Program | $99 a year | **Last** (11g) | the plan, section 7 |
+| Google Play Console | $25 once | **Last** (11g) | the plan, section 7 |
+| US carrier registration for our notice texts (A2P 10DLC) | About $19.50 once and $1.50 a month for one low-volume campaign. A second campaign adds about $15 and $1.50 a month | **Asked on the kickoff card** | a [third-party guide](https://conduyt.com/resources/10dlc-registration/) that says it checked Twilio's prices on 2026-11-04. Twilio shows the real price before paying |
+| Claude Haiku for Ask Ruken | $0.10 a million tokens in, $0.50 a million out. About $1 for 1,000 answers, by our estimate | **Asked on the kickoff card.** Everything but the live answers is built and tested with a fake | Anthropic's list price, `claude-haiku-5-5` |
+| Signing the Windows app | About $10 a month | Last. Not in section 7 until now | [Microsoft](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options) |
+| Firebase, for Android alerts | Free, but it is a new outside account | 11c, with the owner's yes | |
+
+Out of Slice 11: live Coinflow payouts, the picture-check service and the unsafe-sites key. Each keeps its own card.
+
+## What the owner should know first
+
+1. **Account texts may not be arriving today.** The live Worker already sends texts of our own: "your password was changed", "sign-in is paused", "you already have an account", and the ask to a teen's parent. Twilio [blocks](https://www.twilio.com/docs/api/errors/30034) texts to US numbers from an ordinary number that isn't registered. We can't see Twilio from here, so this isn't confirmed. If our two numbers aren't registered, those texts are blocked now. Sign-in codes go through Verify and aren't affected.
+2. **Registration needs a tax ID.** With an EIN we register as a low-volume business. Without one, only a sole proprietor may register, with [one campaign](https://www.twilio.com/docs/messaging/compliance/a2p-10dlc) and [one number](https://www.twilio.com/docs/api/errors/30034), so one of our two numbers would have to go. V1's notes say the company wasn't formed yet; nothing here says whether it is now.
+3. **The Privacy page contradicts notice texts.** It says "We only text codes, notes about your account, and a teen's ask to their parent." New lines need the owner's yes before the texts gate opens. Carriers also read this page, and commonly refuse one that doesn't say numbers given for texts are never shared.
+4. **Some app parts can't be tested for free.** See "What free testing covers".
+5. **Apple may refuse an app that only wraps a website.** See "How the apps are built".
+
+## Packages to add
+
+Nothing is added until the owner says yes. Versions are npm's and crates.io's latest on 2026-12-25; each is pinned.
+
+| Where | Packages |
+|---|---|
+| The website and server | **None** for texts, help or push: plain `fetch`, as with Twilio, OpenAI, Didit and Coinflow. `@capacitor/core` 9.2.1 is loaded only inside the phone app, so web pages don't grow |
+| `apps/phone`, with its own lockfile | `@capacitor/core`, `cli`, `ios` and `android` 9.2.1; `@capacitor/app`, `push-notifications`, `browser`, `share`, `network`, `splash-screen` and `status-bar` 9.0.3; `@capacitor/haptics` 9.0.0 |
+| `apps/phone`, only at 11e | `@capgo/native-purchases` 9.0.1 (MPL-2.0). It talks to both stores directly. RevenueCat was passed over because it adds another company between us and the money |
+| `apps/desktop`, with its own lockfile | `@tauri-apps/cli` 2.13.1 and the Rust crates `tauri` 2.13.1, `tauri-plugin-single-instance` 2.5.5, `tauri-plugin-deep-link` 2.6.3, `tauri-plugin-window-state` 2.5.1, `tauri-plugin-notification` and `tauri-plugin-updater` 2.14.1 |
+
+`@capacitor/share` stays out of the feed: the owner said "nothing native: our own share panel" (2026-12-04 23:33 UTC). It is listed only for the store build, if review asks for it, and is dropped otherwise.
+
+Claude is also called with plain `fetch`, behind the existing `Writer` port in `src/lib/server/ai-writer.ts`. One small call doesn't need the SDK, and the other AI vendor here works the same way.
+
+## Mockups
+
+| Screen | Drawn and approved | Missing |
+|---|---|---|
+| Texts we send, in Settings, and after STOP | `profile.html#player.mine.snote`, `.nstop` | The carriers' words beside the switches: "Message and data rates may apply." Small, but a change to an approved card |
+| Our texts, and each text | `site.html#texts` | — |
+| Ask Ruken in the inbox, and from Help | `inbox.html#ruken`, `#ruken.gen` | — |
+| Staff: Help list, one chat, switches | `staff.html#helpq`, `#chat1`, `#switches` | A switch row for each app feature, copied from the rows there |
+| Get the apps, store pages, alerts, open in the app, no connection | `site.html#apps`, `#listing`, `#push`, `#openapp`, `#offapp` | — |
+| Buying and joining through a store, Restore purchases | `site.html#storebuy`, `join.html#join.app`, `profile.html#player.mine.smem.restored` | — |
+| Computer app | The screens are the website's | "A new version is ready" and "This version is too old". **Mockup first** |
+
+A renewal reminder is in the plan but isn't among the mockup's four switches. Membership is $0 and never renews, so it waits for the paid launch.
+
+## 11a. Texts
+
+- **Switches**, all off until turned on: Playtest invites, Answers from Ruken, New extras, Wishlist games coming out. Turning one on is the yes to be texted. We keep which words were shown, and when.
+- **Not offered under 18**, and sent between 9:00 and 20:00 in the person's own time, as V1 decided. The answer from a person at Ruken goes at once, because they asked.
+- **Which number.** Account texts and help use the account line. The other notices use the news line. `Texter` already has both.
+- **One text per notice.** `TextSent` already refuses a second row for the same person, kind and key. The row is claimed before sending; an unclear answer is never sent again.
+- **STOP, START, HELP.** A new `/webhooks/twilio` checks Twilio's signature before it reads anything. STOP to either number turns off all four switches, as the mockup says. The carrier also blocks that number, so a STOP to the account number stops security texts until START; Settings says so. Sign-in codes still come.
+- **Never in a text:** a code beside a link, a short link, or any address but `ruken.io`.
+- The wishlist text is built here and first sent in Slice 12.
+- New tables only, no change to an old one. Gate: `NOTICE_TEXTS_SINCE`.
+
+## 11b. Help chat
+
+- **Where.** A thread with Ruken in the inbox, opened from Help. Someone who can't sign in texts HELP to the account number.
+- **What it answers from.** Only Ruken's public Help, Terms and Privacy pages. If the answer isn't there it says so and offers a person. It can't change an account, refund or promise anything.
+- **What it sees.** By text: nothing about any account, because a sender's number can be faked. Signed in: whether they are a member, and a maker's own games with their state. Never a phone number, code, card or birthday.
+- **It says it is an AI**, as the mockup draws it. This replaces V1's "only when asked". Anthropic also [requires it](https://support.claude.com/en/articles/9307344) where minors may be using it, and Apple asks for a yes before personal details go to another company's AI, so the first message carries one plain line.
+- **A person takes over** when asked; after two "I don't know"s; for money, a lost account, danger, someone under 13, or a legal ask; when Claude is down; and when the month's limit is reached. The helper then stays out until staff close the chat.
+- **Limits.** 40 messages a day for each person, a monthly dollar stop set before anything is asked, chats kept 90 days.
+- **Staff** get the Help room as drawn: take a chat, answer it, close it, all in the Record.
+- V1's second AI, Jev, is left out: the 2026-12-12 decision names only Claude for help. Checks on the reply are code: one link, `ruken.io` only, length, and no prices or dates that aren't on the page it used.
+- Gate: `HELP_CHAT_SINCE`, plus the drawn staff switch, which sends every chat to a person.
+
+## How the apps are built
+
+Two ways, and this is the biggest technical choice in the slice.
+
+- **A. Wrap the live site (recommended).** The app opens `ruken.io` in its own window and adds the native parts: alerts, links, haptics, the store sheet, and a "No connection" screen kept inside the app. Every screen is the same one we already test, and it updates with the site.
+  - Capacitor's docs say loading a live site is [not intended for production](https://capacitorjs.com/docs/config).
+  - Apple's rule 4.2 wants more than "a repackaged website". The native parts are our answer, but only a review tells, and that now comes last.
+- **B. Pack the screens inside the app**, as V1 approved. It is safer with Apple and opens faster. But the screens draw from the server today: 140 server loads, sign-in cookies tied to `ruken.io`, and games that only open inside `ruken.io`. It means a second way to load every player screen, and weeks more risk to a live site.
+
+We take A, and keep the native parts behind one port so the feed alone could move to B if Apple refuses. The first thing 11c does is a throwaway trial: the feed, sign-in, one game, Back, and a gamepad, on an Android emulator. If video or sign-in fails there, we stop and come back with the evidence.
+
+**Games never touch the native parts.** The bridge answers only `ruken.io`'s own pages, never the games address (Apple rule 4.7.2).
+
+## 11c. Phone app
+
+- Android and iOS projects in `apps/phone`. `ruken://` and `https://ruken.io` links open the right screen.
+- Alerts: our own ask first, then the phone's. The inbox's five choices decide what is sent. Tokens go when the account goes.
+- Android Back always goes back. The feed keeps our own Share panel.
+- Gate: `PUSH_SINCE`. Get the apps stays hidden behind `APPS_SINCE`.
+
+## 11d. Computer app
+
+- Tauri for Mac, Windows and Linux: one window that remembers its size, full screen, keyboard and gamepad, `ruken://` links, system notifications.
+- It buys on the web at the web price, since it is Ruken's own download.
+- The updater needs a signing key the owner keeps. It is made in 11g.
+
+## 11e. Store purchases and switches
+
+- Apple's and Google's purchases for extras and membership, 10% more than the web, rounded up to the store's nearest price.
+- Our server checks each purchase with the store before it unlocks. One ledger line per sale and per refund, and the store's fee comes off before the split.
+- Restore purchases as drawn. What someone owns shows on every device.
+- **Switches** for each app feature, read from our server, so one can be turned off without a new build.
+- Gate: `STORE_BUYS_SINCE`, and nothing sells until Slice 9's paid-launch card.
+
+## 11f. Free testing, all of it
+
+No store account is opened until this list passes and the owner has used the app themselves.
+
+| What free testing covers | What it can't |
+|---|---|
+| Android on emulators and on the owner's own phone, installed directly, with real alerts once Firebase is set up | Buying through Google Play |
+| iPhone and iPad in Xcode's simulator, and on the owner's own phone with a free Apple ID | **Real iPhone alerts**: Apple's free team [doesn't support them](https://developer.apple.com/forums/thread/811929). We expect the same for `https` links opening the app and real store purchases |
+| Store purchases against Xcode's local test file and our fake stores | Apple's and Google's own test purchases |
+| Mac, Windows and Linux apps, unsigned, on our own computers | Handing them to strangers: Windows and Mac warn about unsigned apps |
+
+So iPhone alerts, `https` links and store buying get a second, short round of testing in 11g, after the accounts are paid and before anything is sent to review.
+
+## 11g. Paid, and last
+
+1. Apple Developer and Google Play accounts. A company account avoids Google's rule that a new personal one needs [12 testers for 14 days](https://support.google.com/googleplay/android-developer/answer/14151465), as far as we can tell: the rule names personal accounts only.
+2. Signing for iPhone, Mac and Windows, and the updater's key.
+3. The second round of testing above.
+4. Registering our own Android download. Google wants [every Android app's maker registered](https://ptkd.com/journal/android-developer-verification-requirement-2026): already in four countries, and everywhere from 2027.
+5. A contact address in the app, which Apple requires. Ruken launched without one, so the owner picks it.
+6. Sending to review is Slice 12's, on its own yes.
+
+## Phases
+
+| PR | What | Needs from the owner |
+|---|---|---|
+| 11a | Texts and STOP | Yes to this plan; the Privacy lines before its gate opens |
+| 11b | Help chat and the staff Help room | A Claude key before its gate opens |
+| 11c | Phone app, after the trial | Yes to Capacitor; a Firebase account; a Mac for iPhone builds |
+| 11d | Computer app | Yes to Tauri; the two missing mockups |
+| 11e | Store purchases and switches | Yes to the purchases package |
+| 11f | The free testing round | The owner's own phone and computer |
+| 11g | Accounts, signing, second round | $99, $25 and about $10 a month |
+
+11a and 11b go in order. 11c can be built beside 11b, since they share no files but the inbox's alert choices. App builds in GitHub's checks need a workflow change, which is asked for in 11c.
+
+Each PR has its own unit, Postgres and journey tests on all four layouts and 360x640, an independent review, the full 37-job run, a macOS WebKit check for screen changes, and the owner's word on deploying. New tables follow Slice 8's rules for the live database.
+
+## What only a Mac or the owner can do
+
+- The macOS WebKit check before each screen PR merges.
+- Building and running the iPhone and Mac apps. Each PR carries the exact commands.
+- Everything in 11g, the Twilio registration, and every key.
+
+## Twilio registration: what to have ready
+
+Legal name and address, tax ID, the site, the two numbers, a contact email, and:
+
+- **What we send:** account notices, answers to help questions, and notices people turn on.
+- **How people say yes:** they make an account with their number, and turn on each notice in Settings, under Texts we send.
+- **Samples:** the lines in `site.html#texts`, each ending "Reply STOP to stop."
+
+The Privacy and Terms lines should be live first, since a refusal costs time. They are the first piece of 11a for that reason.
