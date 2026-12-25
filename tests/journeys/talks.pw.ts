@@ -148,7 +148,7 @@ test("missing and taken-down talks give non-writers the same uncached 404", asyn
     for (const id of ["missingorbit000000000000", hidden.id]) {
       const response = await request.get(list + "/" + id);
       expect(response.status()).toBe(404);
-      expect(response.headers()["cache-control"]).toBe("no-store");
+      expect(response.headers()["cache-control"]).toBe("private, no-store");
     }
   } finally {
     await account.db.talk.deleteMany({ where: { userId: account.id } });

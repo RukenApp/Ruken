@@ -1,6 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { FanTile, type GameFans } from "../features/creators/creators.browser.ts";
+  import { loadFanTile, type GameFans } from "../features/creators/creators.browser.ts";
   import { previewLook, type EditorState, loadThemeEditor, GamePageScreen, loadGrownUpGate, type Gate, type GamePage } from "../features/games/games.browser.ts";
   import { PlaytestNotes } from "../features/playtest/playtest.browser.ts";
   import { loadPostReport } from "../features/actions/actions.browser.ts";
@@ -42,6 +42,7 @@
   const live = [{ name: "Rosa", post: "live".padEnd(24, "x"), watching: 1200, place: "twitch" as const }];
   const fans: GameFans = { slug: game.slug, kind: "both", mine: false, on: true,
     clips: ["Rosa", "Kai", "Ana", "Someone with a very long name"].map((name, i) => ({ name, post: "c" + String(i).padStart(23, "0"), poster })) };
+  const FanTile = await loadFanTile();
 </script>
 {#snippet fanPage(tile: GameFans)}
   <GamePageScreen game={tile.mine ? custom : game} own={tile.mine}>

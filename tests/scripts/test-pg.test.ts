@@ -10,13 +10,14 @@ afterEach(() => {
 });
 
 /** Runs the script in a folder of its own holding these files. */
-function testPg(files: Record<string, string>) {
+function testPg(files: Record<string, string>, ...args: string[]) {
   const cwd = mkdtempSync(join(tmpdir(), "test-pg-"));
   temp.push(cwd);
   mkdirSync(join(cwd, "tests/deep/er"), { recursive: true });
+  mkdirSync(join(cwd, "tests/features/money"), { recursive: true });
   for (const [name, text] of Object.entries(files)) writeFileSync(join(cwd, name), text);
   // These files need no database, and the folder has no migrations to make one from.
-  const { exitCode, stderr } = Bun.spawnSync([process.execPath, resolve("scripts/test-pg.ts")], { cwd, env: { ...process.env, TEST_DATABASE_URL: "" } });
+  const { exitCode, stderr } = Bun.spawnSync([process.execPath, resolve("scripts/test-pg.ts"), ...args], { cwd, env: { ...process.env, TEST_DATABASE_URL: "", PG_SYNC_COMMIT: "" } });
   return { exitCode, said: stderr.toString() };
 }
 const passing = 'import { it } from "bun:test"; it("passes", () => {});';
@@ -41,4 +42,26 @@ it("writes a path with / between folders, and leaves a \\ alone where it is part
   expect(slashed("src\\lib\\ui", "\\")).toBe("src/lib/ui");
   expect(slashed("src/a\\b", "/")).toBe("src/a\\b");
   expect(slashed(join("src", "lib", "ui"))).toBe("src/lib/ui");
+});
+
+it("runs the creator benchmark after the batch with synchronous commits, and respects explicit files", () => {
+  const files = {
+    "tests/one.pg.ts": `import { it, expect } from "bun:test";
+      it("finishes the batch", async () => {
+        expect(process.env.PG_SYNC_COMMIT).toBe("");
+        await Bun.write("finished", "yes");
+      });`,
+    "tests/features/money/creator-budget.pg.ts": `import { it, expect } from "bun:test";
+      it("measures alone", async () => {
+        expect(await Bun.file("finished").text()).toBe("yes");
+        expect(process.env.PG_SYNC_COMMIT).toBe("1");
+      });`,
+  };
+  const full = testPg(files);
+  expect(full.exitCode).toBe(0);
+  expect(full.said).toContain("measures alone");
+  const targeted = testPg(files, "./tests/one.pg.ts");
+  expect(targeted.exitCode).toBe(0);
+  expect(targeted.said).toContain("finishes the batch");
+  expect(targeted.said).not.toContain("measures alone");
 });

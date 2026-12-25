@@ -54,6 +54,7 @@ it("shares 1,000 studios among the creators who brought 50,000 players in less t
       }));
       expect(asked.filter(query => query.includes('INSERT INTO "PlayerCounted"'))).toHaveLength(1);
       expect(asked.length).toBeLessThanOrEqual(20);
+      console.log(`payCreators: ${elapsed} ms`);
       expect(elapsed).toBeLessThan(6000);
     } finally { await logged.$disconnect(); }
     expect(await db.playerCounted.aggregate({ _count: true, _sum: { cents: true } })).toEqual({ _count: 50_000, _sum: { cents: 2_350_000 } });

@@ -27,8 +27,16 @@
     if (count === 0 || count < previous || at === previous) pager.scrollTop = at * pager.clientHeight;
     previous = count;
   });
+  let height = 0;
+  function resize() {
+    if (covered || !pager.clientHeight || pager.clientHeight === height) return false;
+    height = pager.clientHeight;
+    pager.scrollTop = index * height;
+    return true;
+  }
   function scroll() {
-    if (!pager.clientHeight) return;
+    // WebKit can scroll before the resize observer runs.
+    if (!pager.clientHeight || (height && resize())) return;
     moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     cancelAnimationFrame(frame);
     const top = pager.scrollTop;
@@ -64,6 +72,9 @@
     early = false;
   });
   onMount(() => {
+    height = pager.clientHeight;
+    const sizes = new ResizeObserver(resize);
+    sizes.observe(pager);
     const record = (entries: PerformanceEntry[]) => {
       for (const entry of entries)
         if (entry.name.startsWith(location.origin + "/media/") && entry.name.endsWith(".mp4"))
@@ -73,6 +84,7 @@
     const observer = new PerformanceObserver((list) => record(list.getEntries()));
     observer.observe({ entryTypes: ["resource"] });
     return () => {
+      sizes.disconnect();
       observer.disconnect();
       cancelAnimationFrame(frame);
     };

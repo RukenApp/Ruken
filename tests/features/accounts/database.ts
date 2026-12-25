@@ -46,6 +46,7 @@ export async function startTestDatabase(from?: TestDatabase): Promise<TestDataba
   // Postgres copies a database only while nobody is connected to it.
   await from?.prisma.$disconnect();
   await admin.query(`CREATE DATABASE "${name}" TEMPLATE "${from ? new URL(from.url).pathname.slice(1) : await migrated(admin, url)}"`);
+  if (process.env.PG_SYNC_COMMIT !== "1") await admin.query(`ALTER DATABASE "${name}" SET synchronous_commit = off`);
   url.pathname = "/" + name;
   const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url.href }) });
   return {

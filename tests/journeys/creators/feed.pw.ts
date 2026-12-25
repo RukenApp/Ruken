@@ -20,7 +20,9 @@ async function waiting(page: Page, held?: Promise<void>, place?: "twitch" | "kic
   await page.route("**/api/feed/posts?*", async route => {
     questions++;
     const games = new URL(route.request().url()).searchParams.get("games")!.split(",");
-    const source = { poster: "", files: [{ size: 240, url: await current(page).locator("video").evaluate((video: HTMLVideoElement) => video.currentSrc) }] };
+    const url = await current(page).locator("video").evaluate((video: HTMLVideoElement) => video.currentSrc || video.src);
+    expect(url).not.toBe("");
+    const source = { poster: "", files: [{ size: 240, url }] };
     const card = (after: string, post: string) => ({
       after, key: "c." + post + "~" + after, id: "post." + post, slug: "test-orbit-hop", gameId: games[0], name: "Orbit Hop",
       oneLine: "", wide: source, upright: source, friends: { faces: [], more: 0 },
@@ -190,6 +192,7 @@ test("no creator script or question before moving, then one fan clip after five 
   await pressPad(page, PAD.down);
   await expect(page.locator(".info")).toHaveAttribute("data-post", id);
   await expect(page.locator(".info")).toContainText("by Pixel");
+  await waitForState(current(page).locator(".clip"), "playing");
   await expect.poll(() => watched).toBe(1);
   await page.evaluate(() => {
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: {

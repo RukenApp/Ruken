@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { loadFanTile, type GameFans } from "../../../features/creators/creators.browser.ts";
   import { afterNavigate, beforeNavigate, goto, invalidateAll } from "$app/navigation";
   import { onDestroy } from "svelte";
   import { match, resolve } from "$app/paths";
@@ -21,7 +22,7 @@
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
   // Ask only after the page is on screen. A missing tile never holds up Play.
-  let fans = $state.raw<import("../../../features/creators/creators.browser.ts").GameFans>();
+  let fans = $state.raw<GameFans>();
   $effect(() => {
     const slug = data.fans;
     fans = undefined;
@@ -210,8 +211,8 @@
       {#snippet fansSlot()}
         {#if fans}
           {@const tile = fans}
-          {#await import("../../../features/creators/creators.browser.ts") then cards}
-            <div class="fans"><cards.FanTile fans={tile} {visit} languages={data.languages} poster={data.game.state === "ready" ? data.game.media[0]?.poster : undefined} /></div>
+          {#await loadFanTile() then FanTile}
+            <div class="fans"><FanTile fans={tile} {visit} languages={data.languages} poster={data.game.state === "ready" ? data.game.media[0]?.poster : undefined} /></div>
           {:catch}<!-- The rest of the page stays usable. -->{/await}
         {/if}
       {/snippet}
