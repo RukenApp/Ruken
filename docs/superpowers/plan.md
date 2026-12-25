@@ -226,12 +226,12 @@ The ticks cover code on the joined branch. All production gates remain shut. Pay
 - [ ] Run the joined Postgres, Chromium and WebKit suites, finish design and code review, and merge after Slice 10.
 
 **Slice 11: Texts, help and apps** (V1 texts not email, help chat, apps spec)
-- [ ] First step of the slice: register our texting number with the US carriers (A2P 10DLC, through Twilio), so the approval wait is off the launch path. Sign-in codes go through Twilio Verify and need no carrier approval; only the notices we send ourselves do. The fee is asked on a card then (section 7) (owner, 2026-12-06 21:35 UTC)
+- [ ] Free work first ([spec](specs/2026-12-25-slice-11-texts-help-apps-design.md)). Everything below is built and tested without spending, except Claude for the help chat. The carrier registration (A2P 10DLC), the Apple and Google accounts and Windows signing move to a paid step after launch, once Ruken has users and the owner has an EIN (owner, 2026-12-25 20:14 UTC; this replaces the 2026-12-06 21:35 UTC order)
 - [ ] Every notice by text with one link at most, STOP honoured; notices a person turns on (new DLC, playtest invite, membership renews)
 - [ ] The help chat by text and on Help: Claude Haiku answers, a person takes over
 - [ ] Phone apps (Capacitor) and computer apps (Tauri) from the same screens; App Store, Google Play and Ruken's own download; buying through each store, 10% higher where a store takes a cut; restore purchases; push; links that open in the app; feature switches
 
-**Slice 12: Public launch** (V1: launch waits for the phone carriers and the app stores)
+**Slice 12: Public launch** (the website first; the carriers and the app stores come after, once there are users: owner, 2026-12-25 20:14 UTC)
 - [ ] Wishlisters told the game is out; playtests end; every V1 feature above live and checked
 
 
@@ -274,7 +274,7 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 10a end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 10a merged | waiting |
 | Slice 11: Texts, help and apps (notices by text, help chat, phone and computer apps, store purchases, push) | 3 | slice 10 merged; Texts and Apps mockups approved | waiting |
 | Slice 11 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 11 merged | waiting |
-| Slice 12: Public launch (carriers and app stores say yes; wishlisters told) | 3 | slice 11 merged | waiting |
+| Slice 12: Public launch (the website; carriers and app stores come after) | 3 | slice 11 merged | waiting |
 | Slice 12 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 12 merged | waiting |
 
 ### Follow-up list
@@ -724,7 +724,7 @@ Every command keeps V1's rules: it answers in the same words as the screen, and 
 Each is asked on a card when its slice comes up, not before:
 - Slice 9: whether extras take real money before public launch (membership stays $0). Built so that they don't: nobody can buy in production until the owner says yes on the paid-launch card.
 - Slices 10 and 11: new spend V1 listed (Coinflow live payouts, Apple $99 a year, Google $25, an image-check service, an unsafe-sites key, Claude API for the help chat and AI review). Spend stays $0 until each is asked.
-- Slice 12: each store's review sets the public launch date; the carriers' approval for our notice texts (A2P 10DLC) is started at the beginning of slice 11 so it is not on the launch path (owner, 2026-12-06 21:35 UTC).
+- After launch, once there are users: the carriers' approval for our notice texts (A2P 10DLC), the Apple and Google accounts, and Windows signing. Launch waits for none of them (owner, 2026-12-25 20:14 UTC).
 - Slice 10: how money sits as USDC and is cashed out to a bank or as USDC, and what that costs (owner, 2026-12-06 20:20 UTC: "no research now").
 - Slice 10a: how Ruken knows a Twitch or Kick stream is of a Ruken game; whether a creator under 18 can be paid; the smallest creator payout; whether the slice moves after public launch.
 - Reviews: V1's were thumbs up or down from members who played at least 15 minutes; V2 keeps the owner's stars (00:12 UTC card). V1's 15-minute rule may answer V2's open "who may write one".

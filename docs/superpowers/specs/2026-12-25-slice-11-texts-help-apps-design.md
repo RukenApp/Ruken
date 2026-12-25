@@ -1,6 +1,6 @@
 # Slice 11: Texts, help and apps — design and plan
 
-Status: **draft, waiting for the owner's yes.** No code, package, account or workflow has been changed for it.
+Status: **free parts go ahead (owner, 2026-12-25 20:14 UTC); everything that costs money waits until Ruken has users.** Packages are added in the PR that first needs them.
 
 Roadmap "Slice 11: Texts, help and apps" in `docs/superpowers/plan.md`. Read at `main` `3e6cd2c9`. V1 is read at `fc1b05c3`: its apps, help chat and texts-not-email specs.
 
@@ -13,32 +13,45 @@ Order of authority where sources differ: the newest dated owner line, then the a
 - **Apps.** The same screens on Android, iPhone, iPad, Mac, Windows and Linux, with alerts, links that open in the app, buying through the stores and Restore purchases.
 - Everything merges shut. Each gate opens on the owner's word, in a PR of its own.
 
-## Spend: free first
+## Spend: free first, paid once there are users
 
-Owner, 2026-12-25 19:54 UTC: "We do the Apple Developer and Google Play last - the app will be THOROUGLY tested for free until we start spending money."
+- Owner, 2026-12-25 19:54 UTC: "We do the Apple Developer and Google Play last - the app will be THOROUGLY tested for free until we start spending money."
+- Owner, 2026-12-25 20:14 UTC: "I don't have an EIN yet, I want to have users first, let's fix the plan so we can test everything we need for free first, let's do everything but the stuff that costs money, we have 100 in claude tokens a month so that doesn't count."
+
+This replaces "carrier registration is the first step of the slice" (2026-12-06 21:35 UTC) and V1's "launch waits for the carriers and the stores".
 
 | What | Cost | When | Source |
 |---|---|---|---|
-| Apple Developer Program | $99 a year | **Last** (11g) | the plan, section 7 |
-| Google Play Console | $25 once | **Last** (11g) | the plan, section 7 |
-| US carrier registration for our notice texts (A2P 10DLC) | About $19.50 once and $1.50 a month for one low-volume campaign. A second campaign adds about $15 and $1.50 a month | **Asked on the kickoff card** | a [third-party guide](https://conduyt.com/resources/10dlc-registration/) that says it checked Twilio's prices on 2026-11-04. Twilio shows the real price before paying |
-| Claude Haiku for Ask Ruken | $0.10 a million tokens in, $0.50 a million out. About $1 for 1,000 answers, by our estimate | **Asked on the kickoff card.** Everything but the live answers is built and tested with a fake | Anthropic's list price, `claude-haiku-5-5` |
-| Signing the Windows app | About $10 a month | Last. Not in section 7 until now | [Microsoft](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options) |
-| Firebase, for Android alerts | Free, but it is a new outside account | 11c, with the owner's yes | |
+| Claude Haiku for Ask Ruken | $0.10 a million tokens in, $0.50 a million out. About $1 for 1,000 answers, by our estimate | **Now**, with a hard monthly stop. It needs Claude API credit; whether the owner's $100 is that is still to be confirmed, and only matters when the chat's gate opens | Anthropic's list price, `claude-haiku-5-5` |
+| Firebase, for Android alerts | Free, but a new outside account the owner makes | 11c | |
+| US carrier registration for our texts (A2P 10DLC) | About $20 once and $1.50 a month for one low-volume campaign | **Once there are users**, and after the EIN | a [third-party guide](https://conduyt.com/resources/10dlc-registration/) that says it checked Twilio's prices on 2026-11-04 |
+| Apple Developer Program | $99 a year | **Once there are users** | the plan, section 7 |
+| Google Play Console | $25 once | **Once there are users** | the plan, section 7 |
+| Signing the Windows app | About $10 a month | **Once there are users** | [Microsoft](https://learn.microsoft.com/windows/apps/package-and-deploy/code-signing-options) |
 
 Out of Slice 11: live Coinflow payouts, the picture-check service and the unsafe-sites key. Each keeps its own card.
 
+### What the first users get, and don't
+
+| Works for them with nothing paid | Doesn't, until the paid step |
+|---|---|
+| The whole website, on every phone and computer | Notice texts, and any account text a carrier blocks (below). Everything still shows in the inbox |
+| Ask Ruken in the inbox | Ask Ruken by text |
+| The Android app from Ruken's own download, with alerts. Android warns before installing it | Android from Google Play |
+| The Linux app | The iPhone app. Mac and Windows warn hard about an unsigned app, so those aren't offered either |
+| | Buying through a store |
+
 ## What the owner should know first
 
-1. **Account texts may not be arriving today.** The live Worker already sends texts of our own: "your password was changed", "sign-in is paused", "you already have an account", and the ask to a teen's parent. Twilio [blocks](https://www.twilio.com/docs/api/errors/30034) texts to US numbers from an ordinary number that isn't registered. We can't see Twilio from here, so this isn't confirmed. If our two numbers aren't registered, those texts are blocked now. Sign-in codes go through Verify and aren't affected.
-2. **Registration needs a tax ID.** With an EIN we register as a low-volume business. Without one, only a sole proprietor may register, with [one campaign](https://www.twilio.com/docs/messaging/compliance/a2p-10dlc) and [one number](https://www.twilio.com/docs/api/errors/30034), so one of our two numbers would have to go. V1's notes say the company wasn't formed yet; nothing here says whether it is now.
+1. **Account texts may not be arriving today.** The live Worker already sends texts of our own: "your password was changed", "sign-in is paused", "you already have an account", and the ask to a teen's parent. Twilio [blocks](https://www.twilio.com/docs/api/errors/30034) texts to US numbers from an ordinary number that isn't registered. We can't see Twilio from here, so this isn't confirmed. If our two numbers aren't registered, those texts are blocked now, and stay blocked until the paid step. Sign-in codes go through Verify and aren't affected. The one that matters most is the parent's: without it a teen can't get the learned feed, which fails on the safe side.
+2. **Registration needs a tax ID.** With an EIN we register as a low-volume business. Without one, only a sole proprietor may register, with [one campaign](https://www.twilio.com/docs/messaging/compliance/a2p-10dlc) and [one number](https://www.twilio.com/docs/api/errors/30034), so one of our two numbers would have to go. The owner has no EIN yet, so registration waits for it.
 3. **The Privacy page contradicts notice texts.** It says "We only text codes, notes about your account, and a teen's ask to their parent." New lines need the owner's yes before the texts gate opens. Carriers also read this page, and commonly refuse one that doesn't say numbers given for texts are never shared.
 4. **Some app parts can't be tested for free.** See "What free testing covers".
 5. **Apple may refuse an app that only wraps a website.** See "How the apps are built".
 
 ## Packages to add
 
-Nothing is added until the owner says yes. Versions are npm's and crates.io's latest on 2026-12-25; each is pinned.
+Versions are npm's and crates.io's latest on 2026-12-25; each is pinned.
 
 | Where | Packages |
 |---|---|
@@ -74,7 +87,8 @@ A renewal reminder is in the plan but isn't among the mockup's four switches. Me
 - **STOP, START, HELP.** A new `/webhooks/twilio` checks Twilio's signature before it reads anything. STOP to either number turns off all four switches, as the mockup says. The carrier also blocks that number, so a STOP to the account number stops security texts until START; Settings says so. Sign-in codes still come.
 - **Never in a text:** a code beside a link, a short link, or any address but `ruken.io`.
 - The wishlist text is built here and first sent in Slice 12.
-- New tables only, no change to an old one. Gate: `NOTICE_TEXTS_SINCE`.
+- New tables only, no change to an old one. Gate: `NOTICE_TEXTS_SINCE`, which can't open before the carriers have approved us.
+- **Tested free** with the fake texter and a stand-in for Twilio that signs its calls as Twilio does. No real text is sent.
 
 ## 11b. Help chat
 
@@ -86,6 +100,7 @@ A renewal reminder is in the plan but isn't among the mockup's four switches. Me
 - **Limits.** 40 messages a day for each person, a monthly dollar stop set before anything is asked, chats kept 90 days.
 - **Staff** get the Help room as drawn: take a chat, answer it, close it, all in the Record.
 - V1's second AI, Jev, is left out: the 2026-12-12 decision names only Claude for help. Checks on the reply are code: one link, `ruken.io` only, length, and no prices or dates that aren't on the page it used.
+- The part by text waits with the other texts, behind its own gate.
 - Gate: `HELP_CHAT_SINCE`, plus the drawn staff switch, which sends every chat to a person.
 
 ## How the apps are built
@@ -94,7 +109,7 @@ Two ways, and this is the biggest technical choice in the slice.
 
 - **A. Wrap the live site (recommended).** The app opens `ruken.io` in its own window and adds the native parts: alerts, links, haptics, the store sheet, and a "No connection" screen kept inside the app. Every screen is the same one we already test, and it updates with the site.
   - Capacitor's docs say loading a live site is [not intended for production](https://capacitorjs.com/docs/config).
-  - Apple's rule 4.2 wants more than "a repackaged website". The native parts are our answer, but only a review tells, and that now comes last.
+  - Apple's rule 4.2 wants more than "a repackaged website". The native parts are our answer, but only a review tells, and that now comes after launch.
 - **B. Pack the screens inside the app**, as V1 approved. It is safer with Apple and opens faster. But the screens draw from the server today: 140 server loads, sign-in cookies tied to `ruken.io`, and games that only open inside `ruken.io`. It means a second way to load every player screen, and weeks more risk to a live site.
 
 We take A, and keep the native parts behind one port so the feed alone could move to B if Apple refuses. The first thing 11c does is a throwaway trial: the feed, sign-in, one game, Back, and a gamepad, on an Android emulator. If video or sign-in fails there, we stop and come back with the evidence.
@@ -112,7 +127,7 @@ We take A, and keep the native parts behind one port so the feed alone could mov
 
 - Tauri for Mac, Windows and Linux: one window that remembers its size, full screen, keyboard and gamepad, `ruken://` links, system notifications.
 - It buys on the web at the web price, since it is Ruken's own download.
-- The updater needs a signing key the owner keeps. It is made in 11g.
+- The updater needs a signing key the owner keeps. It is made in the paid step.
 
 ## 11e. Store purchases and switches
 
@@ -120,7 +135,7 @@ We take A, and keep the native parts behind one port so the feed alone could mov
 - Our server checks each purchase with the store before it unlocks. One ledger line per sale and per refund, and the store's fee comes off before the split.
 - Restore purchases as drawn. What someone owns shows on every device.
 - **Switches** for each app feature, read from our server, so one can be turned off without a new build.
-- Gate: `STORE_BUYS_SINCE`, and nothing sells until Slice 9's paid-launch card.
+- Gate: `STORE_BUYS_SINCE`, and nothing sells until Slice 9's paid-launch card. All of it is built against stand-ins, and proven for real in the paid step.
 
 ## 11f. Free testing, all of it
 
@@ -133,28 +148,31 @@ No store account is opened until this list passes and the owner has used the app
 | Store purchases against Xcode's local test file and our fake stores | Apple's and Google's own test purchases |
 | Mac, Windows and Linux apps, unsigned, on our own computers | Handing them to strangers: Windows and Mac warn about unsigned apps |
 
-So iPhone alerts, `https` links and store buying get a second, short round of testing in 11g, after the accounts are paid and before anything is sent to review.
+So iPhone alerts, `https` links and store buying get a second, short round of testing in the paid step, after the accounts are paid and before anything is sent to review.
 
-## 11g. Paid, and last
+## The paid step, once there are users
 
-1. Apple Developer and Google Play accounts. A company account avoids Google's rule that a new personal one needs [12 testers for 14 days](https://support.google.com/googleplay/android-developer/answer/14151465), as far as we can tell: the rule names personal accounts only.
-2. Signing for iPhone, Mac and Windows, and the updater's key.
-3. The second round of testing above.
-4. Registering our own Android download. Google wants [every Android app's maker registered](https://ptkd.com/journal/android-developer-verification-requirement-2026): already in four countries, and everywhere from 2027.
-5. A contact address in the app, which Apple requires. Ruken launched without one, so the owner picks it.
-6. Sending to review is Slice 12's, on its own yes.
+This is no longer part of Slice 11. The website launches first (Slice 12), and the owner says when this starts.
+
+1. The company and its EIN, then the carrier registration.
+2. Apple Developer and Google Play accounts. A company account avoids Google's rule that a new personal one needs [12 testers for 14 days](https://support.google.com/googleplay/android-developer/answer/14151465), as far as we can tell: the rule names personal accounts only.
+3. Signing for iPhone, Mac and Windows, and the updater's key.
+4. The second round of testing above.
+5. Registering our own Android download. Google wants [every Android app's maker registered](https://ptkd.com/journal/android-developer-verification-requirement-2026): already in four countries, and everywhere from 2027.
+6. A contact address in the app, which Apple requires. Ruken launched without one, so the owner picks it.
+7. Sending each app to review, on the owner's own yes.
 
 ## Phases
 
 | PR | What | Needs from the owner |
 |---|---|---|
-| 11a | Texts and STOP | Yes to this plan; the Privacy lines before its gate opens |
+| 11a | Texts and STOP | The Privacy lines before its gate opens |
 | 11b | Help chat and the staff Help room | A Claude key before its gate opens |
-| 11c | Phone app, after the trial | Yes to Capacitor; a Firebase account; a Mac for iPhone builds |
-| 11d | Computer app | Yes to Tauri; the two missing mockups |
-| 11e | Store purchases and switches | Yes to the purchases package |
+| 11c | Phone app, after the trial | A Firebase account; a Mac for iPhone builds |
+| 11d | Computer app | The two missing mockups |
+| 11e | Store purchases and switches | Nothing |
 | 11f | The free testing round | The owner's own phone and computer |
-| 11g | Accounts, signing, second round | $99, $25 and about $10 a month |
+| Paid step | Carriers, stores, signing, second round | The owner's word, once there are users |
 
 11a and 11b go in order. 11c can be built beside 11b, since they share no files but the inbox's alert choices. App builds in GitHub's checks need a workflow change, which is asked for in 11c.
 
@@ -164,7 +182,7 @@ Each PR has its own unit, Postgres and journey tests on all four layouts and 360
 
 - The macOS WebKit check before each screen PR merges.
 - Building and running the iPhone and Mac apps. Each PR carries the exact commands.
-- Everything in 11g, the Twilio registration, and every key.
+- Everything in the paid step, and every key.
 
 ## Twilio registration: what to have ready
 
@@ -174,4 +192,4 @@ Legal name and address, tax ID, the site, the two numbers, a contact email, and:
 - **How people say yes:** they make an account with their number, and turn on each notice in Settings, under Texts we send.
 - **Samples:** the lines in `site.html#texts`, each ending "Reply STOP to stop."
 
-The Privacy and Terms lines should be live first, since a refusal costs time. They are the first piece of 11a for that reason.
+The Privacy and Terms lines should be live first, since a refusal costs time. All of this waits for the paid step.

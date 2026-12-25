@@ -417,3 +417,5 @@ Every instruction the owner gives, one dated line each, written in the turn it i
 - 2026-12-24 UTC: "Start 10 when 9 finishes". Slice 9 is on `main`, so Slice 10 (maker money) has started.
 - 2026-12-24 UTC: "Yes" to adding two packages: `zod`, on the server only and in new code from Slice 10 on, for data that comes from outside; and `knip`, for development only, after the store, and not in GitHub's checks.
 - 2026-12-24 UTC: "We'll do a mockup pass when app is finished I guess", answering why live pages differ from the mockups.
+- 2026-12-25 19:54 UTC: "We do the Apple Developer and Google Play last - the app will be THOROUGLY tested for free until we start spending money."
+- 2026-12-25 20:14 UTC: "I don't have an EIN yet, I want to have users first, let's fix the plan so we can test everything we need for free first, let's do everything but the stuff that costs money, we have 100 in claude tokens a month so that doesn't count." So Slice 11's free parts go ahead, and the carrier registration, both stores and Windows signing wait until there are users. Replaces the 2026-12-06 21:35 order.
