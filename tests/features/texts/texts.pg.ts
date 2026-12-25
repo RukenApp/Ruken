@@ -1,8 +1,9 @@
 import { afterAll, beforeAll, beforeEach, expect, it, spyOn } from "bun:test";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
+import { inboxPage } from "../../../src/features/inbox/repository.ts";
 import { choicesOf, claimText, dueTexts, heardStop } from "../../../src/features/texts/repository.ts";
-import { sendNoticeTexts } from "../../../src/features/texts/service.ts";
+import { sendNoticeTexts, textAnswer } from "../../../src/features/texts/service.ts";
 import { twilioSignature } from "../../../src/features/texts/twilio.ts";
 import { TextError, type TextLine } from "../../../src/lib/server/text.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -231,9 +232,14 @@ it("tells wishlisters a game is out once it is, and not one that came out before
   const neon = await game(maker.id, "Neon Drift", { releasedAt: said(30) }), old = await game(maker.id, "Old", { releasedAt: said(-60) });
   await yes(who.id, "wishlist");
   await db().wishlist.createMany({ data: [{ userId: who.id, gameId: neon.id, addedAt: said(-100) }, { userId: who.id, gameId: old.id, addedAt: said(-50) }] });
+  // The inbox says it at the same moment, to everyone who wished for it, whether or not they asked for texts.
+  const inbox = async () => (await inboxPage({ userId: who.id, ageBand: "adult" }, { opensAt: null, clock }, "games")).rows.map(({ kind, slug }) => [kind, slug]);
+  expect(await inbox()).toEqual([]);
   expect(await run()).toBe(0);
   clock.advance(HOUR);
+  expect(await inbox()).toEqual([["wishlist_out", neon.slug]]);
   expect(await run()).toBe(1);
+  expect(await run()).toBe(0);
   expect(bodies()).toEqual([`Ruken: Neon Drift from your wishlist is out. ruken.io/g/${neon.slug} Reply STOP to stop.`]);
 }));
 
@@ -348,6 +354,31 @@ it("sends nothing while it is shut", () => inside(async () => {
   await letIn((await game(maker.id, "Leaf Jump")).id, who.id);
   expect(await sendNoticeTexts(root(), clock, false)).toBe(0);
   expect(await db().textSent.count({ where: { userId: who.id } })).toBe(0);
+}));
+
+it("tells somebody at once that a person answered, once for each answer, on the account line, and only with a yes", () => inside(async () => {
+  const who = await person(), tell = (id: string, open = true) => textAnswer(root(), who.id, id, clock, open);
+  expect(await tell("one")).toBe(false);
+  await yes(who.id, "answer");
+  expect([await tell("one", false), await tell("one"), await tell("one"), await tell("two")]).toEqual([false, true, false, true]);
+  expect(texter.sent).toMatchObject([1, 2].map(() => ({ to: who.phoneNumber, line: "account", body: "Ruken: A person at Ruken answered you. ruken.io/inbox Reply STOP to stop." })));
+  // Night waits for nobody here, because they are waiting for the answer. A STOP to this number does stop it.
+  clock.advance(10 * HOUR);
+  expect(await tell("three")).toBe(true);
+  await heardStop(who.phoneNumber, "account", clock);
+  expect(await tell("four")).toBe(false);
+}));
+
+it("an answer's text that Twilio refuses never breaks the answer, and a STOP it tells of is kept", () => inside(async () => {
+  const log = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const who = await person();
+    await yes(who.id, "answer");
+    texter.send = async () => { throw new TextError(400, 21610); };
+    expect(await textAnswer(root(), who.id, "one", clock, true)).toBe(false);
+    expect((await choicesOf(who.id)).stopped).not.toBeNull();
+    expect(JSON.stringify(log.mock.calls)).not.toContain("+1212");
+  } finally { log.mockRestore(); }
 }));
 
 it("goes with the account", async () => {

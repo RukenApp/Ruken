@@ -204,6 +204,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 - Ask to playtest, the maker's yes, and playing free: `tests/journeys/playtest.pw.ts` › `a player asks to playtest, the maker lets them play, and they play free as a playtester`
 - The invite link, a new link, No, Stop, and Leave: `tests/journeys/playtest.pw.ts` › `the invite link makes a playtester, a new link ends the old one, and No, Stop, and Leave each show the right page`
+- A playtest is over the moment its game comes out: nobody can ask, be let in or be invited, the invite link and the maker's old room lead to the game, and who took part is kept (slice 11c). A game with no day of its own comes out when Ruken opens: `tests/features/playtest/playtest.pg.ts`.
+- On that same moment the game is in its wishlisters' inbox, and in a text to those who asked: `tests/features/texts/texts.pg.ts`.
 
 ## Studio and adding a game (slice 4)
 
@@ -1127,4 +1129,25 @@ Built and shut: `NOTICE_TEXTS_SINCE` in `src/features/texts/gate.ts` is null, so
 - Which notices are texted, to whom and when, each at most once, and what Twilio must sign: `tests/features/texts/texts.pg.ts` and `tests/features/texts/texts.test.ts`.
 - The two tables go in and come out again: `tests/scripts/slice11-notice-texts.pg.ts`.
 - Each state of the card at the four layouts: the `snote` stories of `Accounts/Settings`, checked by the catalogue.
-- Not here yet: `Answers from Ruken` has a switch and no text until the help chat (11b). The public page about our texts and Twilio's own STOP, START and HELP words come with the carrier registration.
+- `Answers from Ruken` texts when a person at Ruken answers a help chat (slice 11b), at once.
+- Not here yet: the public page about our texts and Twilio's own STOP, START and HELP words. They come with the carrier registration.
+
+## Ask Ruken, the help chat (slice 11b)
+
+Built and shut: `HELP_CHAT_SINCE` in `src/features/helpchat/gate.ts` is null, so ruken.io has no Ask Ruken, no chat page and no Help room for staff. That file lists what has to be ready first. Previews have it, and their helper is made up and calls nobody.
+
+- `tests/journeys/ask-ruken.pw.ts` › `Help leads to Ask Ruken, the helper answers from a page, and That fixed it ends the chat`
+- `tests/journeys/ask-ruken.pw.ts` › `a person at Ruken takes a chat over, answers it in the Help room, and the inbox says so`
+- `tests/journeys/ask-ruken.pw.ts` › `words that don't send are kept, and sent once on the next press`
+- `tests/journeys/ask-ruken.pw.ts` › `a helper that is down hands the chat to a person`
+- `tests/journeys/ask-ruken.pw.ts` › `a reported answer goes to a person`
+- `tests/journeys/ask-ruken.pw.ts` › `keys alone can ask Ruken and reach a person`
+- `tests/journeys/ask-ruken.pw.ts` › `a gamepad alone can ask Ruken and reach a person`
+- `tests/journeys/ask-ruken.pw.ts` › `a visitor is sent to sign in and back to Ask Ruken`
+- What always goes to a person, what the helper may say, and what is never sent to it: `tests/features/helpchat/rules.test.ts` and `tests/features/helpchat/helpchat.pg.ts`.
+- Who each address lets in, and the job that clears chats after 90 days: `tests/features/helpchat/routes.pg.ts`.
+- What is sent to Claude, what a call costs, and every way it can fail: `tests/lib/server/claude.test.ts`.
+- The Help room, who has which chat, and each press on one: `tests/features/staff/chats-room.pg.ts`.
+- The three tables go in and come out again: `tests/scripts/slice11-help-chat.pg.ts`.
+- Each state of the chat, the Help room and the Ask Ruken card at the four layouts: the stories `HelpChat`, `Staff` (Chats and Chat) and `Pages/Help`, checked by the catalogue.
+- Not here yet: handing a question for a studio on to Ruken with what was said, and an editor for saved answers.

@@ -20,6 +20,8 @@ export const POWERS = {
   lift: leads,
   ban_ask: checkers,
   ban_yes: leads,
+  /** The chats people have with Ruken, once a person has to answer. */
+  chats: ["owner", "lead", "help", "money"],
   /** One membership payment, alone. A second one is an ask, which `refund_yes` answers. */
   refund: ["owner", "lead", "help", "money"],
   refund_yes: ["owner", "lead", "money"],
@@ -43,7 +45,7 @@ export type Power = keyof typeof POWERS;
 
 /** Each room and the power that opens it, in the room list's order. `/staff/<room>` is its address, with dashes. */
 export const ROOMS = {
-  desk: "every_job", find: "look_up", owner: "owner", child_safety: "owner", games: "to_check",
+  desk: "every_job", find: "look_up", owner: "owner", child_safety: "owner", games: "to_check", help: "chats",
   money: "money_see", money_held: "money_hold", reports: "reports", held: "reports", safety: "reports",
   set_up: "set_up", ai: "spot_checks", people: "staff_room", first_week: "every_job", practice: "every_job", how: "every_job",
   record: "every_job",
@@ -60,7 +62,7 @@ const TICKS = {
   to_check: ["to_check"],
   /** A strike is given on the account it is for, so this opens accounts too. */
   safety: ["reports", "look_up"],
-  help: ["look_up", "refund"],
+  help: ["look_up", "refund", "chats"],
   money: ["refund_yes", "money_see", "money_move"],
   record: ["record_all"],
   set_up: ["set_up"],

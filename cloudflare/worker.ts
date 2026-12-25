@@ -24,8 +24,8 @@ const JOBS: Readonly<Record<string, readonly string[]>> = {
   // 09:17 UTC every day: the books (slice 10), then the account purge (slice 3). With no payment provider the first does nothing.
   "17 9 * * *": ["/jobs/money", "/jobs/purge-accounts"],
   // Every hour on the hour: record and retry clips, send out due decisions, sweep old receipts, send the payouts two people
-  // agreed to (slice 10), clean up creator posts, send the texts people asked for and then run the two AI jobs. A slow look never holds up pay or cleanup.
-  "0 * * * *": ["/jobs/encode-clips", "/jobs/decision-day", "/jobs/sweep-commands", "/jobs/payouts", "/jobs/creators", "/jobs/texts", "/jobs/staff-ai", "/jobs/look-posts"],
+  // agreed to (slice 10), clean up creator posts, send the texts people asked for, look after the help chats and then run the two AI jobs. A slow look never holds up pay or cleanup.
+  "0 * * * *": ["/jobs/encode-clips", "/jobs/decision-day", "/jobs/sweep-commands", "/jobs/payouts", "/jobs/creators", "/jobs/texts", "/jobs/help-chats", "/jobs/staff-ai", "/jobs/look-posts"],
 };
 
 interface Env {

@@ -6,6 +6,7 @@ import { safetyRows } from "../../childsafety/childsafety.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import { GameError, slugProblem } from "../../games/games.ts";
 import { gate } from "../../creators/creators.ts";
+import { helpChatOpen } from "../../helpchat/helpchat.ts";
 import { moneyOn } from "../../money/money.ts";
 import { isMoney, may, roomAddress, ROOMS, roomsOf, type Power, type Room, type Subject } from "../jobs.ts";
 import type { Shell } from "./shell.browser.ts";
@@ -23,8 +24,8 @@ export type Access = ReturnType<typeof access>;
 function access({ locals, params }: Event, power: Power) {
   const { staff, viewer } = locals;
   if (!staff || !viewer || !may(staff.job, staff.ticks, power)) throw missing();
-  // Nobody pays on Ruken yet where this is, so there is no such address.
-  const open = (power: Power) => !isMoney(power) || moneyOn(locals.root);
+  // Nobody pays on Ruken yet where this is, or can ask it anything, so there is no such address.
+  const open = (power: Power) => power === "chats" ? helpChatOpen(locals.root) : !isMoney(power) || moneyOn(locals.root);
   if (!open(power)) throw missing();
   const { slug } = params;
   if (slug !== undefined && slugProblem(slug)) throw missing();

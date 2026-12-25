@@ -101,7 +101,7 @@ it.each([
   "/api/v1/games/[game]/appeal", "/api/make/[game]/help/[thread=id]/messages/[message=id]/report", "/jobs/staff-code-reset",
 ])("keeps the consent UI out of %s", id => expect(consentRoute(id)).toBe("machine"));
 
-it.each(["/api/people/[handle]/[kind=limit]", "/api/people/limits", "/api/people/friends-see", "/api/texts", "/webhooks/twilio", "/jobs/texts",
+it.each(["/api/people/[handle]/[kind=limit]", "/api/people/limits", "/api/people/friends-see", "/api/texts", "/webhooks/twilio", "/jobs/texts", "/jobs/help-chats", "/api/ruken/[chat=id]/answer",
   "/api/pages/[handle]/follows", "/api/make/page/banner", "/api/v1/page/banner"])(
   "keeps the consent UI out of %s", id => expect(consentRoute(id)).toBe("machine"),
 );

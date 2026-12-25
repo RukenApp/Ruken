@@ -1,10 +1,11 @@
+import { pickHelpChatWords } from "../../lib/words/helpchat/index.ts";
 import { pickCreatorsWords, type CreatorsWords } from "../../lib/words/creators/index.ts";
 import { careLines, type InboxWordsShape } from "../../lib/words/inbox/index.ts";
 import type { ProfileWords } from "../../lib/words/profiles/index.ts";
 import type { IconName } from "../../lib/ui/icons.ts";
 
 export type InboxFilter = "everything" | "answers" | "games";
-const kinds = ["help_answer", "talk_shared", "talk_reply", "review_answer", "review_liked", "talk_liked", "follower",
+const kinds = ["help_answer", "ruken_answer", "talk_shared", "talk_reply", "review_answer", "review_liked", "talk_liked", "follower",
   "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome", "moderation", "refund", "care", "creator"] as const;
 export type NoticeKind = typeof kinds[number];
 /** What Ruken decided about them, by the database's own names. The Studio inbox shows the rest. */
@@ -38,6 +39,8 @@ export interface InboxRow {
     title?: string;
     quote?: string;
     stars?: number;
+    /** Who at Ruken answered, by first name. */
+    by?: string;
     reply?: boolean;
     via?: "ask" | "invite";
     answer?: "yes" | "no";
@@ -107,6 +110,10 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
   }
   switch (row.kind) {
     case "help_answer": return item(w.helpAnswer(name), game, "/inbox/help/" + row.targetId, undefined, extra.quote);
+    case "ruken_answer": {
+      const chat = pickHelpChatWords(w.locale);
+      return item(chat.answered(extra.by ?? null), chat.title, "/inbox/ruken/" + row.targetId, "chat", extra.quote);
+    }
     case "talk_shared": return item(w.shared(name), w.talk(game, extra.title!), talk);
     case "talk_reply": return item(w.talkReply(name), w.talk(game, extra.title!), talk, undefined, extra.quote);
     case "review_answer": return item(w.reviewAnswer(name), w.review(game, extra.stars!), base + "/reviews", undefined, extra.quote);

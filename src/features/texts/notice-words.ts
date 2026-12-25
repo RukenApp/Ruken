@@ -20,3 +20,5 @@ export const extraText = (host: string, { maker, extra, game, slug }: { maker: s
 
 export const wishlistText = (host: string, { game, slug }: { game: string; slug: string }) =>
   fitText("Ruken: ", game, ` from your wishlist is out.${gameLink(host, slug)}`);
+
+export const answerText = (host: string) => `Ruken: A person at Ruken answered you. ${host}/inbox${STOP}`;

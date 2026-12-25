@@ -4,6 +4,7 @@ import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { empty } from "../../actions/actions.ts";
 import { gate } from "../../creators/creators.ts";
 import { GameError } from "../../games/games.ts";
+import { helpChatOpen } from "../../helpchat/helpchat.ts";
 import { moneyOn } from "../../money/money.ts";
 import { shutOut } from "../../looks/looks.ts";
 import { aiStops, LOOK_SWITCHES, looksOn, namesOf } from "../../record/record.ts";
@@ -39,8 +40,8 @@ export async function upNow({ askDatabase, ai, pictures, links }: Root, looks: S
     decisions: of(ai.decisions), writer: of(ai.writer), pictures: pictures.name === "off" ? "unchecked" : of(pictures), links: of(links), looks } };
 }
 
-/** Whether a switch is here at all. Where nobody can be paid there are no payouts to turn off. */
-const isHere = (name: string, root: Room) => name === "live_streams" ? gate(root, "streams") : name !== "payouts" || moneyOn(root);
+/** Whether a switch is here at all. Where nobody can be paid there are no payouts to turn off, and where nobody can ask Ruken there is no helper. */
+const isHere = (name: string, root: Room) => name === "live_streams" ? gate(root, "streams") : name === "ai_help" ? helpChatOpen(root) : name !== "payouts" || moneyOn(root);
 
 /** The switches for new posts, what each still waits for, and how the time before hiding goes. */
 async function looksNow({ staff }: Access, { looker }: Room): Promise<LooksView> {

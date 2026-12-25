@@ -228,8 +228,8 @@ The ticks cover code on the joined branch. All production gates remain shut. Pay
 **Slice 11: Texts and help** (V1 texts not email, help chat)
 - [ ] Free work first ([spec](specs/2026-12-25-slice-11-texts-help-apps-design.md)). Everything below is built and tested without spending, except Claude for the help chat. The carrier registration (A2P 10DLC), the Apple and Google accounts and Windows signing move to a paid step after launch, once Ruken has users and the owner has an EIN (owner, 2026-12-25 20:14 UTC; this replaces the 2026-12-06 21:35 UTC order)
 - [ ] Every notice by text with one link at most, STOP honoured; notices a person turns on (new DLC, playtest invite, membership renews)
-- [ ] The help chat by text and on Help: Claude Haiku answers, a person takes over
-- [ ] Wishlisters told the game is out; playtests end (moved here from Slice 12: owner, 2026-12-25 20:24 UTC)
+- [x] The help chat by text and on Help: Claude Haiku answers, a person takes over
+- [x] Wishlisters told the game is out; playtests end (moved here from Slice 12: owner, 2026-12-25 20:24 UTC)
 
 **Slice 11.5: End-to-end suite, visual audit, then the refactor** (owner, 2026-12-25 20:23 and 20:25 UTC)
 - [ ] End-to-end tests over every feature

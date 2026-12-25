@@ -6,8 +6,8 @@ import type { Player } from "../actions/actions.ts";
 import { noticeTextsOpen } from "./gate.ts";
 import { awake, isZone } from "./hours.ts";
 import { TEXT_KINDS, type TextKind } from "./kinds.ts";
-import { extraText, playtestText, wishlistText } from "./notice-words.ts";
-import { chooseText, claimText, dueTexts, heardStart, heardStop, zonesToText, type Due } from "./repository.ts";
+import { answerText, extraText, playtestText, wishlistText } from "./notice-words.ts";
+import { chooseText, claimAnswer, claimText, dueTexts, heardStart, heardStop, zonesToText, type Due } from "./repository.ts";
 import { textIn } from "./twilio.ts";
 
 type Root = Pick<AppRoot, "auth" | "opensAt" | "play" | "texter" | "texts">;
@@ -67,4 +67,17 @@ export async function sendNoticeTexts(root: Root, clock: Clock = systemClock, op
     }
   }
   return sent;
+}
+
+/** Tells somebody by text that a person at Ruken answered them, if they asked for that. It goes at once, because they are waiting for it. */
+export async function textAnswer(root: Root, userId: string, messageId: string, clock: Clock = systemClock, open = noticeTextsOpen(root, undefined, clock)): Promise<boolean> {
+  const to = open ? await claimAnswer(userId, messageId, clock) : null;
+  if (!to) return false;
+  try {
+    return (await root.texter.send({ to, line: "account", body: answerText(new URL(root.play.siteOrigin).host) })).sent;
+  } catch (error) {
+    console.error(`notice texts: an answer did not go: ${textFailureCode(error)}`);
+    if (error instanceof TextError && error.twilioCode === SAID_STOP) await heardStop(to, "account", clock);
+    return false;
+  }
 }

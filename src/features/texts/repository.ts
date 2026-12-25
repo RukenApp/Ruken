@@ -5,6 +5,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { TextLine } from "../../lib/server/text.ts";
 import { fingerprint, receipted, type Player } from "../actions/actions.ts";
 import { visibleAges } from "../games/games.ts";
+import { untilSql } from "../playtest/playtest.ts";
 import { apartSql } from "../people/people.ts";
 import { TEXT_KINDS, type TextChoices, type TextKind } from "./kinds.ts";
 
@@ -16,8 +17,8 @@ const FRESH_MS = 2 * 86_400_000;
 const MOST = 200;
 
 /** Whether the newest choice of a kind is a yes. */
-const saidYes = (userId: Prisma.Sql, kind: Prisma.Sql) => sql`(SELECT c.yes FROM "TextChoice" c
-  WHERE c."userId" = ${userId} AND c.kind = ${kind} ORDER BY c.id DESC LIMIT 1) IS TRUE`;
+const saidYes = (person: Prisma.Sql, kind: Prisma.Sql) => sql`(SELECT c.yes FROM "TextChoice" c
+  WHERE c."userId" = ${person} AND c.kind = ${kind} ORDER BY c.id DESC LIMIT 1) IS TRUE`;
 /** Whether this line may text the account "u": no STOP stands from the number it has now. */
 const notStopped = (line: TextLine) => sql`NOT EXISTS (SELECT 1 FROM "TextStop" s
   WHERE s."userId" = u.id AND s.line = ${line} AND s."phoneNumber" = u."phoneNumber")`;
@@ -100,7 +101,7 @@ export async function dueTexts(zones: string[], { opensAt, clock = systemClock }
       FROM wanting w JOIN "Playtester" p ON p."userId" = w.id AND p.state = 'in' AND p.via IN ('ask', 'invite')
       JOIN "Game" g ON g.id = p."gameId"
       WHERE w.kind = 'playtest' AND p."decidedAt" > w.at
-        AND (${opensAt === null || now < opensAt} OR g."releasedAt" > ${now})
+        AND ${untilSql(now, opensAt)}
       UNION ALL
       SELECT w.id, w.kind, s.id, s.id, NULL, s."releasedAt"
       FROM wanting w JOIN "Wishlist" l ON l."userId" = w.id JOIN "Game" s ON s.id = l."gameId"
@@ -140,5 +141,23 @@ export async function claimText({ userId, phoneNumber, kind, key }: Due, clock =
     WHERE u.id = ${userId} AND ${welcome(at)} AND u."phoneNumber" = ${phoneNumber}
       AND ${saidYes(sql`u.id`, sql`${kind}::"NoticeTextKind"`)} AND ${notStopped("news")}
     ON CONFLICT ("userId", kind, key) DO NOTHING`) === 1;
+  });
+}
+
+/**
+ * Keeps that somebody is texted about one of our own answers, before it goes. Answers the number it goes to, or null when they never asked
+ * for it, said STOP to the number our own texts come from, or were texted about this answer already.
+ */
+export async function claimAnswer(userId: string, messageId: string, clock = systemClock): Promise<string | null> {
+  const at = new Date(clock.epochMs());
+  return prisma().$transaction(async tx => {
+    await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR SHARE`;
+    const sent = await tx.$executeRaw(sql`
+    INSERT INTO "TextSent" (id, "userId", kind, key, line, "sentAt")
+    SELECT ${crypto.randomUUID()}, u.id, 'answer', ${messageId}, 'account', ${at} FROM "User" u
+    WHERE u.id = ${userId} AND ${welcome(at)} AND u."phoneNumber" IS NOT NULL AND u."phoneNumberVerified" AND u."adultOn" <= ${chicagoDayOf(at.getTime())}::date
+      AND ${saidYes(sql`u.id`, sql`'answer'::"NoticeTextKind"`)} AND ${notStopped("account")}
+    ON CONFLICT ("userId", kind, key) DO NOTHING`);
+    return sent ? (await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { phoneNumber: true } })).phoneNumber : null;
   });
 }

@@ -150,6 +150,10 @@ model User {
   helpMessages       HelpMessage[]   @relation("HelpWriter")
   hiddenHelpMessages HelpMessage[]   @relation("HelpModerator")
   helpReports        HelpReport[]
+  rukenChats         RukenChat[]        @relation("RukenChatOf")
+  rukenChatsTaken    RukenChat[]        @relation("RukenChatTaken")
+  rukenChatsClosed   RukenChat[]        @relation("RukenChatClosed")
+  rukenChatAnswers   RukenChatMessage[] @relation("RukenChatAnswerer")
 
   // The staff portal's tables point at a person; they are declared in staff.prisma.
   staffMember       StaffMember?

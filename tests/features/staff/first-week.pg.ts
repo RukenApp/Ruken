@@ -94,7 +94,8 @@ it("knows for every line a press writes whether it is a call to look over", () =
   // person's answer, and that answer is the call. Money that goes, a fix and a closed month take two people, held money waits for two
   // more, and an answer to the bank or to a maker, a check of a month, or what Ruken keeps back from its own cash-out, moves none.
   // Only the Owner sees what is locked, so nobody looks over a lock.
-  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\.(?:make|take_back)$/, /^account\.(?:open|miss|details|whose|note)$/, /^record\.save$/, /^practice\.call$/, /^(?:game|listing)\.look$/, /^report\.take$/, /^child_safety\./, /^refund\.ask$/, /^(?:month|dispute|money|hold|question|cash_out)\./, /^owner\./];
+  // A help chat decides nothing about an account: whatever it leads to is a press of its own.
+  const others = [/^sign_in/, /^staff\./, /^how\./, /^switch\./, /^ai\./, /^ask\.(?:make|take_back)$/, /^account\.(?:open|miss|details|whose|note)$/, /^record\.save$/, /^practice\.call$/, /^(?:game|listing)\.look$/, /^report\.take$/, /^chat\./, /^child_safety\./, /^refund\.ask$/, /^(?:month|dispute|money|hold|question|cash_out)\./, /^owner\./];
   const actions = [...new Set(presses.flatMap(({ lines }) => Object.keys(lines)))];
   expect(actions.filter(action => CALLS.includes(action) === [...others, ...ofMoney].some(other => other.test(action)))).toEqual([]);
 });

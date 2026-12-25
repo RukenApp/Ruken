@@ -2,12 +2,13 @@ import { systemClock } from "../../../lib/clock.ts";
 import { mostOf } from "../../../lib/server/ai-cost.ts";
 import type { Written } from "../../../lib/server/ai-writer.ts";
 import { empty } from "../../actions/actions.ts";
+import { chatCounts } from "../../helpchat/helpchat.ts";
 import { shutOut } from "../../looks/looks.ts";
 import { blot, hidLately, looksOn, setAside, stoppedNow, type AiHold } from "../../record/record.ts";
 import { askOf, write } from "../ai/writer.ts";
 import { shutRoom } from "../ask-rooms.ts";
 import { may, roomsOf, type Power } from "../jobs.ts";
-import { askLimit, careWaiting, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, purgeWaits, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
+import { askLimit, atWork, careWaiting, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, purgeWaits, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
 import { resting, restAfter, spotsLeft } from "./ai.ts";
 import { looksToAnswer } from "./appeals.ts";
 import { banAsks, cashOutAsks, finalAsks, fixAsks, giveBackAsks, holdAsks, limitAsks, paydayAsks, refundAsks, saidAsks, switchAsks, wayAsks } from "./asks.ts";
@@ -34,6 +35,10 @@ const COUNTS: { id: DeskRow["id"]; power: Power; href: string; count: (access: A
   { id: "reports", power: "reports", href: "/staff/reports", count: reportsWaiting },
   { id: "held", power: "reports", href: "/staff/held", count: heldWaiting },
   { id: "appeals", power: "reports", href: "/staff/reports/look-again", count: async access => ({ n: await looksToAnswer(access), since: null }) },
+  { id: "chats", power: "chats", href: "/staff/help", count: async ({ userId }) => {
+    const { waiting, since } = await chatCounts(userId, (await atWork())("chats"));
+    return { n: waiting, since: since?.toISOString() ?? null };
+  } },
   { id: "lookOver", power: "staff_room", href: "/staff/people", count: async access =>
     countOf((await notLookedOver((await mine(access)).filter(({ firstWeek }) => firstWeek).map(({ id }) => id))).map(({ at }) => at)) },
   // One that only the Owner can reset is counted with their own things.
@@ -81,7 +86,7 @@ async function askRests(access: Access, now: Date) {
 /** Everyone on staff has a Desk. Money has no Safety room, and Read only with the Money tick can't open an account either. */
 export async function deskRoom(access: Access): Promise<DeskView> {
   const { staff } = access, now = new Date(systemClock.epochMs());
-  const rows = await Promise.all(COUNTS.filter(({ power }) => may(staff.job, staff.ticks, power))
+  const rows = await Promise.all(COUNTS.filter(({ power }) => access.open(power) && may(staff.job, staff.ticks, power))
     .map(async ({ id, href, count }): Promise<DeskRow> => ({ id, href, ...await count(access, now) })));
   return { now: now.getTime(), rows: rows.filter(({ n }) => n), asks: answers([...await switchAsks(access), ...await refundAsks(access), ...await finalAsks(access), ...await giveBackAsks(access), ...await fixAsks(access), ...await paydayAsks(access), ...await holdAsks(access), ...await saidAsks(access), ...await cashOutAsks(access), ...await wayAsks(access)]), rest: await askRests(access, now),
     away: await awayFor(access, now), watch: await watchFor(access, now), solo: staff.solo };

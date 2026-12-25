@@ -53,6 +53,9 @@ it("shows only open asks, invites and links for this viewer and age", () => insi
   await database.prisma.playtester.create({ data: {
     gameId: "seed-game-night", userId: one.userId, state: "in", via: "invite", decidedAt: now,
   } });
+  // That game is out, so its playtest is over. With no day of its own it comes out when Ruken opens.
+  expect(await playtestsOf(one, null, now)).toHaveLength(2);
+  await database.prisma.game.update({ where: { id: "seed-game-night" }, data: { releasedAt: null } });
   expect(await playtestsOf(one, null, now)).toHaveLength(3);
   expect(await playtestsOf({ ...one, ageBand: "under18" }, null, now)).toHaveLength(2);
 }));

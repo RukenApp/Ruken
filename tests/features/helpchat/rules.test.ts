@@ -1,0 +1,48 @@
+import { expect, it } from "bun:test";
+import { helpChatOpen } from "../../../src/features/helpchat/gate.ts";
+import { helpPages } from "../../../src/features/helpchat/pages.ts";
+import { maySend, outcomeOf, personFor } from "../../../src/features/helpchat/rules.ts";
+import { TestClock } from "../../support/test-clock.ts";
+
+const pages = helpPages(false), page = (id: string) => pages.find(one => one.id === id)!;
+
+it("is shut on ruken.io until its day, and always open in a preview", () => {
+  const live = { auth: { production: true } }, clock = new TestClock("2027-06-01T00:00:00Z");
+  expect([helpChatOpen(live), helpChatOpen(live, "2027-06-02", clock), helpChatOpen(live, "2027-06-01", clock), helpChatOpen({ auth: { production: false } })]).toEqual([false, false, true, true]);
+});
+
+it.each([
+  ["Can I talk to a person?", "asked"], ["I want a real human", "asked"], ["I want my money back", "money"], ["You charged me twice", "money"], ["Can I get a refund?", "money"],
+  ["Someone hacked me", "account"], ["I want to kill myself", "danger"], ["im 11 and my mom said no", "young"], ["I'm 12.", "young"], ["My lawyer will call you", "legal"],
+] as const)("hands %p to a person at once: %s", (words, why) => expect(personFor(words)).toBe(why));
+
+it.each(["I didn't get my code", "How do I put my person in the game?", "I'm 11 levels in", "I am 120 levels in", "How much is membership?", "I'm 13 and want to play", "My game's kill counter is stuck"])(
+  "lets the helper answer %p first", words => expect(personFor(words)).toBeNull());
+
+it("knows every answer of Help, the terms and the privacy page, and nothing about pay while nobody is paid", () => {
+  expect(pages.map(({ id }) => id)).toEqual(expect.arrayContaining(["/help/acode", "/help/github", "/help/how-the-feed-works", "/terms", "/privacy"]));
+  expect(pages.some(({ id }) => id === "/help/mpaid")).toBe(false);
+  expect(helpPages(true).some(({ id }) => id === "/help/mpaid")).toBe(true);
+  for (const { title, text } of pages) expect([title.length > 0, text.length > 20]).toEqual([true, true]);
+  expect(page("/help/acode").text).toContain("Tap Send it again.");
+});
+
+const code = page("/help/acode");
+it.each([
+  ["Check the phone number is right.", true], ["Open index.html and look.", true], ["Go to ruken.io/settings and look.", true],
+  ["Go to evil.com now.", false], ["See https://ruken.io.evil.com/x", false], ["Read www.evil.com", false], ["Go to ruken.io.evil.com", false], ["Write to help@ruken.io.evil", false],
+  ["It costs $3.", false], ["Wait 5 minutes.", false], ["It comes on Friday.", false], ["It's free.", false], ["You get 20% back.", false], ["a".repeat(601), false],
+] as const)("checks %p against its page: %p", (words, may) => expect(maySend(words, code)).toBe(may));
+
+it("lets a number, a price and a date through when the page has them, and only a question when there is no page", () => {
+  const about = { id: "/x", title: "Membership", text: "It costs $9.99 a month. Payday is the 15th of June." };
+  expect(["It's $9.99.", "On the 15th, in June.", "It's $9.98.", "In July."].map(words => maySend(words, about))).toEqual([true, true, false, false]);
+  expect(["Which game do you mean?", "It works like this.", "Is it the $5 one?"].map(words => maySend(words, null))).toEqual([true, false, false]);
+});
+
+it("treats an answer that fails a check as none, and leaves it for staff to read", () => {
+  const said = { got: "said", words: "It costs $3.", page: code.id, person: null, gist: "g".repeat(400), draft: null, costMicros: 0 } as const;
+  expect(outcomeOf(said, pages)).toEqual({ words: null, page: null, person: null, gist: "g".repeat(300), draft: "It costs $3." });
+  expect(outcomeOf({ ...said, words: "Tap Send it again.", page: "/help/nothing" }, pages)).toMatchObject({ words: null, page: null });
+  expect(outcomeOf({ ...said, words: "Tap Send it again." }, pages)).toMatchObject({ words: "Tap Send it again.", page: code.id, draft: null });
+});

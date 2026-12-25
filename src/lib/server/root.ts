@@ -20,6 +20,8 @@ import { createFakeDecisions, createOffDecisions, type Decisions } from "./ai-de
 import { createFakeWriter, createOffWriter, type Writer } from "./ai-writer.ts";
 import { createFakePictureChecker, createOffPictureChecker, type PictureChecker } from "./picture-check.ts";
 import { createFakeLinkChecker, createLocalLinkChecker, type LinkChecker } from "./link-check.ts";
+import { createClaudeHelper } from "./claude.ts";
+import { createFakeHelper, createOffHelper, type Helper } from "./helper.ts";
 import { createFakeLooker, createOffLooker, type Looker } from "./looker.ts";
 import { createOpenAiLooker } from "./openai.ts";
 import { POST_LOCK_SINCE } from "./post-lock.ts";
@@ -104,6 +106,8 @@ export interface AppRoot extends Root {
   links: LinkChecker;
   /** What looks at new posts, names and pictures. Production has none until its key is set, and the staff AI never gets that key. */
   looker: Looker;
+  /** What answers in the help chat first. Production has none until its key is set, and then a person answers every chat. */
+  helper: Helper;
   /** The key that seals staff code apps. Reading it throws when the Worker has no auth secret. */
   staff: { readonly sealKey: Uint8Array<ArrayBuffer> };
   /** The key banned phone numbers are hashed under. Reading it throws when the Worker has no auth secret. */
@@ -157,6 +161,7 @@ interface Env {
   COINFLOW_WEBHOOK_SECRET?: string;
   COINFLOW_ENV?: string;
   OPENAI_API_KEY?: string;
+  ANTHROPIC_API_KEY?: string;
   GAME_FILES: R2Bucket;
   FEED_PUBLIC?: string;
   PRIVATE?: { feed: PrivateFeed; sendLimits(): Promise<SendLimits> };
@@ -235,6 +240,7 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
       pictures: production ? createOffPictureChecker() : createFakePictureChecker(),
       links: production ? createLocalLinkChecker() : createFakeLinkChecker(),
       looker: production ? env.OPENAI_API_KEY ? createOpenAiLooker({ key: env.OPENAI_API_KEY }) : createOffLooker() : createFakeLooker(),
+      helper: production ? env.ANTHROPIC_API_KEY ? createClaudeHelper({ key: env.ANTHROPIC_API_KEY }) : createOffHelper() : createFakeHelper(),
       // Worked out only when read: few requests need any of them.
       staff: { get sealKey() { return staffSealKey(secret); } },
       bans: { get phoneKey() { return bannedPhoneKey(secret); } },

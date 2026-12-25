@@ -8,6 +8,6 @@
 
 <svelte:head><title>{data.title}</title><meta name="robots" content="noindex" /></svelte:head>
 {#key data.thread?.id}
-  <HelpThread now={data.now} thread={data.thread} aiChecks={data.aiChecks} onback={() => goto(resolve("/inbox"))} onrefresh={invalidateAll}
+  <HelpThread now={data.now} thread={data.thread} aiChecks={data.aiChecks} chat={data.chat} onback={() => goto(resolve("/inbox"))} onrefresh={invalidateAll}
     onthread={id => goto(resolve("/inbox/help/[id=id]", { id }))} />
 {/key}

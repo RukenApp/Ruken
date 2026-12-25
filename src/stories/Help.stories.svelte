@@ -24,6 +24,10 @@
 <Story asChild name="HelpAnswer from the guide"><main><PublicFrame path="/help/github" signedIn={false}><HelpAnswer article="github" from={guide} /></PublicFrame></main></Story>
 <Story asChild name="HelpAnswer feed"><main><PublicFrame path="/help/how-the-feed-works" signedIn={false}><HelpAnswer article="how-the-feed-works" /></PublicFrame></main></Story>
 <Story asChild name="HelpAnswer paid"><main><PublicFrame path="/help/mpaid" signedIn><HelpAnswer article="mpaid" pays /></PublicFrame></main></Story>
+<Story asChild name="HelpHome, Ask Ruken"><main><PublicFrame path="/help" signedIn={false}><HelpHome chat /></PublicFrame></main></Story>
+<Story asChild name="HelpHome none, Ask Ruken"><main><PublicFrame path="/help" signedIn={false}><HelpHome chat initialQuery="frog hat colour" /></PublicFrame></main></Story>
+<Story asChild name="HelpTopic, Ask Ruken"><main><PublicFrame path="/help/topic/playing" signedIn><HelpTopic topic="playing" chat /></PublicFrame></main></Story>
+<Story asChild name="HelpAnswer, Ask Ruken"><main><PublicFrame path="/help/acode" signedIn={false}><HelpAnswer article="acode" chat /></PublicFrame></main></Story>
 <Story asChild name="Help 404">
   <main><PublicFrame path="/help/acancel" signedIn={false}>
     <MessagePage icon="search" title={w.missing} line={w.moved} action={w.home} onaction={() => {}} />

@@ -14,6 +14,11 @@ it.each([
   ["the staff AI when words have stopped", "staff", words, 0, 5, null],
   ["the last of a day", "pictures", day - 5, day - 5, 5, null],
   ["a millionth over a day", "pictures", day - 5, day - 5, 6, "day"],
+  ["the last of the help chat's share", "help", 12_500_000 - 5, 0, 5, null],
+  ["a millionth over the help chat's share", "help", 12_500_000 - 5, 0, 6, "words"],
+  ["the last of the help chat's day, half of everyone else's", "help", 1_250_000 - 5, 1_250_000 - 5, 5, null],
+  ["a millionth over the help chat's day", "help", 1_250_000 - 5, 1_250_000 - 5, 6, "day"],
+  ["the staff AI when the help chat has stopped", "staff", 12_500_000, 1_250_000, 5, null],
   ["words over both the day and their share, by the one that lasts longer", "words", words, day, 5, "words"],
 ] as const)("%s", (_, lane, month, today, micros, stop) => {
   expect(stopFor({ limit, month, day: today }, lane, micros)).toBe(stop);

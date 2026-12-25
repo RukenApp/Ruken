@@ -519,6 +519,7 @@ export async function removeNewAccount(db: AccountDatabase, userId: string, secr
         ageCheckAttempts: none, computerKeys: none, computerSignIns: none, parentAsks: none, playerAchievements: none, gameMarks: none,
         feedTastes: none, feedTastesOfMe: none, goodPicksAsked: none,
         hiddenPlayerReviews: none, hiddenReviewAnswers: none, hiddenTalks: none, hiddenTalkReplies: none, hiddenHelpMessages: none,
+        rukenChatsTaken: none, rukenChatsClosed: none, rukenChatAnswers: none,
       } });
       if (!unused || await tx.childSafetyCase.count({ where: { uploaderId: userId } }) || await tx.staffNote.count(about)
         || await tx.staffAsk.count(about) || await everNamed(tx, userId)) return false;
@@ -1166,6 +1167,11 @@ export function finishDeletion(
     await tx.staffTick.deleteMany({ where: { userId } });
     await tx.staffMember.deleteMany({ where: { userId } });
     await tx.helpReport.deleteMany({ where: { userId } });
+    // Their chats with Ruken go with what we answered. What they answered others on staff stays, with no name.
+    await tx.rukenChat.deleteMany({ where: { userId } });
+    await tx.rukenChatMessage.updateMany({ where: { byId: userId }, data: { byId: null } });
+    await tx.rukenChat.updateMany({ where: { takenById: userId }, data: { takenById: null, takenAt: null } });
+    await tx.rukenChat.updateMany({ where: { closedById: userId }, data: { closedById: null } });
     await tx.helpMessage.deleteMany({ where: { userId } });
     // Purge keeps a user tombstone, so ON DELETE SET NULL won't run.
     await tx.helpMessage.updateMany({ where: { hiddenById: userId }, data: { hiddenById: null } });

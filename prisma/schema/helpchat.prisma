@@ -1,0 +1,95 @@
+// The help chat's tables (Slice 11b): what people ask Ruken, and what our AI helper or a person at Ruken answers. Read by src/features/helpchat/.
+
+/// `helper`: our AI answers. `waiting`: a person at Ruken has to. `answered`: one did. `done`: it's over.
+enum RukenChatState {
+  helper
+  waiting
+  answered
+  done
+}
+
+enum RukenChatWriter {
+  member
+  helper
+  person
+}
+
+/// Why a person took over. The helper stays out from then on, until the chat is over.
+enum RukenChatWhy {
+  asked
+  unsure
+  money
+  account
+  danger
+  young
+  legal
+  down
+  limit
+  off
+  report
+}
+
+/// One chat with Ruken. It goes 90 days after its last message, and with its account.
+/// SQL: partial unique index "RukenChat_open_key" (one chat that isn't done for each person), and CHECKs
+/// "RukenChat_state_check" (a person has it only with a reason, and `doneAt` only when it's done) and
+/// "RukenChat_words_check" (gist 300, draft 1,000).
+model RukenChat {
+  id         String         @id @default(cuid(2))
+  userId     String
+  state      RukenChatState @default(helper)
+  why        RukenChatWhy?
+  /// How often the helper didn't know.
+  unsure     Int            @default(0) @db.SmallInt
+  /// What the helper says it is about, and what it would answer. For staff alone.
+  gist       String?
+  draft      String?
+  /// When the helper was last asked, while it has not answered.
+  askingAt   DateTime?      @db.Timestamptz
+  takenById  String?
+  takenAt    DateTime?      @db.Timestamptz
+  /// Since when it waits for a person.
+  waitsAt    DateTime?      @db.Timestamptz
+  madeAt     DateTime       @db.Timestamptz
+  lastAt     DateTime       @db.Timestamptz
+  doneAt     DateTime?      @db.Timestamptz
+  /// Who at Ruken closed it. Null when the person said that it's fixed.
+  closedById String?
+
+  user     User               @relation("RukenChatOf", fields: [userId], references: [id], onDelete: Restrict)
+  takenBy  User?              @relation("RukenChatTaken", fields: [takenById], references: [id], onDelete: SetNull)
+  closedBy User?              @relation("RukenChatClosed", fields: [closedById], references: [id], onDelete: SetNull)
+  messages RukenChatMessage[]
+
+  @@index([userId, lastAt])
+  @@index([state, waitsAt])
+  @@index([lastAt])
+}
+
+/// SQL: CHECKs "RukenChatMessage_words_check" (1 to 1,000), "RukenChatMessage_writer_check" (only a person at Ruken has a `byId`,
+/// and only the helper a `page`).
+model RukenChatMessage {
+  id     String          @id @default(cuid(2))
+  chatId String
+  writer RukenChatWriter
+  byId   String?
+  words  String
+  /// The page of Ruken's that the helper read it from, as its path.
+  page   String?
+  madeAt DateTime        @db.Timestamptz
+
+  chat   RukenChat        @relation(fields: [chatId], references: [id], onDelete: Cascade)
+  by     User?            @relation("RukenChatAnswerer", fields: [byId], references: [id], onDelete: SetNull)
+  report RukenChatReport?
+
+  @@index([chatId, madeAt])
+}
+
+/// "Report this answer". Only the person whose chat it is can, once for each answer. SQL: CHECK "RukenChatReport_note_check" (500).
+model RukenChatReport {
+  messageId String           @id
+  reason    HelpReportReason
+  note      String?
+  madeAt    DateTime         @db.Timestamptz
+
+  message RukenChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+}

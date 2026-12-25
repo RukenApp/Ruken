@@ -6,7 +6,7 @@
   import { pickStoreWords } from "../lib/words/store/index.ts";
   const { Story } = defineMeta({ title: "Staff" });
   const onback = () => {}, onagain = async () => {}, closed = { ...pickSiteWords("en").closed, buying: pickStoreWords("en").paused, payouts: pickMoneyWords("en").page.paused }, checkedAt = Date.parse("2026-12-17T18:00Z");
-  const names = ["sign_ups", "buying", "payouts", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"] as const;
+  const names = ["sign_ups", "buying", "payouts", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide", "ai_help"] as const;
   const off = { at: "2026-12-17T16:10Z", by: "Theo", why: "Too much at once" }, switches: SwitchRow[] = names.map(name => ({ name, off: null }));
   const stopped = (...which: SwitchRow["name"][]) => switches.map(row => which.includes(row.name) ? { ...row, off } : row);
   const ask: SwitchAsk = { id: "s".repeat(24), kind: "sign_ups", about: { id: "", name: null }, by: "Theo", mine: false, why: "It is quiet again.", at: "2026-12-17T17:40Z", seat: "second" };
