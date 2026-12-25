@@ -225,14 +225,19 @@ The ticks cover code on the joined branch. All production gates remain shut. Pay
 - [x] The "playing now" pulse: a small pulse icon and how many people are playing now, beside the game's name in the feed; the maker decides if it shows (owner, 20:54 UTC)
 - [ ] Run the joined Postgres, Chromium and WebKit suites, finish design and code review, and merge after Slice 10.
 
-**Slice 11: Texts, help and apps** (V1 texts not email, help chat, apps spec)
+**Slice 11: Texts and help** (V1 texts not email, help chat)
 - [ ] Free work first ([spec](specs/2026-12-25-slice-11-texts-help-apps-design.md)). Everything below is built and tested without spending, except Claude for the help chat. The carrier registration (A2P 10DLC), the Apple and Google accounts and Windows signing move to a paid step after launch, once Ruken has users and the owner has an EIN (owner, 2026-12-25 20:14 UTC; this replaces the 2026-12-06 21:35 UTC order)
 - [ ] Every notice by text with one link at most, STOP honoured; notices a person turns on (new DLC, playtest invite, membership renews)
 - [ ] The help chat by text and on Help: Claude Haiku answers, a person takes over
-- [ ] Phone apps (Capacitor) and computer apps (Tauri) from the same screens; App Store, Google Play and Ruken's own download; buying through each store, 10% higher where a store takes a cut; restore purchases; push; links that open in the app; feature switches
+- [ ] Wishlisters told the game is out; playtests end (moved here from Slice 12: owner, 2026-12-25 20:24 UTC)
 
-**Slice 12: Public launch** (the website first; the carriers and the app stores come after, once there are users: owner, 2026-12-25 20:14 UTC)
-- [ ] Wishlisters told the game is out; playtests end; every V1 feature above live and checked
+**Slice 11.5: End-to-end suite, then the refactor** (owner, 2026-12-25 20:23 UTC)
+- [ ] End-to-end tests over every feature
+- [ ] A whole-codebase refactor audit, then the refactors
+
+**Slice 12: Apps and public launch** (the website first; the carriers and the app stores come after, once there are users: owner, 2026-12-25 20:14 UTC)
+- [ ] Phone apps (Capacitor) and computer apps (Tauri) from the same screens; App Store, Google Play and Ruken's own download; buying through each store, 10% higher where a store takes a cut; restore purchases; push; links that open in the app; feature switches
+- [ ] Every V1 feature above live and checked
 
 
 After public launch, and what is not yet placed: section 6.
@@ -272,9 +277,10 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 10 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 10 merged | waiting |
 | Slice 10a: Creators (fan clips, live streams, creator pay, the playing-now pulse) | 3 | slice 10 merged; Creators mockups approved | written and joined behind shut gates; full verification and merge pending |
 | Slice 10a end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 10a merged | waiting |
-| Slice 11: Texts, help and apps (notices by text, help chat, phone and computer apps, store purchases, push) | 3 | slice 10 merged; Texts and Apps mockups approved | waiting |
+| Slice 11: Texts and help (notices by text, help chat, wishlisters told, playtests end) | 3 | slice 10 merged; Texts mockups approved | building |
 | Slice 11 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 11 merged | waiting |
-| Slice 12: Public launch (the website; carriers and app stores come after) | 3 | slice 11 merged | waiting |
+| Slice 11.5: End-to-end suite, then the refactor | 2 | slice 11 merged | waiting |
+| Slice 12: Apps and public launch (phone and computer apps, store purchases, push, the website; carriers and app stores come after) | 3 | slice 11.5 merged; Apps mockups approved | waiting |
 | Slice 12 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 12 merged | waiting |
 
 ### Follow-up list
