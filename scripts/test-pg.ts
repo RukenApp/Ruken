@@ -1,5 +1,5 @@
 // `pnpm test:pg`: every *.pg.ts file under tests/, run by Bun. Finding them here rather than with a shell's
-// $(find …) works on every system, and finding none is a failure. Anything after the command goes to `bun test`.
+// $(find …) works on every system, and finding none is a failure. Explicit files go directly to `bun test`.
 import { spawnSync } from "node:child_process";
 import { readdirSync, unlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,6 +7,39 @@ import { join } from "node:path";
 import pg from "pg";
 import { startTestDatabase } from "../tests/features/accounts/database.ts";
 import { slashed } from "./paths.ts";
+
+type Shard = { piece: number; total: number };
+
+function parseArgs(argv: string[]) {
+  const args: string[] = [];
+  let shard: Shard | undefined;
+  const tokens = argv.values();
+  for (const arg of tokens) {
+    if (arg !== "--shard" && !arg.startsWith("--shard=")) {
+      args.push(arg);
+      continue;
+    }
+    if (shard) throw new Error("duplicate --shard");
+    const value = arg === "--shard" ? tokens.next().value ?? "" : arg.slice("--shard=".length);
+    const match = /^(\d+)\/(\d+)$/.exec(value);
+    const piece = Number(match?.[1]), total = Number(match?.[2]);
+    if (!Number.isSafeInteger(piece) || !Number.isSafeInteger(total) || piece < 1 || piece > total) {
+      throw new Error("expected --shard=K/N with integers 1 <= K <= N");
+    }
+    shard = { piece, total };
+  }
+  if (shard && args.length) throw new Error("--shard cannot be combined with explicit files");
+  return { args, shard };
+}
+
+let options;
+try {
+  options = parseArgs(process.argv.slice(2));
+} catch (error) {
+  console.error("test:pg:", error instanceof Error ? error.message : error);
+  process.exit(1);
+}
+const { args, shard } = options;
 
 const files = readdirSync("tests", { recursive: true, encoding: "utf8" })
   .filter((name) => name.endsWith(".pg.ts"))
@@ -41,7 +74,6 @@ function run(args: string[], env = process.env) {
   return status ?? 1;
 }
 
-const args = process.argv.slice(2);
 const benchmark = "./tests/features/money/creator-budget.pg.ts";
 // Approximate seconds on Linux CI, so Bun starts the longest files first.
 const WEIGHTS: Record<string, number> = {
@@ -64,12 +96,24 @@ const WEIGHTS: Record<string, number> = {
 };
 const weight = (file: string) => WEIGHTS[file] ?? (file.startsWith("./tests/scripts/") ? 40 : 5);
 
+function selectShard(batch: string[], { piece, total }: Shard) {
+  const loads = Array<number>(Math.min(total, batch.length)).fill(0);
+  const ordered = batch.toSorted((a, b) => weight(b) - weight(a) || (a < b ? -1 : a > b ? 1 : 0));
+  return ordered.filter(file => {
+    const lightest = Math.min(...loads);
+    const index = loads.indexOf(lightest);
+    loads[index] = lightest + weight(file);
+    return index === piece - 1;
+  });
+}
+
 if (args.length) {
   const sync = !process.env.PG_SYNC_COMMIT && args.some(arg => arg.includes("creator-budget.pg.ts"));
   process.exitCode = run(["--parallel=4", ...args], sync ? { ...process.env, PG_SYNC_COMMIT: "1" } : process.env);
 } else {
   // Bun reorders parallel files. Give its scheduler relative weights so migration rehearsals start early.
-  const batch = files.filter(file => file !== benchmark);
+  const regular = files.filter(file => file !== benchmark);
+  const batch = shard ? selectShard(regular, shard) : regular;
   const timings = join(tmpdir(), `test-pg-${crypto.randomUUID()}.json`);
   const weights = Object.fromEntries(batch.map(file => [file.slice(2), weight(file)]));
   writeFileSync(timings, JSON.stringify({ version: 1, files: weights }), { flag: "wx" });
@@ -79,5 +123,5 @@ if (args.length) {
     unlinkSync(timings);
   }
   // Measure latency with normal commit durability and no competing workers.
-  if (!process.exitCode && files.includes(benchmark)) process.exitCode = run([benchmark], { ...process.env, PG_SYNC_COMMIT: "1" });
+  if (!process.exitCode && (!shard || shard.piece === shard.total) && files.includes(benchmark)) process.exitCode = run([benchmark], { ...process.env, PG_SYNC_COMMIT: "1" });
 }

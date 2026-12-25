@@ -74,3 +74,37 @@ it("uses synchronous commits when the creator benchmark is targeted directly", (
   expect(result.exitCode).toBe(0);
   expect(result.said).toContain("commits");
 });
+
+it("balances files by weight and runs the synchronous benchmark last on shard two", () => {
+  const record = (name: string) => `import { it } from "bun:test";
+    it("records a run", () => console.error("ran:${name}:" + process.env.PG_SYNC_COMMIT));`;
+  const files = {
+    "tests/features/money/creator-lines.pg.ts": record("lines"),
+    "tests/features/money/looks.pg.ts": record("looks"),
+    "tests/deep/er/a.pg.ts": record("a"),
+    "tests/b.pg.ts": record("b"),
+    "tests/features/money/creator-budget.pg.ts": record("budget"),
+  };
+  function runs(...args: string[]) {
+    const result = testPg(files, ...args);
+    expect(result.exitCode).toBe(0);
+    return result.said.match(/ran:\w+:\d*/g) ?? [];
+  }
+  expect(runs("--shard=1/2")).toEqual(["ran:lines:"]);
+  const second = runs("--shard=2/2");
+  expect(second.pop()).toBe("ran:budget:1");
+  expect(second.sort()).toEqual(["ran:a:", "ran:b:", "ran:looks:"]);
+  expect(runs("--shard", "1/2")).toEqual(["ran:lines:"]);
+});
+
+it("rejects malformed, duplicate or targeted shards", () => {
+  for (const args of [
+    ["--shard=0/2"], ["--shard=3/2"], ["--shard=foo"], ["--shard"], ["--shard=1/0"],
+    ["--shard=1/2", "--shard", "2/2"], ["--shard=1/2", "./tests/one.pg.ts"],
+  ]) {
+    const result = testPg({ "tests/one.pg.ts": passing }, ...args);
+    expect(result.exitCode).toBe(1);
+    expect(result.said).toContain("test:pg: ");
+    expect(result.said).toContain("--shard");
+  }
+});

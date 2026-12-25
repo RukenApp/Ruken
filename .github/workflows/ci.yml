@@ -50,10 +50,14 @@ jobs:
       - run: pnpm build
 
   postgres:
-    name: postgres
+    name: postgres (${{ matrix.piece }}/2)
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        piece: [1, 2]
     services:
       postgres:
         image: postgres:16
@@ -85,7 +89,9 @@ jobs:
           bun-version: 1.4.5
       - run: pnpm install --frozen-lockfile
       - name: Run the database tests
-        run: pnpm test:pg
+        env:
+          PIECE: ${{ matrix.piece }}
+        run: pnpm test:pg --shard="$PIECE/2"
 
   stories:
     name: stories (${{ matrix.engine }} ${{ matrix.piece }})
