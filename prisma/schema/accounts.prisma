@@ -63,6 +63,8 @@ model User {
   staffAssignments StaffAssignment[]
   deletionRequests DeletionRequest[]
   textsSent        TextSent[]
+  textChoices      TextChoice[]
+  textStops        TextStop[]
   computerKeys     ComputerKey[]
   computerSignIns  ComputerSignIn[]
 

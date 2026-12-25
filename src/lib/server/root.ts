@@ -13,7 +13,7 @@ import { RATE_LIMIT_ROWS_KEPT_MS, type RateLimitRule } from "./rate-limit.ts";
 import type { ClipEncoder } from "./encoder.ts";
 import type { FileStore } from "../files/store.ts";
 
-import { createFakeTexter, createTwilioTexter, type Texter } from "./text.ts";
+import { createFakeTexter, createTwilioTexter, type Texter, type TextLine } from "./text.ts";
 import { createResendMailer, createSinkMailer, type Mailer } from "./mail.ts";
 import { bannedPhoneKey, lookKey, staffSealKey } from "./keys.ts";
 import { createFakeDecisions, createOffDecisions, type Decisions } from "./ai-decisions.ts";
@@ -84,6 +84,8 @@ export interface AppRoot extends Root {
   encoder: ClipEncoder | null;
   opensAt: Date | null;
   texter: Texter;
+  /** What proves a call is Twilio's, and which of our numbers it is about. Without the token no call is believed. */
+  texts: { signingToken: string; services: Record<TextLine, string> };
   mailer: Mailer;
   placeOf(request: Request): Place;
   lastText(number: string): { body: string; code?: string } | null;
@@ -138,6 +140,7 @@ interface Env {
   TWILIO_ACCOUNT_SID?: string;
   TWILIO_API_KEY?: string;
   TWILIO_API_SECRET?: string;
+  TWILIO_AUTH_TOKEN?: string;
   TWILIO_ACCOUNT_SERVICE?: string;
   TWILIO_NEWS_SERVICE?: string;
   TWILIO_VERIFY_SERVICE?: string;
@@ -185,6 +188,7 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
   if (env.GAME_FILES === undefined) throw new Error("The Worker has no GAME_FILES binding (wrangler.jsonc).");
   const binding = production && env.ENCODER;
   const secret = env.BETTER_AUTH_SECRET || (production ? "" : "ruken-synthetic-preview-accounts-only");
+  const services = { account: env.TWILIO_ACCOUNT_SERVICE ?? "", news: env.TWILIO_NEWS_SERVICE ?? "" };
   const parsed = env.RUKEN_OPENS_AT ? new Date(env.RUKEN_OPENS_AT) : null;
   return {
     client: sharedClient,
@@ -205,9 +209,11 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
       } : null,
       texter: production ? createTwilioTexter({
         accountSid: env.TWILIO_ACCOUNT_SID ?? "", apiKey: env.TWILIO_API_KEY ?? "", apiSecret: env.TWILIO_API_SECRET ?? "",
-        services: { account: env.TWILIO_ACCOUNT_SERVICE ?? "", news: env.TWILIO_NEWS_SERVICE ?? "" },
+        services,
         verifyService: env.TWILIO_VERIFY_SERVICE ?? "", allowlist: env.TEXT_ALLOWLIST,
       }) : sink,
+      texts: production ? { signingToken: env.TWILIO_AUTH_TOKEN ?? "", services }
+        : { signingToken: "ruken-synthetic-preview-texts-only", services: { account: "preview-account", news: "preview-news" } },
       mailer: production ? createResendMailer({
         apiKey: env.RESEND_API_KEY ?? "", from: env.MAIL_FROM ?? "", allowlist: env.MAIL_ALLOWLIST,
       }) : createSinkMailer(),

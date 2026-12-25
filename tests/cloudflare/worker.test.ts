@@ -36,6 +36,19 @@ describe("cloudflare/worker.ts", () => {
     expect(response.headers.get("cache-control")).toBe("no-store");
   });
 
+  it("says our own origin for Twilio's form, which comes with none, and for nothing else, and hands on no cookie", async () => {
+    appFetch.mockClear();
+    const send = (path: string, headers: Record<string, string> = {}) => worker.default.fetch(new Request("https://ruken.io" + path, { method: "POST", body: "Body=STOP",
+      headers: { "content-type": "application/x-www-form-urlencoded", "x-twilio-signature": "signed", ...headers } }), {}, {});
+    await send("/webhooks/twilio", { cookie: "session=1" });
+    await send("/webhooks/twilio", { origin: "https://evil.test" });
+    await send("/webhooks/twilio/more");
+    await send("/sign-out", { cookie: "session=1" });
+    const [first, ...others] = appFetch.mock.calls.map(([request]) => request);
+    expect([first!.headers.get("origin"), first!.headers.get("cookie"), first!.headers.get("x-twilio-signature"), await first!.text()]).toEqual(["https://ruken.io", null, "signed", "Body=STOP"]);
+    expect(others.map(({ headers }) => headers.get("origin"))).toEqual(["https://evil.test", null, null]);
+  });
+
   it("does the books and then the account purge at 09:17 UTC, and the purge still runs when the books fail", async () => {
     appFetch.mockClear();
     const run = () => worker.default.scheduled({ cron: "17 9 * * *" }, { JOBS_SECRET: "example" }, {});
@@ -64,6 +77,7 @@ describe("cloudflare/worker.ts", () => {
       ["http://ruken.internal/jobs/sweep-commands", "POST", "Bearer example"],
       ["http://ruken.internal/jobs/payouts", "POST", "Bearer example"],
       ["http://ruken.internal/jobs/creators", "POST", "Bearer example"],
+      ["http://ruken.internal/jobs/texts", "POST", "Bearer example"],
       ["http://ruken.internal/jobs/staff-ai", "POST", "Bearer example"],
       ["http://ruken.internal/jobs/look-posts", "POST", "Bearer example"],
     ]);

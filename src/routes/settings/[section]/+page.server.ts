@@ -5,6 +5,7 @@ import { membershipOf } from "../../../features/membership/membership.ts";
 import { gate } from "../../../features/creators/creators.ts";
 import { fansOpen, lastPayOf, moneyOn } from "../../../features/money/money.ts";
 import { pickProfileWords } from "../../../lib/words/profiles/index.ts";
+import { choicesOf, noticeTextsOpen } from "../../../features/texts/texts.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, params, parent, request, setHeaders }) => {
@@ -14,6 +15,10 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, se
   const { viewer, root, consent } = locals;
   if (!viewer) redirect(303, "/sign-in?next=/settings/" + section);
   if (section === "feed" && viewer.ageBand === "adult") redirect(303, "/settings");
+  if (section === "texts") {
+    if (!noticeTextsOpen(root)) error(404);
+    if (viewer.ageBand !== "adult") redirect(303, "/settings");
+  }
   const service = accountsOf(root);
   const settings = await service.settings(viewer.userId, consent, root.placeOf(request).country);
   if (section === "name" && settings.maker && fansOpen(root)) settings.addressNote = pickProfileWords((await parent()).languages).pageEditor.fanLink;
@@ -23,5 +28,6 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, se
   };
   const membership = section === "membership" ? await membershipOf(root).mine(viewer.userId) : undefined;
   const lastPay = section === "delete" ? await lastPayOf(moneyOn(root), viewer.userId, undefined, undefined, gate(locals.root, "pool")) : null;
-  return { settings, section, membership, lastPay };
+  const texts = section === "texts" ? await choicesOf(viewer.userId) : null;
+  return { settings, section, membership, texts, lastPay };
 };

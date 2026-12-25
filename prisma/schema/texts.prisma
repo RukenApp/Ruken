@@ -1,0 +1,47 @@
+// The texts feature's tables: which notices a person asked to be texted, and where they said STOP. Read by src/features/texts/.
+
+/// A notice a person can turn on under "Texts we send".
+enum NoticeTextKind {
+  playtest
+  answer
+  extra
+  wishlist
+}
+
+/// How a choice came about: the switch in Settings, or a STOP from their phone.
+enum TextChoiceBy {
+  settings
+  stop
+}
+
+/// Every yes and no to a kind of text, and the newest one counts. A yes keeps the words the person was shown and their time zone.
+/// Added and never changed (trigger). All of a person's rows go with their account.
+/// SQL: CHECK "TextChoice_words_check" (a yes has words and a zone and comes from Settings, a no has neither).
+model TextChoice {
+  id     BigInt         @id @default(autoincrement())
+  userId String
+  kind   NoticeTextKind
+  yes    Boolean
+  by     TextChoiceBy
+  words  String?
+  zone   String?
+  at     DateTime       @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@index([userId, kind, id(sort: Desc)])
+}
+
+/// One of our two numbers that a person said STOP to. The carrier lets nothing through from it until they text START, which
+/// deletes the row. It counts only while the number is still theirs.
+/// SQL: CHECK "TextStop_line_check" (account or news).
+model TextStop {
+  userId      String
+  line        String
+  phoneNumber String
+  at          DateTime @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([userId, line])
+}

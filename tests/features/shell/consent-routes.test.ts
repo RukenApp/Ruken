@@ -82,7 +82,7 @@ it.each([
 
 it.each(["/studio/money/pay", "/studio/money/pay/add", "/studio/money/tax", "/studio/money/shares", "/studio/money/shares/[ask=id]", "/studio/money/fans", "/[handle=at]/money", "/join", "/join/done", "/join/[handle=at]"])("shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"));
 
-it.each(["/settings/people", "/settings/friends", "/settings/video", "/make/page/banner", "/make/page/sections"])(
+it.each(["/settings/people", "/settings/friends", "/settings/texts", "/settings/video", "/make/page/banner", "/make/page/sections"])(
   "shows the consent choice in %s", id => expect(consentRoute(id)).toBe("show"),
 );
 
@@ -101,7 +101,7 @@ it.each([
   "/api/v1/games/[game]/appeal", "/api/make/[game]/help/[thread=id]/messages/[message=id]/report", "/jobs/staff-code-reset",
 ])("keeps the consent UI out of %s", id => expect(consentRoute(id)).toBe("machine"));
 
-it.each(["/api/people/[handle]/[kind=limit]", "/api/people/limits", "/api/people/friends-see",
+it.each(["/api/people/[handle]/[kind=limit]", "/api/people/limits", "/api/people/friends-see", "/api/texts", "/webhooks/twilio", "/jobs/texts",
   "/api/pages/[handle]/follows", "/api/make/page/banner", "/api/v1/page/banner"])(
   "keeps the consent UI out of %s", id => expect(consentRoute(id)).toBe("machine"),
 );

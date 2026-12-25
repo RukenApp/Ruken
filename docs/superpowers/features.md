@@ -1114,3 +1114,17 @@ The gates are shut in production. The journeys use preview games, channels and m
 - Ruken's own eight games: `tests/features/games/ruken-games.test.ts`.
 - What the server draws, and that each of the eight games has its two drawings and its line: `tests/features/pages/home.test.ts`.
 - Play on the first screen, the card that asks a visitor to sign in, the clip, keys and a gamepad: `tests/stories/home.pw.ts`.
+
+## Texts we send (slice 11a)
+
+Built and shut: `NOTICE_TEXTS_SINCE` in `src/features/texts/gate.ts` is null, so ruken.io doesn't offer the card and texts no notice. Previews have it, and their texts go nowhere. A STOP is always heard.
+
+- `tests/journeys/texts.pw.ts` › `Settings turns a text on and off, and a texted STOP turns them all off until START`
+- `tests/journeys/texts.pw.ts` › `a text choice that doesn't save goes back, says so, and saves on the next press`
+- `tests/journeys/texts.pw.ts` › `keys alone can turn on a text`
+- `tests/journeys/texts.pw.ts` › `a gamepad alone can turn on a text`
+- `tests/journeys/texts.pw.ts` › `a child isn't offered texts, and can't turn one on`
+- Which notices are texted, to whom and when, each at most once, and what Twilio must sign: `tests/features/texts/texts.pg.ts` and `tests/features/texts/texts.test.ts`.
+- The two tables go in and come out again: `tests/scripts/slice11-notice-texts.pg.ts`.
+- Each state of the card at the four layouts: the `snote` stories of `Accounts/Settings`, checked by the catalogue.
+- Not here yet: `Answers from Ruken` has a switch and no text until the help chat (11b). The public page about our texts and Twilio's own STOP, START and HELP words come with the carrier registration.

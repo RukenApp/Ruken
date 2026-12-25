@@ -1221,6 +1221,9 @@ export function finishDeletion(
     // Both directions of limits and follows name the account.
     await tx.personLimit.deleteMany({ where: { OR: [{ userId }, { otherId: userId }] } });
     await tx.friendSettings.deleteMany({ where: { userId } });
+    // Which texts they asked for, and where they said STOP. What we texted (`TextSent`) stays: it holds no number.
+    await tx.textChoice.deleteMany({ where: { userId } });
+    await tx.textStop.deleteMany({ where: { userId } });
     await tx.makerFollow.deleteMany({ where: { OR: [{ followerId: userId }, { makerId: userId }] } });
     // The games the person sent and was sent: every row names the account.
     await tx.gameSend.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } });

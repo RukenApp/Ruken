@@ -231,8 +231,9 @@ The ticks cover code on the joined branch. All production gates remain shut. Pay
 - [ ] The help chat by text and on Help: Claude Haiku answers, a person takes over
 - [ ] Wishlisters told the game is out; playtests end (moved here from Slice 12: owner, 2026-12-25 20:24 UTC)
 
-**Slice 11.5: End-to-end suite, then the refactor** (owner, 2026-12-25 20:23 UTC)
+**Slice 11.5: End-to-end suite, visual audit, then the refactor** (owner, 2026-12-25 20:23 and 20:25 UTC)
 - [ ] End-to-end tests over every feature
+- [ ] A visual audit of every screen against its mockup. Each looks as identical as possible, unless it can't be made to
 - [ ] A whole-codebase refactor audit, then the refactors
 
 **Slice 12: Apps and public launch** (the website first; the carriers and the app stores come after, once there are users: owner, 2026-12-25 20:14 UTC)
@@ -279,7 +280,7 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 10a end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 10a merged | waiting |
 | Slice 11: Texts and help (notices by text, help chat, wishlisters told, playtests end) | 3 | slice 10 merged; Texts mockups approved | building |
 | Slice 11 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 11 merged | waiting |
-| Slice 11.5: End-to-end suite, then the refactor | 2 | slice 11 merged | waiting |
+| Slice 11.5: End-to-end suite, visual audit, then the refactor | 2 | slice 11 merged | waiting |
 | Slice 12: Apps and public launch (phone and computer apps, store purchases, push, the website; carriers and app stores come after) | 3 | slice 11.5 merged; Apps mockups approved | waiting |
 | Slice 12 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 12 merged | waiting |
 

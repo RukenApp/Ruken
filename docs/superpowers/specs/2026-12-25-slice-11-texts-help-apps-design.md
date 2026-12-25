@@ -2,7 +2,7 @@
 
 Status: **free parts go ahead (owner, 2026-12-25 20:14 UTC); everything that costs money waits until Ruken has users.** Packages are added in the PR that first needs them.
 
-**The order (owner, 2026-12-25 20:23 and 20:24 UTC).** Slice 11 is texts, the help chat, telling wishlisters a game is out, and playtests ending. Slice 11.5 is the end-to-end suite and then the refactor. Slice 12 is the apps and the public launch. So 11a to 11c below are Slice 11, and 12a to 12d wait for Slice 11.5.
+**The order (owner, 2026-12-25 20:23 to 20:25 UTC).** Slice 11 is texts, the help chat, telling wishlisters a game is out, and playtests ending. Slice 11.5 is the end-to-end suite, a visual audit against the mockups, then the refactor. Slice 12 is the apps and the public launch. So 11a to 11c below are Slice 11, and 12a to 12d wait for Slice 11.5.
 
 Roadmap "Slice 11" and "Slice 12" in `docs/superpowers/plan.md`. Read at `main` `3e6cd2c9`. V1 is read at `fc1b05c3`: its apps, help chat and texts-not-email specs.
 
