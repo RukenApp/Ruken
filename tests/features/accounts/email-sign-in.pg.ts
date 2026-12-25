@@ -106,6 +106,24 @@ it("gives one place ten email sign-ups in twelve hours", async () => {
   expect(await service.beginSignUp({ ...form(), email: "many10@example.com" })).toBe("sent");
 });
 
+it("counts a home's whole IPv6 network as one place", async () => {
+  const answers = [];
+  for (let i = 0; i < 11; i++) answers.push(await service.beginSignUp({ ...form(), email: `home${i}@example.com`, address: "2001:db8:1:2::" + (i + 1) }).finally(() =>
+    database.prisma.rateLimit.deleteMany({ where: { key: { not: { startsWith: "api:signup-email:" } } } })));
+  expect(answers).toEqual([...Array(10).fill("sent"), "too-many"]);
+});
+
+it("doesn't let one place use up the codes of an inbox by spelling it many ways", async () => {
+  const { email } = await join("vic@example.com"), asked = [];
+  for (let i = 0; i < 10; i++) {
+    clock.advance(31_000);
+    asked.push(await service.forgot(`vic+${i}@example.com`, "198.51.100.7"));
+  }
+  expect(asked.filter(answer => answer === "sent")).toHaveLength(3);
+  clock.advance(31_000);
+  expect(await service.forgot(email, address)).toBe("sent");
+});
+
 it("emails a code for a forgotten password, lifts the pause, and tells the inbox", async () => {
   const { email } = await join();
   for (let i = 0; i < 5; i++) expect(await service.signIn(email, "notright", address)).toBe("wrongpw");
@@ -144,8 +162,12 @@ it("adds an email to a phone account and a phone to an email account, and tells 
   // A number that changed hands gets no code, however lately they signed in with their email. The email does.
   moved = new Date(clock.epochMs() + 86400000);
   clock.advance(2 * 86400000);
-  expect(await service.signIn(next, password, address)).toBeArray();
   texter = createFakeTexter();
+  mailer = createFakeMailer();
+  service = accountsOf(root, database.prisma, clock);
+  expect(await service.signIn(next, password, address)).toBeArray();
+  // better-auth dates a session by the real time.
+  expect((await database.prisma.session.updateMany({ where: { userId: id }, data: { createdAt: new Date(clock.epochMs()) } })).count).toBeGreaterThan(0);
   expect(await service.forgot(phone, address)).toBe("sent");
   await settled();
   expect(mailer.last(next)?.code).toMatch(/^\d{6}$/);

@@ -166,15 +166,14 @@ export function authLimitsPlugin(options: AuthLimitsOptions): BetterAuthPlugin {
             const number = numberOf(ctx.body);
             if (limits === undefined || number === undefined) return;
 
-            const numberKey = hashNumber(number, secret);
-            // What one inbox can be sent counts every spelling of it together.
-            const sentToKey = isEmail(number) ? hashNumber(inboxOf(number.trim().toLowerCase()), secret) : numberKey;
+            // Every spelling of an inbox counts together, for each client too: one of them could use up the inbox's own ten otherwise.
+            const numberKey = hashNumber(isEmail(number) ? inboxOf(number.trim().toLowerCase()) : number, secret);
             const clientAddress = ctx.headers?.get(clientIpHeader) ?? "unknown";
             const path = ctx.path + (ctx.headers?.has(signedInHeader) ? ":signed-in" : "");
             for (const limit of limits) {
               const key = limit.perClientAddress
                 ? `api:auth:${path}:${clientAddress}:${numberKey}`
-                : `api:auth:${path}:${sentToKey}${limit.suffix === undefined ? "" : `:${limit.suffix}`}`;
+                : `api:auth:${path}:${numberKey}${limit.suffix === undefined ? "" : `:${limit.suffix}`}`;
               const result = await limiter.hit(key, limit.rule);
               if (!result.allowed) {
                 throw new APIError("TOO_MANY_REQUESTS", {
