@@ -21,9 +21,11 @@ test("Help lists its topics and a typed word narrows the answers", async ({ page
   page.on("request", request => requests.push(request.url()));
   await search(page).fill("wi-fi");
   await waitForState(field(page), "some");
-  await expect(page.locator(".help a")).toHaveText([w.answers.astart.title + " " + w.answers.astart.lines[0]]);
+  // Under what it found is the way to ask Ruken.
+  const found = page.locator('.help a:not([href="/inbox/ruken"])');
+  await expect(found).toHaveText([w.answers.astart.title + " " + w.answers.astart.lines[0]]);
   expect(requests).toEqual([]);
-  await page.locator(".help a").click();
+  await found.click();
   await expect(heading(page, w.answers.astart.title)).toBeVisible();
 });
 
