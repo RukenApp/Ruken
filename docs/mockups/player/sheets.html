@@ -434,6 +434,45 @@
   @media (max-height: 500px) and (orientation: landscape) { .ckr { align-items: center; } .ckr > span { align-self: start; } }
   /* ruken.io consistency pass (2026-12-12): one switch, round knob. */
   .sw, .sw::after { corner-shape: round !important; }
+  /* Email or phone, whichever the person likes (owner 2026-12-25 20:49 UTC: "We can have email sign up or phone number").
+     Instagram's sign-up is the reference: two big choices over one box. Any card's hash takes .em for the email side:
+     #signup.em #signin.em #code.em #forgot.em #newpw.em #about.em #parent.em #parentsent.em #nocountry.em.told, each with
+     the states it already had. #signup.cn and #signup.em.cn are someone in China. */
+  body.em .wp, body:not(.em) .we, body.em .fp, body:not(.em) .fe { display: none !important; }
+  .way2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; border-radius: 30px; background: var(--felt-deep); }
+  .way2 button { min-height: 52px; border-radius: 24px; color: var(--sage); font: 600 1.15rem/1 var(--font-text); }
+  body:not(.em) .way2 .w-p, body.em .way2 .w-e { background: #fff; color: var(--felt-deep); }
+  body:is(.sending, .checking, .saving) .way2 { opacity: .6; pointer-events: none; }
+  body:is(.typing, .keys) .way2 { display: none; }
+  .c-cn, body.cn .c-us { display: none; } body.cn .c-cn { display: inline; }
+  .n-cn, body.cn:not(.em) .n-code { display: none; } body.cn:not(.em) .n-cn { display: block; }
+  .lk { min-height: 48px; margin: -14px 0; padding: 0 6px; color: var(--pay-light); font: 600 1rem/1 var(--font-text); }
+  body.pickc #signup .cf { box-shadow: 0 0 0 3px var(--pay-light); }
+  /* The switch says what the box is for, so the box's own label is only read aloud. */
+  :is(#signin, #signup, #forgot) .wl { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  /* Small upright phones: the globe alone and the title share the top row, as Settings does, so the main button stays in view. */
+  @media (max-width: 600px) and (orientation: portrait) {
+    .way2 { padding: 5px; } .way2 button { min-height: 48px; font-size: 1.05rem; }
+    :is(#signin, #signup) .hd:has(> .ln):has(> .x) { grid-template-areas: "t l r" !important; grid-template-columns: minmax(0, 1fr) auto auto; }
+    :is(#signin, #signup) .hd .ln { width: var(--row); padding: 0 !important; justify-content: center; font-size: 0; gap: 0; }
+    :is(#signin, #signup) .hd h2 { font-size: 1.5rem; }
+    #signup { max-height: calc(100vh - 8px); gap: 9px; } #signup label { gap: 6px; }
+  }
+  @media (max-width: 600px) and (max-height: 700px) and (orientation: portrait) { body.em #signup .field { min-height: 48px; } body.em #signup .main { min-height: 56px; } body.em #signup .swap { min-height: 44px; margin-top: -4px; } body.em #signup { padding-bottom: 10px; } }
+  /* A phone on its side: the switch sits in the top row, and every box keeps its label so pairs line up. */
+  @media (max-height: 500px) and (orientation: landscape) {
+    .way2 { position: absolute; top: 11px; right: 22px; width: 248px; padding: 3px; border-radius: 27px; } .way2 button { min-height: 48px; font-size: 1rem; }
+    :is(#signin, #signup) .way2 { right: 78px; }
+    :is(#signin, #signup) .hd .ln { width: var(--row); padding: 0 !important; justify-content: center; font-size: 0; gap: 0; }
+    .sheet:has(.way2) .hd { min-height: 50px; align-items: center; }
+    :is(#signin, #signup, #forgot) .wl { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
+    body.em #signup { grid-template-columns: 1.45fr 1fr; } body.em #signup > .bdl { grid-column: 1; } body.em #signup > .live { grid-column: 2; }
+  }
+  /* The gamepad's ring follows the box that shows; the email box takes the letters keyboard (.keys.abc). */
+  body.pad.em .sheet .fe { outline: 3px solid #fff; outline-offset: 2px; } body.pad.em:is(.btn, .pwd) #signin .fe { outline: none; }
+  @media (max-height: 500px) and (orientation: landscape) { .sheet > .way2 { grid-column: auto !important; } }
+  body.em #signup .dl-country { top: auto !important; bottom: calc(100% + 10px) !important; }
+  @media (max-width: 600px) and (max-height: 700px) and (orientation: portrait) { body.pad.em #signup .n-code { display: none; } }
 </style>
 </head>
 <body class="signin">
@@ -447,43 +486,48 @@
        parts: blank, sending, noconn, and its own wrong inputs. A phone field's +1 opens the country code list. -->
   <section id="signin" class="sheet glass-heavy" role="dialog" aria-labelledby="si">
     <div class="hd"><h2 id="si">Sign in to play</h2><button class="ln" onclick="location.hash='lang'"><i data-icon="globe"></i>English</button><button class="x" aria-label="Close"><i data-icon="close"></i></button></div>
+    <div class="way2" role="group" aria-label="Phone or email"><button class="w-p" onclick="way(0)">Phone</button><button class="w-e" onclick="way(1)">Email</button></div>
     <div class="row2">
-      <label>Phone number<span class="field pf ph"><span class="cc">+1<i data-icon="down"></i></span><span class="v-full">(555) 201-0142</span><span class="v-blank">Your phone number</span><span class="v-bad">(555) 201</span></span>
-        <span class="ferr e-nophone">No account uses this number yet. Check it, or make an account below.</span><span class="ferr e-badphone">That phone number looks too short. Check it and try again.</span></label>
+      <label><span class="wl"><span class="wp">Phone number</span><span class="we">Email</span></span><span class="field ph fe"><span class="v-full">dana@example.com</span><span class="v-blank">Your email</span><span class="v-bad">dana@example</span></span><span class="field pf ph fp"><span class="cc">+1<i data-icon="down"></i></span><span class="v-full">(555) 201-0142</span><span class="v-blank">Your phone number</span><span class="v-bad">(555) 201</span></span>
+        <span class="ferr e-nophone"><span class="wp">No account uses this number yet. Check it, or make an account below.</span><span class="we">No account uses this email yet. Check it, or make an account below.</span></span><span class="ferr e-badphone"><span class="wp">That phone number looks too short. Check it and try again.</span><span class="we">That email doesn't look right. Check it and try again.</span></span></label>
       <label>Password<span class="field pw"><span class="v-full">••••••••••</span><span class="v-blank">Your password</span></span>
         <span class="ferr e-wrongpw">That password doesn't match. Try again, or use Forgot your password.</span></label>
     </div>
-    <p class="sbad e-locked">Too many wrong tries. To keep your account safe, we'll text you a code and you pick a new password.</p>
+    <p class="sbad e-locked">Too many wrong tries. To keep your account safe, we'll <span class="wp">text</span><span class="we">email</span> you a code and you pick a new password.</p>
     <p class="sbad nc">No connection. Check your Wi-Fi or data, then try again.</p>
     <button class="main solid s-normal pfb"><span class="t-go">Sign in and play</span><span class="t-busy"><span class="spin"></span>Signing in</span></button>
-    <button class="main solid s-locked" onclick="location.hash='newpw'">Text me the code</button>
-    <div class="lower"><button class="plain glass" onclick="location.hash='signup'">New here? Make an account</button>
-    <button class="linkish fgt" onclick="location.hash='forgot'">Forgot your password?</button></div>
+    <button class="main solid s-locked" onclick="to('newpw')"><span class="wp">Text me the code</span><span class="we">Email me the code</span></button>
+    <div class="lower"><button class="plain glass" onclick="to('signup')">New here? Make an account</button>
+    <button class="linkish fgt" onclick="to('forgot')">Forgot your password?</button></div>
     <div class="padbar inl" aria-hidden="true"><span class="h-fld"><kbd class="fb s" title="Bottom button"></kbd>Type</span><span class="h-btn"><kbd class="fb s" title="Bottom button"></kbd>Choose</span><span><kbd class="fb e" title="Right button"></kbd>Close</span><span><kbd class="dp" title="Stick or arrows"></kbd>Move</span></div>
   </section>
 
   <section id="signup" class="sheet glass-heavy" role="dialog" aria-labelledby="su">
     <div class="hd"><h2 id="su">Make an account</h2><button class="ln" onclick="location.hash='lang'"><i data-icon="globe"></i>English</button><button class="x" aria-label="Close"><i data-icon="close"></i></button></div>
+    <div class="way2" role="group" aria-label="Phone or email"><button class="w-p" onclick="way(0)">Phone</button><button class="w-e" onclick="way(1)">Email</button></div>
     <div class="row2">
-      <label>Phone number<span class="field ph pf"><span class="cc">+1<i data-icon="down"></i>
+      <label><span class="wl"><span class="wp">Phone number</span><span class="we">Email</span></span><span class="field ph fe"><span class="v-full">dana@example.com</span><span class="v-blank">Your email</span><span class="v-bad">dana@example</span></span><span class="field ph pf fp"><span class="cc"><span class="c-us">+1</span><span class="c-cn">+86</span><i data-icon="down"></i>
           <span class="ddlist dl-cc" role="listbox"><span class="srch"><i data-icon="search"></i>Find your country</span><button class="on">United States<small>+1</small><i data-icon="check"></i></button><button>Canada<small>+1</small></button><button>Mexico<small>+52</small></button><button>United Kingdom<small>+44</small></button><button>Brazil<small>+55</small></button><button>India<small>+91</small></button><button>Philippines<small>+63</small></button></span></span>
-          <span class="v-full">(555) 201-0142</span><span class="v-blank">Your phone number</span><span class="v-bad">(555) 201</span></span>
-        <span class="ferr e-taken">This number already has an account.</span><span class="ferr e-badphone">That phone number looks too short. Check it and try again.</span></label>
+          <span class="v-full"><span class="c-us">(555) 201-0142</span><span class="c-cn">138 0013 8000</span></span><span class="v-blank">Your phone number</span><span class="v-bad">(555) 201</span></span>
+        <span class="ferr e-taken"><span class="wp">This number already has an account.</span><span class="we">This email already has an account.</span></span><span class="ferr e-badphone"><span class="wp">That phone number looks too short. Check it and try again.</span><span class="we">That email doesn't look right. Check it and try again.</span></span></label>
       <label>Pick a password<span class="field pw"><span class="v-ph">At least 8 characters</span><span class="v-pw">••••••••••</span><span class="v-short">•••••</span></span>
         <span class="ferr e-short">Your password needs at least 8 characters.</span></label>
     </div>
-    <label>Your birthday<span class="three bd">
+    <label class="bdl">Your birthday<span class="three bd">
       <span class="field dd"><span class="v-full">March</span><span class="v-blank">Month</span><i data-icon="down"></i></span>
       <span class="field dd"><span class="v-full">14</span><span class="v-blank">Day</span><i data-icon="down"></i></span>
       <span class="field dd yr"><span class="v-full">2010</span><span class="v-blank">Year</span><i data-icon="down"></i>
         <span class="ddlist dl-yr" role="listbox"><span class="srch"><i data-icon="search"></i>Find your year</span><button>2011</button><button class="on">2010<i data-icon="check"></i></button><button>2009</button><button>2008</button><button>2007</button><button>2006</button></span></span>
     </span><span class="ferr e-nobday">Pick your birthday first.</span></label>
-    <p class="note">We'll text you a code to check it's your phone. You need to be 13 or older.</p>
+    <label class="we live">Where you live<span class="field dd cf"><span class="c-us">United States</span><span class="c-cn">China</span><i data-icon="down"></i>
+      <span class="ddlist dl-country" role="listbox"><span class="srch"><i data-icon="search"></i>Find your country</span><button>Spain</button><button class="on">United States<i data-icon="check"></i></button><button>Uruguay</button><button class="shut">Venezuela<small>Not open yet</small></button><button>Vietnam</button></span></span></label>
+    <p class="note n-code"><span class="wp">We'll text you a code to check it's your phone. You need to be 13 or older.</span><span class="we">We'll email you a code. You need to be 13 or older.</span></p>
+    <p class="note n-cn">Texts often don't arrive in China. <button class="lk" onclick="way(1)">Use email</button></p>
     <p class="sbad nc">No connection. Check your Wi-Fi or data, then try again.</p>
-    <button class="main solid s-normal"><span class="t-go">Text me the code</span><span class="t-busy"><span class="spin"></span>Texting you</span></button>
-    <button class="main solid s-taken" onclick="location.hash='signin'">Sign in instead</button>
+    <button class="main solid s-normal" onclick="to('code')"><span class="t-go"><span class="wp">Text me the code</span><span class="we">Email me the code</span></span><span class="t-busy"><span class="spin"></span><span class="wp">Texting you</span><span class="we">Emailing you</span></span></button>
+    <button class="main solid s-taken" onclick="to('signin')">Sign in instead</button>
     <p class="note tos">By joining you agree to the <a href="site.html#terms">Terms</a> and <a href="site.html#privacy">Privacy</a>.</p>
-    <button class="linkish swap" onclick="location.hash='signin'">Have an account? Sign in</button>
+    <button class="linkish swap" onclick="to('signin')">Have an account? Sign in</button>
   </section>
 
   <section id="share" class="sheet glass-heavy" role="dialog" aria-labelledby="sh">
@@ -541,19 +585,19 @@
   </section>
 
   <section id="code" class="sheet glass-heavy" role="dialog" aria-labelledby="cd">
-    <div class="hd"><h2 id="cd">Type the code we texted you</h2></div>
-    <p>We sent 6 numbers to +1 (555) 201-0142.</p>
+    <div class="hd"><h2 id="cd">Type the code we <span class="wp">texted</span><span class="we">emailed</span> you</h2></div>
+    <p>We sent 6 numbers to <span class="wp">+1 (555) 201-0142.</span><span class="we">dana@example.com. Not there? Look in your spam or junk.</span></p>
     <div class="boxes b4 pf"><span>4</span><span>8</span><span>1</span><span>9</span><span class="cur"></span><span></span></div>
     <div class="boxes b6"><span>4</span><span>8</span><span>1</span><span>9</span><span>2</span><span>7</span></div>
     <div class="boxes b0"><span class="cur"></span><span></span><span></span><span></span><span></span><span></span></div>
-    <p class="sbad e-wrong">That code doesn't match. Check the text and try again.</p>
+    <p class="sbad e-wrong">That code doesn't match. Check the <span class="wp">text</span><span class="we">email</span> and try again.</p>
     <p class="sbad e-old">That code is too old. Tap Send me a new code.</p>
     <p class="sbad e-many">Too many tries. Wait a little, then tap Send it again.</p>
     <p class="sbad nc">No connection. Check your Wi-Fi or data, then try again.</p>
-    <p class="good">We sent a new code. Use the newest text.</p>
-    <button class="main solid m-go"><span class="t-go">Check the code</span><span class="t-busy"><span class="spin"></span>Checking</span></button>
+    <p class="good">We sent a new code. Use the newest <span class="wp">text</span><span class="we">email</span>.</p>
+    <button class="main solid m-go" onclick="to('name')"><span class="t-go">Check the code</span><span class="t-busy"><span class="spin"></span>Checking</span></button>
     <button class="main solid s-old">Send me a new code</button>
-    <div class="two"><button class="plain glass s-normal">Send it again</button><button class="plain glass s-resent" disabled>Wait 30 seconds</button><button class="plain glass" onclick="location.hash='signup'">Change number</button></div>
+    <div class="two"><button class="plain glass s-normal">Send it again</button><button class="plain glass s-resent" disabled>Wait 30 seconds</button><button class="plain glass" onclick="to('signup')"><span class="wp">Change number</span><span class="we">Change email</span></button></div>
   </section>
 
   <section id="name" class="sheet glass-heavy" role="dialog" aria-labelledby="nm">
@@ -563,7 +607,7 @@
       <label>Your member address<span class="field addr"><span class="cc">ruken.io/@</span><span class="v-full">dana</span><span class="v-blank">pick one</span><span class="v-bad">dana!!</span><span class="v-picked">dana.plays<i data-icon="check" class="okc"></i></span></span>
         <span class="ferr e-taken">Someone already has @dana. Tap one of these, or type another:</span><span class="ferr e-badaddr">Use letters, numbers and dots only.</span></label>
     </div>
-    <div class="chips"><button onclick="location.hash='name.picked'">dana.plays</button><button>danaplays</button><button>itsdana</button></div>
+    <div class="chips"><button onclick="to('name.picked')">dana.plays</button><button>danaplays</button><button>itsdana</button></div>
     <p class="note">Friends find you with your member address. You can change both later in Settings on your page.</p>
     <p class="sbad e-failed">We couldn't save that. Try again.</p>
     <button class="main solid"><span class="t-go">Next</span><span class="t-busy"><span class="spin"></span>Saving</span></button>
@@ -571,7 +615,7 @@
 
   <section id="about" class="sheet glass-heavy" role="dialog" aria-labelledby="ab">
     <div class="hd"><h2 id="ab">About you</h2></div>
-    <p>We guessed where you live from your phone number. Fix it if it's wrong.</p>
+    <p><span class="wp">We guessed where you live from your phone number. Fix it if it's wrong.</span><span class="we">Check where you live. Fix it if it's wrong.</span></p>
     <div class="row2 place">
       <label>Country<span class="field dd cf pf"><span class="us">United States</span><span class="ca">Canada</span><span class="sg">Singapore</span><i data-icon="down"></i>
         <span class="ddlist dl-country" role="listbox"><span class="srch"><i data-icon="search"></i>Find your country</span><button>Spain</button><button class="on">United States<i data-icon="check"></i></button><button>Uruguay</button><button class="shut">Venezuela<small>Not open yet</small></button><button>Vietnam</button></span></span></label>
@@ -587,19 +631,20 @@
 
   <section id="parent" class="sheet glass-heavy" role="dialog" aria-labelledby="pa">
     <div class="hd"><h2 id="pa">Ask a parent</h2></div>
-    <p>You're under 18. Before Ruken learns which games you like, a parent says yes. We text them one link.</p>
-    <label>Your parent's phone number<span class="field ph pf"><span class="cc">+1<i data-icon="down"></i></span><span class="v-full">(555) 201-7731</span><span class="v-blank">Your parent's phone number</span><span class="v-bad">(555) 201</span><span class="v-own">(555) 201-0142</span></span>
-      <span class="ferr e-badphone">That phone number looks too short. Check it and try again.</span><span class="ferr e-own">That's your own number. Type your parent's phone number.</span><span class="ferr e-failed">We couldn't text that number. Check it and try again.</span></label>
+    <p>You're under 18. Before Ruken learns which games you like, a parent says yes. We send them one link.</p>
+    <div class="way2" role="group" aria-label="Phone or email"><button class="w-p" onclick="way(0)">Phone</button><button class="w-e" onclick="way(1)">Email</button></div>
+    <label><span class="wl"><span class="wp">Your parent's phone number</span><span class="we">Your parent's email</span></span><span class="field ph fe"><span class="v-full">sam@example.com</span><span class="v-blank">Your parent's email</span><span class="v-bad">sam@example</span><span class="v-own">dana@example.com</span></span><span class="field ph pf fp"><span class="cc">+1<i data-icon="down"></i></span><span class="v-full">(555) 201-7731</span><span class="v-blank">Your parent's phone number</span><span class="v-bad">(555) 201</span><span class="v-own">(555) 201-0142</span></span>
+      <span class="ferr e-badphone"><span class="wp">That phone number looks too short. Check it and try again.</span><span class="we">That email doesn't look right. Check it and try again.</span></span><span class="ferr e-own"><span class="wp">That's your own number. Type your parent's phone number.</span><span class="we">That's your own email. Type your parent's email.</span></span><span class="ferr e-failed"><span class="wp">We couldn't text that number. Check it and try again.</span><span class="we">We couldn't email that address. Check it and try again.</span></span></label>
     <p class="note">You can still watch and play. Until a parent says yes, you see the same games as everyone. You can ask later from Your feed on your page.</p>
-    <button class="main solid"><span class="t-go">Text my parent</span><span class="t-busy"><span class="spin"></span>Texting your parent</span></button>
+    <button class="main solid" onclick="to('parentsent')"><span class="t-go"><span class="wp">Text my parent</span><span class="we">Email my parent</span></span><span class="t-busy"><span class="spin"></span><span class="wp">Texting your parent</span><span class="we">Emailing your parent</span></span></button>
     <button class="linkish">Skip for now</button>
   </section>
   <section id="parentsent" class="sheet glass-heavy" role="dialog" aria-labelledby="ps">
-    <div class="hd"><span class="big"><i data-icon="check"></i></span><h2 id="ps">We texted your parent</h2></div>
-    <p>We sent the link to +1 (555) 201-7731. When they tap yes, Ruken starts learning which games you like. We'll tell you in your inbox.</p>
+    <div class="hd"><span class="big"><i data-icon="check"></i></span><h2 id="ps">We <span class="wp">texted</span><span class="we">emailed</span> your parent</h2></div>
+    <p>We sent the link to <span class="wp">+1 (555) 201-7731</span><span class="we">sam@example.com</span>. When they tap yes, Ruken starts learning which games you like. We'll tell you in your inbox.</p>
     <p class="good">We sent it again.</p>
     <button class="main solid">Take me to the games</button>
-    <div class="two"><button class="plain glass">Send it again</button><button class="plain glass" onclick="location.hash='parent'">Change number</button></div>
+    <div class="two"><button class="plain glass">Send it again</button><button class="plain glass" onclick="to('parent')"><span class="wp">Change number</span><span class="we">Change email</span></button></div>
   </section>
   <section id="parentask" class="sheet glass-heavy mid" role="dialog" aria-labelledby="pq">
     <div class="hd"><span class="from"><b>Ruken</b> · the link we sent</span><button class="ln" onclick="location.hash='lang'"><i data-icon="globe"></i>English</button></div>
@@ -623,38 +668,39 @@
   </section>
 
   <section id="forgot" class="sheet glass-heavy" role="dialog" aria-labelledby="fg">
-    <div class="hd"><button class="x" aria-label="Back to sign in" onclick="location.hash='signin'"><i data-icon="back"></i></button><h2 id="fg">Forgot your password?</h2></div>
-    <p>We'll text a code to your phone, then you pick a new password.</p>
-    <label>Phone number<span class="field ph pf"><span class="cc">+1<i data-icon="down"></i></span><span class="v-full">(555) 201-0142</span><span class="v-blank">Your phone number</span></span>
-      <span class="ferr e-nophone">No account uses this number yet. Check it, or make an account.</span></label>
+    <div class="hd"><button class="x" aria-label="Back to sign in" onclick="to('signin')"><i data-icon="back"></i></button><h2 id="fg">Forgot your password?</h2></div>
+    <p>We'll send you a code, then you pick a new password.</p>
+    <div class="way2" role="group" aria-label="Phone or email"><button class="w-p" onclick="way(0)">Phone</button><button class="w-e" onclick="way(1)">Email</button></div>
+    <label><span class="wl"><span class="wp">Phone number</span><span class="we">Email</span></span><span class="field ph fe"><span class="v-full">dana@example.com</span><span class="v-blank">Your email</span><span class="v-bad">dana@example</span></span><span class="field ph pf fp"><span class="cc">+1<i data-icon="down"></i></span><span class="v-full">(555) 201-0142</span><span class="v-blank">Your phone number</span></span>
+      <span class="ferr e-nophone"><span class="wp">No account uses this number yet. Check it, or make an account.</span><span class="we">No account uses this email yet. Check it, or make an account.</span></span></label>
     <p class="sbad e-many">You asked for a lot of codes. Wait a little, then try again.</p>
     <p class="sbad nc">No connection. Check your Wi-Fi or data, then try again.</p>
-    <button class="main solid s-normal" onclick="location.hash='newpw'"><span class="t-go">Text me the code</span><span class="t-busy"><span class="spin"></span>Texting you</span></button>
-    <button class="main solid s-nophone" onclick="location.hash='signup'">Make an account</button>
-    <button class="linkish" onclick="location.hash='signin'">Back to sign in</button>
+    <button class="main solid s-normal" onclick="to('newpw')"><span class="t-go"><span class="wp">Text me the code</span><span class="we">Email me the code</span></span><span class="t-busy"><span class="spin"></span><span class="wp">Texting you</span><span class="we">Emailing you</span></span></button>
+    <button class="main solid s-nophone" onclick="to('signup')">Make an account</button>
+    <button class="linkish" onclick="to('signin')">Back to sign in</button>
   </section>
   <section id="newpw" class="sheet glass-heavy" role="dialog" aria-labelledby="np">
     <div class="hd"><h2 id="np">Pick a new password</h2></div>
-    <p>We sent 6 numbers to +1 (555) 201-0142.</p>
+    <p>We sent 6 numbers to <span class="wp">+1 (555) 201-0142.</span><span class="we">dana@example.com. Not there? Look in your spam or junk.</span></p>
     <div class="boxes b6"><span>4</span><span>8</span><span>1</span><span>9</span><span>2</span><span>6</span></div>
     <div class="boxes b0"><span class="cur"></span><span></span><span></span><span></span><span></span><span></span></div>
-    <p class="sbad e-wrong">That code doesn't match. Check the text and try again.</p>
+    <p class="sbad e-wrong">That code doesn't match. Check the <span class="wp">text</span><span class="we">email</span> and try again.</p>
     <p class="sbad e-old">That code is too old. Tap Send me a new code.</p>
-    <p class="good">We sent a new code. Use the newest text.</p>
+    <p class="good">We sent a new code. Use the newest <span class="wp">text</span><span class="we">email</span>.</p>
     <label>New password<span class="field pw pf"><span class="v-blank">At least 8 characters</span><span class="v-short">•••••</span><span class="v-typed">••••••••••</span></span>
       <span class="ferr e-short">Your password needs at least 8 characters.</span></label>
     <button class="main solid m-go"><span class="t-go">Save and sign in</span><span class="t-busy"><span class="spin"></span>Saving</span></button>
     <button class="main solid s-old">Send me a new code</button>
-    <div class="two"><button class="plain glass s-normal">Send it again</button><button class="plain glass s-resent" disabled>Wait 30 seconds</button><button class="plain glass" onclick="location.hash='forgot'">Change number</button></div>
+    <div class="two"><button class="plain glass s-normal">Send it again</button><button class="plain glass s-resent" disabled>Wait 30 seconds</button><button class="plain glass" onclick="to('forgot')"><span class="wp">Change number</span><span class="we">Change email</span></button></div>
   </section>
 
   <section id="nocountry" class="sheet glass-heavy" role="dialog" aria-labelledby="nc">
     <div class="hd"><span class="big v-told"><i data-icon="check"></i></span><h2 id="nc"><span class="v-ask">Ruken isn't open in your country yet</span><span class="v-told">We'll tell you</span></h2><button class="x" aria-label="Close"><i data-icon="close"></i></button></div>
-    <p><span class="v-ask">We can't make accounts there for now, so you can't play yet. You can still watch every clip.</span><span class="v-told">We'll send one text to +1 (555) 201-0142 when Ruken opens in your country. Until then, you can still watch every clip.</span></p>
-    <button class="main solid v-ask" onclick="location.hash='nocountry.told'">Tell me when</button>
+    <p><span class="v-ask">We can't make accounts there for now, so you can't play yet. You can still watch every clip.</span><span class="v-told">We'll send one <span class="wp">text to +1 (555) 201-0142</span><span class="we">email to dana@example.com</span> when Ruken opens in your country. Until then, you can still watch every clip.</span></p>
+    <button class="main solid v-ask" onclick="to('nocountry.told')">Tell me when</button>
     <button class="plain glass v-ask">Back to the clips</button>
     <button class="main solid v-told">Back to the clips</button>
-    <button class="linkish v-ask" onclick="location.hash='signup'">Change number</button>
+    <button class="linkish v-ask" onclick="to('signup')"><span class="wp">Change number</span><span class="we">Change country</span></button>
   </section>
   <section id="young" class="sheet glass-heavy" role="dialog" aria-labelledby="yg">
     <div class="hd"><h2 id="yg">You need to be 13 to make an account</h2><button class="x" aria-label="Close"><i data-icon="close"></i></button></div>
@@ -709,6 +755,11 @@
     </div>
   </div>
 </main>
+<script>
+// Phone or email: the switch flips the card you are on, and the next cards keep the pick.
+const to = (h) => { location.hash = h.split('.')[0] + (document.body.classList.contains('em') ? '.em' : '') + h.slice(h.split('.')[0].length); };
+const way = (em) => { const [card, ...rest] = (location.hash || '#signin').slice(1).split('.'), keep = rest.filter((x) => ['pad', 'blank', 'cn'].includes(x)); location.hash = [card, ...(em ? ['em'] : []), ...keep].join('.'); };
+</script>
 <script>const v = () => { document.body.className = (location.hash || '#signin').slice(1).split('.').join(' ');
   requestAnimationFrame(() => document.body.style.setProperty('--kb', (document.querySelector('.padkeys')?.offsetHeight || 0) + 'px')); }; v(); addEventListener('hashchange', v); addEventListener('resize', v);</script>
 <script>
