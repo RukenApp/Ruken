@@ -72,3 +72,17 @@ export function createRateLimiter(prisma: PrismaClient, clock: Clock): RateLimit
     },
   };
 }
+
+/**
+ * One place on the internet, from a client address. A home or a phone has a whole /64 of IPv6 addresses to pick from, so those count
+ * as one. An IPv4 address is itself, also when it is written as an IPv6 one.
+ */
+export function placeOf(address: string): string {
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/i.exec(address);
+  if (mapped) return mapped[1]!;
+  if (!address.includes(":")) return address;
+  const [head = "", tail] = address.toLowerCase().split("::");
+  const start = head ? head.split(":") : [], end = tail ? tail.split(":") : [];
+  const groups = tail === undefined ? start : [...start, ...Array<string>(Math.max(0, 8 - start.length - end.length)).fill("0"), ...end];
+  return groups.slice(0, 4).map(group => group.replace(/^0+(?=.)/, "")).join(":") + "::/64";
+}

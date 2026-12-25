@@ -46,6 +46,8 @@
   const cameBack = untrack(() => !!signedIn && !!resume);
   let isAdult = $state(untrack(() => adult));
   let way = $state<Way>(initial?.way ?? "phone");
+  /** Whether "Use email" was pressed. It goes away with the press, so the caret moves to the box it made. */
+  let toEmail = $state(false);
   const ways = [{ value: "phone", label: w.ways.phone }, { value: "email", label: w.ways.email }] as const;
   /** The words that depend on the way. */
   const by = $derived(way === "email" ? { ...w, ...w.byEmail, title: { ...w.title, ...w.byEmail.title } } : w);
@@ -296,10 +298,10 @@
         {#if sheet === "parent"}<p>{w.ask}</p>{/if}
         {#if picksWay}
           {@const parent = sheet === "parent"}
-          <div class="way"><TwoWays label={w.way} {ways} bind:value={way} onchange={edit} /></div>
+          <div class="way"><TwoWays label={w.way} {ways} bind:value={way} onchange={() => { toEmail = false; edit(); }} /></div>
           {#if way === "email"}
             <TextField label={parent ? by.parentPhone : words.field.email} labelAloud={!parent} type="email" inputmode="email" bind:value={email}
-              autocomplete={parent ? "off" : "email"} placeholder={parent ? by.parentPhone : by.phoneHint} error={nameError} />
+              autocomplete={parent ? "off" : "email"} placeholder={parent ? by.parentPhone : by.phoneHint} error={nameError} focusNow={toEmail} />
           {:else}
             <PhoneField label={parent ? w.parentPhone : words.field.phone} labelAloud={!parent} bind:value={phone}
               country={selected.dialing} placeholder={parent ? w.parentPhone : w.phoneHint} error={nameError} oncountry={() => list("country", places)} />
@@ -321,7 +323,7 @@
           {/if}
           {#if asksRegion}{@render regionPick()}{/if}
           {#if way === "phone" && selected.code === "CN"}
-            <p>{w.texts} <Button variant="link" onclick={() => { way = "email"; edit(); }}>{w.useEmail}</Button></p>
+            <p>{w.texts} <Button variant="link" onclick={() => { way = "email"; toEmail = true; edit(); }}>{w.useEmail}</Button></p>
           {:else if !reason || reason === "blank"}<p class="explain">{by.hint(minAge)}</p>{/if}
         {:else if sheet === "name"}
           <TextField label={w.display} bind:value={name} most={40} />
@@ -381,7 +383,7 @@
 <LanguagePicker bind:open={language} />
 
 <style>
-  .fields, .buttons { display: grid; gap: var(--space-3); min-width: 0; }
+  .fields, .buttons { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; overflow-wrap: anywhere; }
   .buttons { gap: var(--space-1); }
   .fields :global(.under:not(:has(*))) { display: none; }
   :global(.card.typing) .fields:has(:global(input:focus)) > :global(:not(:has(input:focus))) { display: none; }

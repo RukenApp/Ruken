@@ -214,7 +214,7 @@
 {/if}
 
 <style>
-  form, .buttons { display: grid; gap: var(--space-3); min-width: 0; overflow-wrap: anywhere; }
+  form, .buttons { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; overflow-wrap: anywhere; }
   @media (orientation: landscape) and (max-height: 31.25rem) {
     .buttons:has(> :global(:nth-child(2))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }

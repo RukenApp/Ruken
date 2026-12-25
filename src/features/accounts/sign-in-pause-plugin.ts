@@ -23,6 +23,9 @@ import { signInPausedText, SUBJECTS } from "./text-words.ts";
 // - the "after" hook settles the guess by the answer: a sign-in forgives everything, a 401 counts
 //   as a wrong password (and may start the pause), anything else was not a guess and is given back.
 //
+// Someone with a phone and an email has ten guesses at each. One count for both would tell a stranger that the two belong to
+// the same person: pause one, and see whether the other is paused.
+//
 // Nothing here may tell a stranger whether a number has an account: guesses are counted for any
 // number typed in, and a number with no account is paused the same way and answered with the
 // same words. When a pause starts for a number that does have an account, its owner is texted a

@@ -83,6 +83,8 @@ test("a teen joins with an email, asks a parent by email, forgets the password a
 
 test("someone with a phone number adds an email in Settings, then signs in with it", async ({ page }, info) => {
   const { db, id, phone, password, readCode, text, button, finish } = await settingsFixture(page, info, "617");
+  // Five changes an hour come from one place, so each browser is somewhere else.
+  await page.setExtraHTTPHeaders({ "cf-connecting-ip": "203.0.113." + (100 + Number(phone.slice(-2))) });
   const email = inboxFor(phone, "dana");
   const row = page.locator("dialog[open] button.row").filter({ hasText: words.field.email });
   try {
@@ -120,7 +122,9 @@ test("a closed country takes an email to tell, and China points to email", async
   try {
     await openApp(page, "/sign-up");
     await pick(page, /^Country code/, "China");
-    await button(w.useEmail).click();
+    await button(w.useEmail).press("Enter");
+    // The button goes away with the press, so the keys go on from the box it made.
+    await expect(field(page, words.field.email)).toBeFocused();
     await expect(page.getByRole("dialog").getByRole("button", { name: w.live + ", China" })).toBeVisible();
     await field(page, words.field.email).fill(email);
     await button(by.text).click();

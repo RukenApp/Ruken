@@ -26,8 +26,9 @@ export function typedEmail(typed: string, production: boolean): string | null {
 }
 
 /**
- * The inbox behind an address. One inbox has endless spellings: anything after a "+", and at Gmail any dots too. Bans and the
- * parent's rules look at the inbox, so another spelling doesn't get around them. Signing in uses the address as typed.
+ * The inbox behind an address. One inbox has endless spellings: anything after a "+", and at Gmail any dots too. Bans, the
+ * codes one inbox can be sent and a teen's own address look at the inbox, so another spelling doesn't get around them. Signing in, and
+ * whether an account has an address, use it as typed.
  */
 export function inboxOf(email: string): string {
   const at = email.lastIndexOf("@"), host = email.slice(at + 1).replace(/^googlemail\.com$/, "gmail.com");

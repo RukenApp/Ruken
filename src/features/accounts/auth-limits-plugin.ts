@@ -1,6 +1,7 @@
 import type { BetterAuthPlugin } from "better-auth";
 import { APIError, createAuthMiddleware, isAPIError } from "better-auth/api";
 import { RATE_LIMIT_ROWS_KEPT_MS, type RateLimiter, type RateLimitRule } from "../../lib/server/rate-limit.ts";
+import { inboxOf, isEmail } from "./email.ts";
 import { hashNumber } from "./phone.ts";
 
 // The rate limits that count per phone number. better-auth's own limiter keys every rule by client
@@ -166,12 +167,14 @@ export function authLimitsPlugin(options: AuthLimitsOptions): BetterAuthPlugin {
             if (limits === undefined || number === undefined) return;
 
             const numberKey = hashNumber(number, secret);
+            // What one inbox can be sent counts every spelling of it together.
+            const sentToKey = isEmail(number) ? hashNumber(inboxOf(number.trim().toLowerCase()), secret) : numberKey;
             const clientAddress = ctx.headers?.get(clientIpHeader) ?? "unknown";
             const path = ctx.path + (ctx.headers?.has(signedInHeader) ? ":signed-in" : "");
             for (const limit of limits) {
               const key = limit.perClientAddress
                 ? `api:auth:${path}:${clientAddress}:${numberKey}`
-                : `api:auth:${path}:${numberKey}${limit.suffix === undefined ? "" : `:${limit.suffix}`}`;
+                : `api:auth:${path}:${sentToKey}${limit.suffix === undefined ? "" : `:${limit.suffix}`}`;
               const result = await limiter.hit(key, limit.rule);
               if (!result.allowed) {
                 throw new APIError("TOO_MANY_REQUESTS", {

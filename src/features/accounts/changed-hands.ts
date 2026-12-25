@@ -19,7 +19,8 @@ export type ResetChannel = "text" | "email" | "help";
 export type CodeWent = ResetChannel | "failed";
 
 /**
- * 1. since is the newest of the account's sessions and its last confirmation;
+ * 1. since is the newest of the account's sessions and its last confirmation, or only the confirmation when they also have an email to
+ *    sign in with (`heldSince`);
  * 2. Twilio says the number did not change hands since then: text;
  * 3. Twilio cannot say and the account never touched money: text (locking out everyone who never paid would be worse);
  * 4. otherwise (changed hands, or cannot say with money): the email they sign in or pay with, or help when there is none.

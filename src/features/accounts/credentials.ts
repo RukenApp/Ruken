@@ -161,12 +161,13 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
       if (!proved("phone")) return { outcome: "expired" };
       const next = nameIn(field);
       if (next === "shutph" || next === "shortph") return { outcome: next };
-      if (await rows.isTaken(next, bannedPhoneKey(secret))) return { outcome: "usedph" };
       if (step === "phone") {
         // Keep signed-in changes separate from the sign-up address budget. The plugin still
-        // applies the same per-number and per-address/number limits to both paths.
-        if (!(await limiter.hit("api:change-phone:" + address, { max: 5, windowMs: 3600000 })).allowed)
-          return { outcome: "many" };
+        // applies the same per-number and per-address/number limits to both paths. Counted before we say
+        // whether it is taken, and by the account too, so nobody can check a list of them.
+        for (const from of [address, viewer.userId])
+          if (!(await limiter.hit("api:change-phone:" + from, { max: 5, windowMs: 3600000 })).allowed) return { outcome: "many" };
+        if (await rows.isTaken(next, bannedPhoneKey(secret))) return { outcome: "usedph" };
         const response = await auth().api.sendPhoneNumberOTP({
           body: { phoneNumber: next }, headers: { [CLIENT_IP_HEADER]: address }, asResponse: true,
         });
@@ -174,7 +175,7 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
       }
       const outcome = await consume(next, field("code"), false);
       if (outcome !== "ok") return { outcome };
-      if (!await rows.replaceName(viewer, names, hash, next)) return { outcome: "usedph" };
+      if (await rows.isTaken(next, bannedPhoneKey(secret)) || !await rows.replaceName(viewer, names, hash, next)) return { outcome: "usedph" };
       const { changedText, emailChangedText } = pickWords().settings;
       notice(namesOf(names), isEmail(next) ? { subject: SUBJECTS.emailChanged, body: emailChangedText(baseURL) } : { subject: SUBJECTS.phoneChanged, body: changedText(baseURL) });
       return { outcome: "saved" };

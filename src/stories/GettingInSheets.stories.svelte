@@ -9,6 +9,7 @@
   const identity = { name: "Dana", handle: "dana", suggestions: ["dana1", "dana2", "dana3"] };
   const challenge = { ...filled, code: "481927" };
   const mail = { way: "email", email: "dana@example.com" } as const, mailed = { ...mail, password: "eight123" }, mailCode = { ...mailed, code: "481927" };
+  const long = { way: "email", email: "bartholomew.featherstonehaugh-cholmondeley.the.third.of.pixelfern@example.com" } as const;
 </script>
 
 <Story asChild name="signin blank"><Stage clip><GettingInSheets start="signin" sample={{state: "blank"}} /></Stage></Story>
@@ -97,14 +98,17 @@
 <Story asChild name="code email waiting"><Stage clip><GettingInSheets start="code" sample={{...mail, state: "waiting"}} /></Stage></Story>
 <Story asChild name="code email wrong"><Stage clip><GettingInSheets start="code" sample={{...mailCode, state: "wrong"}} /></Stage></Story>
 <Story asChild name="code email resent"><Stage clip><GettingInSheets start="code" sample={{...mail, state: "resent"}} /></Stage></Story>
+<Story asChild name="code email long"><Stage clip><GettingInSheets start="code" sample={{...long, state: "waiting"}} /></Stage></Story>
 <Story asChild name="about email"><Stage clip><GettingInSheets start="about" region="TX" sample={{...mail, state: "minor"}} /></Stage></Story>
 <Story asChild name="parent email blank"><Stage clip><GettingInSheets start="parent" sample={{way: "email", state: "blank"}} /></Stage></Story>
 <Story asChild name="parent email sending"><Stage clip><GettingInSheets start="parent" sample={{...mail, state: "sending"}} /></Stage></Story>
 <Story asChild name="parent email own"><Stage clip><GettingInSheets start="parent" sample={{...mail, state: "own"}} /></Stage></Story>
 <Story asChild name="parent email failed"><Stage clip><GettingInSheets start="parent" sample={{...mail, state: "failed"}} /></Stage></Story>
 <Story asChild name="parentsent email"><Stage clip><GettingInSheets start="parentsent" sample={{...mail, state: "sent"}} /></Stage></Story>
+<Story asChild name="parentsent email long"><Stage clip><GettingInSheets start="parentsent" sample={{...long, state: "sent"}} /></Stage></Story>
 <Story asChild name="forgot email blank"><Stage clip><GettingInSheets start="forgot" sample={{way: "email", state: "blank"}} /></Stage></Story>
 <Story asChild name="forgot email nophone"><Stage clip><GettingInSheets start="forgot" sample={{...mail, state: "nophone"}} /></Stage></Story>
 <Story asChild name="newpw email typing"><Stage clip><GettingInSheets start="newpw" sample={{...mailCode, state: "typing"}} /></Stage></Story>
 <Story asChild name="nocountry email"><Stage clip><GettingInSheets start="nocountry" sample={{...mail, state: "country-closed"}} /></Stage></Story>
+<Story asChild name="nocountry email long"><Stage clip><GettingInSheets start="nocountry" sample={{...long, state: "told"}} /></Stage></Story>
 <Story asChild name="nocountry email told"><Stage clip><GettingInSheets start="nocountry" sample={{...mail, state: "told"}} /></Stage></Story>

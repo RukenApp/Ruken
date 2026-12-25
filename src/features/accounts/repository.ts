@@ -312,7 +312,8 @@ export function birthdayOf(db: AccountDatabase, id: string) {
 
 /**
  * The newest moment the person is known to have held the number: their latest session, or the last time a code proved
- * it. An account with neither is as old as the account itself.
+ * it. An account with neither is as old as the account itself. Someone who can also sign in with an email may have done
+ * just that, long after the number went to a stranger, so none of their sessions count.
  */
 export async function heldSince(db: AccountDatabase, user: { id: string }): Promise<Date> {
   const [session, row] = await Promise.all([
@@ -323,10 +324,10 @@ export async function heldSince(db: AccountDatabase, user: { id: string }): Prom
     }),
     db.user.findUniqueOrThrow({
       where: { id: user.id },
-      select: { phoneConfirmedAt: true, createdAt: true },
+      select: { phoneConfirmedAt: true, createdAt: true, emailVerified: true },
     }),
   ]);
-  const known = [session?.createdAt, row.phoneConfirmedAt].filter((date): date is Date => date != null);
+  const known = [row.emailVerified ? null : session?.createdAt, row.phoneConfirmedAt].filter((date): date is Date => date != null);
   if (known.length === 0) return row.createdAt;
   return new Date(Math.max(...known.map((date) => date.getTime())));
 }
@@ -783,7 +784,12 @@ export async function undoHold(tx: StandingTx, id: string, { by, at, phoneKey }:
   const lifted = { liftedAt: at, liftedById: by };
   await tx.accountHold.update({ where: { id }, data: lifted });
   if (hold.strikeId) await undoStrike(tx, hold.strikeId, { by, at });
-  if (hold.kind === "for_good") await tx.bannedPhone.deleteMany({ where: { phoneHash: { in: bannedHashes(hold.user, phoneKey) } } });
+  if (hold.kind === "for_good") {
+    // Two accounts can have the same inbox in two spellings, and so one ban. It stays while either is closed for good.
+    const others = await tx.user.findMany({ where: { emailVerified: true, holds: { some: { kind: "for_good", ...heldAt(at) } } }, select: waysIn });
+    const kept = new Set(others.flatMap(user => bannedHashes(user, phoneKey)));
+    await tx.bannedPhone.deleteMany({ where: { phoneHash: { in: bannedHashes(hold.user, phoneKey).filter(hash => !kept.has(hash)) } } });
+  }
   return true;
 }
 

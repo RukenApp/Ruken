@@ -4,7 +4,7 @@ import type { Settings } from "./settings.ts";
 import { isSignInPausedFor } from "./sign-in-guards.ts";
 import { systemClock } from "../../lib/clock.ts";
 import type { AppRoot as Root } from "../../lib/server/root.ts";
-import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import { createRateLimiter, placeOf } from "../../lib/server/rate-limit.ts";
 import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import { isMadeUpNumber } from "../../lib/server/text.ts";
 import { birthdayOf, database, repository, standingRows } from "./repository.ts";
@@ -144,7 +144,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       if (!number || (!production && !isEmail(number) && !isMadeUpNumber(number))) return "bad-phone";
       if (!input.browser || input.password.length < 8 || input.password.length > 128) return "invalid";
       // New addresses are free to make and numbers are not, so one place gets fewer goes at them in a day.
-      if (isEmail(number) && !(await limiter.hit(`api:signup-email:${input.address}`, EMAIL_SIGN_UPS)).allowed) return "too-many";
+      if (isEmail(number) && !(await limiter.hit(`api:signup-email:${placeOf(input.address)}`, EMAIL_SIGN_UPS)).allowed) return "too-many";
       const context = await auth().$context;
       const passwordHash = await context.password.hash(input.password);
       await keepPending(pending, { number, browser: input.browser, passwordHash, adultOn: new Date(age.adultOn) });

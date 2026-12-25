@@ -12,13 +12,13 @@ import { startTestDatabase, type TestDatabase } from "./database.ts";
 
 // Joining and signing in with an email address, through the same doors as a phone number and against the real database.
 const clock = new TestClock(new Date().toISOString()), secret = "test-secret-long-enough-for-better-auth";
-let texter = createFakeTexter(), mailer = createFakeMailer(), moved = false;
+let texter = createFakeTexter(), mailer = createFakeMailer(), moved: Date | null = null;
 const tasks: Promise<void>[] = [];
 const root = {
   parentAsks: {},
   auth: { baseURL: "http://localhost:5173", secret, production: false },
   get mailer() { return mailer; },
-  get texter() { return moved ? { ...texter, changedHands: async () => "yes" as const } : texter; },
+  get texter() { return moved ? { ...texter, changedHands: async (_: string, since: Date) => since < moved! ? "yes" as const : "no" as const } : texter; },
   runInBackground: (task: () => Promise<void>) => tasks.push(task()),
 } as unknown as App.Locals["root"];
 let database: TestDatabase, service: ReturnType<typeof accountsOf>, made = 0;
@@ -27,7 +27,7 @@ beforeEach(async () => {
   await database.prisma.rateLimit.deleteMany();
   texter = createFakeTexter();
   mailer = createFakeMailer();
-  moved = false;
+  moved = null;
   service = accountsOf(root, database.prisma, clock);
 });
 afterAll(async () => { await database?.stop(); });
@@ -141,11 +141,36 @@ it("adds an email to a phone account and a phone to an email account, and tells 
   expect(await database.prisma.user.findUniqueOrThrow({ where: { id }, select: { email: true, emailVerified: true, phoneNumber: true } }))
     .toEqual({ email: next, emailVerified: true, phoneNumber: phone });
 
-  // A number that changed hands gets no code. The email they sign in with does.
-  moved = true;
+  // A number that changed hands gets no code, however lately they signed in with their email. The email does.
+  moved = new Date(clock.epochMs() + 86400000);
+  clock.advance(2 * 86400000);
+  expect(await service.signIn(next, password, address)).toBeArray();
+  texter = createFakeTexter();
   expect(await service.forgot(phone, address)).toBe("sent");
   await settled();
   expect(mailer.last(next)?.code).toMatch(/^\d{6}$/);
+  expect(texter.last(phone)).toBeNull();
+});
+
+it("tells a member whether an address is taken only so many times, wherever they ask from", async () => {
+  const { email } = await join(), run = await settingsOf((await join()).id), proof = proofOf(await run("current", { password }));
+  const asked = [];
+  for (let i = 0; i < 7; i++) {
+    asked.push((await run("phone", { proof, email })).outcome);
+    await database.prisma.rateLimit.deleteMany({ where: { key: "api:change-phone:" + address } });
+  }
+  expect(asked).toEqual([...Array(5).fill("usedph"), "many", "many"]);
+  // Typing a code says nothing about it: a taken address and a free one with no code get the same answer.
+  for (const typed of [email, "free@example.com"]) expect((await run("confirm", { proof, email: typed, code: "123456" })).outcome).toBe("old");
+});
+
+it("sends one inbox ten codes an hour, however it is spelled", async () => {
+  const answers = [];
+  for (let i = 0; i < 12; i++) {
+    clock.advance(31_000);
+    answers.push(await service.beginSignUp({ ...form(), email: `victim+${i}@example.com`, address: "198.51.100." + i }));
+  }
+  expect(answers).toEqual([...Array(10).fill("sent"), "too-many", "too-many"]);
 });
 
 it("bans the inbox and the number with the account, in any spelling, and lets them back when it is undone", async () => {
@@ -160,6 +185,21 @@ it("bans the inbox and the number with the account, in any spelling, and lets th
   const hold = await db.accountHold.findFirstOrThrow({ where: { userId: id } });
   expect(await db.$transaction(tx => undoHold(tx, hold.id, { by: id, at: new Date(clock.epochMs() + 1000), phoneKey: key }))).toBe(true);
   expect([await db.bannedPhone.count(), await taken()]).toEqual([0, [true, false, true]]);
+});
+
+it("keeps an inbox banned while another account of the same inbox is closed for good", async () => {
+  const phoneKey = bannedPhoneKey(secret), db = database.prisma, at = new Date(clock.epochMs()), ids = [];
+  for (const email of ["twin+a@example.com", "twin+b@example.com"]) {
+    const { id } = await join(email);
+    ids.push(id);
+    clock.advance(31_000);
+  }
+  for (const id of ids) await db.$transaction(tx => closeForGood(tx, id, { reason: "scam", calledById: id, at, phoneKey } as never));
+  for (const [i, userId] of ids.entries()) {
+    const { id } = await db.accountHold.findFirstOrThrow({ where: { userId } });
+    await db.$transaction(tx => undoHold(tx, id, { by: userId, at: new Date(clock.epochMs() + 1000), phoneKey }));
+    expect(await isTaken(db, "twin+c@example.com", phoneKey)).toBe(i === 0);
+  }
 });
 
 it("keeps an address that waits for a country once, and forgets it", async () => {
