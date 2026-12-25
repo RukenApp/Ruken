@@ -117,7 +117,7 @@ describe("ci.yml: fast PR checks and full main builds", () => {
     const { engine, piece, exclude } = (jobOf(ci, "stories").strategy as unknown as { matrix: { engine: string[]; piece: string[]; exclude: { engine: string; piece: string }[] } }).matrix;
     const runs = (one: string) => piece.filter(at => !exclude.some(out => out.engine === one && out.piece === at));
     expect(engine).toEqual(["chromium", "webkit"]);
-    expect(runs("chromium")).toEqual(pieces(6));
+    expect(runs("chromium")).toEqual(pieces(8));
     expect(runs("webkit")).toEqual(pieces(12));
     expect(jobOf(ci, "journeys").strategy).toEqual({
       "fail-fast": false, matrix: { engine: ["chromium", "webkit"], piece: [1, 2, 3, 4, 5, 6] },

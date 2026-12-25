@@ -28,6 +28,16 @@ const inOrder = Object.values(index.entries).filter((entry) => entry.type === "s
 const place = (at: number) => (at * 0.618034) % 1;
 const stories = inOrder.map((story, at) => ({ story, at: place(at) })).sort((a, b) => a.at - b.at).map(({ story }) => story);
 
+function glassElements(page: Page, selector: string): Promise<string[]> {
+  return page.evaluate((query) =>
+    [...document.querySelectorAll(query)].flatMap((el) => {
+      const filter = getComputedStyle(el).backdropFilter;
+      if (filter === "none") return [];
+      const cls = el.getAttribute("class")?.trim().replace(/\s+/g, ".");
+      return [`${el.tagName.toLowerCase()}${cls ? "." + cls : ""}: ${filter}`];
+    }), selector);
+}
+
 for (const story of stories) {
   async function settled(page: Page) {
     // Lazy cards can arrive after the screen behind them has already drawn a state.
@@ -184,7 +194,7 @@ for (const story of stories) {
               return getComputedStyle(probe).backgroundColor;
             });
             probe.remove();
-            return elements.filter(el => !el.closest("[data-theme-editor]") && defaults.includes(getComputedStyle(el).backgroundColor))
+            return elements.filter(el => el.isConnected && !el.closest("[data-theme-editor]") && defaults.includes(getComputedStyle(el).backgroundColor))
               .map(el => el.outerHTML.slice(0, 160));
           });
           expect(leaks, layout.name).toEqual([]);
@@ -205,9 +215,9 @@ for (const story of stories) {
         if (story.title === "Staff" || story.name.includes("GamePageScreen") && story.name.includes("report")) {
           const scope = story.title === "Staff" ? ".staff" : "[data-game-report]";
           await expect(page.locator(story.title === "Staff" ? scope : scope + " dialog")).toBeVisible();
-          const glass = await page.locator(scope + " *").evaluateAll(nodes => nodes.some(node => getComputedStyle(node).backdropFilter !== "none"));
-          expect(glass).toBe(false);
+          expect(await glassElements(page, scope + " *"), layout.name).toEqual([]);
           const small = await page.locator(`${scope} :is(${CONTROLS}):visible`).evaluateAll(nodes => nodes.filter(node => {
+            if (!node.isConnected) return false;
             const { width, height } = node.getBoundingClientRect();
             return Math.min(width, height) < 48;
           }).map(node => node.outerHTML.slice(0, 100)));
@@ -238,11 +248,10 @@ for (const story of stories) {
           const studio = page.locator(".studio");
           await expect(studio).toHaveClass(/rk-solid/);
           await expect(studio).toHaveCSS("background-color", "rgb(17, 47, 44)");
-          const glass = await page.locator(".studio, .studio *, dialog[open], dialog[open] *")
-            .evaluateAll(elements => elements.some(el => getComputedStyle(el).backdropFilter !== "none"));
-          expect(glass, layout.name).toBe(false);
+          expect(await glassElements(page, ".studio, .studio *, dialog[open], dialog[open] *"), layout.name).toEqual([]);
           const small = await page.locator(`:is(.studio, dialog[open]) :is(${CONTROLS}):visible`).evaluateAll(controls =>
             controls.filter(el => {
+              if (!el.isConnected) return false;
               const box = el.getBoundingClientRect();
               return box.width < 48 || box.height < 48;
             }).map(el => el.getAttribute("aria-label") ?? el.textContent));
@@ -251,6 +260,7 @@ for (const story of stories) {
             const colours = await page.locator(":is(.studio, dialog[open]) *:visible").evaluateAll(elements => {
               const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.slice(0, 3).map(n => Number(n).toString(16).padStart(2, "0")).join("");
               return elements.flatMap(el => {
+                if (!el.isConnected) return [];
                 if (![...el.childNodes].some(n => n.nodeType === Node.TEXT_NODE && n.textContent?.trim())) return [];
                 for (let box: Element | null = el; box; box = box.parentElement) {
                   const bg = getComputedStyle(box).backgroundColor;

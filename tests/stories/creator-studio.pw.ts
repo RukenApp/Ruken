@@ -76,9 +76,14 @@ for (const state of ["loading", "failed"]) test(`Writing during upload keeps the
   try {
     await page.goto(storyPath("studio-post-a-fan-clip--writing-during-upload"), { waitUntil: "domcontentloaded" });
     await expect(page.locator(".clip")).toHaveAttribute("data-state", state);
-    const glass = await page.locator(".studio, .studio *").evaluateAll(elements =>
-      elements.filter(el => getComputedStyle(el).backdropFilter !== "none").length);
-    expect(glass).toBe(0);
+    const glass = await page.evaluate(() =>
+      [...document.querySelectorAll(".studio, .studio *")].flatMap((el) => {
+        const filter = getComputedStyle(el).backdropFilter;
+        if (filter === "none") return [];
+        const cls = el.getAttribute("class")?.trim().replace(/\s+/g, ".");
+        return [`${el.tagName.toLowerCase()}${cls ? "." + cls : ""}: ${filter}`];
+      }));
+    expect(glass).toEqual([]);
     await expect(page.locator(".clip .rk-glass")).toHaveCount(0);
     await expect(page.locator(".clip .sound button")).toHaveCount(0);
   } finally {
