@@ -65,3 +65,12 @@ it("runs the creator benchmark after the batch with synchronous commits, and res
   expect(targeted.said).toContain("finishes the batch");
   expect(targeted.said).not.toContain("measures alone");
 });
+
+it("uses synchronous commits when the creator benchmark is targeted directly", () => {
+  const file = "./tests/features/money/creator-budget.pg.ts";
+  const result = testPg({
+    [file]: 'import { it, expect } from "bun:test"; it("commits", () => expect(process.env.PG_SYNC_COMMIT).toBe("1"));',
+  }, file);
+  expect(result.exitCode).toBe(0);
+  expect(result.said).toContain("commits");
+});
