@@ -43,6 +43,10 @@ for (const story of stories) {
     // Lazy cards can arrive after the screen behind them has already drawn a state.
     if (story.name.startsWith("FeedScreen TasteCard") || story.name === "Sent back ask to look again")
       await expect(page.getByRole("dialog")).toBeVisible();
+    if (story.name.startsWith("LookAgain, ")) {
+      await expect(page.locator("[data-look-again]")).toBeVisible();
+      if (/too many|asked before|too long/.test(story.name)) await expect(page.getByRole("dialog")).toBeVisible();
+    }
     if (story.title === "Profiles/MakerPage") {
       const states = new Map([
         ["pmenu open", "rest"], ["person member menu", "rest"], ["person restrict", "asking"],
