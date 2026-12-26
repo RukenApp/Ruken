@@ -116,6 +116,12 @@ it("links a studio answer to the private question", () => {
   });
 });
 
+it("says who at Ruken answered a help chat, by their first name or not at all, and leads to it", () => {
+  const read = (by?: string) => view({ kind: "ruken_answer", name: null, game: null, slug: null, targetId: "chat1", extra: { by, quote: "It's fixed now." } });
+  expect(read("Jo")).toMatchObject({ title: "Jo at Ruken answered your question", quote: "It's fixed now.", href: "/inbox/ruken/chat1", icon: "chat" });
+  expect(read().title).toBe("A person at Ruken answered your question");
+});
+
 // A kind or a reason added later has no words, and fails here until it does.
 it("has words for every kind of notice, in the inbox it lands in", () => {
   const studio = pickMakerWords().inbox.told, seen = { member: new Set<string>(), studio: new Set<string>() };

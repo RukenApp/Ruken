@@ -3,6 +3,7 @@
   import { resolve } from "$app/paths";
   import { loadMembershipSettings } from "../../../features/membership/membership.browser.ts";
   import { FriendsSee, PeopleList } from "../../../features/people/people.browser.ts";
+  import { TextsWeSend } from "../../../features/texts/texts.browser.ts";
   import { VideoQuality } from "../../../features/you/you.browser.ts";
   import { settingsScreen } from "../../../features/accounts/accounts.browser.ts";
   import { LazyLastPayLines } from "../../../features/money/money.browser.ts";
@@ -37,6 +38,14 @@
   {#await FriendsSee() then Friends}
     {#key values}
       <Friends {values} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
+        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))} />
+    {/key}
+  {/await}
+{:else if data.section === "texts" && data.texts}
+  {@const choices = data.texts}
+  {#await TextsWeSend() then Texts}
+    {#key choices}
+      <Texts {choices} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
         onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))} />
     {/key}
   {/await}

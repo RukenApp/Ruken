@@ -39,8 +39,7 @@ export function playtests({ opensAt }: { opensAt: Date | null }, store: Playtest
   return {
     viewOf,
     async playtestBadgesForViewer(gameIds: string[], viewer: Player | null, at = now) {
-      const after = opensAt && at >= opensAt ? at : null;
-      return new Set(gameIds.length ? await store.badges(gameIds, viewer, after) : []);
+      return new Set(gameIds.length ? await store.badges(gameIds, viewer, at, opensAt === null || at < opensAt) : []);
     },
     async change(slug: string, viewer: Player, action: PlayerAction) {
       const game = await store.game(slug, viewer.userId);

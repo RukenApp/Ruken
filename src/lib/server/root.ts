@@ -13,13 +13,15 @@ import { RATE_LIMIT_ROWS_KEPT_MS, type RateLimitRule } from "./rate-limit.ts";
 import type { ClipEncoder } from "./encoder.ts";
 import type { FileStore } from "../files/store.ts";
 
-import { createFakeTexter, createTwilioTexter, type Texter } from "./text.ts";
+import { createFakeTexter, createTwilioTexter, type Texter, type TextLine } from "./text.ts";
 import { createResendMailer, createSinkMailer, type Mailer } from "./mail.ts";
 import { bannedPhoneKey, lookKey, staffSealKey } from "./keys.ts";
 import { createFakeDecisions, createOffDecisions, type Decisions } from "./ai-decisions.ts";
 import { createFakeWriter, createOffWriter, type Writer } from "./ai-writer.ts";
 import { createFakePictureChecker, createOffPictureChecker, type PictureChecker } from "./picture-check.ts";
 import { createFakeLinkChecker, createLocalLinkChecker, type LinkChecker } from "./link-check.ts";
+import { createClaudeHelper } from "./claude.ts";
+import { createFakeHelper, createOffHelper, type Helper } from "./helper.ts";
 import { createFakeLooker, createOffLooker, type Looker } from "./looker.ts";
 import { createOpenAiLooker } from "./openai.ts";
 import { POST_LOCK_SINCE } from "./post-lock.ts";
@@ -84,6 +86,8 @@ export interface AppRoot extends Root {
   encoder: ClipEncoder | null;
   opensAt: Date | null;
   texter: Texter;
+  /** What proves a call is Twilio's, and which of our numbers it is about. Without the token no call is believed. */
+  texts: { signingToken: string; services: Record<TextLine, string> };
   mailer: Mailer;
   placeOf(request: Request): Place;
   lastText(number: string): { body: string; code?: string } | null;
@@ -102,6 +106,8 @@ export interface AppRoot extends Root {
   links: LinkChecker;
   /** What looks at new posts, names and pictures. Production has none until its key is set, and the staff AI never gets that key. */
   looker: Looker;
+  /** What answers in the help chat first. Production has none until its key is set, and then a person answers every chat. */
+  helper: Helper;
   /** The key that seals staff code apps. Reading it throws when the Worker has no auth secret. */
   staff: { readonly sealKey: Uint8Array<ArrayBuffer> };
   /** The key banned phone numbers are hashed under. Reading it throws when the Worker has no auth secret. */
@@ -138,6 +144,7 @@ interface Env {
   TWILIO_ACCOUNT_SID?: string;
   TWILIO_API_KEY?: string;
   TWILIO_API_SECRET?: string;
+  TWILIO_AUTH_TOKEN?: string;
   TWILIO_ACCOUNT_SERVICE?: string;
   TWILIO_NEWS_SERVICE?: string;
   TWILIO_VERIFY_SERVICE?: string;
@@ -154,6 +161,7 @@ interface Env {
   COINFLOW_WEBHOOK_SECRET?: string;
   COINFLOW_ENV?: string;
   OPENAI_API_KEY?: string;
+  ANTHROPIC_API_KEY?: string;
   GAME_FILES: R2Bucket;
   FEED_PUBLIC?: string;
   PRIVATE?: { feed: PrivateFeed; sendLimits(): Promise<SendLimits> };
@@ -185,6 +193,7 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
   if (env.GAME_FILES === undefined) throw new Error("The Worker has no GAME_FILES binding (wrangler.jsonc).");
   const binding = production && env.ENCODER;
   const secret = env.BETTER_AUTH_SECRET || (production ? "" : "ruken-synthetic-preview-accounts-only");
+  const services = { account: env.TWILIO_ACCOUNT_SERVICE ?? "", news: env.TWILIO_NEWS_SERVICE ?? "" };
   const parsed = env.RUKEN_OPENS_AT ? new Date(env.RUKEN_OPENS_AT) : null;
   return {
     client: sharedClient,
@@ -205,9 +214,11 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
       } : null,
       texter: production ? createTwilioTexter({
         accountSid: env.TWILIO_ACCOUNT_SID ?? "", apiKey: env.TWILIO_API_KEY ?? "", apiSecret: env.TWILIO_API_SECRET ?? "",
-        services: { account: env.TWILIO_ACCOUNT_SERVICE ?? "", news: env.TWILIO_NEWS_SERVICE ?? "" },
+        services,
         verifyService: env.TWILIO_VERIFY_SERVICE ?? "", allowlist: env.TEXT_ALLOWLIST,
       }) : sink,
+      texts: production ? { signingToken: env.TWILIO_AUTH_TOKEN ?? "", services }
+        : { signingToken: "ruken-synthetic-preview-texts-only", services: { account: "preview-account", news: "preview-news" } },
       mailer: production ? createResendMailer({
         apiKey: env.RESEND_API_KEY ?? "", from: env.MAIL_FROM ?? "", allowlist: env.MAIL_ALLOWLIST,
       }) : createSinkMailer(),
@@ -229,6 +240,7 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
       pictures: production ? createOffPictureChecker() : createFakePictureChecker(),
       links: production ? createLocalLinkChecker() : createFakeLinkChecker(),
       looker: production ? env.OPENAI_API_KEY ? createOpenAiLooker({ key: env.OPENAI_API_KEY }) : createOffLooker() : createFakeLooker(),
+      helper: production ? env.ANTHROPIC_API_KEY ? createClaudeHelper({ key: env.ANTHROPIC_API_KEY }) : createOffHelper() : createFakeHelper(),
       // Worked out only when read: few requests need any of them.
       staff: { get sealKey() { return staffSealKey(secret); } },
       bans: { get phoneKey() { return bannedPhoneKey(secret); } },

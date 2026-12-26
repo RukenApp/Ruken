@@ -17,8 +17,8 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { loadLookAgain } from "../actions/actions.browser.ts";
 
-  let { thread, now, aiChecks = null, initial, draft = $bindable(""), onback, onthread, onrefresh }: {
-    thread: Thread | null; now: number; aiChecks?: MessageChecks | null; initial?: "loading" | "failed" | "writing" | "sending" | "report" | "reported" | "report-failed"; draft?: string;
+  let { thread, now, aiChecks = null, chat = false, initial, draft = $bindable(""), onback, onthread, onrefresh }: {
+    thread: Thread | null; now: number; aiChecks?: MessageChecks | null; /** The help chat is open. */ chat?: boolean; initial?: "loading" | "failed" | "writing" | "sending" | "report" | "reported" | "report-failed"; draft?: string;
     onback?: () => void; onthread?: (id: string) => void; onrefresh?: () => Promise<void>;
   } = $props();
   const copy = getWords(), w = pickGetHelpWords(copy.locale), t = w.thread;
@@ -140,7 +140,7 @@
         {/if}
       </footer>
       {#if !writing && thread.waiting}
-        <a class="help" href={resolve("/(public)/help")}>{t.waitingHint}</a>
+        {#if chat}<a class="help" href={resolve("/inbox/ruken")}>{t.ask}</a>{:else}<a class="help" href={resolve("/(public)/help")}>{t.waitingHint}</a>{/if}
       {/if}
     {/if}
   </div>

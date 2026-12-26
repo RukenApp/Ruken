@@ -210,6 +210,7 @@ describe("an account that isn't new", () => {
     ["has a best score", async userId => db.playerStat.create({ data: { userId, signalId: await signal("stat"), best: 7, at } })],
     ["did something its game counts", async userId => db.playerEvent.create({ data: { userId, signalId: await signal("event"), day: at } })],
     ["paid for membership", userId => db.membershipCharge.create({ data: { userId, provider: "fake", providerPaymentId: crypto.randomUUID(), cents: 499, periodStart: at, periodEnd: later, paidAt: at } })],
+    ["asked Ruken something", userId => db.rukenChat.create({ data: { userId, madeAt: at, lastAt: at } })],
     ["asked to be deleted", async userId => service.requestDeletion(userId, null)],
   ])("stays whole when it %s", async (_, use) => {
     const { id } = await newcomer();
@@ -229,16 +230,16 @@ describe("an account that isn't new", () => {
     expect(gone.map(({ name }) => name.replaceAll('"', "")).sort()).toEqual([
       "Account.userId", "AgeCheckAttempt.userId", "ComputerKey.userId", "ComputerSignIn.userId", "FeedTaste.makerUserId", "FeedTaste.userId",
       "GameMark.userId", "GoodPickAsked.userId", "HelpMessage.hiddenById", "PageExtra.pageId", "PageLink.pageId", "ParentAsk.teenUserId",
-      "PlayerAchievement.userId", "PlayerReview.hiddenById", "ReviewAnswer.hiddenById", "Session.userId", "Talk.hiddenById", "TalkReply.hiddenById",
+      "PlayerAchievement.userId", "PlayerReview.hiddenById", "ReviewAnswer.hiddenById", "RukenChat.closedById", "RukenChat.takenById", "RukenChatMessage.byId", "Session.userId", "Talk.hiddenById", "TalkReply.hiddenById",
     ]);
   });
 
   it("is looked for in every column that holds an id the database doesn't check, so one added later is thought about here", async () => {
-    // An id an outside service made, or the id of an AI call, names no account, and neither does a date, so those columns are left out.
+    // An id an outside service made, or the id of an AI call, names no account, and neither does a date or one of a few set words, so those columns are left out.
     const loose = await db.$queryRaw<{ name: string }[]>`
       SELECT c.table_name || '.' || c.column_name AS name FROM information_schema.columns c
       WHERE c.table_schema = current_schema() AND c.column_name ~ '((^|_)(ids?|by)|Ids?|By)$' AND c.column_name !~* 'provider|stripe|transaction|aiCall|delivery'
-        AND c.data_type NOT LIKE 'timestamp%' AND NOT (c.column_name = 'id') AND NOT EXISTS (SELECT 1 FROM pg_constraint k JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
+        AND c.data_type NOT LIKE 'timestamp%' AND c.data_type <> 'USER-DEFINED' AND NOT (c.column_name = 'id') AND NOT EXISTS (SELECT 1 FROM pg_constraint k JOIN pg_attribute a ON a.attrelid = k.conrelid AND a.attnum = ANY (k.conkey)
           WHERE k.contype = 'f' AND k.conrelid = format('%I', c.table_name)::regclass AND a.attname = c.column_name)`;
     // These can name someone who only joined, and `removeNewAccount` asks for each. A credential's own id goes with its account.
     const asked = ["Account.accountId", "AiCall.subjectId", "ChildSafetyCase.uploaderId", "StaffAsk.subjectId", "StaffNote.subjectId", "StaffRecord.subjectId"];

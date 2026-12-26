@@ -11,7 +11,7 @@ type Tx = Prisma.TransactionClient;
 type By = { staff: Presser; press: Press };
 type Turn = { off: boolean; why?: string; at: Date };
 /** Every switch, in the order Set up shows them. */
-export const SWITCHES = ["sign_ups", "buying", "payouts", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide", "live_streams"] as const;
+export const SWITCHES = ["sign_ups", "buying", "payouts", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide", "ai_help", "live_streams"] as const;
 export type SwitchName = (typeof SWITCHES)[number];
 export const isSwitch = (name: string): name is SwitchName => (SWITCHES as readonly string[]).includes(name);
 

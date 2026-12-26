@@ -3,11 +3,13 @@ import { redirect } from "@sveltejs/kit";
 import { createChecks } from "../../../features/checks/checks.ts";
 import { firstUnanswered } from "../../../features/games/games.ts";
 import { makingAchievements, reportsOpen } from "../../../features/kit/kit.ts";
+import { eligible } from "../../../features/playtest/playtest.ts";
 import { pulseCard } from "../../../features/play/play.ts";
 import { fanSetting } from "../../../features/creators/creators.ts";
 import { makingExtras } from "../../../features/store/store.ts";
 import { awardTally, roomGame, tally } from "../../../features/studio/studio.ts";
 import { owned, storeClosed } from "../studio.server.ts";
+import { systemClock } from "../../../lib/clock.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async event => {
@@ -30,5 +32,5 @@ export const load: PageServerLoad = async event => {
     game.state === "live" || game.state === "taken_off"
       ? fanSetting(event.locals.root, event.locals.viewer!, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
   ]);
-  return { menu: false, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, ...(fans && { fans }) };
+  return { menu: false, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, testing: game.state === "live" && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt), ...(fans && { fans }) };
 };

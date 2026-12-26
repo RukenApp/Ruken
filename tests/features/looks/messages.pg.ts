@@ -131,7 +131,7 @@ it("says in the chat what our AI checks messages for, and only while it does", a
   const { writer, thread } = await asks("My save is gone since the update");
   const says = (looker: Looker = fake) => inside(() => Promise.all(([[askerSees, writer], [makerSees, maker]] as const).map(async ([load, who]) =>
     (await load({ params: { id: thread }, url: new URL(origin), request: new Request(origin), parent: () => Promise.resolve({ languages: ["en"] }), setHeaders: () => {},
-      locals: { viewer: player(who), root: { looker } } } as never) as { aiChecks: unknown }).aiChecks)));
+      locals: { viewer: player(who), root: { looker, auth: { production: true } } } } as never) as { aiChecks: unknown }).aiChecks)));
   const all = ["all", "all"], harm = ["harm", "harm"], nothing = [null, null];
   expect([await says(), await says(createOffLooker())]).toEqual([all, nothing]);
   for (const off of ["ai_looks", "ai_look_messages"]) {

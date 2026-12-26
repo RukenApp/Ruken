@@ -306,7 +306,7 @@ export async function setAiLimit(tx: Tx, input: { limitMicros: number; changedBy
 /** Takes a turn at the month's money, so a change to the limit and a call that starts never see half of each other. */
 export const lockAiLimit = (tx: Tx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('staff:ai-limit', 0))`;
 
-export const STOPS: readonly Stopped[] = ["words", "pictures", "staff", "rest_money", "rest_key"];
+export const STOPS: readonly Stopped[] = ["words", "pictures", "staff", "help", "rest_money", "rest_key"];
 /** The switch each turns off by itself, and why. They aren't in Set up: only `startAgain` turns one on again. */
 const switchOf = (what: Stopped): { name: string; why?: string } => what === "rest_money" ? { name: LOOKS_REST, why: "money" }
   : what === "rest_key" ? { name: LOOKS_REST, why: "key" } : { name: "ai_over_" + what };

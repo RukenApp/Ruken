@@ -39,7 +39,8 @@ export interface Game {
 
 export interface PlaytestStore {
   game(slug: string, userId?: string): Promise<Game | null>;
-  badges(ids: string[], viewer: Player | null, after: Date | null): Promise<string[]>;
+  /** `undated`: a game with no day of its own can be playtested too, because Ruken isn't open yet. */
+  badges(ids: string[], viewer: Player | null, now: Date, undated: boolean): Promise<string[]>;
   change(gameId: string, userId: string, action: PlayerAction | "link", now: Date): Promise<void>;
   people(gameId: string, handles?: boolean): Promise<Pick<Room, "waiting" | "playing">>;
   decide(gameId: string, id: string, action: Decision, now: Date): Promise<void>;

@@ -6,6 +6,7 @@ import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { fingerprint, receipted, type Player } from "../actions/actions.ts";
 import { visibleAges } from "../games/games.ts";
+import { untilSql } from "../playtest/playtest.ts";
 import { gate, noticesOf } from "../creators/creators.ts";
 import { encodeCursor, type Cursor, type InboxFilter, type InboxRow } from "./rows.ts";
 
@@ -91,6 +92,13 @@ async function noticeRows(viewer: Player, { opensAt, clock = systemClock, produc
       WHERE t."userId" = ${me} AND m."fromMaker" AND m."hiddenAt" IS NULL
       ORDER BY t.id, m."madeAt" DESC, m.id DESC)
       UNION ALL
+      -- A person's answer to a help chat. It names no actor, so blocking them can't hide what Ruken said.
+      (SELECT DISTINCT ON (c.id) 'ruken_answer', c.id, m."madeAt", NULL, NULL, c.id,
+        jsonb_strip_nulls(jsonb_build_object('quote', left(m.words, 140), 'by', CASE WHEN b.status = 'active' THEN split_part(btrim(b.name), ' ', 1) END)), 1
+      FROM "RukenChat" c JOIN "RukenChatMessage" m ON m."chatId" = c.id LEFT JOIN "User" b ON b.id = m."byId"
+      WHERE c."userId" = ${me} AND m.writer = 'person'
+      ORDER BY c.id, m."madeAt" DESC, m.id DESC)
+      UNION ALL
       SELECT 'review_answer', r.id, a."madeAt", a."userId", r."gameId", r.id,
         jsonb_build_object('stars', r.stars, 'quote', left(a.words, 140)), 1
       FROM "PlayerReview" r JOIN "ReviewAnswer" a ON a."reviewId" = r.id
@@ -113,7 +121,7 @@ async function noticeRows(viewer: Player, { opensAt, clock = systemClock, produc
       SELECT 'playtest', p.id, p."decidedAt", g."makerUserId", g.id, NULL, jsonb_build_object('via', p.via), 1
       FROM "Playtester" p JOIN "Game" g ON g.id = p."gameId"
       WHERE p."userId" = ${me} AND p.state = 'in' AND p.via IN ('ask', 'invite')
-        AND (${opensAt === null || now < opensAt} OR g."releasedAt" > ${now})
+        AND ${untilSql(now, opensAt)}
       UNION ALL
       SELECT 'wishlist_out', w.id, g."releasedAt", NULL, g.id, NULL, '{}', 1
       FROM "Wishlist" w JOIN "Game" g ON g.id = w."gameId"
@@ -165,7 +173,7 @@ async function noticeRows(viewer: Player, { opensAt, clock = systemClock, produc
   return { body, now };
 }
 
-const answers = sql`kind IN ('talk_reply','review_answer','help_answer')`;
+const answers = sql`kind IN ('talk_reply','review_answer','help_answer','ruken_answer')`;
 const games = sql`kind IN ('playtest','wishlist_out','game_update')`;
 
 export async function inboxPage(viewer: Player, options: Options,
