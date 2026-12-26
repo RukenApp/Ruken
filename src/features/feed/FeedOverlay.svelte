@@ -78,6 +78,7 @@
   }
   .caption { position: absolute; bottom: var(--feed-bottom); left: var(--feed-edge); right: var(--feed-clear); max-width: var(--feed-info); }
   .actions { position: absolute; bottom: var(--feed-rail-bottom); right: var(--feed-rail-edge); }
+  .caption, .actions, .steps { pointer-events: auto; }
   .steps { display: none; }
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .caption { width: min(var(--feed-side), 45%); max-width: calc(100% - var(--feed-side) - 2 * var(--feed-edge)); }
