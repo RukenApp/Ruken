@@ -13,19 +13,19 @@ const AT_ONCE: readonly [PersonWhy, RegExp][] = [
   ["asked", /\b(?:real|actual) (?:person|human)\b|\b(?:talk|speak|chat) (?:to|with) (?:a|an|some)? ?(?:person|human|someone|somebody)\b/i],
 ];
 /** Nine digits or more, however they are spaced: a card or a phone number of any country. An email's digits go with the email. */
-const LONG = /(?<!\p{N})[+(]{0,2}\p{N}(?:[\s\p{Pd}\p{Cf}−ー./()[\]_·•*|~:]{0,4}\p{N}){8,}(?!\p{N}|[\p{L}\p{N}_.+-]*@)/gu;
+const LONG = /(?<!\p{N})[+＋(（]{0,2}\p{N}(?:[\s\p{Pd}\p{Cf}−ーｰ.．/()（）[\]_·•・‧*|~～:]{0,4}\p{N}){8,}(?!\p{N}|[\p{L}\p{N}_.+-]*@)/gu;
 /** From this many digits on it can be a card, and what stands beside a card can be its code. */
 const CARD_DIGITS = 13;
 /** Six digits are the shape of a code Ruken texts. A count of that size is hidden too, which costs the helper less than a code costs its owner. */
-const SIX = /(?<!\p{N})(?:\p{N}(?:[ -]?\p{N}){5}|\p{N}{3}[\s\p{Pd}ー.]{1,3}\p{N}{3})(?!\p{N})/gu;
+const SIX = /(?<!\p{N})(?:\p{N}(?:[ -]?\p{N}){5}|\p{N}{3}[\s\p{Pd}ーｰ.．]{1,3}\p{N}{3})(?!\p{N})/gu;
 /** A day or a month with its year, which `blot` left because it is near. */
 const DATED = /^(?:\d{1,2}[ -]20\d\d|20\d\d[ -](?:0[1-9]|1[0-2]))$/;
 /** Any other short number, for words that speak of a code or hold a card. */
-const SHORT = /(?<!\p{N})\p{N}(?:[ -]?\p{N}){2,7}(?!\p{N})/gu, OF_CODES = /(?<!bar|de|en)code|c[oó]digo|\b(?:pin|otp|cvv|cvc)(?!\p{L})|password|passcode|код|コード|코드|验证码|驗證碼|认证码|認證碼/iu;
+const SHORT = /(?<!\p{N})\p{N}(?:[ -]?\p{N}){2,7}(?!\p{N})/gu, OF_CODES = /(?<!\b(?:bar|de|en))code|c[oó]digo|\b(?:pin|otp|cvv|cvc)(?!\p{L})|password|passcode|код|コード|코드|验证码|驗證碼|认证码|認證碼/iu;
 /**
  * What somebody wrote, without a card's number, an email, a phone number, a birth date or a code. The helper never needs one. The longest
  * shapes go first, so no part of one is left over. A local number of seven or eight digits looks like any count, so it stays,
- * and a near date with a time beside it goes.
+ * and a near date with a time or another date beside it goes, as do a few scores in a row.
  */
 export function hidePrivate(words: string, at: Date): string {
   let coded = OF_CODES.test(words);
@@ -70,8 +70,8 @@ const factsIn = (words: string) => (words.match(FACTS) ?? []).map(fact => fact.r
 /** Whether an answer may be sent: short, no link but one to Ruken, and no price, number or date that isn't on the page it names. */
 export function maySend(words: string, page: HelpPage | null): boolean {
   // As a browser reads an address: a wide dot is a dot, and a letter nobody sees isn't there. A 。 with a
-  // capital, a number or its own script after it ends a sentence.
-  const read = words.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/(?<=[\p{L}\p{N}])。(?=[a-z\p{Script=Cyrillic}])/gu, ".");
+  // capital, a number or its own script after it ends a sentence, unless that is one of the endings addresses have.
+  const read = words.normalize("NFKC").replace(/\p{Cf}/gu, "").replace(/(?<=[\p{L}\p{N}])。(?=[a-z\p{Script=Cyrillic}]|(?:[Cc][Oo][Mm]?|[Nn][Ee][Tt]|[Oo][Rr][Gg]|[Ii][Oo]|[Aa][Pp][Pp]|[Dd][Ee][Vv]|[Gg][Gg]|中国|中國|みんな|한국)(?![\p{L}\p{N}]))/gu, ".");
   if ([...words].length > LONGEST || ADDRESS.test(read.replace(RUKEN, ""))) return false;
   // With no page it can only ask what they mean.
   if (!page) return words.trimEnd().endsWith("?") && !factsIn(words).length;
