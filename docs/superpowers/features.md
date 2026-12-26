@@ -113,6 +113,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed.pw.ts` › `Fresh redirects, plays muted and fits the viewport with one row of tabs`
 - `tests/journeys/feed.pw.ts` › `sound follows one active clip and a reload is muted`
 - `tests/journeys/feed.pw.ts` › `the gamepad and sideways swipes switch tabs and retain Fresh`
+- `tests/journeys/feed.pw.ts` › `Tab or gamepad right pressed while a clip slides in does not bring the old clip back`
 - `tests/journeys/feed.pw.ts` › `every signed-out action asks first and both account destinations return to the feed`
 - `tests/journeys/feed.pw.ts` › `Share copies the game link, opens More ways and QR, and asks before sending`
 - `tests/journeys/feed.pw.ts` › `Search opens the shared game first and swiping keeps its address`
