@@ -78,7 +78,8 @@ test("a clip counts as seen once it plays, and a browser that can't play it says
   await expect(room(page)).toContainText("If you think it isn't harm, show the clip first.");
   await expect(clip).toHaveCount(0);
   expect(at.sent).toEqual([]);
-  // No browser plays a picture as a clip.
+  // No browser plays plain text as a clip. A picture is no good here: some media engines can read one, and take their time over it.
+  at.file = { path: "package.json", contentType: "video/mp4" };
   await button(page, "Show the clip").click();
   await expect(cant).toBeVisible();
   await expect(clip).toHaveCount(0);
