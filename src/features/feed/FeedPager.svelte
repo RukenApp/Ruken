@@ -13,8 +13,9 @@
     onclip,
     playing,
     failed = $bindable(),
+    controls,
     children,
-  }: { items: ListedItem<Item>[]; index: number; covered: boolean; onclip: () => void; playing: (id: string) => void; failed: boolean; children: Snippet } = $props();
+  }: { items: ListedItem<Item>[]; index: number; covered: boolean; onclip: () => void; playing: (id: string) => void; failed: boolean; controls?: Snippet; children: Snippet } = $props();
   let pager: HTMLElement;
   let moving = $state(false),
     played = $state("");
@@ -136,9 +137,13 @@
       {#if index === items.length}{@render children()}{/if}
     </section>
   {/key}
+  <!-- The browser scrolls the pager only for a touch that starts inside it, so the controls stay in it, pinned over the clips. -->
+  {#if controls}<div class="controls"><div>{@render controls()}</div></div>{/if}
 </div>
 <style>
-  .pager { position: absolute; inset: 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+  .pager { position: absolute; inset: 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; container-type: size; }
+  .controls { position: sticky; bottom: 0; height: 0; }
+  .controls > div { position: absolute; inset: auto 0 0; height: 100cqh; pointer-events: none; }
   section,
   img { width: 100%; height: 100%; object-fit: cover; scroll-snap-align: start; scroll-snap-stop: always; }
   section { position: relative; }
