@@ -97,6 +97,47 @@ test("a direct Cookies visit can replace V1 HttpOnly consent", async ({ page, co
   });
 });
 
+test("a browser that keeps no cookies is told so, starts nothing, and Save works once it keeps them", async ({ page, context }) => {
+  const sent = await catchPostHog(context);
+  // What a browser does with its cookies blocked: a write is dropped without a word.
+  await page.addInitScript(() => {
+    const own = Object.getOwnPropertyDescriptor(Document.prototype, "cookie")!;
+    Object.defineProperty(document, "cookie", { configurable: true, get: () => own.get!.call(document) as string, set: () => undefined });
+  });
+  const keep = () => page.evaluate(() => { Reflect.deleteProperty(document, "cookie"); });
+  const record = async () => (await context.cookies()).find((cookie) => cookie.name === "rk_consent")?.value;
+  await openApp(page, "/feed", "unset");
+  const root = pageRoot(page), notice = page.locator(".notice");
+  await waitForState(notice, "choices");
+  await notice.getByRole("switch").last().click();
+  await notice.getByRole("button", { name: words.cookies.save, exact: true }).click();
+  await waitForState(notice, "failed");
+  await expect(root).toHaveAttribute("data-analytics", "off");
+  expect(await record()).toBeUndefined();
+  expect(sent).toEqual([]);
+  // What they chose is still there for the next press.
+  await expect(notice.getByRole("switch").last()).toBeChecked();
+  await keep();
+  await notice.getByRole("button", { name: words.common.tryAgain, exact: true }).click();
+  await expect(root).toHaveAttribute("data-consent-notice", "closed");
+  expect(await record()).toMatch(saved("01"));
+  await expect(root).toHaveAttribute("data-analytics", "on");
+
+  // On Cookies the switch goes back to what is saved.
+  await openApp(page, "/cookies", "preserve");
+  const choices = page.getByRole("group", { name: legal.cookiePage.choices.title }), likes = page.getByRole("switch", { name: new RegExp(legal.cookiePage.likes.title) });
+  await expect(likes).toBeChecked();
+  await likes.click();
+  await waitForState(choices, "failed");
+  await expect(likes).toBeChecked();
+  expect(await record()).toMatch(saved("01"));
+  await keep();
+  await likes.click();
+  await waitForState(choices, "done");
+  await expect(likes).not.toBeChecked();
+  expect(await record()).toMatch(saved("00"));
+});
+
 test("an older yes to Shows what people like is asked about once more when that switch speaks of games", async ({ page, context, baseURL }) => {
   await catchPostHog(context);
   const record = async () => (await context.cookies()).find((cookie) => cookie.name === "rk_consent")?.value;
