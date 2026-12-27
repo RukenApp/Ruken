@@ -245,7 +245,7 @@ it("says the store didn't load, and the rest of the game page is as it was", () 
 const playing = (person: Viewer, production = false, of = slug, consent = { analytics: false, answered: false }) => {
   const play = { passSecret: "example", siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "" };
   return {
-    url: new URL("https://example.test/play/" + of), request: new Request("https://example.test/play/" + of), params: { slug: of, game: of }, parent: async () => ({ languages: ["en"] }), setHeaders() {}, getClientAddress: () => "test",
+    url: new URL("https://example.test/play/" + of), params: { slug: of, game: of }, parent: async () => ({ languages: ["en"] }), setHeaders() {}, getClientAddress: () => "test",
     request: new Request("https://example.test/"), cookies: { get: () => undefined },
     locals: { viewer: person, consent, root: { auth: { production }, play, runInBackground() {} } },
   } as never;
