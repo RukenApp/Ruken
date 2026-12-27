@@ -6,7 +6,17 @@ const files = import.meta.glob(["./**/[a-z][a-z].ts", "./**/[a-z][a-z][a-z].ts",
 /** Every language someone can pick: those with this folder's own words. */
 export const installed = ["en", ...Object.keys(files).map(languageOf).flatMap(file => file?.folder === "" ? [file.language] : [])];
 
-export async function loadWords(language: string) {
+/** The page answers no press until these are here, so they get this long. After it, the page goes on in English. */
+const LONGEST_MS = 5000;
+
+/** Fetches a language's words, all or none: a page half in English is worse than one in English. */
+export async function loadWords(language: string, within = LONGEST_MS) {
   const wanted = Object.entries(files).filter(([path]) => languageOf(path)?.language === language);
-  addWords(Object.fromEntries(await Promise.all(wanted.map(async ([path, load]) => [path, await load()] as const))));
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error("The words took too long.")), within); });
+  try {
+    addWords(Object.fromEntries(await Promise.race([late, Promise.all(wanted.map(async ([path, load]) => [path, await load()] as const))])));
+  } finally {
+    clearTimeout(timer);
+  }
 }

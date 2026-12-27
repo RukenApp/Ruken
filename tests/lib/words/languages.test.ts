@@ -84,6 +84,13 @@ describe("the shape check", () => {
       if (name !== "en.ts") expect(readFileSync(join(FOLDER, name), "utf8")).toContain("satisfies WordsShape");
     }
   });
+
+  it("goes by the same name inside every file, since the words of one page are picked by it", async () => {
+    for (const name of readdirSync(FOLDER, { recursive: true, encoding: "utf8" }).filter(path => path.endsWith(".ts") && languageOf(path.replaceAll("\\", "/")))) {
+      const { words } = await import(join(FOLDER, name)) as { words: { locale?: string } };
+      if (words.locale !== undefined) expect(words.locale, name).toBe(languageOf(name.replaceAll("\\", "/"))!.language);
+    }
+  });
 });
 
 describe("pickWords", () => {

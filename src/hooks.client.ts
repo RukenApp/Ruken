@@ -10,7 +10,7 @@ const leaving = watchLeaving(window);
  *  here too; when they don't come, the page goes on in English. */
 export const init: ClientInit = async () => {
   const { lang } = document.documentElement;
-  if (lang !== "en") await import("./lib/words/loading.ts").then(({ loadWords }) => loadWords(lang)).catch(() => {});
+  if (lang !== "en") await import("./lib/words/loading.ts").then(({ loadWords }) => loadWords(lang)).catch(() => { document.documentElement.lang = "en"; });
 };
 
 export const handleError: HandleClientError = ({ error }) => {
