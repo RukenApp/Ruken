@@ -2,6 +2,7 @@ import { selectClip } from "../support/feed-actions.ts";
 import { player } from "../support/playing.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { layoutProblems } from "../support/layout.ts";
+import { clipLiesUnder } from "../support/game-page.ts";
 import { openApp, pageRoot, presetConsent, tabKey } from "../support/phone.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { pageHasSettled, waitForState } from "../support/wait.ts";
@@ -179,6 +180,57 @@ test("All reviews survives a late game route lookup", async ({ page }) => {
   await button(page, "Start a talk").press("Enter");
   await waitForState(page.locator("[data-talk-form]"), "blank");
   await expect(page).toHaveURL(target);
+});
+
+/** Opens a game from a link and presses `name`, whose page `next` is looked up just as the game writes its clip into the history. */
+async function pressWhileWriting(page: Page, name: RegExp, next: string) {
+  await page.addInitScript(() => {
+    const replace = history.replaceState;
+    history.replaceState = function (...entry) {
+      replace.apply(this, entry);
+      if (JSON.stringify(entry[0]).includes("revealed")) window.dispatchEvent(new Event("release-next"));
+    };
+  });
+  await page.route(next + "/__route.js", route => route.fulfill({
+    contentType: "text/javascript",
+    body: `
+      import * as game from "./__route.js?original";
+      let released = false;
+      const release = new Promise(done => window.addEventListener("release-next", () => { released = true; done(); }, { once: true }));
+      export function then(resolve) {
+        document.documentElement.dataset.pendingNext = "yes";
+        if (released) resolve(game); else void release.then(() => resolve(game));
+      }
+    `,
+  }));
+  const { release } = await holdGameLookup(page);
+  await page.getByRole("button", { name }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-pending-next", "yes");
+  release();
+  await expect(page).toHaveURL(next);
+}
+
+async function onFirstGame(page: Page) {
+  await expect(page).toHaveURL("/g/test-orbit-hop");
+  await waitForState(page.locator("[data-game-page]"), "ready");
+  await expect(page.locator("[data-game-page]").getByRole("heading", { level: 1 })).toHaveText("Test Orbit Hop");
+}
+
+test("a press while a direct game link puts its clip under the page still opens the next game", async ({ page }) => {
+  await pressWhileWriting(page, /Test Tide Racer/, "/g/test-tide-racer");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Test Tide Racer");
+  // Its clip lies under it, and under that the first game's page.
+  await clipLiesUnder(page);
+  await page.goBack();
+  await waitForState(page.locator("[data-current=true] .clip"), "playing");
+  await page.goBack();
+  await onFirstGame(page);
+});
+
+test("All reviews pressed while a direct game link puts its clip under the page still leads back to the game", async ({ page }) => {
+  await pressWhileWriting(page, /^All (?:\d+ )?reviews$/, "/g/test-orbit-hop/reviews");
+  await page.goBack();
+  await onFirstGame(page);
 });
 
 test("browser Back from a direct game link reveals its clip", async ({ page }) => {

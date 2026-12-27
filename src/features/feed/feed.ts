@@ -60,5 +60,5 @@ export { askingOf, readFeedPublic } from "./feed-public.ts";
 export { SEARCH_LONGEST } from "./search.ts";
 
 export function searchFeed(query: string, ageBand: ListAge = null, viewerId: string | null = null) {
-  return createSearch({ ...feedRepository(), media }).find(query, ageBand, viewerId);
+  return createSearch({ ...feedRepository(), followed: followedAmong, media }).find(query, ageBand, viewerId);
 }

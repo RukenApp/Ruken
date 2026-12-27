@@ -1,6 +1,5 @@
 <!-- Instagram Reels search, as drawn in feed-a-reels.html. AppShell hosts GamepadKeyboard. -->
 <script lang="ts">
-  import { rememberPress } from "./share.ts";
   import { onDestroy, onMount } from "svelte";
   import EmptyState from "../../lib/ui/EmptyState.svelte";
   import FailedState from "../../lib/ui/FailedState.svelte";
@@ -9,12 +8,11 @@
   import IconButton from "../../lib/ui/IconButton.svelte";
   import PersonRow from "../../lib/ui/PersonRow.svelte";
   import SearchField from "../../lib/ui/SearchField.svelte";
-  import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
   import Spinner from "../../lib/ui/Spinner.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import type { Found } from "./ports.ts";
 
-  let { query, found, longest, looking = false, signIn, follows, onperson, onback, onsearch, onaccount }: {
+  let { query, found, longest, looking = false, signIn, follows, onperson, onback, onsearch }: {
     query: string;
     found: Found | null;
     longest: number;
@@ -24,7 +22,6 @@
     onperson?: (handle: string) => void;
     onback?: () => void;
     onsearch?: (query: string) => Promise<void>;
-    onaccount?: (path: "/sign-in" | "/sign-up") => void;
   } = $props();
 
   const words = getWords();
@@ -34,7 +31,6 @@
   // svelte-ignore state_referenced_locally
   let synced = query;
   let form: HTMLFormElement;
-  let ask = $state(false);
   let pending = $state(false);
   let failed = $state(false);
   let timer: ReturnType<typeof setTimeout>;
@@ -123,8 +119,10 @@
             <div>
               <h2>{copy.makers}</h2>
               {#each found.makers as maker (maker.handle)}
-                <PersonRow plain name={maker.name} address={"@" + maker.handle} face={maker.photo ?? undefined}
-                  following={false} onfollow={() => { rememberPress(maker.handle, "follow", location.pathname + location.search); ask = true; }} />
+                {@const follow = follows?.get(maker.handle)}
+                <PersonRow name={maker.name} address={"@" + maker.handle} face={maker.photo ?? undefined}
+                  onclick={() => onperson?.(maker.handle)} following={follow?.on ?? maker.following}
+                  state={follow?.phase} onfollow={follow?.tap} />
               {/each}
             </div>
           {/if}
@@ -146,7 +144,6 @@
     {/if}
   </div>
 </section>
-<SignInAskCard bind:open={ask} onsignin={() => onaccount?.("/sign-in")} onmake={() => onaccount?.("/sign-up")} />
 
 <style>
   section { display: flex; flex-direction: column; width: min(var(--reading-width), 100%); margin: 0 auto; height: 100dvh; padding: var(--feed-top) var(--feed-edge) 0; }

@@ -18,9 +18,10 @@
   const locale = getWords().locale;
   const actions = pickActionWords(locale);
   const people = $derived.by(() => {
-    const commands = pageCommands("/search?q=" + encodeURIComponent(data.query), true, actions.failed);
-    const follows = new Map((data.found?.members ?? []).map(({ handle, name, following }) =>
-      [handle, commands.toggle(handle, following, (id, on) => followMaker(handle, id, on), actions.unfollowed(name))]));
+    // Makers are found signed out too, and Follow then asks to sign in first.
+    const commands = pageCommands("/search?q=" + encodeURIComponent(data.query), !!data.signedIn, actions.failed);
+    const follows = new Map([...data.found?.makers ?? [], ...data.found?.members ?? []].flatMap(({ handle, name, following }) =>
+      following === undefined ? [] : [[handle, commands.toggle(handle, following, (id, on) => followMaker(handle, id, on), actions.unfollowed(name))] as const]));
     return { commands, follows };
   });
 
@@ -34,5 +35,4 @@
 <svelte:head><title>{data.title}</title></svelte:head>
 <PageFeedback commands={people.commands} />
 <SearchPage signIn={pickPeopleWords(locale).search.signIn} follows={people.follows}
-  onperson={(handle) => goto(resolve("/@" + handle))} onback={frame.back} query={data.query} found={data.found} longest={data.longest} onsearch={search}
-  onaccount={(path) => goto(resolve(`${path}?next=${encodeURIComponent(location.pathname + location.search)}`))} />
+  onperson={(handle) => goto(resolve("/@" + handle))} onback={frame.back} query={data.query} found={data.found} longest={data.longest} onsearch={search} />

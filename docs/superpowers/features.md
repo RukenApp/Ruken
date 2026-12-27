@@ -87,6 +87,10 @@ One line per journey: what a person does, and the test that proves it, written `
 - Type with a controller: `tests/journeys/search.pw.ts` › `the gamepad opens the search keyboard, types and erases`
 - Keep the latest result when answers arrive out of order: `tests/journeys/search.pw.ts` › `a late answer cannot replace the latest search`
 - Submit a search with scripts disabled: `tests/journeys/search.pw.ts` › `Enter searches without JavaScript`
+- Open a game and come back to the results: `tests/journeys/search.pw.ts` › `a game found in Search opens, and Back brings the results back`
+- Follow a maker from the results and open their page: `tests/journeys/search.pw.ts` › `a player follows a maker from Search and opens their page`
+- Follow a maker while signed out: `tests/journeys/search.pw.ts` › `a maker followed in Search while signed out is followed after signing in`
+- Find games by their whole genre or mood, and leave Follow off your own row: `tests/features/feed/search.test.ts`
 
 ## The feed (slice 2)
 
@@ -106,6 +110,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed-edges.pw.ts` › `a stuck tab pressed again asks again, and leaves the page behind it alone`
 - `tests/journeys/feed-edges.pw.ts` › `a tab whose address could not be asked for goes out, and works when pressed again`
 - `tests/journeys/feed-edges.pw.ts` › `a swipe made before the page's script arrives keeps its place`
+- `tests/journeys/feed-edges.pw.ts` › `playing from a clip and pressing Back returns to that clip`
 - `tests/journeys/feed.pw.ts` › `keyboard and gamepad reach feed controls with rings while pointer clicks and scrolling stay clear`
 - `tests/journeys/feed.pw.ts` › `feed controls fit short portraits and landscape tablets with browser bars`
 - `tests/journeys/feed.pw.ts` › `Fresh prefetches across rounds without moving or replacing earlier clips`
@@ -155,6 +160,13 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-email.pw.ts` › `a teen joins with an email, asks a parent by email, forgets the password and signs back in`
 - `tests/journeys/accounts-email.pw.ts` › `someone with a phone number adds an email in Settings, then signs in with it`
 - `tests/journeys/accounts-email.pw.ts` › `a closed country takes an email to tell, and China points to email`
+- `tests/journeys/accounts-codes.pw.ts` › `a mistyped number is changed, a wrong code says so, and only the newest code joins`
+- `tests/journeys/accounts-codes.pw.ts` › `someone who already has an account is led from joining to signing in`
+- `tests/journeys/accounts-codes.pw.ts` › `three wrong codes stop a new password until another code is sent`
+- `tests/journeys/accounts-codes.pw.ts` › `keys alone can join`
+- `tests/journeys/accounts-codes.pw.ts` › `keys alone can sign in after a wrong password`
+- `tests/journeys/accounts-codes.pw.ts` › `a gamepad alone can put a saved password right and sign in`
+- `tests/journeys/accounts-codes.pw.ts` › `a parent says no, the teen hears it, and only another parent can be asked`
 - The migration and its rollback are rehearsed in `tests/scripts/slice11-email-sign-in.pg.ts`
 
 - First-visit cookies notice saves choices, switches language, and gates telemetry: `tests/journeys/consent-notice.pw.ts` › `the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry`
@@ -171,6 +183,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/game-page.pw.ts` › `media thumbnails mark screenshots and videos and the viewer navigates with keyboard and gamepad`
 - `tests/journeys/game-page.pw.ts` › `Sign in from Report survives a late game route lookup`
 - `tests/journeys/game-page.pw.ts` › `All reviews survives a late game route lookup`
+- `tests/journeys/game-page.pw.ts` › `a press while a direct game link puts its clip under the page still opens the next game`
+- `tests/journeys/game-page.pw.ts` › `All reviews pressed while a direct game link puts its clip under the page still leads back to the game`
 - `tests/journeys/game-page.pw.ts` › `browser Back from a direct game link reveals its clip`
 - `tests/journeys/age-check.pw.ts` › `18+ games return 404 to signed-out and teen viewers and run the age check once for adults`
 - `tests/journeys/feed.pw.ts` › `Back to Followed after Search still loads Fresh`
@@ -179,6 +193,12 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/game-page.pw.ts` › `sign-in keeps the interrupted Play or Share destination`
 - `tests/journeys/age-check.pw.ts` › `the age check goes back to the game or the extra it was asked for, and nowhere else`
 - `tests/journeys/age-check.pw.ts` › `the waiting age check keeps keyboard focus across a poll and shows the result in place`
+- A genre or mood on the page finds more like it: `tests/journeys/game-page-edges.pw.ts` › `a kind of game on the game page finds more of that kind, and Back returns to the game`
+- `tests/journeys/game-page-edges.pw.ts` › `More from this maker opens the next game, and Back returns to the first`
+- `tests/journeys/game-page-edges.pw.ts` › `a game that isn't there says so, keeps its 404, and leads to Search`
+- `tests/journeys/game-page-edges.pw.ts` › `the game page with no connection says so, and it comes back with the connection`
+- `tests/journeys/game-page-edges.pw.ts` › `a game page or Play that breaks says so and leads to the feed`
+- `tests/journeys/game-page-edges.pw.ts` › `keys alone open the inner pages of a game, and Escape goes back a page at a time`
 
 ## Membership at $0 (slice 3)
 
@@ -186,6 +206,12 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - A game plays in a cross-origin sandboxed frame with the R tab, the Play card, Start over, and Report a problem: `tests/journeys/play.pw.ts` › `a game loads in a cross-origin sandboxed iframe with draggable R tab, Play card, restart, and problem report`
 - The gamepad keyboard comes up on the Play card: `tests/journeys/play.pw.ts` › `someone with a gamepad pauses a game and types what is wrong with it`
 - The loading screens recover from slow, failed, and offline states: `tests/journeys/play-edges.pw.ts` › `game loading handles failure, retry, Tell the maker, and offline play without losing the game`
+- `tests/journeys/play-edges.pw.ts` › `Tell the maker can be pressed again when it didn't send, and Go back leaves the game that won't load`
+- A problem report that fails: `tests/journeys/play-edges.pw.ts` › `a problem report that doesn't send says so, and sends once on the next press`
+- Playing with keys alone: `tests/journeys/play-edges.pw.ts` › `keys alone move the game menu, look round the pause card and go back to the game`
+- Full screen: `tests/journeys/play-edges.pw.ts` › `a game takes the whole screen and gives it back`
+- A Play link that goes nowhere: `tests/journeys/play-edges.pw.ts` › `Play for a game that isn't there or is off Ruken says so, and leads on`
+- Time played, and Keep playing: `tests/journeys/play-edges.pw.ts` › `time in a game counts only while someone plays, and brings it to Keep playing`
 - Postgres covers concurrent beta joins, retries, inactive accounts, existing memberships, access past the period end and dormant webhook deduplication in `tests/features/membership/membership.pg.ts`. Provider checks and rollback are rehearsed in `tests/scripts/beta-membership-migration.pg.ts`.
 
 ## Settings, deletion, and the CLI (slice 3)
@@ -193,6 +219,18 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Settings changes name, `@handle`, phone, password, language, and cookies: `tests/journeys/settings.pw.ts` › `Settings updates name, handle, phone with old-number notice, password, language, and cookies`
 - Sessions and CLI computers: `tests/journeys/devices-and-cli.pw.ts` › `Where you're signed in manages browser sessions and CLI computers approved through /me/link`
 - Delete my account, keeping it, and the purge: `tests/journeys/account-deletion.pw.ts` › `Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken`
+- `tests/journeys/settings-edits.pw.ts` › `every row of Settings opens its card, and Back returns to Settings`
+- `tests/journeys/settings-edits.pw.ts` › `a new phone number is turned down for a wrong password, a taken number or a wrong code, and nothing changes until it is right`
+- `tests/journeys/settings-edits.pw.ts` › `someone who forgot their password gets a code in Settings and picks a new one`
+- `tests/journeys/settings-edits.pw.ts` › `a name or address that can't be used says why, and what was typed waits for the connection`
+- `tests/journeys/settings-edits.pw.ts` › `someone with only an email changes it, forgets the password and adds a phone, with every code by email`
+- `tests/journeys/settings-edits.pw.ts` › `a teen whose parent said yes turns learning off, and a choice that doesn't save goes back`
+- `tests/journeys/settings-edits.pw.ts` › `a deletion can be backed out of, says when it didn't go through, and waits for a staff role to go`
+- `tests/journeys/settings-edits.pw.ts` › `a device that wasn't signed out stays on the list, and says so`
+- `tests/journeys/settings-edits.pw.ts` › `No keeps a computer out, and a code that is wrong or was answered says so`
+- `tests/journeys/settings-edits.pw.ts` › `a Settings card whose code doesn't come says so, and Try again opens it`
+- `tests/journeys/settings-edits.pw.ts` › `keys alone can change a name in Settings`
+- `tests/journeys/settings-edits.pw.ts` › `a gamepad alone can change a name in Settings`
 - A deletion whose files can't all be deleted, or that staff's take-down or its undoing meets, leaves no file and no empty game: `tests/features/accounts/purge-leftovers.pg.ts`.
 - Deleting an account also deletes its number from "Tell me when" and its wrong password tries: `tests/features/accounts/purge.pg.ts`.
 - Changing your number deletes the old one from "Tell me when": `tests/features/accounts/accounts.pg.ts`.
@@ -252,6 +290,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/staff-review.pw.ts` › `a curator checks flagged files and sends back three parts with different reasons`
 - `tests/journeys/staff-review.pw.ts` › `a moderator sees anonymous reports and takes the game down for players`
 - `tests/journeys/game-page.pw.ts` › `a player reports a game, changes the reason and takes back the report`
+- `tests/journeys/game-page-edges.pw.ts` › `a report on a game that doesn't send keeps what was written and sends once on the next press`
 - `tests/journeys/staff-review.pw.ts` › `a curator sees held changes and plays a waiting game without a player session`
 
 ## Actions on a clip (slice 5)
@@ -261,6 +300,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - More or less like this, and Report this game: `tests/journeys/feed-actions.pw.ts` › `the taste card keeps more and less of a game and its maker and reports the game`
 - A signed-out tap asks to sign in: `tests/journeys/feed-actions.pw.ts` › `a signed-out visitor tapping Like is asked to sign in and the like is kept after`
 - `tests/journeys/feed-actions.pw.ts` › `a Like tapped while a tab is on its way is kept after signing in`
+- `tests/journeys/feed-edges.pw.ts` › `More or less like this that doesn't load offers Try again, and a choice that didn't save can be made again`
 
 ## Follow, Followed, and the tabs (slice 5)
 
@@ -283,6 +323,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - Wishlist, the day, and coming out on the game page: `tests/journeys/game-actions.pw.ts` › `a game page shows Comes out with Wishlist, takes it off with Undo, and offers Play when the day arrives`
 - Follow, the bell, and Repost on the game page: `tests/journeys/game-actions.pw.ts` › `a player follows the maker, turns the game's updates on and off, and reposts from the game page`
 - Follow on a maker's page: `tests/journeys/game-actions.pw.ts` › `a player follows a maker from the maker's page and the two become friends when followed back`
+- Signed out on the game page: `tests/journeys/game-page-edges.pw.ts` › `signed out, each button on the game page asks first, and the one pressed is kept after signing in`
 
 ## The You page (slice 5)
 
@@ -368,6 +409,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/inbox/inbox.pw.ts` › `Answers and Games show only their rows`
 - `tests/journeys/inbox/inbox.pw.ts` › `Show more adds the next rows`
 - `tests/journeys/inbox/wishlist-out.pw.ts` › `a wishlisted game that comes out lands in the inbox`
+- `tests/journeys/inbox/leads.pw.ts` › `each notice leads to what it is about, and Back returns to the inbox`
 - `tests/journeys/you/library.pw.ts` › `the wishlist says where the news will come`
 
 ## People (slice 7)
@@ -434,6 +476,9 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 - `tests/journeys/people/follows.pw.ts` › `anyone opens followers and following`
 - `tests/journeys/people/follows.pw.ts` › `the list searches and shows more`
+- `tests/journeys/people/visits.pw.ts` › `a visitor who presses More is asked to sign in, and comes back to the page`
+- `tests/journeys/people/visits.pw.ts` › `a member follows someone from their page, and blocking them ends it`
+- `tests/journeys/people/visits.pw.ts` › `a page report that doesn't send keeps its answer, is sent once, and can be taken back`
 
 ### K. Finding members
 
@@ -1164,6 +1209,7 @@ Built and shut: `NOTICE_TEXTS_SINCE` in `src/features/texts/gate.ts` is null, so
 - `tests/journeys/texts.pw.ts` › `a gamepad alone can turn on a text`
 - `tests/journeys/texts.pw.ts` › `a child isn't offered texts, and can't turn one on`
 - `tests/journeys/texts.pw.ts` › `someone with only an email is offered no texts, and an old link leads back to Settings`
+- `tests/journeys/texts.pw.ts` › `someone who asked for it is texted once when they get into a playtest, and not at night or after a no`
 - Which notices are texted, to whom and when, each at most once, and what Twilio must sign: `tests/features/texts/texts.pg.ts` and `tests/features/texts/texts.test.ts`.
 - The two tables go in and come out again: `tests/scripts/slice11-notice-texts.pg.ts`.
 - Each state of the card at the four layouts: the `snote` stories of `Accounts/Settings`, checked by the catalogue.
@@ -1183,6 +1229,11 @@ Built and shut: `HELP_CHAT_SINCE` in `src/features/helpchat/gate.ts` is null, so
 - `tests/journeys/ask-ruken.pw.ts` › `keys alone can ask Ruken and reach a person`
 - `tests/journeys/ask-ruken.pw.ts` › `a gamepad alone can ask Ruken and reach a person`
 - `tests/journeys/ask-ruken.pw.ts` › `a visitor is sent to sign in and back to Ask Ruken`
+- `tests/journeys/ask-ruken.pw.ts` › `words about danger go straight to a person, with the help lines beside them`
+- `tests/journeys/ask-ruken.pw.ts` › `an answer that never comes says so, and Try again brings it`
+- `tests/journeys/ask-ruken.pw.ts` › `a chat that was fixed opens again for a person, takes more words, and is nobody else's to read`
+- `tests/journeys/ask-ruken.pw.ts` › `a report on an answer that doesn't send keeps its reason, and is sent on the next press`
+- `tests/journeys/ask-ruken.pw.ts` › `a chat that didn't load says so, and Try again brings it back`
 - What always goes to a person, what the helper may say, and what is never sent to it: `tests/features/helpchat/rules.test.ts` and `tests/features/helpchat/helpchat.pg.ts`.
 - Who each address lets in, and the job that clears chats after 90 days: `tests/features/helpchat/routes.pg.ts`.
 - What is sent to Claude, what a call costs, and every way it can fail: `tests/lib/server/claude.test.ts`.

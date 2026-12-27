@@ -104,11 +104,41 @@ describe("search", () => {
   it("finds a maker by name or address, with or without the @, with their photo's whole address", async () => {
     const { search } = searchOver([game("a", "A"), game("b", "B", { makerUserId: "maker-b" })]);
     expect((await search.find("night")).makers).toEqual([
-      { handle: "night-owl", name: "Night Owl", photo: "https://media.test/photos/owl.png" },
+      { handle: "night-owl", name: "Night Owl", photo: "https://media.test/photos/owl.png", following: false },
     ]);
     expect((await search.find("@sun")).makers).toEqual([
-      { handle: "sunny", name: "Sunny Days", photo: null },
+      { handle: "sunny", name: "Sunny Days", photo: null, following: false },
     ]);
+  });
+
+  it("says which makers the viewer follows, and leaves Follow off the viewer's own page", async () => {
+    const games = [game("a", "Day one"), game("b", "Day two", { makerUserId: "maker-b" })];
+    const asked: string[][] = [];
+    const search = createSearch({
+      members: async () => [], liveGames: async () => games, media: key => key,
+      makersOf: async () => new Map([["maker-a", { ...MAKERS.get("maker-a")!, name: "Day Owl" }], ["maker-b", MAKERS.get("maker-b")!]]),
+      followed: async (_viewer, ids) => { asked.push(ids); return new Set(["maker-b"]); },
+    });
+    const makers = async (viewer: string | null) =>
+      (await search.find("day", null, viewer)).makers.map(({ handle, following }) => [handle, following]);
+    expect(await makers("someone")).toEqual([["night-owl", false], ["sunny", true]]);
+    expect(await makers("maker-a")).toEqual([["night-owl", undefined], ["sunny", true]]);
+    expect(await makers(null)).toEqual([["night-owl", false], ["sunny", false]]);
+    expect(asked).toEqual([["maker-a", "maker-b"], ["maker-a", "maker-b"]]);
+  });
+
+  it("finds games by the whole word for their genre or mood, after those whose name or line has it", async () => {
+    const { search } = searchOver([
+      game("a", "Alpha", { kinds: ["jumping", "short_levels"] }),
+      game("b", "Beta", { kinds: ["cards"] }),
+      game("c", "Jumping Beans"),
+    ]);
+    const slugs = async (query: string) => (await search.find(query)).games.map(item => item.slug);
+    expect(await slugs("Jumping")).toEqual(["c", "a"]);
+    expect(await slugs("short levels")).toEqual(["a"]);
+    // Part of a word would bring in games that have nothing to do with what is typed.
+    expect(await slugs("umpin")).toEqual(["c"]);
+    expect(await slugs("short_levels")).toEqual([]);
   });
 
   it("finds a maker's games by the maker's name", async () => {

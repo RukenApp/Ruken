@@ -16,6 +16,8 @@ export interface ListedGame {
   makerUserId: string;
   ageRating: string;
   liveSince: Date;
+  /** The codes of its genres and moods, by which Search finds it. */
+  kinds?: string[];
   /** Its maker shows how many are playing it. Never so while the owner hasn't opened that. */
   pulse?: boolean;
   clips: { upright: EncodedClip[]; wide: EncodedClip[] };
@@ -100,5 +102,6 @@ export interface Found {
   members: FoundMember[];
   memberState: "none" | "ready" | "limited" | "signed-out";
   games: (Pick<ListedGame, "slug" | "name" | "oneLine"> & { maker: string | null; still: string })[];
-  makers: (Pick<Maker, "handle" | "name"> & { photo: string | null })[];
+  /** `following` is left out for the viewer's own page, which has no Follow. */
+  makers: (Pick<Maker, "handle" | "name"> & { photo: string | null; following?: boolean })[];
 }

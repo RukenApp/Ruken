@@ -32,6 +32,7 @@ export function feedRepository(clock: Clock = systemClock, pulse: () => boolean 
     const shows = pulse() ? Prisma.sql`EXISTS (SELECT FROM "GamePulse" n WHERE n."gameId" = g.id)` : Prisma.sql`false`;
     const rows = await db.$queryRaw<Row[]>(Prisma.sql`
       SELECT g.id, g."publicId", g.slug, g.name, g."oneLine", g."makerUserId", g."ageRating"::text,
+        g.genres || g.moods AS kinds,
         COALESCE((
           SELECT MIN(COALESCE(d."wentOutAt", r."decidedAt"))
           FROM "GameReview" r
