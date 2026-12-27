@@ -17,6 +17,14 @@ test("a player follows a maker from a clip, finds their games in Followed, and u
     await expect(page.locator('[data-slug="test-orbit-hop"]')).toHaveCount(1);
     await expect(page.locator('[data-slug="test-soon"]')).toHaveCount(1);
     await expect(page.locator('[data-slug="test-mossy-maze"]')).toHaveCount(0);
+    // Each tab has its own controls. A tab changed from Play goes on from the next tab's Play.
+    const play = page.locator(".info .play");
+    await play.focus();
+    await page.evaluate(() => window.dispatchEvent(new WheelEvent("wheel", { deltaX: -120 })));
+    await waitForState(page.locator('[data-tab="fresh"]'), "ready");
+    await expect(play).toBeFocused();
+    await page.getByRole("tab", { name: "Followed" }).click();
+    await waitForState(page.locator('[data-tab="followed"]'), "ready");
     await follow.click();
     await expect(page.getByText("Stopped following Test Maker Pixel")).toBeVisible();
     await page.getByRole("button", { name: "Undo" }).click();

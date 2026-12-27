@@ -113,6 +113,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed.pw.ts` › `Fresh redirects, plays muted and fits the viewport with one row of tabs`
 - `tests/journeys/feed.pw.ts` › `sound follows one active clip and a reload is muted`
 - `tests/journeys/feed.pw.ts` › `the gamepad and sideways swipes switch tabs and retain Fresh`
+- `tests/journeys/feed.pw.ts` › `Tab or gamepad right pressed while a clip slides in does not bring the old clip back`
 - `tests/journeys/feed.pw.ts` › `every signed-out action asks first and both account destinations return to the feed`
 - `tests/journeys/feed.pw.ts` › `Share copies the game link, opens More ways and QR, and asks before sending`
 - `tests/journeys/feed.pw.ts` › `Search opens the shared game first and swiping keeps its address`
@@ -124,6 +125,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed.pw.ts` › `feed, account cards and search controls have no missing destination`
 - `tests/journeys/site/feed-budget.pw.ts` › `the phone feed stays under 125 KiB and starts within 2.5 seconds on 4G`
 - `tests/journeys/site/feed-budget.pw.ts` › `on a phone, a vertical finger swipe advances one clip and a sideways swipe opens Followed`
+- A swipe that starts on a game's name, Play or a side button scrolls too: `tests/journeys/site/feed-budget.pw.ts` › `on a phone, a swipe that starts on the caption, Play or a rail button moves the clips and presses nothing`
 - `tests/journeys/site/first-load-budget.pw.ts` › `the first load's count waits for script fetched ahead, and for its answer when that is held back`
 
 Search coverage is listed above. The supporting checks cover the remaining feed journeys.

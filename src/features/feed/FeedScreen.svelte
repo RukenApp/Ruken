@@ -468,6 +468,11 @@
       preventScroll: true, focusVisible: visible,
     }));
   }
+  // The controls belong to a tab's pager. Someone on them who changes tab with a shoulder button goes on from the next Play.
+  $effect.pre(() => {
+    void tab;
+    if (document.activeElement?.closest(".info,.rail")) restorePlay();
+  });
   function changeIndex(next: number) {
     if (watching) return;
     if (next && !finite && !askedPosts && fresh?.postsSeed) {
@@ -551,9 +556,11 @@
             {:else if $machine === "failed" || $machine === "moreFailed"}
               <FailedState onretry={$machine === "failed" ? again : more} />
             {:else}<Spinner />{/if}
+            {#snippet controls()}
+              {#if items.length}<FeedOverlay tabWords={data.tabWords} removing={busy} {item} {failed} {volume} {press} {move} info={item?.post ? extra?.Info : undefined} />{/if}
+            {/snippet}
           </FeedPager>
         {/key}
-        {#if items.length}<FeedOverlay tabWords={data.tabWords} removing={busy} {item} {failed} {volume} {press} {move} info={item?.post ? extra?.Info : undefined} />{/if}
         </div>
       {:else}
         <div class="out"><FeedEnd {tab} {signin} {make} /></div>
