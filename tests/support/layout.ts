@@ -1,11 +1,12 @@
 // Measuring a screen from its boxes, as a person would see it (REVIEW.md: measure, do not eyeball): nothing spills past
 // the screen edge and no two controls overlap. The catalogue test and the journeys both use it.
 import type { Page } from "@playwright/test";
+import { movesHaveEnded } from "./wait.ts";
 
 /** What a person can press, shown on screen. */
 export const CONTROLS = "button:not([disabled]), a[href], input:not([type=hidden]):not([disabled]), textarea:not([disabled]), select:not([disabled]), [role=switch]:not([disabled]), [role=tab]:not([disabled]), [role=radio]:not([disabled]), [tabindex='0']";
 
-/** Nothing spilling and no two controls overlapping on the screen as it is now; each problem in words. */
+/** Nothing spilling and no two controls overlapping on the screen once it is at rest; each problem in words. */
 export async function layoutProblems(page: Page): Promise<string[]> {
   return measureControls(page, false);
 }
@@ -16,6 +17,7 @@ export async function viewportProblems(page: Page): Promise<string[]> {
 }
 
 async function measureControls(page: Page, viewport: boolean): Promise<string[]> {
+  await movesHaveEnded(page);
   return page.evaluate(({ selector, viewport }) => {
     const found: string[] = [];
     const root = document.documentElement;
