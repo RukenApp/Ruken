@@ -41,11 +41,19 @@
   ];
   const few = "Fewer than 10";
   const figures = {
-    state: "ready" as const, period: "7d", showsPlayerCount: true, peoplePlayed: 1240, newPlayers: 812, cameBack: 428,
+    state: "ready" as const, period: "7d" as const, showsPlayerCount: true, peoplePlayed: 1240, newPlayers: 812, cameBack: 428,
     timePerPlayerMs: 900000, newWishlists: 86, retention: { nextDay: 38, afterWeek: 21, afterMonth: 9 },
     change: { peoplePlayed: 18, newPlayers: 22, cameBack: null, timePerPlayerMs: 120000, newWishlists: 4 },
     daily: [110, 140, 165, 145, 180, 251, 195].map((people, i) => ({ day: "2027-02-0" + (i + 1), people })),
   };
+  const deeper = { ...figures, alike: 30, deeper: {
+    since: null, feed: { shown: 18_400, watched: 9_900, played: 1_610, stayed: 1_050, ofWatched: 16, ofPlayed: 65 },
+    clips: [{ shape: "upright" as const, n: 1, poster: upright, shown: 8200, tapped: 12, best: true }, { shape: "upright" as const, n: 2, poster: upright, shown: 6100, tapped: 8, best: false },
+      { shape: "wide" as const, n: 1, poster: wide, shown: 4100, tapped: 5, best: false }],
+    sources: [{ key: "feed", share: 71 }, { key: "maker_page", share: 14 }, { key: "friend", share: 11 }, { key: "search", share: 4 }],
+    devices: [{ key: "phone", share: 64 }, { key: "computer", share: 27 }, { key: "tablet", share: 9 }],
+    places: [{ key: "US", share: 41 }, { key: "MX", share: 14 }, { key: "GB", share: 9 }, { key: "BR", share: 7 }, { key: "other", share: 29 }],
+  } };
   const socialPost = { id: "abc", name: "Sam", madeAt: date, changedAt: date, hidden: false as const, mine: false };
   const review = { ...socialPost, stars: 4, words: "I love the windy cliffs. Could you add an easy mode?", photo: null,
     yes: 0, no: 0, voted: null, showsPlayed: true, playedSeconds: 900, fromPlaytest: false, tellAFriend: true };
@@ -116,6 +124,18 @@
 <Story asChild name="r-post telling followers"><UpdatePost {game} studio={maker.name} {post} pictures={[{ key: "moss", src: wide }, { key: "hill", src: upright }]} /></Story>
 <Story asChild name="clips"><ClipsRoom {game} hint sample={{ upright, wide, pictures: wide }} /></Story>
 <Story asChild name="r-numbers"><NumbersRoom {game} {figures} /></Story>
+<Story asChild name="r-numbers deeper"><NumbersRoom {game} figures={deeper} earned={{ cents: 20_588, change: 31 }} /></Story>
+<Story asChild name="r-numbers deeper with few"><NumbersRoom {game} figures={{ ...deeper, alike: null, deeper: { since: "2026-12-20",
+  feed: { shown: 41, watched: 22, played: few, stayed: few, ofWatched: null, ofPlayed: null },
+  clips: [{ shape: "upright", n: 1, poster: upright, shown: 41, tapped: null, best: false }, { shape: "wide", n: 1, poster: wide, shown: few, tapped: null, best: false }],
+  sources: [{ key: "feed", share: 100 }, { key: "search", share: few }], devices: [{ key: "phone", share: few }], places: [{ key: "other", share: few }] } }} /></Story>
+<Story asChild name="r-numbers deeper with nothing yet"><NumbersRoom {game} figures={{ ...deeper, deeper: { since: null,
+  feed: { shown: few, watched: few, played: few, stayed: few, ofWatched: null, ofPlayed: null }, clips: [], sources: [], devices: [], places: [] } }} /></Story>
+<Story asChild name="r-numbers 12 months"><NumbersRoom {game} figures={{ ...deeper, period: "12m", daily: Array.from({ length: 366 }, (_, i) => (
+  { day: new Date(Date.UTC(2025, 11, 21 + i)).toISOString().slice(0, 10), people: i % 9 ? 60 + i * 37 % 191 : few })) }} /></Story>
+<Story asChild name="r-numbers no numbers yet"><NumbersRoom {game} figures={{ state: "empty", period: "7d", showsPlayerCount: false }} /></Story>
+<Story asChild name="r-numbers spreadsheet ready"><NumbersRoom {game} figures={deeper} sample="saved" /></Story>
+<Story asChild name="r-numbers spreadsheet failed"><NumbersRoom {game} figures={deeper} sample="failed" /></Story>
 <Story asChild name="r-numbers with what they earned"><NumbersRoom {game} {figures} earned={{ cents: 20_588, change: 31 }} /></Story>
 <Story asChild name="r-numbers with more given back than earned"><NumbersRoom {game} {figures} earned={{ cents: -1_234_567, change: null }} /></Story>
 <Story asChild name="r-numbers what they earned didn't load"><NumbersRoom {game} {figures} earned="failed" /></Story>

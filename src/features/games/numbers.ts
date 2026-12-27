@@ -2,6 +2,7 @@ import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
 import { ownGameOr404 } from "./own-game.ts";
+import { deeperNumbers, gamesLike } from "./deeper.ts";
 import { gamesRepository, playerNumbers } from "./repository.ts";
 
 const words = pickMakerWords("en");
@@ -30,13 +31,15 @@ export function daysOf(period: NumbersPeriod, releasedAt: Date | null, clock: Cl
   return { start: new Date(start.epochMilliseconds), end, before: new Date(start.subtract(span).epochMilliseconds) };
 }
 
-export async function numbers(slug: string, userId: string, period: NumbersPeriod, clock: Clock = systemClock) {
+/** `deeper` is whether what brought players, and how each clip did, is kept here (`deeperOpen`). */
+export async function numbers(slug: string, userId: string, period: NumbersPeriod, { clock = systemClock, deeper = false }: { clock?: Clock; deeper?: boolean } = {}) {
   const game = await ownGameOr404(gamesRepository(), slug, userId);
   const { start, end, before } = daysOf(period, game.releasedAt, clock);
   const current = await playerNumbers(game.id, start, end, true);
   const settings = { period, showsPlayerCount: game.showsPlayerCount };
   if (!current.ever) return { ...settings, state: "empty" as const, message: w.empty };
   const previous = before && figures(await playerNumbers(game.id, before, start, false));
+  const alike = await gamesLike(game.id, clock), more = deeper ? await deeperNumbers(game.id, { start, end, all: period === "all" }) : null;
   const visible = figures(current);
   function change(key: "peoplePlayed" | "newPlayers" | "cameBack" | "timePerPlayerMs" | "newWishlists") {
     const before = previous?.[key], after = visible[key];
@@ -46,7 +49,7 @@ export async function numbers(slug: string, userId: string, period: NumbersPerio
   return { ...settings, ...visible, state: "ready" as const, change: {
     peoplePlayed: change("peoplePlayed"), newPlayers: change("newPlayers"), cameBack: change("cameBack"),
     timePerPlayerMs: change("timePerPlayerMs"), newWishlists: change("newWishlists"),
-  } };
+  }, alike, ...more && { deeper: more } };
 }
 
 export function setShowsPlayerCount(slug: string, userId: string, showsPlayerCount: boolean) {

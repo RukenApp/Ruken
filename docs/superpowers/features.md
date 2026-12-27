@@ -277,6 +277,9 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - New files: `tests/journeys/studio/changes.pw.ts` › `a live game's new files wait for a check, and players get them after a staff yes`
 - Take off, put back, and the off-Ruken page: `tests/journeys/studio-live.pw.ts` › `a maker takes a game off Ruken, players see it is off, and Put it back returns it`
 - Numbers and the played-this-week switch: `tests/journeys/studio-numbers.pw.ts` › `Numbers shows people played by period and the switch shows the week's count on the game page`
+- A clip watched and played from is counted, and what brought the play is kept: `tests/journeys/studio/deeper-numbers.pw.ts` › `a clip that is watched and played from is counted, and what brought the play is kept`
+- What brought players, what they played on, where they live, each clip, and all of it as a spreadsheet: `tests/journeys/studio/deeper-numbers.pw.ts` › `a maker reads where players came from, and saves the same numbers as a spreadsheet`
+- What is counted once, a group under 10, games like it, and what goes with an account: `tests/features/games/deeper.pg.ts`. The day it all starts (`DEEPER_SINCE`), the owner's Privacy lines letter for letter, and what a feed may send: `tests/features/games/deeper.test.ts`. The spreadsheet's rows: `tests/features/studio/numbers.test.ts`. Each card at the four layouts: `tests/stories/studio-numbers.pw.ts`. The migration and its rollback: `tests/scripts/slice4b-deeper-numbers.pg.ts`
 - A game with a release day comes out at its moment: `tests/journeys/studio-live.pw.ts` › `a game let in with a future day shows Comes out and is playable once the day arrives`
 
 ## Make it yours (slice 4)

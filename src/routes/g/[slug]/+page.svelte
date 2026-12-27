@@ -116,6 +116,8 @@
   function dismissResult() {
     void goto(resolve("/g/[slug]", { slug: page.params.slug! }), { replace: true });
   }
+  /** What brought them to this page, for Play to hand on. */
+  let by = $state<string | null>(null);
   async function visit(path: string, options?: Parameters<Go>[1]) {
     // The next page's address first, so a press never waits behind the history while that is still on its way.
     await match(new URL(path, page.url.href)).catch(() => null);
@@ -132,9 +134,11 @@
     else void goto(resolve("/feed"));
   }
   // A direct link has no feed history entry. Put the revealed clip immediately below it.
-  afterNavigate(({ shallow }) => {
+  afterNavigate(({ shallow, from }) => {
     written = shallow;
     if (shallow) return;
+    // Asking the server again later would only say that they were here.
+    if (from?.url.pathname !== page.url.pathname) by = data.by;
     preparing = undefined;
     if (!data.first || navigation.fromClip || navigation.shared || navigation.revealed) return;
     const path = resolve("/g/[slug]", { slug: page.params.slug! });
@@ -191,7 +195,7 @@
 {/if}
 {#if !revealed || !data.first}
   {#key data.game.state === "ready" ? data.game.slug : data.game.state}
-    <GamePageScreen game={data.game} store={data.storeTile ? store : undefined} result={data.result} ondismiss={dismissResult} onback={back} {visit}
+    <GamePageScreen game={data.game} store={data.storeTile ? store : undefined} {by} result={data.result} ondismiss={dismissResult} onback={back} {visit}
       {now} own={data.actions?.own} handle={data.actions?.handle} staff={data.staff} asking={actions?.commands.asking || !!actions?.card || actions?.signing}
       following={actions?.follow?.on} followState={actions?.follow?.phase} onfollow={actions?.follow?.tap}
       updates={actions?.bell?.on} updatesState={actions?.bell?.phase} onupdates={actions?.bell?.tap}

@@ -305,7 +305,7 @@
   async function account(path: "/sign-in" | "/sign-up") {
     const mine = stay();
     const address = page.url.pathname + page.url.search;
-    const next = sendingAfterSignIn ? address : destination(address);
+    const next = sendingAfterSignIn ? address : destination(address, !!page.data.counts);
     close(true);
     await match(path).catch(() => {});
     if (mine !== moves) return;

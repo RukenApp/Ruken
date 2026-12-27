@@ -29,7 +29,7 @@ Only here:
 | **PlaytesterLists** | Asking, Invited, Playing; Let <name> play, No, Stop, Take back | `#testers` |
 | **StoreList**, **ExtraPage**, **BundleMaker**, **SaleMaker** | the game's store: extras and the pass with what sold, a bundle, a sale with days and percent off | `#r-store`, `#x-one`, `#bundle`, `#sale` |
 | **AchievementList** and **AchievementPage** | each with how many players have it, the name the game uses (Copy), Retire | `#r-ach`, `#a-one` |
-| **NumbersPage** | charts for one game by 7 days, 28 days, 12 months, since it came out; Get a spreadsheet | `#r-numbers` |
+| **NumbersPage** | charts for one game by 7 days, 28 days, 12 months, since it came out: each day, from the feed to playing, each clip, who comes back beside games like it, where players came from, what they played on and where they live; Get a spreadsheet | `#r-numbers` |
 | **ReviewAnswers** | the game's reviews with Answer, Change my answer, Report | `#r-reviews` |
 | **TalkTools** | the game's talks with Pin it, Close it, Open it again, Answer | `#r-talks` |
 | **LanguageCheck** | look over the words Ruken's AI wrote in another language, line by line | `#langs`, `#langcheck` |
