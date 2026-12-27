@@ -8,12 +8,12 @@ import { openApp } from "../support/phone.ts";
 import { player, playing, screen } from "../support/playing.ts";
 import { waitForState } from "../support/wait.ts";
 
-const game = GAMES.find(({ slug }) => slug === "test-cloud")!;
+const game = GAMES.find(({ slug }) => slug === "test-drift")!;
 
 test("an Unreal game gets its threads where the browser has them, and any other browser says which to use", async ({ page, browserName }) => {
   const member = await player(page), db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.TEST_DATABASE_URL! }) });
   // The file that makes it an Unreal game. No other journey plays this one, and each browser here has a file of its own.
-  const { id } = await db.gameFile.create({ data: { pullId: game.pullId, path: `Cloud/Binaries/Wasm/${crypto.randomUUID()}.wasm`, bytes: 1, contentType: "application/wasm" } });
+  const { id } = await db.gameFile.create({ data: { pullId: game.pullId, path: `Drift/Binaries/Wasm/${crypto.randomUUID()}.wasm`, bytes: 1, contentType: "application/wasm" } });
   try {
     // A test machine has no graphics card to offer.
     await page.addInitScript(() => { if (!("gpu" in navigator)) Object.defineProperty(navigator, "gpu", { value: {} }); });
