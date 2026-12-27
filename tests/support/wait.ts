@@ -20,19 +20,23 @@ export async function nothingAhead(page: Page): Promise<void> {
 }
 
 /**
- * Waits until the page has drawn its first state, its fonts are in and anything that moves once (a card rising) has
- * stopped, so a picture, a measure or a key press sees the page at rest.
+ * Waits until everything that moves once (a card rising) has stopped. A spinner turns for ever, so only the moves that end
+ * are waited on. WebKit moves a rising card on while a script still reads its boxes, so two of its buttons can seem to overlap.
+ */
+export const movesHaveEnded = (page: Page): Promise<void> => page.evaluate(async () => {
+  const ending = document.getAnimations().filter((move) => move.playState === "running" && move.effect?.getComputedTiming().endTime !== Infinity);
+  await Promise.all(ending.map((move) => move.finished.catch(() => undefined)));
+});
+
+/**
+ * Waits until the page has drawn its first state, its fonts are in and anything that moves once has stopped, so a picture,
+ * a measure or a key press sees the page at rest.
  */
 export async function pageHasSettled(page: Page, root = "[data-state]"): Promise<void> {
   await expect(page.locator(root).first()).toBeAttached({ timeout: WAIT_BUDGET_MS });
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    // A card rises as it opens: boxes measured mid-rise are not where they rest. A spinner turns for ever, so only
-    // the moves that end are waited on.
-    const ending = document.getAnimations().filter((move) => move.effect?.getComputedTiming().endTime !== Infinity);
-    await Promise.all(ending.map((move) => move.finished.catch(() => undefined)));
-    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-  });
+  await page.evaluate(() => document.fonts.ready.then(() => undefined));
+  await movesHaveEnded(page);
+  await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))));
 }
 
 /** Stops the page's own clock (`page.clock.install`), a second on, until the test moves it. It can't be stopped in the past, so
