@@ -44,6 +44,9 @@ export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameF
         scan: { select: { outsideHosts: true, flags: true } } } });
       return row?.scan ? { ...row, scan: row.scan, totalBytes: Number(row.totalBytes) } : null;
     },
+    async rescan(pullId, { unlistedHosts, flags, saidOffline }) {
+      await db.gamePullScan.update({ where: { pullId }, data: { unlistedHosts, flags, saidOffline } });
+    },
     staffScan: pullId => db.gamePullScan.findUnique({
       where: { pullId },
       select: { outsideHosts: true, unlistedHosts: true, flags: true, saidOffline: true, scannedAt: true },

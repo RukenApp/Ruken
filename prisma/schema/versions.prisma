@@ -27,6 +27,8 @@ model GameVersionLive {
   at        DateTime   @db.Timestamptz
   /// Who these files were rated for. Null for one from before this was kept.
   ageRating AgeRating?
+  /// What an 18+ one said was in it. Empty on one from before this was kept, or for younger players.
+  contentMarks ContentMark[] @default([])
 
   game    Game        @relation(fields: [gameId], references: [id], onDelete: Restrict)
   version GameVersion @relation(fields: [pullId], references: [pullId], onDelete: Cascade)

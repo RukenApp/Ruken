@@ -21,7 +21,8 @@ test("a maker with no GitHub sends a .zip, sees why one can't be used, stops one
     await expect(button("Next")).toBeDisabled();
     await send(page, "moss.rar", [index("Hello")]);
     await expect(zip).toContainText("Pick a file that ends in .zip.");
-    await button("Pick another").click();
+    await button("Pick another").press("Enter");
+    await expect(zip.getByRole("button")).toBeFocused();
     await send(page, "moss.zip", [{ path: "moss/game.js", content: "" }]);
     await expect(zip).toContainText("There's no index.html in it.");
     await button("Pick another").click();
@@ -42,8 +43,20 @@ test("a maker with no GitHub sends a .zip, sees why one can't be used, stops one
     await send(page, "moss.zip", [index("Hello"), { path: "__MACOSX/moss/._index.html", content: "x" }]);
     await expect(zip).toContainText("It didn't send");
     await checkPage(page);
-    await button("Try again").click();
+    // It lands, and only the answer gets lost. Asked again, Ruken says that it has the files.
+    let landings = 0;
+    await page.route(/\/zip\/[^/]+$/, async route => {
+      if (route.request().method() !== "POST" || landings++) return route.continue();
+      await route.fetch();
+      await route.abort();
+    });
+    await button("Try again").press("Enter");
+    await expect.poll(() => landings).toBe(1);
+    await waitForState(zip, "failed");
+    await expect(button("Try again")).toBeFocused();
+    await button("Try again").press("Enter");
     await expect(zip).toContainText("Sent. It starts.");
+    expect(landings).toBe(2);
     await expect(zip).toContainText("moss.zip");
     await page.getByRole("radio", { name: "Godot", exact: true }).click();
     await next("clips");

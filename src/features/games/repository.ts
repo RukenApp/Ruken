@@ -249,10 +249,10 @@ function gameStore(db: Prisma.TransactionClient): GameStore {
       const { _max } = await db.gameVersion.aggregate({ where: { gameId }, _max: { number: true } });
       await db.gameVersion.create({ data: { gameId, pullId, sentAt, number: (_max.number ?? -1) + 1 } });
     },
-    async versionLive(gameId, pullId, at, ageRating) {
+    async versionLive(gameId, pullId, at, { ageRating, contentMarks }) {
       // The Worker before versions could have sent it, with no number.
       await this.versionSent(gameId, pullId, at);
-      await db.gameVersionLive.create({ data: { gameId, pullId, at, ageRating } });
+      await db.gameVersionLive.create({ data: { gameId, pullId, at, ageRating, contentMarks } });
     },
     async versionNamed(gameId, pullId, name) { await db.gameVersion.updateMany({ where: { gameId, pullId }, data: { name } }); },
     async versionsGone(gameId, goneAt) { await db.gameVersion.updateMany({ where: { gameId, goneAt: null }, data: { goneAt } }); },
@@ -265,7 +265,7 @@ function gameStore(db: Prisma.TransactionClient): GameStore {
           select: { decision: true, decidedAt: true, parts: { select: { part: true, reason: true, note: true } } },
         } } },
       } });
-      const live = await db.gameVersionLive.findMany({ where: { gameId }, orderBy: { id: "desc" }, select: { pullId: true, at: true, ageRating: true } });
+      const live = await db.gameVersionLive.findMany({ where: { gameId }, orderBy: { id: "desc" }, select: { pullId: true, at: true, ageRating: true, contentMarks: true } });
       return { live, sent: rows.map(({ pull: { title, totalBytes, reviews }, ...row }) =>
         ({ ...row, name: row.name ?? title, bytes: Number(totalBytes), review: reviews[0] ?? null })) };
     },

@@ -56,3 +56,16 @@ it("keeps one .zip for a game, never another game's, and deletes what nobody fin
   await dropOldUploads(files, clock);
   expect(files.keys().map(key => key.split("/")[1])).toEqual(["testother2"]);
 });
+
+it("keeps only that a .zip landed, for whoever asks again", async () => {
+  const { files, clock, uploads } = setUp(), { id } = await uploads.start({ name: "a.zip", size: 1 });
+  await uploads.part(id, 0, request(new Uint8Array(1)));
+  expect(await uploads.landed(id)).toBeNull();
+  await uploads.settle(id, { name: "a.zip", bytes: 9 });
+  expect(files.keys()).toHaveLength(1);
+  expect(await uploads.landed(id)).toEqual({ name: "a.zip", bytes: 9 });
+  expect(await status(uploads.whole(id))).toBe(409);
+  clock.advance(24 * 60 * 60 * 1000 + 1);
+  await dropOldUploads(files, clock);
+  expect(files.keys()).toEqual([]);
+});

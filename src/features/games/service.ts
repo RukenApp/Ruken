@@ -22,7 +22,7 @@ import { firstUnanswered, type Part } from "./questions.ts";
 import { releaseAt } from "./release.ts";
 import { gamesRepository, ladderRepository, type StillOpen } from "./repository.ts";
 import { deleteRemoved } from "./undo.ts";
-import { versionsOf } from "./versions.ts";
+import { sameRating, versionsOf } from "./versions.ts";
 
 const words = pickMakerWords("en");
 
@@ -236,6 +236,17 @@ async function changeField(store: GameStore, game: MakerGame, key: SingleField, 
   return answer(store, game, { ...input, question: "facts" }, clock);
 }
 
+/**
+ * What is written down of a game's versions, with the one players have now. The Worker before versions writes nothing down, so
+ * whatever it let in is added here. A live game keeps new answers apart, so its own say who those files were let in for.
+ */
+async function versionsWritten(store: GameStore, game: MakerGame, clock: Clock) {
+  const sent = await store.versions(game.id), [last] = sent.live, isLive = game.state === "live";
+  if (!game.livePullId || last?.pullId === game.livePullId && !(isLive && last.ageRating === "age_18" && !last.contentMarks.length)) return sent;
+  await store.versionLive(game.id, game.livePullId, now(clock), isLive ? game : { ageRating: null, contentMarks: [] });
+  return store.versions(game.id);
+}
+
 export function createGames(repository: GamesRepository = gamesRepository(), clock: Clock = systemClock,
   random = () => crypto.getRandomValues(new Uint8Array(10))) {
   function own<T>(slug: string, userId: string, work: (store: GameStore, game: MakerGame, tx: Parameters<StillOpen>[0]) => Promise<T>) {
@@ -338,7 +349,9 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
     }),
     versions: async (slug: string, userId: string) => {
       const game = await ownGameOr404(repository, slug, userId);
-      return versionsOf(game, await repository.versions(game.id));
+      const sent = await repository.versions(game.id);
+      if (!game.livePullId || sent.live[0]?.pullId === game.livePullId) return versionsOf(game, sent);
+      return own(slug, userId, async (store, game) => versionsOf(game, await versionsWritten(store, game, clock)));
     },
     /** Names the version that was sent last after what its maker said is new in it. */
     nameVersion: (slug: string, userId: string, name: string) => own(slug, userId, async (store, game) => {
@@ -350,7 +363,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
      */
     useVersion: (slug: string, userId: string, number: unknown) => own(slug, userId, async (store, game) => {
       if (game.state !== "live") throw new GameError(w.live);
-      const sent = await store.versions(game.id), all = versionsOf(game, sent);
+      const sent = await versionsWritten(store, game, clock), all = versionsOf(game, sent);
       const version = all.find(one => one.number === number);
       if (!version) throw new GameError(w.missing, 404);
       if (version.state === "live") return all;
@@ -359,7 +372,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       // Words that wait for a check alone go out with the version players have, which is this one from here on.
       const waits = game.pendingPullId !== null && game.pendingPullId === game.livePullId;
       await store.save(game.id, { livePullId: pullId, ...(waits && { pendingPullId: pullId, changedAt: changed(game, clock) }) });
-      await store.versionLive(game.id, pullId, now(clock), sent.live.find(one => one.pullId === pullId)!.ageRating);
+      await store.versionLive(game.id, pullId, now(clock), sent.live.find(one => one.pullId === pullId)!);
       return versionsOf({ ...game, livePullId: pullId, ...(waits && { pendingPullId: pullId }) }, await store.versions(game.id));
     }),
     deleteLeftFiles: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
@@ -450,8 +463,10 @@ export function applyDecision(id: string, decision: Decision, clock: Clock = sys
       throw new GameError(words.content.adult);
     const release = changes.releasedAt === undefined ? game.releasedAt : changes.releasedAt;
     const at = now(clock);
-    const ageRating = changes.ageRating ?? game.ageRating;
-    if (game.livePullId !== decision.pullId || ageRating !== game.ageRating) await store.versionLive(id, decision.pullId, at, ageRating);
+    // Held against what was written down, not against the game: one that isn't live has its new age on it already.
+    const rated = { ageRating: changes.ageRating ?? game.ageRating, contentMarks: changes.contentMarks ?? game.contentMarks };
+    const [last] = (await versionsWritten(store, game, clock)).live;
+    if (last?.pullId !== decision.pullId || !sameRating(last, rated)) await store.versionLive(id, decision.pullId, at, rated);
     await store.save(id, {
       ...changes, ...clearedHeld, ...reset, state: "live", livePullId: decision.pullId,
       releasedAt: live && changes.releasedAt === undefined ? release : release && release > at ? release : at,

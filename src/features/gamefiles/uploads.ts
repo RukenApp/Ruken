@@ -6,7 +6,7 @@ import { checkedLength, GameError, randomKey, text, type MakerGame } from "../ga
 import { MAX_GAME_BYTES, megabytes } from "./files-check.ts";
 
 // A .zip comes in parts, as one request may not carry a whole game (Cloudflare refuses a body over 100 MB on most plans).
-// A lost connection costs one part. The parts are deleted once the game is unpacked, and after a day when it never was.
+// A lost connection costs one part. The parts are deleted once the game is unpacked, and after a day when it never was. That it was stays for a day too.
 
 /** The most one request carries. */
 export const PART_BYTES = 10_000_000;
@@ -15,7 +15,8 @@ const { zip: w } = pickVersionWords("en");
 const home = "uploads/";
 const gone = () => new GameError(w.expired, 409, "files");
 
-interface Info { name: string; size: number }
+export interface Landed { name: string; bytes: number }
+interface Info { name: string; size: number; /** Its files are the game's already. */ landed?: Landed }
 export type Upload = Info & Ranged;
 
 const idAt = (now: number) => String(now) + "-" + randomKey();
@@ -82,6 +83,13 @@ export function uploadsOf(files: FileStore, { publicId }: Pick<MakerGame, "publi
           cancel: reason => reader?.cancel(reason),
         });
       } };
+    },
+    landed: async (id: string) => (await infoOf(id)).landed ?? null,
+    /** Deletes the parts and keeps that they are the game's files, for whoever asks again because the answer got lost. */
+    async settle(id: string, landed: Landed) {
+      const { name, size } = await infoOf(id), at = folder(id);
+      await files.put(at + "info", new TextEncoder().encode(JSON.stringify({ name, size, landed } satisfies Info)));
+      for (let n = 0; n * PART_BYTES < size; n++) await files.delete(at + n);
     },
     drop: async (id: string) => { await files.deleteAll(folder(id)); },
   };

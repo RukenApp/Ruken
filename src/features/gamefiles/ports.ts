@@ -55,6 +55,8 @@ export interface GameFilesRepository {
   } | null>;
   /** What is known about one copy of the files, to make another of it. */
   scanned(pullId: string): Promise<Omit<Pull, "id"> & { connectHosts: string[]; scan: { outsideHosts: string[]; flags: string[] } } | null>;
+  /** Says again what the scan of these files means, held against new answers. */
+  rescan(pullId: string, scan: ReturnType<typeof scanFiles>): Promise<void>;
   staffScan(pullId: string): Promise<{
     outsideHosts: string[]; unlistedHosts: string[]; flags: string[]; saidOffline: boolean | null; scannedAt: Date;
   } | null>;

@@ -4,13 +4,13 @@ import { newVersion, versionRows } from "../../../src/features/studio/studio.ts"
 import { TestClock } from "../../support/test-clock.ts";
 
 const day = (n: number) => new Date(Date.UTC(2026, 11, n));
-const game = { state: "live", livePullId: "c", pendingPullId: "e", pendingSince: day(20), ageRating: "age_12" } as const;
+const game = { state: "live" as const, livePullId: "c", pendingPullId: "e", pendingSince: day(20), ageRating: "age_12" as const, contentMarks: [] } satisfies Parameters<typeof versionsOf>[0];
 const sent = (pullId: string, number: number, more: Partial<Sent["sent"][number]> = {}): Sent["sent"][number] =>
   ({ pullId, number, name: null, sentAt: day(number + 1), goneAt: null, bytes: 1_500_000, review: null, ...more });
 const back = { decision: "sent_back", decidedAt: day(21), parts: [{ part: "files", reason: "something_else", note: "The door is stuck." }] } satisfies Sent["sent"][number]["review"];
 const all = [sent("e", 4, { name: "A new boss" }), sent("d", 3), sent("c", 2), sent("b", 1), sent("a", 0)];
-const live = [{ pullId: "c", at: day(9), ageRating: "age_12" }, { pullId: "c", at: day(8), ageRating: "age_7" }, { pullId: "b", at: day(5), ageRating: "age_12" },
-  { pullId: "a", at: day(2), ageRating: null }] as const;
+const live = ([{ pullId: "c", at: day(9), ageRating: "age_12" }, { pullId: "c", at: day(8), ageRating: "age_7" }, { pullId: "b", at: day(5), ageRating: "age_12" },
+  { pullId: "a", at: day(2), ageRating: null }] as const).map(row => ({ ...row, contentMarks: [] }));
 const read = (more: object = {}, versions = all) => versionsOf({ ...game, ...more }, { sent: versions, live: [...live] });
 
 it("says of each version whether players have it, had it, never did, or it waits", () => {

@@ -12,6 +12,6 @@ export const load: PageServerLoad = async event => {
   const zip = game.heldAnswers?.files?.zipName;
   return { menu: false, slug: game.slug, name: game.name, ...newVersion(game.name, versions),
     git: git && git !== "failed" ? { title: git.title, at: git.at } : git,
-    // One that already waits for a check doesn't count: the next one takes its place.
-    zip: zip && !game.pendingSince && game.pendingPullId ? { name: zip } : null };
+    // One that already waits for a check doesn't count, as the next one takes its place, and neither does one that was sent back.
+    zip: zip && !game.pendingSince && game.pendingPullId && !game.toFix.includes("files") ? { name: zip } : null };
 };

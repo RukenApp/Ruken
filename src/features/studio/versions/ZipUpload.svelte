@@ -5,6 +5,7 @@
   import FieldError from "../../../lib/ui/FieldError.svelte";
   import FilePicker from "../../../lib/ui/FilePicker.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
+  import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import ProgressBar from "../../../lib/ui/ProgressBar.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMakerWords } from "../../../lib/words/maker/index.ts";
@@ -28,6 +29,17 @@
   let stopping: AbortController | undefined;
   const path = $derived("/api/make/" + slug + "/zip");
   const shown = $derived(done && now === "none" ? "done" : now);
+
+  // Every step has other buttons, so what had the focus is gone after each. Opening has none, and the one after it takes over.
+  let box = $state<HTMLElement>(), focused = false;
+  $effect.pre(() => {
+    void shown;
+    focused = !!box && (box.contains(document.activeElement) || focused && document.activeElement === document.body);
+  });
+  $effect(() => {
+    void shown;
+    if (focused) void giveLostFocus(() => box?.querySelector("button"));
+  });
 
   /** `fetch` doesn't say how much has gone up. This does. */
   function put(to: string, body: Blob, from: number, signal: AbortSignal) {
@@ -103,7 +115,7 @@
   onMount(() => () => stopping?.abort());
 </script>
 
-<div data-zip data-state={shown}>
+<div data-zip data-state={shown} bind:this={box}>
   {#if shown === "none"}
     <FilePicker accept=".zip,application/zip" pick={w.pick} hint={w.drop} onpick={pick} />
   {:else}

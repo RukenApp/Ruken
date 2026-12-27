@@ -20,12 +20,17 @@ export async function sendVersion({ root }: App.Locals, game: MakerGame, post?: 
     if (!body || [...body].length > 500) throw new GameError(media.body);
   }
   await recordClips(root.files, game.id);
-  if ({ ...game, ...mergedAnswers(game) }.repoFullName) await gameFilesOf(root).pull(game, newGamesOpen, true);
-  else {
+  const files = gameFilesOf(root);
+  // Pressed again after the answer got lost, it doesn't become a second version, and its news doesn't go up twice.
+  if ({ ...game, ...mergedAnswers(game) }.repoFullName) {
+    if (!await files.waits(game)) await files.pull(game, newGamesOpen, true);
+  } else {
     if (!game.pendingPullId || game.pendingPullId === game.livePullId) throw new GameError(pickVersionWords("en").send.needZip, 400, "files");
+    await files.settle(game, newGamesOpen);
     await games.sendLiveChanges(slug, makerUserId, root.files);
   }
   if (!news) return;
-  await updatesOf(game).save({ title: news.title, body: news.body });
-  await games.nameVersion(slug, makerUserId, text(news.title).trim());
+  const title = text(news.title).trim(), body = text(news.body).trim(), updates = updatesOf(game);
+  if (!(await updates.list()).some(post => post.waiting && post.title === title && post.body === body)) await updates.save({ title, body });
+  await games.nameVersion(slug, makerUserId, title);
 }

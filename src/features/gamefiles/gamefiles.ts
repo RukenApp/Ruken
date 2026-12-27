@@ -28,13 +28,21 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
     uploads: (game: Pick<MakerGame, "publicId">) => uploadsOf(root.files, game),
     /** Makes a .zip whose parts are all here the game's newest files. The parts go, unless it can be tried again as it is. */
     async land(game: MakerGame, id: string, stillOpen: StillOpen) {
-      const uploads = uploadsOf(root.files, game), upload = await uploads.whole(id);
+      const uploads = uploadsOf(root.files, game), before = await uploads.landed(id);
+      if (before) return before;
       try {
+        const upload = await uploads.whole(id);
         const pull = await landZip({ files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game, upload);
-        await uploads.drop(id);
-        return { name: upload.name, bytes: pull.totalBytes };
+        const landed = { name: upload.name, bytes: pull.totalBytes };
+        // The files are the game's from here on, whatever happens to the parts.
+        await uploads.settle(id, landed).catch(() => {});
+        return landed;
       } catch (error) {
-        if (error instanceof GameError && error.status === 400) await uploads.drop(id);
+        if (!(error instanceof GameError)) throw error;
+        if (error.status === 400) await uploads.drop(id);
+        // Asked twice at once, the first can have landed while this one was at work.
+        const meanwhile = error.status === 409 && await uploads.landed(id).catch(() => null);
+        if (meanwhile) return meanwhile;
         throw error;
       }
     },
@@ -42,7 +50,19 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
     async refresh(game: MakerGame, stillOpen: StillOpen) {
       const from = { ...game, ...mergedAnswers(game) };
       if (from.repoFullName) await this.pull(game, stillOpen);
-      else if (from.zipName) await copyFiles({ files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game);
+      else await this.settle(game, stillOpen);
+    },
+    /** Asked before a game is sent as it is: files from a .zip are held against its answers of now. GitHub's are copied again instead. */
+    async settle(game: MakerGame, stillOpen: StillOpen) {
+      const from = { ...game, ...mergedAnswers(game) };
+      if (!from.repoFullName && from.zipName) await copyFiles({ files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game);
+    },
+    /** Whether what is newest on GitHub waits for a check already, as when the answer to sending it got lost. */
+    async waits(game: MakerGame) {
+      const { pendingSince, pendingPullId, livePullId, pullProblem, toFix } = game;
+      if (!pendingSince || !pendingPullId || pendingPullId === livePullId || pullProblem || toFix.length) return false;
+      const [newest, was] = await Promise.all([this.newest(game), repository.scanned(pendingPullId)]);
+      return !!newest && was?.commitSha === newest.sha && was.connectHosts.join() === (game.heldAnswers?.other_websites ?? game.connectHosts).join();
     },
     /** What is newest on GitHub for this game. Null for a game whose files come in a .zip. */
     async newest(game: MakerGame) {

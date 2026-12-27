@@ -21,7 +21,7 @@ Not in this piece: versions players pick from, trying a version with playtesters
    nothing in the accounts changes.
 
 For reading the .zip we parse it ourselves with range reads: the format's two needed methods are "stored" and
-"deflate", which the platform already inflates. That avoids a new dependency.
+"deflate", which Node's `zlib` in the Worker inflates a little at a time. (`DecompressionStream` holds a whole file.) That avoids a new dependency.
 
 ## Data
 
@@ -31,9 +31,9 @@ For reading the .zip we parse it ourselves with range reads: the format's two ne
 - `GamePull.commitSha` may be empty: a .zip has no commit.
 - `GameVersion`: one row for each pull that was sent for a check, with its number (1.0, 1.1, 1.2), its name and when.
   Numbers never change and are never used twice in a game. `goneAt` says its files were deleted.
-- `GameVersionLive`: one row each time a version starts being the one players have, with the age rating it had then.
+- `GameVersionLive`: one row each time a version starts being the one players have, with the age rating a person let it in for and, for 18+, what was in it.
 
-The migration is additive. Games already sent get numbered from their old pulls that a person reviewed, are live or are waiting.
+The migrations are additive. What the older Worker lets in meanwhile is written down when the versions are next read or changed. Games already sent get numbered from their old pulls that a person reviewed, are live or are waiting.
 
 ## Rules
 
@@ -42,8 +42,11 @@ The migration is additive. Games already sent get numbered from their old pulls 
 - One folder that holds everything is accepted as the top. `__MACOSX` and `.DS_Store` are left out.
 - A game has one upload at a time. Parts left behind are deleted after a day.
 - Going back needs a live game and a version that players had before, whose files are still there, and whose age rating
-  then is known and no older than the game's rating now. Any other old version says why it can't be used.
+  then is known and no older than the game's rating now. An 18+ one can't hold more than its page says now. Any other old version says why it can't be used.
 - Going back leaves what waits for a check waiting. Undo goes forward again.
+- A .zip's scan is held against its maker's answers again each time the game is sent, as a new copy from GitHub is.
+- Pressing Send or Try again after a lost answer changes nothing more: a .zip that landed says so for a day, a commit that
+  waits isn't sent again, and the same news isn't posted twice.
 - A version is named after its What's new post, or its commit's first line, or its .zip.
 
 ## Checks

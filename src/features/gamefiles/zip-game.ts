@@ -18,25 +18,23 @@ const TOGETHER = 4, BUFFER_LIMIT = 8_000_000;
 
 interface Deps {
   files: FileStore;
-  repository: Pick<GameFilesRepository, "withPull" | "files" | "scanned">;
+  repository: Pick<GameFilesRepository, "withPull" | "files" | "scanned" | "rescan">;
   clock?: Clock;
 }
 type Game = Pick<MakerGame, Exclude<keyof Target, "send">> & Held;
 const targetOf = (game: Game): Target => ({ ...game, ...mergedAnswers(game), send: false });
 
-/** Runs the work on every row, a few at a time, and stops at the first that fails. */
+/** Runs the work on every row, a few at a time, and stops at the first that fails, once nothing is being written any more. */
 async function each<T>(rows: readonly T[], work: (row: T) => Promise<void>) {
   const left = rows.values();
-  let failed = false;
+  let failed: { error: unknown } | undefined;
   await Promise.all(Array.from({ length: TOGETHER }, async () => {
     for (const row of left) {
       if (failed) return;
-      try { await work(row); } catch (error) {
-        failed = true;
-        throw error;
-      }
+      try { await work(row); } catch (error) { failed ??= { error }; }
     }
   }));
+  if (failed) throw failed.error;
 }
 
 /** Writes the files of a new copy, and takes them away again when the copy doesn't land. */
@@ -48,6 +46,18 @@ async function landing(files: FileStore, game: Game, work: (id: string, prefix: 
     if (error instanceof ZipError) throw refused(zip[error.reason]);
     throw new GameError(w.refused, 503, "files");
   }
+}
+
+async function startOf(stream: ReadableStream<Uint8Array>, length: number) {
+  const bytes = new Uint8Array(length), reader = stream.getReader();
+  for (let at = 0; at < length;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    bytes.set(value.subarray(0, length - at), at);
+    at += value.length;
+  }
+  await reader.cancel();
+  return bytes;
 }
 
 /** What a computer adds by itself is left out, and one folder that holds everything counts as the top. */
@@ -72,9 +82,9 @@ export function landZip({ files, repository, clock = systemClock }: Deps, game: 
     const entries = gameEntries(await zipEntries(upload));
     const index = entries.find(({ path }) => path === "index.html")?.entry;
     // The sizes the .zip claims are checked here, and what comes out of it can't be more.
-    const page = index && index.size <= MAX_FILE_BYTES ? new Uint8Array(await new Response(index.stream()).arrayBuffer()) : null;
+    const page = index && index.size <= MAX_FILE_BYTES ? await startOf(index.stream(), Math.min(index.size, 2_000_000)) : null;
     const verdict = checkGameFiles(entries.map(({ path, entry }) => ({ path, size: entry.size, kind: entry.kind === "link" ? "link" : "file" })),
-      index ? new TextDecoder().decode(page?.subarray(0, 2_000_000)) : null);
+      index ? new TextDecoder().decode(page ?? undefined) : null);
     if (!verdict.ok) throw refused(zipWords(verdict.problem, entries));
     const scan = fileScanner(target);
     const manifest = entries.map(({ path, entry }): GameFile & { entry: ZipEntry } => {
@@ -105,7 +115,8 @@ export function landZip({ files, repository, clock = systemClock }: Deps, game: 
 }
 
 /**
- * The same files once more, after their maker changed which websites the game talks to. Which ones a version may use is fixed when it is
+ * Holds files from a .zip against what their maker says about the game now, as another copy from GitHub would. New websites need
+ * the same files once more. Which ones a version may use is fixed when it is
  * made, so what a person checked is what runs. A game from GitHub is copied from there again instead.
  */
 export async function copyFiles({ files, repository, clock = systemClock }: Deps, game: Game & Pick<MakerGame, "pendingPullId" | "livePullId" | "newestPullId">) {
@@ -113,7 +124,7 @@ export async function copyFiles({ files, repository, clock = systemClock }: Deps
   const was = from && await repository.scanned(from);
   if (!was) throw refused(pickMakerWords("en").questions.noPull);
   const { connectHosts, scan, ...facts } = was;
-  if (connectHosts.join() === target.connectHosts.join()) return;
+  if (connectHosts.join() === target.connectHosts.join()) return repository.rescan(from, flagsOf(scan, target));
   const manifest = await repository.files(from);
   await landing(files, game, async (id, prefix) => {
     await each(manifest, async ({ path, bytes }) => {

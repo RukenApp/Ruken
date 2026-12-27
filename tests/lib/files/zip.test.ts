@@ -80,3 +80,13 @@ it("never gives more bytes than the .zip said, and fails when there are less", a
   up = false;
   expect(await reason(text(cut!))).toBe("Error: lost");
 });
+
+it("unpacks no more than what is read, so a small .zip of zeros can't fill the Worker's memory", async () => {
+  // The Worker's `DecompressionStream` unpacks everything at once, and Bun's doesn't, so only its name can be looked for here.
+  expect(await Bun.file("src/lib/files/zip.ts").text()).not.toMatch(/new DecompressionStream/);
+  const zip = await zipOf([{ path: "zeros", content: new Uint8Array(20_000_000), deflate: true }]);
+  const [entry] = await zipEntries(ranged(zip));
+  const reader = entry!.stream().getReader();
+  expect((await reader.read()).value!.length).toBeLessThan(100_000);
+  await reader.cancel();
+});

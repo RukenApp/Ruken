@@ -14,6 +14,7 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
   return makerRequest(slug, userId, async (games, game) => {
     await newGamesOpen();
     if (!["draft", "sent_back", "taken_off", "live"].includes(game.state)) return games.sendForReview(slug, userId);
+    await gameFilesOf(locals.root).settle(game, newGamesOpen);
     if (game.state === "live" && !game.heldAnswers?.files && !game.pendingPullId &&
         (game.heldAnswers || game.heldBannerKey || game.hasHeldMedia))
       return games.sendLiveChanges(slug, userId, files);
