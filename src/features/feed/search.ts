@@ -1,5 +1,6 @@
 import { canList, type ListAge } from "./list-age.ts";
 import { ladderFolderOf } from "../games/games.ts";
+import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import type { FeedRepository, Found, Maker } from "./ports.ts";
 
 // Search, from the feed's top bar: the games on the feed and the makers who made them, found by what a person types.
@@ -12,6 +13,8 @@ export const SEARCH_LONGEST = 80;
 
 type SearchDeps = Pick<FeedRepository, "liveGames" | "makersOf"> & {
   discovery?: (viewerId: string | null, ids: string[]) => Promise<{ allowed: Set<string>; muted: ReadonlySet<string> }>;
+  /** Which of these makers the viewer follows. */
+  followed?(viewerId: string, makerIds: string[]): Promise<ReadonlySet<string>>;
   members(viewerId: string, wanted: string, address: string, omit: string[], muted: string[]): Promise<Candidate[] | null>;
   media(key: string): string;
 };
@@ -64,6 +67,13 @@ function inOrder<T extends { name: string; slug: string } | { name: string; hand
     .map(({ item }) => item);
 }
 
+const kindWords: Record<string, string> = pickMakerWords("en").questions.kinds;
+
+/** Whether `wanted` is the whole word for one of these genres or moods, as the game page's chips and Studio say it. */
+function isKind(kinds: readonly string[] = [], wanted: string) {
+  return kinds.some(kind => plainWords(kindWords[kind] ?? kind) === wanted);
+}
+
 export function createSearch(deps: SearchDeps) {
   /** The games and makers that match `query`. An empty search finds nothing. */
   async function find(query: string, ageBand: ListAge = null, viewerId: string | null = null): Promise<Found> {
@@ -89,7 +99,7 @@ export function createSearch(deps: SearchDeps) {
       const byName = matchRank(plainWords(game.name), wanted);
       const byLine = matchRank(plainWords(game.oneLine), wanted);
       const byMaker = maker && matchRank(plainWords(maker.name), wanted);
-      const rank = byName ?? (byLine !== null ? byLine + 3 : byMaker == null ? null : byMaker + 6);
+      const rank = byName ?? (byLine !== null ? byLine + 3 : isKind(game.kinds, wanted) ? 6 : byMaker == null ? null : byMaker + 7);
       if (rank === null) return [];
       return [
         {
@@ -118,6 +128,7 @@ export function createSearch(deps: SearchDeps) {
         {
           rank,
           item: {
+            id,
             handle: maker.handle,
             name: maker.name,
             photo: maker.photoKey === null ? null : deps.media(maker.photoKey),
@@ -127,7 +138,9 @@ export function createSearch(deps: SearchDeps) {
     });
 
     result.games = inOrder(foundGames);
-    result.makers = inOrder(foundMakers);
+    const listed = inOrder(foundMakers);
+    const followed = viewerId && listed.length ? await deps.followed?.(viewerId, listed.map(({ id }) => id)) : undefined;
+    result.makers = listed.map(({ id, ...maker }) => id === viewerId ? maker : { ...maker, following: followed?.has(id) ?? false });
     const term = wanted.replace(/^@/, "");
     if ([...wanted].length < 2) return result;
     if (!viewerId) return { ...result, memberState: "signed-out" };

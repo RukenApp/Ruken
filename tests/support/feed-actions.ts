@@ -9,6 +9,7 @@ export async function player(page: Page, info: TestInfo, area: string) {
   return { ...account, async finish() {
     await db.gameReport.deleteMany({ where: { userId: id } });
     await db.wishlist.deleteMany({ where: { userId: id } });
+    await db.gameFollow.deleteMany({ where: { userId: id } });
     await db.makerFollow.deleteMany({ where: { followerId: id } });
     await db.commandReceipt.deleteMany({ where: { userId: id } });
     await account.finish();
