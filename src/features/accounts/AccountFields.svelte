@@ -16,7 +16,7 @@
   import { pickEmailWords } from "../../lib/words/email/index.ts";
   import { change, type Settings } from "./settings.ts";
   import { dialedNumber } from "./getting-in.ts";
-  import { COUNTRIES } from "./countries.ts";
+  import { COUNTRIES, countriesIn } from "./countries.ts";
   import { validHandle } from "./handle.ts";
 
   type Edit = "name" | "phone" | "email" | "password" | "feed";
@@ -43,7 +43,7 @@
   const adds = $derived(way === "email" ? !initial.email : phoneless);
   let country = $state(COUNTRIES.find(c => c.open && c.code === initial.country) ?? COUNTRIES[0]!);
   let picking = $state(false);
-  const choices = COUNTRIES.map(c => ({ value: c.code, label: c.name, aside: c.open ? c.dialing : c.dialing + " · " + a.closed }));
+  const choices = countriesIn(words.locale).map(c => ({ value: c.code, label: c.name, aside: c.open ? c.dialing : c.dialing + " · " + a.closed }));
   let parent = $state(initial.parent), learning = $state(initial.learning);
   let busy = $state(false), saved = $state(false), reason = $state("");
   const checking = $derived(step === "check" || step === "confirm");

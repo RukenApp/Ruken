@@ -57,7 +57,7 @@
 {#snippet row({ name, people, stopped }: Row, facts: (string | null)[])}
   {@const line = [...facts, stopped ? kit.stopped : null].filter(fact => fact !== null).join(" · ")}
   <div class="group">
-    <div class="split">{name}<b>{typeof people === "number" ? said.people(display(people)) : people}</b></div>
+    <div class="split">{name}<b>{typeof people === "number" ? said.people(display(people), people) : people}</b></div>
     {#if line}<span class="hint">{line}</span>{/if}
   </div>
 {/snippet}
@@ -132,7 +132,7 @@
           <div class="panel group" data-reported="events">
             <h2>{said.events}</h2>
             {#each reported.events as event (event.id)}
-              {@render row(event, [event.times === null ? null : said.times(display(event.times))])}
+              {@render row(event, [event.times === null ? null : said.times(display(event.times), Number(event.times))])}
             {/each}
           </div>
         {/if}

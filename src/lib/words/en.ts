@@ -184,6 +184,8 @@ export const words = {
     done: "Done",
     undo: "Undo",
     tryAgain: "Try again",
+    /** A line that has no full stop of its own, before another sentence. */
+    sentence: (line: string) => `${line}.`,
     sending: "Sending",
     saving: "Saving",
     loading: "Loading",

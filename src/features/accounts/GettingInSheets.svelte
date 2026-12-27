@@ -21,7 +21,7 @@
   import { dialedNumber, rejectedCode } from "./getting-in.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { resolve } from "$app/paths";
-  import { COUNTRIES, minAgeIn, regionSetsAge } from "./countries.ts";
+  import { COUNTRIES, countriesIn, minAgeIn, regionSetsAge } from "./countries.ts";
   import { validHandle } from "./handle.ts";
 
   const formId = $props.id();
@@ -70,7 +70,7 @@
   const regions = $derived(selected.subdivisions?.map(r => ({ value: r.code, label: r.name })) ?? []);
   const asksRegion = $derived(sheet === "about" ? !!selected.subdivisionKind : sheet === "signup" && regionSetsAge(selected));
   const minAge = $derived(minAgeIn(selected.code, subdivision));
-  const places = $derived(COUNTRIES.filter(c => sheet !== "about" || c.open).map(c => ({
+  const places = $derived(countriesIn(words.locale).filter(c => sheet !== "about" || c.open).map(c => ({
     value: c.code, label: c.name, aside: sheet === "about" ? undefined :
       [way === "phone" && c.dialing, !c.open && w.closed].filter(Boolean).join(" · ") || undefined,
   })));

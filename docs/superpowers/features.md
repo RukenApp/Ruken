@@ -34,6 +34,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - A language file that misses a word fails the type check: `tests/lib/words/languages.test.ts` › `fails a language file that misses a key en.ts has`
 - A browser downloads English and the page's own language, never the others: `tests/lib/words/languages.test.ts` › `brings English with the page, and another language only when the page is in it`
 - A person gets the language they asked for as another country writes it, and Traditional Chinese readers get their next language: `tests/lib/words/languages.test.ts` › `gives %p the words in %p`
+- A number takes the form its language has for it, and "2 days ago" and country names come in that language: `tests/lib/words/grammar.test.ts` › `gives a Russian number the form it takes`
 - The Language card lists installed translations. Only English ships today.
 
 ## No connection (slice 1)

@@ -101,7 +101,7 @@ export const words = {
   },
   numbers: {
     most: "Most earned", rarest: "Rarest", stats: "Best scores and times", events: "What happens in your game",
-    people: (count: string) => `${count} people`, times: (count: string) => `${count} times`, middle: (value: string) => `The middle one is ${value}`,
+    people: (shown: string, n: number) => n === 1 ? "1 person" : `${shown} people`, times: (shown: string, n: number) => n === 1 ? "1 time" : `${shown} times`, middle: (value: string) => `The middle one is ${value}`,
     none: "Nothing yet", earned: "You earned", fees: "From extras, after fees",
   },
   // The check by a person at Ruken, and one game's store turned off.
