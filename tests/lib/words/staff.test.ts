@@ -33,7 +33,7 @@ it("keeps the words the report cases already show", () => {
 
 it("has a word for every name the server keeps", () => {
   expect(Object.keys(w.rooms).sort()).toEqual([
-    "ai", "child_safety", "desk", "find", "first_week", "games", "held", "how", "money", "money_held", "owner", "people", "practice", "record", "reports", "safety", "set_up", "sign_in",
+    "ai", "child_safety", "desk", "find", "first_week", "games", "held", "help", "how", "money", "money_held", "owner", "people", "practice", "record", "reports", "safety", "set_up", "sign_in",
   ]);
   expect(Object.keys(w.jobs)).toEqual(["owner", "lead", "checker", "help", "money", "read_only", "firstWeek"]);
   expect(Object.keys(w.ticks)).toEqual(["to_check", "safety", "help", "money", "record", "set_up"]);
@@ -41,7 +41,7 @@ it("has a word for every name the server keeps", () => {
     "hateful", "sexual", "scam", "copied", "harassment", "child_safety", "fraud", "threats", "other",
   ]);
   expect(Object.keys(w.lookAgain.kinds)).toEqual(["game", "page", "photo", "banner", "link", "strike", "hold"]);
-  expect(Object.keys(w.setUp.switches)).toEqual(["sign_ups", "buying", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide"]);
+  expect(Object.keys(w.setUp.switches)).toEqual(["sign_ups", "buying", "new_games", "ai_game_check", "ai_send_back", "ai_auto_hide", "ai_help"]);
   expect(Object.keys(w.secondYes.asks)).toEqual(["for_good", "sign_ups", "buying", "refund", "ai_limit"]);
   expect(Object.keys(w.how.first)).toEqual(["games", "reports", "held", "care", "safety", "set_up"]);
 });

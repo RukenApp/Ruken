@@ -578,7 +578,7 @@ model AiFlag {
 }
 
 /// Money set aside for a call that isn't over. It goes when the call is counted.
-/// SQL: CHECKs "AiHold_micros_check" (at least 0) and "AiHold_lane_check" (`words`, `pictures` or `staff`).
+/// SQL: CHECKs "AiHold_micros_check" (at least 0) and "AiHold_lane_check" (`words`, `pictures`, `staff` or `help`).
 model AiHold {
   id     String   @id @default(cuid(2))
   month  DateTime @db.Date

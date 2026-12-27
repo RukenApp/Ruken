@@ -45,6 +45,8 @@ const LAYERS = [
   "src/features/talks",
   "src/features/gethelp",
   "src/features/inbox",
+  "src/features/texts",
+  "src/features/helpchat",
   "src/features/you",
   "src/features/studio",
   "src/features/looks",
@@ -55,7 +57,7 @@ const LAYERS = [
 
 const BARRELS = [
   "record", "accounts", "membership", "people", "games", "play", "actions", "sends", "creators", "feed", "gamefiles",
-  "kit", "store", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "you", "studio", "looks", "staff",
+  "kit", "store", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "texts", "helpchat", "you", "studio", "looks", "staff",
 ];
 
 /** What creators earn, and the pool a studio gives them. They are left out of `money.ts`, and whoever may use them imports them by their own path, so a rule can see which routes do. */
@@ -650,7 +652,8 @@ it("keeps SvelteKit's origin protection for form actions", () => {
 
 it("keeps reading-page words inside pages, routes and their stories", () => {
   for (const path of sourceFiles) {
-    if (/^src\/(features\/pages|routes|stories)\//.test(path)) continue;
+    // What the helper may answer from is what those pages say. It is read on the server, and the browser barrel can't reach it.
+    if (/^src\/(features\/pages|routes|stories)\//.test(path) || path === "src/features/helpchat/pages.ts") continue;
     for (const from of imports(path)) {
       const to = target(path, from);
       if (to && /^src\/lib\/words\/(site|legal|help)(\/|$)/.test(to))
@@ -755,9 +758,9 @@ it("keeps the notice query private and inbox writes on InboxState", () => {
   }
 });
 
-it("keeps escalation out until Slice 11", () => {
+it("keeps handing a studio's question to Ruken out until it is built", () => {
   for (const path of sourceFiles)
-    expect(readFileSync(path, "utf8"), path).not.toMatch(/Ask Ruken|Pass it to Ruken/);
+    expect(readFileSync(path, "utf8"), path).not.toMatch(/Pass it to Ruken/);
 });
 
 it("keeps people below games with only accounts and library dependencies", () => {
@@ -783,7 +786,7 @@ it("only the people repository accesses limits and friend settings outside accou
 });
 
 it("classifies every repository and tracks adoption of the people rule", () => {
-  const showing = ["actions", "feed", "gethelp", "inbox", "profiles", "reviews", "sends", "talks"];
+  const showing = ["actions", "feed", "gethelp", "inbox", "profiles", "reviews", "sends", "talks", "texts"];
   const exceptions = {
     accounts: "Own account and purge",
     checks: "Staff and Studio views are unfiltered",
@@ -792,6 +795,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     gamefiles: "Game files only",
     games: "Maker credits remain visible",
     kit: "A person's own reports; makers' totals",
+    helpchat: "A person's own chat; staff by power",
     looks: "What the AI reads of a post, whoever limited whom",
     membership: "Own membership",
     money: "Own money by who shares it; staff by power; the split page has shares and no amounts",

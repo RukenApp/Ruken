@@ -1,7 +1,8 @@
 import { createHmac } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { accountFixture, phoneOf, secret } from "../support/accounts.ts";
-import { openApp } from "../support/phone.ts";
+import { openApp, pageRoot } from "../support/phone.ts";
+import { waitForState } from "../support/wait.ts";
 import { words } from "../../src/lib/words/en.ts";
 
 const w = words.gettingIn;
@@ -156,7 +157,9 @@ test("a 13-year-old who picks Quebec only after signing up has the new account r
     expect(await db.makerPage.count({ where: { handle: "river" + phone.slice(-2) } })).toBe(0);
     expect((await page.context().cookies()).map(({ name }) => name).filter(name => name.endsWith("rk_session"))).toEqual([]);
     await button(w.clips).click();
-    await expect(page).toHaveURL(/\/feed$/);
+    // The whole page is loaded afresh. The address alone can change first, and going on then cuts that load off.
+    await page.waitForURL(/\/feed$/);
+    await waitForState(pageRoot(page), "ready");
     await page.goto("/sign-up?step=about");
     await state("signup", "blank");
   } finally { await cleanup(); }

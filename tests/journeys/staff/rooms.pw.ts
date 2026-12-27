@@ -36,8 +36,8 @@ async function person(page: Page, info: TestInfo, area: string) {
 
 test("each job sees only its rooms", async ({ page }, info) => {
   const { as, finish } = await person(page, info, "859");
-  const cases = ["Look up", "To check", "Held payouts", "Reports", "Held", "Safety", "Our AI", "How we do it", "Record"], leads = ["Look up", "To check", "Money", "Held payouts", "Reports", "Held", "Safety", "Set up", "Our AI", "Staff", "How we do it", "Record"], look = ["Look up", "How we do it", "Record"], own = ["How we do it", "Record"];
-  const paths = { "Look up": "/staff/find", Owner: "/staff/owner", "To check": "/staff/games", Money: "/staff/money", "Held payouts": "/staff/money-held", Reports: "/staff/reports", Held: "/staff/held", Safety: "/staff/safety", "Set up": "/staff/set-up", "Our AI": "/staff/ai", Staff: "/staff/people", "How we do it": "/staff/how", Record: "/staff/record", "Child safety": "/staff/child-safety" };
+  const cases = ["Look up", "To check", "Held payouts", "Reports", "Held", "Safety", "Our AI", "How we do it", "Record"], leads = ["Look up", "To check", "Help", "Money", "Held payouts", "Reports", "Held", "Safety", "Set up", "Our AI", "Staff", "How we do it", "Record"], look = ["Look up", "Help", "How we do it", "Record"], own = ["How we do it", "Record"];
+  const paths = { "Look up": "/staff/find", Owner: "/staff/owner", "To check": "/staff/games", Help: "/staff/help", Money: "/staff/money", "Held payouts": "/staff/money-held", Reports: "/staff/reports", Held: "/staff/held", Safety: "/staff/safety", "Set up": "/staff/set-up", "Our AI": "/staff/ai", Staff: "/staff/people", "How we do it": "/staff/how", Record: "/staff/record", "Child safety": "/staff/child-safety" };
   // Child safety is the Owner's alone. Other journeys lock things meanwhile, and one with no report yet moves the room to the
   // top and says so under its name, so only its place is left out here.
   const named = async (links: Locator) => (await links.allInnerTexts()).map(text => text.split("\n")[0]!);
@@ -45,7 +45,7 @@ test("each job sees only its rooms", async ({ page }, info) => {
   try {
     for (const [job, role, said, open] of [
       ["owner", "owner", "Owner", ["Look up", "Owner", ...leads.slice(1), "Child safety"]], ["lead", "head_curator", "Lead", leads], ["checker", "curator", "Checker", cases],
-      ["help", "support", "Help", look], ["money", "finance", "Money", ["Look up", "Money", "Held payouts", ...own]], ["read_only", "support", "Read only", ["Money", ...own]],
+      ["help", "support", "Help", look], ["money", "finance", "Money", ["Look up", "Help", "Money", "Held payouts", ...own]], ["read_only", "support", "Read only", ["Money", ...own]],
     ] as const) {
       await as(job, role);
       await openApp(page, "/staff");

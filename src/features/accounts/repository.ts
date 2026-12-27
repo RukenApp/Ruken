@@ -519,6 +519,7 @@ export async function removeNewAccount(db: AccountDatabase, userId: string, secr
         ageCheckAttempts: none, computerKeys: none, computerSignIns: none, parentAsks: none, playerAchievements: none, gameMarks: none,
         feedTastes: none, feedTastesOfMe: none, goodPicksAsked: none,
         hiddenPlayerReviews: none, hiddenReviewAnswers: none, hiddenTalks: none, hiddenTalkReplies: none, hiddenHelpMessages: none,
+        rukenChatsTaken: none, rukenChatsClosed: none, rukenChatAnswers: none,
       } });
       if (!unused || await tx.childSafetyCase.count({ where: { uploaderId: userId } }) || await tx.staffNote.count(about)
         || await tx.staffAsk.count(about) || await everNamed(tx, userId)) return false;
@@ -1166,6 +1167,11 @@ export function finishDeletion(
     await tx.staffTick.deleteMany({ where: { userId } });
     await tx.staffMember.deleteMany({ where: { userId } });
     await tx.helpReport.deleteMany({ where: { userId } });
+    // Their chats with Ruken go with what we answered. What they answered others on staff stays, with no name.
+    await tx.rukenChat.deleteMany({ where: { userId } });
+    await tx.rukenChatMessage.updateMany({ where: { byId: userId }, data: { byId: null } });
+    await tx.rukenChat.updateMany({ where: { takenById: userId }, data: { takenById: null, takenAt: null } });
+    await tx.rukenChat.updateMany({ where: { closedById: userId }, data: { closedById: null } });
     await tx.helpMessage.deleteMany({ where: { userId } });
     // Purge keeps a user tombstone, so ON DELETE SET NULL won't run.
     await tx.helpMessage.updateMany({ where: { hiddenById: userId }, data: { hiddenById: null } });
@@ -1221,6 +1227,9 @@ export function finishDeletion(
     // Both directions of limits and follows name the account.
     await tx.personLimit.deleteMany({ where: { OR: [{ userId }, { otherId: userId }] } });
     await tx.friendSettings.deleteMany({ where: { userId } });
+    // Which texts they asked for, and where they said STOP. What we texted (`TextSent`) stays: it holds no number.
+    await tx.textChoice.deleteMany({ where: { userId } });
+    await tx.textStop.deleteMany({ where: { userId } });
     await tx.makerFollow.deleteMany({ where: { OR: [{ followerId: userId }, { makerId: userId }] } });
     // The games the person sent and was sent: every row names the account.
     await tx.gameSend.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } });

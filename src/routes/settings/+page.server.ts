@@ -5,6 +5,7 @@ import { accountsOf } from "../../features/accounts/accounts.ts";
 import { gate } from "../../features/creators/creators.ts";
 import { lastPayOf, moneyOn } from "../../features/money/money.ts";
 import { membershipOf } from "../../features/membership/membership.ts";
+import { choicesOf, noticeTextsOpen } from "../../features/texts/texts.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
 const signIn = "/sign-in?next=/settings";
@@ -17,7 +18,8 @@ export const load: PageServerLoad = async ({ locals, request, url, setHeaders })
   settings.people = viewer ? await peopleCount(id) : 0;
   const free = !!viewer && (await membershipOf(root).mine(id)).state === "free";
   const lastPay = viewer ? null : await lastPayOf(moneyOn(root), id, undefined, undefined, gate(locals.root, "pool"));
-  return { settings, lastPay, free, games: viewer ? await makerGameCount(id) : 0, kept: !!viewer && url.searchParams.has("kept") };
+  const texts = viewer?.ageBand === "adult" && noticeTextsOpen(root) ? await choicesOf(id) : null;
+  return { settings, texts, lastPay, free, games: viewer ? await makerGameCount(id) : 0, kept: !!viewer && url.searchParams.has("kept") };
 };
 
 export const actions: Actions = {

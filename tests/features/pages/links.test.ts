@@ -27,7 +27,7 @@ test("every public page link has a destination, including Help's matched routes"
     .map(m => m[1]!.split(/[?#]/)[0]!));
   expect(paths.has("/terms")).toBe(true);
   for (const path of paths) {
-    expect(path).not.toMatch(/^\/(?:help\/chat|texts|apps|how-we-decide|inbox)(?:\/|$)/);
+    expect(path).not.toMatch(/^\/(?:help\/chat|texts|apps|how-we-decide|inbox(?!\/ruken$))(?:\/|$)/);
     const id = path.split("/").at(-1)!;
     const route = path.startsWith("/help/topic/") && topic(id) ? "/help/topic/[topic=topic]"
       : path.startsWith("/help/") && article(id) ? "/help/[article=article]"

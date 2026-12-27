@@ -9,12 +9,13 @@
   import AnswerLinks from "./AnswerLinks.svelte";
   import { topics, featured } from "./articles.ts";
   import { search } from "./search.ts";
+  import StillStuck from "./StillStuck.svelte";
   import "./help.css";
 
   const about = getWords().settings.about;
   const w = pickHelpWords(getWords().locale);
   const icons = { "signing-in": "phone", playing: "play", buying: "bag", making: "code" } as const;
-  let { initialQuery = "", pays = false }: { initialQuery?: string; pays?: boolean } = $props();
+  let { initialQuery = "", pays = false, chat = false }: { initialQuery?: string; pays?: boolean; chat?: boolean } = $props();
   let query = $state(untrack(() => initialQuery));
   let field: HTMLDivElement;
   const results = $derived(search(query, w, pays));
@@ -40,6 +41,7 @@
     <p role="status">{w.none}</p>
     <Button onclick={() => { query = ""; field.querySelector("input")?.focus(); }}>{w.reset}</Button>
   {/if}
+  {#if chat}<StillStuck />{/if}
 </div>
 
 <style>

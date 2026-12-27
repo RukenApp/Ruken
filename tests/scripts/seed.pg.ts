@@ -950,7 +950,7 @@ describe("the preview seed, on Postgres", () => {
     await add("old-number", "b@preview.ruken.invalid", "+13125550101");
     await add("other-number", "c@preview.ruken.invalid", "+13125550190");
     await add("other-domain", `d@${TEST_EMAIL_DOMAIN}`, "+13125550191");
-    await add("real", "dana@example.com", "+13125550192");
+    await add("real", "dana@real.test", "+13125550192");
     const people = async () => (await client.query(`SELECT * FROM "User" WHERE id NOT LIKE 'seed%' AND id NOT IN ('real', 'ruken-custodian')
       ORDER BY id`)).rows;
     const before = await people();
@@ -1202,7 +1202,7 @@ describe("the preview seed, on Postgres", () => {
   }, 60_000);
 
   it.each([
-    ["dana@example.com", null],
+    ["dana@real.test", null],
     ["dana@phone.ruken.invalid", "+13125550198"],
     ["dana@test.ruken.invalid", "+13125550200"],
     ["dana@preview.ruken.invalid", "+441234567890"],

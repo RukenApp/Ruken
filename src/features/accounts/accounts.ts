@@ -24,6 +24,7 @@ import * as computers from "./computer-keys.ts";
 
 export * from "./accounts.browser.ts";
 export { textCountryOpenThenForget } from "./opening-text.ts";
+export { fitText } from "./text-words.ts";
 export { forgetOldSignInTries, closable, closeForGood, heldAt, lockComputers, staffRolesOf, startPurge, stopSelling, undoHold, undoStrike, type StandingRefusal } from "./repository.ts";
 export * from "./cookies.ts";
 export * from "./forward.ts";

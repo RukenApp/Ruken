@@ -7,4 +7,4 @@
 </script>
 
 <PageHead title={data.title} description={data.description} path="/help" />
-<HelpHome pays={data.pays} />
+<HelpHome pays={data.pays} chat={data.chat} />

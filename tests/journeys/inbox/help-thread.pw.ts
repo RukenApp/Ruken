@@ -56,14 +56,14 @@ test("after two days the player can add more and nothing leads nowhere", async (
     await openApp(page, path);
     await waitForState(thread, "waiting");
     await expect(thread).toContainText("hasn't answered in 2 days.");
-    await expect(page.locator("body")).not.toContainText("Ask Ruken");
     await checkPage(page);
     await press("Add more");
     await waitForState(thread, "writing");
     await press("Close");
     await waitForState(thread, "waiting");
-    await thread.getByRole("link", { name: /look in Help/ }).click();
-    await expect(page).toHaveURL("/help");
-    await waitForState(page.locator(".help").first(), "ready");
+    // The help chat is open on a preview, so this leads there. While it is shut the link goes to Help.
+    await thread.getByRole("link", { name: "Ask Ruken instead" }).click();
+    await expect(page).toHaveURL("/inbox/ruken");
+    await waitForState(page.locator("[data-ruken-chat]"), "writing");
   } finally { await cleanup(); }
 });
