@@ -10,14 +10,19 @@
   import FieldError from "../../lib/ui/FieldError.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickTryWords } from "../../lib/words/tries/index.ts";
+  import { guides } from "../pages/help/articles.ts";
+  import Icon from "../../lib/ui/Icon.svelte";
   import { chips, post, type Form, type Project } from "./answers.ts";
 
   let { form = $bindable(), projects, saving, copied, problem }: {
     form: Form; projects: Project[]; saving: boolean; copied: boolean; problem: string;
   } = $props();
-  const { studio: w, gameFiles: g, questions: q } = pickMakerWords(getWords().locale);
+  const { studio: w, gameFiles: g, questions: q } = pickMakerWords(getWords().locale), t = pickTryWords(getWords().locale);
   let branches = $state<string[]>([]);
   let issue = $state("");
+  const guide = $derived(form.madeWith in guides ? guides[form.madeWith as keyof typeof guides] : undefined);
+  const help = $derived("/help/" + (guide ?? "topic/making"));
   const status = $derived(saving ? "copying" : issue ? "failed" : problem ? "refused" : copied ? "copied" :
     !projects.length ? "not-linked" : form.repoFullName ? "pick-branch" : "pick-project");
   function select(repo: string) {
@@ -69,7 +74,11 @@
   <div class="group">
     <h2>{q.madeWith}</h2>
     <Chips label={q.madeWith} chips={chips(q.tools)} value={[form.madeWith]} onpick={id => form.madeWith = id} />
-    {#if form.madeWith}<p class="hint">{q.hints[form.madeWith as keyof typeof q.hints]}</p>{/if}
+    {#if form.madeWith}
+      <p class="hint">{q.hints[form.madeWith as keyof typeof q.hints]}</p>
+      <!-- In a tab of its own, so nothing they typed here is lost. -->
+      <a target="_blank" rel="noopener" href={resolve(help)}>{guide ? t.guide : t.askUs}<Icon name="next" /></a>
+    {/if}
   </div>
   <TextArea label={w.sites(form.name)} bind:value={form.hosts} hint={w.hosts} rows={2} />
   {#if saving || copied}<strong role="status">{saving ? g.copying : g.copied}</strong>

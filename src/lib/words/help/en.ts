@@ -48,6 +48,57 @@ export const words = {
     "get-your-game-on-ruken": { title: "Get your game on Ruken", lines: [first], action: studio },
     github: { title: "Put your game on GitHub", lines: ["GitHub is a free website that keeps your game's files. Ruken copies your game from there."], action: { href: "https://github.com/new", label: "Make a repository on GitHub" } },
     "record-screen": { title: "Record your screen", lines: [record, ...clips] },
+    // What each engine needs was read in its makers' own pages in December 2026.
+    "web-game": { title: "Put a web game on Ruken", lines: [
+      "Made with Three.js, PixiJS, Phaser or your own code? Run your project's build. In many projects that's npm run build.",
+      "Open the folder it makes, often called dist. Check index.html sits at the top of it.",
+      "Look in index.html. File names must not start with a slash. With Vite, put base: \"./\" in vite.config.js and build again.",
+    ], action: studio },
+    godot: { title: "Put a Godot game on Ruken", lines: [
+      "In Godot 4, open Project, then Export. Press Add and pick Web. If Godot asks for export templates, let it get them.",
+      "Leave Thread Support and Extensions Support off.",
+      "Press Export Project. Make a new empty folder and save the game in it as index.html. Don't rename the files after.",
+    ], action: studio },
+    unity: { title: "Put a Unity game on Ruken", lines: [
+      "In Unity 6, open File, then Build Profiles. Pick Web and press Switch Platform. In older versions, it's Build Settings and WebGL.",
+      "No Web there? Open Unity Hub and add Web Build Support to your version of Unity.",
+      "Press Build and pick a new empty folder. Unity puts index.html, Build and TemplateData in it. Keep them together.",
+    ], action: studio },
+    gamemaker: { title: "Put a GameMaker game on Ruken", lines: [
+      "In GameMaker, press the target button at the top right and pick HTML5. The one called GX is different and won't work here.",
+      "Open Build, then Create Executable. Save it as a zip.",
+      "Open the zip and take everything out into a new empty folder. Check index.html is in it.",
+    ], action: studio },
+    bevy: { title: "Put a Bevy game on Ruken", lines: [
+      "Bevy games build for the web with the Bevy CLI, a tool made by the Bevy community. Install it first.",
+      "Open a terminal in your game's folder and run the command below.",
+      "Your game is in target/bevy_web, inside a folder with its name. Check index.html sits at the top of it.",
+    ], action: studio },
+    unreal: { title: "Can I put an Unreal game on Ruken?", lines: [
+      "Not one made with Unreal 5 yet. Its web version is still a test, one of its files is bigger than Ruken takes, and it needs a browser setting that Ruken doesn't turn on.",
+      "Have an older game that Unreal 4 packaged for HTML5? If it opens from an index.html and no file is bigger than 50 MB, it may work. Try it before you send it.",
+    ] },
+  },
+  /** The guides for each engine share their ending, and each says what tends to go wrong with it. */
+  engines: {
+    title: "Made with a game engine?",
+    then: "Then put it on Ruken",
+    ship: [
+      "Put everything in that folder on GitHub. GitHub's website takes files up to 25 MB. For a bigger one, use GitHub Desktop.",
+      "In Studio, choose your project. Under Which folder? write the folder that has index.html in it.",
+      "Press Copy my game. Then, under Try it first, press Play it.",
+    ],
+    size: "Ruken takes files up to 50 MB each, and 500 MB for the whole game.",
+    fixes: "If it doesn't start",
+    fix: {
+      "web-game": ["A black screen often means the game can't find a file. A name like /game.js should be game.js.", "Send the folder your build makes, not the one with your source code."],
+      godot: ["Check Thread Support and Extensions Support are off, then export again. Ruken can't run a game that needs them.", "In Project Settings, use the Compatibility renderer. It's the one that works on the web.", "Games written in C# can't make a web version in Godot 4 yet."],
+      unity: ["In Player Settings, turn off native C/C++ multithreading, then build again. Ruken can't run a game that needs it.", "Check the Build folder came along with index.html."],
+      gamemaker: ["Send what was inside the zip, not the zip.", "Don't use show_message. Its box doesn't open on Ruken."],
+      bevy: ["Check you built with --bundle. It puts index.html and your assets folder together.", "Is one file bigger than 50 MB? Turn off the Bevy features your game doesn't use, then build again."],
+    },
+    install: { label: "Install the Bevy CLI", href: "https://thebevyflock.github.io/bevy_cli/cli/install.html" },
+    command: "bevy build --release web --bundle",
   },
   feed: [
     { title: "How it works today", lines: [

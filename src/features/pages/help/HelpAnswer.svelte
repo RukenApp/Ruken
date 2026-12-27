@@ -8,14 +8,14 @@
   import { makeFormat } from "../../../lib/words/format.ts";
   import AnswerLinks from "./AnswerLinks.svelte";
   import { aiLooksFirst } from "../check.ts";
-  import { byTopic, changed, isOpen, topicOf, type Article } from "./articles.ts";
+  import { changed, guides, isGuide, isOpen, related as relatedTo, topicOf, type Article } from "./articles.ts";
   import StillStuck from "./StillStuck.svelte";
   import "./help.css";
 
   let { article, from = null, aiFirst = aiLooksFirst, pays = false, chat = false }: { article: Article; from?: string | null; aiFirst?: boolean; pays?: boolean; chat?: boolean } = $props();
   const w = pickHelpWords(getWords().locale);
   const topic = $derived(topicOf(article, from));
-  const related = $derived(byTopic[topic].filter(id => id !== article && isOpen(id, pays) &&
+  const related = $derived(relatedTo(article, topic).filter(id => isOpen(id, pays) &&
     !(article === "get-your-game-on-ruken" && (id === "github" || id === "record-screen"))));
   const answer = $derived(w.answers[article]);
   const date = $derived(changed[article]);
@@ -43,6 +43,8 @@
     <h2>{w.need}</h2>
     <ul>{#each w.needs as line (line)}<li>{line}</li>{/each}</ul>
     <AnswerLinks ids={["github","record-screen"]} from={article} />
+    <h2>{w.engines.title}</h2>
+    <AnswerLinks ids={Object.values(guides)} from={article} />
     <h2>{w.steps}</h2>
     {#each w.guide as step (step.title)}
       {@const part = aiFirst && step === w.guide[3] ? w.aiFirst : step}
@@ -67,8 +69,21 @@
       <ul>{#each part.lines as line (line)}<li>{line}</li>{/each}</ul>
     {/each}
     <a href={resolve("/(public)/privacy")}>{w.privacy}</a>
+  {:else if article === "unreal"}
+    {#each answer.lines as line (line)}<p>{line}</p>{/each}
   {:else}
     {@render steps(answer.lines)}
+    {#if article === "bevy"}
+      <pre><code>{w.engines.command}</code></pre>
+      <div><CopyButton text={w.engines.command} /></div>
+      <a href={w.engines.install.href} rel="external">{w.engines.install.label}</a>
+    {/if}
+    {#if isGuide(article)}
+      <h2>{w.engines.then}</h2>{@render steps(w.engines.ship)}
+      <small>{w.engines.size}</small>
+      <h2>{w.engines.fixes}</h2>
+      <ul>{#each w.engines.fix[article] as line (line)}<li>{line}</li>{/each}</ul>
+    {/if}
   {/if}
   {#if "note" in answer}<small>{answer.note}</small>{/if}
   {#if "action" in answer}
@@ -91,6 +106,7 @@
   ol { list-style:none; padding:0; counter-reset:step; }
   ol li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:var(--space-3); counter-increment:step; }
   ol li::before { content:counter(step); display:grid; place-items:center; width:var(--target-small); height:var(--target-small); border-radius:var(--radius-round); background:var(--felt-raised); color:var(--pay-light); font-weight:var(--weight-strong); }
+  pre { margin:0; padding:var(--space-4); overflow-x:auto; border-radius:var(--radius-tile); background:var(--felt-raised); font-size:var(--text-md); white-space:pre-wrap; overflow-wrap:anywhere; }
   small { color:var(--sage); }
   details p { white-space:pre-wrap; user-select:text; }
 </style>

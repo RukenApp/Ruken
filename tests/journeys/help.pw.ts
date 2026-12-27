@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { byTopic, topics } from "../../src/features/pages/help/articles.ts";
+import { byTopic, guides, topics } from "../../src/features/pages/help/articles.ts";
 import { words as w } from "../../src/lib/words/help/en.ts";
 import { words } from "../../src/lib/words/en.ts";
 import { layoutProblems } from "../support/layout.ts";
@@ -70,6 +70,30 @@ test("the guide needs no account, and its how-tos come back to it", async ({ pag
     await expect(heading(page, w.answers[id].title)).toBeVisible();
     await page.locator(".help > a").first().click();
     await expect(page).toHaveURL("/help/" + guide);
+    await expect(heading(page, w.answers[guide].title)).toBeVisible();
+  }
+});
+
+test("the guide for each game engine says how to export, and leads back to the guide", async ({ page }) => {
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { value: {
+      writeText: async (text: string) => { document.body.dataset.copied = text; },
+    } });
+  });
+  await openApp(page, "/help/" + guide);
+  for (const id of Object.values(guides)) {
+    await link(page, w.answers[id].title).click();
+    await expect(page).toHaveURL("/help/" + id + "?from=/help/" + guide);
+    await expect(heading(page, w.answers[id].title)).toBeVisible();
+    for (const line of w.answers[id].lines) await expect(page.getByText(line, { exact: true })).toBeVisible();
+    // Unreal's has no steps, because its games can't start here yet.
+    await expect(page.getByRole("heading", { name: w.engines.then })).toHaveCount(id === "unreal" ? 0 : 1);
+    if (id === "bevy") {
+      await page.locator("button.copy").press("Enter");
+      await expect(page.locator("body")).toHaveAttribute("data-copied", w.engines.command);
+    }
+    expect(await layoutProblems(page)).toEqual([]);
+    await page.locator(".help > a").first().click();
     await expect(heading(page, w.answers[guide].title)).toBeVisible();
   }
 });

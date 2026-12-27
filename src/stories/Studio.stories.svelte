@@ -75,6 +75,7 @@
 <Story asChild name="q-name"><QuestionScreen {visit} question="name" {initial} /></Story>
 <Story asChild name="q-line"><QuestionScreen {visit} question="line" {initial} /></Story>
 <Story asChild name="q-files"><QuestionScreen {visit} question="files" {initial} /></Story>
+<Story asChild name="q-files something else"><QuestionScreen {visit} question="files" initial={{ ...initial, madeWith: "other" }} {projects} /></Story>
 <Story asChild name="q-files connected"><QuestionScreen {visit} question="files" initial={{ ...initial, madeWith: "godot" }} {projects} /></Story>
 <Story asChild name="q-clips"><QuestionScreen {visit} question="clips" initial={{ name: initial.name }} /></Story>
 <Story asChild name="q-about"><QuestionScreen {visit} question="about" {initial} /></Story>
@@ -102,6 +103,7 @@
 <Story asChild name="down kept"><GameHome game={{ ...game, state: "taken_down" }} reason="It copies another game's art." look="kept" /></Story>
 <Story asChild name="golive"><AcceptedScreen {game} count={8} sample /></Story>
 <Story asChild name="live"><GameHome {game} store={{ selling: 3, waiting: 1, closed: null }} awards={{ live: 12, waiting: 2 }} /></Story>
+<Story asChild name="live with files to try"><GameHome {game} trying /></Story>
 <Story asChild name="live after its playtest"><GameHome {game} testing={false} /></Story>
 <Story asChild name="live playing now off"><GameHome {game} pulse="off" /></Story>
 <Story asChild name="live fans"><GameHome {game} fans={{ kind: "both", on: true, count: 12 }} pulse="off" /></Story>

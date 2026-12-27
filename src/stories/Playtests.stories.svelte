@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { PlaytestNotes, PlaytestersRoom, type Room } from "../features/playtest/playtest.browser.ts";
+  import TryCard from "../features/playtest/TryCard.svelte";
   import Stage from "./Stage.svelte";
   const { Story } = defineMeta({ title: "Playtests" });
   const game = { maker: "Pixel Fern", name: "Moss Runner", slug: "moss-runner", signedIn: true };
@@ -12,6 +13,9 @@
     { handle: "ava", name: "Ava", photoKey: null, invited: true },
   ];
   const ask = { badge: true, action: "ask" } as const;
+  const card = { game: "Moss Runner", maker: "Pixel Fern", asks: true, onask: () => {}, onclose: () => {} };
+  // The longest name a game may have.
+  const long = "Thunderstorm Lighthouse Adventures and the Boxes of Midnight!";
   const asked = { badge: true, action: "asked" } as const;
   const picked = { badge: false, action: "play" } as const;
 </script>
@@ -30,3 +34,7 @@
 <Story asChild name="PlaytestersRoom invitepl"><PlaytestersRoom initial={ready} {friends} inviteToken={"a".repeat(22)} /></Story>
 <Story asChild name="PlaytestersRoom stopq"><PlaytestersRoom initial={ready} stop={ava} /></Story>
 <Story asChild name="PlaytestersRoom invitepl failed"><PlaytestersRoom initial={ready} {friends} inviteToken={"a".repeat(22)} inviteFailed /></Story>
+<Story asChild name="TryCard"><TryCard {...card} /></Story>
+<Story asChild name="TryCard asking"><TryCard {...card} pending /></Story>
+<Story asChild name="TryCard failed"><TryCard {...card} failed /></Story>
+<Story asChild name="TryCard not asking, long"><TryCard {...card} game={long} asks={false} /></Story>

@@ -4,6 +4,8 @@ export interface PlayViewer {
   userId: string;
   isStaff: boolean;
   isPlaytester?: boolean;
+  /** They came by the game's try link, so a playtester gets its newest files. */
+  tries?: boolean;
   isMember: boolean;
   ageBand: "under16" | "under18" | "adult";
   ageVerified: boolean;
@@ -16,6 +18,10 @@ export interface PlayGame {
   releasedAt: Date | null;
   waitingHosts?: string[];
   testPullId?: string | null;
+  /** The new files were sent back, so nobody but the maker tries them. */
+  testSentBack?: boolean;
+  /** The age that waits with the new files. */
+  heldAgeRating?: PlayGame["ageRating"];
   livePullId: string | null;
   connectHosts: string[];
   ageRating: "age_3" | "age_7" | "age_12" | "age_16" | "age_18" | null;
@@ -38,17 +44,25 @@ export function playBasis({ game, viewer }: {
   return viewer.isMember ? "member" : null;
 }
 
+const AGES = ["age_3", "age_7", "age_12", "age_16", "age_18"] as const;
+const stricter = (a: PlayGame["ageRating"], b: PlayGame["ageRating"]) => a && b && AGES.indexOf(b) > AGES.indexOf(a) ? b : a;
+
 export type PlayDecision =
   | { refused: "missing" | "not-out" | "sign-in" | "age-check" | "join" }
   | { basis: PlayBasis; userId: string; game: PlayGame; pullId: string };
 
 export function mayPlay(game: PlayGame | null, viewer: PlayViewer | null, now = new Date(systemClock.epochMs())): PlayDecision {
   if (!game) return { refused: "missing" };
-  const basis = playBasis({ game, viewer });
-  const own = basis === "own_game";
+  const reason = playBasis({ game, viewer });
+  const own = reason === "own_game", tries = !own && !!viewer?.tries && !!viewer.isPlaytester;
+  // A try is a playtest whoever makes it, staff and members too, so it never counts for pay.
+  const basis = tries ? "playtest" : reason;
   const live = game.state === "live" && game.ageRating ? game.livePullId : null;
-  const pullId = own && game.testPullId !== undefined ? game.testPullId : live;
+  const pullId = own && game.testPullId !== undefined ? game.testPullId
+    : tries && live && game.testPullId && !game.testSentBack ? game.testPullId : live;
   if (!pullId) return { refused: "missing" };
+  // The new files may be for older people than the game that passed its check.
+  if (tries && pullId !== live) game = { ...game, ageRating: stricter(game.ageRating, game.heldAgeRating ?? null) };
   if (game.releasedAt && game.releasedAt > now && !own && basis !== "staff" && !viewer?.isPlaytester) return { refused: "not-out" };
   if (game.ageRating === "age_18" && viewer?.ageBand !== "adult") return { refused: "missing" };
   if (game.ageRating === "age_16" && viewer?.ageBand === "under16") return { refused: "missing" };

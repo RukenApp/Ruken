@@ -60,6 +60,8 @@ sending with `set moon-run address new-address`. For online play choose
 - Run `look moon-run` for colour sets. Try `look set moon-run 0 old` or
   `look banner moon-run banner.png`. Replace the filename with `remove` to clear it.
 - Run `numbers moon-run 28` for the last 28 days. Other choices are 7, 365 and all.
+- Run `try moon-run` for a link that opens your newest files on a phone. It works for
+  7 days. Only you can open it, and your playtesters while your game isn't out.
 - Run `playtesters moon-run` for the list. Use `playtesters on moon-run` or
   `playtesters off moon-run`, then `playtesters invite moon-run` to copy a link.
   Add `--new` to replace it. Use `playtesters yes moon-run handle`, `no` or `remove`.

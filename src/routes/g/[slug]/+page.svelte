@@ -36,6 +36,7 @@
     return () => controller.abort();
   });
   let look = $derived(data.look);
+  let tried = $derived(data.tried);
   const words = getWords();
   const copy = pickActionWords(words.locale);
   const actions = $derived.by(() => {
@@ -247,7 +248,7 @@
       {/snippet}
       {#snippet notes(onplay)}
         {#if look && data.game.state === "ready"}
-          <PlaytestNotes bind:look game={data.game} soon={data.soon} {onplay} {visit} />
+          <PlaytestNotes bind:look game={data.game} soon={data.soon} {tried} onseen={() => tried = false} {onplay} {visit} />
         {/if}
       {/snippet}
     </GamePageScreen>

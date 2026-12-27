@@ -36,5 +36,5 @@ export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
   const unseenLabel = behind?.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined;
   const asks = !!actions && !actions.own;
   const fans = game.state === "ready" && !editor && !soon && gate(locals.root, "/api/games/[slug]/fan-clips");
-  return { ...(fans && { fans: params.slug }), openHelpThreadId: asks ? thread : null, aiChecksHelp: asks ? aiChecks : null, editor, first: behind, unseenLabel, result, look, soon, now, actions, reviews, talks, storeTile: store, staff: !!locals.viewer?.isStaff };
+  return { ...(fans && { fans: params.slug }), openHelpThreadId: asks ? thread : null, aiChecksHelp: asks ? aiChecks : null, editor, first: behind, unseenLabel, result, look, tried: url.searchParams.has("try"), soon, now, actions, reviews, talks, storeTile: store, staff: !!locals.viewer?.isStaff };
 };
