@@ -235,6 +235,21 @@ test("keys keep the control slot, shortcuts and desktop step buttons work", asyn
   await page.keyboard.press("i");
   await expect(page).toHaveURL("/g/" + slug);
 });
+test("Tab or gamepad right pressed while a clip slides in does not bring the old clip back", async ({ page }) => {
+  await plugInPad(page);
+  await ready(page);
+  const moving = page.locator("[data-moving]");
+  const entries = page.locator("[data-entry]");
+  const next = [() => page.keyboard.press(tabKey(page)), () => pressPad(page, PAD.right)];
+  for (const [i, press] of next.entries()) {
+    await page.locator(".info .play").focus();
+    await page.keyboard.press("ArrowDown");
+    await expect(moving).toHaveAttribute("data-moving", "yes");
+    await press();
+    await expect(moving).toHaveAttribute("data-moving", "no");
+    await expect(entries.nth(i + 1)).toHaveAttribute("data-current", "true");
+  }
+});
 test("the rail serves real byte ranges and the open ranker reports health", async ({ page, request }) => {
   await ready(page);
   const src = await current(page).locator("video").getAttribute("src");

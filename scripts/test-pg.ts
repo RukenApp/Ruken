@@ -50,13 +50,13 @@ if (files.length === 0) {
   process.exit(1);
 }
 
-if (process.env.CI === "true" && process.env.TEST_DATABASE_URL) {
+/** Changes settings of CI's throwaway Postgres. */
+async function setPostgres(...settings: string[]) {
+  if (process.env.CI !== "true" || !process.env.TEST_DATABASE_URL) return;
   const admin = new pg.Client({ connectionString: process.env.TEST_DATABASE_URL });
   try {
     await admin.connect();
-    await admin.query("ALTER SYSTEM SET max_wal_size = '4GB'");
-    await admin.query("ALTER SYSTEM SET checkpoint_timeout = '30min'");
-    await admin.query("ALTER SYSTEM SET checkpoint_completion_target = 0.9");
+    for (const setting of settings) await admin.query("ALTER SYSTEM SET " + setting);
     await admin.query("SELECT pg_reload_conf()");
   } catch {
     // Non-superuser Postgres environments keep their defaults.
@@ -64,6 +64,9 @@ if (process.env.CI === "true" && process.env.TEST_DATABASE_URL) {
     await admin.end().catch(() => {});
   }
 }
+// Dropping a test's database makes Postgres write everything out, for every database at once. On a slow disk that held all the
+// workers up for 6 to 12 seconds, past a test's 5. Nothing here has to survive a crash, so it doesn't wait for the disk.
+await setPostgres("max_wal_size = '4GB'", "checkpoint_timeout = '30min'", "checkpoint_completion_target = 0.9", "fsync = off");
 
 // The first test database runs every migration, and the others are copies of it. Made here, it is ready before any test's
 // time starts. Otherwise the workers would each run every migration at the same moment, and keep only one.
@@ -109,6 +112,7 @@ function selectShard(batch: string[], { piece, total }: Shard) {
 
 if (args.length) {
   const sync = !process.env.PG_SYNC_COMMIT && args.some(arg => arg.includes("creator-budget.pg.ts"));
+  if (sync) await setPostgres("fsync = on");
   process.exitCode = run(["--parallel=4", ...args], sync ? { ...process.env, PG_SYNC_COMMIT: "1" } : process.env);
 } else {
   // Bun reorders parallel files. Give its scheduler relative weights so migration rehearsals start early.
@@ -123,5 +127,8 @@ if (args.length) {
     unlinkSync(timings);
   }
   // Measure latency with normal commit durability and no competing workers.
-  if (!process.exitCode && (!shard || shard.piece === shard.total) && files.includes(benchmark)) process.exitCode = run([benchmark], { ...process.env, PG_SYNC_COMMIT: "1" });
+  if (!process.exitCode && (!shard || shard.piece === shard.total) && files.includes(benchmark)) {
+    await setPostgres("fsync = on");
+    process.exitCode = run([benchmark], { ...process.env, PG_SYNC_COMMIT: "1" });
+  }
 }

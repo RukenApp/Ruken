@@ -388,9 +388,11 @@ export function startPad(options: PadOptions): () => void {
     const others = controls.filter((control) => control !== from);
     // A screen that is one row of things (the feed) goes left and right along it: its own controls first, then the rest.
     if (along) {
+      // A control pinned over the line stays put when it slides, so it is one of the rest.
+      const own = (control: Element) => line.contains(control) && !line.contains(pinnedIn(control));
       const row = controls
         .filter(onScreen)
-        .sort((a, b) => Number(line.contains(b)) - Number(line.contains(a)));
+        .sort((a, b) => Number(own(b)) - Number(own(a)));
       const here = row.indexOf(from);
       const next = row[here + (way === "right" ? 1 : -1)];
       if (next !== undefined) focusOn(next);

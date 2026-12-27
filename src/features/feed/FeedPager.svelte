@@ -13,12 +13,42 @@
     onclip,
     playing,
     failed = $bindable(),
+    controls,
     children,
-  }: { items: ListedItem<Item>[]; index: number; covered: boolean; onclip: () => void; playing: (id: string) => void; failed: boolean; children: Snippet } = $props();
+  }: { items: ListedItem<Item>[]; index: number; covered: boolean; onclip: () => void; playing: (id: string) => void; failed: boolean; controls?: Snippet; children: Snippet } = $props();
   let pager: HTMLElement;
   let moving = $state(false),
     played = $state("");
   let frame = 0;
+  // Where a key, the gamepad or a step button is sliding to. Focus given to a pinned control can stop the slide between two
+  // clips, so once the pager is still it slides on from there. A finger or a wheel takes over.
+  let target: number | undefined;
+  let tries = 0;
+  function settle() {
+    cancelAnimationFrame(frame);
+    const top = pager.scrollTop;
+    // The first animation callback may run in the scroll event's own frame.
+    frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        if (top !== pager.scrollTop) return;
+        if (target !== undefined && tries && Math.abs(target * pager.clientHeight - top) > 1) {
+          tries--;
+          pager.scrollTo({ top: target * pager.clientHeight, behavior: "smooth" });
+          return settle();
+        }
+        moving = false;
+        target = undefined;
+      });
+    });
+  }
+  function resume() {
+    if (target === undefined) return;
+    tries = 3;
+    settle();
+  }
+  function takeOver() {
+    target = undefined;
+  }
   // Keep the snapped end panel at the first new clip. Leave an in-progress swipe alone.
   let previous = untrack(() => items.length);
   $effect(() => {
@@ -44,22 +74,16 @@
     if (!pager.clientHeight || resize()) return;
     moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     cancelAnimationFrame(frame);
-    const top = pager.scrollTop;
-    const at = Math.min(items.length, Math.max(0, Math.round(top / pager.clientHeight)));
+    const at = Math.min(items.length, Math.max(0, Math.round(pager.scrollTop / pager.clientHeight)));
     if (index !== at) {
       sound.leave();
       index = at;
       failed = false;
     }
-    // The first animation callback may run in the scroll event's own frame.
-    if (moving)
-      frame = requestAnimationFrame(() => {
-        frame = requestAnimationFrame(() => {
-          if (top === pager.scrollTop) moving = false;
-        });
-      });
+    if (moving) settle();
   }
   export function restore(at: number) {
+    target = undefined;
     height = pager.clientHeight;
     pager.scrollTop = at * height;
   }
@@ -68,6 +92,8 @@
     if (at === index) return;
     moving = !matchMedia("(prefers-reduced-motion: reduce)").matches;
     height = pager.clientHeight;
+    target = moving ? at : undefined;
+    tries = 0;
     pager.scrollTo({
       top: at * height,
       behavior: moving ? "smooth" : "instant",
@@ -88,6 +114,8 @@
     if (!covered) height = pager.clientHeight;
     const sizes = new ResizeObserver(resize);
     sizes.observe(pager);
+    pager.addEventListener("touchstart", takeOver, { passive: true });
+    pager.addEventListener("wheel", takeOver, { passive: true });
     const record = (entries: PerformanceEntry[]) => {
       for (const entry of entries)
         if (entry.name.startsWith(location.origin + "/media/") && entry.name.endsWith(".mp4"))
@@ -104,7 +132,7 @@
   });
 </script>
 
-<div class="pager" inert={covered} tabindex="-1" data-moving={covered ? undefined : moving ? "yes" : "no"} data-pad={covered ? undefined : "line"} bind:this={pager} onscroll={scroll}>
+<div class="pager" inert={covered} tabindex="-1" data-moving={covered ? undefined : moving ? "yes" : "no"} data-pad={covered ? undefined : "line"} bind:this={pager} onscroll={scroll} onfocusin={resume}>
   {#each items as item, i (item.entryKey)}
     <section data-id={item.id} data-entry={item.entryKey} data-slug={item.slug} data-current={!covered && i === index} inert={i !== index}>
       {#if Math.abs(i - index) <= 1}
@@ -136,9 +164,13 @@
       {#if index === items.length}{@render children()}{/if}
     </section>
   {/key}
+  <!-- The browser scrolls the pager only for a touch that starts inside it, so the controls stay in it, pinned over the clips. -->
+  {#if controls}<div class="controls"><div>{@render controls()}</div></div>{/if}
 </div>
 <style>
-  .pager { position: absolute; inset: 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; }
+  .pager { position: absolute; inset: 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; container-type: size; }
+  .controls { position: sticky; bottom: 0; height: 0; }
+  .controls > div { position: absolute; inset: auto 0 0; height: 100cqh; pointer-events: none; }
   section,
   img { width: 100%; height: 100%; object-fit: cover; scroll-snap-align: start; scroll-snap-stop: always; }
   section { position: relative; }
