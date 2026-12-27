@@ -290,10 +290,25 @@ describe("a game that runs on threads", () => {
     expect(await (await get(`/${threads}/main.js`, { headers: brotli })).text()).toBe(MAIN);
     const plain = await get(`/${threads}/${engine}`);
     expect(plain.headers.get("content-encoding")).toBeNull();
+    expect(plain.headers.get("vary")).toBe("accept-encoding");
+    for (const [says, sent] of [["br;q=0", null], ["gzip, br;q=0.0", null], ["br;q=0.5, gzip", "br"], ["gzip,br", "br"]] as const)
+      expect((await get(`/${threads}/${engine}`, { headers: { "accept-encoding": says } })).headers.get("content-encoding"), says).toBe(sent);
     expect(plain.headers.get("content-length")).toBe("6");
     // Another game's files go out as they always did.
     expect((await get(`/${pass}/${engine}`, { headers: brotli })).headers.get("content-encoding")).toBeNull();
   });
+});
+
+// The check reads no `.br`, so one beside a page or a script must never go out in its place.
+it("sends a page and its scripts as they were checked, whatever lies beside them", async () => {
+  const threads = makePass({ ...claims, threads: true }, SECRET);
+  for (const name of ["index.html", "main.js"]) {
+    await files.put(`files/aaaaaaaaaa/p1/${name}.br`, new Uint8Array([9]));
+    const response = await get(`/${threads}/${name}`, { headers: { "accept-encoding": "br" } });
+    expect(response.headers.get("content-encoding")).toBeNull();
+    expect(files.reads.every(key => !key.endsWith(".br"))).toBe(true);
+    files.reads.length = 0;
+  }
 });
 
 describe("the gate as a whole", () => {

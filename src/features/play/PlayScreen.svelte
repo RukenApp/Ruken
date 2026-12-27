@@ -28,7 +28,7 @@
   let ready = $state(untrack(() => !!sample && !sample.noControls));
   let muted = $state(untrack(() => sample?.muted ?? false));
   let full = $state(false), canFull = $state(false), offline = $state(false);
-  let moving = $state(false), loaded = false, restarting = false;
+  let moving = $state(false), unfit = false, loaded = false, restarting = false;
   let from = $state<string>();
   let failures = 0;
   let attempt = $state(0);
@@ -80,7 +80,13 @@
     moving = false;
     now = ++failures === 1 ? "failed" : "failed-again";
   }
+  /** A game this browser can't run never gets as far as its frame. */
+  function needsBrowser() {
+    now = "needs-browser";
+    void import("./NeedsBrowser.svelte").then(file => { NeedsBrowser = file.default; }, () => { now = "failed"; });
+  }
   function retry() {
+    if (unfit) return needsBrowser();
     attempt++;
     loaded = ready = kit = false;
     now = "getting-ready";
@@ -233,11 +239,8 @@
 
   onMount(() => {
     if (sample?.note) load();
-    if (sample ? now === "needs-browser" : threads && !runsUnreal()) {
-      now = "needs-browser";
-      void import("./NeedsBrowser.svelte").then(file => { NeedsBrowser = file.default; }, () => { now = "failed"; });
-      return;
-    }
+    unfit = sample ? now === "needs-browser" : !!threads && !runsUnreal();
+    if (unfit) return needsBrowser();
     const connection = () => {
       offline = !navigator.onLine;
       if (!offline) void recheck().catch(() => {});
@@ -319,7 +322,7 @@
     <!-- Nobody types before the first pause, so it comes then. -->
     {#await import("../../lib/ui/GamepadKeyboard.svelte") then { default: GamepadKeyboard }}<GamepadKeyboard />{:catch}{/await}
   {:else if now === "needs-browser"}
-    {#if NeedsBrowser}<NeedsBrowser name={game.name} {onback} />{/if}
+    {#if NeedsBrowser}<NeedsBrowser name={game.name} {onback} />{:else}<GameLoadingCard {game} now="getting-ready" {onback} onretry={retry} ontold={() => {}} />{/if}
   {:else}
     {#key now}
       <div class="entry" class:moving class:clip={!!from} style:--from={from} onanimationend={event => {

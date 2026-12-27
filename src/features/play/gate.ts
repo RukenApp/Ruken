@@ -37,6 +37,9 @@ function commonHeaders(): Headers {
   });
 }
 
+/** `br;q=0` is a no. */
+const takesBrotli = (request: Request) => /(?:^|,)\s*br\s*(?:;\s*q=(?!0(?:\.0*)?\s*(?:,|$))|,|$)/i.test(request.headers.get("accept-encoding") ?? "");
+
 /** An answer that is not a file: a line of plain text, and nothing a browser could run. */
 function plain(status: number, body: string, deps: GateDeps, extra: Record<string, string> = {}): Response {
   const headers = commonHeaders();
@@ -50,7 +53,8 @@ function plain(status: number, body: string, deps: GateDeps, extra: Record<strin
 /**
  * Serves one stored file with `headers` (the ones that depend on what kind of file it is). The type comes from the
  * file's name and never from its contents, so a game cannot get a browser to run a file as something it is not.
- * With `copies`, a file that has a Brotli copy beside it (`game.wasm.br`) goes out as that when it is asked for whole.
+ * With `copies`, an engine that has a Brotli copy beside it (`game.wasm.br`) goes out as that when it is asked for whole. Nothing
+ * else does: the check reads a page and its scripts but no `.br`, so what runs must be what was read.
  */
 async function serveFile(request: Request, deps: GateDeps, key: string, headers: Headers, copies = false): Promise<Response> {
   let stored = await deps.files.head(key);
@@ -58,9 +62,9 @@ async function serveFile(request: Request, deps: GateDeps, key: string, headers:
 
   let type = servedTypeFor(key);
   // A HEAD answers with the file's own size, which Unreal reads before it asks for parts of it.
-  if (copies && type.encoding === undefined && request.method === "GET" && !request.headers.has("range") &&
-      /\bbr\b/.test(request.headers.get("accept-encoding") ?? "")) {
-    headers.set("vary", "accept-encoding");
+  copies &&= key.endsWith(".wasm");
+  if (copies) headers.set("vary", "accept-encoding");
+  if (copies && request.method === "GET" && !request.headers.has("range") && takesBrotli(request)) {
     const copy = await deps.files.head(`${key}.br`);
     if (copy !== null) {
       key += ".br";

@@ -103,7 +103,7 @@ export const decideGame: PressRun = async (access, body) => {
   const seen = game.changedAt?.toISOString();
   const reason = typeof body.reason === "string" ? body.reason : "";
   switch (body.do) {
-    case "look": return Response.json({ look: (await checks.look(press, game)).look });
+    case "look": return Response.json(await checks.look(press, game));
     case "accept": return Response.json(await checks.decide(press, game, { do: "accept", seen }));
     case "send-back": return Response.json(await checks.decide(press, game, { do: "send-back", parts: fixes(body.parts), seen }));
     case "take-down": return Response.json(await checks.decide(press, game, { do: "take-down", reason, seen }));

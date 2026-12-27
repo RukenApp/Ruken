@@ -6,11 +6,12 @@
   import Button from "../../lib/ui/Button.svelte";
   import Tabs from "../../lib/ui/Tabs.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickBrowserWords } from "../../lib/words/browser/index.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
-  import { GameFrame, PlayNote, type GameNote } from "../play/play.browser.ts";
+  import { GameFrame, PlayNote, runsUnreal, type GameNote } from "../play/play.browser.ts";
   let { title, address, version, blocked, onopened, extra, award, how = [] }: {
     title: string;
     /** Where the press goes, with the version this person looks at. */
@@ -48,8 +49,10 @@
       const result = await fetch(address, { method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify({ do: "look", version }), signal: AbortSignal.timeout(WAIT_BUDGET_MS) });
       // A missing page has no words.
-      const said: { look?: string; says?: string } | null = await result.json().catch(() => null);
+      const said: { look?: string; threads?: boolean; says?: string } | null = await result.json().catch(() => null);
       if (!result.ok || !said?.look) return failed(said?.says);
+      // Its own words here would read as a broken game.
+      if (said.threads && !runsUnreal()) return failed(pickBrowserWords(locale).how);
       frameUrl = said.look;
       onopened();
     } catch { failed(); }

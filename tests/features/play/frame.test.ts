@@ -32,6 +32,10 @@ it("knows which browsers can run an Unreal game", () => {
   expect(runsUnreal(chromium("146", "Android"))).toBe(true);
   expect(runsUnreal(chromium("145", "Android"))).toBe(false);
   expect(runsUnreal({ ...chromium("159"), gpu: undefined })).toBe(false);
+  // What opens a link inside another Android app.
+  const inApp = chromium("159", "Android");
+  inApp.userAgentData.brands.push({ brand: "Android WebView", version: "159" });
+  expect(runsUnreal(inApp)).toBe(false);
   // Safari and Firefox say nothing of themselves here.
   expect(runsUnreal({ gpu: {} })).toBe(false);
 });

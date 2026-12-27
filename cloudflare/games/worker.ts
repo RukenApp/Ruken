@@ -37,7 +37,7 @@ export default {
       pathHost,
       nowMs: Date.now(),
     });
-    if (env.PREVIEW_ANCESTOR) response.headers.set("vary", "Origin, Referer");
+    if (env.PREVIEW_ANCESTOR) response.headers.append("vary", "Origin, Referer");
     return response;
   },
 };

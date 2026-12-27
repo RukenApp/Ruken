@@ -42,7 +42,7 @@ export async function reviewLook(play: AppRoot["play"], userId: string, game: { 
   const url = gameAddress({ ...play, address: name => play.gameAddressPattern.replace("{name}", name) }, game.publicId);
   if (!url) return null;
   const owner = { userId, gameId: game.id, pullId: pull.id };
-  const { pass } = await passFor(rows, owner, game.publicId, pull.connectHosts, play.passSecret, now);
+  const { pass, threads } = await passFor(rows, owner, game.publicId, pull.connectHosts, play.passSecret, now);
   url.pathname = url.pathname.replace(/\/$/, "") + `/${pass}/`;
-  return url.href;
+  return { url: url.href, threads };
 }

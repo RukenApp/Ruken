@@ -15,7 +15,8 @@ type Browser = { gpu?: unknown; userAgentData?: { platform: string; brands: { br
 /**
  * Whether this browser gives an Unreal game its threads inside Ruken's page, and WebGPU to draw with. It is Chromium alone: the
  * header the gate sends came to it in version 137, and on Android in 146. No other browser has it (December 2026).
+ * A link opened inside another Android app opens in a WebView, which calls itself Chromium and doesn't have it.
  */
 export function runsUnreal({ gpu, userAgentData: says } = navigator as Browser) {
-  return !!gpu && !!says?.brands.some(({ brand, version }) => brand === "Chromium" && +version >= (says.platform === "Android" ? 146 : 137));
+  return !!gpu && !!says && !says.brands.some(({ brand }) => brand === "Android WebView") && says.brands.some(({ brand, version }) => brand === "Chromium" && +version >= (says.platform === "Android" ? 146 : 137));
 }

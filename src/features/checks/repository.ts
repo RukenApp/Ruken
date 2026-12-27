@@ -336,10 +336,10 @@ export function checksRepository(clock: Clock, db = prisma()) {
       const { kind, gameId, press } = await answering(tx, by, id, version), at = now();
       const game = await tx.game.findUniqueOrThrow({ where: { id: gameId }, select: playable }), pull = versionToPlay(game);
       if (!pull) throw new GameError(pickSellingWords("en").check.noGame, 409);
-      const url = await reviewLook(play, by.actorId, { id: gameId, publicId: game.publicId }, pull, +at, playRepository(tx as PrismaClient));
-      if (url) await appendRecord(tx, { actor: "person", ...press, at, room: "games", ...game.livePull ? { action: "listing.look", subjectKind: kind, subjectId: id }
+      const made = await reviewLook(play, by.actorId, { id: gameId, publicId: game.publicId }, pull, +at, playRepository(tx as PrismaClient));
+      if (made) await appendRecord(tx, { actor: "person", ...press, at, room: "games", ...game.livePull ? { action: "listing.look", subjectKind: kind, subjectId: id }
         : { action: "game.look", subjectKind: "game", subjectId: gameId, detail: { listing: id } } });
-      return url;
+      return made;
     }),
     /**
      * One answer about an extra or an achievement, on the version its checker looked at. The answer, what it changes and its line
@@ -375,9 +375,9 @@ export function checksRepository(clock: Clock, db = prisma()) {
     look: (by: Decider | null, lineFor: (press: Press | null) => NewLine, ...[play, userId, game, pull, at]: Parameters<typeof reviewLook>) => db.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${game.id} FOR UPDATE`;
       const line = lineFor(by && await pressOn(tx, by, game.id, "check"));
-      const url = await reviewLook(play, userId, game, pull, at, playRepository(tx as PrismaClient));
-      if (url) await appendRecord(tx, line);
-      return url;
+      const made = await reviewLook(play, userId, game, pull, at, playRepository(tx as PrismaClient));
+      if (made) await appendRecord(tx, line);
+      return made;
     }),
     limit: (userId: string) => actionLimit(createRateLimiter(db, clock), userId),
     sentDays: () => db.decisionDay.findMany({ select: { day: true } }),

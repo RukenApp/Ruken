@@ -120,7 +120,8 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
 
   async function look(by: Decider, game: Case) {
     await requireStaff(by.actorId);
-    return open(by.actorId, by, game);
+    const { answer, threads } = await open(by.actorId, by, game);
+    return { look: answer.look, threads };
   }
 
   async function open(userId: string, by: Decider | null, game: Case) {
@@ -128,9 +129,9 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
     if (!game.pendingSince || !pull || pull.gameId !== game.id) throw new GameError(words.noReview, 409);
     const line = (press: Press | null): NewLine =>
       ({ ...named(by, press), at: now(), action: "game.look", room: "games", subjectKind: "game", subjectId: game.id });
-    const url = await rows.look(by, line, root.play, userId, game, pull, clock.epochMs());
-    if (!url) throw new GameError(words.unavailable, 503);
-    return lookAnswer(game, url, await rows.playedSeconds(game.id), root.play.siteOrigin);
+    const made = await rows.look(by, line, root.play, userId, game, pull, clock.epochMs());
+    if (!made) throw new GameError(words.unavailable, 503);
+    return { answer: lookAnswer(game, made.url, await rows.playedSeconds(game.id), root.play.siteOrigin), threads: made.threads };
   }
 
   async function reported(userId: string, slug: string) {
@@ -170,9 +171,9 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
   /** Where its checker plays the game with it. */
   async function lookListing(by: Decider, id: string, version: number) {
     await requireStaff(by.actorId);
-    const look = await rows.lookListing(by, id, version, root.play);
-    if (!look) throw new GameError(words.unavailable, 503);
-    return { look };
+    const made = await rows.lookListing(by, id, version, root.play);
+    if (!made) throw new GameError(words.unavailable, 503);
+    return { look: made.url, threads: made.threads };
   }
 
   /** Accepts an extra or an achievement, which is out at once, or sends it back. No achievement is let in where none can be earned. */
@@ -279,7 +280,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
       return { says: words.reports(reported.length), reported };
     }
     const game = await gameForReview(userId, order.game);
-    return order.do === "look" ? open(userId, null, game) : commit(userId, null, game, order);
+    return order.do === "look" ? (await open(userId, null, game)).answer : commit(userId, null, game, order);
   }
 
   async function sendOutDecisionDays() {
