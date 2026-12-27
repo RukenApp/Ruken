@@ -25,7 +25,7 @@ export interface TryLink {
 }
 
 /** What someone who opens a try link gets. `stopped` is for an old link and an unknown one, and names nothing. Its maker makes a new one. */
-export type Tried = { to: "stopped" } | { to: "missing" } | { to: "renew"; slug: string } | { to: "own"; slug: string } | { to: "play"; slug: string }
+export type Tried = { to: "stopped" } | { to: "missing" } | { to: "renew"; /** Its try page, which sends them on to the game when it has nothing to try. */ slug: string } | { to: "own"; slug: string } | { to: "play"; slug: string; /** What an 18+ check says is in the files. */ marks: MakerGame["contentMarks"] }
   | { to: "page"; slug: string; /** The game isn't out, so its page says who can play it now. */ soon: boolean };
 
 export function tries({ opensAt }: { opensAt: Date | null }, now = new Date(systemClock.epochMs()),
@@ -55,14 +55,17 @@ export function tries({ opensAt }: { opensAt: Date | null }, now = new Date(syst
       const row = TOKEN.test(token) ? await store.find(token) : null;
       if (!row) return { to: "stopped" };
       const { slug, state } = row.game;
-      const own = await ownGameOr404(createGames(), slug, viewer.userId).then(() => true, cause => {
-        if (cause instanceof GameError && cause.status === 404) return false;
+      const own = await ownGameOr404(createGames(), slug, viewer.userId).catch((cause: unknown) => {
+        if (cause instanceof GameError && cause.status === 404) return null;
         throw cause;
       });
       if (!lasts(row.madeAt)) return own ? { to: "renew", slug } : { to: "stopped" };
-      if (own) return { to: "own", slug };
+      if (own) return { to: testPlayPullId(own) ? "own" : "renew", slug };
       if (state !== "live") return { to: "missing" };
-      if ((await playtests({ opensAt }, undefined, now).viewOf(slug, viewer)).action === "play") return { to: "play", slug };
+      if ((await playtests({ opensAt }, undefined, now).viewOf(slug, viewer)).action === "play") {
+        const { ageRating, contentMarks, heldContentMarks } = row.game;
+        return { to: "play", slug, marks: ageRating === "age_18" ? contentMarks : heldContentMarks };
+      }
       return { to: "page", slug, soon: eligible(row.game, now, opensAt) };
     },
   };

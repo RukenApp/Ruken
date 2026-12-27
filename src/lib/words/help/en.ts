@@ -88,7 +88,7 @@ export const words = {
       "In Studio, choose your project. Under Which folder? write the folder that has index.html in it.",
       "Press Copy my game. Then, under Try it first, press Play it.",
     ],
-    size: "Ruken takes files up to 50 MB each, and 500 MB for the whole game.",
+    size: "Ruken takes files up to 50 MB each. The whole game can be up to 500 MB, in up to 1,500 files.",
     fixes: "If it doesn't start",
     fix: {
       "web-game": ["A black screen often means the game can't find a file. A name like /game.js should be game.js.", "Send the folder your build makes, not the one with your source code."],

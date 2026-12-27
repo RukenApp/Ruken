@@ -19,6 +19,8 @@ const request = (work: () => Promise<void>) => handle({
 beforeAll(async () => {
   database = await startTestDatabase();
   await seed(database.prisma as unknown as PrismaClient);
+  // A copy of files is never deleted, so every test shares this one.
+  await database.prisma.gamePull.create({ data: { id: UPDATE, gameId, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 1n, pulledAt: later(1), connectHosts: ["api.example.com"] } });
 }, 60000);
 afterAll(async () => { await database?.stop(); });
 
@@ -38,8 +40,7 @@ beforeEach(async () => {
   await db.tryLink.deleteMany();
   await db.playtester.deleteMany({ where: { gameId } });
   await db.gameReview.deleteMany({ where: { pullId: UPDATE } });
-  await db.game.update({ where: { id: gameId }, data: { state: "live", releasedAt: later(100), ageRating: "age_7", heldAgeRating: null, contentMarks: [], playtestAsking: true, pendingPullId: null } });
-  await db.gamePull.deleteMany({ where: { id: UPDATE } });
+  await db.game.update({ where: { id: gameId }, data: { state: "live", releasedAt: later(100), ageRating: "age_7", heldAgeRating: null, heldContentMarks: [], contentMarks: [], playtestAsking: true, pendingPullId: null } });
   await db.playtester.create({ data: { gameId, userId: player.userId, state: "in", via: "ask", decidedAt: now } });
 });
 
@@ -72,7 +73,7 @@ it("opens for the maker and the playtesters of a game that isn't out, and for no
   await request(async () => {
     const db = database.prisma, { token } = await at().linkOf(await mine());
     expect(await at().open(token, maker)).toEqual({ to: "own", slug });
-    expect(await at().open(token, player)).toEqual({ to: "play", slug });
+    expect(await at().open(token, player)).toEqual({ to: "play", slug, marks: [] });
     for (const viewer of [stranger, { ...stranger, isStaff: true }]) expect(await at().open(token, viewer)).toEqual({ to: "page", slug, soon: true });
     for (const state of ["asked", "declined", "removed"] as const) {
       await db.playtester.updateMany({ where: { gameId }, data: { state, askedAt: now, decidedAt: state === "asked" ? null : now } });
@@ -89,6 +90,8 @@ it("opens for the maker and the playtesters of a game that isn't out, and for no
     // One with no page names nothing to anyone but its maker.
     await db.game.update({ where: { id: gameId }, data: { state: "taken_off" } });
     expect(await at().open(token, player)).toEqual({ to: "missing" });
+    // It has nothing to try, which its try page knows what to do about.
+    expect(await at().open(token, maker)).toEqual({ to: "renew", slug });
     expect(at().has(await mine())).toBe(false);
   });
 });
@@ -105,6 +108,17 @@ it("sends each person who opens a link to their own place, and a signed out one 
     await expect(opening(token, { ...stranger, ageBand: "under16" })).rejects.toMatchObject({ status: 404 });
     await database.prisma.tryLink.updateMany({ data: { madeAt: later(-8) } });
     await expect(opening(token, maker)).rejects.toMatchObject({ status: 303, location: "/make/" + slug + "/try" });
+  });
+});
+
+it("says what is in the newest files when they are the ones for adults", async () => {
+  await request(async () => {
+    const db = database.prisma, { token } = await at().linkOf(await mine());
+    await db.game.update({ where: { id: gameId }, data: { pendingPullId: UPDATE, heldAgeRating: "age_18", heldContentMarks: ["gore"] } });
+    const unproven = { ...player, ageVerified: false };
+    expect(await opening(token, unproven)).toMatchObject({ gate: { marks: ["gore"] } });
+    await db.game.update({ where: { id: gameId }, data: { pendingPullId: null, heldAgeRating: null, heldContentMarks: [], ageRating: "age_18", contentMarks: ["drugs"] } });
+    expect(await opening(token, unproven)).toMatchObject({ gate: { marks: ["drugs"] } });
   });
 });
 
@@ -135,7 +149,6 @@ it("shows its page to the maker alone, and makes a new link only from this site 
 it("gives a playtester who tries the newest files, by the stricter age, and never ones staff sent back", async () => {
   await request(async () => {
     const db = database.prisma, live = (await mine()).livePullId!;
-    await db.gamePull.create({ data: { id: UPDATE, gameId, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 1n, pulledAt: later(1), connectHosts: ["api.example.com"] } });
     await db.game.update({ where: { id: gameId }, data: { pendingPullId: UPDATE, heldAgeRating: "age_16" } });
     const play = async (viewer: object) => {
       const started = await startPlay({ clock: new TestClock(now.toISOString()), repository: playRepository(), siteOrigin: "https://app.test", passSecret: "test",

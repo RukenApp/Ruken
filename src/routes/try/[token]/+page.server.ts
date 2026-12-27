@@ -26,9 +26,7 @@ export const load: PageServerLoad = async ({ locals, params, url, setHeaders, ge
   if (play.refused === "busy") error(429);
   if (play.refused === "unavailable") error(503);
   if (play.refused === "age-check") {
-    const game = await gamePage(slug, viewer);
-    if (game.state !== "ready") error(404);
-    return { ...screen, slug, gate: { marks: game.marks, initial: url.searchParams.has("checked") ? await checkResult(viewer) : undefined } };
+    return { ...screen, slug, gate: { marks: tried.marks, initial: url.searchParams.has("checked") ? await checkResult(viewer) : undefined } };
   }
   // The new files are for older people. The game they already test is still theirs.
   redirect(303, "/g/" + slug);

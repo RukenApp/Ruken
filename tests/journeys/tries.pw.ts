@@ -47,7 +47,7 @@ test("a maker tries a game before it is sent, on this screen or by its link, and
     await playing(page);
     await barUnderGame(page);
     await button(page, app.playCard.menu).press("Enter");
-    await button(page, app.common.back).click();
+    await button(page, app.playCard.back).click();
     await expect(page).toHaveURL(base + "/try");
 
     // Their phone opens the same test.
@@ -109,6 +109,22 @@ test("a playtester plays the newest files by the link, and anyone else can ask t
     await card.getByRole("button", { name: w.asking }).click();
     await waitForState(other.locator("[data-playtest]"), "asked");
     await expect(card).toBeHidden();
+    // They read it once: neither taking the ask back nor a reload brings it up again.
+    await button(other, maker.playtestNotes.stop).press("Enter");
+    await other.getByRole("dialog").getByRole("button", { name: maker.playtestNotes.stop, exact: true }).click();
+    await waitForState(other.locator("[data-playtest]"), "can-ask");
+    await expect(other.getByRole("dialog")).toHaveCount(0);
+    await other.reload();
+    await waitForState(other.locator("[data-playtest]"), "can-ask");
+    await expect(other).toHaveURL("/g/" + slug);
+    await expect(card).toHaveCount(0);
+    // A game that is out has no card, whatever the address says.
+    await openApp(other, "/g/test-orbit-hop?try");
+    await expect(other.getByRole("heading", { level: 1 })).toBeVisible();
+    await expect(card).toHaveCount(0);
+    await openApp(other, "/g/" + slug);
+    await button(other, maker.playtestNotes.ask).click();
+    await waitForState(other.locator("[data-playtest]"), "asked");
 
     await db.playtester.updateMany({ where: { gameId }, data: { state: "in", decidedAt: new Date() } });
     const asked: string[] = [];
@@ -123,7 +139,7 @@ test("a playtester plays the newest files by the link, and anyone else can ask t
     // What the game says they earned goes nowhere.
     await game.evaluate(() => (window as unknown as { ruken: { earn(code: string): void } }).ruken.earn("first"));
     await button(other, app.playCard.menu).press("Enter");
-    await button(other, app.common.back).click();
+    await button(other, app.playCard.back).click();
     await expect(other).toHaveURL("/g/" + slug);
     expect(asked.filter(path => /play\/(?!beat)|kit|report/.test(path))).toEqual([]);
     expect(await db.playSession.findFirstOrThrow({ where: { gameId, userId: { not: fixture.id } } })).toMatchObject({ basis: "playtest" });

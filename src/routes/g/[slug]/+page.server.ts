@@ -8,7 +8,7 @@ import { storeSlot } from "./store-slot.server.ts";
 import { talksSlot } from "./talks-slot.server.ts";
 import { tileOf } from "../../../features/store/store.ts";
 import { systemClock } from "../../../lib/clock.ts";
-import { playtests } from "../../../features/playtest/playtest.ts";
+import { eligible, playtests } from "../../../features/playtest/playtest.ts";
 import { feedViewer, withBadges } from "../../feed/viewer.server.ts";
 import { feedOf } from "../../../features/feed/feed.ts";
 import { checkResult, themeEditor } from "../../../features/games/games.ts";
@@ -23,6 +23,8 @@ export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
   const first = async () => withBadges(await feedOf(locals.root).pageForSlug(params.slug, ...await feedViewer(locals)), locals);
   const now = new Date(systemClock.epochMs());
   const soon = game.state === "ready" && !!game.released && game.released > now;
+  // By a try link they can't use. Its card says the game isn't out, so an old address says nothing once it is.
+  const tried = url.searchParams.has("try") && game.state === "ready" && eligible({ state: "live", releasedAt: game.released }, now, locals.root.opensAt);
   const [look, behind, actions, reviews, talks, thread, aiChecks, store] = await Promise.all([
     game.state === "ready" ? playtests(locals.root).viewOf(params.slug, locals.viewer) : null,
     game.state === "ready" && !editor && !adult ? first() : null,
@@ -36,5 +38,5 @@ export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
   const unseenLabel = behind?.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined;
   const asks = !!actions && !actions.own;
   const fans = game.state === "ready" && !editor && !soon && gate(locals.root, "/api/games/[slug]/fan-clips");
-  return { ...(fans && { fans: params.slug }), openHelpThreadId: asks ? thread : null, aiChecksHelp: asks ? aiChecks : null, editor, first: behind, unseenLabel, result, look, tried: url.searchParams.has("try"), soon, now, actions, reviews, talks, storeTile: store, staff: !!locals.viewer?.isStaff };
+  return { ...(fans && { fans: params.slug }), openHelpThreadId: asks ? thread : null, aiChecksHelp: asks ? aiChecks : null, editor, first: behind, unseenLabel, result, look, tried, soon, now, actions, reviews, talks, storeTile: store, staff: !!locals.viewer?.isStaff };
 };

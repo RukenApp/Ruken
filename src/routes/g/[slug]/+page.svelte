@@ -36,7 +36,15 @@
     return () => controller.abort();
   });
   let look = $derived(data.look);
-  let tried = $derived(data.tried);
+  // The game whose try card they have read. Kept when the page's data is read again.
+  let read = $state<string>();
+  const tried = $derived(data.tried && read !== page.params.slug);
+  function readTry() {
+    read = page.params.slug;
+    // A reload or a copied link doesn't show it again.
+    if (page.url.searchParams.has("try"))
+      void goto(resolve("/g/[slug]", { slug: page.params.slug! }), { replace: true, shallow: true, state: page.state });
+  }
   const words = getWords();
   const copy = pickActionWords(words.locale);
   const actions = $derived.by(() => {
@@ -248,7 +256,7 @@
       {/snippet}
       {#snippet notes(onplay)}
         {#if look && data.game.state === "ready"}
-          <PlaytestNotes bind:look game={data.game} soon={data.soon} {tried} onseen={() => tried = false} {onplay} {visit} />
+          <PlaytestNotes bind:look game={data.game} soon={data.soon} {tried} onseen={readTry} {onplay} {visit} />
         {/if}
       {/snippet}
     </GamePageScreen>

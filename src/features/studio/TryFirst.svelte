@@ -35,8 +35,9 @@
           busy = true;
           failed = false;
           return async ({ result, update }) => {
-            await update();
-            failed = result.type !== "success";
+            // Kit would put its error page in place of this one.
+            failed = result.type === "error" || result.type === "failure";
+            if (!failed) await update();
             busy = false;
           };
         }}>
