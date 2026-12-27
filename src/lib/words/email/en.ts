@@ -3,6 +3,7 @@ export const words = {
   wrong: "That email doesn't look right. Check it and try again.",
   way: "Phone or email", ways: { phone: "Phone", email: "Email" },
   live: "Where you live", changeCountry: "Change country",
+  noTexts: (country: string) => `We can't text ${country} yet.`, emailOnly: "Email only",
   texts: "Texts often don't arrive in China.", useEmail: "Use email",
   /** The getting-in cards for someone who picked Email. What isn't here reads the same. */
   gettingIn: {

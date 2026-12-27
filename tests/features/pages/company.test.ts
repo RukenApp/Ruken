@@ -1,6 +1,9 @@
 import { expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 import { minAgeIn, OPEN_COUNTRIES } from "../../../src/features/accounts/countries.ts";
+import { ADULT_AGE, YOUNGER_PLACES } from "../../../src/lib/account-rules.ts";
+import { words as legal } from "../../../src/lib/words/legal/en.ts";
+import { words as inbox } from "../../../src/lib/words/inbox/en.ts";
 import { colourCodes, shown } from "../../../src/features/pages/company/colours.ts";
 import { dayOf, newestFirst, posts } from "../../../src/features/pages/company/posts.ts";
 import { publicMenu } from "../../../src/features/pages/frame/menu.ts";
@@ -21,10 +24,23 @@ it("says what Ruken never does in Help's words", () => {
 });
 
 it("says how old someone must be, and every place that asks for more", () => {
+  // Terms, Privacy and About name one group of places for everyone under 18, so an open country is in it or asks for 18.
+  const young = OPEN_COUNTRIES.filter(({ code }) => minAgeIn(code, null) < ADULT_AGE).map(({ code, name }) => code === "US" ? "the " + name : name);
+  expect(young.join(" and ")).toBe(YOUNGER_PLACES);
+  expect(OPEN_COUNTRIES.every(({ code }) => [minAgeIn(null, null), ADULT_AGE].includes(minAgeIn(code, null)))).toBe(true);
   const older = OPEN_COUNTRIES.flatMap(({ code, subdivisions = [] }) =>
     subdivisions.filter(place => minAgeIn(code, place.code) !== minAgeIn(code, null))
       .map(place => `, or ${minAgeIn(code, place.code)} and up in ${place.name}`));
-  expect<string>(words.about.ages).toBe(`Ruken is for people ${minAgeIn(null, null)} and up${older.join("")}.`);
+  expect<string>(words.about.ages).toBe(`Ruken is for people ${minAgeIn(null, null)} and up${older.join("")}. Outside ${YOUNGER_PLACES}, it's for people ${ADULT_AGE} and up.`);
+});
+
+it("names every open country in the Terms and Privacy, and has a help line for each", () => {
+  const names = OPEN_COUNTRIES.map(({ code, name }) => code === "US" ? "the " + name : name);
+  const said = `Sign-up is open in ${names.slice(0, -1).join(", ")} and ${names.at(-1)}.`;
+  expect<readonly string[]>(legal.terms.who.bullets).toContain(said);
+  expect<readonly string[]>(legal.privacy.texts.bullets).toContain(said);
+  // Canada shares the United States' number.
+  for (const { code } of OPEN_COUNTRIES) if (code !== "CA") expect(inbox.care.help).toHaveProperty(code);
 });
 
 // Section 7 of the public pages spec: each of these isn't true today, or nothing backs it.

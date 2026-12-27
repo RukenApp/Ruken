@@ -160,6 +160,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-email.pw.ts` › `a teen joins with an email, asks a parent by email, forgets the password and signs back in`
 - `tests/journeys/accounts-email.pw.ts` › `someone with a phone number adds an email in Settings, then signs in with it`
 - `tests/journeys/accounts-email.pw.ts` › `a closed country takes an email to tell, and China points to email`
+- `tests/journeys/accounts-email.pw.ts` › `an adult in Australia joins with an email, and someone of 17 can't`
 - `tests/journeys/accounts-codes.pw.ts` › `a mistyped number is changed, a wrong code says so, and only the newest code joins`
 - `tests/journeys/accounts-codes.pw.ts` › `someone who already has an account is led from joining to signing in`
 - `tests/journeys/accounts-codes.pw.ts` › `three wrong codes stop a new password until another code is sent`

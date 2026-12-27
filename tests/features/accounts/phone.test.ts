@@ -1,9 +1,11 @@
 import { describe, expect, it } from "bun:test";
+import { textsReach } from "../../../src/features/accounts/countries.ts";
 import {
   countryOf,
   hashNumber,
   isMadeUpNumber,
   OPEN_COUNTRIES,
+  typedNumber,
   shownAs,
   toE164,
 } from "../../../src/features/accounts/phone.ts";
@@ -66,10 +68,12 @@ describe("isMadeUpNumber", () => {
 });
 
 describe("the open countries", () => {
-  it("are the United States and Canada, each with its dialing code", () => {
+  it("are the United States, Canada, Australia and New Zealand, each with its dialing code", () => {
     expect(OPEN_COUNTRIES.map((country) => [country.code, country.dialing])).toEqual([
       ["US", "+1"],
       ["CA", "+1"],
+      ["AU", "+61"],
+      ["NZ", "+64"],
     ]);
   });
 
@@ -78,6 +82,12 @@ describe("the open countries", () => {
     expect(countryOf("GB")).toBeNull();
     expect(countryOf("")).toBeNull();
     expect(countryOf("us")).toBeNull();
+  });
+
+  it("take an email alone where we send no texts, so no number from there is anybody's", () => {
+    expect(OPEN_COUNTRIES.filter(country => !textsReach(country)).map(({ code, emailOnly }) => [code, emailOnly])).toEqual([["AU", true], ["NZ", true]]);
+    expect(typedNumber("AU", "0412 345 678")).toBeNull();
+    expect(typedNumber("US", "312 555 0142")).toBe("+13125550142");
   });
 });
 

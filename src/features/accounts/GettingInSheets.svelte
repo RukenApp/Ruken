@@ -21,7 +21,7 @@
   import { dialedNumber, rejectedCode } from "./getting-in.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { resolve } from "$app/paths";
-  import { COUNTRIES, minAgeIn, regionSetsAge } from "./countries.ts";
+  import { COUNTRIES, minAgeIn, regionSetsAge, textsReach } from "./countries.ts";
   import { validHandle } from "./handle.ts";
 
   const formId = $props.id();
@@ -47,7 +47,6 @@
   /** Opened again halfway, so whether a phone number told us where they live isn't known. */
   const cameBack = untrack(() => !!signedIn && !!resume);
   let isAdult = $state(untrack(() => adult));
-  let way = $state<Way>(initial?.way ?? "phone");
   /** Whether "Use email" was pressed. It goes away with the press, so the caret moves to the box it made. */
   let toEmail = $state(false);
   const ways = [{ value: "phone", label: e.ways.phone }, { value: "email", label: e.ways.email }] as const;
@@ -66,6 +65,8 @@
   const years = Array.from({ length: 121 }, (_, i) => thisYear - i);
   const birthday = $derived(year && month && day ? w.date(words.field.months[Number(month) - 1]!, day, year) : isAdult ? w.adult : w.minor);
   let selected = $state(untrack(() => COUNTRIES.find(c => c.code === country && (sample || c.open)) ?? COUNTRIES[0]!));
+  // Where we send no texts, an email is the only way in.
+  let way = $state<Way>(untrack(() => initial?.way ?? (selected.emailOnly ? "email" : "phone")));
   let subdivision = $state(untrack(() => selected.subdivisions?.find(r => r.code === region)?.code ?? ""));
   const regions = $derived(selected.subdivisions?.map(r => ({ value: r.code, label: r.name })) ?? []);
   const asksRegion = $derived(sheet === "about" ? !!selected.subdivisionKind : sheet === "signup" && regionSetsAge(selected));
@@ -127,6 +128,11 @@
     picker = null;
     edit();
   }
+  function useEmail() {
+    way = "email";
+    toEmail = true;
+    edit();
+  }
   function edit() {
     if (busy) return;
     reason = "";
@@ -174,8 +180,9 @@
     if (sheet === "forgot" && reason === "nophone") return turn("signup");
     if (sheet === "young" || reason === "told") return close();
     if (sheet === "parentsent" && !resend) return ondone?.();
-    if ((sheet === "signin" || sheet === "forgot") && way === "phone" && !selected.open) { reason = "nophone"; return; }
+    if ((sheet === "signin" || sheet === "forgot") && way === "phone" && !textsReach(selected)) { reason = "nophone"; return; }
     if (sheet === "signup" && !selected.open) return turn("nocountry");
+    if (sheet === "signup" && way === "phone" && selected.emailOnly) return useEmail();
     if (sheet === "signup" && !(day && year && month)) { reason = "nobday"; return; }
     if (sheet === "signup" && asksRegion && !subdivision) { reason = "noprovince"; return; }
     if (!resend && fresh && (password.length < 8 || password.length > 128)) { reason = "short"; return; }
@@ -324,8 +331,8 @@
             <div class="region field live">{e.live}<ListPick label={e.live} choices={places} value={selected.code} onopen={() => list("country", places)} /></div>
           {/if}
           {#if asksRegion}{@render regionPick()}{/if}
-          {#if way === "phone" && selected.code === "CN"}
-            <p>{e.texts} <Button variant="link" onclick={() => { way = "email"; toEmail = true; edit(); }}>{e.useEmail}</Button></p>
+          {#if way === "phone" && (selected.emailOnly || selected.code === "CN")}
+            <p>{selected.emailOnly ? e.noTexts(selected.name) : e.texts} <Button variant="link" onclick={useEmail}>{e.useEmail}</Button></p>
           {:else if !reason || reason === "blank"}<p class="explain">{by.hint(minAge)}</p>{/if}
         {:else if sheet === "name"}
           <TextField label={w.display} bind:value={name} most={40} />

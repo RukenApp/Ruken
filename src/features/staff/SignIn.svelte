@@ -16,7 +16,7 @@
   import QRBox from "../../lib/ui/QRBox.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { COUNTRIES } from "../accounts/accounts.browser.ts";
+  import { COUNTRIES, textsReach } from "../accounts/accounts.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import type { Door, DoorProblem } from "./rooms/sign-in.browser.ts";
   import StaffPage from "./StaffPage.svelte";
@@ -28,7 +28,7 @@
   const s = pickStaffWords(words.locale), w = s.signIn;
   const initial = untrack(() => sample);
   const newPassword = () => visit("/forgot-password?next=/staff/sign-in");
-  const choices = COUNTRIES.map(c => ({ value: c.code, label: c.name, aside: c.open ? c.dialing : c.dialing + " · " + a.closed }));
+  const choices = COUNTRIES.map(c => ({ value: c.code, label: c.name, aside: textsReach(c) ? c.dialing : c.dialing + " · " + a.closed }));
 
   let country = $state(COUNTRIES.find(c => c.open) ?? COUNTRIES[0]!);
   let phone = $state(""), password = $state(""), code = $state(initial?.code ?? "");

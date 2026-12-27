@@ -121,7 +121,7 @@
           {:else}<Button wide variant="quiet" state={stateOf("care-details")} busyWord={w.showing} onclick={event => { opener = event.currentTarget as HTMLElement; show(); }}>{w.show}</Button>{/if}
         </div>
         {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
-        <Button wide state={stateOf("care-write")} busyWord={shell.saving} onclick={event => ask(event, { message: careLines(inbox, card.canada) }, () => answer("care-write"))}>{w.send}</Button>
+        <Button wide state={stateOf("care-write")} busyWord={shell.saving} onclick={event => ask(event, { message: careLines(inbox, card.country) }, () => answer("care-write"))}>{w.send}</Button>
         <Button wide variant="quiet" state={stateOf("care-leave")} busyWord={shell.saving} onclick={event => { opener = event.currentTarget as HTMLElement; answer("care-leave"); }}>{post?.up && !after ? staff.leave : w.close}</Button>
         {#if post && !after}
           {#if warned}<HarmLine id={warned} {owner} beside={postKind && post.up ? "post" : "other"} address={at} />{/if}

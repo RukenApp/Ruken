@@ -39,7 +39,7 @@
     { ...flag, id: "flag-reply", kind: "reply", title: null, words: "You're the worst player ever.", to: "I keep falling on the second level.", ai: { state: "unsure", verdict: "unsure", saw: "hateful" } },
     { ...flag, id: "flag-own", kind: "review", title: null, words: "Too hard for me.", ai: { state: "unsure", verdict: "unsure", saw: "other" }, own: "on_your_game" }],
     floods: [flood, { ...flood, id: "flood-old", name: "Bartholomew Featherstonehaugh-Cholmondeley", account: null, n: 1214, since: "2026-12-15T14:00Z" }] };
-  const said: CareCard = { id: "care", name: "Pebble", kind: "reply", thingId: "carereply", canada: false, since: "2026-12-17T17:20Z", wroteAt: null, account: flood.account, own: null,
+  const said: CareCard = { id: "care", name: "Pebble", kind: "reply", thingId: "carereply", country: "US", since: "2026-12-17T17:20Z", wroteAt: null, account: flood.account, own: null,
     post: { words: "I don't want to be here any more.", picture: null, game: "Moss Runner", to: "Are you coming back to play?", address: "/g/moss-runner/talks/sample", version: "sample", up: true, changed: false } };
   const careOf = (...cards: CareCard[]): CareQueue => ({ steps: [...pickStaffWords("en").how.first.care.steps], cards, more: false });
   const needy: CareQueue = { ...careOf(said, { ...said, id: "care-picture", kind: "photo", name: "Fast Frog", since: "2026-12-17T15:00Z", wroteAt: "2026-12-14T15:00Z", post: { ...said.post!, words: null, picture: photo, to: null, address: "/@fastfrog", changed: true } },
@@ -56,8 +56,8 @@
 <Story asChild name="Held someone may need help, no lock yet"><Held {onback} view={{ ...view, locks: false, care: needy }} /></Story>
 <Story asChild name="Held someone may need help, no lock yet, owner"><Held {onback} view={{ ...view, owner: true, locks: false, care: needy }} /></Story>
 <Story asChild name="Held only someone who may need help"><Held {onback} view={{ ...view, rows: [], care: careOf(said) }} /></Story>
-<Story asChild name="Held send our message"><Held {onback} view={{ ...view, rows: [], care: careOf(said) }} sample={{ post: { message: careLines(pickInboxWords("en"), false) } }} /></Story>
-<Story asChild name="Held send our message to Canada"><Held {onback} view={{ ...view, rows: [], care: careOf({ ...said, canada: true }) }} sample={{ post: { message: careLines(pickInboxWords("en"), true) } }} /></Story>
+<Story asChild name="Held send our message"><Held {onback} view={{ ...view, rows: [], care: careOf(said) }} sample={{ post: { message: careLines(pickInboxWords("en"), "US") } }} /></Story>
+<Story asChild name="Held send our message to Canada"><Held {onback} view={{ ...view, rows: [], care: careOf({ ...said, country: "CA" }) }} sample={{ post: { message: careLines(pickInboxWords("en"), "CA") } }} /></Story>
 <Story asChild name="CareCards what 911 needs">{@render needs({ details: { phone: "(312) 555-0100", place: "Illinois, United States" } })}</Story>
 <Story asChild name="CareCards what 911 needs, email alone">{@render needs({ details: { phone: null, email: "dana@example.com", place: "Illinois, United States" } })}</Story>
 <Story asChild name="CareCards nothing for 911">{@render needs({ details: { phone: null, place: null } })}</Story>

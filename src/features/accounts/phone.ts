@@ -1,5 +1,5 @@
 import { createHmac } from "node:crypto";
-import { countryOf } from "./countries.ts";
+import { countryOf, textsReach } from "./countries.ts";
 
 // A phone number, written one way. People type theirs many ways, and one number must be one account, so
 // everything that stores or looks up a number first writes it as E.164 (a "+", then 8 to 15 digits).
@@ -51,14 +51,14 @@ export function hashNumber(number: string, secret: string): string {
 export { OPEN_COUNTRIES, countryOf } from "./countries.ts";
 
 /**
- * The number a form's country and phone fields name, as E.164, or null for a closed country or a number that cannot be
+ * The number a form's country and phone fields name, as E.164, or null for a country we don't text or a number that cannot be
  * one. A number typed with its own "+" (or "00") names its own country, so it must still start with the dialing code of
  * the open country that was picked: "+44 ..." under United States is a closed country's number, and is refused here
  * before anything is kept or texted.
  */
 export function typedNumber(countryCode: string, phone: string): string | null {
   const country = countryOf(countryCode);
-  if (country === null) return null;
+  if (country === null || !textsReach(country)) return null;
   const number = toE164(country.dialing, phone);
   return number !== null && number.startsWith(country.dialing) ? number : null;
 }

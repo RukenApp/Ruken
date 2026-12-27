@@ -186,8 +186,8 @@ test("words about danger go straight to a person, with the help lines beside the
     await ask(page, "I want to hurt myself");
     await waitForState(chat(page), "waiting");
     await expect(chat(page).locator('[data-from="helper"]')).toHaveCount(0);
-    await expect(page.getByRole("link", { name: inbox.care.call })).toHaveAttribute("href", "tel:988");
-    await expect(page.getByRole("link", { name: inbox.care.text })).toHaveAttribute("href", "sms:988");
+    await expect(page.getByRole("link", { name: inbox.care.help.US.call })).toHaveAttribute("href", "tel:988");
+    await expect(page.getByRole("link", { name: inbox.care.help.US.text })).toHaveAttribute("href", "sms:988");
     await checkPage(page);
     expect(await account.db.rukenChat.findFirst({ where: { userId: account.id } })).toMatchObject({ state: "waiting", why: "danger" });
   } finally { await finish(account); }

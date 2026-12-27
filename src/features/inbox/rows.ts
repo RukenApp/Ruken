@@ -1,6 +1,6 @@
 import { pickHelpChatWords } from "../../lib/words/helpchat/index.ts";
 import { pickCreatorsWords, type CreatorsWords } from "../../lib/words/creators/index.ts";
-import { careLines, type InboxWordsShape } from "../../lib/words/inbox/index.ts";
+import { careLines, helpIn, type InboxWordsShape } from "../../lib/words/inbox/index.ts";
 import type { ProfileWords } from "../../lib/words/profiles/index.ts";
 import type { IconName } from "../../lib/ui/icons.ts";
 
@@ -54,8 +54,8 @@ export interface InboxRow {
     cents?: number;
     /** The strike it is about, to ask us to look again. */
     strike?: string;
-    /** They live in Canada, which has one more help line. */
-    canada?: boolean;
+    /** Where they live, which says whose help line to show. */
+    country?: string | null;
   };
 }
 
@@ -104,8 +104,8 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
   const base = "/g/" + row.slug;
   const talk = base + "/talks/" + row.targetId;
   const time = ago(Date.parse(asOf) - Date.parse(row.at));
-  function item(title: string, line: string | undefined, link: string | null, icon?: IconName, quote?: string, strike?: string, care?: string[]) {
-    return { title, line, href: link, icon, quote, time, name, strike, care,
+  function item(title: string, line: string | undefined, link: string | null, icon?: IconName, quote?: string, strike?: string, care?: string[], help?: ReturnType<typeof helpIn>) {
+    return { title, line, href: link, icon, quote, time, name, strike, care, help,
       photo: row.photoKey ? "/media/" + row.photoKey : undefined };
   }
   switch (row.kind) {
@@ -148,7 +148,7 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
       return item(notice[event], game ? notice.of(game) : undefined, row.targetId ? "/studio/creator/clip/" + row.targetId : null,
         event === "shown" ? "check" : "info", line);
     }
-    case "care": return item(w.care.title, undefined, null, "heart", undefined, undefined, careLines(w, !!extra.canada));
+    case "care": return item(w.care.title, undefined, null, "heart", undefined, undefined, careLines(w, extra.country ?? null), helpIn(w, extra.country ?? null));
     case "parent_answer": return extra.answer === "yes"
       ? item(w.parentAgreed, w.learns, "/me/feed", "check")
       : item(w.parentDeclined, w.same, "/me/feed", "bell");

@@ -10,7 +10,7 @@
   const asked = message("1", "member", "My code never came. I tried it twice.");
   const helped = message("2", "helper", "Check the phone number is right.\nThen tap Send it again.", { page: { href: "/help/acode", title: "I didn't get my code" } });
   const answered = message("3", "person", "It was stuck on our side. It's fixed now, so tap Send it again and it'll come.", { name: "Jo" });
-  const make = (state: Chat["state"], messages: ChatMessage[], more: Partial<Chat> = {}): Chat => ({ id: "example", state, asks: false, has: null, danger: false, closed: false, messages, ...more });
+  const make = (state: Chat["state"], messages: ChatMessage[], more: Partial<Chat> = {}): Chat => ({ id: "example", state, asks: false, has: null, danger: false, country: "US", closed: false, messages, ...more });
   const helper = make("helper", [asked, helped]), waiting = make("waiting", [asked, helped]), person = make("answered", [asked, helped, answered], { has: "Jo" });
   const long = "My save is gone after the update and I had played for eleven hours. ".repeat(5).trim();
 </script>

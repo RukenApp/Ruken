@@ -1012,6 +1012,7 @@ export const words = {
         "Could their life be in danger now? Call 911 at once, at any hour. You don't need anyone's yes.",
         "That is when they say that they're doing it now or have hurt themselves, that they have a plan and what they need for it or a time, or that this is goodbye.",
         "On the call, say first which state or province they live in, and ask to be passed on. Say what they wrote and when, and give their phone number or email. We have no home address.",
+        "911 can't send help to another country. If they live outside the United States and Canada, tell the owner at once, and ask that country's police to check on them.",
         "Then tell the owner, and add a note to their account: who you called, when, and what you shared. Someone in Canada must be told in writing what we shared, and the owner says who does that.",
         "Nobody has to call? Send them our message. Never answer under the post.",
         "\"I died again\" about a game is game talk. Leave it up. If you can't tell, treat it as real, even when it sounds like a joke.",
