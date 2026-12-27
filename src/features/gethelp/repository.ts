@@ -187,7 +187,7 @@ function studioNotices(userId: string, now: Date) {
       WHERE "userId" = ${userId} AND (studio OR EXISTS (SELECT 1 FROM "Studio" WHERE "userId" = ${userId}))
       UNION ALL
       -- Whoever started the studio didn't join it.
-      SELECT m."userId", 'joined', m."joinedAt", coalesce(p.name, u.name) FROM "StudioMember" m JOIN "Studio" t ON t."userId" = m."studioId"
+      SELECT md5(m."studioId" || ':' || m."userId"), 'joined', m."joinedAt", coalesce(p.name, u.name) FROM "StudioMember" m JOIN "Studio" t ON t."userId" = m."studioId"
       JOIN "User" u ON u.id = m."userId" AND u.status = 'active' LEFT JOIN "MakerPage" p ON p."userId" = u.id
       WHERE m."studioId" = ${userId} AND m."joinedAt" > t."startedAt"
     ) n LEFT JOIN "InboxState" s ON s."userId" = ${userId}

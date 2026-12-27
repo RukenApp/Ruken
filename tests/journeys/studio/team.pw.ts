@@ -84,7 +84,7 @@ test("someone starts a studio and asks a friend on, who sees its numbers and not
       await mia.button("Send invite").press("Enter");
     };
     await send("nobody-" + mia.id.slice(0, 8));
-    await expect(page.getByRole("dialog")).toContainText("Nobody on Ruken has that name.");
+    await expect(page.getByRole("dialog")).toContainText("You can't ask anyone by that name.");
     await checkPage(page);
     await page.getByLabel("Their Ruken name or link").fill("ruken.io/@" + jo.handle);
     await mia.button("Send invite").press("Enter");

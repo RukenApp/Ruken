@@ -21,10 +21,10 @@ export const handleFrom = (name: string) =>
 
 /**
  * Why nothing changed. `person`: nobody on Ruken who can be asked has that address. It never says that they exist, blocked the asker or are
- * under 18. `young`: someone under 18 can't be an Owner. `last`: the only Owner has to say who takes over. `gone`: the studio, the person or
+ * under 18. `young`: who presses is under 18. `notOwner`: who they picked can't be an Owner now, and never why. `last`: the only Owner has to say who takes over. `gone`: the studio, the person or
  * the invite isn't there any more, or it isn't theirs to change.
  */
-export type TeamProblem = "name" | "handle" | "taken" | "most" | "young" | "person" | "member" | "asked" | "full" | "last" | "gone" | "many";
+export type TeamProblem = "name" | "handle" | "taken" | "most" | "young" | "notOwner" | "person" | "member" | "asked" | "full" | "last" | "gone" | "many";
 export type Outcome<T = object> = ({ done: true } & T) | { problem: TeamProblem };
 
 export interface TeamPerson {
@@ -34,8 +34,8 @@ export interface TeamPerson {
   role: TeamRole;
   you: boolean;
   shown: boolean;
-  /** Whether they can be made an Owner: they are 18 or over, and here. */
-  mayOwn: boolean;
+  /** Whether they can be made an Owner: they are 18 or over, here, and not on hold. Only for an Owner to read. */
+  mayOwn?: boolean;
 }
 export interface TeamView {
   id: string;

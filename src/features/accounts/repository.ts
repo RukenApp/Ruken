@@ -1038,12 +1038,15 @@ export async function closeStudio(tx: AccountTx, studioId: string, now: Date) {
   await recountPostsOf(tx, await lockPostsOf(tx, studioId));
 }
 
+/** Not on hold for good. An Owner on a hold that ends keeps their studio through it. */
+export const notForGood = { holds: { none: { liftedAt: null, until: null } } } satisfies Prisma.UserWhereInput;
 /** Who can be the Owner of a studio: a grown-up who is here and not on hold. */
 export const mayOwn = (now: Date) => ({ status: "active", adultOn: { lte: new Date(chicagoDayOf(now.getTime())) }, holds: { none: heldAt(now) } }) satisfies Prisma.UserWhereInput;
 
 /**
  * Takes someone who is being deleted off every team. A studio they alone owned goes to whoever has been on its team the longest and may
- * own it. With nobody, it closes and its games go to Ruken.
+ * own it. With nobody, it closes and its games go to Ruken. Another Owner who asked to be deleted counts until they are: they can still come
+ * back, and when they don't, this runs for them.
  */
 export async function leaveStudios(tx: AccountTx, userId: string, now: Date) {
   await tx.studioInvite.deleteMany({ where: { OR: [{ userId }, { byId: userId }] } });
@@ -1052,7 +1055,7 @@ export async function leaveStudios(tx: AccountTx, userId: string, now: Date) {
     // Every change to a team holds the studio's account first.
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${studioId} FOR NO KEY UPDATE`;
     const { count } = await tx.studioMember.deleteMany({ where: { studioId, userId } });
-    if (!count || await tx.studioMember.count({ where: { studioId, role: "owner", user: { status: { in: ["active", "pending_deletion"] } } } })) continue;
+    if (!count || await tx.studioMember.count({ where: { studioId, role: "owner", user: { status: { in: ["active", "pending_deletion"] }, ...notForGood } } })) continue;
     const next = await tx.studioMember.findFirst({ where: { studioId, user: mayOwn(now) }, orderBy: [{ joinedAt: "asc" }, { userId: "asc" }], select: { userId: true } });
     if (next) await tx.studioMember.update({ where: { studioId_userId: { studioId, userId: next.userId } }, data: { role: "owner", handedAt: now } });
     else await closeStudio(tx, studioId, now);

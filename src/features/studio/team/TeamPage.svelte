@@ -35,7 +35,7 @@
   const owner = $derived(team.role === "owner"), me = $derived(team.people.find(({ you }) => you));
   const said = $derived(wrongOf(problem, w)), heirs = $derived(team.people.filter(person => !person.you && person.mayOwn));
   const heir = $derived(heirs.find(({ handle }) => handle === next)), name = $derived(who?.name ?? "");
-  const roles = $derived(ROLES.toReversed().map(value => ({ value, title: w.role[value], line: value === "owner" && open === "role" && !who?.mayOwn ? c.young : w.roleLine[value], off: value === "owner" && open === "role" && !who?.mayOwn })));
+  const roles = $derived(ROLES.toReversed().map(value => ({ value, title: w.role[value], line: value === "owner" && open === "role" && !who?.mayOwn ? c.notOwner : w.roleLine[value], off: value === "owner" && open === "role" && !who?.mayOwn })));
   const ends = $derived([...heirs.map(({ handle, name }) => ({ value: handle, title: name, line: l.heir })),
     { value: "*keep", title: l.keep, line: l.keepLine }, { value: "*off", title: l.off, line: l.offLine }]);
 

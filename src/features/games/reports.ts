@@ -40,8 +40,9 @@ export function createReports(repository: ReturnType<typeof reportRepository>, c
   return {
     mine: repository.mine,
     withdraw: repository.withdraw,
-    async save(userId: string, game: { id: string; makerUserId: string }, input: ReportInput) {
-      if (userId === game.makerUserId) return "own" as const;
+    async save(viewer: Parameters<typeof isTheirs>[0] & { userId: string }, game: { id: string; makerUserId: string }, input: ReportInput) {
+      const { userId } = viewer;
+      if (isTheirs(viewer, game.makerUserId)) return "own" as const;
       for (const { name, rule } of limits.rules) {
         const limit = await repository.limiter.hit(`api:report:${name}:${userId}`, rule);
         if (!limit.allowed) return { limited: limit.retryAfterSeconds };
@@ -87,5 +88,5 @@ export async function saveReport(viewer: Viewer, slug: string, input: ReportInpu
   const repository = reportRepository(clock);
   const game = await repository.visibleGame(slug, viewer);
   if (!game) return "missing" as const;
-  return createReports(repository, clock).save(viewer.userId, game, input);
+  return createReports(repository, clock).save(viewer, game, input);
 }

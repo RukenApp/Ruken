@@ -42,7 +42,7 @@ export const words = {
     ownerYes: "Make Owner", keep: "Keep it as it is",
     removeAsk: (name: string) => `Remove ${name} from the team?`, removeLine: (name: string) => `${name} can't open the studio's games any more. What ${name} made stays.`, removeYes: "Remove",
     saved: { owner: (name: string) => `${name} is an Owner now`, numbers: (name: string) => `${name} can now see numbers only` }, removed: (name: string) => `${name} is off the team`,
-    young: "Only someone 18 or over can be an Owner.",
+    notOwner: "They can't be an Owner right now.",
   },
   leave: {
     ask: (studio: string) => `Leave ${studio}?`, line: "You can't open its games any more. An Owner can ask you back.", yes: "Leave", stay: "Stay on the team",
@@ -69,7 +69,7 @@ export const words = {
   wrong: {
     name: "Give it a name of 1 to 40 letters.", handle: "Use 3 to 30 small letters or numbers.", taken: "That address is taken. Try another one.",
     most: "You own as many studios as one person can.", young: "You have to be 18 or over for this.",
-    person: "Nobody on Ruken has that name. Check the spelling, or ask them for their ruken.io link.",
+    person: "You can't ask anyone by that name. Check the spelling, or ask them for their ruken.io link.", notOwner: "They can't be an Owner right now.",
     member: "They're already on the team.", asked: "They have an invite already. It waits for their yes.", full: "The team is full.",
     last: "Say who takes over first.", gone: "That changed while you were looking. Load the page again.", many: "That's a lot at once. Wait a while and try again.",
     failed: "That didn't go through. Check your Wi-Fi or data, then try again.", signedOut: "You're signed out. Sign in and try again.",

@@ -240,7 +240,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
     });
     if (change.under && !parent) return 404;
     if (talk.closedAt) return 409;
-    if (!mayPost(maker, played?.gameId === talk.gameId ? played.seconds : 0)) return 403;
+    if (!mayPost(isTheirs(viewer, talk.game.makerUserId), played?.gameId === talk.gameId ? played.seconds : 0)) return 403;
     const parentId = parent ? parent.parentId ?? parent.id : null;
     const result = await tx.talkReply.create({ data: { id: nextId?.(), talkId, userId, parentId, words: change.words, ...dates },
       select: { id: true } });

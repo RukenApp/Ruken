@@ -45,6 +45,12 @@ it("gates by counted play, replays committed ids, and restricts ownership and ma
   const id = "a".repeat(24), command = key(), fixed = talkRepository(clock, () => id);
   expect(await startTalk(repo, staff, key(), game.slug, topic)).toBe(403);
   expect(await reply(repo, staff, key(), talkId, input)).toBe(403);
+  // Someone on the studio's team answers as themselves, as its maker can, and still can't pin or close.
+  const team = { ...staff, teams: [{ id: maker.userId, name: "Fern", handle: "fern", role: "owner" as const, working: false }] };
+  const said = await reply(repo, team, key(), talkId, input);
+  expect(said).toHaveProperty("result");
+  expect(await makerTalk(repo, team, key(), game.id, talkId, "pin", true)).toBe(404);
+  await deletePost(repo, staff, key(), { replyId: (said as { result: { id: string } }).result.id });
   expect(await startTalk(fixed, maker, command, game.slug, topic)).toEqual({ result: { id } });
   expect(await startTalk(fixed, maker, command, game.slug, topic)).toEqual({ result: { id } });
   expect(await startTalk(fixed, maker, command, game.slug, { ...topic, title: "Other" })).toBe(409);

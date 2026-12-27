@@ -117,10 +117,14 @@ it("says the same of everyone who can't be asked", async () => {
   for (const who of ["nobody-here", "", blocked, blocker, hidden, going, kid, held, otherHandle]) expect(await inside(() => invite(mia, id, who, "numbers", clock)), who).toEqual({ problem: "person" });
   // A friend can ask someone under 18, and never as an Owner.
   await befriend(mia, kid);
-  expect(await inside(() => invite(mia, id, kid, "owner", clock))).toEqual({ problem: "young" });
+  expect(await inside(() => invite(mia, id, kid, "owner", clock))).toEqual({ problem: "notOwner" });
   await join(mia, id, kid);
-  expect(await inside(() => setRole(mia, id, kid, "owner", clock))).toEqual({ problem: "young" });
+  expect(await inside(() => setRole(mia, id, kid, "owner", clock))).toEqual({ problem: "notOwner" });
   expect((await inside(() => teamView(mia, id, clock)))?.people.find(one => one.handle === kid)).toMatchObject({ mayOwn: false, photo: null });
+  // Who only sees numbers isn't told whose age or account keeps them from more.
+  const jo = await person("jo");
+  await join(mia, id, jo);
+  expect((await inside(() => teamView(jo, id, clock)))?.people.some(one => "mayOwn" in one)).toBe(false);
 });
 
 it("lets only an Owner change the team, and each person say if they are shown", async () => {
@@ -159,7 +163,7 @@ it("opens a studio's games to its team only, and to someone who sees numbers onl
   for (const [route, method, at] of [["/make", "GET", null], ["/make/[game]", "GET", slug], ["/make/[game]/numbers", "GET", slug], ["/make/[game]/reviews", "HEAD", slug], ["/api/v1/games", "GET", null]] as const)
     expect(await act(jo, route, method, at), route).toBe(id);
   for (const [route, method, at] of [["/make", "POST", null], ["/make/new", "GET", null], ["/make/page", "GET", null], ["/make/[game]/store", "GET", slug], ["/make/[game]/numbers", "POST", slug],
-    ["/make/inbox", "GET", null], ["/api/make/[game]/state", "POST", slug], ["/api/inbox/studio", "GET", null], ["/api/v1/games/[game]/files", "PUT", slug], ["/api/v1/page", "GET", null]] as const)
+    ["/make/inbox", "GET", null], ["/api/make/[game]/state", "POST", slug], ["/api/inbox/studio", "GET", null], ["/api/v1/games/[game]", "GET", slug], ["/api/v1/games/[game]/files", "PUT", slug], ["/api/v1/page", "GET", null]] as const)
     expect(await act(jo, route, method, at), route).toBe("refused");
   // At a game of their own they are themselves, whichever studio they work in.
   expect(await act(jo, "/make/[game]/store", "GET", own)).toBeNull();
@@ -170,13 +174,72 @@ it("opens a studio's games to its team only, and to someone who sees numbers onl
   expect(await act(jo, "/make/[game]/numbers", "GET", slug)).toBeNull();
 });
 
+it("ends an invite with the say of whoever sent it", async () => {
+  const mia = await person("mia"), id = await studio(mia), rows = (who: string) => inside(async () => (await inboxPage(viewer(who), { opensAt: null, clock })).rows);
+  for (const end of [(jo: string) => removeMember(mia, id, jo, clock), (jo: string) => setRole(mia, id, jo, "numbers", clock)]) {
+    const jo = await person("jo"), xena = await person("xena");
+    await join(mia, id, jo, "owner");
+    expect(await inside(() => invite(jo, id, xena, "owner", clock))).toMatchObject({ done: true });
+    expect(await rows(xena)).toHaveLength(1);
+    expect(await inside(() => end(jo))).toEqual({ done: true });
+    expect(await rows(xena)).toEqual([]);
+    expect(await inside(() => answerInvite(xena, id, true, clock))).toEqual({ problem: "gone" });
+    expect(await inside(() => invite(mia, id, xena, "numbers", clock))).toMatchObject({ done: true });
+  }
+  // One on hold can't bring anyone in, and what they sent waits for them.
+  const jo = await person("jo"), xena = await person("xena");
+  await join(mia, id, jo, "owner");
+  await inside(() => invite(jo, id, xena, "numbers", clock));
+  const { id: hold } = await db.accountHold.create({ data: { userId: jo, kind: "for_good", reason: "scam", fromAt: new Date(clock.epochMs()), madeById: mia } });
+  expect(await rows(xena)).toEqual([]);
+  expect(await inside(() => invitationTo(xena, id, clock))).toBeNull();
+  expect(await inside(() => answerInvite(xena, id, true, clock))).toEqual({ problem: "gone" });
+  await db.accountHold.update({ where: { id: hold }, data: { liftedAt: new Date(clock.epochMs()), liftedById: mia } });
+  expect(await rows(xena)).toHaveLength(1);
+});
+
+it("lets someone under 18 say yes only while they are friends still", async () => {
+  const mia = await person("mia"), kid = await person("kid", { young: true }), id = await studio(mia);
+  await befriend(mia, kid);
+  await inside(() => invite(mia, id, kid, "numbers", clock));
+  await db.makerFollow.deleteMany({ where: { followerId: kid } });
+  expect((await inside(() => inboxPage(viewer(kid, "under18"), { opensAt: null, clock }))).rows.map(row => row.kind)).not.toContain("studio_invite");
+  expect(await inside(() => answerInvite(kid, id, true, clock))).toEqual({ problem: "gone" });
+  await db.makerFollow.create({ data: { followerId: kid, makerId: mia, followedAt: new Date(clock.epochMs()) } });
+  expect(await inside(() => answerInvite(kid, id, true, clock))).toEqual({ done: true });
+});
+
+it("takes two yeses at once, and works in one of them", async () => {
+  const mia = await person("mia"), jo = await person("jo"), ids = [await studio(mia, "One"), await studio(mia, "Two"), await studio(mia, "Three")];
+  for (const id of ids) await inside(() => invite(mia, id, jo, "numbers", clock));
+  expect(await Promise.all(ids.map(id => inside(() => answerInvite(jo, id, true, clock))))).toEqual(ids.map(() => ({ done: true })));
+  expect(await db.studioMember.count({ where: { userId: jo, working: true } })).toBe(1);
+});
+
+it("doesn't count an Owner whose account was closed for good, and waits for one on a shorter hold", async () => {
+  await custodian();
+  const mia = await person("mia"), jo = await person("jo"), sam = await person("sam"), id = await studio(mia);
+  await join(mia, id, jo, "owner");
+  const { id: hold } = await db.accountHold.create({ data: { userId: jo, kind: "days", reason: "scam", fromAt: new Date(clock.epochMs()), until: new Date(clock.epochMs() + 7 * day), madeById: mia } });
+  expect(await inside(() => teamView(mia, id, clock))).toMatchObject({ last: false });
+  await db.accountHold.update({ where: { id: hold }, data: { kind: "for_good", until: null } });
+  expect(await inside(() => teamView(mia, id, clock))).toMatchObject({ last: true });
+  expect(await inside(() => leaveStudio(mia, id, null, clock))).toEqual({ problem: "last" });
+  // The same when an account is deleted: the studio goes to someone who can look after it.
+  await join(mia, id, sam);
+  await inside(() => requestDeletion({ prisma: db, clock }, mia));
+  clock.advance(15 * day);
+  await purge();
+  expect(await inside(() => teamView(sam, id, clock))).toMatchObject({ role: "owner" });
+});
+
 it("lets the only Owner go once they say who takes over, or that the studio closes", async () => {
   const mia = await person("mia"), jo = await person("jo"), kid = await person("kid", { young: true }), id = await studio(mia);
   await befriend(mia, kid);
   await join(mia, id, jo);
   await join(mia, id, kid);
   expect(await inside(() => leaveStudio(mia, id, null, clock))).toEqual({ problem: "last" });
-  expect(await inside(() => leaveStudio(mia, id, { to: kid }, clock))).toEqual({ problem: "young" });
+  expect(await inside(() => leaveStudio(mia, id, { to: kid }, clock))).toEqual({ problem: "notOwner" });
   expect(await inside(() => leaveStudio(mia, id, { to: mia }, clock))).toEqual({ problem: "gone" });
   expect(await inside(() => leaveStudio(mia, id, { to: jo }, clock))).toEqual({ done: true });
   expect(await inside(() => teamView(jo, id, clock))).toMatchObject({ role: "owner", last: true, people: [{ handle: jo }, { handle: kid }] });

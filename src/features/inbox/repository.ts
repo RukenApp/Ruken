@@ -161,7 +161,12 @@ async function noticeRows(viewer: Player, { opensAt, clock = systemClock, produc
       UNION ALL
       SELECT 'studio_invite', i.id, i.at, i."byId", NULL, i."studioId", jsonb_build_object('studio', p.name), 1
       FROM "StudioInvite" i JOIN "User" s ON s.id = i."studioId" AND s.status = 'active' JOIN "MakerPage" p ON p."userId" = s.id
-      WHERE i."userId" = ${me}
+      -- Who asked must still be an Owner there, here and not on hold, and still a friend of someone under 18 (as in features/studios).
+      JOIN "StudioMember" b ON b."studioId" = i."studioId" AND b."userId" = i."byId" AND b.role = 'owner'
+      JOIN "User" a ON a.id = i."byId" AND a.status = 'active' JOIN "User" y ON y.id = i."userId"
+      WHERE i."userId" = ${me} AND NOT EXISTS (SELECT 1 FROM "AccountHold" h WHERE h."userId" = i."byId" AND h."liftedAt" IS NULL AND (h.until IS NULL OR h.until > ${now}))
+        AND (y."adultOn" <= ${chicagoDayOf(now.getTime())}::date OR 2 = (SELECT count(*) FROM "MakerFollow" f
+          WHERE (f."followerId" = i."byId" AND f."makerId" = i."userId") OR (f."followerId" = i."userId" AND f."makerId" = i."byId")))
       UNION ALL
       SELECT 'studio_owner', o."studioId", o."handedAt", NULL, NULL, o."studioId", jsonb_build_object('studio', p.name), 1
       FROM "StudioMember" o JOIN "User" s ON s.id = o."studioId" AND s.status = 'active' JOIN "MakerPage" p ON p."userId" = s.id
