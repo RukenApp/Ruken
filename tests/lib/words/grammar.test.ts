@@ -1,6 +1,7 @@
 // What the other languages need from the code (plan, Slice 11.6 B): the form a number takes, how long ago, and names of countries.
 import { describe, expect, it } from "bun:test";
 import { COUNTRIES, countriesIn } from "../../../src/features/accounts/countries.ts";
+import { pickPeopleWords } from "../../../src/lib/words/people/index.ts";
 import { countsIn } from "../../../src/lib/words/counts.ts";
 import { agoIn } from "../../../src/lib/words/relative-time.ts";
 
@@ -41,4 +42,10 @@ describe("countriesIn", () => {
     expect(names.indexOf("Allemagne")).toBeLessThan(names.indexOf("Suisse"));
     expect(names).toHaveLength(COUNTRIES.length);
   });
+});
+
+it("counts one follower and one review as one", () => {
+  const { follows, page } = pickPeopleWords();
+  expect([follows.followers(1), follows.followers(0), follows.counted.followers("1", 1), follows.counted.following("1", 1), page.reviewCount(1), page.reviewCount(2)])
+    .toEqual(["Follower", "Followers", "1 Follower", "1 Following", "Review", "Reviews"]);
 });

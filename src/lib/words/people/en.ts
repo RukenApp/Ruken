@@ -51,7 +51,10 @@ export const words = {
     award: (title: string, game: string) => title + ", in " + game,
   },
   follows: {
-    followers: (shown: string, n: number) => shown + (n === 1 ? " Follower" : " Followers"), following: ((shown) => shown + " Following") as Counted, search: "Search", follow: "Follow", unfollow: "Unfollow",
+    // Under the number on a page. `counted` is the number and its word on one line.
+    followers: (n: number) => n === 1 ? "Follower" : "Followers", following: (() => "Following") as (n: number) => string,
+    counted: { followers: (shown: string, n: number) => shown + (n === 1 ? " Follower" : " Followers"), following: ((shown) => shown + " Following") as Counted },
+    search: "Search", follow: "Follow", unfollow: "Unfollow",
     noFollowers: "No followers yet", followersHint: "People who follow show here.",
     noFollowing: "Not following anyone yet", followingHint: "People they follow show here.",
     noMatch: "Nothing found", spelling: "Check the spelling, or try a shorter word.", everyone: "Show everyone",
@@ -65,7 +68,7 @@ export const words = {
   },
   page: {
     friends: "Only friends can see more.", private: "Only you can see your page", publish: "Put my page up",
-    reposts: "Reposts", reviews: "Reviews", noReposts: "No reposts yet", repostsHint: "Reposts show up here.",
+    reposts: "Reposts", reviews: "Reviews", reviewCount: (n: number) => n === 1 ? "Review" : "Reviews", noReposts: "No reposts yet", repostsHint: "Reposts show up here.",
     noReviews: "No reviews yet", reviewsHint: "Reviews show up here.", showAgain: "Show again",
     failed: "That didn't load. " + connection, retry, back: "Back to the feed", more: "Show more",
   },
