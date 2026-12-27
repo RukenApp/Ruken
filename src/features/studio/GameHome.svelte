@@ -17,8 +17,10 @@
   import { release, type Game } from "./rooms.ts";
   import "./studio.css";
 
-  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion }: {
+  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true }: {
     fans?: FanSetting;
+    /** Whether it can be playtested. Not once it is out. */
+    testing?: boolean;
     fanQuestion?: boolean;
     /** How many extras players can buy, how many wait for a check, and why no player sees them. Null when they didn't load. */
     store?: { selling: number; waiting: number; closed: Closed } | null;
@@ -53,7 +55,7 @@
     sells,
     ...earns,
     uses,
-    ["pad", r.testers, r.invite, base + "/playtesters"],
+    ...testing ? [["pad", r.testers, r.invite, base + "/playtesters"]] as const : [],
   ] as const);
 </script>
 

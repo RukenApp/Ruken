@@ -43,6 +43,9 @@ it("checks each source against its reader and removes inaccessible rows from bot
     makerPage: { create: { name: "Reader", handle: "reader", listed: true } } } });
   const game = { id: gameId };
   await db.game.update({ where: game, data: { releasedAt: now, ageRating: "age_3" } });
+  // A playtest is over once its game comes out, so the one here is of another game of the same maker's.
+  const soon = { id: "seed-game-soon" };
+  await db.game.update({ where: soon, data: { state: "live", releasedAt: later, ageRating: "age_3", contentMarks: [] } });
   const { id: talkId } = await db.talk.create({ data: { userId, gameId, title: "Talk", ...posted } });
   const parent = await db.talkReply.create({ data: { userId, talkId, words: "Parent", ...posted } });
   const child = await db.talkReply.create({ data: { userId: actor, talkId, parentId: parent.id, words: "x".repeat(200), ...posted } });
@@ -51,7 +54,7 @@ it("checks each source against its reader and removes inaccessible rows from bot
   await db.reviewVote.create({ data: { reviewId, userId: actor, helpful: true, votedAt: now } });
   await db.talkLike.create({ data: { talkId, userId: actor, likedAt: now } });
   await db.makerFollow.create({ data: { makerId: userId, followerId: actor, followedAt: now } });
-  const tester = await db.playtester.create({ data: { userId, gameId, state: "in", via: "invite", decidedAt: now } });
+  const tester = await db.playtester.create({ data: { userId, gameId: soon.id, state: "in", via: "invite", decidedAt: now } });
   await db.wishlist.create({ data: { userId, gameId, addedAt: earlier } });
   await db.gameFollow.create({ data: { userId, gameId, followedAt: earlier } });
   const post = await db.gameUpdate.create({ data: { gameId, title: "Fresh", body: "Details", publishedAt: now } });
@@ -121,7 +124,7 @@ it("checks each source against its reader and removes inaccessible rows from bot
     const page = await gamePage(slug, viewer, clock);
     return page.state === "ready" && page.updates.some(u => u.title === post.title);
   };
-  const invited = async (opensAt: Date | null) => (await playtestsOf(viewer, opensAt, now)).some(p => p.id === gameId && p.invited);
+  const invited = async (opensAt: Date | null) => (await playtestsOf(viewer, opensAt, now)).some(p => p.id === soon.id && p.invited);
   expect((await topic())?.hidden).toBe(false);
   expect((await replies())?.replies[0]?.id).toBe(child.id);
   expect((await review())?.answer?.words).toBe("Thanks");
@@ -130,13 +133,14 @@ it("checks each source against its reader and removes inaccessible rows from bot
   expect(await followedMakerIds(actor)).toContain(userId);
   expect(await holdsYes(db, userId)).toBe(true);
 
-  for (const opensAt of [null, later, now, earlier]) {
-    const open = opensAt === null || opensAt > now;
+  // With no day of its own a game comes out when Ruken opens. With one it comes out then, whenever that is.
+  for (const releasedAt of [null, now, later]) for (const opensAt of [null, later, now, earlier]) {
+    await db.game.update({ where: soon, data: { releasedAt } });
+    const open = releasedAt ? releasedAt > now : opensAt === null || opensAt > now;
     expect(await invited(opensAt)).toBe(open);
     await check(open ? [] : ["playtest"], opensAt);
   }
   await db.game.update({ where: game, data: { releasedAt: later } });
-  expect(await invited(earlier)).toBe(true);
   await check(["wishlist_out"], earlier);
   await db.game.update({ where: game, data: { releasedAt: now } });
   const where = { id: tester.id };
@@ -152,7 +156,7 @@ it("checks each source against its reader and removes inaccessible rows from bot
 
   for (const data of [{ state: "draft" }, { state: "taken_down" }, { state: "live", ageRating: "age_18" },
     { ageRating: "age_16" }] as const) {
-    await db.game.update({ where: game, data: { ...data, contentMarks: "ageRating" in data && data.ageRating === "age_18" ? ["sex_or_nudity"] : [] } });
+    await db.game.updateMany({ where: { id: { in: [gameId, soon.id] } }, data: { ...data, contentMarks: "ageRating" in data && data.ageRating === "age_18" ? ["sex_or_nudity"] : [] } });
     expect(await topic()).toBeNull();
     expect(await review()).toBeUndefined();
     expect(await updates()).toBe(false);
@@ -160,7 +164,7 @@ it("checks each source against its reader and removes inaccessible rows from bot
     expect(await invited(null)).toBe(false);
     await check(all.filter(k => k !== "parent_answer" && k !== "follower"));
   }
-  await db.game.update({ where: game, data: { ageRating: "age_3" } });
+  await db.game.updateMany({ where: { id: { in: [gameId, soon.id] } }, data: { ageRating: "age_3" } });
   await db.talk.update({ where: { id: talkId }, data: hidden });
   expect((await topic())?.hidden).toBe("checking");
   await check(["talk_reply", "talk_liked"]);

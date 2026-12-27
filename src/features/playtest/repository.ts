@@ -1,5 +1,6 @@
 import { systemClock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
+import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { actionLimit, fingerprint, receipted } from "../actions/actions.ts";
 import { friendOf } from "../sends/sends.ts";
@@ -11,6 +12,9 @@ const fields = {
   id: true, slug: true, name: true, makerUserId: true, state: true, releasedAt: true,
   playtestAsking: true, ageRating: true,
 } as const;
+
+/** What `eligible` says of a game's day, for `g` in a query. */
+export const untilSql = (now: Date, opensAt: Date | null) => Prisma.sql`CASE WHEN g."releasedAt" IS NULL THEN ${opensAt === null || now < opensAt} ELSE g."releasedAt" > ${now} END`;
 
 export async function inviteFriend(userId: string, id: string, slug: string, to: string, opensAt: Date | null,
   clock = systemClock) {
@@ -46,12 +50,12 @@ export function playtestRepository(withHandles = false): PlaytestStore {
           select: { state: true, takenBackAt: true } } },
       });
     },
-    async badges(ids, viewer, after) {
+    async badges(ids, viewer, now, undated) {
       // A relation filter keeps this a single query, even on a personalised page.
       const rows = await db.game.findMany({
         where: {
           id: { in: ids }, state: "live", playtestAsking: true, ageRating: { in: visibleAges(viewer) },
-          ...(after && { releasedAt: { gt: after } }),
+          OR: [{ releasedAt: { gt: now } }, ...undated ? [{ releasedAt: null }] : []],
           ...(viewer && { makerUserId: { not: viewer.userId },
             playtesters: { none: { userId: viewer.userId, state: { in: ["in", "removed"] } } } }),
         },

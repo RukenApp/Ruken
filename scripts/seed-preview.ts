@@ -359,7 +359,7 @@ const wranglerUpload: Upload = async (bucket, key, file, contentType) => {
 export class RealAccountsFound extends Error {}
 
 const VISITORS = "@preview.ruken.invalid";
-const TEST_DOMAINS = [`@${TEST_EMAIL_DOMAIN}`, VISITORS, "@deleted.invalid"];
+const TEST_DOMAINS = [`@${TEST_EMAIL_DOMAIN}`, VISITORS, "@example.com", "@deleted.invalid"];
 const CUSTODIAN = {
   id: "ruken-custodian", name: "Ruken", email: `custodian@${TEST_EMAIL_DOMAIN}`,
   adultOn: "2000-01-01", phoneNumber: null, handle: "ruken", listed: false, photoKey: null,

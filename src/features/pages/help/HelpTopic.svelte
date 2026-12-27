@@ -5,9 +5,10 @@
   import { pickHelpWords } from "../../../lib/words/help/index.ts";
   import AnswerLinks from "./AnswerLinks.svelte";
   import { byTopic, isOpen, type Topic } from "./articles.ts";
+  import StillStuck from "./StillStuck.svelte";
   import "./help.css";
 
-  let { topic, pays = false }: { topic: Topic; pays?: boolean } = $props();
+  let { topic, pays = false, chat = false }: { topic: Topic; pays?: boolean; chat?: boolean } = $props();
   const w = pickHelpWords(getWords().locale);
 </script>
 
@@ -16,4 +17,5 @@
   <h1>{w.topics[topic]}</h1>
   <AnswerLinks ids={byTopic[topic].filter(id => isOpen(id, pays))} from={topic} />
   {#if topic === "making"}<a href={resolve("/(public)/legal/maker-agreement")}>{w.pay}</a>{/if}
+  {#if chat}<StillStuck />{/if}
 </div>

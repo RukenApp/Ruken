@@ -38,6 +38,7 @@ const checkers: Job[] = ["owner", "lead", "checker"];
 const games = { jobs: checkers, tick: "to_check" } as const, reports = { jobs: checkers, tick: "safety" } as const;
 const owner = { jobs: ["owner"] } as const;
 const lookers = { jobs: ["owner", "lead", "checker", "help", "money"], tick: ["help", "safety"] } as const;
+const chats = { jobs: ["owner", "lead", "help", "money"], tick: "help" } as const, HELP_CHAT = "helpchat0powers000000000";
 const leads = { jobs: ["owner", "lead"] } as const, worker = "seed-staff-money";
 const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonly Job[]; tick?: Tick | readonly Tick[]; press?: object }> = {
   "/staff": { jobs },
@@ -72,6 +73,9 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/ai/again": { ...owner, press: { what: "staff" } },
   "/api/staff/ai/switches/[name]": { params: { name: "ai_looks" }, ...owner, press: { off: false } },
   "/api/staff/ai/ask": { jobs, press: { question: "How many reports are open?" } },
+  "/staff/help": chats,
+  "/staff/help/[chat=id]": { params: { chat: HELP_CHAT }, ...chats },
+  "/api/staff/chats/[chat=id]": { params: { chat: HELP_CHAT }, ...chats, press: { do: "take", seen: "any" } },
   "/staff/money": { jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
   "/staff/money/close": { jobs: ["owner", "lead", "money", "read_only"], tick: "money" },
   "/api/staff/money/months/[month=month]/check": { params: { month: "2026-11" }, jobs: ["owner", "lead", "money"], tick: "money", press: { last: null } },
@@ -168,6 +172,7 @@ beforeAll(async () => {
   await db.mediaCheck.create({ data: { id: HELD, ownerId: "seed-member-one", kind: "photo", key: "photos/0123456789abcdef.jpg", state: "held", at } });
   await db.childSafetyCase.create({ data: { id: CASE, kind: "photo", subjectId: "gone", key: "photos/fedcba9876543210.jpg", lockedKey: "locked/one.jpg",
     sentAt: at, wasUp: true, uploaderId: member, facts: { name: "Test", signIns: [], joined: at.toISOString() }, lockedAt: at, lockedById: "job-checker", settledAt: at } });
+  await db.rukenChat.create({ data: { id: HELP_CHAT, userId: member, state: "waiting", why: "asked", waitsAt: at, madeAt: at, lastAt: at, messages: { create: { writer: "member", words: "Hi", madeAt: at } } } });
   await db.staffAsk.create({ data: { id: ASK, kind: "ban", subjectKind: "account", subjectId: member, why: "Because.", askedById: "job-checker", askedAt: at } });
   const { id: subjectId } = await db.pageTakedown.create({ data: { pageUserId: member, reason, byId: "job-owner", at } });
   await db.appeal.create({ data: { id: LOOK, userId: member, subjectKind: "page", subjectId, words: "Because.", askedAt: at, firstCallById: "job-owner" } });
@@ -228,6 +233,7 @@ it("a press by a job without the power changes nothing, and neither does a membe
     await db.aiSpotCheck.count(), Number((await db.aiBudget.findFirstOrThrow({ orderBy: { month: "desc" } })).limitMicros),
     await db.staffAsk.findMany({ orderBy: { id: "asc" } }), await db.staffAway.count(), await db.bannedPhone.count(), await db.gameStoreOff.count(), await db.moneyDispute.findMany(), await db.disputeFight.count(), await db.moneyHold.findMany(),
     await db.appeal.findMany({ orderBy: { id: "asc" } }), await db.creatorReport.findMany({ orderBy: { id: "asc" } }),
+    await db.rukenChat.findMany({ include: { messages: true } }),
   ]);
   const before = await rows();
   for (const [address, { press, jobs: open, tick }] of Object.entries(ADDRESSES)) {

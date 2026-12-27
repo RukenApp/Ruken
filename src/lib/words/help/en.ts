@@ -16,6 +16,8 @@ export const words = {
   topics: { "signing-in": "Signing in", playing: "Playing games", buying: "Buying and membership", making: "Making games" },
   pay: "Pay dates in the maker agreement", home: "Go to Help",
   missing: "We couldn't find that answer", moved: "It may have moved. Search Help or pick a topic.",
+  /** Only where the help chat is open. */
+  ask: { title: "Still stuck?", line: "Ask Ruken. Our helper answers first, and a person takes over if you need one.", button: "Ask Ruken" },
   changed: (day: string) => "Last updated " + day,
   answers: {
     acode: { title: "I didn't get my code", lines: ["Check the phone number is right.", "Tap Send it again."], note: code, action: signIn },

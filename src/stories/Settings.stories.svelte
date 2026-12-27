@@ -4,11 +4,13 @@
   import { loadMembershipSettings, type Mine } from "../features/membership/membership.browser.ts";
   import { loadLastPayLines } from "../features/money/money.browser.ts";
   import { FriendsSee as friendsSeeScreen } from "../features/people/people.browser.ts";
+  import { TextsWeSend as textsScreen } from "../features/texts/texts.browser.ts";
   import { VideoQuality } from "../features/you/you.browser.ts";
   import { pickMoneyPageWords } from "../lib/words/moneypages/index.ts";
   import { pickPeopleWords } from "../lib/words/people/index.ts";
   import { pickMakerWords } from "../lib/words/maker/index.ts";
   import { pickProfileWords } from "../lib/words/profiles/index.ts";
+  import { pickTextWords } from "../lib/words/texts/index.ts";
   import { pickStoreWords } from "../lib/words/store/index.ts";
   import { words } from "../lib/words/en.ts";
   import AppShell from "../lib/ui/AppShell.svelte";
@@ -17,6 +19,8 @@
   const LinkComputerPage = (await linkComputerPage()).default;
   const Membership = await loadMembershipSettings();
   const FriendsSee = await friendsSeeScreen();
+  const TextsWeSend = await textsScreen();
+  const texts = pickTextWords(), allTexts = { playtest: true, answer: true, extra: true, wishlist: true }, noTexts = { playtest: false, answer: false, extra: false, wishlist: false };
   const LastPayLines = await loadLastPayLines();
   const values = { playing: true, played: true, earned: true };
   const { video, list, friendsSee } = pickPeopleWords();
@@ -44,7 +48,7 @@
   const ask = { name: "Studio laptop", code: "ABCD-EFGH", seconds: 14, from: "Lisbon, Portugal", warning: null, reads: null };
 </script>
 
-<Story asChild name="settings"><AppShell><SettingsScreen {visit} {settings} membershipLabel={membership.title} membershipValue={membership.now} peopleLabel={list.title} peopleValue={list.count(4)} games={3} gamesLabel={studio.mine} friendsLabel={friendsSee.title} videoLabel={video.title} videoValue={video.auto} /></AppShell></Story>
+<Story asChild name="settings"><AppShell><SettingsScreen {visit} {settings} membershipLabel={membership.title} membershipValue={membership.now} peopleLabel={list.title} peopleValue={list.count(4)} games={3} gamesLabel={studio.mine} friendsLabel={friendsSee.title} textsLabel={texts.title} textsValue={texts.count(4)} videoLabel={video.title} videoValue={video.auto} /></AppShell></Story>
 <Story asChild name="settings deleting"><AppShell><SettingsScreen {visit} settings={{...settings, deleting: true}} /></AppShell></Story>
 <Story asChild name="settings deleting, owed money"><AppShell><SettingsScreen {visit} settings={{...settings, deleting: true}}>{#snippet lastPay(day: string)}<LastPayLines lastPay={{ cents: 35304, way: "bank", sharers: false, late: true }} {day} asked />{/snippet}</SettingsScreen></AppShell></Story>
 <Story asChild name="settings deleting, no way to be paid"><AppShell><SettingsScreen {visit} settings={{...settings, deleting: true}}>{#snippet lastPay(day: string)}<LastPayLines lastPay={{ cents: 35304, way: "none", sharers: false, late: false }} {day} asked />{/snippet}</SettingsScreen></AppShell></Story>
@@ -91,6 +95,11 @@
 <Story asChild name="sfriends rest"><AppShell><FriendsSee {values} initial="rest" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
 <Story asChild name="sfriends saving"><AppShell><FriendsSee values={{ ...values, playing: false }} initial="saving" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
 <Story asChild name="sfriends failed"><AppShell><FriendsSee {values} initial="failed" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
+<Story asChild name="snote rest"><AppShell><TextsWeSend choices={{ on: allTexts, stopped: null }} onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
+<Story asChild name="snote saving"><AppShell><TextsWeSend choices={{ on: allTexts, stopped: null }} initial="saving" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
+<Story asChild name="snote failed"><AppShell><TextsWeSend choices={{ on: noTexts, stopped: null }} initial="failed" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
+<Story asChild name="snote rest, stopped"><AppShell><TextsWeSend choices={{ on: noTexts, stopped: "news" }} onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
+<Story asChild name="snote rest, account stopped"><AppShell><TextsWeSend choices={{ on: noTexts, stopped: "account" }} onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
 <Story asChild name="smem free"><AppShell><Membership membership={free} {...leave} /></AppShell></Story>
 <Story asChild name="smem paid"><AppShell><Membership membership={paid} {...leave} /></AppShell></Story>
 <Story asChild name="smem paid no payment"><AppShell><Membership membership={failing} {...leave} /></AppShell></Story>

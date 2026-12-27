@@ -1,0 +1,59 @@
+import { expect, it } from "bun:test";
+import { createClaudeHelper } from "../../../src/lib/server/claude.ts";
+import { createFakeHelper, createOffHelper, FAKE_DOWN, type HelpAsk } from "../../../src/lib/server/helper.ts";
+
+const ask: HelpAsk = { rules: "Be kind.", pages: [{ id: "/help/acode", title: "Codes", text: "Tap Send it again." }], about: { member: false }, said: [{ from: "member", words: "No code came" }] };
+const answer = { words: "Tap Send it again.", page: "/help/acode", person: null, gist: "No code came.", draft: null };
+const reply = (body: object, status = 200) => async () => Response.json(body, { status });
+const said = (more: object = {}, value: unknown = answer) => ({ stop_reason: "end_turn", content: [{ type: "thinking", thinking: "" }, { type: "text", text: JSON.stringify(value) }], usage: { input_tokens: 1_000, output_tokens: 200 }, ...more });
+const helped = (fetch: () => Promise<Response>) => createClaudeHelper({ key: "stand-in", fetch }).help(ask);
+
+it("sends the rules and the pages to be kept, and what people wrote as data after them, to Anthropic alone", async () => {
+  const sent: [string, RequestInit][] = [];
+  const helper = createClaudeHelper({ key: "stand-in", fetch: async (input, init) => { sent.push([input, init]); return Response.json(said()); } });
+  expect(await helper.help(ask)).toEqual({ got: "said", ...answer, costMicros: 200 });
+  const [[address, { headers, body, redirect }]] = sent as [[string, RequestInit]], { model, system, messages, output_config } = JSON.parse(body as string);
+  expect([address, redirect, model, output_config.effort]).toEqual(["https://api.anthropic.com/v1/messages", "manual", "claude-haiku-5-5", "low"]);
+  expect(headers).toMatchObject({ "x-api-key": "stand-in", "anthropic-version": "2023-06-01" });
+  expect(system).toEqual([{ type: "text", text: expect.stringContaining("Tap Send it again."), cache_control: { type: "ephemeral" } }]);
+  expect(JSON.stringify(system)).not.toContain("No code came");
+  expect(messages).toEqual([{ role: "user", content: JSON.stringify({ about: { member: false }, chat: ask.said }) }]);
+});
+
+it.each([
+  ["a cut-off answer", said({ stop_reason: "max_tokens" })], ["a refusal", said({ stop_reason: "refusal" })], ["words that are no JSON", said({ content: [{ type: "text", text: "Hello" }] })],
+  ["a reason that isn't one", said({}, { ...answer, person: "bored" })], ["a missing field", said({}, { words: "Hi" })], ["nothing at all", { usage: { input_tokens: 1_000, output_tokens: 200 } }],
+])("can't use %s, and still counts what it cost", async (_, body) => expect(await helped(reply(body))).toEqual({ got: "down", costMicros: 200 }));
+
+it("owes nothing when it was turned away, and all that was set aside when nobody can say", async () => {
+  const most = createClaudeHelper({ key: "stand-in" }).most!(ask);
+  for (const status of [400, 401, 429, 529]) expect(await helped(reply({}, status))).toEqual({ got: "down", costMicros: 0 });
+  expect(await helped(reply({}, 500))).toEqual({ got: "down", costMicros: most });
+  expect(await helped(async () => { throw new Error("offline"); })).toEqual({ got: "down", costMicros: most });
+  expect(await helped(reply(said({ usage: undefined })))).toEqual({ got: "said", ...answer, costMicros: most });
+});
+
+it("counts what is kept, read again and over 100,000 tokens at its own price, and never sets aside less than a call can cost", async () => {
+  const cost = async (usage: object) => (await helped(reply(said({ usage })))).costMicros;
+  expect(await cost({ input_tokens: 100, cache_creation_input_tokens: 20_000, output_tokens: 100 })).toBe(2_560);
+  expect(await cost({ input_tokens: 100, cache_read_input_tokens: 20_000, output_tokens: 100 })).toBe(260);
+  expect(await cost({ input_tokens: 100_001, output_tokens: 0 })).toBe(50_001);
+  expect(createClaudeHelper({ key: "stand-in" }).most!(ask)).toBeGreaterThan(1_500);
+});
+
+it("gives up after 25 seconds", async () => {
+  let ring = () => {};
+  const clock = { now: () => 0, setTimeout: (work: () => void, ms: number) => { expect(ms).toBe(25_000); ring = work; return 1; }, clearTimeout: () => {} };
+  const late = createClaudeHelper({ key: "stand-in", clock: clock as never, fetch: () => new Promise(() => {}) }).help(ask);
+  ring();
+  expect(await late).toMatchObject({ got: "down" });
+});
+
+it("has a made-up helper for previews, and none at all where there is no key", async () => {
+  const fake = createFakeHelper(), about = (words: string) => fake.help({ ...ask, said: [{ from: "member", words }] });
+  expect(await about("My code never came")).toMatchObject({ page: "/help/acode", person: null });
+  expect(await about("Where is my payout?")).toMatchObject({ words: null, person: "money" });
+  expect(await about("Why is the sky blue?")).toMatchObject({ got: "said", words: null, person: null });
+  expect((await about(FAKE_DOWN)).got).toBe("down");
+  expect(await createOffHelper().help(ask)).toEqual({ got: "down", costMicros: 0 });
+});
