@@ -44,6 +44,28 @@ test("a member buys an extra once", async ({ page }) => {
   } finally { await who.cleanup(); }
 });
 
+test("a member buys a season pass and has it until its day", async ({ page }) => {
+  const who = await player(page);
+  try {
+    await openApp(page, store);
+    const pass = page.locator('[data-store="page"]').getByRole("article", { name: "Season 2 pass", exact: true });
+    await expect(pass).toContainText("Until December 31, 2099");
+    await pass.getByRole("button", { name: "Buy Season 2 pass · $4.99", exact: true }).click();
+    await drawn(page, "choosing");
+    await checkPage(page);
+    await button(page, "Google Pay").click();
+    await drawn(page, "paid");
+    await expect(card(page)).toHaveAccessibleName("You got Season 2 pass");
+    await checkPage(page);
+    expect((await mine(who)).map(([, priceCents]) => priceCents)).toEqual([499]);
+    await button(page, "Back to the store").click();
+    // Bought once, it is theirs, and nothing offers it again.
+    await expect(pass).toContainText("You have this");
+    await expect(pass).toContainText("Until December 31, 2099");
+    await expect(pass.getByRole("button")).toHaveCount(0);
+  } finally { await who.cleanup(); }
+});
+
 test("a payment whose answer was lost is there after a reload, and is paid once", async ({ page }) => {
   const who = await player(page);
   try {

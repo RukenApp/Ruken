@@ -61,7 +61,7 @@ export async function studio(page: Page, info: TestInfo, area: string) {
       await db.user.update({ where: { id }, data: { phoneNumber: null, phoneNumberVerified: false } });
     } finally { await db.$disconnect(); }
   }
-  return { db, id, slug, handle, button, next, start, connect, pick, slot, video, pictures, finish };
+  return { db, id, sessionId: fixture.sessionId, slug, handle, button, next, start, connect, pick, slot, video, pictures, finish };
 }
 
 // Start with a real copied pull, an encoded clip and three uploaded pictures. Only the text answers are prefilled.
