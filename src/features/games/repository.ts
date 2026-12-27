@@ -730,7 +730,8 @@ export const cameGroups = (gameId: string, start: Date, end: Date) => prisma().$
   )
   SELECT what, key, count(*)::int AS people FROM first
     CROSS JOIN LATERAL (VALUES ('source', source), ('device', device), ('country', country)) AS facts(what, key)
-  WHERE key IS NOT NULL GROUP BY what, key ORDER BY what, people DESC, key`;
+  WHERE key IS NOT NULL GROUP BY what, key
+  ORDER BY what, CASE WHEN count(*) < 10 THEN 0 ELSE round(count(*) / 10.0) END DESC, key`;
 
 /** Of the people who first played a game like this one between two times, how many came back the day after. Its maker's other games don't count. */
 export async function nextDayOfGamesLike(gameId: string, start: Date, end: Date) {

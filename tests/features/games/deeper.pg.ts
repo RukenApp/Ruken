@@ -164,6 +164,9 @@ it("says the same after one more play, in every percent and in the time too, and
     expect(before).toMatchObject({ retention: { nextDay: 100 }, timePerPlayerMs: 360_000, deeper: { sources: [{ key: "feed", share: 60 }, { key: "search", share: 40 }], places: [{ key: "US", share: 60 }, { key: "MX", share: 40 }] } });
     await one(50, 20);
     expect(await read()).toEqual(before);
+    // 30 and 28 read the same, so their order says nothing of which is bigger.
+    for (let i = 51; i < 58; i++) await one(i, 6);
+    expect((await read()).deeper.places).toEqual([{ key: "MX", share: 50 }, { key: "US", share: 50 }]);
   });
 }, 30_000);
 
