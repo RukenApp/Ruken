@@ -190,6 +190,14 @@ test("words about danger go straight to a person, with the help lines beside the
     await expect(page.getByRole("link", { name: inbox.care.help.US.text })).toHaveAttribute("href", "sms:988");
     await checkPage(page);
     expect(await account.db.rukenChat.findFirst({ where: { userId: account.id } })).toMatchObject({ state: "waiting", why: "danger" });
+    // The lines are for where they live.
+    for (const [countryCode, tel, sms] of [["AU", "131114", "0477131114"], ["NZ", "1737", "1737"]] as const) {
+      await account.db.user.update({ where: { id: account.id }, data: { countryCode } });
+      await openApp(page, "/inbox/ruken");
+      await expect(page.getByRole("link", { name: inbox.care.help[countryCode].call })).toHaveAttribute("href", "tel:" + tel);
+      await expect(page.getByRole("link", { name: inbox.care.help[countryCode].text })).toHaveAttribute("href", "sms:" + sms);
+      await expect(page.getByRole("link", { name: inbox.care.help.US.call })).toHaveCount(0);
+    }
   } finally { await finish(account); }
 });
 

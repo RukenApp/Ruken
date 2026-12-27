@@ -61,6 +61,7 @@
 <Story asChild name="CareCards what 911 needs">{@render needs({ details: { phone: "(312) 555-0100", place: "Illinois, United States" } })}</Story>
 <Story asChild name="CareCards what 911 needs, email alone">{@render needs({ details: { phone: null, email: "dana@example.com", place: "Illinois, United States" } })}</Story>
 <Story asChild name="CareCards nothing for 911">{@render needs({ details: { phone: null, place: null } })}</Story>
+<Story asChild name="CareCards in Australia"><StaffPage title="Held" room="held" back="/staff/desk" phase="ready" {onback}><CareCards care={careOf({ ...said, country: "AU" })} now={view.now} owner={false} locks sample={{ details: { phone: null, email: "bay@example.com", place: "Australia" } }} onask={() => {}} /></StaffPage></Story>
 <Story asChild name="CareCards saving">{@render needs({ phase: "saving" })}</Story>
 <Story asChild name="CareCards failed">{@render needs({ phase: "failed" })}</Story>
 <Story asChild name="CareCards limited">{@render needs({ phase: "limited" })}</Story>

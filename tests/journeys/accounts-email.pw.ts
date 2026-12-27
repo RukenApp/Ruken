@@ -174,6 +174,8 @@ test("an adult in Australia joins with an email, and someone of 17 can't", async
     await state("code", "waiting");
     await field(page, emailWords.code.label).fill(await readCode(email));
     await state("name", "blank");
+    // Kept already, so somebody who leaves here still gets their own help line.
+    expect(await db.user.findUniqueOrThrow({ where: { email } })).toMatchObject({ countryCode: "AU" });
     await field(page, w.display).fill("Bay");
     await page.getByLabel(w.address).fill("bay" + phone.slice(-2));
     await button(w.next).click();
