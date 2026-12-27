@@ -24,11 +24,11 @@
 
   let {
     visit = (path: string) => location.assign(path), question, initial = {}, projects = [], today = "",
-    agreed = false, onechange = false, returnTo = "", confirm = false,
+    agreed = false, onechange = false, returnTo = "", confirm = false, as = "me",
   }: {
     visit?: (path: string) => void;
     question: QuestionId; initial?: Initial; projects?: Project[]; today?: string;
-    agreed?: boolean; onechange?: boolean; returnTo?: string; confirm?: boolean;
+    agreed?: boolean; onechange?: boolean; returnTo?: string; confirm?: boolean; /** Whose a new game is: a studio, or `me`. */ as?: string;
   } = $props();
   const { questions: q, studio: w, gameFiles } = pickMakerWords(getWords().locale);
   const original = untrack(() => answers(initial));
@@ -75,7 +75,7 @@
       const copy = needsCopy;
       const input = answerFor(question, form);
       const result = question === "files" && !copy ? { slug }
-        : await post<{ slug: string }>(slug ? path + "/answers" : "/api/make/new", input, w.failed);
+        : await post<{ slug: string }>(slug ? path + "/answers" : "/api/make/new?as=" + as, input, w.failed);
       if (copy) {
         copied = JSON.stringify(input);
         if (!finish) return;

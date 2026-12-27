@@ -273,6 +273,8 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 - Someone starts a studio, asks a friend on, who sees its numbers and changes nothing, and hands over what they may do: `tests/journeys/studio/team.pw.ts` › `someone starts a studio and asks a friend on, who sees its numbers and nothing else until they are made an Owner`
 - Going, with someone who takes over or for good: `tests/journeys/studio/team.pw.ts` › `the only Owner of a studio says who takes over, or closes it for good`
+- What is saved goes to the studio the page was opened for: `tests/journeys/studio/team.pw.ts` › `what someone saves goes to the studio the page was opened for, whichever they work in by then`
+- A studio Ruken paused, why, and asking for another look: `tests/journeys/studio/team.pw.ts` › `an Owner of a studio Ruken paused hears why and asks for another look, and works there again once it is back`
 - Who can be asked and by whom, who may change what, what each may open, and what happens to a studio when its only Owner's account goes: `tests/features/studios/studios.pg.ts`.
 - Shut in production until the owner's day: `tests/features/studios/rules.test.ts` and `tests/routes/studios-gate.test.ts`. The migration and its rollback: `tests/scripts/slice4b-studios.pg.ts`.
 

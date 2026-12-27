@@ -34,6 +34,7 @@ Only here:
 | **TalkTools** | the game's talks with Pin it, Close it, Open it again, Answer | `#r-talks` |
 | **LanguageCheck** | look over the words Ruken's AI wrote in another language, line by line | `#langs`, `#langcheck` |
 | **TeamPage** | people, who can do what, invites, Show me on the page, Leave | `#team` (`features/studio/team`) |
+| **HeldStudio** | a studio Ruken paused: until when, why (for its Owners) and asking for another look | (`features/studio/team`) |
 | **JoinStudio** | an invite, and saying yes or no to it | `#joinstudio` (`features/studio/team`) |
 | **GameLooks** | one game for someone who sees its numbers and changes nothing | `#live` (`features/studio`) |
 | **StudioPage** | the studio's own rooms: Team, Help from Ruken, Verified tick, Money, AI helpers and keys, What we tell you about, History | `#studiohome` |

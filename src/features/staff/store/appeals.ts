@@ -230,7 +230,7 @@ const hiddenThen = Prisma.sql`floor(extract(epoch FROM p."hiddenAt") * 1000)::bi
  */
 const waitingSql = (kinds: readonly LookKind[], { id: viewer, owner }: Reader, at: Date) => Prisma.sql`
   FROM "Appeal" a JOIN "User" u ON u.id = a."userId" AND u.status = 'active'
-  WHERE a."decidedAt" IS NULL AND a."userId" <> ${viewer} AND a."subjectKind" = ANY(${[...kinds]}::text[])
+  WHERE a."decidedAt" IS NULL AND a."userId" <> ${viewer} AND NOT EXISTS (SELECT 1 FROM "StudioMember" m WHERE m."studioId" = a."userId" AND m."userId" = ${viewer}) AND a."subjectKind" = ANY(${[...kinds]}::text[])
     AND NOT EXISTS (SELECT 1 FROM "ChildSafetyCase" c WHERE c."notHarmAt" IS NULL AND c.key = 'words/' || a."subjectKind" || '/' || split_part(a."subjectId", '.', 1) || '.txt')
     AND NOT EXISTS (SELECT 1 FROM "AiLook" l WHERE l.kind = a."subjectKind" AND l."thingId" = split_part(a."subjectId", '.', 1) AND (l.scores -> 'harm') IS NOT NULL)
     AND CASE
@@ -301,12 +301,15 @@ export async function openAppeals(kinds: readonly LookKind[], viewer: Reader): P
  */
 export type LookSeat = "second" | "alone" | "first";
 export async function lookSeat({ userId, job, ticks }: Pick<Presser, "userId" | "job" | "ticks">, { owner, first, maker, power, subject: { subjectKind: decisionKind } }: Decision, tx?: Tx): Promise<LookSeat | null> {
-  if (owner === userId || !may(job, ticks, power)) return null;
+  if (owner === userId || !may(job, ticks, power) || await onTeamOf(userId, owner, tx)) return null;
   const whose: Whose = { writer: owner, reporters: first, maker };
   if (!ownOf(whose, userId)) return "second";
   if (decisionKind === "fan_clip" && job !== "owner") return "first";
   return await aloneWith([power], whose, tx) ? "alone" : "first";
 }
+
+/** Whether they are on this studio's team, so what it asks about is their own. */
+const onTeamOf = async (userId: string, studioId: string, tx: Pick<Tx, "studioMember"> = prisma()) => await tx.studioMember.count({ where: { studioId, userId } }) > 0;
 
 /** One person's answers in an hour. */
 const LOOKS = { max: 60, windowMs: 3_600_000 };

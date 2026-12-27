@@ -35,7 +35,8 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Sheet = "menu" | "ask" | "report" | null;
-  let { profile, initialList = null, viewerHandle = null, languages, onhome, onretry, initial = null, menuState, phase, existing, following, followState, onfollow, feedback, tab, read }: {
+  let { profile, initialList = null, viewerHandle = null, languages, onhome, onretry, initial = null, menuState, phase, existing, following, followState, onfollow, feedback, tab, read, team = [] }: {
+    /** Who is on the team, on a studio's page. */ team?: readonly { handle: string; name: string; photo: string | null }[];
     initialList?: FollowTab | null; viewerHandle?: string | null;
     tab?: PersonTab; read?: (tab: PersonTab, offset: number) => Promise<PersonList>;
     following?: boolean; followState?: "rest" | "saving"; onfollow?: () => void; feedback?: Snippet;
@@ -139,7 +140,7 @@
       {:else if profile.privacy === "hidden"}
         <Tile title={people.page.private}>
           {#snippet actions()}
-            <form method="post" action={resolve("/make/page")}>
+            <form method="post" action={resolve("/make/page") + "?as=me"}>
               <Button type="submit">{people.page.publish}</Button>
             </form>
           {/snippet}
@@ -245,6 +246,16 @@
             {/if}
           {/if}
         {/each}
+        {#if team.length}
+          <section class="team" aria-labelledby="team-title">
+            <h2 id="team-title">{m.team}</h2>
+            <ul>
+              {#each team as person (person.handle)}
+                <li><a href={resolve("/[handle=at]", { handle: "@" + person.handle })}><Face name={person.name} src={person.photo ?? undefined} /><span><b>{person.name}</b><small>@{person.handle}</small></span></a></li>
+              {/each}
+            </ul>
+          </section>
+        {/if}
         {#if firstTabs === -1 && (fanClips || channels)}
           {#key creatorTabs}
             <PersonTabs {languages} {handle} name={profile.name} copy={people.page} {fanClips} {channels} own={profile.own} tabs={[]} />
@@ -330,6 +341,11 @@
     grid-template-columns: repeat(auto-fit, min(var(--game-tile), (100% - var(--gap)) / 2));
   }
   .games :global(a.game) { color: var(--pg-text); }
+  .team { display: grid; gap: var(--space-3); width: min(100%, var(--card-width-tablet)); }
+  h2 { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-strong); }
+  ul { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+  .team a { grid-template-columns: auto minmax(0, 1fr); place-content: stretch; align-items: center; gap: var(--space-3); padding: var(--space-2) var(--space-3); background: var(--pg-card); color: var(--pg-text); text-align: left; }
+  .team span:not(:global(.face)) { display: grid; gap: var(--space-1); }
   .pgone :global(section.page) { min-height: calc(100dvh - var(--top-row-height) - var(--menu-clear, var(--space-5))); }
   @media (max-width: 37.5rem) {
     .maker { gap: var(--space-4); }

@@ -3,6 +3,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { APPEAL_KINDS, APPEAL_LONGEST, appealLimit, APPEALS_BY_ID, empty, fieldsOf, LOOK_KINDS, noStore, type LookKind } from "../../actions/actions.ts";
 import { ownsAs, worksAs } from "../../accounts/accounts.ts";
+import { ownsPaused } from "../../studios/studios.ts";
 import { gate } from "../../creators/creators.ts";
 import { GameError } from "../../games/games.ts";
 import { mayLockPosts } from "../../looks/looks.ts";
@@ -34,6 +35,11 @@ function asking({ viewer, held, root }: App.Locals, { kind: named, id }: { kind?
 
 /** Where an ask stands, and who asks: the person, or a studio they own when the thing is its. Null for what isn't theirs. */
 async function standing(locals: App.Locals, named: { kind?: unknown; id?: unknown }) {
+  // A studio Ruken paused can't speak for itself, so its Owners ask for it. The ask is the studio's: one for all of them.
+  if (named.kind === "hold" && locals.viewer && typeof named.id === "string") {
+    const state = await ownsPaused(locals.viewer.userId, named.id) ? await appealState(named.id, "hold", null) : null;
+    return state && { userId: named.id, kind: "hold" as const, thing: null, state };
+  }
   const ask = asking(locals, named);
   if (!ask) return null;
   // What has no id of its own is the page they work on now.

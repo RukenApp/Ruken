@@ -2,6 +2,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { page } from "$app/state";
   import { enhance, type SubmitFunction } from "$app/forms";
   import { onDestroy, type Snippet } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
@@ -78,7 +79,7 @@
     <a href={typeof back === "string" ? resolve(back) : resolve("/make/page/links/[link]", back)} class="back"><Icon name="back" size="small" />{words.back}</a>
   {/if}
   <h1>{title}</h1>
-  <form method="post" enctype="multipart/form-data" use:enhance={submit} data-state={phase}>
+  <form method="post" action={"?as=" + String(page.data.as ?? "me")} enctype="multipart/form-data" use:enhance={submit} data-state={phase}>
     {@render children(!!pending || shown === "busy")}
     {#if issue}<FieldError text={issue.problem} />{/if}
     {#if upload && phase === "saved"}<strong role="status">{words.saved}</strong>{/if}

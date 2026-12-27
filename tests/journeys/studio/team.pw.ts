@@ -128,6 +128,15 @@ test("someone starts a studio and asks a friend on, who sees its numbers and not
     await expect(shown).not.toBeChecked();
     await expect(jo.page.locator("[data-people]")).toContainText("hidden from the page");
 
+    // The studio's page shows who is on its team, and Jo isn't there now.
+    const { handle: address } = await mia.db.makerPage.findUniqueOrThrow({ where: { userId: studioId } });
+    await openApp(jo.page, "/@" + address);
+    const faces = jo.page.getByRole("region", { name: "The team" });
+    await expect(faces.getByRole("link")).toHaveText([/Mia/]);
+    await checkPage(jo.page);
+    await faces.getByRole("link", { name: /Mia/ }).click();
+    await expect(jo.page).toHaveURL(new RegExp("/@" + mia.handle + "$"));
+
     // Made an Owner, Jo is told, and can change everything.
     await openApp(page, `/studio/team/${studioId}`);
     await page.getByRole("button", { name: /^Jo / }).click();
@@ -186,6 +195,61 @@ test("the only Owner of a studio says who takes over, or closes it for good", as
   } finally {
     // The hourly job would clear the closed one. No other journey should find it due.
     await mia.db.deletionRequest.updateMany({ where: { user: { email: { endsWith: "@studio.invalid" }, status: "pending_deletion" } }, data: { cancelledAt: new Date() } });
+    await finish(mia, leo);
+  }
+});
+
+test("what someone saves goes to the studio the page was opened for, whichever they work in by then", async ({ page }, info) => {
+  const mia = await someone(page, info, "615", "Mia");
+  try {
+    const fern = await studioOf(mia, "Pixel Fern");
+    await openApp(page, "/make/page/name");
+    await expect(page.getByRole("textbox")).toHaveValue("Pixel Fern");
+    // In another tab they go back to their own studio.
+    const headers = { origin: new URL(page.url()).origin };
+    expect(await (await page.request.put("/api/studios", { headers, data: { studio: null } })).json()).toEqual({ done: true });
+    await page.getByRole("textbox").fill("Pixel Ferns");
+    await mia.button("Save").click();
+    const nameOf = async (userId: string) => (await mia.db.makerPage.findUniqueOrThrow({ where: { userId } })).name;
+    await expect.poll(() => nameOf(fern)).toBe("Pixel Ferns");
+    expect(await nameOf(mia.id)).toBe("Mia");
+  } finally { await finish(mia); }
+});
+
+test("an Owner of a studio Ruken paused hears why and asks for another look, and works there again once it is back", async ({ page }, info) => {
+  const mia = await someone(page, info, "623", "Mia"), leo = await other(page, info, "627", "Leo");
+  let fern = "";
+  try {
+    fern = await studioOf(mia, "Pixel Fern");
+    await mia.db.studioMember.create({ data: { studioId: fern, userId: leo.id, role: "numbers", joinedAt: new Date() } });
+    const at = new Date();
+    await mia.db.accountHold.create({ data: { userId: fern, kind: "days", reason: "copied", fromAt: at, until: new Date(at.getTime() + 7 * 864e5), madeById: leo.id } });
+    await mia.db.moderationNotice.create({ data: { userId: fern, kind: "hold", reason: "copied", at } });
+    await openApp(page, "/inbox");
+    await page.getByRole("link", { name: /Ruken paused Pixel Fern/ }).click();
+    const held = page.locator("[data-held-studio]");
+    await waitForState(held, "owner");
+    await expect(held).toContainText("Copying someone else's work");
+    await checkPage(page);
+    await mia.button("Ask us to look again").click();
+    await page.getByRole("dialog").getByRole("textbox").fill("We drew it all ourselves.");
+    await page.getByRole("dialog").getByRole("button", { name: /Send/ }).click();
+    await expect(held).toContainText("We'll look again.");
+    expect(await mia.db.appeal.findMany({ where: { userId: fern }, select: { words: true, subjectKind: true } })).toEqual([{ words: "We drew it all ourselves.", subjectKind: "hold" }]);
+    // Leo reads that it is paused, and not why.
+    await openApp(leo.page, "/studio/switch");
+    await leo.page.getByRole("link", { name: /Pixel Fern.*paused by Ruken/ }).click();
+    await waitForState(leo.page.locator("[data-held-studio]"), "member");
+    await expect(leo.page.locator("[data-held-studio]")).not.toContainText("Copying");
+    await checkPage(leo.page);
+    await mia.db.accountHold.updateMany({ where: { userId: fern }, data: { liftedAt: new Date() } });
+    await openApp(page, "/make");
+    await expect(page.getByRole("link", { name: "Pixel Fern Owner · team and settings" })).toBeVisible();
+  } finally {
+    // Staff would find these in their list, in other journeys.
+    await mia.db.appeal.deleteMany({ where: { userId: fern } });
+    await mia.db.accountHold.deleteMany({ where: { userId: fern } });
+    await mia.db.moderationNotice.deleteMany({ where: { userId: fern } });
     await finish(mia, leo);
   }
 });

@@ -53,7 +53,7 @@
 {/snippet}
 
 {#if first && handle}
-  <form class="studio rk-solid" id="q-maker" method="post" data-state={problem ? "failed" : "ready"}>
+  <form class="studio rk-solid" id="q-maker" method="post" action={"?maker&as=" + (studio?.id ?? "me")} data-state={problem ? "failed" : "ready"}>
     <h1>{w.first}</h1>
     <TextField label={w.called} name="name" value={name} hint={w.own} />
     <div class="split">{w.address(handle)} <a href={resolve("/make/page/[room]", { room: "address" })}>{w.change}</a></div>

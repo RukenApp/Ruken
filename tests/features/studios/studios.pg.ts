@@ -5,7 +5,7 @@ import { teamsOf } from "../../../src/features/accounts/accounts.ts";
 import { forMaker, studioInboxCount } from "../../../src/features/gethelp/gethelp.ts";
 import { inboxNew, inboxPage } from "../../../src/features/inbox/inbox.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
-import { actingAt, answerInvite, invitationTo, invite, leaveStudio, removeMember, setRole, showMember, startStudio, studiosOf, takeInviteBack, teamView, workIn } from "../../../src/features/studios/studios.ts";
+import { actingAt, answerInvite, heldTeam, invitationsTo, invitationTo, invite, leaveStudio, ownsPaused, peopleOn, removeMember, setRole, showMember, startStudio, studiosOf, takeInviteBack, teamView, workIn } from "../../../src/features/studios/studios.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
 import { asRequest } from "../../support/books.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -282,4 +282,101 @@ it("hands a studio to the grown-up who was there longest when its only Owner's a
   await purge();
   expect(await db.studio.count({ where: { userId: alone } })).toBe(0);
   expect((await db.game.findFirstOrThrow({ where: { slug } })).makerUserId).toBe("ruken-custodian");
+});
+
+/** Ruken pauses a studio, for a week or for good. */
+const pause = (userId: string, until: Date | null = new Date(clock.epochMs() + 7 * day), reason: "copied" | "child_safety" = "copied") =>
+  db.accountHold.create({ data: { userId, kind: until ? "days" : "for_good", reason, fromAt: new Date(clock.epochMs()), until, madeById: "staffer" } });
+
+it("tells a team that Ruken paused their studio, and only its Owners why", async () => {
+  await db.user.create({ data: { id: "staffer", name: "Ava", email: "staffer@example.test" } });
+  const mia = await person("mia"), jo = await person("jo"), xena = await person("xena"), id = await studio(mia);
+  await join(mia, id, jo);
+  await inside(() => invite(mia, id, xena, "numbers", clock));
+  expect(await inside(() => heldTeam(mia, id, clock))).toBeNull();
+  await pause(id);
+  expect(await inside(() => teamView(mia, id, clock))).toBeNull();
+  expect(await inside(() => heldTeam(mia, id, clock))).toMatchObject({ name: "Pixel Fern", reason: "copied", last: true });
+  expect(await inside(() => heldTeam(jo, id, clock))).toMatchObject({ name: "Pixel Fern", reason: null, last: false });
+  expect(await inside(() => heldTeam(xena, id, clock))).toBeNull();
+  expect(await Promise.all([mia, jo, xena].map(who => inside(() => ownsPaused(who, id, clock))))).toEqual([true, false, false]);
+  // It is on their list and nobody works there, and nothing about it changes but who goes.
+  expect(await inside(() => studiosOf(jo, clock))).toMatchObject([{ id: null, now: true }, { id, now: false, paused: true }]);
+  expect(await inside(() => workIn(mia, id, clock))).toEqual({ problem: "gone" });
+  expect(await inside(() => removeMember(mia, id, jo, clock))).toEqual({ problem: "gone" });
+  expect(await inside(() => leaveStudio(mia, id, null, clock))).toEqual({ problem: "last" });
+  for (const next of ["keep", "off", { to: jo }] as const) expect(await inside(() => leaveStudio(mia, id, next, clock))).toEqual({ problem: "gone" });
+  expect(await inside(() => leaveStudio(jo, id, null, clock))).toEqual({ done: true });
+  // What harm to a child is called is never said.
+  await db.accountHold.updateMany({ where: { userId: id }, data: { reason: "child_safety" } });
+  expect(await inside(() => heldTeam(mia, id, clock))).toMatchObject({ reason: "other" });
+  await db.accountHold.updateMany({ where: { userId: id }, data: { liftedAt: new Date(clock.epochMs()) } });
+  expect(await inside(() => heldTeam(mia, id, clock))).toBeNull();
+  expect(await inside(() => teamView(mia, id, clock))).not.toBeNull();
+});
+
+it("puts what Ruken decided about a studio in its Owners' inboxes, from the day each became one", async () => {
+  const mia = await person("mia"), jo = await person("jo"), sam = await person("sam"), id = await studio(mia);
+  await join(mia, id, jo);
+  await join(mia, id, sam);
+  const tell = (kind: "hold" | "strike" | "hold_lifted" | "picture_refused", more = {}) => {
+    clock.advance(1000);
+    return db.moderationNotice.create({ data: { userId: id, kind, at: new Date(clock.epochMs()), ...more } });
+  };
+  const rows = (who: string) => inside(async () => (await inboxPage(viewer(who), { opensAt: null, clock })).rows.filter(row => row.kind === "moderation"));
+  await tell("strike", { reason: "copied" });
+  await tell("hold", { reason: "copied" });
+  // One about their games is in the studio's own inbox.
+  await tell("picture_refused", { studio: true });
+  clock.advance(1000);
+  expect(await rows(mia)).toMatchObject([{ targetId: id, extra: { told: "hold", reason: "copied", studio: "Pixel Fern" } }, { targetId: id, extra: { told: "strike" } }]);
+  expect([await rows(jo), await rows(sam)]).toEqual([[], []]);
+  await inside(() => setRole(mia, id, jo, "owner", clock));
+  await tell("hold_lifted");
+  expect((await rows(jo)).map(row => row.extra.told)).toEqual(["hold_lifted"]);
+  expect(await rows(mia)).toHaveLength(3);
+});
+
+it("offers an invite in the inbox, on its page and in the terminal at the same times", async () => {
+  const mia = await person("mia"), jo = await person("jo"), id = await studio(mia), when = (epoch: number) => new Date(epoch);
+  await inside(() => invite(mia, id, jo, "numbers", clock));
+  const all = async () => [(await inside(() => inboxPage(viewer(jo), { opensAt: null, clock }))).rows.some(row => row.kind === "studio_invite"),
+    !!await inside(() => invitationTo(jo, id, clock)), (await inside(() => invitationsTo(jo, clock))).length === 1];
+  expect(await all()).toEqual([true, true, true]);
+  for (const userId of [id, mia]) {
+    const { id: hold } = await db.accountHold.create({ data: { userId, kind: "for_good", reason: "scam", fromAt: when(clock.epochMs()), madeById: jo } });
+    expect(await all()).toEqual([false, false, false]);
+    await db.accountHold.update({ where: { id: hold }, data: { liftedAt: when(clock.epochMs()), liftedById: jo } });
+  }
+  await db.studioMember.update({ where: { studioId_userId: { studioId: id, userId: mia } }, data: { role: "numbers" } });
+  expect(await all()).toEqual([false, false, false]);
+  await db.studioMember.update({ where: { studioId_userId: { studioId: id, userId: mia } }, data: { role: "owner" } });
+  expect(await inside(() => invitationsTo(jo, clock))).toMatchObject([{ studio: "Pixel Fern", by: "mia", role: "numbers", young: false }]);
+});
+
+it("shows on a studio's page only grown-ups who show themselves there and have a page that is up", async () => {
+  const mia = await person("mia"), jo = await person("jo"), kid = await person("kid", { young: true }), looker = await person("looker"), id = await studio(mia);
+  const { handle } = await db.makerPage.findUniqueOrThrow({ where: { userId: id } });
+  await befriend(mia, kid);
+  await join(mia, id, jo);
+  await join(mia, id, kid);
+  const seen = async (who: string | null = null) => (await inside(() => peopleOn(handle, who, clock))).map(person => person.handle);
+  expect(await seen()).toEqual([mia, jo]);
+  // The team reads that someone under 18 isn't there, and only they read why.
+  expect((await inside(() => teamView(kid, id, clock)))?.people).toMatchObject([{ handle: kid, shown: false, young: true }, { handle: mia, shown: true }, { shown: true }]);
+  const row = (await inside(() => teamView(mia, id, clock)))?.people.find(person => person.handle === kid);
+  expect(row).toMatchObject({ shown: false });
+  expect(row).not.toHaveProperty("young");
+  await inside(() => showMember(jo, id, false, clock));
+  expect(await seen()).toEqual([mia]);
+  await inside(() => showMember(jo, id, true, clock));
+  await db.makerPage.update({ where: { userId: jo }, data: { listed: false } });
+  expect(await seen()).toEqual([mia]);
+  await db.makerPage.update({ where: { userId: jo }, data: { listed: true } });
+  await db.personLimit.create({ data: { userId: jo, otherId: looker, kind: "block", madeAt: new Date() } });
+  expect([await seen(looker), await seen()]).toEqual([[mia], [mia, jo]]);
+  await pause(id);
+  expect(await seen()).toEqual([]);
+  // A person's own page has no team.
+  expect(await inside(() => peopleOn(mia, null, clock))).toEqual([]);
 });

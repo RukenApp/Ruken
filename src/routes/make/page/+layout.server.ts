@@ -9,5 +9,5 @@ export const load: LayoutServerLoad = async event => {
     ...own, maker, sections, handle, name, oneLine, views, themeId, listed, takenDown, hid,
     links: links.map(({ id, title, url, kind, hidden, check }) => ({ id, title, url, kind, hidden, check })),
   };
-  return { profile, menu: false };
+  return { profile, menu: false, as: event.locals.studio?.id ?? "me" };
 };

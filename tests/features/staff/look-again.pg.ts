@@ -729,3 +729,29 @@ it("keeps one answer when two people press at once", async () => {
     expect([(await lines(subject.id)).length, (await told(owner)).length], kind).toEqual([1, 1]);
   }
 });
+
+it("lets a paused studio's Owners ask for it, once between them, and nobody on its team answers", async () => {
+  const [{ id }, { id: owner }, { id: second }, { id: looks }, { id: stranger }] = [await person(), await person(), await person(), await person(), await person()], about = { kind: "hold", id };
+  await db.studio.create({ data: { userId: id, startedAt: new Date() } });
+  const on = (userId: string, role: "owner" | "numbers") => ({ studioId: id, userId, role, joinedAt: new Date() });
+  await db.studioMember.createMany({ data: [on(owner, "owner"), on(second, "owner"), on(looks, "numbers"), on(staffer("ava"), "numbers")] });
+  expect(await state(owner, about, "viewer")).toEqual([404, ""]);
+  await hold(id);
+  for (const who of [looks, stranger]) {
+    expect(await state(who, about, "viewer")).toEqual([404, ""]);
+    expect(await ask(who, about, { as: "viewer" })).toEqual([404, ""]);
+  }
+  expect(await state(owner, about, "viewer")).toBe("open");
+  expect(await ask(owner, about, { as: "viewer" })).toEqual([200, '{"state":"asked"}']);
+  expect(await ask(second, about, { as: "viewer" })).toEqual([409, '{"state":"asked"}']);
+  // The ask is the studio's. Ava is on its team, so it isn't hers to see or answer.
+  const { id: asked, userId } = await lastAsk();
+  expect(userId).toBe(id);
+  expect((await room("ava")).map(row => row.id)).not.toContain(asked);
+  expect(await answer("ava", asked)).toBe(404);
+  await db.studioMember.delete({ where: { studioId_userId: { studioId: id, userId: staffer("ava") } } });
+  expect((await room("ava")).map(row => row.id)).toContain(asked);
+  expect(await answer("ava", asked)).toBe(200);
+  expect(await state(owner, about, "viewer")).toEqual([404, ""]);
+  expect(await told(id)).toEqual([{ kind: "appeal_changed", reason: null, studio: false }]);
+});

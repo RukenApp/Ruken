@@ -1,4 +1,5 @@
 import { expect, mock, test } from "bun:test";
+import { STUDIOS_SINCE } from "../../src/features/studios/gate.ts";
 import { isHttpError, isRedirect } from "@sveltejs/kit";
 
 mock.module("$app/env", () => ({ version: "test" }));
@@ -15,6 +16,7 @@ function event(production: boolean, viewer: object | null, from = origin) {
 const thrown = (act: () => unknown) => { try { act(); return null; } catch (error) { return error; } };
 
 test("in production there are no pages about a team and no address to press, whoever comes, until the owner's day", async () => {
+  if (STUDIOS_SINCE !== null) return;
   for (const viewer of [null, mia]) {
     const error = thrown(() => onTeams(event(true, viewer)));
     expect(isHttpError(error, 404)).toBe(true);
@@ -22,7 +24,7 @@ test("in production there are no pages about a team and no address to press, who
   }
 });
 
-test("on a preview they are for whoever is signed in, and a press comes only from Ruken's own pages", async () => {
+test("once they are open they are for whoever is signed in, and a press comes only from Ruken's own pages", async () => {
   expect(onTeams(event(false, mia)).userId).toBe("mia");
   expect(isRedirect(thrown(() => onTeams(event(false, null))))).toBe(true);
   for (const press of [start.POST, start.PUT, team.POST]) {

@@ -1,4 +1,4 @@
-export const OWNER_READ: string | null = "2026-12-20T22:39:06Z";
+export const OWNER_READ: string | null = "2026-12-27T21:11:14Z";
 export const LAWYER_READ = false;
 
 // Changes are stamped at noon. Approval at any hour on the same UTC day counts.

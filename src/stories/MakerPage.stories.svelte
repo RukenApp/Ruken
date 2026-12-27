@@ -30,6 +30,7 @@
   const heldLinks: MakerPage = { ...profile, own: true, relation: "self", details: { ...details, links: [...details.links,
     { id: "short", title: "My shop", gameOn: null, check: { state: "held" } },
     { id: "bad", title: "Free coins", gameOn: null, check: { state: "refused", reason: "scam" } }] } };
+  const team = [{ handle: "mia", name: "Mia", photo }, { handle: "leo", name: "Leo", photo: null }, { handle: "themossyfrogsandlanterns", name: "Themossyfrogsandlanternsstudioofthenorth", photo: null }];
   const longName = "PixelFernTheGreatGameMaker2026";
   const member: MakerPage = { ...profile, kinds: ["member"], games: [], noindex: true, name: "Fern", handle: "fern",
     details: { ...details, links: [], social: [] } };
@@ -67,6 +68,8 @@
 </script>
 <Story asChild name="links top"><PageColours look={null}><MakerPageScreen read={empty} {profile} /></PageColours></Story>
 <Story asChild name="games top"><MakerPageScreen read={empty} profile={{ ...profile, details: { ...details, links: [], social: [] } }} /></Story>
+<Story asChild name="a studio's team"><MakerPageScreen read={empty} {profile} {team} /></Story>
+<Story asChild name="a studio's team Wada"><PageColours {look}><MakerPageScreen read={empty} profile={{ ...profile, look }} {team} /></PageColours></Story>
 <Story asChild name="PageColours Wada"><PageColours {look}><MakerPageScreen read={empty} profile={{ ...profile, look }} /></PageColours></Story>
 <Story asChild name="own page"><MakerPageScreen read={empty} profile={{ ...profile, own: true, relation: "self" }} /></Story>
 <Story asChild name="own pictures being checked"><MakerPageScreen read={empty} profile={held} /></Story>

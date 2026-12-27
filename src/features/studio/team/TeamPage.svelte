@@ -113,7 +113,8 @@
       <li>
         {#if person.you}
           <Row title={t.you(person.name)} {line}>{#snippet picture()}{@render face(person)}{/snippet}</Row>
-          <Switch checked={person.shown} title={t.show} state={saving === "saving" ? "saving" : saving === "failed" ? "failed" : "rest"} onchange={shown} />
+          {#if person.young}<p class="hint young">{t.young}</p>
+          {:else}<Switch checked={person.shown} title={t.show} state={saving === "saving" ? "saving" : saving === "failed" ? "failed" : "rest"} onchange={shown} />{/if}
         {:else if owner}
           <Row title={person.name} {line} onclick={() => show("role", person)}>{#snippet picture()}{@render face(person)}{/snippet}</Row>
         {:else}
@@ -179,5 +180,6 @@
   .asked :global(.row) { flex: 1 1 14rem; width: auto; }
   .card { display: grid; gap: var(--space-4); }
   p { margin: 0; }
+  .young { padding-bottom: var(--space-3); }
   section > :global(.button.remove) { justify-self: start; }
 </style>
