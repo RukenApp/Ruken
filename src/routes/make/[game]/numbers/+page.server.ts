@@ -10,15 +10,17 @@ export const load: PageServerLoad = async event => {
   const { game, userId } = await owned(event, event.params.game);
   const asked = event.url.searchParams.get("period");
   const period = asked === "28d" || asked === "12m" || asked === "all" ? asked : "7d";
+  const looks = event.locals.studio?.role === "numbers";
   const [figures, made, reported] = await Promise.all([
     numbers(game.slug, userId, period),
     // A game that was off and came back starts its other numbers again. What it earned before still counts.
-    earned(event.locals, () => earnedIn(game, userId, daysOf(period, null))),
+    // What it earns is for its Owners.
+    looks ? null : earned(event.locals, () => earnedIn(game, userId, daysOf(period, null))),
     // The other numbers still show when these can't be read.
     reportsOpen(event.locals.root) ? reportedNumbers(game, period).catch(cause => {
       captureException(cause);
       return "failed" as const;
     }) : null,
   ]);
-  return { menu: false, game: roomGame(game), figures, earned: made, reported };
+  return { menu: false, game: roomGame(game), figures, earned: made, reported, looks };
 };

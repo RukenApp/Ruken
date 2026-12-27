@@ -125,6 +125,20 @@ The checks below cover the merged implementation and preview flows (spec PR 111)
 - [x] Make it yours: the maker's own colours, title font and banner on their game page
 - [x] Playtests, as V1 (spec section 3, 00:10 UTC): Ask to playtest, the maker's Playtesters page with invite link, Let them play and Stop; playtesters play free until Ruken opens
 
+**Slice 4b: Studios, versions, and the rest of Studio** (the drawn Studio pages Slice 4 put off, [section 14.2 of its spec](specs/2026-12-19-slice-4-makers-design.md#142-scope-rulings-planmd-rows-tagged-slice-4-that-lines-112123-do-not-name); this list was missing until 2026-12-27, when the owner said "Do the 4b skipped actions". It runs beside Slice 11.5)
+
+Four pieces can be built side by side now. The other four wait for the piece named on their line. The picture of record is `studio.html`.
+- [ ] **A. Studios with several people** (now): its team (`#team`), the invite and saying yes to it (`#joinstudio`), Owner and Can see numbers, switching and starting another studio (`#games.switchp`), leaving and handing over (`.leavep`), and a deleted maker's studio going to someone else on its team first. Then who is on the team on the studio's public page, and `studios`, `team` and `invites` in the terminal. A studio is an account of its own that nobody signs in to, and a person's own page stays theirs. The rooms on the studio's own page (`#studiohome`) come with G, which gives it more than the team. It stays shut in production (`STUDIOS_SINCE`) until the owner says yes to its Privacy line. Left for later: moving a game someone already has into a studio, and saying who shares a studio's money before money opens
+- [ ] **B. Files and versions** (now): a .zip from your computer (`#q-files.zip`, `#r-version`), then every version you sent with go back and go forward (`#versions`). `files ./game.zip` and `versions`
+- [ ] **C. Try it first, and the guides** (now): the try link for the team and playtesters with its bar (`#preview`, game page `#soon.trylink`), the short guide, and the engine guides for custom web, Godot, Unity, Unreal, GameMaker and Bevy. Letting the whole team in waits for A
+- [ ] **D. Deeper numbers** (now): from the feed to playing, each clip, coming back, where players came from, what they played on, countries, and the spreadsheet (`#r-numbers`). A group under 10 is never shown. New things Ruken keeps wait for the owner's yes to their Privacy lines before production keeps them
+- [ ] **E. Languages** (after B's .zip part, so five builds don't run at once; it needs nothing from the others): the game page in other languages, drafted by AI and looked over by the maker (`#langs`, `#langcheck`). The AI stays off in production until the owner's Gate 3 yes
+- [ ] **F. An Owner's OK** (after A): the Can edit role, a change waiting for an Owner, saying yes or sending it back (`#okchange`). `changes` in the terminal
+- [ ] **G. History, keys and notices** (after F): every change with See it and Undo (`#history`), AI helpers and keys with a role, and sending from GitHub by itself (`#agent`, which also needs B), and What we tell you about (`#notify`). `history`, `keys` and `notices`
+- [ ] **H. Versions players pick from** (after B): the Uncensored version and any other, each with its own files, name and age answers (`#q-files.edition`, `#versions.editions`, game page `#ruken.editions`)
+
+Not part of it: bundles, sales, prices by country, engine packages and saves on every device, which Slice 9 ruled out; the verified tick, which is Gate 3.
+
 **Slice 5: Actions, Followed, sends, Your turn**
 - [x] As V1: follow a game; Your games (Continue, recently played, hours, what you own, your wishlist); Your feed (`/me/feed`); Report on reviews, replies and talks
 - [x] Game page data V1's database lacks (section 5): player reviews (a new name, since V1's `GameReview` is the staff review); talks with replies; reports on reviews and replies
@@ -262,6 +276,7 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 3 end: end-to-end walk, design round, screens page and retrospective | 1 | slice 3 merged | All nine units merged on `main` at `626458e`. [Lessons recorded](history.md#slice-3-accounts-and-play). The [standing instruction](owner-rules.md) keeps internal reviews and lets Slice 4 start without waiting for the owner's walk or Gate 5. |
 | Slice 4: Makers (submission port, review, /api/v1 games, Make it yours, playtests, game page data) | 3 | slice 3 merged | A–N merged |
 | Slice 4 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 4 merged | waiting |
+| Slice 4b: Studios, versions, and the rest of Studio (pieces A to H, section 1) | 3 | A to D: nothing. E: B's .zip part. F: A. G: F and B. H: B | A building |
 | Slice 5: Actions, Followed, sends, Your turn, wishlist, reviews, talks | 3 | slice 4 merged | A–L merged (PRs #139, #140, #142–#160) |
 | Slice 5 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 5 merged | waiting |
 | Slice 5b: Inbox and notices | 3 | slice 5 merged | Merged. The [spec](specs/2026-12-20-slice-5b-inbox-and-notices-design.md) landed in #170 and Units A–K in #171, #173–#174, #176–#179, #181–#184. Unit L closes the slice with Privacy, seed verification and the feature map. Shipped Inbox, menu bell, What pings you, `Tell my followers`, talks shared with friends, wishlist out-now notices and inbox footer, `Get help from <maker>` in the Studio inbox |

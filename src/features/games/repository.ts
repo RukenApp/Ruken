@@ -9,7 +9,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { ReportInput } from "./reports.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
-import { isAdultOn, type Viewer } from "../accounts/accounts.ts";
+import { ownsAs, isAdultOn, type Viewer } from "../accounts/accounts.ts";
 import { deleteLadderOf, isClipKey, ladderFolderOf, type LadderRepository } from "./ladders.ts";
 import { CLIPS_MOST, PICTURES_MOST } from "./media.ts";
 import { fileIdOf } from "../../lib/files/file-id.ts";
@@ -26,9 +26,9 @@ const clip = {
 } satisfies Prisma.Game$clipsArgs;
 const folder = (key: string) => "/media/" + ladderFolderOf(key);
 
-export async function themeEditor(slug: string, makerUserId: string): Promise<Editor | null> {
+export async function themeEditor(slug: string, makers: readonly string[]): Promise<Editor | null> {
   const game = await prisma().game.findFirst({
-    where: { slug, makerUserId, state: "live" },
+    where: { slug, makerUserId: { in: [...makers] }, state: "live" },
     select: { look: true, heldBannerKey: true, toFix: true },
   });
   if (!game) return null;
@@ -60,7 +60,7 @@ export async function pictureAccess(key: string, viewer: Viewer | null): Promise
   if (published) return "public";
   if (!viewer) return null;
   const preview = await prisma().game.findFirst({
-    where: { publicId, ...(viewer.isStaff ? {} : { makerUserId: viewer.userId }), OR: [...shows(key), ...holds(key)] },
+    where: { publicId, ...(viewer.isStaff ? {} : { makerUserId: { in: ownsAs(viewer) } }), OR: [...shows(key), ...holds(key)] },
     select: { id: true },
   });
   return preview ? "private" : null;

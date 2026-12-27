@@ -1,0 +1,242 @@
+import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
+import type { Looker } from "../../lib/server/looker.ts";
+import { prisma } from "../../lib/server/db.ts";
+import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { createRateLimiter } from "../../lib/server/rate-limit.ts";
+import { closeStudio, heldAt, mayOwn, RESERVED_HANDLES, validHandle, type TeamRole } from "../accounts/accounts.ts";
+import { notApart } from "../people/people.ts";
+import { wantLabelLook } from "../record/record.ts";
+import { INVITES, STUDIOS_MOST, TEAM_CHANGES, TEAM_MOST, typedHandle, type Invitation, type Outcome, type StudioRow, type TeamView } from "./rules.ts";
+
+type Tx = Prisma.TransactionClient;
+const CUSTODIAN = "ruken-custodian";
+const at = (clock: Clock) => new Date(clock.epochMs());
+const done = { done: true } as const, gone = { problem: "gone" } as const;
+const isKey = (error: unknown) => error instanceof Error && "code" in error && error.code === "P2002";
+
+/** Whether this person may press once more this hour, or send one more invite today. Asked before the press's own transaction. */
+export const mayPress = async (userId: string, kind: "change" | "invite" = "change", clock: Clock = systemClock) =>
+  (await createRateLimiter(prisma(), clock).hit(`api:studios:${kind}:${userId}`, kind === "invite" ? INVITES : TEAM_CHANGES)).allowed;
+
+const named = { name: true, makerPage: { select: { name: true, handle: true, photoKey: true, listed: true } } } satisfies Prisma.UserSelect;
+const face = { ...named, adultOn: true, status: true, holds: { select: { id: true }, take: 1 } } satisfies Prisma.UserSelect;
+type Named = Prisma.UserGetPayload<{ select: typeof named }>;
+const nameOf = ({ name, makerPage }: Named) => makerPage?.name ?? name;
+/** Only a grown-up's photo is shown, and only while their page is up. */
+function photoOf({ makerPage, adultOn }: Named & { adultOn: Date | null }, now: Date) {
+  const adult = !!adultOn && adultOn <= new Date(chicagoDayOf(now.getTime()));
+  return adult && makerPage?.listed && makerPage.photoKey ? "/media/" + makerPage.photoKey : null;
+}
+const up = (now: Date) => ({ user: { status: "active", holds: { none: heldAt(now) } } }) satisfies Prisma.StudioWhereInput;
+
+/**
+ * Runs a change to one studio's team, one at a time: it holds the studio's account, and only then looks at who is on the team. Answers `gone`
+ * for someone who isn't on it, or who isn't an Owner when only one may do this, so an Owner who was just made less can't finish a press.
+ */
+function onTeam<T extends Outcome>(userId: string, studioId: string, needs: TeamRole | null, clock: Clock, change: (tx: Tx, me: { role: TeamRole }, now: Date) => Promise<T>) {
+  const now = at(clock);
+  return prisma().$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${studioId} FOR NO KEY UPDATE`;
+    const me = await tx.studioMember.findFirst({ where: { studioId, userId, studio: up(now) }, select: { role: true } });
+    return me && (!needs || me.role === needs) ? change(tx, me, now) : gone;
+  });
+}
+/** The one on this team with that address. */
+const memberBy = (tx: Tx, studioId: string, handle: string) => tx.studioMember.findFirst({ where: { studioId, user: { makerPage: { handle } } }, select: { userId: true, role: true } });
+
+/** Which of these studios made the game at this address, if one did. */
+export async function madeBy(slug: string, studioIds: string[]): Promise<string | undefined> {
+  const game = await prisma().game.findFirst({ where: { slug, makerUserId: { in: studioIds }, state: { not: "thrown_away" } }, select: { makerUserId: true } });
+  return game?.makerUserId;
+}
+
+/** Starts a studio: its account, its page, and its first Owner, who works there from now on. Only someone 18 or over can. */
+export async function startStudio(userId: string, typed: string, handle: string, looker: Pick<Looker, "name"> | undefined, clock: Clock = systemClock): Promise<Outcome<{ id: string }>> {
+  const name = typed.trim().replace(/\s+/g, " "), now = at(clock);
+  if (!name || [...name].length > 40) return { problem: "name" };
+  if (!validHandle(handle)) return { problem: "handle" };
+  if (RESERVED_HANDLES.has(handle)) return { problem: "taken" };
+  try {
+    return await prisma().$transaction(async tx => {
+      // Two presses at once wait for each other here, so neither gets past the most one person can own.
+      await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+      const founder = await tx.user.findFirst({ where: { id: userId, ...mayOwn(now), studio: null }, select: { adultOn: true, countryCode: true, regionCode: true } });
+      if (!founder) return { problem: "young" };
+      if (await tx.studioMember.count({ where: { userId, role: "owner" } }) >= STUDIOS_MOST) return { problem: "most" };
+      // Nobody signs in to it: it has no password, and its address is one that can never be real (RFC 2606).
+      const { id } = await tx.user.create({ select: { id: true }, data: {
+        ...founder, name, email: `studio-${crypto.randomUUID()}@studio.invalid`,
+        makerPage: { create: { name, handle, listed: true } }, studio: { create: { startedAt: now } },
+      } });
+      await tx.studioMember.updateMany({ where: { userId, working: true }, data: { working: false } });
+      await tx.studioMember.create({ data: { studioId: id, userId, role: "owner", joinedAt: now, working: true } });
+      for (const kind of ["name", "handle"] as const) await wantLabelLook(tx, looker, { kind, personId: id, at: now });
+      return { ...done, id };
+    });
+  } catch (error) {
+    if (isKey(error)) return { problem: "taken" };
+    throw error;
+  }
+}
+
+/** Works in this studio from now on, on every device. Null is their own. */
+export function workIn(userId: string, studioId: string | null, clock: Clock = systemClock): Promise<Outcome> {
+  return prisma().$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+    if (studioId && !await tx.studioMember.count({ where: { userId, studioId, studio: up(at(clock)) } })) return gone;
+    await tx.studioMember.updateMany({ where: { userId, working: true }, data: { working: false } });
+    if (studioId) await tx.studioMember.updateMany({ where: { userId, studioId }, data: { working: true } });
+    return done;
+  });
+}
+
+/**
+ * Asks someone onto the team by their Ruken address. They can be anyone with a page who is here and not on hold, with no block between the
+ * two. Someone under 18 can be asked only by a friend, and never as an Owner. Nobody is on a team before they say yes.
+ */
+export async function invite(byId: string, studioId: string, typed: string, role: TeamRole, clock: Clock = systemClock): Promise<Outcome<{ name: string }>> {
+  const handle = typedHandle(typed);
+  try {
+    return await onTeam(byId, studioId, "owner", clock, async (tx, _, now): Promise<Outcome<{ name: string }>> => {
+      const user = validHandle(handle) && await tx.user.findFirst({
+        where: { id: { not: CUSTODIAN }, status: "active", holds: { none: heldAt(now) }, studio: null, makerPage: { handle, listed: true }, ...notApart(byId) },
+        select: { id: true, ...named, adultOn: true, followers: { where: { followerId: byId }, select: { id: true } }, follows: { where: { makerId: byId }, select: { id: true } } },
+      });
+      if (!user) return { problem: "person" };
+      if (await tx.studioMember.count({ where: { studioId, userId: user.id } })) return { problem: "member" };
+      const adult = !!user.adultOn && user.adultOn <= new Date(chicagoDayOf(now.getTime()));
+      if (!adult && !(user.followers.length && user.follows.length)) return { problem: "person" };
+      if (!adult && role === "owner") return { problem: "young" };
+      if (await tx.studioInvite.count({ where: { studioId, userId: user.id } })) return { problem: "asked" };
+      if (await tx.studioMember.count({ where: { studioId } }) + await tx.studioInvite.count({ where: { studioId } }) >= TEAM_MOST) return { problem: "full" };
+      await tx.studioInvite.create({ data: { studioId, userId: user.id, role, byId, at: now } });
+      return { ...done, name: nameOf(user) };
+    });
+  } catch (error) {
+    if (isKey(error)) return { problem: "asked" };
+    throw error;
+  }
+}
+
+export const takeInviteBack = (byId: string, studioId: string, handle: string, clock: Clock = systemClock) =>
+  onTeam(byId, studioId, "owner", clock, async (tx): Promise<Outcome> =>
+    (await tx.studioInvite.deleteMany({ where: { studioId, user: { makerPage: { handle } } } })).count ? done : gone);
+
+/** An invite counts while the studio is up, and while who sent it is here with no block between the two. */
+const open = (userId: string, studioId: string, now: Date) =>
+  ({ userId, studioId, studio: up(now), by: { status: "active", ...notApart(userId) } }) satisfies Prisma.StudioInviteWhereInput;
+
+/** The invite as the person it is for reads it. Null once it was taken back. */
+export async function invitationTo(userId: string, studioId: string, clock: Clock = systemClock): Promise<Invitation | null> {
+  const now = at(clock);
+  const row = await prisma().studioInvite.findFirst({ where: open(userId, studioId, now), select: {
+    role: true, by: { select: named }, studio: { select: { user: { select: named }, members: { where: { shown: true }, orderBy: { joinedAt: "asc" }, take: 3, select: { user: { select: face } } } } },
+  } });
+  return row && { id: studioId, studio: nameOf(row.studio.user), by: nameOf(row.by), role: row.role,
+    people: row.studio.members.map(({ user }) => ({ name: nameOf(user), photo: photoOf(user, now) })) };
+}
+
+/** Says yes, and works there from now on, or no. Either ends the invite. */
+export function answerInvite(userId: string, studioId: string, yes: boolean, clock: Clock = systemClock): Promise<Outcome> {
+  const now = at(clock);
+  return prisma().$transaction(async tx => {
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${studioId} FOR NO KEY UPDATE`;
+    const asked = await tx.studioInvite.findFirst({ where: open(userId, studioId, now), select: { id: true, role: true } });
+    if (!asked) return gone;
+    if (yes && asked.role === "owner" && !await tx.user.count({ where: { id: userId, ...mayOwn(now) } })) return { problem: "young" };
+    await tx.studioInvite.delete({ where: { id: asked.id } });
+    if (!yes) return done;
+    await tx.studioMember.updateMany({ where: { userId, working: true }, data: { working: false } });
+    await tx.studioMember.create({ data: { studioId, userId, role: asked.role, joinedAt: now, working: true } });
+    return done;
+  });
+}
+
+/** An Owner changes what someone else can do. Someone who is made an Owner is told. */
+export const setRole = (byId: string, studioId: string, handle: string, role: TeamRole, clock: Clock = systemClock) =>
+  onTeam(byId, studioId, "owner", clock, async (tx, _, now): Promise<Outcome> => {
+    const member = await memberBy(tx, studioId, handle);
+    // Their own role isn't theirs to change: an Owner who has had enough leaves, or asks another one.
+    if (!member || member.userId === byId) return gone;
+    if (member.role === role) return done;
+    if (role === "owner" && !await tx.user.count({ where: { id: member.userId, ...mayOwn(now) } })) return { problem: "young" };
+    await tx.studioMember.update({ where: { studioId_userId: { studioId, userId: member.userId } }, data: { role, handedAt: role === "owner" ? now : null } });
+    return done;
+  });
+
+export const removeMember = (byId: string, studioId: string, handle: string, clock: Clock = systemClock) =>
+  onTeam(byId, studioId, "owner", clock, async (tx): Promise<Outcome> => {
+    const member = await memberBy(tx, studioId, handle);
+    if (!member || member.userId === byId) return gone;
+    await tx.studioMember.delete({ where: { studioId_userId: { studioId, userId: member.userId } } });
+    return done;
+  });
+
+/** Whether they are shown on the studio's page. Each says that for themselves. */
+export const showMember = (userId: string, studioId: string, shown: boolean, clock: Clock = systemClock) =>
+  onTeam(userId, studioId, null, clock, async (tx): Promise<Outcome> => {
+    await tx.studioMember.update({ where: { studioId_userId: { studioId, userId } }, data: { shown } });
+    return done;
+  });
+
+const otherOwner = (tx: Pick<Tx, "studioMember">, studioId: string, userId: string) =>
+  tx.studioMember.count({ where: { studioId, role: "owner", userId: { not: userId }, user: { status: "active" } } });
+
+/**
+ * Leaves a team. The only Owner says what happens to the studio first: who on the team is its Owner from now on (`to`), or that it closes, with
+ * its games kept up by Ruken (`keep`) or taken off (`off`). Closing can't be undone.
+ */
+export const leaveStudio = (userId: string, studioId: string, next: { to: string } | "keep" | "off" | null, clock: Clock = systemClock) =>
+  onTeam(userId, studioId, null, clock, async (tx, me, now): Promise<Outcome> => {
+    if (me.role === "owner" && !await otherOwner(tx, studioId, userId)) {
+      if (!next) return { problem: "last" };
+      if (next === "keep" || next === "off") {
+        if (next === "off") await tx.game.updateMany({ where: { makerUserId: studioId, state: "live" }, data: { state: "taken_off", stateReason: null, playtestAsking: false } });
+        await closeStudio(tx, studioId, now);
+        return done;
+      }
+      const heir = await memberBy(tx, studioId, next.to);
+      if (!heir || heir.userId === userId) return gone;
+      if (!await tx.user.count({ where: { id: heir.userId, ...mayOwn(now) } })) return { problem: "young" };
+      await tx.studioMember.update({ where: { studioId_userId: { studioId, userId: heir.userId } }, data: { role: "owner", handedAt: now } });
+    }
+    await tx.studioInvite.deleteMany({ where: { studioId, byId: userId } });
+    await tx.studioMember.delete({ where: { studioId_userId: { studioId, userId } } });
+    return done;
+  });
+
+/** The team as someone on it sees it. Null for anyone else. */
+export async function teamView(userId: string, studioId: string, clock: Clock = systemClock): Promise<TeamView | null> {
+  const now = at(clock), today = new Date(chicagoDayOf(now.getTime()));
+  const studio = await prisma().studio.findFirst({ where: { userId: studioId, ...up(now), members: { some: { userId } } }, select: {
+    user: { select: named },
+    members: { orderBy: [{ joinedAt: "asc" }, { userId: "asc" }], select: { userId: true, role: true, shown: true, user: { select: { ...face, holds: { where: heldAt(now), select: { id: true }, take: 1 } } } } },
+    invites: { orderBy: { at: "asc" }, select: { role: true, user: { select: face } } },
+  } });
+  const me = studio?.members.find(member => member.userId === userId);
+  if (!studio || !me) return null;
+  const people = studio.members.map(({ userId: id, role, shown, user }) => ({
+    handle: user.makerPage?.handle ?? "", name: nameOf(user), photo: photoOf(user, now), role, shown, you: id === userId,
+    mayOwn: user.status === "active" && !user.holds.length && !!user.adultOn && user.adultOn <= today,
+  }));
+  return { id: studioId, name: nameOf(studio.user), handle: studio.user.makerPage?.handle ?? "", role: me.role,
+    // Who looks comes first.
+    people: people.sort((a, b) => Number(b.you) - Number(a.you)),
+    asked: me.role === "owner" ? studio.invites.map(({ role, user }) => ({ handle: user.makerPage?.handle ?? "", name: nameOf(user), photo: photoOf(user, now), role })) : [],
+    last: me.role === "owner" && !studio.members.some(({ userId: id, role, user }) => id !== userId && role === "owner" && user.status === "active") };
+}
+
+/** Every studio someone can work in: their own, then those they are on the team of. */
+export async function studiosOf(userId: string, clock: Clock = systemClock): Promise<StudioRow[]> {
+  const now = at(clock);
+  const [me, teams] = await Promise.all([
+    prisma().user.findUniqueOrThrow({ where: { id: userId }, select: face }),
+    prisma().studioMember.findMany({ where: { userId, studio: up(now) }, orderBy: [{ joinedAt: "asc" }, { studioId: "asc" }], select: { studioId: true, role: true, working: true, studio: { select: { user: { select: face } } } } }),
+  ]);
+  const counts = await prisma().game.groupBy({ by: ["makerUserId"], where: { makerUserId: { in: [userId, ...teams.map(team => team.studioId)] }, state: { not: "thrown_away" } }, _count: true });
+  const games = (id: string) => counts.find(row => row.makerUserId === id)?._count ?? 0;
+  return [
+    { id: null, name: nameOf(me), photo: photoOf(me, now), role: null, games: games(userId), now: !teams.some(team => team.working) },
+    ...teams.map(({ studioId: id, role, working, studio: { user } }) => ({ id, name: nameOf(user), photo: photoOf(user, now), role, games: games(id), now: working })),
+  ];
+}

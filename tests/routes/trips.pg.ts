@@ -60,7 +60,7 @@ async function open(path: string, signedIn: boolean, frames: Load[], page: Load,
     resolve: async () => {
       const identity = signedIn ? (await accountsOf(root as never).session(headers))?.identity : null;
       if (signedIn && !identity) throw new Error("not signed in");
-      const locals = { root, viewer: identity && { ...identity, isMember: false }, staff: null, consent: readConsent(undefined) };
+      const viewer = identity && { ...identity, isMember: false }, locals = { root, viewer, person: viewer, staff: null, consent: readConsent(undefined) };
       locals.staff = await staffOf(locals.viewer as never, cookies, false) as never;
       const event = { locals, params, cookies, request: new Request(baseURL + path, { headers }), url: new URL(baseURL + path),
         depends() {}, setHeaders() {}, isDataRequest: true };

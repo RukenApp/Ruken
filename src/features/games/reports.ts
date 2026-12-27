@@ -1,6 +1,6 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { pickWords } from "../../lib/words/index.ts";
-import type { Viewer } from "../accounts/accounts.ts";
+import { isTheirs, type Viewer } from "../accounts/accounts.ts";
 import { reportRepository } from "./repository.ts";
 
 export const REPORT_REASONS = ["sexual", "gambling", "ads", "violence", "hateful", "scam", "copied", "broken", "other"] as const;
@@ -76,7 +76,7 @@ export function createReports(repository: ReturnType<typeof reportRepository>, c
 export async function myGameReport(viewer: Viewer, slug: string, rows = reportRepository(systemClock)) {
   const game = await rows.visibleGame(slug, viewer);
   if (!game) return 404;
-  if (game.makerUserId === viewer.userId) return 403;
+  if (isTheirs(viewer, game.makerUserId)) return 403;
   return {
     mine: () => rows.mine(viewer.userId, game.id),
     withdraw: () => rows.withdraw(viewer.userId, game.id),

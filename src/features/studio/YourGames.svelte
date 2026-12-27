@@ -9,29 +9,48 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { counterOf } from "../games/games.browser.ts";
+  import type { TeamRole } from "../accounts/accounts.browser.ts";
+  import { pickStudiosWords } from "../../lib/words/studios/index.ts";
+  import Row from "../../lib/ui/Row.svelte";
   import type { GameRow } from "./answers.ts";
   import "./studio.css";
 
   let {
     visit = (path: string) => location.assign(path), rows, handle, name, pageDone = false,
-    agreed = false, saved = false, first = false, acceptance, problem,
+    agreed = false, saved = false, first = false, acceptance, problem, studio = null,
   }: {
     visit?: (path: string) => void;
     rows: GameRow[]; handle: string | null; name: string; pageDone?: boolean;
     agreed?: boolean; saved?: boolean; first?: boolean; acceptance?: string; problem?: string;
+    /** The studio they work in, and what they are there. Its id is null in their own. None while nobody can have a team. */
+    studio?: { id: string | null; role: TeamRole | null } | null;
   } = $props();
   const { locale } = getWords();
   const { studio: w } = pickMakerWords(locale);
+  const s = pickStudiosWords(locale);
+  /** They only see numbers here, so nothing leads to what they can't open. */
+  const looks = $derived(studio?.role === "numbers");
   const date = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "America/Chicago" });
   const pills = { draft: "notFinished", off: "retired", refused: "retired", live: "live",
     held: "held", waiting: "waiting", sentBack: "sentBack" } as const;
   const add = () => visit("/make/new");
   function resume(row: GameRow) {
+    if (looks) return "";
     if (row.next) return "/" + row.next;
     if (row.mark === "draft" && !agreed) return "/agreement";
     return row.mark === "draft" ? "/check" : "";
   }
 </script>
+
+{#snippet working()}
+  {#if studio}
+    <div class="panel stack" data-working>
+      {#if studio.id && studio.role}<Row href={resolve("/studio/team/[studio=id]", { studio: studio.id })} title={name} line={s.tile.team(s.role[studio.role])} icon="you" />{/if}
+      <Row href={resolve("/studio/switch")} title={studio.id ? s.tile.switch : name} line={studio.id ? undefined : s.tile.own} icon="games" />
+    </div>
+    {#if looks}<p>{rows.length ? s.numbersOnly : s.noGames}</p>{/if}
+  {/if}
+{/snippet}
 
 {#if first && handle}
   <form class="studio rk-solid" id="q-maker" method="post" data-state={problem ? "failed" : "ready"}>
@@ -46,8 +65,9 @@
     {#if saved}<p role="status">{w.saved}</p>{/if}
     <div class="split">
       <div class="group"><p class="hint">{acceptance ?? w.check}</p><h1>{w.games}</h1></div>
-      {#if rows.length}<Button onclick={add}>{w.add}</Button>{/if}
+      {#if rows.length && !looks}<Button onclick={add}>{w.add}</Button>{/if}
     </div>
+    {@render working()}
     {#if rows.length}
       <div class="stack">
         {#each rows as row (row.slug)}
@@ -61,7 +81,7 @@
           </a>
         {/each}
       </div>
-    {:else}
+    {:else if !looks}
       <p>{w.optional}</p>
       {#each w.steps as step, i (step)}
         {@const done = i === 0 ? !!handle : i === 1 && pageDone}
@@ -92,6 +112,8 @@
     #gamesempty .panel { grid-template-rows: auto 1fr; }
     #gamesempty .panel > :last-child { align-self: end; }
   }
+  [data-working] { gap: 0; }
+  [data-working] > :global(:first-child) { border-top: 0; }
   .studio a.panel { display: flex; color: var(--chalk); text-decoration: none; font-size: var(--text-lg); }
   .hint, .done { font: var(--weight-text) var(--text-sm) / var(--line-text) var(--font-text); }
   .done { display: inline-flex; align-items: center; gap: var(--space-1); }

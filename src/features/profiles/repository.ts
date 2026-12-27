@@ -183,14 +183,14 @@ async function pictureOfDownPage(key: string) {
  * before there were checks, unless it was ever locked: a lock takes the check away, so then it is nobody's, whatever page
  * it was on.
  */
-export async function mediaAccess(key: string, viewerId: string | null, isStaffSession: boolean, wasLocked = false): Promise<"public" | "private" | null> {
+export async function mediaAccess(key: string, viewerId: string | readonly string[] | null, isStaffSession: boolean, wasLocked = false): Promise<"public" | "private" | null> {
   const [check, downFor] = await Promise.all([prisma().mediaCheck.findUnique({
     where: { kind_key: { kind: isPhotoKey(key) ? "photo" : "banner", key } }, select: { ownerId: true, state: true },
   }), pictureOfDownPage(key)]);
   if (!check && wasLocked) return null;
   const ownerId = downFor ?? (check?.state === "shown" ? undefined : check?.ownerId);
   if (!ownerId) return "public";
-  return isStaffSession || ownerId === viewerId ? "private" : null;
+  return isStaffSession || [viewerId].flat().includes(ownerId) ? "private" : null;
 }
 
 /** The key, kind and owner of a picture that waits, or that is up when `orUp` says so. Null for a link, which has no file, and for any other. */

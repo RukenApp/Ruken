@@ -5,11 +5,12 @@
 import { handleErrorWithSentry, initCloudflareSentryHandle, sentryHandle } from "@sentry/sveltekit";
 import type { Handle, HandleServerError } from "@sveltejs/kit/hooks";
 import { sequence } from "@sveltejs/kit/hooks";
-import type { RequestEvent } from "@sveltejs/kit";
+import { redirect, type RequestEvent } from "@sveltejs/kit";
 import { version } from "$app/env";
 import { accountsOf, cookiePolicy, copyAuthCookies } from "./features/accounts/accounts.ts";
 import { gate, hideSignIn, isGoodAddress, signInPath } from "./features/creators/creators.ts";
 import { isStaffAccount, STAFF_HEADERS, STAFF_SIGN_IN, staffOf, staffRoute } from "./features/staff/staff.ts";
+import { actingAt, asStudio } from "./features/studios/studios.ts";
 import { premiumAccess } from "./features/membership/membership.ts";
 import { systemClock } from "./lib/clock.ts";
 import { machineRoute } from "./features/shell/machine-routes.ts";
@@ -49,6 +50,8 @@ const identify: Handle = async ({ event, resolve }) => {
     });
   }
   locals.viewer = null;
+  locals.person = null;
+  locals.studio = null;
   locals.staff = null;
   locals.pendingDeletion = null;
   locals.held = null;
@@ -88,6 +91,20 @@ const identify: Handle = async ({ event, resolve }) => {
   }
   const staffAddress = staffRoute(event.route.id);
   locals.staff = await staffOf(locals.viewer, cookies, staffAddress !== null);
+  locals.person = locals.viewer;
+  if (locals.viewer?.teams?.length) {
+    const { params } = event, slug = params.game ?? (event.route.id === "/make/github" ? url.searchParams.get("game") : null);
+    const team = await actingAt(locals.viewer.teams, { route: event.route.id ?? "", method: request.method, slug });
+    // A page they may not open leads back to the ones they may.
+    if (team === "refused") {
+      if (page) redirect(303, params.game ? "/make/" + params.game : "/make");
+      return new Response(null, { status: 403, headers: { "cache-control": "no-store" } });
+    }
+    if (team) {
+      locals.studio = team;
+      locals.viewer = asStudio(locals.viewer, team);
+    }
+  }
   if (staffAddress) return behindTheDoor(event, resolve, staffAddress, refreshed);
   const response = await resolve(event);
   if (studio) response.headers.set("cache-control", "no-store");

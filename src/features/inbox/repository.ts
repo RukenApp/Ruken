@@ -158,6 +158,14 @@ async function noticeRows(viewer: Player, { opensAt, clock = systemClock, produc
       (SELECT 'parent_answer', id, "answeredAt", NULL, NULL, NULL, jsonb_build_object('answer', answer), 1
        FROM "ParentAsk" WHERE "teenUserId" = ${me} AND "answeredAt" IS NOT NULL AND "revokedAt" IS NULL
        ORDER BY "answeredAt" DESC, id DESC LIMIT 1)
+      UNION ALL
+      SELECT 'studio_invite', i.id, i.at, i."byId", NULL, i."studioId", jsonb_build_object('studio', p.name), 1
+      FROM "StudioInvite" i JOIN "User" s ON s.id = i."studioId" AND s.status = 'active' JOIN "MakerPage" p ON p."userId" = s.id
+      WHERE i."userId" = ${me}
+      UNION ALL
+      SELECT 'studio_owner', o."studioId", o."handedAt", NULL, NULL, o."studioId", jsonb_build_object('studio', p.name), 1
+      FROM "StudioMember" o JOIN "User" s ON s.id = o."studioId" AND s.status = 'active' JOIN "MakerPage" p ON p."userId" = s.id
+      WHERE o."userId" = ${me} AND o.role = 'owner' AND o."handedAt" IS NOT NULL
     ), notices AS (
       SELECT kind || ':' || s.id AS key, kind, date_trunc('milliseconds', at) AS at,
         s.actor, u.name AS member, g."makerUserId" AS maker, g.name AS game, g.slug,
@@ -184,7 +192,7 @@ export async function inboxPage(viewer: Player, options: Options,
   type RecordRow = Omit<InboxRow, "at"> & { at: Date | null; seenAt: Date };
   const records = await prisma().$queryRaw<RecordRow[]>(sql`${body}
     SELECT "seenAt", key, kind, at, game, slug, "targetId", extra, n,
-      CASE WHEN n = 1 THEN CASE WHEN actor = maker THEN coalesce(p.name, member) ELSE member END END AS name,
+      CASE WHEN n = 1 THEN CASE WHEN actor = maker OR kind = 'studio_invite' THEN coalesce(p.name, member) ELSE member END END AS name,
       CASE WHEN n = 1 AND p.listed AND "adultOn" <= ${chicagoDayOf(now.getTime())}::date THEN p."photoKey" END AS "photoKey",
       CASE WHEN kind = 'follower' THEN '/@' || p.handle END AS href
     FROM settings LEFT JOIN (
@@ -207,7 +215,7 @@ export async function inboxNew(viewer: Player, options: Options) {
         WHEN kind = 'playtest' THEN playtests
         WHEN kind = 'wishlist_out' THEN wishlist
         WHEN kind = 'game_update' THEN updates
-        WHEN kind IN ('parent_answer', 'report_outcome', 'talk_shared', 'moderation', 'refund', 'care', 'creator') THEN true
+        WHEN kind IN ('parent_answer', 'report_outcome', 'talk_shared', 'moderation', 'refund', 'care', 'creator', 'studio_invite', 'studio_owner') THEN true
         ELSE likes END LIMIT 100
     ) pinging`);
   return Math.min(99, row!.n);
