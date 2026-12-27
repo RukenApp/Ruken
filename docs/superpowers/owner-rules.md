@@ -422,3 +422,4 @@ Every instruction the owner gives, one dated line each, written in the turn it i
 - 2026-12-25 20:23 UTC: "Add apps to 12, do the e2e and refactor for 11.5." So Slice 11 is texts and help, Slice 11.5 is the end-to-end suite and then a whole-codebase refactor, and Slice 12 is the apps and the public launch.
 - 2026-12-25 20:24 UTC: "do that", to moving two Slice 12 items into Slice 11: telling wishlisters a game is out, and playtests ending.
 - 2026-12-25 20:25 UTC: "Actually also in 11.5, after e2e, we do a swarm visual audit to compare it against the mockup, it should look as identical as possible unless we literally cannot make it look identical." So Slice 11.5 is the end-to-end suite, the visual audit, then the refactor.
+- 2026-12-27 21:12 UTC: "Unreal 5 supports web builds now", answering that Unreal 5 games couldn't run on Ruken yet. So Ruken runs them.

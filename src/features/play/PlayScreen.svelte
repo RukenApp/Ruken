@@ -4,6 +4,7 @@
   import { PAD_MENU } from "../../lib/pad/pad-focus.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { createAsks } from "./asks.ts";
+  import { runsUnreal } from "./frame.ts";
   import { beatResult, createBeatReporter } from "./attention.ts";
   import { FIRST_PLACE, type TabPlace } from "./menu-tab.ts";
   import type { GameNote, GamePreview, MakeReporter, OwnedExtra, PlayFrom, PlayStore } from "./ports.ts";
@@ -12,9 +13,9 @@
   import GameLoadingCard, { type Loading } from "./GameLoadingCard.svelte";
   import PlayCard, { type Panel } from "./PlayCard.svelte";
 
-  type State = Loading | "playing" | "paused";
-  let { game, frameUrl, session, onback, playFrom, reporter, sample }: {
-    game: GamePreview; frameUrl: string; session: { id: string; token: string }; onback: () => void;
+  type State = Loading | "playing" | "paused" | "needs-browser";
+  let { game, frameUrl, session, onback, playFrom, reporter, threads, sample }: {
+    game: GamePreview; frameUrl: string; /** It runs on threads, which some browsers don't give a game here. */ threads?: boolean; session: { id: string; token: string }; onback: () => void;
     playFrom?: PlayFrom; reporter?: MakeReporter;
     sample?: { state: State; place?: TabPlace; dragging?: boolean; panel?: Panel; muted?: boolean; note?: GameNote;
       offline?: boolean; full?: boolean; noControls?: boolean; report?: "busy" | "failed" | "picked" };
@@ -37,6 +38,7 @@
   let notes = $state.raw<GameNote[]>(untrack(() => sample?.note ? [sample.note] : []));
   const note = $derived(now === "playing" ? notes[0] : undefined);
   let PlayNote = $state.raw<typeof import("./PlayNote.svelte").default>();
+  let NeedsBrowser = $state.raw<typeof import("./NeedsBrowser.svelte").default>();
   const tell = (...next: GameNote[]) => { notes = [...notes, ...next]; load(); };
   const reports = untrack(() => reporter?.(session, next => tell(next)));
   onMount(() => reports?.close);
@@ -231,6 +233,11 @@
 
   onMount(() => {
     if (sample?.note) load();
+    if (sample ? now === "needs-browser" : threads && !runsUnreal()) {
+      now = "needs-browser";
+      void import("./NeedsBrowser.svelte").then(file => { NeedsBrowser = file.default; }, () => { now = "failed"; });
+      return;
+    }
     const connection = () => {
       offline = !navigator.onLine;
       if (!offline) void recheck().catch(() => {});
@@ -311,6 +318,8 @@
     {/if}
     <!-- Nobody types before the first pause, so it comes then. -->
     {#await import("../../lib/ui/GamepadKeyboard.svelte") then { default: GamepadKeyboard }}<GamepadKeyboard />{:catch}{/await}
+  {:else if now === "needs-browser"}
+    {#if NeedsBrowser}<NeedsBrowser name={game.name} {onback} />{/if}
   {:else}
     {#key now}
       <div class="entry" class:moving class:clip={!!from} style:--from={from} onanimationend={event => {

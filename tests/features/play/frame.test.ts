@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { GAME_FRAME_ALLOW, GAME_FRAME_SANDBOX } from "../../../src/features/play/frame.ts";
+import { GAME_FRAME_ALLOW, GAME_FRAME_SANDBOX, runsUnreal } from "../../../src/features/play/frame.ts";
 
 describe("a game's frame", () => {
   it("is sandboxed to run its own scripts, keep its own storage and lock the pointer, and nothing else", () => {
@@ -23,4 +23,15 @@ describe("a game's frame", () => {
   it("lets a game ask for a gamepad, full screen, sound, the clipboard and sharing", () => {
     expect(GAME_FRAME_ALLOW).toBe("gamepad; fullscreen; autoplay; clipboard-write; web-share");
   });
+});
+
+it("knows which browsers can run an Unreal game", () => {
+  const chromium = (version: string, platform = "macOS", brand = "Chromium") => ({ gpu: {}, userAgentData: { platform, brands: [{ brand: "Not?A_Brand", version: "999" }, { brand, version }] } });
+  expect(runsUnreal(chromium("137"))).toBe(true);
+  expect(runsUnreal(chromium("136"))).toBe(false);
+  expect(runsUnreal(chromium("146", "Android"))).toBe(true);
+  expect(runsUnreal(chromium("145", "Android"))).toBe(false);
+  expect(runsUnreal({ ...chromium("159"), gpu: undefined })).toBe(false);
+  // Safari and Firefox say nothing of themselves here.
+  expect(runsUnreal({ gpu: {} })).toBe(false);
 });

@@ -126,3 +126,10 @@ it("preserves the original GameError when bucket cleanup fails", async () => {
   await expect(test.run()).rejects.toBe(failure);
   expect(cleanup).toHaveBeenCalledTimes(1);
 });
+
+// Everything after the big file is left out of the check, so it must never pass by what came before it.
+it("refuses a file over 200 MB whatever game it is in", async () => {
+  const test = fixture(1, 200_000_001);
+  await expect(test.run()).rejects.toThrow("0.js is 201 MB. The biggest single file Ruken takes is 50 MB.");
+  expect(test.events).toEqual(["download", "transaction"]);
+}, 60_000);

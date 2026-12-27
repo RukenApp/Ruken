@@ -10,7 +10,7 @@ it("treats a short or malformed stored token hash as an unknown session", async 
   const unexpected = () => { throw new Error("Expected only a session lookup"); };
   for (const tokenHash of ["abcd", "zz".repeat(32)]) {
     const repository: PlayRepository = {
-      gameBySlug: unexpected, reusablePass: unexpected, addPass: unexpected, addSession: unexpected,
+      gameBySlug: unexpected, reusablePass: unexpected, addPass: unexpected, addSession: unexpected, usesThreads: unexpected,
       appendBeat: unexpected, reportBroken: unexpected,
       session: async () => ({ tokenHash, startedAt: new Date(clock.epochMs()), gameId: "g", userId: "u", basis: "member" }),
     };

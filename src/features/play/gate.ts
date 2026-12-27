@@ -50,12 +50,24 @@ function plain(status: number, body: string, deps: GateDeps, extra: Record<strin
 /**
  * Serves one stored file with `headers` (the ones that depend on what kind of file it is). The type comes from the
  * file's name and never from its contents, so a game cannot get a browser to run a file as something it is not.
+ * With `copies`, a file that has a Brotli copy beside it (`game.wasm.br`) goes out as that when it is asked for whole.
  */
-async function serveFile(request: Request, deps: GateDeps, key: string, headers: Headers): Promise<Response> {
-  const stored = await deps.files.head(key);
+async function serveFile(request: Request, deps: GateDeps, key: string, headers: Headers, copies = false): Promise<Response> {
+  let stored = await deps.files.head(key);
   if (stored === null) return plain(404, NOT_FOUND, deps);
 
-  const type = servedTypeFor(key);
+  let type = servedTypeFor(key);
+  // A HEAD answers with the file's own size, which Unreal reads before it asks for parts of it.
+  if (copies && type.encoding === undefined && request.method === "GET" && !request.headers.has("range") &&
+      /\bbr\b/.test(request.headers.get("accept-encoding") ?? "")) {
+    headers.set("vary", "accept-encoding");
+    const copy = await deps.files.head(`${key}.br`);
+    if (copy !== null) {
+      key += ".br";
+      stored = copy;
+      type = { ...type, encoding: "br" };
+    }
+  }
   headers.set("content-type", type.contentType);
   headers.set("etag", stored.etag);
   if (type.encoding === undefined) headers.set("accept-ranges", "bytes");
@@ -136,7 +148,15 @@ function serveGameFile(
   // The browser keeps a file for exactly as long as its address works, and never past it.
   const secondsLeft = Math.max(0, Math.floor((claims.expiresAtMs - deps.nowMs) / 1000));
   headers.set("cache-control", `private, max-age=${String(secondsLeft)}`);
-  return serveFile(request, deps, `files/${claims.game}/${claims.pull}/${name}`, headers);
+  if (claims.threads) {
+    // A browser gives threads only to a page set apart from every other site. This header does that for the game alone, so
+    // Ruken's own page, its sign-in and its payments stay as they are. `credentialless` still lets in what the game loads
+    // from elsewhere, like Ruken's kit, without cookies. Chrome and Edge know the header (docs: play.md).
+    headers.set("document-isolation-policy", "isolate-and-credentialless");
+    // Unreal reads parts of its files by their place in them, so nothing on the way may pack them.
+    headers.append("cache-control", "no-transform");
+  }
+  return serveFile(request, deps, `files/${claims.game}/${claims.pull}/${name}`, headers, claims.threads);
 }
 
 /** Local and preview URLs put the game in the first folder. */

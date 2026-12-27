@@ -246,6 +246,56 @@ describe("a game's files", () => {
   });
 });
 
+describe("a game that runs on threads", () => {
+  const threads = makePass({ ...claims, threads: true }, SECRET);
+  const ISOLATION = "document-isolation-policy";
+  const brotli = { "accept-encoding": "gzip, br" };
+  const engine = "Moss/Binaries/Wasm/Moss.wasm";
+  beforeEach(async () => {
+    await files.put(`files/aaaaaaaaaa/p1/${engine}`, new Uint8Array([1, 2, 3, 4, 5, 6]));
+    await files.put(`files/aaaaaaaaaa/p1/${engine}.br`, new Uint8Array([7, 8]));
+  });
+
+  it("is set apart from other sites, and no other game is", async () => {
+    for (const path of ["", "main.js"]) {
+      expect((await get(`/${threads}/${path}`)).headers.get(ISOLATION)).toBe("isolate-and-credentialless");
+      const other = (await get(`/${pass}/${path}`)).headers;
+      expect(other.get(ISOLATION)).toBeNull();
+      expect(other.get("cache-control")).toBe("private, max-age=3600");
+    }
+  });
+
+  it("sends the small copy of a file that is asked for whole", async () => {
+    const response = await get(`/${threads}/${engine}`, { headers: brotli });
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-encoding")).toBe("br");
+    expect(response.headers.get("content-type")).toBe("application/wasm");
+    expect(response.headers.get("content-length")).toBe("2");
+    expect(response.headers.get("vary")).toBe("accept-encoding");
+    expect(new Uint8Array(await response.arrayBuffer())).toEqual(new Uint8Array([7, 8]));
+  });
+
+  // Unreal reads its files by their place in them, so a part of the small copy would be wrong bytes.
+  it("answers a range and a HEAD from the file itself, and lets nothing on the way pack it", async () => {
+    const range = await get(`/${threads}/${engine}`, { headers: { ...brotli, range: "bytes=1-2" } });
+    expect(range.status).toBe(206);
+    expect(range.headers.get("content-encoding")).toBeNull();
+    expect(new Uint8Array(await range.arrayBuffer())).toEqual(new Uint8Array([2, 3]));
+    expect(range.headers.get("cache-control")).toBe("private, max-age=3600, no-transform");
+    const head = await get(`/${threads}/${engine}`, { method: "HEAD", headers: brotli });
+    expect(head.headers.get("content-length")).toBe("6");
+  });
+
+  it("sends the file itself when there is no small copy, or the browser can't read one", async () => {
+    expect(await (await get(`/${threads}/main.js`, { headers: brotli })).text()).toBe(MAIN);
+    const plain = await get(`/${threads}/${engine}`);
+    expect(plain.headers.get("content-encoding")).toBeNull();
+    expect(plain.headers.get("content-length")).toBe("6");
+    // Another game's files go out as they always did.
+    expect((await get(`/${pass}/${engine}`, { headers: brotli })).headers.get("content-encoding")).toBeNull();
+  });
+});
+
 describe("the gate as a whole", () => {
   it("answers its health check on any name, and says nothing is indexed", async () => {
     const health = await get("/__ruken/health", { host: "media.games.test" });
