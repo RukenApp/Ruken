@@ -345,15 +345,11 @@ export function countryOf(code: string): CountryEntry | null {
   return OPEN_COUNTRIES.find(country => country.code === code) ?? null;
 }
 
-/** A country's name for the people who read `locale`. Ours are in English. */
-export function countryName({ code, name }: CountryEntry, locale: string): string {
-  return locale === "en" ? name : new Intl.DisplayNames([locale], { type: "region" }).of(code) ?? name;
-}
-
-/** The countries by their names in `locale`: the open ones first, then the rest in that language's order. */
+/** The countries by their names in `locale`, ours being in English: the open ones first, then the rest in that language's order. */
 export function countriesIn(locale: string) {
-  const named = COUNTRIES.map(country => ({ ...country, name: countryName(country, locale) }));
-  return locale === "en" ? named : named.sort((a, b) => Number(b.open) - Number(a.open) || a.name.localeCompare(b.name, locale));
+  if (locale === "en") return COUNTRIES;
+  const names = new Intl.DisplayNames([locale], { type: "region" });
+  return COUNTRIES.map(country => ({ ...country, name: names.of(country.code) ?? country.name })).sort((a, b) => Number(b.open) - Number(a.open) || a.name.localeCompare(b.name, locale));
 }
 
 /** How old someone who lives there must be to make an account. */

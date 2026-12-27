@@ -11,8 +11,8 @@
   let { game, action, open = $bindable(false), inactive = false }: { game: Game; action: "take-off" | "put-back" | "throw-away"; open?: boolean; inactive?: boolean } = $props();
   const { studio: w, rooms: r } = pickMakerWords(getWords().locale);
   const copy = $derived({
-    "take-off": [r.off(game.name), r.off(game.name) + "?", r.offHelp, r.take, r.keep],
-    "put-back": [r.put, r.put + "?", r.putHelp, r.put, w.cancel],
+    "take-off": [r.off(game.name), r.offAsk(game.name), r.offHelp, r.take, r.keep],
+    "put-back": [r.put, r.putAsk, r.putHelp, r.put, w.cancel],
     "throw-away": [w.throw, r.throw(game.name), r.lost, w.throw, w.keep],
   } as const);
   let busy = $state(false);

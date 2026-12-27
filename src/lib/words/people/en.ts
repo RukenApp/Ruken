@@ -1,3 +1,5 @@
+import type { Counted } from "../counts.ts";
+
 const retry = "Try again";
 const connection = "Check your Wi‑Fi or data, then try again.";
 const restrictLine = "Their replies to you show only to them.";
@@ -49,7 +51,7 @@ export const words = {
     award: (title: string, game: string) => title + ", in " + game,
   },
   follows: {
-    followers: "Followers", following: "Following", search: "Search", follow: "Follow", unfollow: "Unfollow",
+    followers: (shown: string, n: number) => shown + (n === 1 ? " Follower" : " Followers"), following: ((shown) => shown + " Following") as Counted, search: "Search", follow: "Follow", unfollow: "Unfollow",
     noFollowers: "No followers yet", followersHint: "People who follow show here.",
     noFollowing: "Not following anyone yet", followingHint: "People they follow show here.",
     noMatch: "Nothing found", spelling: "Check the spelling, or try a shorter word.", everyone: "Show everyone",

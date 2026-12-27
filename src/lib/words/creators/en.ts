@@ -1,4 +1,5 @@
 import { agoIn } from "../relative-time.ts";
+import type { Counted } from "../counts.ts";
 
 // Every word people read about fan clips and live streams (spec 2026-12-22 slice 10a): the Creator studio, the three steps of a post,
 // linking Twitch or Kick, a post in the feed and on its own address, a game's page, a profile, a maker's switch and the inbox.
@@ -171,7 +172,7 @@ export const words = {
   feed: {
     fanClip: "Fan clip", live: "LIVE", liveNow: "Live now", more: "more", less: "less",
     who: (name: string) => `${name}'s page. ${name} made this. It isn't from the game's maker.`,
-    watching: (n: string) => `${n} watching`, watchingSaid: (n: string) => `Live now, ${n} watching`,
+    watching: ((shown) => `${shown} watching`) as Counted, watchingSaid: ((shown) => `Live now, ${shown} watching`) as Counted,
     ago: agoIn("en", "just now"), was: (name: string, place: string) => `${name} was live on ${place}`, ended: (ago: string) => `ended ${ago}`,
     watch: "Watch here", watchOn: (place: string) => `Watch on ${place}`, openOn: (place: string) => `Open on ${place}`,
     // What a shared link shows. Never whose it is.

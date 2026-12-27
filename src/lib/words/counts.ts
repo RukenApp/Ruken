@@ -8,3 +8,6 @@ export function countsIn(locale: string) {
   const rules = new Intl.PluralRules(locale), written = new Intl.NumberFormat(locale);
   return (n: number, forms: Forms) => (forms[rules.select(n)] ?? forms.other).replaceAll("#", written.format(n));
 }
+
+/** A word that takes a count as it's written and as the number. English says the same for every number here, and another language may not. */
+export type Counted = (shown: string, n: number) => string;

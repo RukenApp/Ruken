@@ -68,13 +68,13 @@ export function upload(post: string, file: File, signal: AbortSignal, progress: 
   });
 }
 
-export function explain(code: string, game: string, { post: w, changed, locale }: CreatorsWords, bounds: Start["bounds"], file: boolean) {
+export function explain(code: string, game: string, { post: w, changed, locale }: CreatorsWords, sentence: (line: string) => string, bounds: Start["bounds"], file: boolean) {
   switch (code) {
     case "age": return w.young;
     case "game": return w.game.no;
     case "off": return w.game.isOff(game);
-    case "size": return w.file.tooBig + ". " + w.file.tooBigLine(new Intl.NumberFormat(locale, { style: "unit", unit: "megabyte", unitDisplay: "short" }).format(bounds.bytes / 1_000_000));
-    case "type": return w.file.unreadable + ". " + w.file.unreadableLine;
+    case "size": return sentence(w.file.tooBig) + " " + w.file.tooBigLine(new Intl.NumberFormat(locale, { style: "unit", unit: "megabyte", unitDisplay: "short" }).format(bounds.bytes / 1_000_000));
+    case "type": return sentence(w.file.unreadable) + " " + w.file.unreadableLine;
     case "sample": return w.file.sample;
     case "most": return w.file.total;
     case "day": return file ? w.file.daily : w.limit.day(bounds.aDay);

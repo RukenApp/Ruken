@@ -68,7 +68,7 @@
   <Button type="submit" state={saving ? "busy" : "rest"}>{w.save}</Button>
   {#if post}<Button variant="remove" onclick={() => asking = true}>{r.delete}</Button>{/if}
 </form>
-<ConfirmCard bind:open={asking} question={r.delete + "?"} line={r.deleteHelp} yes={r.delete} keep={w.keep}
+<ConfirmCard bind:open={asking} question={r.deleteAsk} line={r.deleteHelp} yes={r.delete} keep={w.keep}
   danger state={saving ? "busy" : "rest"} onyes={() => save(true)} />
 
 <style>

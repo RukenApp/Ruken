@@ -12,7 +12,8 @@
   import type { EditorPage } from "./ports.ts";
 
   let { profile }: { profile: EditorPage } = $props();
-  const { pageEditor: w, checks: c, hid } = pickProfileWords(getWords().locale);
+  const { locale, common } = getWords();
+  const { pageEditor: w, checks: c, hid } = pickProfileWords(locale);
   const news = (kind: "photo" | "banner") => {
     const check = profile.checks[kind];
     return check ? check.state === "held" ? c.held : c.refused[kind] : undefined;
@@ -46,7 +47,7 @@
     <nav aria-label={w.title}>
       {#each rooms as room (room.id)}
         {@const check = room.id === "photo" || room.id === "banner" ? profile.checks[room.id]?.state : room.id === "name" ? profile.hid.name : room.id === "about" ? profile.hid.line : null}
-        <a data-check={check} href={room.id === "links" ? resolve("/make/page/links") : resolve("/make/page/[room]", { room: room.id })} aria-label={check ? w.rooms[room.id] + ". " + room.line : w.rooms[room.id]}>
+        <a data-check={check} href={room.id === "links" ? resolve("/make/page/links") : resolve("/make/page/[room]", { room: room.id })} aria-label={check ? common.sentence(w.rooms[room.id]) + " " + room.line : w.rooms[room.id]}>
           {#if room.id === "photo" && profile.photo}
             <Row title={w.rooms.photo} line={room.line}>
               {#snippet picture()}<Face src={profile.photo ?? undefined} name={profile.name} />{/snippet}

@@ -52,9 +52,9 @@
     {/if}
   </div>
   {#if stream?.live}
-    {@const count = stream.watching === null ? null : short(stream.watching)}
-    <span class="live rk-glass" role="img" aria-label={count === null ? w.liveNow : w.watchingSaid(count)}>
-      <b>{w.live}</b>{#if count !== null} <span>{w.watching(count)}</span>{/if}
+    {@const count = stream.watching}
+    <span class="live rk-glass" role="img" aria-label={count === null ? w.liveNow : w.watchingSaid(short(count), count)}>
+      <b>{w.live}</b>{#if count !== null} <span>{w.watching(short(count), count)}</span>{/if}
     </span>
   {:else if stream}
     <div class="ended">{w.was(creator.name, words.places[stream.place])}{#if stream.endedAgoMs !== undefined} · {w.ended(w.ago(stream.endedAgoMs))}{/if}</div>

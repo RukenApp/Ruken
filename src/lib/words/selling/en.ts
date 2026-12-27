@@ -1,3 +1,5 @@
+import type { Counted } from "../counts.ts";
+
 // Every word a maker reads about extras, achievements and the Ruken kit, and the words of the check on them (Slice 9). The
 // players' are in ../store. Prices, days and percents come in already written for the person's language.
 const connection = "Check your Wi-Fi or data, then try again.";
@@ -24,7 +26,7 @@ export const words = {
     noRefunds: "Players can't get refunds on extras, so we check each one before it goes in the store.",
     notOpen: "Players will see your store when buying opens.", ruken: "Your store is off while we look at reports.",
     gameOff: "Your game is off Ruken, so its store is too. Put the game back first.",
-    failed: "Your store didn't load", sold: (count: string) => `${count} sold`, yours: (amount: string) => `${amount} to you after fees`, fresh: "new", unnamed: "No name yet", full: "A game can have 20 extras.",
+    failed: "Your store didn't load", sold: ((count) => `${count} sold`) as Counted, yours: (amount: string) => `${amount} to you after fees`, fresh: "new", unnamed: "No name yet", full: "A game can have 20 extras.",
     until: (day: string) => `until ${day}`,
   },
   kinds: {
@@ -46,7 +48,7 @@ export const words = {
     offLine: (count: number) => "Nobody new can buy it. " +
       (count === 0 ? "" : count === 1 ? "The person who bought it keeps it. " : `The ${count} people who bought it keep it. `) + "You can put it back any time.",
     offDone: (name: string) => `${name} is out of the store.`, on: "Put it back in the store",
-    remove: "Delete this extra", removeChange: "Delete this change",
+    remove: "Delete this extra", removeAsk: "Delete this extra?", removeChange: "Delete this change", removeChangeAsk: "Delete this change?",
   },
   wrong: {
     kind: "Pick what you're selling.", lastDay: "Pick a day from today to a year from now.", name: "Give it a name of 1 to 40 letters.",
@@ -77,7 +79,7 @@ export const words = {
     isSecret: "Yes, until a player earns it", isShown: "No, players see it", checked, asked, waiting: (name: string) => `${name} is waiting for a check`,
     retire: "Retire this achievement", retireAsk: (name: string) => `Retire ${name}?`,
     retireLine: "Players who have it keep it. Nobody new can earn it. You can't bring it back.", retireChange: "Your change to it is deleted too.", retireYes: "Retire it", retireNo: "Keep it",
-    toRoom: "Back to Achievements", remove: "Delete this achievement", removeChange: "Delete this change",
+    toRoom: "Back to Achievements", remove: "Delete this achievement", removeAsk: "Delete this achievement?", removeChange: "Delete this change", removeChangeAsk: "Delete this change?",
   },
   kit: {
     title: "Ruken kit", line: "Small pieces your game can use. Add one line, then use what you need.", guide: "Guide",
