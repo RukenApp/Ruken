@@ -206,7 +206,7 @@ test("two people start a payday, and one of them stops it", async ({ page }, inf
 
 test("staff hold what fake-looking plays brought, and two people send it back to the pool", async ({ page }, info) => {
   await withOwnBooks(page, info, async ({ db, sam }) => {
-    const [maker, friend] = await people(db, "Pixel", "Leo"), { studio, game } = await finalMonth(db, { maker, friend }), note = "One account played all night, every night.", why = "The account is a bot.";
+    const [maker, friend] = await people(db, "Pixel", "Leo"), { studio, game, books } = await finalMonth(db, { maker, friend }), note = "One account played all night, every night.", why = "The account is a bot.";
     await db.makerPage.create({ data: { userId: studio, handle: "pixel-loft", name: "Pixel" } });
     await db.game.update({ where: { id: game }, data: { name: "Kite Run" } });
     await open(page, "/staff/money-held", "empty");
@@ -243,12 +243,15 @@ test("staff hold what fake-looking plays brought, and two people send it back to
     await asks(page);
     await expect(toast(page)).toContainText("Asked for a second yes to send it back to the pool.");
     const state = async () => (await db.moneyHold.findMany({ select: { cents: true, state: true } }));
+    // What is owed is below nothing in the books, so the pool grows downwards.
+    const pool = async () => Object.entries(await books.accounts()).reduce((sum, [account, cents]) => account.startsWith("pool:premium:") ? sum - cents : sum, 0), before = await pool();
     expect(await state()).toEqual([{ cents: 671, state: "held" }]);
 
     await open(sam.page, "/staff/money-held");
     await saysYes(sam.page, "Noor asks: send Kite Run's held $6.71 back to the makers' pool?", "Yes, it was fake play");
     await waitForState(room(sam.page), "empty");
     expect(await state()).toEqual([{ cents: 671, state: "fake" }]);
+    expect(await pool() - before).toBe(671);
     expect(await recordOf(db, "money_held")).toEqual([["hold.make", "Noor", note, false], ["ask.make", "Noor", why, false], ["hold.fake", "Sam", null, false]]);
   });
 });
@@ -390,7 +393,7 @@ test("payouts turned off send nothing until a second person turns them on again"
     await saysYes(page, "Sam asks: turn payouts back on?", "Yes, turn it on", false);
     await waitForState(page.locator('[data-switch="payouts"]'), "on");
     await payoutsRun(page);
-    expect(await sent()).not.toBe("ready");
+    expect(await sent()).toBe("sent");
     expect(await recordOf(db, "set_up")).toEqual([["switch.off", "Sam", "Something is broken", false], ["ask.make", "Sam", why, false], ["switch.on", "Noor", null, false]]);
   });
 });

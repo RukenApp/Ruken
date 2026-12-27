@@ -40,7 +40,7 @@ async function crewOf(db: PrismaClient, page: Page, info: TestInfo) {
  * another. The app there is `BOOKS_ORIGIN`, so a file that uses this has it as its `baseURL`. All these journeys share the one app, so they take turns.
  */
 export async function withOwnBooks(page: Page, info: TestInfo, work: (at: Crew & { db: Books }) => Promise<void>) {
-  const client = new PrismaClient({ adapter: new PrismaPg({ connectionString: booksDatabase() }) });
+  const client = new PrismaClient({ adapter: new PrismaPg({ connectionString: booksToEmpty() }) });
   // The test and Worker clients are generated from the same schema for different runtimes.
   const db = client as unknown as Books;
   try {
@@ -51,6 +51,14 @@ export async function withOwnBooks(page: Page, info: TestInfo, work: (at: Crew &
       try { await work({ ...crew, db }); } finally { await crew.close(); }
     });
   } finally { await client.$disconnect(); }
+}
+
+/** The books' database, or no answer at all: these tests empty it first, so it is one on this computer, or CI's own, whose name says it is theirs. */
+export function booksToEmpty(journeys = process.env.TEST_DATABASE_URL): string {
+  const url = booksDatabase(journeys), { hostname, pathname } = url ? new URL(url) : { hostname: "", pathname: "" };
+  const here = ["localhost", "127.0.0.1", "[::1]"].includes(hostname) || (process.env.GITHUB_ACTIONS === "true" && hostname === "postgres");
+  if (!here || !/^\/\w+_books$/.test(pathname) || new URL(url).search) throw new Error("Journeys that press money need a local test database.");
+  return url;
 }
 
 /** An account in the books with a name a page can show, before a test's money names it by its id. */
