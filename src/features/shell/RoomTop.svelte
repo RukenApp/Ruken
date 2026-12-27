@@ -1,6 +1,6 @@
 <!-- The top row of a studio, money or creator page (studio.html .top): Back as a link to the page above, that page's name
      beside it, the page's own buttons, then Gamepad help and Language. A page that draws it leaves out the frame's own
-     row (`topRow: false`), so its load needs no words and only these pages fetch this. -->
+     row (`topRow: "own"`), so its load needs no words and only these pages fetch this. -->
 <script lang="ts">
   import { getContext, type Snippet } from "svelte";
   import { resolve } from "$app/paths";
@@ -54,5 +54,6 @@
   }
   /* On a tablet the row starts where the page's own column does. */
   @media (min-width: 37.5625rem) and (max-width: 68.6875rem) and (orientation: portrait) { .top { padding-inline: max(var(--edge), (100% - var(--room-width-tablet)) / 2); } }
-  @media (max-height: 31.25rem) and (orientation: landscape) { .top { --target: var(--target-small); padding: var(--space-2) var(--space-3); } }
+  /* The smaller size goes on what is in the row: the frame works out the menu's width from the row's own. */
+  @media (max-height: 31.25rem) and (orientation: landscape) { .top { padding: var(--space-2) var(--space-3); } .top > :global(*) { --target: var(--target-small); } }
 </style>

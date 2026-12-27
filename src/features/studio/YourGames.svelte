@@ -35,7 +35,7 @@
 </script>
 
 {#if first && handle}
-  <RoomTop href="/studio" label={w.add} say={w.back} />
+  <RoomTop href="/studio" label={w.add} say={w.back + " · " + w.add} />
   <form class="studio question rk-solid" id="q-maker" method="post" data-state={problem ? "failed" : "ready"}>
     <h1>{w.first}</h1>
     <TextField label={w.called} name="name" value={name} hint={w.own} />

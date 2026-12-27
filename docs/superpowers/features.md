@@ -840,6 +840,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 ### What many pages share
 
 - The studio's top row, headings and column, one row at the top of a card on a phone, and the colour of a box to type in: `tests/stories/drawn-shapes.pw.ts`.
+- That row clear of the menu, and the app's own row in its place with no connection: `tests/journeys/studio/top-row.pw.ts` › `a studio page's own top row stays clear of the menu, and the app's row takes its place with no connection`
 
 ### L2a. The Achievements room, its three questions and one achievement
 

@@ -71,3 +71,11 @@ test("a box to type in is the card's dark green, and white only where the mockup
   await open(page, "Accounts/Settings", "sname");
   await expect(field("dialog")).toHaveCSS("background-color", "rgba(255, 255, 255, 0.94)");
 });
+
+test("a card over a question keeps a card's own title", async ({ page }) => {
+  await open(page, "Studio/Store", "question name");
+  await page.getByRole("button", { name: "Delete this extra" }).click();
+  const title = page.getByRole("dialog").getByRole("heading", { level: 2 });
+  await expect(title).toHaveCSS("color", "rgb(255, 255, 255)");
+  await expect(title).toHaveCSS("font-family", /Young Serif|display/i);
+});
