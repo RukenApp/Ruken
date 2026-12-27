@@ -154,6 +154,13 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-email.pw.ts` › `a teen joins with an email, asks a parent by email, forgets the password and signs back in`
 - `tests/journeys/accounts-email.pw.ts` › `someone with a phone number adds an email in Settings, then signs in with it`
 - `tests/journeys/accounts-email.pw.ts` › `a closed country takes an email to tell, and China points to email`
+- `tests/journeys/accounts-codes.pw.ts` › `a mistyped number is changed, a wrong code says so, and only the newest code joins`
+- `tests/journeys/accounts-codes.pw.ts` › `someone who already has an account is led from joining to signing in`
+- `tests/journeys/accounts-codes.pw.ts` › `three wrong codes stop a new password until another code is sent`
+- `tests/journeys/accounts-codes.pw.ts` › `keys alone can join`
+- `tests/journeys/accounts-codes.pw.ts` › `keys alone can sign in after a wrong password`
+- `tests/journeys/accounts-codes.pw.ts` › `a gamepad alone can put a saved password right and sign in`
+- `tests/journeys/accounts-codes.pw.ts` › `a parent says no, the teen hears it, and only another parent can be asked`
 - The migration and its rollback are rehearsed in `tests/scripts/slice11-email-sign-in.pg.ts`
 
 - First-visit cookies notice saves choices, switches language, and gates telemetry: `tests/journeys/consent-notice.pw.ts` › `the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry`
@@ -192,6 +199,18 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - Settings changes name, `@handle`, phone, password, language, and cookies: `tests/journeys/settings.pw.ts` › `Settings updates name, handle, phone with old-number notice, password, language, and cookies`
 - Sessions and CLI computers: `tests/journeys/devices-and-cli.pw.ts` › `Where you're signed in manages browser sessions and CLI computers approved through /me/link`
 - Delete my account, keeping it, and the purge: `tests/journeys/account-deletion.pw.ts` › `Delete my account starts the 14-day wait, a sign-in keeps the account, and the purge hands live games to Ruken`
+- `tests/journeys/settings-edits.pw.ts` › `every row of Settings opens its card, and Back returns to Settings`
+- `tests/journeys/settings-edits.pw.ts` › `a new phone number is turned down for a wrong password, a taken number or a wrong code, and nothing changes until it is right`
+- `tests/journeys/settings-edits.pw.ts` › `someone who forgot their password gets a code in Settings and picks a new one`
+- `tests/journeys/settings-edits.pw.ts` › `a name or address that can't be used says why, and what was typed waits for the connection`
+- `tests/journeys/settings-edits.pw.ts` › `someone with only an email changes it, forgets the password and adds a phone, with every code by email`
+- `tests/journeys/settings-edits.pw.ts` › `a teen whose parent said yes turns learning off, and a choice that doesn't save goes back`
+- `tests/journeys/settings-edits.pw.ts` › `a deletion can be backed out of, says when it didn't go through, and waits for a staff role to go`
+- `tests/journeys/settings-edits.pw.ts` › `a device that wasn't signed out stays on the list, and says so`
+- `tests/journeys/settings-edits.pw.ts` › `No keeps a computer out, and a code that is wrong or was answered says so`
+- `tests/journeys/settings-edits.pw.ts` › `a Settings card whose code doesn't come says so, and Try again opens it`
+- `tests/journeys/settings-edits.pw.ts` › `keys alone can change a name in Settings`
+- `tests/journeys/settings-edits.pw.ts` › `a gamepad alone can change a name in Settings`
 - A deletion whose files can't all be deleted, or that staff's take-down or its undoing meets, leaves no file and no empty game: `tests/features/accounts/purge-leftovers.pg.ts`.
 - Deleting an account also deletes its number from "Tell me when" and its wrong password tries: `tests/features/accounts/purge.pg.ts`.
 - Changing your number deletes the old one from "Tell me when": `tests/features/accounts/accounts.pg.ts`.
@@ -366,6 +385,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/inbox/inbox.pw.ts` › `Answers and Games show only their rows`
 - `tests/journeys/inbox/inbox.pw.ts` › `Show more adds the next rows`
 - `tests/journeys/inbox/wishlist-out.pw.ts` › `a wishlisted game that comes out lands in the inbox`
+- `tests/journeys/inbox/leads.pw.ts` › `each notice leads to what it is about, and Back returns to the inbox`
 - `tests/journeys/you/library.pw.ts` › `the wishlist says where the news will come`
 
 ## People (slice 7)
@@ -432,6 +452,9 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 - `tests/journeys/people/follows.pw.ts` › `anyone opens followers and following`
 - `tests/journeys/people/follows.pw.ts` › `the list searches and shows more`
+- `tests/journeys/people/visits.pw.ts` › `a visitor who presses More is asked to sign in, and comes back to the page`
+- `tests/journeys/people/visits.pw.ts` › `a member follows someone from their page, and blocking them ends it`
+- `tests/journeys/people/visits.pw.ts` › `a page report that doesn't send keeps its answer, is sent once, and can be taken back`
 
 ### K. Finding members
 
@@ -1152,6 +1175,7 @@ Built and shut: `NOTICE_TEXTS_SINCE` in `src/features/texts/gate.ts` is null, so
 - `tests/journeys/texts.pw.ts` › `a gamepad alone can turn on a text`
 - `tests/journeys/texts.pw.ts` › `a child isn't offered texts, and can't turn one on`
 - `tests/journeys/texts.pw.ts` › `someone with only an email is offered no texts, and an old link leads back to Settings`
+- `tests/journeys/texts.pw.ts` › `someone who asked for it is texted once when they get into a playtest, and not at night or after a no`
 - Which notices are texted, to whom and when, each at most once, and what Twilio must sign: `tests/features/texts/texts.pg.ts` and `tests/features/texts/texts.test.ts`.
 - The two tables go in and come out again: `tests/scripts/slice11-notice-texts.pg.ts`.
 - Each state of the card at the four layouts: the `snote` stories of `Accounts/Settings`, checked by the catalogue.
@@ -1171,6 +1195,11 @@ Built and shut: `HELP_CHAT_SINCE` in `src/features/helpchat/gate.ts` is null, so
 - `tests/journeys/ask-ruken.pw.ts` › `keys alone can ask Ruken and reach a person`
 - `tests/journeys/ask-ruken.pw.ts` › `a gamepad alone can ask Ruken and reach a person`
 - `tests/journeys/ask-ruken.pw.ts` › `a visitor is sent to sign in and back to Ask Ruken`
+- `tests/journeys/ask-ruken.pw.ts` › `words about danger go straight to a person, with the help lines beside them`
+- `tests/journeys/ask-ruken.pw.ts` › `an answer that never comes says so, and Try again brings it`
+- `tests/journeys/ask-ruken.pw.ts` › `a chat that was fixed opens again for a person, takes more words, and is nobody else's to read`
+- `tests/journeys/ask-ruken.pw.ts` › `a report on an answer that doesn't send keeps its reason, and is sent on the next press`
+- `tests/journeys/ask-ruken.pw.ts` › `a chat that didn't load says so, and Try again brings it back`
 - What always goes to a person, what the helper may say, and what is never sent to it: `tests/features/helpchat/rules.test.ts` and `tests/features/helpchat/helpchat.pg.ts`.
 - Who each address lets in, and the job that clears chats after 90 days: `tests/features/helpchat/routes.pg.ts`.
 - What is sent to Claude, what a call costs, and every way it can fail: `tests/lib/server/claude.test.ts`.
