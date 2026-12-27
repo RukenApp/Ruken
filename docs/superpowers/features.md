@@ -108,6 +108,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed-edges.pw.ts` › `Search or Back pressed after a tab wins over the late tab`
 - `tests/journeys/feed-edges.pw.ts` › `a tab pressed after Search or a game wins, though theirs answers first`
 - `tests/journeys/feed-edges.pw.ts` › `a stuck tab pressed again asks again, and leaves the page behind it alone`
+- `tests/journeys/feed-edges.pw.ts` › `a tab pressed just as another tab's page comes in still opens`
 - `tests/journeys/feed-edges.pw.ts` › `a tab whose address could not be asked for goes out, and works when pressed again`
 - `tests/journeys/feed-edges.pw.ts` › `a swipe made before the page's script arrives keeps its place`
 - `tests/journeys/feed-edges.pw.ts` › `playing from a clip and pressing Back returns to that clip`

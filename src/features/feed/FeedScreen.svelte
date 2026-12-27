@@ -1,4 +1,10 @@
 <!-- Instagram Reels feed, with the Game Pass menu. -->
+<script lang="ts" module>
+  // Counted across screens, because one tab's page can take the place of another while a newer press is on its way.
+  let moves = 0;
+  let landing = 0;
+</script>
+
 <script lang="ts">
   import { feedEvents } from "./feed-events.ts";
   import { getContext, onDestroy, tick, untrack } from "svelte";
@@ -182,7 +188,6 @@
   // The last thing someone does wins. Kit gives a press its turn only when the server has said which page it is for, so
   // an early press could take the screen from a later one. So a page loads to one side, and the account sheet gets its
   // answer, and each goes ahead only if nothing else has moved since.
-  let moves = 0;
   let picked = $derived(tab);
   function stay() {
     picked = tab;
@@ -203,8 +208,10 @@
     }
     if (mine !== moves) return;
     if (item) sound.leave();
+    if (path.startsWith("/feed")) landing = mine;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- every caller resolves its path
-    void goto(path, options);
+    await goto(path, options);
+    if (landing === mine) landing = 0;
   }
   function openGame() {
     if (item) void go(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
@@ -495,7 +502,8 @@
     failed = bad;
   }
   onDestroy(() => {
-    moves++;
+    // Leaving drops what is on its way, but not a press newer than the tab that is taking this one's place.
+    if (!landing || landing === moves) moves++;
     actions.leave();
     request?.abort();
     request = undefined;
