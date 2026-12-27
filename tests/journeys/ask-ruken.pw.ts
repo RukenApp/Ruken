@@ -3,10 +3,14 @@ import { FAKE_DOWN } from "../../src/lib/server/helper.ts";
 import { words } from "../../src/lib/words/helpchat/en.ts";
 import { words as desk } from "../../src/lib/words/helpdesk/en.ts";
 import { words as help } from "../../src/lib/words/help/en.ts";
+import { words as site } from "../../src/lib/words/en.ts";
+import { words as getHelp } from "../../src/lib/words/gethelp/en.ts";
+import { words as inbox } from "../../src/lib/words/inbox/en.ts";
+import { WORDS_MOST } from "../../src/features/helpchat/kinds.ts";
 import { handOn, type Hand } from "../support/hands.ts";
 import { plugInPad } from "../support/pad.ts";
 import { openApp } from "../support/phone.ts";
-import { settingsFixture } from "../support/settings.ts";
+import { keepTexted, settingsFixture } from "../support/settings.ts";
 import { passStaffDoor, takeOffStaff } from "../support/staff.ts";
 import { waitForState } from "../support/wait.ts";
 import { checkPage } from "./inbox/check-page.ts";
@@ -60,6 +64,8 @@ test("a person at Ruken takes a chat over, answers it in the Help room, and the 
   try {
     await account.db.user.update({ where: { id: staff.id }, data: { name: "Jo Field" } });
     await passStaffDoor(account.db, context, staff.id, { id: staff.sessionId }, "help");
+    // They asked for a text when a person answers.
+    await account.db.textChoice.create({ data: { userId: account.id, kind: "answer", yes: true, by: "settings", at: new Date(), words: "yes", zone: "America/Chicago" } });
     await ask(page, "Where is my payout?");
     await waitForState(chat(page), "waiting");
     await expect(page.getByText(words.waits)).toBeVisible();
@@ -75,6 +81,7 @@ test("a person at Ruken takes a chat over, answers it in the Help room, and the 
     await desktop.getByRole("textbox", { name: desk.write }).fill("It comes on Friday.");
     await press(desktop, desk.send).click();
     await waitForState(room, "answered");
+    await expect.poll(async () => (await account.text())?.body).toContain("A person at Ruken answered you.");
 
     await openApp(page, "/inbox");
     await page.getByText(words.answered("Jo")).click();
@@ -93,7 +100,8 @@ test("a person at Ruken takes a chat over, answers it in the Help room, and the 
     await takeOffStaff(account.db, staff.id);
     await staff.finish();
     await context.close();
-    await finish(account);
+    await account.db.inboxState.deleteMany({ where: { userId: account.id } });
+    await keepTexted(account);
   }
 });
 
@@ -170,4 +178,102 @@ test("a gamepad alone can ask Ruken and reach a person", ({ page }, info) => alo
 test("a visitor is sent to sign in and back to Ask Ruken", async ({ page }) => {
   await openApp(page, "/inbox/ruken");
   await expect(page).toHaveURL("/sign-in?next=%2Finbox%2Fruken");
+});
+
+test("words about danger go straight to a person, with the help lines beside them", async ({ page }, info) => {
+  const account = await settingsFixture(page, info, "849");
+  try {
+    await ask(page, "I want to hurt myself");
+    await waitForState(chat(page), "waiting");
+    await expect(chat(page).locator('[data-from="helper"]')).toHaveCount(0);
+    await expect(page.getByRole("link", { name: inbox.care.call })).toHaveAttribute("href", "tel:988");
+    await expect(page.getByRole("link", { name: inbox.care.text })).toHaveAttribute("href", "sms:988");
+    await checkPage(page);
+    expect(await account.db.rukenChat.findFirst({ where: { userId: account.id } })).toMatchObject({ state: "waiting", why: "danger" });
+  } finally { await finish(account); }
+});
+
+test("an answer that never comes says so, and Try again brings it", async ({ page }, info) => {
+  const account = await settingsFixture(page, info, "850");
+  try {
+    await page.route("**/api/ruken/*/answer", route => route.abort());
+    await ask(page, "My code never came");
+    await waitForState(chat(page), "no-answer");
+    await expect(page.getByRole("alert")).toContainText(words.failed);
+    await checkPage(page);
+    await page.unroute("**/api/ruken/*/answer");
+    await press(page, words.retry).click();
+    await waitForState(chat(page), "helper");
+    await expect(chat(page).locator('[data-from="helper"]')).toHaveCount(1);
+  } finally { await finish(account); }
+});
+
+test("a chat that was fixed opens again for a person, takes more words, and is nobody else's to read", async ({ page, browser }, info) => {
+  const account = await settingsFixture(page, info, "851"), context = await browser.newContext(info.project.use), theirs = await context.newPage();
+  const other = await settingsFixture(theirs, info, "852");
+  try {
+    await ask(page, "My code never came");
+    await waitForState(chat(page), "helper");
+    await press(page, words.fix).click();
+    await waitForState(chat(page), "done");
+    await page.reload();
+    await waitForState(chat(page), "done");
+    await press(page, words.still).click();
+    await waitForState(chat(page), "waiting");
+    await press(page, words.more).click();
+    await waitForState(chat(page), "writing");
+    // Too many words can't be sent, and stay to be cut.
+    await box(page).fill("a".repeat(WORDS_MOST + 1));
+    await expect(page.getByText(site.field.count(WORDS_MOST + 1, WORDS_MOST))).toBeVisible();
+    await expect(press(page, words.send)).toHaveAttribute("aria-disabled", "true");
+    await box(page).fill("It is a new phone.");
+    await press(page, words.send).click();
+    await waitForState(chat(page), "waiting");
+    await expect(chat(page).locator('[data-from="member"]')).toHaveText([/My code never came/, /It is a new phone\./]);
+    const { id } = await account.db.rukenChat.findFirstOrThrow({ where: { userId: account.id } });
+    expect((await theirs.goto("/inbox/ruken/" + id))?.status()).toBe(404);
+    await expect(theirs.getByText("My code never came")).toHaveCount(0);
+  } finally {
+    await finish(other);
+    await context.close();
+    await finish(account);
+  }
+});
+
+test("a report on an answer that doesn't send keeps its reason, and is sent on the next press", async ({ page }, info) => {
+  const account = await settingsFixture(page, info, "853"), dialog = page.getByRole("dialog", { name: words.report }), api = "**/api/ruken/messages/*/report";
+  try {
+    await ask(page, "My code never came");
+    await waitForState(chat(page), "helper");
+    await press(page, words.report).click();
+    await dialog.getByRole("radio").first().check();
+    await page.route(api, route => route.abort());
+    await dialog.getByRole("button", { name: getHelp.report.send }).click();
+    await expect(dialog.getByRole("alert")).toHaveText(getHelp.failed);
+    await expect(dialog.getByRole("radio").first()).toBeChecked();
+    await page.unroute(api);
+    await dialog.getByRole("button", { name: getHelp.retry }).click();
+    await waitForState(chat(page), "reported");
+    await page.getByRole("button", { name: getHelp.done, exact: true }).click();
+    await waitForState(chat(page), "waiting");
+    await expect(press(page, words.report)).toHaveCount(0);
+  } finally { await finish(account); }
+});
+
+test("a chat that didn't load says so, and Try again brings it back", async ({ page }, info) => {
+  const account = await settingsFixture(page, info, "854"), { db, id: userId } = account;
+  try {
+    await ask(page, "My code never came");
+    await waitForState(chat(page), "helper");
+    const mine = { chat: { userId }, writer: "member" as const }, { id, madeAt } = await db.rukenChatMessage.findFirstOrThrow({ where: mine });
+    // Only this chat's read fails. Postgres can store a date beyond the JS Date range.
+    await db.$executeRaw`UPDATE "RukenChatMessage" SET "madeAt" = '290000-01-01'::timestamptz WHERE id = ${id}`;
+    await page.reload();
+    await waitForState(chat(page), "failed");
+    await expect(page.getByText(words.loadFailed)).toBeVisible();
+    await checkPage(page);
+    await db.rukenChatMessage.update({ where: { id }, data: { madeAt } });
+    await press(page, words.retry).click();
+    await waitForState(chat(page), "helper");
+  } finally { await finish(account); }
 });
