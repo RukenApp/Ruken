@@ -1,11 +1,12 @@
 import { monthOf } from "../../src/features/money/calendar.ts";
 import { FIRST_FEE_CENTS } from "../../src/features/money/cash-out.ts";
 import { inLedger, postEntry, type LedgerLine } from "../../src/features/money/store/ledger.ts";
-import { buildCashOut } from "../../src/features/money/store/payday.ts";
+import { approveCashOut, buildCashOut } from "../../src/features/money/store/payday.ts";
 import type { TestDatabase } from "../features/accounts/database.ts";
 import { asRequest, booksIn } from "./books.ts";
 import { empty } from "./empty.ts";
 import { lastMonth } from "./payday.ts";
+import { TestClock } from "./test-clock.ts";
 
 type Db = TestDatabase["prisma"];
 /** Ruken's bank, as the page and a press name it. */
@@ -42,3 +43,12 @@ export const cashAsked = (db: Db, askedById: string, cents: number) => asRequest
   await tx.staffAsk.create({ data: { id, kind: "money_cash_out", subjectKind: "cash_out", subjectId: "ruken", why: "Ruken's own share.", payload: { cents, first: [] }, askedById, askedAt: at } });
   return id;
 }));
+/** The same, and someone else said yes to it, so the hourly job may send it. */
+export async function cashAgreed(db: Db, askedById: string, answeredById: string, cents: number) {
+  const id = await cashAsked(db, askedById, cents), answeredAt = new Date();
+  await asRequest(db, () => inLedger(async tx => {
+    await approveCashOut(tx, id, { userId: answeredById, alone: false }, new TestClock(answeredAt.toISOString()));
+    await tx.staffAsk.update({ where: { id }, data: { answer: "yes", answeredById, answeredAt } });
+  }));
+  return id;
+}
