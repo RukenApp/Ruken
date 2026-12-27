@@ -159,7 +159,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-codes.pw.ts` › `three wrong codes stop a new password until another code is sent`
 - `tests/journeys/accounts-codes.pw.ts` › `keys alone can join`
 - `tests/journeys/accounts-codes.pw.ts` › `keys alone can sign in after a wrong password`
-- `tests/journeys/accounts-codes.pw.ts` › `a gamepad alone can sign in after a wrong password`
+- `tests/journeys/accounts-codes.pw.ts` › `a gamepad alone can put a saved password right and sign in`
 - `tests/journeys/accounts-codes.pw.ts` › `a parent says no, the teen hears it, and only another parent can be asked`
 - The migration and its rollback are rehearsed in `tests/scripts/slice11-email-sign-in.pg.ts`
 

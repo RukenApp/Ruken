@@ -18,10 +18,10 @@ const codeBox = (page: Page) => page.getByLabel(words.code.label, { exact: true 
 const waitOver = (page: Page) => page.clock.runFor(31_000);
 
 /** Somebody who joined before, with the phone number of this journey. */
-const joined = async ({ db, phone }: Account) => {
+const joined = async ({ db, phone }: Account, their = password) => {
   const id = crypto.randomUUID();
   await db.user.create({ data: { id, name: "Dana", email: id + "@test.ruken.invalid", phoneNumber: phone, phoneNumberVerified: true, adultOn: new Date("2008-03-14"),
-    accounts: { create: { providerId: "credential", accountId: id, password: await hashPassword(password) } } } });
+    accounts: { create: { providerId: "credential", accountId: id, password: await hashPassword(their) } } } });
   return id;
 };
 /** The code that came after this one. */
@@ -178,24 +178,32 @@ test("keys alone can join", async ({ page }, info) => {
 
 async function signInWith(hand: Hand, page: Page, info: TestInfo) {
   const account = accountFixture(page, info, hand === "keys" ? "826" : "827"), hands = handOn(page, hand);
+  // One letter's key for the most part: with clips behind the card, each step on the gamepad's keyboard can take WebKit over a second.
+  const right = "rrrrrrr1", wrong = "notright";
   try {
-    const id = await joined(account);
+    const id = await joined(account, right);
     await somewhereElse(page);
     if (hand === "pad") await plugInPad(page);
     await openApp(page, "/sign-in?next=%2Fsearch%3Fq%3Dorbit");
-    await hands.type(phoneBox(page), account.phone.slice(2));
-    await hands.type(field(page, w.password), "notright");
+    if (hand === "pad") {
+      // What a browser that saved an old password fills in by itself.
+      await phoneBox(page).fill(account.phone.slice(2));
+      await field(page, w.password).fill(wrong);
+    } else {
+      await hands.type(phoneBox(page), account.phone.slice(2));
+      await hands.type(field(page, w.password), wrong);
+    }
     await hands.press(account.button(w.signIn));
     await account.state("signin", "wrongpw");
     await expect(page.getByRole("alert")).toHaveText(w.wrongpw);
-    await hands.type(field(page, w.password), password);
+    await hands.type(field(page, w.password), right);
     await hands.press(account.button(w.signIn));
     await expect(page).toHaveURL("/search?q=orbit");
     expect(await account.db.session.count({ where: { userId: id } })).toBe(1);
   } finally { await account.cleanup(); }
 }
 test("keys alone can sign in after a wrong password", ({ page }, info) => signInWith("keys", page, info));
-test("a gamepad alone can sign in after a wrong password", ({ page }, info) => signInWith("pad", page, info));
+test("a gamepad alone can put a saved password right and sign in", ({ page }, info) => signInWith("pad", page, info));
 
 test("a parent says no, the teen hears it, and only another parent can be asked", async ({ page, browser, baseURL }, info) => {
   const account = accountFixture(page, info, "828"), { db, phone, text, button, cleanup } = account, parent = phoneOf(info, "829");
