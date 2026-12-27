@@ -14,7 +14,7 @@ async function open(page: Page, title: string, name: string) {
 }
 const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
 
-/** Each room's column and heading, at an upright phone and at a computer. */
+/** Each room's column and heading, at an upright phone, a tablet and a computer. */
 const ROOMS = [
   ["Studio/Store", "room ready", 760, "33.6px", "44.8px"],
   ["Studio/Adding a game", "r-numbers", 1000, "33.6px", "44.8px"],
@@ -25,7 +25,7 @@ const ROOMS = [
 
 for (const [title, name, width, small, large] of ROOMS)
   test(`${title} / ${name} has the drawn top row, heading and column`, async ({ page }) => {
-    for (const [viewport, size, column, side] of [[LAYOUTS.phone.viewport, small, LAYOUTS.phone.viewport.width - 24, 12], [{ width: 1440, height: 900 }, large, width, 16]] as const) {
+    for (const [viewport, size, column, side] of [[LAYOUTS.phone.viewport, small, LAYOUTS.phone.viewport.width - 24, 12], [LAYOUTS.tablet.viewport, large, 680, 70], [{ width: 1440, height: 900 }, large, width, 16]] as const) {
       await page.setViewportSize(viewport);
       await open(page, title, name);
       const row = await box(page, "[data-room-top]"), heading = page.getByRole("heading", { level: 1 });

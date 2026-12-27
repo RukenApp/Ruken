@@ -10,7 +10,6 @@
 }
 /* The room's own top row and column reach the edges, so the frame adds none beside them. */
 .page .main:has(> .studio) { padding-inline: 0; }
-@media (min-width: 37.5625rem) and (max-width: 68.6875rem) and (orientation: portrait) { .studio, .studio.rooms, .studio.rooms:is(#check, #sentback) { --room: var(--room-width-tablet); } }
 @media (max-height: 31.25rem) and (orientation: landscape) { .studio { --top-row-height: calc(var(--target-small) + 2 * var(--space-2)); } }
 .studio, .studio .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-5); }
 .studio .group { display: grid; gap: var(--space-2); min-width: 0; grid-template-columns: minmax(0, 1fr); }
@@ -45,6 +44,7 @@
 .studio .button[data-state="disabled"], .studio :where([data-talk]) .button:disabled { opacity: 1; color: var(--sage); background: var(--felt-raised); }
 .studio.rooms { --room: var(--room-width-wide); }
 .studio.rooms:is(#check, #sentback) { --room: var(--room-width-check); }
+@media (min-width: 37.5625rem) and (max-width: 68.6875rem) and (orientation: portrait) { .studio, .studio.rooms, .studio.rooms:is(#check, #sentback) { --room: var(--room-width-tablet); } }
 .studio .sheet { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
 .studio .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-4); }
 .studio .row + .row { border-top: var(--line) solid var(--wash); padding-top: var(--space-3); }

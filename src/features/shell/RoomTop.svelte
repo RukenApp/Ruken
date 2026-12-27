@@ -53,6 +53,6 @@
     .before { display: none; }
   }
   /* On a tablet the row starts where the page's own column does. */
-  @media (min-width: 37.5625rem) and (orientation: portrait) { .top { padding-inline: max(var(--edge), (100% - var(--room-width-tablet)) / 2); } }
+  @media (min-width: 37.5625rem) and (max-width: 68.6875rem) and (orientation: portrait) { .top { padding-inline: max(var(--edge), (100% - var(--room-width-tablet)) / 2); } }
   @media (max-height: 31.25rem) and (orientation: landscape) { .top { --target: var(--target-small); padding: var(--space-2) var(--space-3); } }
 </style>

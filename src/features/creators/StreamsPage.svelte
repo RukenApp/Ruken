@@ -160,6 +160,7 @@
   section, .confirm { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); overflow-wrap: anywhere; }
   section { width: min(100%, var(--room-width) + 2 * var(--space-3)); margin: 0 auto; padding: var(--space-3) var(--space-3) var(--target); color: var(--chalk); font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); }
   .note { display: flex; align-items: center; gap: var(--space-3); }
+  @media (min-width: 37.5625rem) and (max-width: 68.6875rem) and (orientation: portrait) { section { width: min(100%, var(--room-width-tablet) + 2 * var(--space-3)); } }
   h1, h2, p { margin: 0; }
   h1 { font: var(--weight-text) var(--title-room) / var(--line-tight) var(--font-display); text-wrap: balance; }
   .hint, small { color: var(--sage); }
