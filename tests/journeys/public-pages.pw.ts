@@ -12,6 +12,8 @@ import { player } from "../support/playing.ts";
 import { waitForState } from "../support/wait.ts";
 
 const GUIDE = "/help/get-your-game-on-ruken";
+/** The same app over a database that is down (playwright.config.ts). */
+const DATABASE_DOWN = "http://localhost:4174";
 const PAGES = [
   ["/terms", 200, legal.terms.title],
   ["/privacy", 200, legal.privacy.title],
@@ -24,6 +26,9 @@ const PAGES = [
   ["/help/how-the-feed-works", 200, help.answers["how-the-feed-works"].title],
   ["/help/not-a-page", 404, help.missing],
 ] as const;
+/** One of each kind of page to read, Home apart: home.pw.ts has that. */
+const READING = ["/how-we-choose", "/for-makers", "/how-makers-are-paid", "/about", "/news", "/news/open", "/press",
+  "/help", "/help/topic/making", GUIDE, "/terms", "/privacy", "/cookies", "/legal/maker-agreement"];
 
 async function openEach(page: Page, signedIn: boolean) {
   await presetConsent(page);
@@ -87,4 +92,63 @@ test("a wrong address of a machine, the staff or a file says no more than it did
   const staff = await read("/staff/games");
   for (const path of ["/staff/nothing", "/staff/no/such/room", "/api/nothing", "/api/v1/no/such/thing", "/jobs/nothing", "/webhooks/nothing"])
     expect(await read(path), path).toEqual(staff);
+});
+
+test("every page to read opens with the database down", async ({ page }) => {
+  for (const path of READING) {
+    const answer = await page.goto(DATABASE_DOWN + path);
+    expect(answer?.status(), path).toBe(200);
+    await waitForState(pageRoot(page), "ready");
+    await expect(page.getByRole("heading", { level: 1 }), path).toHaveText(/\S/);
+    await expect(page.locator("main > [data-public-frame]"), path).toHaveCount(1);
+  }
+});
+
+test("every address in the sitemap opens as itself, with a name of its own", async ({ page }) => {
+  const names = new Map<string, string>();
+  for (const [, address] of (await (await page.request.get("/sitemap.xml")).text()).matchAll(/<loc>([^<]+)<\/loc>/g)) {
+    const { pathname } = new URL(address!), answer = await page.request.get(pathname, { maxRedirects: 0 }), html = await answer.text();
+    expect(answer.status(), pathname).toBe(200);
+    expect(/<link rel="canonical" href="([^"]+)"/.exec(html)?.[1], pathname).toBe(address);
+    const name = /<title>([^<]+)<\/title>/.exec(html)?.[1] ?? "";
+    expect(name, pathname).toMatch(/\S/);
+    expect(names.get(name), pathname).toBeUndefined();
+    names.set(name, pathname);
+  }
+  expect(names.size).toBeGreaterThan(PAGES.length);
+});
+
+test("the menu goes from one public page to the next, and closes on the way", async ({ page }) => {
+  await presetConsent(page);
+  await page.goto("/help");
+  await waitForState(pageRoot(page), "ready");
+  const inside = page.locator("[data-public-frame]"), menu = page.getByRole("button", { name: frame.menu.open, exact: true }), main = page.getByRole("navigation", { name: frame.menu.name });
+  for (const [name, path, title] of [[frame.menu.choose, "/how-we-choose", /\S/], [frame.menu.makers, "/for-makers", /\S/], [frame.menu.help, "/help", help.title]] as const) {
+    // A computer always shows it.
+    if (await menu.isVisible()) await menu.click();
+    const link = main.getByRole("link", { name, exact: true });
+    // The rest of the pages are under More.
+    if (!(await link.isVisible())) await main.locator("summary", { hasText: frame.menu.more }).click();
+    await link.click();
+    await expect(page).toHaveURL(path);
+    await waitForState(pageRoot(page), "ready");
+    await waitForState(inside, "closed");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(title);
+  }
+});
+
+test.describe("before any script runs", () => {
+  test.use({ javaScriptEnabled: false });
+  test("a page to read has its words and its links", async ({ page }) => {
+    for (const path of READING) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { level: 1 }), path).toBeVisible();
+      await expect(page.locator("#the-page"), path).toHaveText(/\S[^]{200,}/);
+      await expect(page.locator("footer").getByRole("link", { name: frame.menu.privacy }), path).toHaveAttribute("href", "/privacy");
+    }
+    await page.goto("/news");
+    await page.locator('#the-page a[href="/news/open"]').first().click();
+    await expect(page).toHaveURL("/news/open");
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  });
 });
