@@ -20,6 +20,7 @@
   import StoreSlot from "./StoreSlot.svelte";
   import TalksSlot from "./TalksSlot.svelte";
   import type { PageProps } from "./$types";
+  import type { Go } from "./go.ts";
   let { data }: PageProps = $props();
   // Ask only after the page is on screen. A missing tile never holds up Play.
   let fans = $state.raw<GameFans>();
@@ -115,17 +116,18 @@
   function dismissResult() {
     void goto(resolve("/g/[slug]", { slug: page.params.slug! }), { replace: true });
   }
-  async function visit(path: string) {
+  async function visit(path: string, options?: Parameters<Go>[1]) {
     // The next page's address first, so a press never waits behind the history while that is still on its way.
     await match(new URL(path, page.url.href)).catch(() => null);
     if (writing && writing === preparing) await writing;
     // All destinations are local game, account, feed or search addresses.
     // eslint-disable-next-line svelte/no-navigation-without-resolve
-    void goto(path, path.startsWith("/play/") ? { state: { playFrom: "grown" } } : {});
+    await goto(path, options ?? (path.startsWith("/play/") ? { state: { playFrom: "grown" } } : {}));
   }
   async function back() {
     // Even a shallow goto can wait for the server to resolve the shared address.
-    if (preparing && !(await preparing)) return;
+    // It gives no when a press is leaving. Until that one lands, this newer Back wins.
+    if (preparing && !(await preparing) && !preparing) return;
     if (navigation.fromClip || navigation.shared) history.back();
     else void goto(resolve("/feed"));
   }
@@ -144,6 +146,7 @@
         get state() {
           if (preparing !== pending) throw new Error("Game navigation cancelled");
           writing = pending;
+          written = false;
           return state;
         },
       });
@@ -173,7 +176,7 @@
     return () => clearInterval(timer);
   });
 </script>
-{#snippet store()}<StoreSlot />{/snippet}
+{#snippet store()}<StoreSlot go={visit} />{/snippet}
 {#if data.editor && data.game.state === "ready"}
   {#key data.game.slug}
     {#await loadThemeEditor() then ThemeEditor}
@@ -218,7 +221,7 @@
         {/if}
       {/snippet}
       {#snippet feedback()}{#if actions}<PageFeedback commands={actions.commands} />{/if}{/snippet}
-      {#snippet reviews()}<ReviewsSlot />{/snippet}
+      {#snippet reviews()}<ReviewsSlot go={visit} />{/snippet}
       {#snippet fansSlot()}
         {#if fans}
           {@const tile = fans}
@@ -227,7 +230,7 @@
           {:catch}<!-- The rest of the page stays usable. -->{/await}
         {/if}
       {/snippet}
-      {#snippet talks()}<TalksSlot />{/snippet}
+      {#snippet talks()}<TalksSlot go={visit} />{/snippet}
       {#snippet sendCard(onclose, onsignin)}
         {#if sharing && data.game.state === "ready"}
           {@const game = data.game}

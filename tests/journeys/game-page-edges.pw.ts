@@ -1,6 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
 import { player } from "../support/feed-actions.ts";
+import { clipLiesUnder } from "../support/game-page.ts";
 import { openApp, pageRoot, presetConsent, tabKey } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
@@ -32,6 +33,7 @@ test("More from this maker opens the next game, and Back returns to the first", 
   await waitForState(game(page), "ready");
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Test Tide Racer");
   // The game's clip lies under its page, at the same address, so the second Back leaves the game.
+  await clipLiesUnder(page);
   await page.goBack();
   await waitForState(page.locator("[data-current=true] .clip"), "playing");
   await page.goBack();

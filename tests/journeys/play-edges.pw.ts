@@ -155,11 +155,12 @@ test("a game takes the whole screen and gives it back", async ({ page }) => {
     await full.click();
     await expect(full).toHaveAttribute("aria-pressed", "true");
     expect(await page.evaluate(() => document.fullscreenElement === document.documentElement)).toBe(true);
-    await page.getByRole("button", { name: w.keep, exact: true }).click();
+    // Keys from here: in the full screen of WebKit on Linux, Playwright's pointer lands beside the button it aims at.
+    await page.getByRole("button", { name: w.keep, exact: true }).press("Enter");
     await playing(page);
-    await page.getByRole("button", { name: w.menu, exact: true }).click();
+    await page.getByRole("button", { name: w.menu, exact: true }).press("Enter");
     await expect(full).toHaveAttribute("aria-pressed", "true");
-    await full.click();
+    await full.press("Enter");
     await expect(full).toHaveAttribute("aria-pressed", "false");
     expect(await page.evaluate(() => document.fullscreenElement)).toBeNull();
   } finally { await member.cleanup(); }
