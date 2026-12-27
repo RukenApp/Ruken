@@ -11,7 +11,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickTryWords } from "../../lib/words/tries/index.ts";
-  import { guides } from "../pages/help/articles.ts";
+  import { guides } from "../../lib/guides.ts";
   import Icon from "../../lib/ui/Icon.svelte";
   import { chips, post, type Form, type Project } from "./answers.ts";
 

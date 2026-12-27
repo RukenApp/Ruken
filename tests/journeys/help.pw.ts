@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
-import { byTopic, guides, topics } from "../../src/features/pages/help/articles.ts";
+import { byTopic, topics } from "../../src/features/pages/help/articles.ts";
+import { guides } from "../../src/lib/guides.ts";
 import { words as w } from "../../src/lib/words/help/en.ts";
 import { words } from "../../src/lib/words/en.ts";
 import { layoutProblems } from "../support/layout.ts";

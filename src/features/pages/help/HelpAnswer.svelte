@@ -1,6 +1,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import type { PathnameWithSearchOrHash } from "$app/types";
+  import { guides } from "../../../lib/guides.ts";
   import CopyButton from "../../../lib/ui/CopyButton.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
@@ -8,7 +9,7 @@
   import { makeFormat } from "../../../lib/words/format.ts";
   import AnswerLinks from "./AnswerLinks.svelte";
   import { aiLooksFirst } from "../check.ts";
-  import { changed, guides, isGuide, isOpen, related as relatedTo, topicOf, type Article } from "./articles.ts";
+  import { changed, isGuide, isOpen, related as relatedTo, topicOf, type Article } from "./articles.ts";
   import StillStuck from "./StillStuck.svelte";
   import "./help.css";
 

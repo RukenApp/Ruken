@@ -1,3 +1,5 @@
+import { guides } from "../../../lib/guides.ts";
+
 export const topics = ["signing-in", "playing", "buying", "making"] as const;
 export type Topic = typeof topics[number];
 
@@ -8,8 +10,6 @@ export const byTopic = {
   making: ["get-your-game-on-ruken", "github", "record-screen", "mblack", "msent", "why-we-check-games", "mpaid", "how-the-feed-works", "web-game", "godot", "unity", "gamemaker", "bevy", "unreal"],
 } as const;
 export type Article = typeof byTopic[Topic][number];
-/** The short guide for each answer to Made with in Studio, in the order they are drawn there. */
-export const guides = { custom_web: "web-game", godot: "godot", unity: "unity", unreal: "unreal", gamemaker: "gamemaker", bevy: "bevy" } as const satisfies Record<string, Article>;
 export type Guide = typeof guides[keyof typeof guides];
 export const isGuide = (article: Article): article is Guide => Object.values(guides).some(id => id === article);
 /** `When do I get paid?` is here only where somebody can be paid (`moneyOn`). Until then no list, no search and no address has it. */

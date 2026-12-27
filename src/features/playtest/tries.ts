@@ -1,9 +1,9 @@
 import { systemClock } from "../../lib/clock.ts";
-import { prisma } from "../../lib/server/db.ts";
 import { createGames, GameError, ownGameOr404, testPlayPullId, type MakerGame } from "../games/games.ts";
 import { eligible } from "./eligible.ts";
 import { playtests } from "./service.ts";
-import type { Player } from "./ports.ts";
+import type { Player, TryStore } from "./ports.ts";
+import { tryRepository } from "./repository.ts";
 
 /** A try link works this long, and then its maker makes a new one. */
 export const TRY_DAYS = 7;
@@ -28,19 +28,14 @@ export interface TryLink {
 export type Tried = { to: "stopped" } | { to: "missing" } | { to: "renew"; slug: string } | { to: "own"; slug: string } | { to: "play"; slug: string }
   | { to: "page"; slug: string; /** The game isn't out, so its page says who can play it now. */ soon: boolean };
 
-export function tries({ opensAt }: { opensAt: Date | null }, now = new Date(systemClock.epochMs())) {
+export function tries({ opensAt }: { opensAt: Date | null }, now = new Date(systemClock.epochMs()),
+  store: TryStore = tryRepository()) {
   const lasts = (madeAt: Date) => {
     const until = new Date(madeAt.getTime() + TRY_DAYS * DAY_MS);
     return until > now ? until : null;
   };
-  /** Two asks at once end with one link, which both are given: the first to be kept. */
-  const make = async (gameId: string, old?: string): Promise<TryLink> => {
-    const data = { token: newToken(), madeAt: now }, links = prisma().tryLink;
-    if (old) await links.updateMany({ where: { gameId, token: old }, data });
-    else await links.createMany({ data: { gameId, ...data }, skipDuplicates: true });
-    const { token, madeAt } = await links.findUniqueOrThrow({ where: { gameId } });
-    return { token, until: lasts(madeAt) };
-  };
+  const shown = ({ token, madeAt }: { token: string; madeAt: Date }): TryLink => ({ token, until: lasts(madeAt) });
+  const make = async (gameId: string, old?: string) => shown(await store.make(gameId, { token: newToken(), madeAt: now }, old));
 
   return {
     /** Whether a game has files to try, and whether its playtesters may. */
@@ -48,8 +43,8 @@ export function tries({ opensAt }: { opensAt: Date | null }, now = new Date(syst
     toPlaytesters: (game: MakerGame) => eligible(game, now, opensAt),
     /** The game's link, made on the first ask. One that stopped working is given as it is, so the page can say so. */
     async linkOf(game: Pick<MakerGame, "id">): Promise<TryLink> {
-      const row = await prisma().tryLink.findUnique({ where: { gameId: game.id } });
-      return row ? { token: row.token, until: lasts(row.madeAt) } : make(game.id);
+      const row = await store.linkOf(game.id);
+      return row ? shown(row) : make(game.id);
     },
     /** A link that works: the one there is, or a new one once that has stopped. */
     async working(game: Pick<MakerGame, "id">): Promise<TryLink> {
@@ -57,9 +52,7 @@ export function tries({ opensAt }: { opensAt: Date | null }, now = new Date(syst
       return link.until ? link : make(game.id, link.token);
     },
     async open(token: string, viewer: Player): Promise<Tried> {
-      const row = TOKEN.test(token) ? await prisma().tryLink.findUnique({
-        where: { token }, select: { madeAt: true, game: { select: { slug: true, state: true, releasedAt: true, ageRating: true } } },
-      }) : null;
+      const row = TOKEN.test(token) ? await store.find(token) : null;
       if (!row) return { to: "stopped" };
       const { slug, state } = row.game;
       const own = await ownGameOr404(createGames(), slug, viewer.userId).then(() => true, cause => {

@@ -1,7 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { PlaytestNotes, PlaytestersRoom, type Room } from "../features/playtest/playtest.browser.ts";
-  import TryCard from "../features/playtest/TryCard.svelte";
+  import { loadTryCard, PlaytestNotes, PlaytestersRoom, type Room } from "../features/playtest/playtest.browser.ts";
   import Stage from "./Stage.svelte";
   const { Story } = defineMeta({ title: "Playtests" });
   const game = { maker: "Pixel Fern", name: "Moss Runner", slug: "moss-runner", signedIn: true };
@@ -34,7 +33,7 @@
 <Story asChild name="PlaytestersRoom invitepl"><PlaytestersRoom initial={ready} {friends} inviteToken={"a".repeat(22)} /></Story>
 <Story asChild name="PlaytestersRoom stopq"><PlaytestersRoom initial={ready} stop={ava} /></Story>
 <Story asChild name="PlaytestersRoom invitepl failed"><PlaytestersRoom initial={ready} {friends} inviteToken={"a".repeat(22)} inviteFailed /></Story>
-<Story asChild name="TryCard"><TryCard {...card} /></Story>
-<Story asChild name="TryCard asking"><TryCard {...card} pending /></Story>
-<Story asChild name="TryCard failed"><TryCard {...card} failed /></Story>
-<Story asChild name="TryCard not asking, long"><TryCard {...card} game={long} asks={false} /></Story>
+<Story asChild name="TryCard">{#await loadTryCard() then TryCard}<TryCard {...card} />{/await}</Story>
+<Story asChild name="TryCard asking">{#await loadTryCard() then TryCard}<TryCard {...card} pending />{/await}</Story>
+<Story asChild name="TryCard failed">{#await loadTryCard() then TryCard}<TryCard {...card} failed />{/await}</Story>
+<Story asChild name="TryCard not asking, long">{#await loadTryCard() then TryCard}<TryCard {...card} game={long} asks={false} />{/await}</Story>
