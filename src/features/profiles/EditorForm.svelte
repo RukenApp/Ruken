@@ -11,6 +11,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
   import type { EditorProblem } from "./ports.ts";
+  import { kept } from "./keep.ts";
 
   let { title, back, children, action, disabled, issue = $bindable(), prepare, upload, shown }: {
     title: string; back?: "/make/page" | "/make/page/links" | { link: string }; children: Snippet<[boolean]>; action?: string; disabled?: boolean;
@@ -76,7 +77,7 @@
 
 <section class="editor rk-solid" data-editor data-state={phase}>
   {#if back}
-    <a href={typeof back === "string" ? resolve(back) : resolve("/make/page/links/[link]", back)} class="back"><Icon name="back" size="small" />{words.back}</a>
+    <a href={resolve(kept(typeof back === "string" ? back : `/make/page/links/${back.link}`))} class="back"><Icon name="back" size="small" />{words.back}</a>
   {/if}
   <h1>{title}</h1>
   <form method="post" action={"?as=" + String(page.data.as ?? "me")} enctype="multipart/form-data" use:enhance={submit} data-state={phase}>

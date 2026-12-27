@@ -1,6 +1,7 @@
 <!-- Xbox Game Pass activity list, studio.html#s-inbox -->
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import { page as shown } from "$app/state";
   import type { PathnameWithSearchOrHash } from "$app/types";
   import Button from "../../lib/ui/Button.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
@@ -35,7 +36,7 @@
     loading = true;
     failed = false;
     try {
-      const response = await fetch("/api/inbox/studio?" + new URLSearchParams({ show, before: next }), { signal });
+      const response = await fetch("/api/inbox/studio?" + new URLSearchParams({ show, before: next, as: String(shown.data.as ?? "me") }), { signal });
       if (!response.ok) throw new Error();
       const page: StudioPage = await response.json();
       if (signal.aborted) return;

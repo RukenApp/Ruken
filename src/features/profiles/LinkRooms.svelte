@@ -15,6 +15,7 @@
   import { LookAgainRoom } from "../actions/actions.browser.ts";
   import { LINK_TITLE_MAX, LINK_URL_MAX, linkTitleProblem } from "./links.ts";
   import EditorForm from "./EditorForm.svelte";
+  import { kept } from "./keep.ts";
   import type { EditorPage, EditorProblem } from "./ports.ts";
 
   let { links, link, where = false, initial }: {
@@ -40,7 +41,7 @@
       if (problem) issue = { problem };
       else {
         ready = true;
-        if (!where) await goto(resolve("/make/page/links/[link]/where", params));
+        if (!where) await goto(resolve(kept(`/make/page/links/${params.link}/where`)));
       }
       return "stop";
     }
@@ -51,7 +52,7 @@
 {#if links}
   <EditorForm title={w.rooms.links} back="/make/page" {prepare} bind:issue>
     {#snippet children(saving)}
-      <a class="add" href={resolve("/make/page/links/[link]", { link: "add" })}><Icon name="plus" />{w.add}</a>
+      <a class="add" href={resolve(kept("/make/page/links/add"))}><Icon name="plus" />{w.add}</a>
       {#each links as row, i (row.id)}
         {@const { check } = row}
         <section aria-label={row.title} data-check={check?.state}>
@@ -63,7 +64,7 @@
             <div class="news"><LookAgainRoom kind="link" id={row.id} /></div>
           {/if}
           <div class="controls">
-            <a href={resolve("/make/page/links/[link]", { link: row.id })}>{w.change}</a>
+            <a href={resolve(kept(`/make/page/links/${row.id}`))}>{w.change}</a>
             <Button variant="plain" type="submit" disabled={saving} name={row.hidden ? "show" : "hide"} value={row.id}>
               {row.hidden ? w.show : w.hide}
             </Button>

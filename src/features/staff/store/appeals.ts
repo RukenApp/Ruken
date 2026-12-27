@@ -3,7 +3,7 @@ import { prisma } from "../../../lib/server/db.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../../lib/server/rate-limit.ts";
 import { whole } from "../../../lib/whole.ts";
-import { heldAt, undoHold, undoStrike } from "../../accounts/accounts.ts";
+import { heldAt, selvesOf, undoHold, undoStrike } from "../../accounts/accounts.ts";
 import { keepAppeal, LOOK_KINDS, ownOf, type AppealKind, type AppealState, type LookKind, type Whose } from "../../actions/actions.ts";
 import { allowSentBack, clipIdOf, fanDecisionSql, fanMakerSql, postForCase, putBack } from "../../creators/creators.ts";
 import { calledByNobody } from "../../checks/checks.ts";
@@ -276,11 +276,11 @@ const whoseSql = Prisma.sql`ARRAY[a."userId", a."firstCallById", CASE
 /** How many of them this person can answer. One that is their own case waits for someone else, unless nobody else could: `lookSeat`, for all of them at once. */
 export async function appealsToAnswer(kinds: readonly LookKind[], viewer: Reader): Promise<number> {
   const can = await atWork();
-  const [row] = await prisma().$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM (SELECT a."subjectKind" AS kind, ${whoseSql} AS whose, CASE
+  const [row] = await prisma().$queryRaw<{ n: number }[]>(Prisma.sql`SELECT count(*)::int AS n FROM (SELECT kind, able, whose || ARRAY(SELECT m."userId" FROM "StudioMember" m WHERE m."studioId" = ANY(whose)) AS whose FROM (SELECT a."subjectKind" AS kind, ${whoseSql} AS whose, CASE
       WHEN a."subjectKind" = 'hold' AND EXISTS (SELECT 1 FROM "AccountHold" h WHERE h.id = a."subjectId" AND h.reason = 'child_safety')
         OR a."subjectKind" = 'strike' AND EXISTS (SELECT 1 FROM "AccountStrike" s WHERE s.id = a."subjectId" AND s.reason = 'child_safety') THEN ${can("owner")}::text[]
       WHEN a."subjectKind" IN ('hold', 'strike') THEN ${can("lift")}::text[] ELSE ${can("reports")}::text[] END AS able
-    ${waitingSql(kinds, viewer, now())}) asks WHERE NOT whose @> ARRAY[${viewer.id}] OR (kind <> 'fan_clip' OR ${viewer.owner}::boolean) AND able <@ whose`);
+    ${waitingSql(kinds, viewer, now())}) each) asks WHERE NOT whose @> ARRAY[${viewer.id}] OR (kind <> 'fan_clip' OR ${viewer.owner}::boolean) AND able <@ whose`);
   return row?.n ?? 0;
 }
 
@@ -301,15 +301,13 @@ export async function openAppeals(kinds: readonly LookKind[], viewer: Reader): P
  */
 export type LookSeat = "second" | "alone" | "first";
 export async function lookSeat({ userId, job, ticks }: Pick<Presser, "userId" | "job" | "ticks">, { owner, first, maker, power, subject: { subjectKind: decisionKind } }: Decision, tx?: Tx): Promise<LookSeat | null> {
-  if (owner === userId || !may(job, ticks, power) || await onTeamOf(userId, owner, tx)) return null;
+  const selves = await selvesOf(userId, tx);
+  if (selves.includes(owner) || !may(job, ticks, power)) return null;
   const whose: Whose = { writer: owner, reporters: first, maker };
-  if (!ownOf(whose, userId)) return "second";
+  if (!ownOf(whose, selves)) return "second";
   if (decisionKind === "fan_clip" && job !== "owner") return "first";
   return await aloneWith([power], whose, tx) ? "alone" : "first";
 }
-
-/** Whether they are on this studio's team, so what it asks about is their own. */
-const onTeamOf = async (userId: string, studioId: string, tx: Pick<Tx, "studioMember"> = prisma()) => await tx.studioMember.count({ where: { studioId, userId } }) > 0;
 
 /** One person's answers in an hour. */
 const LOOKS = { max: 60, windowMs: 3_600_000 };

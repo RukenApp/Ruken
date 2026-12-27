@@ -29,12 +29,12 @@ export const actions: Actions = {
       case "about": return finishAndLook(event, await edit.oneLine(text("value")));
       case "colours": {
         const choice = text("value");
-        return finish(await edit.theme(/^(0|[1-9]\d*)$/.test(choice) ? Number(choice) : NaN));
+        return finish(event, await edit.theme(/^(0|[1-9]\d*)$/.test(choice) ? Number(choice) : NaN));
       }
       case "photo": {
         const file = form.get("photo");
-        if (!file || typeof file === "string") return finish({ problem: words.photoType });
-        if (file.size > PHOTO_MAX_BYTES) return finish({ problem: words.photoLarge((file.size / 1_000_000).toFixed(1)) });
+        if (!file || typeof file === "string") return finish(event, { problem: words.photoType });
+        if (file.size > PHOTO_MAX_BYTES) return finish(event, { problem: words.photoLarge((file.size / 1_000_000).toFixed(1)) });
         return finishAndLook(event, await edit.photo({ contentType: file.type, bytes: new Uint8Array(await file.arrayBuffer()) }));
       }
     }

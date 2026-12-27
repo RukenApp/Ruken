@@ -1,6 +1,7 @@
 <!-- "Ask us to look again" about one thing of a person's that Ruken took down, refused or paused (studio.html #appealp, .link).
      It shows only when they can still ask or already did, so each place that shows it needs to know nothing. -->
 <script lang="ts">
+  import { page } from "$app/state";
   import { onMount, tick, untrack } from "svelte";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import AppealCard from "../../lib/ui/AppealCard.svelte";
@@ -31,10 +32,13 @@
   let line = $state<HTMLElement>();
   $effect.pre(() => { phase = standing !== "open" ? standing === "asked" ? "asked" : "ready" : now === "failed" ? "failed" : open ? "asking" : "ready"; });
 
+  /** Their page or something on it has no id, so the ask says whose page this is: a studio's, or their own. */
+  const as = () => id ? undefined : String(page.data.as ?? "me");
+
   onMount(async () => {
     if (known !== undefined) return;
     try {
-      const response = await fetch("/api/appeals?" + new URLSearchParams({ kind, ...id && { id } }));
+      const response = await fetch("/api/appeals?" + new URLSearchParams({ kind, ...id ? { id } : { as: as()! } }));
       if (response.ok) standing = (await response.json() as { state: AppealState }).state;
     } catch { /* The page says what happened without it, and offers it the next time it opens. */ }
   });
@@ -48,7 +52,7 @@
     try {
       if (to) ({ status, problem: said } = await to(why));
       else {
-        const response = await send("/api/appeals", { method: "POST", body: { kind, id, words: why } },
+        const response = await send("/api/appeals", { method: "POST", body: { kind, id, as: as(), words: why } },
           ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
         ({ status } = response);
         if (status === 409) ({ state: was } = await response.json() as { state: AppealState });

@@ -20,5 +20,7 @@ export const load: PageServerLoad = async ({ locals, params, url, parent, setHea
   const list = url.searchParams.get("list");
   const initialList = profile.privacy !== "friends" && profile.relation !== "blocked" &&
     (list === "followers" || list === "following") ? list : null;
-  return { profile, team, following, initialList: initialList as FollowTab | null, viewerHandle: locals.viewer?.handle ?? null, fullBleed: true };
+  return { profile, team, following, initialList: initialList as FollowTab | null, viewerHandle: locals.viewer?.handle ?? null, fullBleed: true,
+    // Their own page is about themselves, whichever studio they work in.
+    keep: locals.viewer?.teams?.length ? "?as=me" : "" };
 };

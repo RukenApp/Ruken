@@ -1,6 +1,7 @@
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { whole } from "../../../lib/whole.ts";
+import { selvesOfAll } from "../../accounts/accounts.ts";
 import { ownOf, type Whose } from "../../actions/actions.ts";
 import { may, type Power } from "../jobs.ts";
 
@@ -12,8 +13,8 @@ import { may, type Power } from "../jobs.ts";
  * `solo` in `locals.staff` counts only the Owner and Leads. It chooses words on a page and decides nothing.
  */
 export async function aloneWith(powers: readonly Power[], whose: Whose, db: Prisma.TransactionClient = prisma()): Promise<boolean> {
-  const can = await atWork(db);
-  return !powers.some(power => can(power).some(userId => !ownOf(whose, userId)));
+  const can = await atWork(db), able = [...new Set(powers.flatMap(can))], selves = await selvesOfAll(able, db);
+  return able.every(userId => ownOf(whose, selves.get(userId)!));
 }
 
 /** Everyone at work with an active account, by what they may do. */

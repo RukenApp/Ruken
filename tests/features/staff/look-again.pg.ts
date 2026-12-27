@@ -64,17 +64,18 @@ async function inside<T>(run: () => T | Promise<T>) {
 }
 
 type As = "viewer" | "held";
-const locals = (userId: string | null, as: As) => ({ root, viewer: null, held: null, ...userId && { [as]: { userId } } });
+type OnTeam = { id: string; role: "owner" | "numbers"; working: boolean };
+const locals = (userId: string | null, as: As, teams?: OnTeam[]) => ({ root, viewer: null, held: null, ...userId && { [as]: { userId, teams } } });
 /** Asks for a thing of this person's to be looked at again. A suspended person asks with `held`. */
-async function ask(userId: string | null, about: { kind: string; id?: string }, { as = about.kind === "hold" ? "held" : "viewer", words = "You got this wrong.", from = origin }: { as?: As; words?: unknown; from?: string } = {}) {
+async function ask(userId: string | null, about: { kind: string; id?: string; as?: string }, { as = about.kind === "hold" ? "held" : "viewer", words = "You got this wrong.", from = origin, teams }: { as?: As; words?: unknown; from?: string; teams?: OnTeam[] } = {}) {
   const { POST } = await import("../../../src/routes/api/appeals/+server.ts"), url = new URL(origin + "/api/appeals");
   const request = new Request(url, { method: "POST", body: JSON.stringify({ ...about, words }), headers: { origin: from, "content-type": "application/json" } });
-  const response = await inside(() => POST({ request, url, locals: locals(userId, as) } as never));
+  const response = await inside(() => POST({ request, url, locals: locals(userId, as, teams) } as never));
   return [response.status, await response.text()] as const;
 }
-async function state(userId: string | null, about: { kind: string; id?: string }, as: As = about.kind === "hold" ? "held" : "viewer") {
+async function state(userId: string | null, about: { kind: string; id?: string; as?: string }, as: As = about.kind === "hold" ? "held" : "viewer", teams?: OnTeam[]) {
   const { GET } = await import("../../../src/routes/api/appeals/+server.ts");
-  const response = await inside(() => GET({ url: new URL(origin + "/api/appeals?" + new URLSearchParams(about)), locals: locals(userId, as) } as never));
+  const response = await inside(() => GET({ url: new URL(origin + "/api/appeals?" + new URLSearchParams(about)), locals: locals(userId, as, teams) } as never));
   return response.ok ? (await response.json()).state : [response.status, await response.text()];
 }
 const event = (who: Who, params: object, request?: Request) => ({ request, url: new URL(origin), params, locals: { root, viewer: { userId: staffer(who), name: who }, staff: here[who] } }) as never;
@@ -754,4 +755,36 @@ it("lets a paused studio's Owners ask for it, once between them, and nobody on i
   expect(await answer("ava", asked)).toBe(200);
   expect(await state(owner, about, "viewer")).toEqual([404, ""]);
   expect(await told(id)).toEqual([{ kind: "appeal_changed", reason: null, studio: false }]);
+});
+
+it.each(["page", "photo", "banner", "name", "line"] as const)("asks about a studio's %s from the page it was opened on, whichever studio they work in by then", async kind => {
+  const { about, owner: fern } = await thing(kind), [{ id: mia }, { id: moss }] = [await person(), await person()], none = [404, ""];
+  const on = (role: OnTeam["role"], working = false): OnTeam[] => [{ id: fern, role, working }, { id: moss, role: "owner", working: !working }];
+  for (const [as, role] of [[undefined, "owner"], ["me", "owner"], [moss, "owner"], ["nobody", "owner"], [fern, "numbers"]] as const) {
+    const named = { ...about, ...as && { as } };
+    expect(await state(mia, named, "viewer", on(role, true)), as + " " + role).toEqual(none);
+    expect(await ask(mia, named, { teams: on(role, true) }), as + " " + role).toEqual([404, ""]);
+  }
+  expect(await asks()).toEqual([]);
+  expect(await state(mia, { ...about, as: fern }, "viewer", on("owner"))).toBe("open");
+  expect(await ask(mia, { ...about, as: fern }, { teams: on("owner") })).toEqual([200, '{"state":"asked"}']);
+  expect((await lastAsk()).userId).toBe(fern);
+});
+
+it("leaves an ask about a studio's game to someone off its team, and never lets it wait for good", async () => {
+  const { about, owner } = await thing("review"), on = (who: Who) => ({ studioId: game.makerUserId, userId: staffer(who), role: "numbers" as const, joinedAt: new Date() });
+  await db.studio.create({ data: { userId: game.makerUserId, startedAt: new Date() } });
+  try {
+    await db.studioMember.create({ data: on("sam") });
+    expect((await ask(owner, about))[0]).toBe(200);
+    const { id } = await lastAsk(), seat = async (who: Who) => (await room(who)).find(row => row.id === id)?.seat;
+    await only("theo", "sam", "rae");
+    expect([await seat("sam"), await seat("theo"), await seat("rae")]).toEqual(["first", "first", "second"]);
+    expect(await answer("sam", id)).toBe(404);
+    // With Rae on the team too, it is everyone's own case. Then any of them may, and the record says so.
+    await db.studioMember.create({ data: on("rae") });
+    expect([await seat("sam"), await seat("theo"), await seat("rae")]).toEqual(["alone", "alone", "alone"]);
+    expect(await answer("rae", id)).toBe(200);
+    expect(await db.appeal.findUniqueOrThrow({ where: { id }, select: { doneAlone: true } })).toEqual({ doneAlone: true });
+  } finally { await db.studioMember.deleteMany({ where: { studioId: game.makerUserId } }); await db.studio.delete({ where: { userId: game.makerUserId } }); }
 });

@@ -19,6 +19,3 @@ export const isTheirs = (person: Person | null | undefined, makerUserId: string)
 
 /** The makers someone may act for: themselves, and each studio they own. */
 export const ownsAs = ({ userId, teams = [] }: Person) => [userId, ...teams.filter(team => team.role === "owner").map(team => team.id)];
-
-/** Who they work as now: a studio they own and work in, or themselves. */
-export const worksAs = ({ userId, teams = [] }: Person) => teams.find(team => team.working && team.role === "owner")?.id ?? userId;

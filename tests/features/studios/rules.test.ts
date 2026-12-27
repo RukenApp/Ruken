@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from "bun:test";
-import { isTheirs, ownsAs, worksAs, type Team } from "../../../src/features/accounts/teams.ts";
+import { isTheirs, ownsAs, type Team } from "../../../src/features/accounts/teams.ts";
 import { asStudio } from "../../../src/features/studios/acting.ts";
 import { handleFrom, isRole, typedHandle } from "../../../src/features/studios/rules.ts";
 
@@ -26,8 +26,6 @@ test("a team's games are its people's own, and only an Owner acts for it", () =>
   expect(["mia", "fern", "frog", "leo"].map(id => isTheirs(viewer, id))).toEqual([true, true, true, false]);
   expect(isTheirs(null, "mia")).toBe(false);
   expect(ownsAs(viewer)).toEqual(["mia", "fern"]);
-  expect(worksAs(viewer)).toBe("fern");
-  expect(worksAs({ userId: "mia", teams: [team("frog", "numbers", true)] })).toBe("mia");
 });
 
 test("acting for a studio leaves staff rights and the other teams behind", () => {

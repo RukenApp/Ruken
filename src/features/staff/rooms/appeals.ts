@@ -2,7 +2,7 @@ import type { RequestEvent } from "@sveltejs/kit";
 import { systemClock } from "../../../lib/clock.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { APPEAL_KINDS, APPEAL_LONGEST, appealLimit, APPEALS_BY_ID, empty, fieldsOf, LOOK_KINDS, noStore, type LookKind } from "../../actions/actions.ts";
-import { ownsAs, worksAs } from "../../accounts/accounts.ts";
+import { ownsAs } from "../../accounts/accounts.ts";
 import { ownsPaused } from "../../studios/studios.ts";
 import { gate } from "../../creators/creators.ts";
 import { GameError } from "../../games/games.ts";
@@ -20,12 +20,15 @@ const typed = (value: unknown, longest: number) => {
   return text && text.length <= longest && !text.includes("\0") ? text : null;
 };
 
+/** `as` says whose page it is about, for what has no id of its own: a studio's, or `me`. */
+type Named = { kind?: unknown; id?: unknown; as?: unknown };
+
 /**
  * Who asks and about what, or null for what isn't theirs to ask about. A suspended person asks about that and nothing else: its strike
  * goes with it. Nobody asks about a private message until the day staff can lock one: the same Privacy page says what an ask keeps and who reads it.
  */
-function asking({ viewer, held, root }: App.Locals, { kind: named, id }: { kind?: unknown; id?: unknown }) {
-  const kind = APPEAL_KINDS.find(one => one === named), userId = held?.userId ?? (viewer && worksAs(viewer));
+function asking({ viewer, held, root }: App.Locals, { kind: named, id }: Named) {
+  const kind = APPEAL_KINDS.find(one => one === named), userId = held?.userId ?? viewer?.userId;
   if (!userId || !kind || !!held !== (kind === "hold") || kind === "message" && !mayLockPosts(root.looks)) return null;
   if (!APPEALS_BY_ID.includes(kind)) return id == null ? { userId, kind, thing: null } : null;
   if (kind === "fan_clip" && typeof id === "string" && /^[\w-]{1,64}\.[1-9]\d{0,8}$/.test(id))
@@ -34,7 +37,7 @@ function asking({ viewer, held, root }: App.Locals, { kind: named, id }: { kind?
 }
 
 /** Where an ask stands, and who asks: the person, or a studio they own when the thing is its. Null for what isn't theirs. */
-async function standing(locals: App.Locals, named: { kind?: unknown; id?: unknown }) {
+async function standing(locals: App.Locals, named: Named) {
   // A studio Ruken paused can't speak for itself, so its Owners ask for it. The ask is the studio's: one for all of them.
   if (named.kind === "hold" && locals.viewer && typeof named.id === "string") {
     const state = await ownsPaused(locals.viewer.userId, named.id) ? await appealState(named.id, "hold", null) : null;
@@ -42,8 +45,9 @@ async function standing(locals: App.Locals, named: { kind?: unknown; id?: unknow
   }
   const ask = asking(locals, named);
   if (!ask) return null;
-  // What has no id of its own is the page they work on now.
-  for (const userId of ask.thing === null || !locals.viewer ? [ask.userId] : ownsAs(locals.viewer)) {
+  const theirs = locals.viewer ? ownsAs(locals.viewer) : [ask.userId], as = named.as ?? "me";
+  // What has no id of its own is on the page they asked from, whichever studio they work in by now.
+  for (const userId of ask.thing !== null ? theirs : as === "me" ? [ask.userId] : theirs.filter(id => id === as)) {
     const state = await appealState(userId, ask.kind, ask.thing);
     if (state) return { ...ask, userId, state };
   }
@@ -52,7 +56,7 @@ async function standing(locals: App.Locals, named: { kind?: unknown; id?: unknow
 
 /** Whether the person can ask about it, or already did. Anything they can't ask about is a plain 404, whatever the reason. */
 export async function readAppeal({ locals, url }: Pick<RequestEvent, "locals" | "url">): Promise<Response> {
-  const ask = await standing(locals, { kind: url.searchParams.get("kind"), id: url.searchParams.get("id") });
+  const ask = await standing(locals, { kind: url.searchParams.get("kind"), id: url.searchParams.get("id"), as: url.searchParams.get("as") });
   return ask ? Response.json({ state: ask.state }, { headers: noStore }) : empty(404);
 }
 

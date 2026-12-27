@@ -2,7 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
 import { pickMoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
-import { closable, closeForGood, lockComputers, STRIKE_REASONS, type StrikeReason } from "../../accounts/accounts.ts";
+import { closable, closeForGood, lockComputers, selvesOf, STRIKE_REASONS, type StrikeReason } from "../../accounts/accounts.ts";
 import { ownOf } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { finishRefund, refundsOf, startRefund } from "../../membership/membership.ts";
@@ -157,11 +157,11 @@ async function whoseAsk({ about, askedById, payload }: Pick<Ask, "about" | "aske
 
 /** What this person can do with an ask. The press asks again, in its own transaction. */
 export async function seatOf({ userId, job, ticks }: Access["staff"], ask: Pick<Ask, "about" | "askedById" | "payload">, kind: AskKind, tx?: AskTx): Promise<AskSeat> {
-  const { yes } = KINDS[kind], mine = ask.askedById === userId;
+  const { yes } = KINDS[kind], mine = ask.askedById === userId, selves = await selvesOf(userId, tx);
   // Nobody answers an ask about themselves, alone or not.
-  if (!may(job, ticks, yes, { own: ask.about === userId, job: null })) return mine ? "own" : "job";
+  if (!may(job, ticks, yes, { own: selves.includes(ask.about), job: null })) return mine ? "own" : "job";
   const whose = await whoseAsk(ask, kind, tx);
-  if (!ownOf(whose, userId)) return "second";
+  if (!ownOf(whose, selves)) return "second";
   if ((kind === HOLD_ASKS.pay || kind === HOLD_ASKS.fake) && ask.payload.creator === true) return mine ? "own" : "first";
   return await aloneWith([yes], whose, tx) ? "alone" : mine ? "own" : "first";
 }
@@ -195,7 +195,7 @@ async function waiting<Row>({ staff, userId }: Who, kind: AskKind, about: string
   const { ask, yes, money } = KINDS[kind], powers: Power[] = money ? [ask, yes, "money_see"] : [ask, yes];
   if (!powers.some(power => may(staff.job, staff.ticks, power))) return [];
   // One about the person themselves is for the others.
-  const asks = (await openAsks([kind], about)).filter(ask => ask.about !== userId), name = await namesOf(asks.flatMap(ask => [ask.about, ask.askedById]));
+  const selves = await selvesOf(userId), asks = (await openAsks([kind], about)).filter(ask => !selves.includes(ask.about)), name = await namesOf(asks.flatMap(ask => [ask.about, ask.askedById]));
   return Promise.all(asks.map(async ask => more({ id: ask.id, about: { id: ask.subject?.kind === "account" ? ask.about : "", name: name(ask.about) }, by: name(ask.askedById), mine: ask.askedById === userId,
     why: ask.why, at: ask.askedAt.toISOString(), seat: await seatOf(staff, ask, kind), ...KINDS[kind].money?.code && { code: true } }, ask)));
 }

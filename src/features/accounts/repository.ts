@@ -80,6 +80,13 @@ export async function teamsOf(userId: string, clock: Clock, db: AccountDatabase 
   return named(db, await db.studioMember.findMany({ ...rows, where: { userId, ...where } }));
 }
 
+/** Everyone these people are when nobody may judge their own case: each of them, and every studio whose team they are on, one on hold included. */
+export async function selvesOfAll(userIds: readonly string[], db: Pick<AccountDatabase, "studioMember"> = prisma()): Promise<Map<string, readonly string[]>> {
+  const teams = await db.studioMember.findMany({ where: { userId: { in: [...userIds] } }, select: { userId: true, studioId: true } });
+  return new Map(userIds.map(id => [id, [id, ...teams.filter(({ userId }) => userId === id).map(({ studioId }) => studioId)]]));
+}
+export const selvesOf = async (userId: string, db?: Pick<AccountDatabase, "studioMember">) => (await selvesOfAll([userId], db)).get(userId)!;
+
 /** A banned number or inbox as it is kept: a keyed hash of the whole of it, so a copy of the table names nobody. */
 const bannedHash = (name: string, key: Uint8Array) => createHmac("sha256", key).update(isEmail(name) ? inboxOf(name) : name).digest("hex");
 /** What a ban on this person keeps: a hash of each thing they sign in with. */

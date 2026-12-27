@@ -24,6 +24,7 @@
   import FollowsCard from "./FollowsCard.svelte";
   import RefusedPicture from "./RefusedPicture.svelte";
   import TakenDown from "./TakenDown.svelte";
+  import { kept } from "./keep.ts";
   import Channels from "./Channels.svelte";
   import PersonTabs from "./PersonTabs.svelte";
   import { pickPeopleWords } from "../../lib/words/people/index.ts";
@@ -129,8 +130,7 @@
         <IconButton icon="back" label={words.common.back} onclick={() => frame?.back()} />
         <div bind:this={actions}>
           {#if profile.own}
-            <!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- The editor is mounted by Unit G. -->
-            <a class="edit" href="/make/page">{m.edit}</a>
+            <a class="edit" href={resolve(kept("/make/page"))}>{m.edit}</a>
           {:else}
             <IconButton icon="more" label={m.more} onkeydown={reachFeedback} aria-haspopup="dialog" onclick={() => { notice = undefined; sheet = signedIn ? "menu" : "ask"; }} />
           {/if}
@@ -150,7 +150,7 @@
         {@const check = details?.checks?.[kind]}
         {#if check?.state === "refused"}
           <RefusedPicture {kind} reason={check.reason} keeps={!!details?.[kind]} {languages}>
-            {#snippet actions()}<a class="another" href={resolve("/make/page/[room]", { room: kind })}><Icon name="image" />{copy.checks.another[kind]}</a>{/snippet}
+            {#snippet actions()}<a class="another" href={resolve(kept(`/make/page/${kind}`))}><Icon name="image" />{copy.checks.another[kind]}</a>{/snippet}
           </RefusedPicture>
         {/if}
       {/each}
