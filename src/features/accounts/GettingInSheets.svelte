@@ -66,6 +66,8 @@
   let selected = $state(untrack(() => visiting && !(signedIn && !adult && visiting.minAge) ? visiting : COUNTRIES[0]!));
   /** The country of a phone number that already has an account, or a parent's. It can be another one than where they are now. */
   let dial = $state(untrack(() => sample || textsReach(selected) ? selected : COUNTRIES[0]!));
+  /** Whether they picked it. Until then it can be a stand-in, which says nothing about where they live. */
+  let picked = false;
   const dials = (at: Sheet) => at === "signin" || at === "forgot" || at === "newpw" || at === "parent" || at === "parentsent";
   const place = $derived(dials(sheet) ? dial : selected);
   // Where we send no texts, an email is the only way in.
@@ -73,7 +75,7 @@
   /** The words that depend on the way. */
   const by = $derived(way === "email" ? { ...w, ...e.gettingIn, title: { ...w.title, ...e.gettingIn.title } } : w);
   const codeWords = $derived(way === "email" ? { ...words.code, ...e.code } : words.code);
-  let subdivision = $state(untrack(() => selected.subdivisions?.find(r => r.code === region)?.code ?? ""));
+  let subdivision = $state(untrack(() => (country ?? selected.code) === selected.code && selected.subdivisions?.find(r => r.code === region)?.code || ""));
   const regions = $derived(selected.subdivisions?.map(r => ({ value: r.code, label: r.name })) ?? []);
   const asksRegion = $derived(sheet === "about" ? !!selected.subdivisionKind : sheet === "signup" && regionSetsAge(selected));
   const minAge = $derived(minAgeIn(selected.code, subdivision));
@@ -126,8 +128,10 @@
       case "day": day = value; break;
       case "year": year = value; break;
       case "country":
-        if (dials(sheet)) dial = COUNTRIES.find(c => c.code === value)!;
-        else liveIn(COUNTRIES.find(c => c.code === value)!);
+        if (dials(sheet)) {
+          dial = COUNTRIES.find(c => c.code === value)!;
+          picked = true;
+        } else liveIn(COUNTRIES.find(c => c.code === value)!);
         break;
       case "region": subdivision = value; break;
     }
@@ -158,8 +162,11 @@
     if (next === "parent" || next === "name") phone = email = "";
     if (next !== "code" && !(next === "signup" && sheet === "code")) password = "";
     // The number they typed keeps its country on the next card.
-    if (dials(next) && !dials(sheet) && textsReach(selected)) dial = selected;
-    if (next === "signup" && dials(sheet) && way === "phone" && (phone || textsReach(selected))) liveIn(dial);
+    if (dials(next) && !dials(sheet)) {
+      if (phone || textsReach(selected)) dial = selected;
+      picked = false;
+    }
+    if (next === "signup" && dials(sheet) && way === "phone" && (picked || textsReach(selected))) liveIn(dial);
     sheet = next;
     if (next === "signin" || next === "signup" || next === "forgot")
       onstep?.(next === "signin" ? "/sign-in" : next === "signup" ? "/sign-up" : "/forgot-password");
