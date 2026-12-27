@@ -113,6 +113,13 @@ jobs:
           dbhost=${dbhost%%[/?:]*}
           [ -n "$dbhost" ] && echo "::add-mask::$dbhost"
           export DATABASE_URL="$DIRECT_DATABASE_URL"
+          # One-time repair, never merged: this change already ran on the preview branch under an older date.
+          there=$(psql "$DIRECT_DATABASE_URL" -v ON_ERROR_STOP=1 -At -c "SELECT (SELECT count(*) FROM information_schema.columns
+            WHERE table_schema = 'public' AND table_name = 'CountryWaitlist' AND column_name = 'email') + (SELECT count(*) FROM pg_constraint
+            WHERE conname IN ('CountryWaitlist_reach_check', 'CountryWaitlist_email_check')) + (SELECT count(*) FROM pg_indexes
+            WHERE indexname = 'CountryWaitlist_email_countryCode_key')")
+          [ "$there" = "4" ] || { echo "::error::The change is not whole on the preview branch ($there of 4). Nothing was repaired."; exit 1; }
+          pnpm exec prisma migrate resolve --applied 20261230090000_slice11_email_sign_in
           pnpm exec prisma migrate deploy
           if node -e 'process.exit(require("./package.json").scripts?.["seed:preview"] ? 0 : 1)'; then
             pnpm seed:preview
