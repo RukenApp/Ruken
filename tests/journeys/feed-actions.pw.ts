@@ -87,8 +87,10 @@ test("the taste card keeps more and less of a game and its maker and reports the
     await hide.click();
     await expect(hide).toHaveAttribute("aria-checked", "false");
     await page.getByRole("button", { name: "Send report" }).click();
-    await page.getByRole("button", { name: "Done" }).click();
+    await page.getByRole("button", { name: "Done" }).press("Enter");
     await expect(page.locator("[data-current=true]")).toHaveAttribute("data-slug", "test-tide-racer");
+    // Closed with a key, the focus goes back to what opened the first card.
+    await expect(more).toBeFocused();
     expect(await db.feedTaste.count({ where: { userId: id, kind: "game" } })).toBe(1);
     expect(await db.gameReport.count({ where: { userId: id } })).toBe(2);
   } finally { await finish(); }
