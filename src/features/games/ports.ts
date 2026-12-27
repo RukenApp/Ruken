@@ -29,6 +29,7 @@ export interface MakerGame extends Answers, Held {
   languages: string[];
   goodToKnow: string[];
   repoFullName: string | null;
+  zipName: string | null;
   repoFolder: string;
   repoBranch: string | null;
   madeWith: string | null;
@@ -68,6 +69,12 @@ export interface GameStore extends AgreementStore {
   discardHeld(id: string): Promise<string[]>;
   pullIds(gameId: string): Promise<string[]>;
   ownsPull(id: string, pullId: string): Promise<boolean>;
+  /** Gives files that are sent a number, once. */
+  versionSent(gameId: string, pullId: string, at: Date): Promise<void>;
+  versionLive(gameId: string, pullId: string, at: Date, ageRating: Age | null): Promise<void>;
+  versionNamed(gameId: string, pullId: string, name: string): Promise<void>;
+  versionsGone(gameId: string, at: Date): Promise<void>;
+  versions(gameId: string): Promise<import("./versions.ts").Sent>;
 }
 
 export interface GamesRepository extends GameStore {

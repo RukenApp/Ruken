@@ -115,6 +115,8 @@ model Game {
   repoBranch    String?
   /// The folder inside the repository that holds the built game; "" is the top.
   repoFolder    String        @default("")
+  /// The name of the .zip its files came from. Null when they come from GitHub.
+  zipName       String?
   /// The servers the game talks to, as the maker listed them (`api.example.com`, five at most).
   connectHosts  String[]      @default([])
   /// Who the game is for. Null until the maker answers; a game past `draft` always has one.
@@ -215,6 +217,10 @@ model Game {
   storeOff          GameStoreOff?
   pulse             GamePulse?
 
+  // Every version that was sent, and when players had it; the tables are in versions.prisma.
+  versions     GameVersion[]
+  versionsLive GameVersionLive[]
+
   @@index([makerUserId])
 }
 
@@ -225,7 +231,10 @@ model GamePull {
   /// Made in code, because the bucket's folder for these files is named by it before the row exists.
   id           String   @id
   gameId       String
-  commitSha    String
+  /// Null for files from a .zip.
+  commitSha    String?
+  /// The first line of the commit, or the name of the .zip.
+  title        String?
   /// Measured from the pull; nobody types them.
   fileCount    Int
   totalBytes   BigInt
@@ -240,6 +249,7 @@ model GamePull {
   files      GameFile[]
   scan       GamePullScan?
   reviews    GameReview[]
+  version    GameVersion?
 
   playPasses   PlayPass[]
   playSessions PlaySession[]

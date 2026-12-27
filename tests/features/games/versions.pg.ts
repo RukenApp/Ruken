@@ -1,0 +1,151 @@
+// Sending a .zip and going back to an older version, through the addresses the Studio uses, on a real database.
+import { afterAll, beforeAll, expect, it } from "bun:test";
+import { GAMES, seed } from "../../../scripts/seed-preview.ts";
+import { applyDecision, createGames, gamesRepository } from "../../../src/features/games/games.ts";
+import type { VersionRow } from "../../../src/features/studio/versions/called.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { POST as answers } from "../../../src/routes/api/make/[game]/answers/+server.ts";
+import { POST as useVersion } from "../../../src/routes/api/make/[game]/versions/+server.ts";
+import { POST as newVersion } from "../../../src/routes/api/make/[game]/versions/new/+server.ts";
+import { POST as startZip } from "../../../src/routes/api/make/[game]/zip/+server.ts";
+import { DELETE as dropZip, POST as landZip } from "../../../src/routes/api/make/[game]/zip/[upload]/+server.ts";
+import { PUT as sendPart } from "../../../src/routes/api/make/[game]/zip/[upload]/[piece=piece]/+server.ts";
+import type { PrismaClient } from "../../support/generated/prisma/client.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { zipOf, type Zipped } from "../../support/zip.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+let database: TestDatabase;
+const maker = "seed-maker-pixel", files = new MemoryFileStore(), games = createGames(gamesRepository());
+const root = { files, github: null, auth: { baseURL: "https://example.test", production: false, secret: "synthetic" } };
+const request = async (work: () => Promise<void>) => databasePerRequest(() => database.prisma, () => {})({
+  event: {} as never, resolve: async () => { await work(); return new Response(); },
+});
+beforeAll(async () => {
+  database = await startTestDatabase();
+  await seed(database.prisma as unknown as PrismaClient);
+}, 60_000);
+afterAll(async () => { await database?.stop(); });
+
+type Route = (event: never) => Response | Promise<Response>;
+async function call(route: Route, slug: string, { body, method = "POST", userId = maker, ...params }: {
+  body?: object | Uint8Array<ArrayBuffer>; method?: string; userId?: string; upload?: string; piece?: string;
+} = {}) {
+  const url = new URL("https://example.test/"), bytes = body instanceof Uint8Array ? body : JSON.stringify(body ?? {});
+  const response = await route({ url, params: { game: slug, ...params }, locals: { root, viewer: { userId } },
+    request: new Request(url, { method, body: bytes, headers: { origin: url.origin, "content-length": String(bytes.length) } }) } as never);
+  const said = await response.text();
+  return { status: response.status, said, data: response.ok && said ? JSON.parse(said) : null };
+}
+async function upload(slug: string, entries: Zipped[], name = "moss.zip") {
+  const zip = await zipOf(entries), { data } = await call(startZip, slug, { body: { name, size: zip.length } });
+  expect((await call(sendPart, slug, { upload: data.id, piece: "0", body: zip, method: "PUT" })).status).toBe(204);
+  return { id: data.id as string, answer: await call(landZip, slug, { upload: data.id }) };
+}
+const page = (text: string): Zipped => ({ path: "moss/index.html", content: text, deflate: true });
+const read = (slug: string) => games.gameForMaker(slug, maker).then(game => game!);
+const list = async (slug: string) => (await games.versions(slug, maker)).map(({ label, name, state, ready }) => [label, name, state, ready]);
+async function letIn(slug: string) {
+  const { id, pendingPullId, changedAt } = await read(slug);
+  await applyDecision(id, { decision: "accepted", state: "live", pullId: pendingPullId!, seen: changedAt });
+}
+const servedAs = async (slug: string) => {
+  const { publicId, livePullId } = await read(slug);
+  return new Response((await files.get(`files/${publicId}/${livePullId}/index.html`))?.body).text();
+};
+
+it("gives a new game its files from a .zip, and says what is wrong with one we can't use", () => request(async () => {
+  const { slug } = await games.createGame(maker, "Moss Zip");
+  const { id, answer } = await upload(slug, [{ path: "moss/" }, page("<p>One"), { path: "moss/a.js", content: "fetch('https://far.test')" },
+    { path: "__MACOSX/moss/._index.html", content: "x" }, { path: "moss/.DS_Store", content: "x" }], "Moss game.zip");
+  expect(answer).toMatchObject({ status: 200, data: { name: "Moss game.zip" } });
+  const game = await read(slug), { publicId } = game;
+  expect(game).toMatchObject({ zipName: "Moss game.zip", repoFullName: null, pullProblem: null, hasFiles: false });
+  expect(files.keys().filter(key => key.startsWith("uploads/"))).toEqual([]);
+  expect(files.keys().filter(key => key.includes(publicId)).map(key => key.split("/").slice(3).join("/")).sort()).toEqual(["a.js", "index.html"]);
+  expect((await call(answers, slug, { body: { question: "files", zip: true, madeWith: "godot", connectHosts: [""] } })).status).toBe(200);
+  expect((await read(slug)).hasFiles).toBe(true);
+
+  // Which websites it uses is fixed with its files, so another list makes the same files again.
+  await call(answers, slug, { body: { question: "files", zip: true, madeWith: "godot", connectHosts: ["far.test"] } });
+  const pulls = await database.prisma.gamePull.findMany({ where: { gameId: game.id }, include: { scan: true, files: true }, orderBy: { pulledAt: "asc" } });
+  expect(pulls.map(({ connectHosts, commitSha, title, scan, files }) => [connectHosts, commitSha, title, scan!.unlistedHosts, files.length])).toEqual([
+    [[], null, "Moss game.zip", ["far.test"], 2], [["far.test"], null, "Moss game.zip", [], 2]]);
+  expect((await files.head(`files/${publicId}/${pulls[1]!.id}/index.html`))?.size).toBe(6);
+
+  const before = files.keys(), was = await read(slug);
+  for (const [entries, why] of [
+    [[], "no index.html"], [[{ path: "a/b/index.html" }], "no index.html"], [[page("hi"), { path: "moss/x", content: "index.html", mode: 0o120777 }], "x is a link"],
+    [[page("hi"), { path: "moss/../../x" }], "a name Ruken can't use"], [[page('<script src="/main.js">')], "asks for /main.js"],
+    [[page("hi"), { path: "moss/big", content: "ok", flags: 1 }], "has a password"], [[page("hi"), { path: "moss/x", content: "torn", method: 8 }], "couldn't open"],
+    [[page("hi"), { path: "moss/x", content: "version https://git-lfs.github.com/spec/v1\n" }], "Git LFS"],
+  ] as [Zipped[], string][]) {
+    const { answer } = await upload(slug, entries);
+    expect([answer.status, answer.said], why).toEqual([400, expect.stringContaining(why)]);
+  }
+  expect(files.keys()).toEqual(before);
+  expect(await read(slug)).toMatchObject({ zipName: was.zipName, newestPullId: was.newestPullId, pullProblem: null });
+  // Only its maker sends files to it, and stopping deletes what went up.
+  expect((await call(startZip, slug, { userId: "seed-member-one", body: { name: "a.zip", size: 1 } })).status).toBe(404);
+  const going = (await call(startZip, slug, { body: { name: "a.zip", size: 1 } })).data.id;
+  expect((await call(landZip, slug, { upload: id })).status).toBe(409);
+  expect((await call(dropZip, slug, { upload: going, method: "DELETE" })).status).toBe(204);
+  expect(files.keys()).toEqual(before);
+}));
+
+it("numbers every version that is sent, and gives players an older one again without a check", () => request(async () => {
+  const { slug, id } = GAMES[0], db = database.prisma;
+  expect(await list(slug)).toEqual([["1.0", null, "live", false]]);
+  const first = (await read(slug)).livePullId!;
+  expect((await call(newVersion, slug, { userId: "seed-member-one" })).status).toBe(404);
+  // Words that can't go up stop the version too, so nothing is sent halfway.
+  expect((await call(newVersion, slug, { body: { post: { title: "", body: "New" } } })).status).toBe(400);
+  expect((await read(slug)).pendingSince).toBeNull();
+
+  expect((await call(newVersion, slug, { body: { post: { title: "A new boss", body: "It bites." } } })).status).toBe(204);
+  expect(await list(slug)).toEqual([["1.1", "A new boss", "waiting", false], ["1.0", null, "live", false]]);
+  await letIn(slug);
+  expect(await list(slug)).toEqual([["1.1", "A new boss", "live", false], ["1.0", null, "before", true]]);
+  const second = (await read(slug)).livePullId!;
+
+  // The next one comes in a .zip. It is sent only when its maker says so.
+  await upload(slug, [page("<p>Three")]);
+  expect(await list(slug)).toHaveLength(2);
+  expect(await call(newVersion, slug, { body: { post: null } })).toMatchObject({ status: 204, said: "" });
+  expect((await list(slug))[0]).toEqual(["1.2", "moss.zip", "waiting", false]);
+
+  // Going back leaves what waits where it is.
+  const used = (number: unknown, userId = maker) => call(useVersion, slug, { body: { number }, userId });
+  const { status, data } = await used(0);
+  expect([status, (data as VersionRow[]).map(row => row.state)]).toEqual([200, ["waiting", "before", "live"]]);
+  expect(await read(slug)).toMatchObject({ livePullId: first, state: "live" });
+  expect((await read(slug)).pendingSince).not.toBeNull();
+  expect((await used(0, "seed-member-one")).status).toBe(404);
+  for (const [number, code] of [[2, 409], [7, 404], ["1", 404], [null, 404]] as const) expect((await used(number)).status, String(number)).toBe(code);
+  expect((await used(1)).status).toBe(200);
+  expect((await read(slug)).livePullId).toBe(second);
+  await letIn(slug);
+  expect(await read(slug)).toMatchObject({ zipName: "moss.zip", repoFullName: null });
+  expect(await servedAs(slug)).toBe("<p>Three");
+
+  // Words that wait alone go out with the version players have by then.
+  await games.answers(slug, maker, { question: "about", about: "Catch more stars." });
+  await games.sendLiveChanges(slug, maker);
+  expect((await used(1)).status).toBe(200);
+  expect(await read(slug)).toMatchObject({ livePullId: second, pendingPullId: second });
+  await letIn(slug);
+  expect(await read(slug)).toMatchObject({ livePullId: second, about: "Catch more stars." });
+  const times = await db.gameVersionLive.findMany({ where: { gameId: id }, orderBy: { id: "asc" } });
+  expect(times).toHaveLength(6);
+  expect(await db.gameVersionLive.updateMany({ where: { gameId: id }, data: { at: new Date(0) } }).then(() => "changed", () => "refused")).toBe("refused");
+
+  // A game that is for younger players now can't have files that were let in for older ones.
+  await db.game.update({ where: { id }, data: { ageRating: "age_3" } });
+  await db.gameVersionLive.create({ data: { gameId: id, pullId: first, at: new Date(), ageRating: "age_16" } });
+  expect((await used(0)).status).toBe(409);
+
+  await games.takeOff(slug, maker);
+  expect((await used(2)).status).toBe(400);
+  await games.deleteLeftFiles(slug, maker);
+  expect((await list(slug)).every(([, , , ready]) => !ready)).toBe(true);
+}), 30_000);

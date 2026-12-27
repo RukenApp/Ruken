@@ -25,12 +25,13 @@ export const load: PageServerLoad = async event => {
     captureException(cause);
     return null;
   };
-  const [store, awards, pulse, fans] = await Promise.all([
+  const [store, awards, pulse, fans, versions] = await Promise.all([
     Promise.all([makingExtras(event.locals.root.files, game).list(), storeClosed(event.locals, game)]).then(([extras, closed]) => ({ ...tally(extras), closed }), failed),
     reportsOpen(event.locals.root) ? makingAchievements(game).list().then(awardTally, failed) : undefined,
     game.state === "live" ? pulseCard(event.locals.root, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
     game.state === "live" || game.state === "taken_off"
       ? fanSetting(event.locals.root, event.locals.viewer!, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
+    game.state === "live" ? games.versions(game.slug, userId).catch(failed) : null,
   ]);
-  return { menu: false, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, testing: game.state === "live" && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt), ...(fans && { fans }) };
+  return { menu: false, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, version: versions?.find(({ state }) => state === "live")?.label, testing: game.state === "live" && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt), ...(fans && { fans }) };
 };

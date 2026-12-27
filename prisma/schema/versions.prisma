@@ -1,0 +1,36 @@
+/// Files that a maker sent for a check. One for each pull that was sent, however often it was sent.
+/// CHECKs: GameVersion_number_check, GameVersion_name_check.
+model GameVersion {
+  pullId String   @id
+  gameId String
+  /// 0 for the first one, which makers read as 1.0. It never changes, and no other version of the game gets it.
+  number Int
+  /// What its maker said is new in it. Null: what its pull is called.
+  name   String?
+  sentAt DateTime  @db.Timestamptz
+  /// When its files were deleted. Then nobody can go back to it.
+  goneAt DateTime? @db.Timestamptz
+
+  pull GamePull          @relation(fields: [pullId], references: [id], onDelete: Cascade)
+  game Game              @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  live GameVersionLive[]
+
+  @@unique([gameId, number])
+}
+
+/// A version became the one players have. Added and never changed (the add-only trigger is in the migration).
+model GameVersionLive {
+  /// Goes up, so two in the same moment keep their order.
+  id        BigInt     @id @default(autoincrement())
+  gameId    String
+  pullId    String
+  at        DateTime   @db.Timestamptz
+  /// Who these files were rated for. Null for one from before this was kept.
+  ageRating AgeRating?
+
+  game    Game        @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  version GameVersion @relation(fields: [pullId], references: [pullId], onDelete: Cascade)
+
+  @@index([gameId])
+  @@index([pullId])
+}

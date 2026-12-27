@@ -83,7 +83,7 @@ export async function maker(event: RequestEvent) {
   const { request, url } = event;
   if (request.body && (request.method === "DELETE" || url.pathname === "/api/v1/agreement" ||
       url.pathname === "/api/v1/page" && request.method === "PUT" ||
-      /^\/api\/v1\/games\/[^/]+\/(send|new-version|take-off|put-back)$/.test(url.pathname)))
+      /^\/api\/v1\/games\/[^/]+\/(send|new-version|take-off|put-back|zip\/[^/]+)$/.test(url.pathname)))
     checkedLength(request, JSON_MAX_BYTES, () => "That answer is too long.");
   return { service, ...caller };
 }

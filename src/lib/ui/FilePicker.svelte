@@ -18,6 +18,8 @@
     why,
     percent = 0,
     name,
+    pick = words.file.pick,
+    hint,
     onpick,
     onstop,
     onretry,
@@ -27,6 +29,9 @@
     why?: Why;
     percent?: number;
     name?: string;
+    /** What the button says while nothing is picked, and a line under it. */
+    pick?: string;
+    hint?: string;
     onpick?: (file: File) => void;
     onstop?: () => void;
     onretry?: () => void;
@@ -45,7 +50,7 @@
   class:over
   data-state={now}
   role="group"
-  aria-label={words.file.pick}
+  aria-label={pick}
   ondragover={(event) => {
     event.preventDefault();
     over = true;
@@ -73,7 +78,8 @@
   {:else}
     <input bind:this={input} class="hidden" type="file" {accept} tabindex="-1" aria-hidden="true" onchange={(event) => take(event.currentTarget.files)} />
     <span class="mark"><Icon name="up" /></span>
-    <Button onclick={() => input?.click()}>{over ? words.file.drop : now === "refused" ? words.file.another : words.file.pick}</Button>
+    <Button onclick={() => input?.click()}>{over ? words.file.drop : now === "refused" ? words.file.another : pick}</Button>
+    {#if hint}<p class="quiet">{hint}</p>{/if}
     {#if now === "refused" && why}<FieldError text={words.file.why[why]} />{/if}
   {/if}
 </div>

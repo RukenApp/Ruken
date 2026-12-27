@@ -263,6 +263,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - The age is worked out from what is in the game: `tests/journeys/studio-questions.pw.ts` › `the content answers set the age mark and a refused answer blocks Next`
 - Default answers and exact release times: `tests/journeys/studio-questions.pw.ts` › `Next accepts the default content answers and a saved release minute stays selected`
 - GitHub connect, the copy, and its refusals: `tests/journeys/studio-files.pw.ts` › `a maker connects GitHub, picks a project, copies the game, and sees each refusal`
+- A .zip from a computer, its refusals, Stop, and a lost connection: `tests/journeys/studio/versions.pw.ts` › `a maker with no GitHub sends a .zip, sees why one can't be used, stops one, tries a lost one again, and plays the game`
 - Clips and pictures go up, are measured, and are counted: `tests/journeys/studio-clips.pw.ts` › `clips of 15 to 60 seconds and three pictures go up, a long clip is refused, and the fifth is the most`
 - Stop, a lost connection and Remove: `tests/journeys/studio/uploads.pw.ts` › `a clip is stopped on its way, sent again after a lost connection, and removed`
 - The maker deal, the check, and Send for a check: `tests/journeys/studio-send.pw.ts` › `a maker agrees to the deal, tries the game, reads the machine's report, and sends it for a check`
@@ -275,6 +276,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - Changing an update that is out: `tests/journeys/studio/changes.pw.ts` › `a live game's update is changed, and players read the old one until it is checked`
 - A change that was sent back, and every change taken back at once: `tests/journeys/studio/changes.pw.ts` › `a live game's change is sent back, fixed and sent again, and another is taken back whole`
 - New files: `tests/journeys/studio/changes.pw.ts` › `a live game's new files wait for a check, and players get them after a staff yes`
+- New versions with their news, and an older one again: `tests/journeys/studio/versions.pw.ts` › `a maker sends new versions with their news, and gives players an older one again and back`. Its rules: `tests/features/games/versions.test.ts` and `tests/features/games/versions.pg.ts`
 - Take off, put back, and the off-Ruken page: `tests/journeys/studio-live.pw.ts` › `a maker takes a game off Ruken, players see it is off, and Put it back returns it`
 - Numbers and the played-this-week switch: `tests/journeys/studio-numbers.pw.ts` › `Numbers shows people played by period and the switch shows the week's count on the game page`
 - A game with a release day comes out at its moment: `tests/journeys/studio-live.pw.ts` › `a game let in with a future day shows Comes out and is playable once the day arrives`

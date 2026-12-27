@@ -1,6 +1,6 @@
 import { prisma } from "../../lib/server/db.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { createGames, GameError, gamesRepository, pullLanded, pullRefused, type StillOpen } from "../games/games.ts";
+import { createGames, GameError, gamesRepository, pullLanded, pullRefused, zipLanded, type StillOpen } from "../games/games.ts";
 import type { GameFilesRepository } from "./ports.ts";
 
 const words = pickMakerWords("en");
@@ -39,6 +39,11 @@ export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameF
       if (!row?.scan) return null;
       return { fileCount: row.fileCount, totalBytes: Number(row.totalBytes), unlistedHosts: row.scan.unlistedHosts };
     },
+    async scanned(id) {
+      const row = await db.gamePull.findUnique({ where: { id }, select: { commitSha: true, title: true, fileCount: true, totalBytes: true, connectHosts: true,
+        scan: { select: { outsideHosts: true, flags: true } } } });
+      return row?.scan ? { ...row, scan: row.scan, totalBytes: Number(row.totalBytes) } : null;
+    },
     staffScan: pullId => db.gamePullScan.findUnique({
       where: { pullId },
       select: { outsideHosts: true, unlistedHosts: true, flags: true, saidOffline: true, scannedAt: true },
@@ -56,12 +61,13 @@ export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameF
           async refuse(problem) {
             await pullRefused(id, problem, clock, games);
           },
-          async land(pull, files, scan) {
+          async land(pull, files, scan, zipName) {
             const pulledAt = new Date(clock.epochMs());
             await tx.gamePull.create({ data: {
               ...pull, totalBytes: BigInt(pull.totalBytes), pulledAt, gameId: id, connectHosts,
               files: { createMany: { data: files } }, scan: { create: { ...scan, scannedAt: pulledAt } },
             } });
+            if (zipName) await zipLanded(id, zipName, games);
             await pullLanded(id, pull.id, clock, games);
             // New files for a game that waits go to a person as they are.
             if (target.send || game.pendingSince) await stillOpen?.(tx);

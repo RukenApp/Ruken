@@ -14,10 +14,13 @@
   import InFeed, { type Pulse } from "./InFeed.svelte";
   import type { FanSetting } from "../creators/creators.browser.ts";
   import type { Closed } from "./extras.ts";
+  import { pickVersionWords } from "../../lib/words/versions/index.ts";
   import { release, type Game } from "./rooms.ts";
   import "./studio.css";
 
-  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true }: {
+  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true, version }: {
+    /** What the version players have is called. */
+    version?: string | null;
     fans?: FanSetting;
     /** Whether it can be playtested. Not once it is out. */
     testing?: boolean;
@@ -36,6 +39,7 @@
   const { locale } = getWords();
   const { rooms: r, studio: w, social } = pickMakerWords(locale);
   const { store: selling, achievements, kit } = pickSellingWords(locale);
+  const { list: versions } = pickVersionWords(locale);
   const base = $derived("/make/" + game.slug);
   const view = $derived(game.state === "taken_down" ? "down" : game.state === "taken_off" ? "off"
     : game.state === "waiting" ? "waiting" : game.soon ? "soon" : "live");
@@ -47,6 +51,7 @@
   const rooms = $derived(view === "waiting" || view === "off" ? [sells, ...earns, uses] : [
     ["edit", r.page, r.pageHint, base + "/page"],
     ["image", r.yours, r.look, "/g/" + game.slug + "?edit=1"],
+    ...game.state === "live" ? [["restart", versions.title, version ? versions.tile(version) : versions.tileNone, base + "/versions"]] as const : [],
     ["bars", r.numbers, r.visits, base + "/numbers"],
     ...game.state === "live" ? [
       ["star", social.reviews, social.reviewsHint, base + "/reviews"],

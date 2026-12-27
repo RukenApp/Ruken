@@ -15,10 +15,20 @@ function isKit(text: string, at: number) {
 const FILE_LIMIT = 5_000_000;
 const TOTAL_LIMIT = 50_000_000;
 
+/** What a scan found, held against what the maker says about the game now. The flags about the files themselves stay. */
+export function flagsOf(found: { outsideHosts: string[]; flags: readonly string[] }, { connectHosts, playsOffline }: Answers) {
+  const { outsideHosts } = found, listed = new Set(connectHosts.map(host => host.toLowerCase()));
+  const unlistedHosts = outsideHosts.filter(host => !listed.has(host));
+  const flags: Flag[] = [];
+  if (unlistedHosts.length) flags.push("unlisted_host");
+  if (playsOffline && outsideHosts.length) flags.push("offline_mismatch");
+  for (const flag of ["service_worker", "scan_incomplete"] as const) if (found.flags.includes(flag)) flags.push(flag);
+  return { outsideHosts, unlistedHosts, flags, saidOffline: playsOffline };
+}
+
 // Feed one file at a time so neither the text nor the archive has to survive the scan.
 export function fileScanner({ connectHosts, playsOffline }: Answers) {
   const hosts = new Set<string>();
-  const listed = new Set(connectHosts.map(host => host.toLowerCase()));
   let remaining = TOTAL_LIMIT;
   let incomplete = false;
   let worker = false;
@@ -52,14 +62,10 @@ export function fileScanner({ connectHosts, playsOffline }: Answers) {
       };
     },
     result() {
-      const outsideHosts = [...hosts].sort();
-      const unlistedHosts = outsideHosts.filter(host => !listed.has(host));
       const flags: Flag[] = [];
-      if (unlistedHosts.length) flags.push("unlisted_host");
-      if (playsOffline && outsideHosts.length) flags.push("offline_mismatch");
       if (worker) flags.push("service_worker");
       if (incomplete) flags.push("scan_incomplete");
-      return { outsideHosts, unlistedHosts, flags, saidOffline: playsOffline };
+      return flagsOf({ outsideHosts: [...hosts].sort(), flags }, { connectHosts, playsOffline });
     },
   };
 }

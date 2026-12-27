@@ -69,6 +69,18 @@ A change to an extra or an achievement that is out waits beside it, and players 
 
 **Drawn, not built:** **BundleMaker**, **SaleMaker**, prices in other countries (`.ctryp`), the Godot package and every other engine's, and `Saves on every device`. What the maker earned came with Slice 10. [Section 14.2 of the Slice 9 spec](../specs/2026-12-22-slice-9-store-design.md#142-scope-rulings-drawn-or-planned-and-not-built-here) says where each goes.
 
+## Files and versions (Slice 4b)
+
+| Drawn | Address | Built as |
+|---|---|---|
+| **FileSource** (`#q-files.zip`) | `/make/<game>/files` | `FilesQuestion`: On GitHub or On my computer. `ZipUpload` sends the .zip in parts of 10 MB, so a lost connection costs one part, and it is checked as soon as it is here |
+| New version (`#r-version`) | `/make/<game>/versions/new` | `NewVersion`: what players have, what is newest on GitHub or a .zip, and the news that goes out with it |
+| **VersionList** (`#versions`) | `/make/<game>/versions` | `VersionsRoom`: every version that was sent, with Go back to this and Go forward to this |
+
+Players get an older version again right away, as a person checked it before. Three kinds can't come back without a new check: one that no player ever had, one that was let in for older players than the game is for now, and one from before Slice 4b, as nobody wrote down who it was for. A version that waits for a check goes on waiting.
+
+**Drawn, not built here:** the versions players pick from (`.vs`), and `Only playtesters have this` with Send to everyone.
+
 ## What Slice 10 built
 
 Built, shut: production answers `404` for every address here until Ruken can pay people. Sharing and Bring a fan each have a gate of their own as well. Previews run all of it on made-up money.
