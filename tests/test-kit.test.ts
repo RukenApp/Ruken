@@ -49,7 +49,7 @@ describe("the test kit", () => {
 
 it("the journeys' game address reaches wrangler without quotes, through this system's own shell", () => {
   const commands = [journeys.webServer].flat().map((server) => server?.command ?? "").filter((command) => command.includes("wrangler dev"));
-  expect(commands.length).toBe(3);
+  expect(commands.length).toBe(4);
   for (const command of commands) {
     const args = command.slice(command.indexOf("wrangler dev"));
     const { stdout } = spawnSync(`node -p "JSON.stringify(process.argv.slice(1))" -- ${args}`, { shell: true, encoding: "utf8" });

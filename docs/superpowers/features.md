@@ -910,7 +910,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 All of it is built and shut. In production the three outside services are `off` in the code, so every page and command that is only about money answers `404` there, both jobs do nothing, and no row about money is written. Settings, Numbers, the Store room, the Studio's home and inbox, the delete card and Privacy are live, and only their lines about pay are hidden there: `tests/features/money/shut.pg.ts` walks them all with production's own settings. Sharing and Bring a fan have a gate of their own each, below. Previews run on made-up money, from `scripts/seed-money.ts`.
 
-These have no journey on purpose, because each would change the books that every other journey reads: closing a month, holding money, a payday, a fix, answering a bank, Ruken's cash-out and the `payouts` switch. The tests in `tests/features/staff` press each of them on a database of their own.
+These would change the books that every other journey reads, so their journeys run over books of their own, in `tests/journeys/staff/money-presses.pw.ts` (I1 to I7, below): closing a month, holding money, a payday, a fix, answering a bank, Ruken's cash-out and the `payouts` switch. The tests in `tests/features/staff` press each of them too, for every refusal and sum.
 
 ### A and L. The tables, the made-up money and the size of a month
 
@@ -952,11 +952,21 @@ These have no journey on purpose, because each would change the books that every
 - `tests/journeys/staff/money.pw.ts` › `a Money person sees what came in and one payment`
 - `tests/journeys/staff/money.pw.ts` › `a Checker opens held money and its maker reads why`
 - `tests/journeys/staff/money.pw.ts` › `Help can't open the money rooms`
+- `tests/journeys/staff/money-presses.pw.ts` › `a month is checked against Coinflow, and two people close it`
+- `tests/journeys/staff/money-presses.pw.ts` › `staff fight a dispute with an answer to the bank`
+- `tests/journeys/staff/money-presses.pw.ts` › `two people give a disputed payment back`
+- `tests/journeys/staff/money-presses.pw.ts` › `two people add a fix line to a maker's next statement`
+- `tests/journeys/staff/money-presses.pw.ts` › `two people start a payday, and one of them stops it`
+- `tests/journeys/staff/money-presses.pw.ts` › `staff hold what fake-looking plays brought, and two people send it back to the pool`
+- `tests/journeys/staff/money-presses.pw.ts` › `held money is let go only when a second person says yes`
+- `tests/journeys/staff/money-presses.pw.ts` › `staff ask someone to confirm a new wallet, who isn't paid until they do`
+- `tests/journeys/staff/money-presses.pw.ts` › `two people cash out Ruken's share, and the hourly job sends it`
+- `tests/journeys/staff/money-presses.pw.ts` › `payouts turned off send nothing until a second person turns them on again`
+- The ten in `money-presses.pw.ts` run on a second copy of the app: `tests/support/own-books.ts`. They empty only a local database made for them: `tests/support/own-books.test.ts`.
 - `tests/journeys/staff/money-rooms.pw.ts` › `a Money person opens every money room from Money, and comes back to it`
 - `tests/journeys/staff/money-rooms.pw.ts` › `someone who may only look reads the money rooms, and can press nothing that moves money`
 - `tests/journeys/staff/money-rooms.pw.ts` › `who paid waits for a why, and the Record keeps it`
 - `tests/journeys/staff/money-rooms.pw.ts` › `a final month's books save as a file with no names in it`
-- Closing a month, payday, a fix, a cash-out and a dispute's answer have no journey that presses them, because every journey shares one set of books. The tests below press each one at its real address.
 - Who may open and press what: `tests/features/staff/powers.pg.ts` and `tests/features/staff/presses.pg.ts`. The second yes, the six numbers, someone alone, and nobody saying yes to their own money: `tests/features/staff/money-asks.pg.ts`.
 - Where the money went, for a month and a year: `tests/features/staff/ruken-money.pg.ts` and `tests/features/money/went.test.ts`.
 - Cashing out Ruken's own share. What is ready, to the cent: `tests/features/money/cash-out.test.ts`. The ask, the yes, the send, stopping it and where it goes: `tests/features/money/cash-out.pg.ts` and `tests/features/staff/cash-out-room.pg.ts`. The page in each state: `tests/stories/cash-out.pw.ts`.
