@@ -27,3 +27,10 @@ export async function selectClip(page: Page, slug: string) {
   await expect(page.locator("[data-current=true]")).toHaveAttribute("data-slug", slug);
   await waitForState(page.locator("[data-current=true] .clip"), "playing");
 }
+
+/** The shown clip, paused. Without a graphics chip, WebKit takes seconds to answer a press on a card over a moving, blurred clip. */
+export async function stillClip(page: Page, slug: string) {
+  await clip(page, slug);
+  await page.locator("[data-current=true] video").evaluate((video: HTMLVideoElement) => video.pause());
+  await waitForState(page.locator("[data-current=true] .clip"), "paused");
+}

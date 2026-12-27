@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
-import { clip, player } from "../support/feed-actions.ts";
+import { clip, player, stillClip } from "../support/feed-actions.ts";
 import { hold } from "../support/hold.ts";
 import { pageHasSettled, waitForState } from "../support/wait.ts";
 
@@ -53,7 +53,7 @@ test("a like made with no connection waits and is saved once when the connection
 test("the taste card keeps more and less of a game and its maker and reports the game", async ({ page }, info) => {
   const { finish, id, db } = await player(page, info, "703");
   try {
-    await clip(page, "test-orbit-hop");
+    await stillClip(page, "test-orbit-hop");
     const more = page.getByRole("button", { name: /^(More|Settings · More or less like this)$/ });
     await more.click();
     const card = page.locator("[data-taste]");
@@ -78,7 +78,7 @@ test("the taste card keeps more and less of a game and its maker and reports the
     expect(await db.feedTaste.findFirst({ where: { userId: id, kind: "game" } })).toMatchObject({ direction: "less" });
     expect(await db.gameReport.findFirst({ where: { userId: id } })).toMatchObject({ reason: "ads" });
 
-    await clip(page, "test-tide-racer");
+    await stillClip(page, "test-tide-racer");
     await more.click();
     await waitForState(card, "ready");
     await page.getByText("Report this game").click();
@@ -101,7 +101,7 @@ for (const teen of [true, false]) {
     const { finish, id, db } = await player(page, info, teen ? "708" : "709");
     try {
       await db.user.update({ where: { id }, data: teen ? { adultOn: new Date("2099-01-01") } : { feedPersonal: false } });
-      await clip(page, "test-orbit-hop");
+      await stillClip(page, "test-orbit-hop");
       await page.getByRole("button", { name: /^(More|Settings · More or less like this)$/ }).click();
       await waitForState(page.locator("[data-taste]"), "ready");
       await page.getByText("Report this game").click();
