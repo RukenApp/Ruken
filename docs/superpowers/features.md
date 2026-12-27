@@ -213,6 +213,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - The invite link, a new link, No, Stop, and Leave: `tests/journeys/playtest.pw.ts` › `the invite link makes a playtester, a new link ends the old one, and No, Stop, and Leave each show the right page`
 - A playtest is over the moment its game comes out: nobody can ask, be let in or be invited, the invite link and the maker's old room lead to the game, and who took part is kept (slice 11c). A game with no day of its own comes out when Ruken opens: `tests/features/playtest/playtest.pg.ts`.
 - On that same moment the game is in its wishlisters' inbox, and in a text to those who asked: `tests/features/texts/texts.pg.ts`.
+- A game that comes off Ruken before it is out: `tests/journeys/studio/playtest-off.pw.ts` › `a playtest stops while its game is off Ruken, and goes on when the game is back`
 
 ## Studio and adding a game (slice 4)
 
@@ -224,12 +225,17 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - Default answers and exact release times: `tests/journeys/studio-questions.pw.ts` › `Next accepts the default content answers and a saved release minute stays selected`
 - GitHub connect, the copy, and its refusals: `tests/journeys/studio-files.pw.ts` › `a maker connects GitHub, picks a project, copies the game, and sees each refusal`
 - Clips and pictures go up, are measured, and are counted: `tests/journeys/studio-clips.pw.ts` › `clips of 15 to 60 seconds and three pictures go up, a long clip is refused, and the fifth is the most`
+- Stop, a lost connection and Remove: `tests/journeys/studio/uploads.pw.ts` › `a clip is stopped on its way, sent again after a lost connection, and removed`
 - The maker deal, the check, and Send for a check: `tests/journeys/studio-send.pw.ts` › `a maker agrees to the deal, tries the game, reads the machine's report, and sends it for a check`
+- A website that the machine found: `tests/journeys/studio/changes.pw.ts` › `a maker lists a website the machine found in their files, then sends the game`
 - A draft is thrown away: `tests/journeys/studio-send.pw.ts` › `a maker throws a draft away after its question`
 
 ## A live game (slice 4)
 
 - Changes wait for a check while players see the old page: `tests/journeys/studio-live.pw.ts` › `a live game's new about text, clip, and update wait for a check and show after a staff yes`
+- Changing an update that is out: `tests/journeys/studio/changes.pw.ts` › `a live game's update is changed, and players read the old one until it is checked`
+- A change that was sent back, and every change taken back at once: `tests/journeys/studio/changes.pw.ts` › `a live game's change is sent back, fixed and sent again, and another is taken back whole`
+- New files: `tests/journeys/studio/changes.pw.ts` › `a live game's new files wait for a check, and players get them after a staff yes`
 - Take off, put back, and the off-Ruken page: `tests/journeys/studio-live.pw.ts` › `a maker takes a game off Ruken, players see it is off, and Put it back returns it`
 - Numbers and the played-this-week switch: `tests/journeys/studio-numbers.pw.ts` › `Numbers shows people played by period and the switch shows the week's count on the game page`
 - A game with a release day comes out at its moment: `tests/journeys/studio-live.pw.ts` › `a game let in with a future day shows Comes out and is playable once the day arrives`
@@ -305,6 +311,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ## The maker's side of reviews and talks (slice 5)
 
 - Studio reviews, talks and playtest invitations: `tests/journeys/studio-social.pw.ts` › `a maker answers and edits, pins and reopens a talk, replies as Maker and invites a friend`
+- Reporting a review and a talk: `tests/journeys/studio/report-players.pw.ts` › `a maker reports a review and a talk on their game from the Studio`
 
 ## Terms, Privacy and Cookies (slice 6)
 
@@ -663,6 +670,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 ### E2. Buying: the card
 
 - `tests/journeys/store/buy.pw.ts` › `a member buys an extra once`
+- `tests/journeys/store/buy.pw.ts` › `a member buys a season pass and has it until its day`
 - `tests/journeys/store/buy.pw.ts` › `a payment whose answer was lost is there after a reload, and is paid once`
 - `tests/journeys/store/buy.pw.ts` › `a payment goes on when Back leaves its page, and the extra is there`
 - `tests/journeys/store/buy.pw.ts` › `a second tab pays while the first one's press is on its way, and it is paid once`
@@ -762,6 +770,8 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - `tests/journeys/studio/extras.pw.ts` › `a maker takes an extra out and puts it back`
 - `tests/journeys/studio/extras.pw.ts` › `a sent-back extra tells its maker why`
+- `tests/journeys/studio/listing-changes.pw.ts` › `a maker changes an extra's price, and players see the old one until it is checked`
+- `tests/journeys/studio/listing-changes.pw.ts` › `a maker deletes an extra and an achievement that aren't finished`
 - Every state at the four layouts, with one main button at most: the stories of `Studio/Store`, checked by `tests/stories/studio-store.pw.ts` and the catalogue. What each row says: `tests/features/studio/extras.test.ts`.
 - Studio's commands ask for the page's own address, a signed-in maker and their own game before they read anything, and stop at 60 a minute: `tests/features/store/maker-api.test.ts` and `tests/features/store/making.pg.ts`.
 - A season can be picked and sent until its last day ends in Chicago: `tests/features/store/making.pg.ts`.
@@ -781,6 +791,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 ### L2a. The Achievements room, its three questions and one achievement
 
 - `tests/journeys/studio/achievements.pw.ts` › `a maker adds an achievement, sends it for a check, and retires one that is live`
+- `tests/journeys/studio/listing-changes.pw.ts` › `a sent-back achievement is fixed and sent again, and a change to it waits beside it`
 - Every state at the four layouts, with one main button at most, what each row says, and what the last question sends: the stories of `Studio/Achievements`, checked by `tests/stories/studio-achievements.pw.ts` and the catalogue. The rows and the counts on the game's home: `tests/features/studio/awards.test.ts`.
 - A refused save gives the focus back, here and in the questions about a new game: `tests/stories/studio-questions.pw.ts`.
 - The achievements' tile on the game's home, also when they didn't load, no tile where no game may have them, and only reading while the game is off Ruken: `tests/stories/studio-achievements.pw.ts`.
@@ -908,6 +919,7 @@ These have no journey on purpose, because each would change the books that every
 - `tests/journeys/money/pay.pw.ts` › `a maker adds a bank with the keyboard alone`
 - `tests/journeys/money/pay.pw.ts` › `a maker adds a wallet with the keyboard alone`
 - `tests/journeys/money/pay.pw.ts` › `a maker adds a wallet with a gamepad alone`
+- `tests/journeys/money/choices.pw.ts` › `a maker with a bank and a wallet picks which one is paid`
 - A bank can't be added with a gamepad alone, because Coinflow's form is a page of theirs. The page says so: `tests/stories/studio-money-pay.pw.ts`.
 - Every state at the four layouts with one main button, a whole wallet at 360 pixels, Coinflow down and back, `Try this bank again`, where a code went, the tax form from empty to done, and what each press sends: the stories of `Studio/How you're paid`, checked by `tests/stories/studio-money-pay.pw.ts` and the catalogue.
 - While nobody can be paid, every pay page and command answers `404` to everyone and sends no text: `tests/features/money/pay-routes.test.ts`. It also holds the origin, sign-in and shape of each command, and that the pretend form goes back only to Ruken.
@@ -980,6 +992,7 @@ These have no journey on purpose, because each would change the books that every
 - Shut in production until the owner's date: no maker has a link, a join keeps nothing of who brought anyone, and Privacy, For makers and the split page say nothing of it. The gate is `FANS_SINCE` in `src/features/money/fans.ts`, checked by `tests/features/money/fans-open.test.ts`, with the Privacy line and the owner's line for makers letter for letter.
 - `tests/journeys/money/fans.pw.ts` › `a fan joins from a maker's link and the maker sees one more`
 - `tests/journeys/money/fans.pw.ts` › `someone who was a member already doesn't count`
+- `tests/journeys/money/choices.pw.ts` › `a maker copies the link that brings them fans, and finds every other way to share it`
 - Whose link is whose, who counts and who doesn't, the maker's own link, a maker who left, is banned or is suspended, one under 18, V1's members, an address nobody has, two joins at once, and the whole of what a maker is told: `tests/features/money/fans.pg.ts`. What they brought is what their statements say, to the cent, through a refund and a lost dispute that is turned round: `tests/features/money/final.pg.ts`.
 - What a new address does to a maker's link, said where they change it, on their page and in Settings: `tests/features/money/fans-open.test.ts`, `tests/features/money/fans.pg.ts` and the stories `address, with a fan link` and `sname, with a fan link`.
 - No address goes to PostHog, a maker's link neither: `tests/features/shell/analytics.test.ts`.
@@ -1006,6 +1019,9 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/creators/post.pw.ts` › `pad only: replace a sent-back clip on the same post and keep its words`
 - `tests/journeys/creators/post.pw.ts` › `a break is visible before a game or a file can be picked`
 - `tests/journeys/creators/post.pw.ts` › `reject size and length before upload, stop, then retry after losing the connection`
+- `tests/journeys/creators/own-clip.pw.ts` › `a creator shares a clip and deletes it, and its link opens nothing any more`
+- `tests/journeys/creators/own-clip.pw.ts` › `a creator asks for another look at a clip that was sent back and at one that was taken down`
+- `tests/journeys/creators/channel.pw.ts` › `a creator links their Twitch, keeps it, and unlinks it`
 - The Studio tile, private clip totals, Delete and Unlink after the gates close are covered by `tests/features/creators/own.pg.ts`.
 - Each clip state, empty lists, long names, keyboard and gamepad are covered by `tests/stories/creator-studio.pw.ts`.
 - Picking a game, posting, replacing a file, limits and two uploads at once are in `tests/features/creators/pick.pg.ts`, `posts.pg.ts` and `files.pg.ts`. The upload and file addresses have fast checks in `upload.test.ts` and `files.test.ts`.
@@ -1057,6 +1073,8 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/money/creator-earned.pw.ts` › `read and ask about posting by pad`
 - `tests/journeys/money/creator-pool.pw.ts` › `everyone agrees and it starts next month`
 - `tests/journeys/money/creator-pool.pw.ts` › `one no changes nothing, and nobody is asked again for 7 days`
+- `tests/journeys/money/choices.pw.ts` › `a maker who shares with nobody turns the creator pool on by themselves, and off again`
+- `tests/journeys/money/choices.pw.ts` › `a creator saves a month of what they earned as a file`
 - `tests/features/money/leaving.pg.ts` checks when a creator sees their pay while deleting an account.
 - In `tests/features/money/`, `creators.test.ts`, `creator-pool.test.ts` and `made-up-creators.test.ts` check the split, consent and 10,000 made-up months. The pool, final month, statements and payday have `creator-pool.pg.ts`, `pool-pages.pg.ts`, `creator-final.pg.ts`, `creator-earned.pg.ts` and `creator-lines.pg.ts`.
 - `tests/features/money/creator-lines.pg.ts` checks holds, refunds and reversals in different orders against an independent calculation. `tests/features/money/creator-budget.pg.ts` times the split across 1,000 studios.
