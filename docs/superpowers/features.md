@@ -60,6 +60,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - Returning to saved choices: `tests/journeys/legal.pw.ts` › `Cookies remembers a saved choice after client navigation`
 - Saving, reading back, changing and taking back the cookie choices: `tests/journeys/legal.pw.ts` › `the Cookies page saves a choice, reads it back, changes it and takes it back`
 - V1's old cookie yes asks again: `tests/journeys/legal.pw.ts` › `V1's old cookie yes shows both switches off`
+- A browser that keeps no cookies is told so, with `Try again`: `tests/journeys/consent-notice.pw.ts` › `a browser that keeps no cookies is told so, starts nothing, and Save works once it keeps them`
 
 ## Analytics and error reports (slice 1)
 
@@ -380,6 +381,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/site/address.pw.ts` › `an old address from V1 lands on its new page`
 - `tests/journeys/site/address.pw.ts` › `a maker's old address without the @ opens their page`
 - `tests/journeys/site/address.pw.ts` › `robots and the sitemap answer, and a preview is kept out of search`
+- `tests/journeys/public-pages.pw.ts` › `every address in the sitemap opens as itself, with a name of its own`
 - `tests/journeys/site/address.pw.ts` › `each page to read has its own name, and a link to it shows a card with its picture`
 - `tests/journeys/site/smoke.pw.ts` › `the cutover smoke checks pass on the local build`
 
@@ -657,6 +659,8 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/staff/desk.pw.ts` › `the Ask box says when the AI is resting`
 - A question about a room somebody can't open is told so before anything is sent, and what the AI is told is kept to the asker's rooms: `tests/features/staff/desk.pg.ts` and `tests/features/staff/ask-rooms.test.ts`. A lost or refused question can be asked again: `tests/stories/desk.pw.ts`.
 - `tests/journeys/staff/set-up.pw.ts` › `the owner sets away mode`
+- `tests/journeys/staff/owner-room.pw.ts` › `the owner gives someone a room, who then finds it, and takes it back`
+- `tests/journeys/staff/owner-room.pw.ts` › `the owner changes what our AI may cost in a month, and a Lead can't`
 - The Owner room is the Owner's alone: a Lead's ask for a higher AI limit, lost phones nobody else can reset, who does what, and each outside service as set up or not, never with its key. The Desk tells the Owner about staff sign-ins, lock-outs, anyone at 30 looks at personal details in an hour, and an account that waits over a day to be deleted because of what could harm a child: `tests/features/staff/owner.pg.ts`. A Lead's ask is held by `tests/features/staff/our-ai.pg.ts`, and giving a room by `tests/stories/owner.pw.ts`.
 - `tests/journeys/staff/set-up.pw.ts` › `a Lead turns the AI game checker off and on again`
 - While our own data doesn't answer, Set up doesn't say that a report or a new picture still gets through: `tests/stories/set-up.pw.ts`.
@@ -947,6 +951,11 @@ These have no journey on purpose, because each would change the books that every
 - `tests/journeys/staff/money.pw.ts` › `a Money person sees what came in and one payment`
 - `tests/journeys/staff/money.pw.ts` › `a Checker opens held money and its maker reads why`
 - `tests/journeys/staff/money.pw.ts` › `Help can't open the money rooms`
+- `tests/journeys/staff/money-rooms.pw.ts` › `a Money person opens every money room from Money, and comes back to it`
+- `tests/journeys/staff/money-rooms.pw.ts` › `someone who may only look reads the money rooms, and can press nothing that moves money`
+- `tests/journeys/staff/money-rooms.pw.ts` › `who paid waits for a why, and the Record keeps it`
+- `tests/journeys/staff/money-rooms.pw.ts` › `a final month's books save as a file with no names in it`
+- Closing a month, payday, a fix, a cash-out and a dispute's answer have no journey that presses them, because every journey shares one set of books. The tests below press each one at its real address.
 - Who may open and press what: `tests/features/staff/powers.pg.ts` and `tests/features/staff/presses.pg.ts`. The second yes, the six numbers, someone alone, and nobody saying yes to their own money: `tests/features/staff/money-asks.pg.ts`.
 - Where the money went, for a month and a year: `tests/features/staff/ruken-money.pg.ts` and `tests/features/money/went.test.ts`.
 - Cashing out Ruken's own share. What is ready, to the cent: `tests/features/money/cash-out.test.ts`. The ask, the yes, the send, stopping it and where it goes: `tests/features/money/cash-out.pg.ts` and `tests/features/staff/cash-out-room.pg.ts`. The page in each state: `tests/stories/cash-out.pw.ts`.
@@ -1164,6 +1173,9 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/public-pages.pw.ts` › `Help and the legal pages open in the public frame for a member, with the way back to the feed`
 - `tests/journeys/public-pages.pw.ts` › `the legal pages say every word they said before they moved`
 - `tests/journeys/public-pages.pw.ts` › `a wrong address of a machine, the staff or a file says no more than it did`
+- `tests/journeys/public-pages.pw.ts` › `the menu goes from one public page to the next, and closes on the way`
+- `tests/journeys/public-pages.pw.ts` › `every page to read opens with the database down`
+- `tests/journeys/public-pages.pw.ts` › `a page to read has its words and its links`, with no script running
 - Who looks at a game first, in step 4 of the maker guide: `tests/features/pages/moved.test.ts`
 - Home, ruken.io's front page: `src/features/pages/home/`, on `src/routes/(public)/+page.svelte`. The page before it, `src/features/pages/landing/`, is in the catalogue only and goes in Unit 8.
 - `tests/journeys/home.pw.ts` › `a stranger reads what Ruken is, sees the game picked for today and presses Play`
