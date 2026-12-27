@@ -87,7 +87,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
   function finishAnyway<T>(work: () => Promise<T>) {
     return new Promise<T>((done, failed) => root.runInBackground(() => work().then(done, failed)));
   }
-  async function checkSignUp(number: string, browser: string, code: string, address: string) {
+  async function checkSignUp(number: string, browser: string, code: string, address: string, country = "") {
     if (!(await limiter.hit(`api:signup:${address}`, { max: 10, windowMs: 900_000 })).allowed) return "many" as const;
     const kept = await takePending(pending, { number, browser });
     if (!kept || await rows.isTaken(number, bannedPhoneKey(secret))) return "old" as const;
@@ -102,7 +102,11 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
         return "failed" as const;
       }
       if (!isEmail(number)) root.runInBackground(() => root.texter.codeUsed(number));
-      return { cookies: response.headers.getSetCookie(), adult: isAdultOn(kept.adultOn, clock) };
+      const adult = isAdultOn(kept.adultOn, clock);
+      // Kept at once where no state is asked for, so the right help line shows even if they leave before "About you", which
+      // asks again. The account is theirs whether this works or not.
+      if (adult && countryOf(country)?.emailOnly) await rows.savePlace(user.id, country, null, secret).catch(() => "failed");
+      return { cookies: response.headers.getSetCookie(), adult };
     });
   }
   /**

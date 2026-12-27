@@ -50,9 +50,6 @@
   /** Whether "Use email" was pressed. It goes away with the press, so the caret moves to the box it made. */
   let toEmail = $state(false);
   const ways = [{ value: "phone", label: e.ways.phone }, { value: "email", label: e.ways.email }] as const;
-  /** The words that depend on the way. */
-  const by = $derived(way === "email" ? { ...w, ...e.gettingIn, title: { ...w.title, ...e.gettingIn.title } } : w);
-  const codeWords = $derived(way === "email" ? { ...words.code, ...e.code } : words.code);
   let phone = $state(initial?.phone ?? "");
   let email = $state(initial?.email ?? "");
   let password = $state(initial?.password ?? "");
@@ -64,20 +61,29 @@
   const thisYear = new Date().getFullYear();
   const years = Array.from({ length: 121 }, (_, i) => thisYear - i);
   const birthday = $derived(year && month && day ? w.date(words.field.months[Number(month) - 1]!, day, year) : isAdult ? w.adult : w.minor);
-  let selected = $state(untrack(() => COUNTRIES.find(c => c.code === country && (sample || c.open)) ?? COUNTRIES[0]!));
+  const visiting = untrack(() => COUNTRIES.find(c => c.code === country && (sample || c.open)));
+  /** Where they live. Someone under 18 with an account can't live where only adults join, so they are only visiting. */
+  let selected = $state(untrack(() => visiting && !(signedIn && !adult && visiting.minAge) ? visiting : COUNTRIES[0]!));
+  /** The country of a phone number that already has an account, or a parent's. It can be another one than where they are now. */
+  let dial = $state(untrack(() => sample || textsReach(selected) ? selected : COUNTRIES[0]!));
+  const dials = (at: Sheet) => at === "signin" || at === "forgot" || at === "newpw" || at === "parent" || at === "parentsent";
+  const place = $derived(dials(sheet) ? dial : selected);
   // Where we send no texts, an email is the only way in.
   let way = $state<Way>(untrack(() => initial?.way ?? (selected.emailOnly ? "email" : "phone")));
+  /** The words that depend on the way. */
+  const by = $derived(way === "email" ? { ...w, ...e.gettingIn, title: { ...w.title, ...e.gettingIn.title } } : w);
+  const codeWords = $derived(way === "email" ? { ...words.code, ...e.code } : words.code);
   let subdivision = $state(untrack(() => selected.subdivisions?.find(r => r.code === region)?.code ?? ""));
   const regions = $derived(selected.subdivisions?.map(r => ({ value: r.code, label: r.name })) ?? []);
   const asksRegion = $derived(sheet === "about" ? !!selected.subdivisionKind : sheet === "signup" && regionSetsAge(selected));
   const minAge = $derived(minAgeIn(selected.code, subdivision));
   const places = $derived(COUNTRIES.filter(c => sheet !== "about" || c.open).map(c => ({
     value: c.code, label: c.name, aside: sheet === "about" ? undefined :
-      [way === "phone" && c.dialing, !c.open && w.closed].filter(Boolean).join(" · ") || undefined,
+      [way === "phone" && c.dialing, way === "phone" && c.emailOnly && e.emailOnly, !c.open && w.closed].filter(Boolean).join(" · ") || undefined,
   })));
   /** What they typed for the way they picked, and how it reads back to them. */
   const typed = $derived(way === "email" ? email.trim() : phone);
-  const number = $derived(way === "email" ? typed : dialedNumber(selected.dialing, phone));
+  const number = $derived(way === "email" ? typed : dialedNumber(place.dialing, phone));
   /** Joining with an email asks where they live. A phone number says it. */
   const asksCountry = $derived(sheet === "signup" && way === "email");
   const picksWay = $derived(sheet === "signin" || sheet === "signup" || sheet === "forgot" || sheet === "parent");
@@ -108,7 +114,7 @@
     drawn === "wrong" || drawn === "resent" || drawn === "checking" ? drawn : $challenge);
   const fresh = $derived(sheet === "signup" || sheet === "newpw");
   const badName = $derived(way === "email" ? e.wrong : words.field.phoneTooShort);
-  const nameError = $derived(reason === "badphone" ? badName :
+  const nameError = $derived(reason === "badphone" ? badName : reason === "notexts" ? e.noTexts(place.name) :
     reason === "taken" || reason === "own" || reason === "nophone" ? by[reason] : undefined);
 
   function list(part: Part, choices: Choice[]) {
@@ -120,13 +126,17 @@
       case "day": day = value; break;
       case "year": year = value; break;
       case "country":
-        if (selected.code !== value) subdivision = "";
-        selected = COUNTRIES.find(c => c.code === value)!;
+        if (dials(sheet)) dial = COUNTRIES.find(c => c.code === value)!;
+        else liveIn(COUNTRIES.find(c => c.code === value)!);
         break;
       case "region": subdivision = value; break;
     }
     picker = null;
     edit();
+  }
+  function liveIn(next: typeof selected) {
+    if (selected.code !== next.code) subdivision = "";
+    selected = next;
   }
   function useEmail() {
     way = "email";
@@ -147,6 +157,9 @@
     challenge = code.create();
     if (next === "parent" || next === "name") phone = email = "";
     if (next !== "code" && !(next === "signup" && sheet === "code")) password = "";
+    // The number they typed keeps its country on the next card.
+    if (dials(next) && !dials(sheet) && textsReach(selected)) dial = selected;
+    if (next === "signup" && dials(sheet) && way === "phone" && (phone || textsReach(selected))) liveIn(dial);
     sheet = next;
     if (next === "signin" || next === "signup" || next === "forgot")
       onstep?.(next === "signin" ? "/sign-in" : next === "signup" ? "/sign-up" : "/forgot-password");
@@ -180,7 +193,7 @@
     if (sheet === "forgot" && reason === "nophone") return turn("signup");
     if (sheet === "young" || reason === "told") return close();
     if (sheet === "parentsent" && !resend) return ondone?.();
-    if ((sheet === "signin" || sheet === "forgot") && way === "phone" && !textsReach(selected)) { reason = "nophone"; return; }
+    if (dials(sheet) && way === "phone" && !textsReach(dial)) { reason = sheet === "parent" || dial.emailOnly ? "notexts" : "nophone"; return; }
     if (sheet === "signup" && !selected.open) return turn("nocountry");
     if (sheet === "signup" && way === "phone" && selected.emailOnly) return useEmail();
     if (sheet === "signup" && !(day && year && month)) { reason = "nobday"; return; }
@@ -197,7 +210,7 @@
       if (formMachine.can("complete")) formMachine.send("complete");
       formMachine.send(formMachine.can("retry") ? "retry" : "send");
     }
-    const fields = way === "email" ? { country: selected.code, email } : { country: selected.code, phone };
+    const fields = way === "email" ? { country: place.code, email } : { country: place.code, phone };
     const payload = step === "name" ? { step, name, handle } :
       step === "about" ? { step, country: selected.code, region: subdivision } :
       step === "nocountry" ? way === "email" ? fields : { country: selected.code, phone: number.replace(/[^+0-9]/g, "") } :
@@ -313,7 +326,7 @@
               autocomplete={parent ? "off" : "email"} placeholder={parent ? by.parentPhone : by.phoneHint} error={nameError} focusNow={toEmail} />
           {:else}
             <PhoneField label={parent ? w.parentPhone : words.field.phone} labelAloud={!parent} bind:value={phone}
-              country={selected.dialing} placeholder={parent ? w.parentPhone : w.phoneHint} error={nameError} oncountry={() => list("country", places)} />
+              country={place.dialing} placeholder={parent ? w.parentPhone : w.phoneHint} error={nameError} oncountry={() => list("country", places)} />
           {/if}
         {/if}
         {#if checking}

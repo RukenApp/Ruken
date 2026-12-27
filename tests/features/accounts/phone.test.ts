@@ -87,6 +87,7 @@ describe("the open countries", () => {
   it("take an email alone where we send no texts, so no number from there is anybody's", () => {
     expect(OPEN_COUNTRIES.filter(country => !textsReach(country)).map(({ code, emailOnly }) => [code, emailOnly])).toEqual([["AU", true], ["NZ", true]]);
     expect(typedNumber("AU", "0412 345 678")).toBeNull();
+    expect(typedNumber("NZ", "021 234 5678")).toBeNull();
     expect(typedNumber("US", "312 555 0142")).toBe("+13125550142");
   });
 });
