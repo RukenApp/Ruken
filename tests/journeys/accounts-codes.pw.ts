@@ -178,12 +178,16 @@ test("keys alone can join", async ({ page }, info) => {
 
 async function signInWith(hand: Hand, page: Page, info: TestInfo) {
   const account = accountFixture(page, info, hand === "keys" ? "826" : "827"), hands = handOn(page, hand);
-  // One letter's key for the most part: with clips behind the card, each step on the gamepad's keyboard can take WebKit over a second.
+  // One letter's key for the most part, as each step on the gamepad's keyboard waits for the page to draw.
   const right = "rrrrrrr1", wrong = "notright";
   try {
     const id = await joined(account, right);
     await somewhereElse(page);
-    if (hand === "pad") await plugInPad(page);
+    if (hand === "pad") {
+      await plugInPad(page);
+      // No clips play behind the card: without a graphics chip, WebKit takes seconds to draw each step over a moving, blurred one.
+      await page.route(/\.mp4$/, route => route.abort());
+    }
     await openApp(page, "/sign-in?next=%2Fsearch%3Fq%3Dorbit");
     if (hand === "pad") {
       // What a browser that saved an old password fills in by itself.
@@ -195,7 +199,7 @@ async function signInWith(hand: Hand, page: Page, info: TestInfo) {
     }
     await hands.press(account.button(w.signIn));
     await account.state("signin", "wrongpw");
-    await expect(page.getByRole("alert")).toHaveText(w.wrongpw);
+    await expect(page.getByRole("dialog").getByRole("alert")).toHaveText(w.wrongpw);
     await hands.type(field(page, w.password), right);
     await hands.press(account.button(w.signIn));
     await expect(page).toHaveURL("/search?q=orbit");
