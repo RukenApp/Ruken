@@ -6,6 +6,7 @@ export { default as CheckList } from "./CheckList.svelte";
 export { default as MachineReport } from "./MachineReport.svelte";
 export { default as FixList } from "./FixList.svelte";
 export { default as AcceptedScreen } from "./AcceptedScreen.svelte";
+export { default as RoomMissing } from "./RoomMissing.svelte";
 export { default as GameHome } from "./GameHome.svelte";
 export { default as GamePageRoom } from "./GamePageRoom.svelte";
 export { default as UpdatePost } from "./UpdatePost.svelte";

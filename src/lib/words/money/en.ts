@@ -21,7 +21,7 @@ export const words = {
   locale: "en",
   /** What every amount is in, as Intl calls it. The same in every language. */
   currency: "USD",
-  title: "Money", back: "Back to Money", studio: "Back to Studio", connection, retry, failed: "Your money didn't load", loading: "Loading",
+  title: "Money", back: "Back to Money", studio: "Back to Studio", studioName: "Studio", connection, retry, failed: "Your money didn't load", loading: "Loading",
   limited: "You've done that a lot. Wait a little, then try again.", missing: "This isn't here.",
   page: {
     // "From" the 10th and the 15th: people at Ruken press the buttons, and no day is promised that depends on them.
@@ -105,7 +105,7 @@ export const words = {
     fake: (amount: string) => `We looked, and the plays weren't real. ${amount} went back to the makers' pool.`,
   },
   earned: {
-    title: "What you earned", back: "Back to What you earned", home: "Back to Creator studio", total: "What you made",
+    title: "What you earned", back: "Back to What you earned", home: "Back to Creator studio", homeName: "Creator studio", total: "What you made",
     line: "Makers who turn on a creator pool pay you when your fan clips and streams bring them players.",
     year: "Paid this year", payments: (n: number) => some(n, "payment", "payments"), all: "For everything you do on Ruken",
     atLeast: (n: number) => n.toLocaleString("en-US") + " or more players",

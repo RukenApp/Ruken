@@ -21,7 +21,7 @@
   const devices = () => location.assign("/settings/devices");
 </script>
 
-<Card open look="solid" {title} onclose={back} onlanguage={() => language = true}>
+<Card open lightFields look="solid" {title} onclose={back} onlanguage={() => language = true}>
   <div class="ask" data-state={busy ? "saving" : done ? "saved" : result ? "failed" : "rest"}>
     {#if done}
       <p role="status">{result === "yes" ? w.done : w.stopped}</p>

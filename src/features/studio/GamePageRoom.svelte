@@ -7,6 +7,7 @@
   import AnswerList from "./AnswerList.svelte";
   import HeldChanges from "./HeldChanges.svelte";
   import type { Game, Summary, Update } from "./rooms.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { game, answers, posts }: { game: Game; answers: Summary; posts: Update[] } = $props();
@@ -14,11 +15,10 @@
   const base = $derived("/make/" + game.slug);
 </script>
 
-<section id="r-page" class="studio rooms rk-solid" data-state={game.sent ? "sent" : "ready"}>
-  <nav class="split">
-    <a href={resolve(base)}><Icon name="back" />{game.name}</a>
-    <a href={resolve("/g/[slug]", { slug: game.slug })}>{r.see}</a>
-  </nav>
+<RoomTop href={base} label={game.name}>
+  {#snippet buttons()}<a href={resolve("/g/[slug]", { slug: game.slug })}>{r.see}</a>{/snippet}
+</RoomTop>
+<section id="r-page" class="studio rk-solid" data-state={game.sent ? "sent" : "ready"}>
   <div class="group"><h1>{r.page}</h1><p>{r.room(game.name)}</p></div>
   <HeldChanges {game} />
   <div class="columns">

@@ -77,11 +77,11 @@
 <style>
   .field { display: grid; gap: var(--space-2); width: 100%; }
   .label { font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
-  .box { display: flex; align-items: center; min-height: var(--field-height); padding: 0 var(--space-3) 0 var(--space-4); border-radius: var(--radius-field); background: var(--field-bg); color: var(--field-ink); font: var(--weight-text) var(--text-lg) / 1 var(--font-text); }
+  .box { display: flex; align-items: center; min-height: var(--field-height); padding: 0 var(--space-3) 0 var(--space-4); border-radius: var(--radius-field); font: var(--weight-text) var(--text-lg) / 1 var(--font-text); }
   .wrong { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
-  .start { flex: none; color: var(--field-quiet); }
+  .start { flex: none; color: var(--field-quiet, var(--pg-soft)); }
   input { flex: 1; width: 0; min-width: 0; min-height: var(--target-small); border: 0; background: none; color: inherit; font: inherit; }
-  .free { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; color: var(--felt-deep); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); }
+  .free { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; color: inherit; font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); }
   .tries { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .try { min-height: var(--target-small); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-chip); background: var(--felt-raised); color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); cursor: pointer; }
   @media (max-width: 37.5rem) and (orientation: portrait) { .box { min-height: var(--field-height-phone); font-size: var(--text-md); } }

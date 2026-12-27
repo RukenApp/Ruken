@@ -11,6 +11,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { LOOKS, rowOf, type Closed, type MyExtra } from "./extras.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { visit = (path: string) => location.assign(path), slug, name, extras, yours = {}, closed }: {
@@ -34,8 +35,8 @@
 
 {#snippet more()}<Button onclick={add}><Icon name="plus" size="small" />{w.store.add}</Button>{/snippet}
 
+<RoomTop href={base} label={name} />
 <section class="studio rk-solid" data-store-room data-state={!extras ? "failed" : extras.length ? "ready" : "empty"}>
-  <a href={resolve(base)}><Icon name="back" />{name}</a>
   <div class="split">
     <h1>{w.store.title}</h1>
     {#if extras?.length && adds}{@render more()}{/if}

@@ -286,14 +286,14 @@
 {/snippet}
 
 {#if picker}
-  <Card open look="solid" title={labels[picker.part]} onlanguage={() => (language = true)} onclose={() => (picker = null)} onback={() => (picker = null)}>
+  <Card open lightFields look="solid" title={labels[picker.part]} onlanguage={() => (language = true)} onclose={() => (picker = null)} onback={() => (picker = null)}>
     <div data-sheet={sheet} data-state={picker.part === "country" ? (sheet === "about" ? "pickc" : "ccpick") : picker.part === "year" ? "yrpick" : "pick"}>
       <PickerList pageSize={12} label={labels[picker.part]} choices={picker.choices} onpick={choose} />
     </div>
   </Card>
 {:else}
   {#key sheet}
-    <Card open look="solid" title={reason === "told" ? w.told : sheet === "young" ? w.title.young(minAge) : by.title[sheet]} onclose={close} onlanguage={() => (language = true)}>
+    <Card open lightFields look="solid" title={reason === "told" ? w.told : sheet === "young" ? w.title.young(minAge) : by.title[sheet]} onclose={close} onlanguage={() => (language = true)}>
       <form id={formId} class="fields" novalidate data-sheet={sheet} data-way={way} data-picks={picksWay || undefined} data-state={drawn} inert={busy} oninput={edit}
         onsubmit={(event) => { event.preventDefault(); if (!disabled) void submit(); }}>
         {#if sheet === "forgot"}<p>{w.forgot}</p>{/if}

@@ -2,7 +2,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
-  import IconButton from "../../lib/ui/IconButton.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
   import ConfirmCard from "../../lib/ui/ConfirmCard.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
@@ -20,6 +19,7 @@
   import FactsQuestion from "./FactsQuestion.svelte";
   import ContentQuestion from "./ContentQuestion.svelte";
   import WhenQuestion from "./WhenQuestion.svelte";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let {
@@ -109,16 +109,16 @@
   }
 </script>
 
-<form inert={asking} class="studio rk-solid" class:onechange id={"q-" + question} data-question={question} data-state={status}
+{#if onechange}
+  <RoomTop onback={back} say={w.back} inert={asking || saving || uploading} />
+{:else}
+  <RoomTop inert={asking || saving || uploading}>{#snippet buttons()}<Button variant="plain" onclick={() => save(true)}>{w.later}</Button>{/snippet}</RoomTop>
+{/if}
+<form inert={asking} class="studio question rk-solid" class:onechange id={"q-" + question} data-question={question} data-state={status}
   onsubmit={event => { event.preventDefault(); void save(); }}>
-  {#if onechange}
-    <IconButton icon="back" label={w.back} onclick={back} />
-  {:else}
-    <div class="split" inert={saving || uploading}>
-      <strong>{w.counter(step.n, step.of)}</strong>
-      <Button variant="plain" onclick={() => save(true)}>{w.later}</Button>
-    </div>
+  {#if !onechange}
     <ProgressBar value={step.n / step.of} label={w.counter(step.n, step.of)} />
+    <strong class="hint">{w.counter(step.n, step.of)}</strong>
   {/if}
   <h1 bind:this={heading} tabindex="-1">{typeof title === "string" ? title : title(form.name)}</h1>
   <div class="stack" inert={saving}>

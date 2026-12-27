@@ -40,7 +40,7 @@
 </section>
 
 <style>
-  .tile { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-content: start; min-width: 0; padding: var(--space-5); border-radius: var(--radius-tile); background: var(--pg-card); color: var(--pg-text); }
+  .tile { --field-bg: var(--felt); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); align-content: start; min-width: 0; padding: var(--space-5); border-radius: var(--radius-tile); background: var(--pg-card); color: var(--pg-text); }
   .top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
   h2 { margin: 0; font: var(--weight-text) var(--title-sm) / var(--line-tight) var(--pg-font); }
   .link { min-height: var(--target-small); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-field); background: none; color: var(--pg-accent); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); cursor: pointer; }

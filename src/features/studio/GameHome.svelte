@@ -15,6 +15,7 @@
   import type { FanSetting } from "../creators/creators.browser.ts";
   import type { Closed } from "./extras.ts";
   import { release, type Game } from "./rooms.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true }: {
@@ -59,9 +60,9 @@
   ] as const);
 </script>
 
+<RoomTop href="/make" label={w.games} inert={off || discard || put} />
 <section id="live" class="studio rooms rk-solid" data-state={view}>
   <div class="stack" inert={off || discard || put}>
-    <a href={resolve("/make")}><Icon name="back" />{w.games}</a>
     <div class="panel split">
       {#if game.poster}<img class="cover" src={game.poster} alt="" />{/if}
       <div class="group">

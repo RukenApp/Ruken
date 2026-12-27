@@ -66,7 +66,7 @@ test("keys only: pick a game, write during upload and see the checked clip", asy
     await waitForState(step(page, "sent"), "sent");
     const row = await answer(fixture, 1, "shown");
     expect(row.clip?.says).toBe("No hits");
-    await enter(page.getByRole("link", { name: "Back to the Creator studio" }));
+    await enter(step(page, "sent").getByRole("link", { name: "Back to the Creator studio" }));
     await enter(page.locator("a[data-post=shown]"));
     await waitForState(page.locator("[data-creator=clip][data-post=shown]"), "ready");
     await expect(page.locator(".quote")).toContainText("No hits");
@@ -108,7 +108,7 @@ test("pad only: replace a sent-back clip on the same post and keep its words", a
     await push("Send for a check");
     await waitForState(step(page, "sent"), "sent");
     const first = await answer(fixture, 1, "sent_back");
-    await press(page.getByRole("link", { name: "Back to the Creator studio" }));
+    await press(step(page, "sent").getByRole("link", { name: "Back to the Creator studio" }));
     await press(page.locator("a[data-post=sent-back]"));
     await press(page.getByRole("link", { name: "Pick another video" }));
     await waitForState(step(page, "file"), "empty");

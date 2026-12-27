@@ -32,7 +32,7 @@ export const words = {
   },
 
   home: {
-    title: "Creator studio", studio: "Back to Studio", back: "Back to the Creator studio", post: "Post a fan clip", clips: "Your fan clips", streams: "Your streams",
+    title: "Creator studio", studio: "Back to Studio", studioName: "Studio", back: "Back to the Creator studio", post: "Post a fan clip", clips: "Your fan clips", streams: "Your streams",
     none: "No fan clips yet", noneLine: "Post a clip of a game you love. It shows in the feed with your name on it.",
     streamsLine: "Go live on Twitch or Kick while you play a Ruken game, and people see your stream in the feed.",
     live: (place: string) => `You're live on ${place}`, liveLine: (game: string) => `Playing ${game}. People see your stream in the feed and on the game's page.`, see: "See it",
@@ -94,7 +94,7 @@ export const words = {
   },
 
   post: {
-    title: "Post a fan clip", at: (n: number, of: number) => `${n} of ${of}`, back: "Back", next: "Next",
+    title: "Post a fan clip", at: (n: number, of: number) => `${n} of ${of}`, back: "Back", next: "Next", toGame: "Back to the game you picked", toClip: "Back to your clip",
     signIn: "Sign in to post a fan clip", age: "Tell us your birthday first", young: "You can post fan clips when you're 18.",
     // A staff pause and an unavailable check. Say when to try again without promising a reopening date.
     closed: "Posting fan clips is off for a bit.", rest: "Fan clips are taking a break. Try again tomorrow.",

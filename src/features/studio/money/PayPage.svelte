@@ -2,7 +2,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { invalidateAll } from "$app/navigation";
-  import { resolve } from "$app/paths";
   import Button from "../../../lib/ui/Button.svelte";
   import ChoiceList from "../../../lib/ui/ChoiceList.svelte";
   import FieldError from "../../../lib/ui/FieldError.svelte";
@@ -15,6 +14,7 @@
   import FormFrame from "./FormFrame.svelte";
   import SureCard from "./SureCard.svelte";
   import { moneyFormat } from "./written.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   type Kind = "bank" | "usdc";
@@ -121,8 +121,8 @@
 
 {#snippet change()}{#if !(young && bank)}<Button variant="quiet" onclick={goAdd}>{bank ? ways.changeBank : ways.changeWallet}</Button>{/if}{/snippet}
 
+<RoomTop href={home} label={home === HOME ? w.title : w.studioName} say={home === HOME ? w.back : w.studio} />
 <section class="studio rk-solid" data-pay={how.state} data-state={busy ? "busy" : problem ? "failed" : saved ? "saved" : "ready"}>
-  <a href={resolve(home)}><Icon name="back" />{home === HOME ? w.back : w.studio}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{ways.title}</h1>
     {#if !young}<p class="hint">{ways.line}</p>{/if}

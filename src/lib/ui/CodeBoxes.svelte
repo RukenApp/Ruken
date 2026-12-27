@@ -75,7 +75,7 @@
       onblur={() => (focused = false)}
     />
     {#each [0, 1, 2, 3, 4, 5] as at (at)}
-      <span class="box" class:cur={focused && at === Math.min(value.length, 5)} aria-hidden="true">{value[at] ?? ""}</span>
+      <span class="box rk-field" class:cur={focused && at === Math.min(value.length, 5)} aria-hidden="true">{value[at] ?? ""}</span>
     {/each}
   </span>
   {#if now === "right"}<p class="status ok" role="status">{words.code.right}</p>{/if}
@@ -102,7 +102,7 @@
   /* Six boxes in a narrow card can be drawn lower than a finger needs, and what is pressed is the whole row. */
   .boxes { position: relative; display: grid; align-content: center; min-height: var(--target-small); grid-template-columns: repeat(6, minmax(0, var(--code-box))); justify-content: center; gap: var(--space-2); }
   input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; border: 0; font-size: var(--text-lg); caret-color: transparent; cursor: text; }
-  .box { display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--radius-field); background: var(--field-bg); color: var(--field-ink); font: var(--weight-strong) var(--text-xl) / 1 var(--font-text); }
+  .box { display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--radius-field); font: var(--weight-strong) var(--text-xl) / 1 var(--font-text); }
   .cur { box-shadow: 0 0 0 var(--ring-width) var(--pay-light); }
   .wrong .box { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
   .wrong .cur { box-shadow: 0 0 0 var(--ring-width) var(--pay-light); }

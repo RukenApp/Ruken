@@ -49,7 +49,7 @@
     <FieldError text={words.cardForm.failed} />
     <Button variant="quiet" onclick={onretry}><Icon name="restart" size="small" />{words.common.tryAgain}</Button>
   {:else}
-    <div class="boxes">
+    <div class="boxes rk-light-fields">
       <span class="whole"><TextField label={words.cardForm.number} bind:value={number} autocomplete="cc-number" inputmode="numeric" error={now === "wrong" ? words.cardForm.wrongNumber : undefined} /></span>
       <TextField label={words.cardForm.expires} bind:value={expires} autocomplete="cc-exp" inputmode="numeric" />
       <TextField label={words.cardForm.code} bind:value={code} autocomplete="cc-csc" inputmode="numeric" />

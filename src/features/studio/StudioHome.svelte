@@ -6,6 +6,7 @@
   import Icon from "../../lib/ui/Icon.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { visit = (path: string) => location.assign(path), count, name, inboxCount = 0, money, creator }: {
@@ -18,6 +19,7 @@
   const { studio: w, inbox } = pickMakerWords(getWords().locale);
 </script>
 
+<RoomTop />
 <section id="home" class="studio rk-solid" class:newmem={count === 0} class:signedout={count === null}
   data-state={count === null ? "signed-out" : count ? "ready" : "new"}>
   <h1>{w.title}</h1>

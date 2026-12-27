@@ -10,6 +10,7 @@
   import SendButton from "./SendButton.svelte";
   import GameAction from "./GameAction.svelte";
   import type { Game, Summary } from "./rooms.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { game, answers, agreed, acceptance, report }: {
@@ -21,8 +22,8 @@
   let status = $state("rest");
 </script>
 
+<RoomTop href="/make" label={w.games}>{#snippet buttons()}<a href={resolve("/make?saved")}>{w.later}</a>{/snippet}</RoomTop>
 <section id="check" class="studio rooms rk-solid" data-state={game.sent ? "waiting" : status === "rest" ? answers.missing ? "missing" : "ready" : status}>
-  <nav class="split"><a href={resolve("/make")}><Icon name="back" />{w.games}</a><a href={resolve("/make?saved")}>{w.later}</a></nav>
   <div class="columns">
     <div class="stack">
       <div class="group"><strong class="hint">{r.last}</strong><h1>{game.sent ? w.waiting : r.check}</h1><p>{acceptance}</p><a href={resolve("/(public)/help/[article=article]", { article: "why-we-check-games" })}>{r.whyCheck}</a></div>

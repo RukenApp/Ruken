@@ -21,6 +21,7 @@
   import ShareAsks from "./ShareAsks.svelte";
   import SharesCard from "./SharesCard.svelte";
   import { moneyFormat, moneyLede, moneyNotes, moneyState, nothingYet, ownPart, payCard, shareWaits, statementSays, wayIn } from "./written.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   let { page, visit = (path: string) => location.assign(path), pay = "", open = false, fans = null, pools, trying = false, onretry, onasked = async () => {} }: {
@@ -77,11 +78,8 @@
   {/if}
 {/snippet}
 
+<RoomTop href="/studio" label={!many && studios[0] ? name(studios[0].name) : w.studioName} say={w.studio} />
 <section class="studio rk-solid" data-money="page" data-state={phase} data-pay={own?.state}>
-  <div class="split">
-    <a href={resolve("/studio")}><Icon name="back" />{w.studio}</a>
-    {#if !many && studios[0]}<span class="hint">{name(studios[0].name)}</span>{/if}
-  </div>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{w.title}</h1>
     {#if page && own}<p class="hint">{moneyLede(page, w, f)}</p>{/if}

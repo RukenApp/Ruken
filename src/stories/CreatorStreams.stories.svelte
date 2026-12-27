@@ -1,5 +1,6 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
+  import RoomTop from "../features/shell/RoomTop.svelte";
   import { StreamsPage } from "../features/creators/creators.browser.ts";
 
   const { Story } = defineMeta({ title: "Creator studio/Link a stream" });
@@ -9,7 +10,7 @@
   const page = { channels: empty, adult: true, visit: () => undefined };
 </script>
 
-<Story asChild name="link"><StreamsPage {...page} /></Story>
+<Story asChild name="link"><RoomTop href="/studio/creator" label="Creator studio" say="Back to the Creator studio" /><StreamsPage {...page} /></Story>
 <Story asChild name="keyboard"><StreamsPage {...page} sample={{ focus: "twitch" }} /></Story>
 <Story asChild name="waiting"><StreamsPage {...page} sample={{ waiting: "twitch" }} /></Story>
 <Story asChild name="linked"><StreamsPage {...page} channels={one} answer={{ place: "twitch", result: "linked" }} /></Story>
