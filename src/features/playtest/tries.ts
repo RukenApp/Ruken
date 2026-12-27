@@ -64,7 +64,9 @@ export function tries({ opensAt }: { opensAt: Date | null }, now = new Date(syst
       if (state !== "live") return { to: "missing" };
       if ((await playtests({ opensAt }, undefined, now).viewOf(slug, viewer)).action === "play") {
         const { ageRating, contentMarks, heldContentMarks } = row.game;
-        return { to: "play", slug, marks: ageRating === "age_18" ? contentMarks : heldContentMarks };
+        // The new files may hold more than the game that is live. "None of these" says nothing beside a mark.
+        const marks = [...new Set([...ageRating === "age_18" ? contentMarks : [], ...heldContentMarks])];
+        return { to: "play", slug, marks: marks.length > 1 ? marks.filter(mark => mark !== "none") : marks };
       }
       return { to: "page", slug, soon: eligible(row.game, now, opensAt) };
     },

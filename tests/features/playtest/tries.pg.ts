@@ -117,6 +117,10 @@ it("says what is in the newest files when they are the ones for adults", async (
     await db.game.update({ where: { id: gameId }, data: { pendingPullId: UPDATE, heldAgeRating: "age_18", heldContentMarks: ["gore"] } });
     const unproven = { ...player, ageVerified: false };
     expect(await opening(token, unproven)).toMatchObject({ gate: { marks: ["gore"] } });
+    for (const [live, both] of [["drugs", ["drugs", "gore"]], ["none", ["gore"]]] as const) {
+      await db.game.update({ where: { id: gameId }, data: { ageRating: "age_18", contentMarks: [live] } });
+      expect(await opening(token, unproven)).toMatchObject({ gate: { marks: both } });
+    }
     await db.game.update({ where: { id: gameId }, data: { pendingPullId: null, heldAgeRating: null, heldContentMarks: [], ageRating: "age_18", contentMarks: ["drugs"] } });
     expect(await opening(token, unproven)).toMatchObject({ gate: { marks: ["drugs"] } });
   });
