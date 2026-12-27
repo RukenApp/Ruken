@@ -6,7 +6,7 @@ import { WELCOME_BACK_COOKIE } from "../features/accounts/accounts.ts";
 import { eventsMark, reportsOpen } from "../features/kit/kit.ts";
 import { version } from "$app/env";
 import { CONSENT_COOKIE, readConsent } from "../features/shell/consent.ts";
-import { wantedLanguages } from "../features/shell/languages.ts";
+import { languageOfRequest } from "../features/shell/languages.ts";
 import { telemetryOf } from "../features/shell/telemetry.ts";
 import type { LayoutServerLoad } from "./$types";
 
@@ -30,7 +30,7 @@ export const load: LayoutServerLoad = async ({ depends, request, locals, cookies
     // Whose events a no to "Shows what people like" deletes. While Ruken keeps none, no page asks.
     eventsOf: locals.choiceOf && reportsOpen(locals.root) ? eventsMark(locals.choiceOf) : null,
     adult: locals.viewer?.ageBand === "adult",
-    languages: [cookies.get("rk_lang") ?? "", ...wantedLanguages(request.headers.get("accept-language"))],
+    languages: [languageOfRequest(request, cookies)],
     telemetry: telemetryOf(locals.root.services, url.hostname, version),
     consent: readConsent(cookies.get(CONSENT_COOKIE)),
   };

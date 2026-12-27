@@ -7,16 +7,16 @@ import { join } from "node:path";
 import ts from "typescript";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
 import type { Component } from "svelte";
-import { createServer } from "vite";
+import { build, createServer, type Rolldown } from "vite";
 import { words as en } from "../../../src/lib/words/en.ts";
-import { languagesFrom, pickWords, type WordsShape } from "../../../src/lib/words/index.ts";
+import { pickWords, type WordsShape } from "../../../src/lib/words/index.ts";
+import { languageFor, languageOf } from "../../../src/lib/words/languages.ts";
 import { pickHelpWords } from "../../../src/lib/words/help/index.ts";
 import { pickLegalWords } from "../../../src/lib/words/legal/index.ts";
 import { pickSiteWords } from "../../../src/lib/words/site/index.ts";
 import { pickMakerWords } from "../../../src/lib/words/maker/index.ts";
 
 const FOLDER = join(import.meta.dir, "../../../src/lib/words");
-const LANGUAGE_FILE = /^[a-z]{2,3}(?:-[A-Z]{2})?\.ts$/;
 
 /** en.ts made into another language's file: its own code, one changed word, and the shape check. */
 function fixtureLanguage(code: string, back: string): string {
@@ -75,7 +75,7 @@ describe("the shape check", () => {
   });
 
   it("is used by every language file in the folder, and each has en.ts's keys and its own code", async () => {
-    const files = readdirSync(FOLDER).filter((name) => LANGUAGE_FILE.test(name));
+    const files = readdirSync(FOLDER).filter((name) => name.endsWith(".ts") && languageOf(name));
     expect(files).toContain("en.ts");
     for (const name of files) {
       const words = ((await import(join(FOLDER, name))) as { words: WordsShape }).words;
@@ -93,10 +93,21 @@ describe("pickWords", () => {
   });
 
   it("names only files that are named for a language", () => {
-    const zz = { ...en, locale: "zz" } as WordsShape;
-    const found = languagesFrom({ "./en.ts": en, "./zz.ts": zz, "./pt-BR.ts": zz, "./format.ts": en, "./shape.ts": en });
-    expect([...found.keys()]).toEqual(["en", "zz", "pt-BR"]);
+    expect(["./en.ts", "./pt-BR.ts", "./maker/zh-Hans.ts", "./format.ts", "./shape.ts", "./maker/index.ts"].map(languageOf)).toEqual([
+      { language: "en", folder: "" }, { language: "pt-BR", folder: "" }, { language: "zh-Hans", folder: "maker" }, null, null, null,
+    ]);
   });
+});
+
+describe("languageFor", () => {
+  const have = ["en", "es", "pt-BR", "zh-Hans"];
+  it.each([
+    [["pt-PT", "en"], "pt-BR"], [["pt"], "pt-BR"], [["pt-br"], "pt-BR"], [["es-419"], "es"],
+    [["zh"], "zh-Hans"], [["zh-CN"], "zh-Hans"], [["zh-SG"], "zh-Hans"],
+    // Traditional Chinese is written in other letters, so the person's next language comes first.
+    [["zh-TW", "es"], "es"], [["zh-Hant-HK"], "en"],
+    [["", "xx-YY", "not a tag!", "es"], "es"], [["en-GB", "es"], "en"], [[], "en"],
+  ])("gives %p the words in %p", (wanted, language) => expect(languageFor(wanted, have)).toBe(language));
 });
 
 it("loads reading words separately and falls back to English", () => {
@@ -125,18 +136,48 @@ describe("a second language is one new file", () => {
       .replace('locale: "en"', 'locale: "zz"').replace('now: "Right away"', 'now: "Znow"'));
     const vite = await createServer({ root: dir, configFile: false, logLevel: "silent", server: { middlewareMode: true, hmr: false }, appType: "custom" });
     try {
+      await vite.ssrLoadModule("/every.ts");
       const index = (await vite.ssrLoadModule("/index.ts")) as typeof import("../../../src/lib/words/index.ts");
+      const { languageFor } = (await vite.ssrLoadModule("/languages.ts")) as typeof import("../../../src/lib/words/languages.ts");
       expect([...index.languages.keys()].sort()).toEqual(["en", "pt-BR", "zz"]);
       expect(index.pickWords(["zz"]).common.back).toBe("Zback");
-      expect(index.pickWords("pt-br").common.back).toBe("Voltar");
-      expect(index.pickWords(["pt-PT", "en"]).common.back).toBe("Back");
-      expect(index.pickWords(["zz-QQ"]).locale).toBe("zz");
+      expect(index.pickWords(languageFor(["pt-PT", "en"])).common.back).toBe("Voltar");
+      expect(index.pickWords(languageFor(["zz-QQ"])).locale).toBe("zz");
       expect(index.pickWords("fr").locale).toBe("en");
       const maker = await vite.ssrLoadModule("/maker/index.ts") as typeof import("../../../src/lib/words/maker/index.ts");
-      expect(maker.pickMakerWords(["fr", "zz-QQ"]).questions.now).toBe("Znow");
+      expect(maker.pickMakerWords(["fr", "zz"]).questions.now).toBe("Znow");
       expect(maker.pickMakerWords("pt-BR").locale).toBe("en");
     } finally {
       await vite.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("a browser", () => {
+  it("brings English with the page, and another language only when the page is in it", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "words-folder-"));
+    cpSync(FOLDER, dir, { recursive: true });
+    writeFileSync(join(dir, "zz.ts"), fixtureLanguage("zz", "Zback"));
+    writeFileSync(join(dir, "yy.ts"), fixtureLanguage("yy", "Yback"));
+    writeFileSync(join(dir, "page.ts"), `import { pickWords } from "./index.ts";
+      export const page = async (language) => {
+        if (language !== "en") await import("./loading.ts").then(({ loadWords }) => loadWords(language));
+        return pickWords(language).common.back;
+      };`);
+    try {
+      const { output } = await build({ root: dir, configFile: false, logLevel: "silent",
+        build: { write: true, outDir: "out", modulePreload: false, minify: false, rolldownOptions: { input: join(dir, "page.ts"), preserveEntrySignatures: "strict", output: { entryFileNames: "page.js" } } } }) as Rolldown.RolldownOutput;
+      const holding = (word: string) => output.filter(file => file.type === "chunk" && file.code.includes(word));
+      expect(holding("Zback")).toHaveLength(1);
+      expect(holding("Yback")).toHaveLength(1);
+      expect(holding("Zback")[0]!.fileName).not.toBe(holding("Yback")[0]!.fileName);
+      const entry = output.find(file => file.fileName === "page.js") as Rolldown.OutputChunk;
+      expect(entry.code).not.toMatch(/Zback|Yback/);
+      const { page } = await import(join(dir, "out/page.js")) as { page: (language: string) => Promise<string> };
+      expect(await page("en")).toBe("Back");
+      expect(await page("zz")).toBe("Zback");
+    } finally {
       rmSync(dir, { recursive: true, force: true });
     }
   });
@@ -154,6 +195,7 @@ describe("the blocks speak the picked language", () => {
     expect(Bun.spawnSync([join(repo, "node_modules/.bin/svelte-kit"), "sync"], { cwd: repo }).exitCode).toBe(0);
     const app = await createServer({ root: repo, configFile: false, logLevel: "silent", plugins: [svelte()], server: { middlewareMode: true, hmr: false }, appType: "custom" });
     try {
+      await words.ssrLoadModule("/every.ts");
       const index = (await words.ssrLoadModule("/index.ts")) as typeof import("../../../src/lib/words/index.ts");
       const zz = index.pickWords("zz");
       const { WORDS } = (await app.ssrLoadModule("/src/lib/ui/words.ts")) as typeof import("../../../src/lib/ui/words.ts");

@@ -1,6 +1,7 @@
 import { GameError, uploadBytes } from "../../../../../features/games/games.ts";
 import { lookSoon } from "../../../../../features/looks/looks.ts";
 import { isPhotoContentType, pageEditor, PHOTO_MAX_BYTES } from "../../../../../features/profiles/profiles.ts";
+import { languageOfRequest } from "../../../../../features/shell/languages.ts";
 import { pickProfileWords } from "../../../../../lib/words/profiles/index.ts";
 import type { RequestHandler } from "./$types";
 
@@ -11,7 +12,7 @@ export const PUT: RequestHandler = async ({ request, url, locals, cookies }) => 
   if (!locals.viewer?.handle) return new Response(null, { status: 401, headers: noStore });
   const contentType = request.headers.get("content-type") ?? "";
   if (!isPhotoContentType(contentType)) return new Response(null, { status: 415, headers: noStore });
-  const languages = [cookies.get("rk_lang") ?? ""];
+  const languages = [languageOfRequest(request, cookies)];
   const words = pickProfileWords(languages).makerPage;
   try {
     const bytes = await uploadBytes(request, PHOTO_MAX_BYTES, size => words.photoLarge((size / 1_000_000).toFixed(1)));
