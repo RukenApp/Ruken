@@ -8,7 +8,7 @@ import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 // Staff in the money rooms, over the seed's money (scripts/seed-money.ts), which every journey shares: these only read it. What two
-// people agree on (closing a month, a hold's end, payday, a fix, a cash-out, the switch) would change it for all, so tests/features/staff has those.
+// people agree on (closing a month, a hold's end, payday, a fix, a cash-out, the switch) would change it for all, so money-presses.pw.ts has books of its own.
 
 async function atWork(page: Page, info: TestInfo, area: string, job: "money" | "checker" | "help") {
   const account = await settingsFixture(page, info, area), { db, id, sessionId } = account;

@@ -5,6 +5,7 @@
 import { defineConfig, devices } from "@playwright/test";
 import { fileURLToPath } from "node:url";
 import { WAIT_BUDGET_MS } from "../../src/lib/machines/budget.ts";
+import { BOOKS_ORIGIN, BOOKS_PORT, booksDatabase } from "../support/books-app.ts";
 import { GAMES_PORT, LOCAL_PASS_SECRET } from "../support/games-gate.ts";
 import { LAYOUTS } from "../support/phone.ts";
 import { STAND_IN_POSTHOG_KEY, STAND_IN_SENTRY_DSN, STAND_IN_SENTRY_PORT } from "../support/stand-ins.ts";
@@ -12,6 +13,7 @@ import { STAND_IN_POSTHOG_KEY, STAND_IN_SENTRY_DSN, STAND_IN_SENTRY_PORT } from 
 // The servers run from the repo's root, where the build, Prisma and wrangler.jsonc live.
 const ROOT = fileURLToPath(new URL("../..", import.meta.url));
 const DATABASE = process.env.TEST_DATABASE_URL ?? "";
+const BOOKS_DATABASE = booksDatabase(DATABASE);
 // Nothing listens on port 9 (discard), so this app's database is down: /health's failing journey runs against it.
 const NO_DATABASE = "postgres://ruken:ruken@127.0.0.1:9/ruken";
 // tests/support/silent-db.ts listens here, takes the connection and never answers: a database that hangs.
@@ -93,6 +95,15 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
       timeout: WAIT_BUDGET_MS * 30,
       env: { CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: SILENT_DATABASE },
+    },
+    {
+      // The same build, over books of its own: what staff press there changes no other journey's money (tests/support/own-books.ts).
+      command: `node tests/support/when-up.ts http://localhost:4173/health && node tests/support/books-database.ts && pnpm exec prisma migrate deploy && ${app(BOOKS_PORT, "journeys-books")}`,
+      url: `${BOOKS_ORIGIN}/health`,
+      cwd: ROOT,
+      reuseExistingServer: !process.env.CI,
+      timeout: WAIT_BUDGET_MS * 30,
+      env: { DATABASE_URL: BOOKS_DATABASE, DIRECT_DATABASE_URL: BOOKS_DATABASE, CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: BOOKS_DATABASE },
     },
   ],
   projects: [

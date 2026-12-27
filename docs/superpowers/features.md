@@ -947,6 +947,17 @@ These have no journey on purpose, because each would change the books that every
 - `tests/journeys/staff/money.pw.ts` › `a Money person sees what came in and one payment`
 - `tests/journeys/staff/money.pw.ts` › `a Checker opens held money and its maker reads why`
 - `tests/journeys/staff/money.pw.ts` › `Help can't open the money rooms`
+- `tests/journeys/staff/money-presses.pw.ts` › `a month is checked against Coinflow, and two people close it`
+- `tests/journeys/staff/money-presses.pw.ts` › `staff fight a dispute with an answer to the bank`
+- `tests/journeys/staff/money-presses.pw.ts` › `two people give a disputed payment back`
+- `tests/journeys/staff/money-presses.pw.ts` › `two people add a fix line to a maker's next statement`
+- `tests/journeys/staff/money-presses.pw.ts` › `two people start a payday, and one of them stops it`
+- `tests/journeys/staff/money-presses.pw.ts` › `staff hold what fake-looking plays brought, and two people send it back to the pool`
+- `tests/journeys/staff/money-presses.pw.ts` › `held money is let go only when a second person says yes`
+- `tests/journeys/staff/money-presses.pw.ts` › `staff ask someone to confirm a new wallet, who isn't paid until they do`
+- `tests/journeys/staff/money-presses.pw.ts` › `two people cash out Ruken's share, and the hourly job sends it`
+- `tests/journeys/staff/money-presses.pw.ts` › `payouts turned off send nothing until a second person turns them on again`
+- The ten above run over books of their own, on a second copy of the app: `tests/support/own-books.ts`.
 - Who may open and press what: `tests/features/staff/powers.pg.ts` and `tests/features/staff/presses.pg.ts`. The second yes, the six numbers, someone alone, and nobody saying yes to their own money: `tests/features/staff/money-asks.pg.ts`.
 - Where the money went, for a month and a year: `tests/features/staff/ruken-money.pg.ts` and `tests/features/money/went.test.ts`.
 - Cashing out Ruken's own share. What is ready, to the cent: `tests/features/money/cash-out.test.ts`. The ask, the yes, the send, stopping it and where it goes: `tests/features/money/cash-out.pg.ts` and `tests/features/staff/cash-out-room.pg.ts`. The page in each state: `tests/stories/cash-out.pw.ts`.
