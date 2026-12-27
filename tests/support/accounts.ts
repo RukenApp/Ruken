@@ -16,12 +16,19 @@ export function phoneOf(info: Pick<TestInfo, "parallelIndex" | "config" | "proje
   if (line > 99) throw new Error(`Journeys have made-up numbers for ${Math.floor(100 / projects.length)} workers at most`);
   return "+1" + area + "55501" + String(line).padStart(2, "0");
 }
+/** Six numbers that aren't the code. */
+export const notTheCode = (code: string) => code.slice(0, 5) + (Number(code[5]) + 1) % 10;
+/** Somewhere no other journey is. Joining and codes are counted by the place they are asked from, too. */
+export const somewhereElse = (page: Page) => {
+  const [a, b, c] = crypto.getRandomValues(new Uint8Array(3));
+  return page.setExtraHTTPHeaders({ "cf-connecting-ip": `10.${a}.${b}.${c}` });
+};
 export function accountFixture(page: Page, info: TestInfo, area: string) {
   const connectionString = process.env.TEST_DATABASE_URL;
   if (!connectionString) throw new Error("Missing journey database");
   const db = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
   const phone = phoneOf(info, area);
-  const numberHash = createHmac("sha256", secret).update("phone:" + phone).digest("hex");
+  const hashOf = (name: string) => createHmac("sha256", secret).update("phone:" + name).digest("hex"), numberHash = hashOf(phone);
   const text = async (to = phone) => (await page.request.get("/api/test-sink/texts", { params: { number: to } })).json();
   /** The last code sent to their number, or to an address. */
   async function readCode(to = phone) {
@@ -30,6 +37,8 @@ export function accountFixture(page: Page, info: TestInfo, area: string) {
   }
   return { db, phone, numberHash, text, readCode,
     button: (name: string) => page.getByRole("dialog").getByRole("button", { name, exact: true }),
+    /** A code may be asked for every 30 seconds. The server's own clock says so, so a journey can't make that time pass and forgets the last ask instead. */
+    mayAskAgain: (to = phone) => db.rateLimit.deleteMany({ where: { key: { contains: hashOf(to), endsWith: ":soon" } } }),
     state: (sheet: string, state: string) => waitForState(page.locator('[data-sheet="' + sheet + '"]'), state),
     async cleanup() {
       try {

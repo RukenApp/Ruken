@@ -1,7 +1,7 @@
 import { expect, test, type APIRequestContext, type Page, type TestInfo } from "@playwright/test";
 import { handOn, type Hand } from "../support/hands.ts";
 import { plugInPad } from "../support/pad.ts";
-import { settingsFixture } from "../support/settings.ts";
+import { keepTexted, settingsFixture } from "../support/settings.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { checkAxe } from "./inbox/check-page.ts";
@@ -19,6 +19,12 @@ async function finish({ db, id, finish }: Account) {
 }
 
 const choices = ({ db, id }: Account) => db.textChoice.findMany({ where: { userId: id }, orderBy: { id: "asc" }, select: { kind: true, yes: true, by: true } });
+
+/** A place where it is this hour now. The sign of these zones is the other way round: Etc/GMT-5 is five hours ahead. */
+function zoneAt(hour: number) {
+  const ahead = (hour - new Date().getUTCHours() + 36) % 24 - 12;
+  return "Etc/GMT" + (ahead > 0 ? "-" : "+") + Math.abs(ahead);
+}
 
 /** A text to our news number, as Twilio sends it: a signed form with no origin. */
 async function textUs(request: APIRequestContext, baseURL: string, from: string, body: string, token = "ruken-synthetic-preview-texts-only") {
@@ -85,6 +91,43 @@ test("a text choice that doesn't save goes back, says so, and saves on the next 
     await expect(playtest).toBeChecked();
     expect(await choices(account)).toEqual([{ kind: "playtest", yes: true, by: "settings" }]);
   } finally { await finish(account); }
+});
+
+test("someone who asked for it is texted once when they get into a playtest, and not at night or after a no", async ({ page, request }, info) => {
+  const account = await settingsFixture(page, info, "855"), { db, id: userId, text } = account, longAgo = new Date(Date.now() - 3600_000);
+  const playtest = page.getByRole("switch", { name: words.kinds.playtest.title });
+  const run = async () => expect((await request.post("/jobs/texts", { headers: { authorization: "Bearer local-journeys-only", "content-type": "application/json" } })).status()).toBe(200);
+  const sent = () => db.textSent.count({ where: { userId } });
+  // What Settings keeps for a yes, from somebody who lives where it is this hour now.
+  const yesFrom = (hour: number) => db.textChoice.create({ data: { userId, kind: "playtest", yes: true, by: "settings", at: longAgo, words: words.title, zone: zoneAt(hour) } });
+  const letIn = () => db.playtester.create({ data: { gameId: "seed-game-soon", userId, state: "in", via: "invite", decidedAt: new Date() } });
+  try {
+    await yesFrom(2);
+    await letIn();
+    await run();
+    expect(await sent()).toBe(0);
+
+    // Another journey's run may text them as soon as they may be, so they get in again only after their no.
+    await db.playtester.deleteMany({ where: { userId } });
+    await yesFrom(13);
+    await openApp(page, "/settings/texts");
+    await waitForState(page.locator("[data-texts]"), "rest");
+    await playtest.click();
+    await expect.poll(async () => (await choices(account)).at(-1)?.yes).toBe(false);
+    await letIn();
+    await run();
+    expect(await sent()).toBe(0);
+
+    await yesFrom(13);
+    await run();
+    expect(await sent()).toBe(1);
+    await expect.poll(async () => (await text())?.body).toMatch(/^Ruken: You're in the Test Solar Hop playtest\. \S+\/g\/test-soon Reply STOP to stop\.$/);
+    await run();
+    expect(await sent()).toBe(1);
+  } finally {
+    await db.playtester.deleteMany({ where: { userId } });
+    await keepTexted(account);
+  }
 });
 
 async function aloneWith(hand: Hand, page: Page, info: TestInfo) {

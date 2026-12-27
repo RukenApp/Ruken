@@ -28,3 +28,12 @@ export async function settingsFixture(page: Page, info: TestInfo, area: string, 
     },
   };
 }
+
+/** A text that went out is only ever added, and holds on to its person. This signs them out and frees their number until the database is dropped. */
+export async function keepTexted({ db, id }: Awaited<ReturnType<typeof settingsFixture>>) {
+  await db.textChoice.deleteMany({ where: { userId: id } });
+  await db.commandReceipt.deleteMany({ where: { userId: id } });
+  await db.session.deleteMany({ where: { userId: id } });
+  await db.user.update({ where: { id }, data: { phoneNumber: null, phoneNumberVerified: false } });
+  await db.$disconnect();
+}
