@@ -28,6 +28,8 @@ test("More from this maker opens the next game, and Back returns to the first", 
   await openApp(page, "/g/test-orbit-hop");
   const more = page.locator("section").filter({ has: page.getByRole("heading", { name: w.more("Test Maker Pixel"), exact: true }) });
   await expect(more.getByRole("button", { name: /Test Orbit Hop/ })).toHaveCount(0);
+  // The fan clips come after the page and push this part down. WebKit does not hold the scroll place, so a press aimed before would miss.
+  await expect(page.getByRole("heading", { name: "Fan clips and streams", exact: true })).toBeVisible();
   await more.getByRole("button", { name: /Test Tide Racer/ }).click();
   await expect(page).toHaveURL("/g/test-tide-racer");
   await waitForState(game(page), "ready");
