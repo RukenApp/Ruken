@@ -251,11 +251,11 @@ Setup, in six pieces. A, B, D and E can run beside each other now. C waits for t
 - [ ] **E. Checks and a word list.** A short list of Ruken's own words (clip, feed, maker, Your turn) and the tone, for each language. A test fails when a translation leaves out a name, number or link its English has, or is left in English. A sheet for each language shows English beside the translation, for the person who checks it
 - [ ] **F. What the server answers.** Many answers are fixed to English with `pick…Words("en")`, often once when the file loads: the games, checks, game files, kit and profiles features. On screens they come in the person's language. `/api/v1` and the command line stay in English
 
-Then the languages, once Slice 4b, the audit fixes and A, B, D and E are in `main` (C and F before the first one goes live). One pull request each, side by side, since each only adds its own files: `fr` and `es` first (the languages of the two open countries), then `pt-BR`, `ja`, `ko`, `zh-Hans` and `ru`. About 25,000 words each.
-- [ ] French
+Then the languages, once Slice 4b, the audit fixes and A, B, D and E are in `main` (C and F before the first one goes live). All seven together, in one go, before public launch (owner, 2026-12-27 21:51 UTC). One pull request each, side by side, since each only adds its own files. If one runs into trouble, Spanish, Brazilian Portuguese and Japanese are the ones launch can't go without. About 25,000 words each. A language doesn't wait for a country to open: anyone who can use Ruken can pick it.
 - [ ] Spanish
 - [ ] Brazilian Portuguese
 - [ ] Japanese
+- [ ] French
 - [ ] Korean
 - [ ] Simplified Chinese
 - [ ] Russian
@@ -266,7 +266,7 @@ Rules for this slice:
 - Once a language is in, a new English word needs its translation in the same pull request, because a missing word fails the type check.
 - Moderation AI hides a post only in a language that passed its test ([AI moderation spec](specs/2026-12-23-ai-moderation-design.md)). In any other it lists the post for a person.
 
-Still to ask the owner, before the first language goes live: who checks each language (we suggest a fluent speaker), and whether Quebec law needs the Terms in French, which is a question for a lawyer there. Sign-up is already open in Quebec.
+Still to ask the owner, before the first language goes live: who checks each language (we suggest a fluent speaker). No language waits for a lawyer (owner, 2026-12-27 21:47 UTC).
 
 **Slice 12: Apps and public launch** (the website first; the carriers and the app stores come after, once there are users: owner, 2026-12-25 20:14 UTC)
 - [ ] Phone apps (Capacitor) and computer apps (Tauri) from the same screens; App Store, Google Play and Ruken's own download; buying through each store, 10% higher where a store takes a cut; restore purchases; push; links that open in the app; feature switches
