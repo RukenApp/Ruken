@@ -89,6 +89,9 @@
   });
   let editor = $state<{ confirmLeave(): boolean }>();
   let preparing = $state<Promise<boolean>>();
+  // Set once the clip is being written into the history, which a new goto would lose to.
+  let writing: Promise<boolean> | undefined;
+  let written = false;
   function cancelPreparation() {
     preparing = undefined;
   }
@@ -112,7 +115,10 @@
   function dismissResult() {
     void goto(resolve("/g/[slug]", { slug: page.params.slug! }), { replace: true });
   }
-  function visit(path: string) {
+  async function visit(path: string) {
+    // The next page's address first, so a press never waits behind the history while that is still on its way.
+    await match(new URL(path, page.url.href)).catch(() => null);
+    if (writing && writing === preparing) await writing;
     // All destinations are local game, account, feed or search addresses.
     // eslint-disable-next-line svelte/no-navigation-without-resolve
     void goto(path, path.startsWith("/play/") ? { state: { playFrom: "grown" } } : {});
@@ -125,7 +131,9 @@
   }
   // A direct link has no feed history entry. Put the revealed clip immediately below it.
   afterNavigate(({ shallow }) => {
+    written = shallow;
     if (shallow) return;
+    preparing = undefined;
     if (!data.first || navigation.fromClip || navigation.shared || navigation.revealed) return;
     const path = resolve("/g/[slug]", { slug: page.params.slug! });
     // Kit skips beforeNavigate during an active navigation. It reads state after
@@ -135,6 +143,7 @@
         shallow: true, replace,
         get state() {
           if (preparing !== pending) throw new Error("Game navigation cancelled");
+          writing = pending;
           return state;
         },
       });
@@ -142,10 +151,12 @@
     const pending: Promise<boolean> = match(path).then(async matched => {
       if (!matched || preparing !== pending) return;
       await prepare({ revealed: true }, true);
+      // Kit says when it is written, unless a press overtook it: leave the way to that press, and this page on screen.
+      if (!written) return "leaving";
       if (preparing === pending) await prepare({ shared: true });
-    }).catch(() => false).then(() => {
+    }).catch(() => undefined).then(leaving => {
       // Back can still use Fresh after a failed lookup, unless we left the game.
-      if (preparing !== pending) return false;
+      if (leaving || preparing !== pending) return false;
       preparing = undefined;
       return true;
     });

@@ -181,6 +181,43 @@ test("All reviews survives a late game route lookup", async ({ page }) => {
   await expect(page).toHaveURL(target);
 });
 
+test("a press while a direct game link puts its clip under the page still opens the next game", async ({ page }) => {
+  // The next game's lookup comes in just as the page writes its clip into the history.
+  const next = "/g/test-tide-racer";
+  await page.addInitScript(() => {
+    const replace = history.replaceState;
+    history.replaceState = function (...entry) {
+      replace.apply(this, entry);
+      if (JSON.stringify(entry[0]).includes("revealed")) window.dispatchEvent(new Event("release-next"));
+    };
+  });
+  await page.route(next + "/__route.js", route => route.fulfill({
+    contentType: "text/javascript",
+    body: `
+      import * as game from "./__route.js?original";
+      let released = false;
+      const release = new Promise(done => window.addEventListener("release-next", () => { released = true; done(); }, { once: true }));
+      export function then(resolve) {
+        document.documentElement.dataset.pendingNext = "yes";
+        if (released) resolve(game); else void release.then(() => resolve(game));
+      }
+    `,
+  }));
+  const { release } = await holdGameLookup(page);
+  await page.getByRole("button", { name: /Test Tide Racer/ }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-pending-next", "yes");
+  release();
+  await expect(page).toHaveURL(next);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Test Tide Racer");
+  // Its clip lies under it, and under that the first game's page.
+  await page.goBack();
+  await waitForState(page.locator("[data-current=true] .clip"), "playing");
+  await page.goBack();
+  await expect(page).toHaveURL("/g/test-orbit-hop");
+  await waitForState(page.locator("[data-game-page]"), "ready");
+  await expect(page.locator("[data-game-page]").getByRole("heading", { level: 1 })).toHaveText("Test Orbit Hop");
+});
+
 test("browser Back from a direct game link reveals its clip", async ({ page }) => {
   const { release } = await holdGameLookup(page);
   const entries = await page.evaluate(() => history.length);

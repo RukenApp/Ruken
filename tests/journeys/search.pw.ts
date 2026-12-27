@@ -31,7 +31,7 @@ test("search finds games and listed makers, asks before following and clears", a
   await expect(screen.getByText(words.search.makers)).toBeVisible();
   await expect(screen.getByText("Test Cloud")).toHaveCount(0);
   await expect(screen.getByText("Test Night")).toHaveCount(0);
-  await expect(screen.getByRole("link", { name: /@test-pixel/ })).toHaveCount(0);
+  await expect(screen.getByRole("button", { name: /@test-pixel/ })).toBeVisible();
   expect(await layoutProblems(page)).toEqual([]);
   const follow = screen.getByRole("button", { name: words.follow.follow });
   await follow.focus();

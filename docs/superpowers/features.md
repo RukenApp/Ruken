@@ -175,6 +175,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/game-page.pw.ts` › `media thumbnails mark screenshots and videos and the viewer navigates with keyboard and gamepad`
 - `tests/journeys/game-page.pw.ts` › `Sign in from Report survives a late game route lookup`
 - `tests/journeys/game-page.pw.ts` › `All reviews survives a late game route lookup`
+- `tests/journeys/game-page.pw.ts` › `a press while a direct game link puts its clip under the page still opens the next game`
 - `tests/journeys/game-page.pw.ts` › `browser Back from a direct game link reveals its clip`
 - `tests/journeys/age-check.pw.ts` › `18+ games return 404 to signed-out and teen viewers and run the age check once for adults`
 - `tests/journeys/feed.pw.ts` › `Back to Followed after Search still loads Fresh`
