@@ -57,12 +57,14 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
       const from = { ...game, ...mergedAnswers(game) };
       if (!from.repoFullName && from.zipName) await copyFiles({ files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game);
     },
-    /** Whether what is newest on GitHub waits for a check already, as when the answer to sending it got lost. */
-    async waits(game: MakerGame) {
+    /** Whether what is newest on GitHub waits for a check already, as when the answer to sending it got lost. Its scan follows the answers of now. */
+    async sentAlready(game: MakerGame) {
       const { pendingSince, pendingPullId, livePullId, pullProblem, toFix } = game;
       if (!pendingSince || !pendingPullId || pendingPullId === livePullId || pullProblem || toFix.length) return false;
       const [newest, was] = await Promise.all([this.newest(game), repository.scanned(pendingPullId)]);
-      return !!newest && was?.commitSha === newest.sha && was.connectHosts.join() === (game.heldAnswers?.other_websites ?? game.connectHosts).join();
+      if (!newest || was?.commitSha !== newest.sha || was.connectHosts.join() !== (game.heldAnswers?.other_websites ?? game.connectHosts).join()) return false;
+      await copyFiles({ files: root.files, repository }, game);
+      return true;
     },
     /** What is newest on GitHub for this game. Null for a game whose files come in a .zip. */
     async newest(game: MakerGame) {

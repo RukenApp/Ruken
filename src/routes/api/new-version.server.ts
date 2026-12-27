@@ -23,7 +23,7 @@ export async function sendVersion({ root }: App.Locals, game: MakerGame, post?: 
   const files = gameFilesOf(root);
   // Pressed again after the answer got lost, it doesn't become a second version, and its news doesn't go up twice.
   if ({ ...game, ...mergedAnswers(game) }.repoFullName) {
-    if (!await files.waits(game)) await files.pull(game, newGamesOpen, true);
+    if (!await files.sentAlready(game)) await files.pull(game, newGamesOpen, true);
   } else {
     if (!game.pendingPullId || game.pendingPullId === game.livePullId) throw new GameError(pickVersionWords("en").send.needZip, 400, "files");
     await files.settle(game, newGamesOpen);

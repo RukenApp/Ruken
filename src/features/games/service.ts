@@ -166,7 +166,8 @@ async function send(store: GameStore, game: MakerGame, clock: Clock, live: boole
   if (content.ageRating === "age_18" && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
   if (game.toFix.length) throw new GameError(w.fix);
   if (!await hasAgreed(store, game.makerUserId)) throw new GameError(w.agreement);
-  const pendingPullId = game.pendingPullId ?? (live ? game.livePullId : game.newestPullId);
+  // The files players had come back, unless newer ones landed since: those are the pending ones.
+  const pendingPullId = game.pendingPullId ?? game.livePullId ?? game.newestPullId;
   if (!pendingPullId || !await store.ownsPull(game.id, pendingPullId)) throw new GameError(w.noPull);
   await store.save(game.id, {
     pendingPullId, pendingSince: now(clock), changedAt: changed(game, clock), toFix: [],
@@ -242,7 +243,14 @@ async function changeField(store: GameStore, game: MakerGame, key: SingleField, 
  */
 async function versionsWritten(store: GameStore, game: MakerGame, clock: Clock) {
   const sent = await store.versions(game.id), [last] = sent.live, isLive = game.state === "live";
-  if (!game.livePullId || last?.pullId === game.livePullId && !(isLive && last.ageRating === "age_18" && !last.contentMarks.length)) return sent;
+  if (!game.livePullId) return sent;
+  if (last?.pullId === game.livePullId) {
+    const unknown = !last.ageRating || last.ageRating === "age_18" && !last.contentMarks.length;
+    // That Worker can let the same files in for another age, which only the review of them says.
+    const review = sent.sent.find(one => one.pullId === last.pullId)?.review;
+    const missed = review?.decision === "accepted" && review.decidedAt > last.at && !sameRating(last, game);
+    if (!isLive || !unknown && !missed) return sent;
+  }
   await store.versionLive(game.id, game.livePullId, now(clock), isLive ? game : { ageRating: null, contentMarks: [] });
   return store.versions(game.id);
 }

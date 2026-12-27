@@ -6,6 +6,7 @@ import type { VersionRow } from "../../../src/features/studio/versions/called.ts
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { POST as answers } from "../../../src/routes/api/make/[game]/answers/+server.ts";
 import { POST as send } from "../../../src/routes/api/make/[game]/send/+server.ts";
+import { POST as state } from "../../../src/routes/api/make/[game]/state/+server.ts";
 import { POST as useVersion } from "../../../src/routes/api/make/[game]/versions/+server.ts";
 import { POST as newVersion } from "../../../src/routes/api/make/[game]/versions/new/+server.ts";
 import { POST as startZip } from "../../../src/routes/api/make/[game]/zip/+server.ts";
@@ -111,6 +112,12 @@ it("numbers every version that is sent, and gives players an older one again wit
   for (let n = 0; n < 2; n++) expect((await call(newVersion, slug, { body: { post: { title: "A new boss", body: "It bites." } } })).status).toBe(204);
   expect(await db.gameUpdate.count({ where: { gameId: id, title: "A new boss" } })).toBe(1);
   expect(await list(slug)).toEqual([["1.1", "A new boss", "waiting", false], ["1.0", null, "live", false]]);
+  // Pressed again with another answer, the same files wait, and staff read what holds now.
+  const waits = async () => db.gamePullScan.findUniqueOrThrow({ where: { pullId: (await read(slug)).pendingPullId! } });
+  const was = await waits();
+  await games.changeField(slug, maker, "offline", !was.saidOffline);
+  expect((await call(newVersion, slug, { body: {} })).status).toBe(204);
+  expect(await waits()).toEqual({ ...was, saidOffline: !was.saidOffline, flags: expect.anything() });
   await letIn(slug);
   expect(await list(slug)).toEqual([["1.1", "A new boss", "live", false], ["1.0", null, "before", true]]);
   const second = (await read(slug)).livePullId!;
@@ -208,10 +215,15 @@ it("writes down a version that the Worker before this let in, so its maker can g
   await db.game.update({ where: { id }, data: { livePullId: "older-worker" } });
   expect((await list(slug)).map(([label, , state, ready]) => [label, state, ready])).toEqual([["1.1", "live", false], ["1.0", "before", true]]);
   await db.gameVersion.delete({ where: { pullId: "older-worker" } });
+  // It lets the same files in for older players too.
+  expect(await games.versions(slug, maker)).toHaveLength(2);
+  await db.game.update({ where: { id }, data: { ageRating: "age_16" } });
+  await db.gameReview.create({ data: { gameId: id, pullId: "older-worker", staffUserId: "seed-member-one", decision: "accepted", decidedAt: new Date(Date.now() + 1000) } });
   for (const [number, pullId] of [[0, first], [1, "older-worker"]] as const) {
     expect((await call(useVersion, slug, { body: { number } })).status).toBe(200);
     expect((await read(slug)).livePullId).toBe(pullId);
   }
+  expect((await db.gameVersionLive.findMany({ where: { pullId: "older-worker" }, orderBy: { id: "asc" } })).map(row => row.ageRating)).toEqual([ageRating, "age_16", "age_16"]);
 }), 30_000);
 
 it("holds files from a .zip against the answers given after them, each time they are sent", () => request(async () => {
@@ -229,4 +241,13 @@ it("holds files from a .zip against the answers given after them, each time they
   await games.answers(slug, maker, { question: "websites", connectHosts: ["far.test"] });
   expect((await call(send, slug)).status).toBe(204);
   expect(await scan()).toEqual({ connectHosts: ["far.test"], scan: { flags: ["offline_mismatch"], saidOffline: true } });
+  // Files that players had come back when their maker puts the game back, not ones that were never sent, and with the answers of now.
+  await letIn(slug);
+  const { livePullId } = await read(slug);
+  await upload(slug, [page("<p>Never sent")]);
+  await games.takeOff(slug, maker);
+  await games.changeField(slug, maker, "offline", false);
+  expect((await call(state, slug, { body: { action: "put-back" } })).status).toBe(204);
+  expect(await read(slug)).toMatchObject({ state: "waiting", pendingPullId: livePullId });
+  expect(await scan()).toEqual({ connectHosts: ["far.test"], scan: { flags: [], saidOffline: false } });
 }), 30_000);
