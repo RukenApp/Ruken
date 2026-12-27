@@ -1,9 +1,11 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { FeedPage } from "../../src/features/feed/service.ts";
 import { words } from "../../src/lib/words/en.ts";
+import { clip, player, selectClip } from "../support/feed-actions.ts";
 import { hold } from "../support/hold.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { openApp, presetConsent } from "../support/phone.ts";
+import { player as member, playing } from "../support/playing.ts";
 import { pageHasSettled, waitForState } from "../support/wait.ts";
 
 const feed = (page: Page) => page.locator("[data-feed]");
@@ -334,4 +336,50 @@ test("a swipe made before the page's script arrives keeps its place", async ({ p
   await expect(page.locator("[data-current=true]")).toHaveAttribute("data-id", id);
   await waitForState(page.locator("[data-current=true] .clip"), "playing");
   await expect(second).toBeInViewport({ ratio: 0.9 });
+});
+
+test("playing from a clip and pressing Back returns to that clip", async ({ page }) => {
+  const { cleanup } = await member(page);
+  try {
+    await clip(page);
+    await page.keyboard.press("ArrowDown");
+    const current = page.locator("[data-current=true]");
+    await expect(page.locator("[data-entry]").nth(1)).toHaveAttribute("data-current", "true");
+    await selectClip(page, "test-orbit-hop");
+    const entry = await current.getAttribute("data-entry");
+    await page.locator(".info .play").click();
+    await expect(page).toHaveURL("/play/test-orbit-hop");
+    await playing(page);
+    await page.goBack();
+    await expect(page).toHaveURL("/feed");
+    await waitForState(current.locator(".clip"), "playing");
+    await expect(current).toHaveAttribute("data-entry", entry!);
+  } finally { await cleanup(); }
+});
+
+test("More or less like this that doesn't load offers Try again, and a choice that didn't save can be made again", async ({ page }, info) => {
+  const { finish, db, id } = await player(page, info, "723");
+  try {
+    await clip(page, "test-orbit-hop");
+    await page.route("**/api/games/*/taste", route => route.fulfill({ status: 503 }), { times: 1 });
+    await page.getByRole("button", { name: /^(More|Settings · More or less like this)$/ }).click();
+    const card = page.locator("[data-taste]"), again = card.getByRole("button", { name: "Try again" });
+    await waitForState(card, "failed");
+    await expect(card.locator("[data-direction]")).toHaveCount(0);
+    await again.click();
+    await waitForState(card, "ready");
+    const row = card.locator('[data-kind="game"]');
+    await page.route("**/api/taste", route => route.fulfill({ status: 503 }), { times: 1 });
+    await row.getByRole("button", { name: /less/i }).click();
+    await waitForState(card, "failed");
+    await expect(row).toHaveAttribute("data-direction", "none");
+    expect(await db.feedTaste.count({ where: { userId: id } })).toBe(0);
+    await again.click();
+    await waitForState(card, "ready");
+    await expect(row).toHaveAttribute("data-direction", "less");
+    // The same button takes it off again.
+    await row.getByRole("button", { name: /less/i }).click();
+    await expect(row).toHaveAttribute("data-direction", "none");
+    expect(await db.feedTaste.count({ where: { userId: id } })).toBe(0);
+  } finally { await finish(); }
 });

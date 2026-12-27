@@ -86,6 +86,10 @@ One line per journey: what a person does, and the test that proves it, written `
 - Type with a controller: `tests/journeys/search.pw.ts` › `the gamepad opens the search keyboard, types and erases`
 - Keep the latest result when answers arrive out of order: `tests/journeys/search.pw.ts` › `a late answer cannot replace the latest search`
 - Submit a search with scripts disabled: `tests/journeys/search.pw.ts` › `Enter searches without JavaScript`
+- Open a game and come back to the results: `tests/journeys/search.pw.ts` › `a game found in Search opens, and Back brings the results back`
+- Follow a maker from the results and open their page: `tests/journeys/search.pw.ts` › `a player follows a maker from Search and opens their page`
+- Follow a maker while signed out: `tests/journeys/search.pw.ts` › `a maker followed in Search while signed out is followed after signing in`
+- Find games by their whole genre or mood, and leave Follow off your own row: `tests/features/feed/search.test.ts`
 
 ## The feed (slice 2)
 
@@ -105,6 +109,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed-edges.pw.ts` › `a stuck tab pressed again asks again, and leaves the page behind it alone`
 - `tests/journeys/feed-edges.pw.ts` › `a tab whose address could not be asked for goes out, and works when pressed again`
 - `tests/journeys/feed-edges.pw.ts` › `a swipe made before the page's script arrives keeps its place`
+- `tests/journeys/feed-edges.pw.ts` › `playing from a clip and pressing Back returns to that clip`
 - `tests/journeys/feed.pw.ts` › `keyboard and gamepad reach feed controls with rings while pointer clicks and scrolling stay clear`
 - `tests/journeys/feed.pw.ts` › `feed controls fit short portraits and landscape tablets with browser bars`
 - `tests/journeys/feed.pw.ts` › `Fresh prefetches across rounds without moving or replacing earlier clips`
@@ -177,6 +182,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/game-page.pw.ts` › `media thumbnails mark screenshots and videos and the viewer navigates with keyboard and gamepad`
 - `tests/journeys/game-page.pw.ts` › `Sign in from Report survives a late game route lookup`
 - `tests/journeys/game-page.pw.ts` › `All reviews survives a late game route lookup`
+- `tests/journeys/game-page.pw.ts` › `a press while a direct game link puts its clip under the page still opens the next game`
+- `tests/journeys/game-page.pw.ts` › `All reviews pressed while a direct game link puts its clip under the page still leads back to the game`
 - `tests/journeys/game-page.pw.ts` › `browser Back from a direct game link reveals its clip`
 - `tests/journeys/age-check.pw.ts` › `18+ games return 404 to signed-out and teen viewers and run the age check once for adults`
 - `tests/journeys/feed.pw.ts` › `Back to Followed after Search still loads Fresh`
@@ -185,6 +192,12 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/game-page.pw.ts` › `sign-in keeps the interrupted Play or Share destination`
 - `tests/journeys/age-check.pw.ts` › `the age check goes back to the game or the extra it was asked for, and nowhere else`
 - `tests/journeys/age-check.pw.ts` › `the waiting age check keeps keyboard focus across a poll and shows the result in place`
+- A genre or mood on the page finds more like it: `tests/journeys/game-page-edges.pw.ts` › `a kind of game on the game page finds more of that kind, and Back returns to the game`
+- `tests/journeys/game-page-edges.pw.ts` › `More from this maker opens the next game, and Back returns to the first`
+- `tests/journeys/game-page-edges.pw.ts` › `a game that isn't there says so, keeps its 404, and leads to Search`
+- `tests/journeys/game-page-edges.pw.ts` › `the game page with no connection says so, and it comes back with the connection`
+- `tests/journeys/game-page-edges.pw.ts` › `a game page or Play that breaks says so and leads to the feed`
+- `tests/journeys/game-page-edges.pw.ts` › `keys alone open the inner pages of a game, and Escape goes back a page at a time`
 
 ## Membership at $0 (slice 3)
 
@@ -192,6 +205,12 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - A game plays in a cross-origin sandboxed frame with the R tab, the Play card, Start over, and Report a problem: `tests/journeys/play.pw.ts` › `a game loads in a cross-origin sandboxed iframe with draggable R tab, Play card, restart, and problem report`
 - The gamepad keyboard comes up on the Play card: `tests/journeys/play.pw.ts` › `someone with a gamepad pauses a game and types what is wrong with it`
 - The loading screens recover from slow, failed, and offline states: `tests/journeys/play-edges.pw.ts` › `game loading handles failure, retry, Tell the maker, and offline play without losing the game`
+- `tests/journeys/play-edges.pw.ts` › `Tell the maker can be pressed again when it didn't send, and Go back leaves the game that won't load`
+- A problem report that fails: `tests/journeys/play-edges.pw.ts` › `a problem report that doesn't send says so, and sends once on the next press`
+- Playing with keys alone: `tests/journeys/play-edges.pw.ts` › `keys alone move the game menu, look round the pause card and go back to the game`
+- Full screen: `tests/journeys/play-edges.pw.ts` › `a game takes the whole screen and gives it back`
+- A Play link that goes nowhere: `tests/journeys/play-edges.pw.ts` › `Play for a game that isn't there or is off Ruken says so, and leads on`
+- Time played, and Keep playing: `tests/journeys/play-edges.pw.ts` › `time in a game counts only while someone plays, and brings it to Keep playing`
 - Postgres covers concurrent beta joins, retries, inactive accounts, existing memberships, access past the period end and dormant webhook deduplication in `tests/features/membership/membership.pg.ts`. Provider checks and rollback are rehearsed in `tests/scripts/beta-membership-migration.pg.ts`.
 
 ## Settings, deletion, and the CLI (slice 3)
@@ -270,6 +289,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/staff-review.pw.ts` › `a curator checks flagged files and sends back three parts with different reasons`
 - `tests/journeys/staff-review.pw.ts` › `a moderator sees anonymous reports and takes the game down for players`
 - `tests/journeys/game-page.pw.ts` › `a player reports a game, changes the reason and takes back the report`
+- `tests/journeys/game-page-edges.pw.ts` › `a report on a game that doesn't send keeps what was written and sends once on the next press`
 - `tests/journeys/staff-review.pw.ts` › `a curator sees held changes and plays a waiting game without a player session`
 
 ## Actions on a clip (slice 5)
@@ -279,6 +299,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - More or less like this, and Report this game: `tests/journeys/feed-actions.pw.ts` › `the taste card keeps more and less of a game and its maker and reports the game`
 - A signed-out tap asks to sign in: `tests/journeys/feed-actions.pw.ts` › `a signed-out visitor tapping Like is asked to sign in and the like is kept after`
 - `tests/journeys/feed-actions.pw.ts` › `a Like tapped while a tab is on its way is kept after signing in`
+- `tests/journeys/feed-edges.pw.ts` › `More or less like this that doesn't load offers Try again, and a choice that didn't save can be made again`
 
 ## Follow, Followed, and the tabs (slice 5)
 
@@ -301,6 +322,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - Wishlist, the day, and coming out on the game page: `tests/journeys/game-actions.pw.ts` › `a game page shows Comes out with Wishlist, takes it off with Undo, and offers Play when the day arrives`
 - Follow, the bell, and Repost on the game page: `tests/journeys/game-actions.pw.ts` › `a player follows the maker, turns the game's updates on and off, and reposts from the game page`
 - Follow on a maker's page: `tests/journeys/game-actions.pw.ts` › `a player follows a maker from the maker's page and the two become friends when followed back`
+- Signed out on the game page: `tests/journeys/game-page-edges.pw.ts` › `signed out, each button on the game page asks first, and the one pressed is kept after signing in`
 
 ## The You page (slice 5)
 

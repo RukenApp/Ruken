@@ -17,6 +17,7 @@
   import { onMount, type Snippet } from "svelte";
   import { cssTimeMs } from "../../lib/ui/css-time.ts";
   import { pickGamePageWords } from "../../lib/words/gamepage/index.ts";
+  import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import Button from "../../lib/ui/Button.svelte";
   import FollowButton from "../../lib/ui/FollowButton.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
@@ -41,6 +42,7 @@
   const words = getWords(), w = words.gamePage;
   const mean = $derived((page.data.reviews as { score: { mean: number | null } } | null)?.score.mean);
   const copy = pickGamePageWords(words.locale);
+  const kinds: Record<string, string> = pickMakerWords(words.locale).questions.kinds;
   const format = makeFormat({ language: words.locale, timeZone: "America/Chicago" });
   let local = $state(false);
   onMount(() => { local = true; });
@@ -125,7 +127,7 @@
   <div class="tags">
     <b>{w.ages[game.age]}</b>
     {#if game.tags.length}
-      <Chips chips={game.tags.map(value => ({ value, label: value }))} value={[]} label={w.tags} onpick={ontag} />
+      <Chips chips={game.tags.map(tag => kinds[tag] ?? tag).map(value => ({ value, label: value }))} value={[]} label={w.tags} onpick={ontag} />
     {/if}
   </div>
   <div class="numbers">

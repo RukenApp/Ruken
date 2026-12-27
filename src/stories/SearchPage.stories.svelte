@@ -13,7 +13,7 @@
     { name: "Rosa Moss Fernández-Williams", handle: "rosa-moss", photo, following: false },
     { name: "Moss Williams", handle: "moss", photo: null, following: true },
   ];
-  const makers = [{ name: "Moss Works", handle: "moss-works", photo }];
+  const makers = [{ name: "Moss Works", handle: "moss-works", photo, following: false }];
 </script>
 
 <Story asChild name="Blank"><Stage><SearchPage onback={() => {}} query="" found={null} longest={80} /></Stage></Story>

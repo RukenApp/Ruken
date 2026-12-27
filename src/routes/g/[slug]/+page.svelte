@@ -20,6 +20,7 @@
   import StoreSlot from "./StoreSlot.svelte";
   import TalksSlot from "./TalksSlot.svelte";
   import type { PageProps } from "./$types";
+  import type { Go } from "./go.ts";
   let { data }: PageProps = $props();
   // Ask only after the page is on screen. A missing tile never holds up Play.
   let fans = $state.raw<GameFans>();
@@ -89,6 +90,9 @@
   });
   let editor = $state<{ confirmLeave(): boolean }>();
   let preparing = $state<Promise<boolean>>();
+  // Set once the clip is being written into the history, which a new goto would lose to.
+  let writing: Promise<boolean> | undefined;
+  let written = false;
   function cancelPreparation() {
     preparing = undefined;
   }
@@ -112,20 +116,26 @@
   function dismissResult() {
     void goto(resolve("/g/[slug]", { slug: page.params.slug! }), { replace: true });
   }
-  function visit(path: string) {
+  async function visit(path: string, options?: Parameters<Go>[1]) {
+    // The next page's address first, so a press never waits behind the history while that is still on its way.
+    await match(new URL(path, page.url.href)).catch(() => null);
+    if (writing && writing === preparing) await writing;
     // All destinations are local game, account, feed or search addresses.
     // eslint-disable-next-line svelte/no-navigation-without-resolve
-    void goto(path, path.startsWith("/play/") ? { state: { playFrom: "grown" } } : {});
+    await goto(path, options ?? (path.startsWith("/play/") ? { state: { playFrom: "grown" } } : {}));
   }
   async function back() {
     // Even a shallow goto can wait for the server to resolve the shared address.
-    if (preparing && !(await preparing)) return;
+    // It gives no when a press is leaving. Until that one lands, this newer Back wins.
+    if (preparing && !(await preparing) && !preparing) return;
     if (navigation.fromClip || navigation.shared) history.back();
     else void goto(resolve("/feed"));
   }
   // A direct link has no feed history entry. Put the revealed clip immediately below it.
   afterNavigate(({ shallow }) => {
+    written = shallow;
     if (shallow) return;
+    preparing = undefined;
     if (!data.first || navigation.fromClip || navigation.shared || navigation.revealed) return;
     const path = resolve("/g/[slug]", { slug: page.params.slug! });
     // Kit skips beforeNavigate during an active navigation. It reads state after
@@ -135,6 +145,8 @@
         shallow: true, replace,
         get state() {
           if (preparing !== pending) throw new Error("Game navigation cancelled");
+          writing = pending;
+          written = false;
           return state;
         },
       });
@@ -142,10 +154,12 @@
     const pending: Promise<boolean> = match(path).then(async matched => {
       if (!matched || preparing !== pending) return;
       await prepare({ revealed: true }, true);
+      // Kit says when it is written, unless a press overtook it: leave the way to that press, and this page on screen.
+      if (!written) return "leaving";
       if (preparing === pending) await prepare({ shared: true });
-    }).catch(() => false).then(() => {
+    }).catch(() => undefined).then(leaving => {
       // Back can still use Fresh after a failed lookup, unless we left the game.
-      if (preparing !== pending) return false;
+      if (leaving || preparing !== pending) return false;
       preparing = undefined;
       return true;
     });
@@ -162,7 +176,7 @@
     return () => clearInterval(timer);
   });
 </script>
-{#snippet store()}<StoreSlot />{/snippet}
+{#snippet store()}<StoreSlot go={visit} />{/snippet}
 {#if data.editor && data.game.state === "ready"}
   {#key data.game.slug}
     {#await loadThemeEditor() then ThemeEditor}
@@ -207,7 +221,7 @@
         {/if}
       {/snippet}
       {#snippet feedback()}{#if actions}<PageFeedback commands={actions.commands} />{/if}{/snippet}
-      {#snippet reviews()}<ReviewsSlot />{/snippet}
+      {#snippet reviews()}<ReviewsSlot go={visit} />{/snippet}
       {#snippet fansSlot()}
         {#if fans}
           {@const tile = fans}
@@ -216,7 +230,7 @@
           {:catch}<!-- The rest of the page stays usable. -->{/await}
         {/if}
       {/snippet}
-      {#snippet talks()}<TalksSlot />{/snippet}
+      {#snippet talks()}<TalksSlot go={visit} />{/snippet}
       {#snippet sendCard(onclose, onsignin)}
         {#if sharing && data.game.state === "ready"}
           {@const game = data.game}
