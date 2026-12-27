@@ -1,4 +1,5 @@
 import { CALENDAR_ZONE, chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
+import { tens } from "../../lib/tens.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import type { Deeper, Group, Said } from "./deeper-shape.ts";
 import { cameOnTablet, addClipDays, clipsWithDays, cameGroups, clipCountLimit, keepCame, longFeedPlays, nextDayOfGamesLike, type ClipSeen } from "./repository.ts";
@@ -71,7 +72,7 @@ export const countClipDays = (seen: ClipSeen[], viewerId: string | null, clock: 
   addClipDays(seen, viewerId, chicagoDayOf(clock.epochMs()));
 
 const { few } = pickMakerWords("en").numbers;
-const said = (n: number): Said => n < 10 ? few : n;
+const said = (n: number): Said => tens(n) ?? few;
 /** A part of a whole in percent, or null when either is too small to say. */
 const part = (n: number, of: number) => n < 10 || of < 10 ? null : Math.min(100, Math.round(100 * n / of));
 

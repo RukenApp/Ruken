@@ -1,7 +1,7 @@
 [
   {
     "id": "numbers",
-    "browser": "Players, time, wishlists, retention, what brought players, what they played on, where they live and how each clip did",
+    "browser": "Players, time, wishlists, retention, what brought players, what they played on, where they live, how each clip did and its review score",
     "command": "numbers",
     "mcp": "show_numbers",
     "endpoint": "GET /api/v1/games/<game>/numbers?days=<days>",

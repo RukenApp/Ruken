@@ -2,7 +2,9 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { resolve } from "$app/paths";
+  import { page } from "$app/state";
   import Button from "../../lib/ui/Button.svelte";
+  import Card from "../../lib/ui/Card.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
@@ -10,32 +12,37 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickNumbersWords } from "../../lib/words/numbers/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
+  import { shareVia } from "../feed/feed.browser.ts";
   import type { Group } from "../games/games.browser.ts";
   import { post } from "./answers.ts";
   import { cash } from "./extras.ts";
   import { downloadStatement } from "./money/download.ts";
-  import { chartOf, deeperRows, METRICS, type Award, type Earned, type Figure, type Figures, type Metric, type Reported, type ReportedRow } from "./numbers.ts";
+  import { chartOf, deeperRows, METRICS, moneyRows, type Award, type Earned, type Figure, type Figures, type Made, type Metric, type Reported, type ReportedRow, type Scored } from "./numbers.ts";
   import type { Game } from "./rooms.ts";
   import "./studio.css";
 
   const periods = ["7d", "28d", "12m", "all"] as const;
-  const { locale, list } = getWords();
+  const { locale, list, common, feed } = getWords();
   const { numbers: w, rooms: r, studio } = pickMakerWords(locale);
-  const { numbers: said, achievements, kit } = pickSellingWords(locale);
+  const { numbers: said, achievements, kit, store } = pickSellingWords(locale);
   const deep = pickNumbersWords(locale);
   const labels = { nextDay: w.nextDay, afterWeek: w.week, afterMonth: w.month };
   type Saved = "saved" | "failed" | null;
-  let { game, figures, earned = null, reported = null, sample = null }: {
-    game: Game; figures: Figures; earned?: Earned; reported?: Reported | "failed" | null;
+  let { game, figures, earned = null, made = null, scored = null, reported = null, sample = null }: {
+    game: Game; figures: Figures; earned?: Earned; made?: Made; scored?: Scored; reported?: Reported | "failed" | null;
     /** For the catalogue: what became of the last spreadsheet. */
     sample?: Saved;
   } = $props();
   let checked = $state(untrack(() => figures.showsPlayerCount));
   let status = $state<"rest" | "saving" | "failed">("rest");
+  const loadSend = () => import("../sends/sends.browser.ts");
+  let sharing = $state<ReturnType<typeof loadSend>>();
   let saving = $state(false), saved = $state<Saved>(untrack(() => sample));
   const base = $derived("/make/" + game.slug);
   const chart = $derived(figures.state === "ready" ? chartOf(figures.daily) : null);
   const rows = $derived(figures.state === "ready" && figures.deeper ? deeperRows(figures.deeper, deep, locale) : null);
+  const money = $derived(made && made !== "failed" ? moneyRows(made, deep) : null);
+  const stars = (score: number) => score.toLocaleString(locale, { minimumFractionDigits: 1 });
   const dates = { timeZone: "UTC" } as const;
   const date = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", year: "numeric", ...dates });
   const short = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric", ...dates });
@@ -51,6 +58,10 @@
   function changed(metric: Metric, change: number) {
     const says = (change > 0 ? "+" : "") + display(change, metric === "timePerPlayerMs", metric !== "timePerPlayerMs");
     return metric === "peoplePlayed" && figures.period !== "all" ? deep.onLast[figures.period](says) : says;
+  }
+  function moved(score: number, before: number) {
+    const { up, down, same } = deep.reviews.moved;
+    return score === before ? same : (score > before ? up : down)(stars(before));
   }
   async function toggle(show: boolean) {
     status = "saving";
@@ -81,9 +92,9 @@
   </div>
 {/snippet}
 
-{#snippet bar(label: string, value: Figure, { percent = false, of = 100, hint }: { percent?: boolean; of?: number; hint?: string | null } = {})}
+{#snippet bar(label: string, value: Figure, { percent = false, of = 100, hint, says }: { percent?: boolean; of?: number; hint?: string | null; says?: string } = {})}
   <li class="hb">
-    <span>{label}</span><b>{display(value, false, percent)}</b>
+    <span>{label}</span><b>{says ?? display(value, false, percent)}</b>
     {#if typeof value === "number"}<i style:width="max({100 * Math.max(0, value) / of}%, 1%)"></i>{/if}
     {#if hint}<span class="hint small">{hint}</span>{/if}
   </li>
@@ -111,7 +122,9 @@
     {/each}
   </nav>
   {#if figures.state === "empty"}
-    <div class="group"><h2>{w.empty}</h2><p class="hint">{deep.emptyLine(game.name)}</p></div>
+    <div class="group"><h2>{w.empty}</h2><p class="hint">{deep.emptyLine(game.name)}</p>
+      {#if game.state === "live"}<div><Button onclick={() => { sharing = loadSend(); }}><Icon name="share" size="small" />{deep.share(game.name)}</Button></div>{/if}
+    </div>
   {:else}
     <div class="metrics">
       {#each METRICS as metric (metric)}
@@ -193,6 +206,30 @@
         {@render groups("devices", deep.devices.title, rows.devices)}
         {@render groups("places", deep.places.title, rows.places)}
       {/if}
+      {#if made === "failed"}
+        <div class="panel group" data-made="failed"><h2>{deep.money.title}</h2><p>{list.didntLoad}</p></div>
+      {:else if money}
+        <div class="panel group" data-made>
+          <h2>{deep.money.title}</h2>
+          <ul class="hbars">
+            {#each money as { id, name, cents, sold } (id)}
+              {@render bar(name, cents, { of: Math.max(1, money[0]!.cents), says: cash(cents, locale), hint: sold === null ? deep.money.poolLine : store.sold(display(sold)) })}
+            {/each}
+          </ul>
+          <p class="hint">{deep.money.rule}</p>
+        </div>
+      {/if}
+      {#if scored === "failed"}
+        <div class="panel group" data-scored="failed"><h2>{deep.reviews.title}</h2><p>{list.didntLoad}</p></div>
+      {:else if scored}
+        <div class="panel group" data-scored>
+          <h2>{deep.reviews.title}</h2>
+          {#if scored.score === null}<p class="hint">{deep.reviews.few}</p>
+          {:else}<div class="split">{deep.reviews.score}<b>{stars(scored.score)}{#if scored.before !== null}{" · " + moved(scored.score, scored.before)}{/if}</b></div>{/if}
+          {#if figures.period !== "all"}<div class="split">{deep.reviews.fresh}<b>{display(scored.fresh)}</b></div>{/if}
+          <div class="split">{deep.reviews.all}<b>{display(scored.all)}</b></div>
+        </div>
+      {/if}
       {#if reported === "failed"}
         <div class="panel group" data-reported="failed"><h2>{said.events}</h2><p>{list.didntLoad}</p></div>
       {:else if reported}
@@ -222,8 +259,17 @@
     </div>
   {/if}
   <Switch title={w.show} bind:checked state={status} onchange={toggle} />
-  <p class="hint">{deep.privacy}</p>
+  <p class="hint">{deep.privacy}{#if money || scored}{" " + deep.exact}{/if}</p>
 </section>
+{#if sharing}
+  {@const link = page.url.origin + "/g/" + game.slug}
+  {@const onclose = () => { sharing = undefined; }}
+  {#await sharing then { SendCard }}
+    <SendCard game={game.slug} name={game.name} signedIn {link} {onclose} onway={key => shareVia(key, feed.message(game.name), link)} />
+  {:catch}
+    <Card open look="solid" title={list.didntLoad} {onclose}><Button onclick={() => { sharing = loadSend(); }}>{common.tryAgain}</Button></Card>
+  {/await}
+{/if}
 {#if saved}
   {#key saved}<Toast message={saved === "saved" ? deep.sheet.ready : deep.sheet.failed} kind={saved === "saved" ? "plain" : "note"} stays={sample !== null} />{/key}
 {/if}
@@ -249,7 +295,7 @@
   .days7 span { text-align: center; }
   .days7 span:nth-last-child(n + 3), .days7 span:nth-child(n + 3) { flex: 1; }
   summary { min-height: var(--target-small); display: flex; align-items: center; width: fit-content; color: var(--pay-light); font-weight: var(--weight-strong); cursor: pointer; }
-  .every { display: grid; gap: var(--space-2); max-height: 20rem; overflow-y: auto; }
+  .every { display: grid; gap: var(--space-2); }
   .hbars { display: grid; gap: var(--space-3); }
   .hb { display: grid; grid-template-columns: 9.5em minmax(0, 1fr) auto; gap: var(--space-1) var(--space-3); align-items: center; }
   .hb > * { grid-row: 1; }

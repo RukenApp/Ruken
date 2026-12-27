@@ -31,13 +31,13 @@ test("Numbers says what the game reported, and since when", async ({ page }) => 
   await open(page, "r-numbers with what the game reported");
   for (const said of ["Achievements", "Since it came out", "Coin Keeper · 64%", "Moon Jump · 2%"]) await expect(card(page, "achievements")).toContainText(said);
   await expect(card(page, "stats")).toContainText("Since it came out");
-  await expect(card(page, "stats").locator(".split")).toHaveText(["Best time1,104 people", "Coins640 people"]);
+  await expect(card(page, "stats").locator(".split")).toHaveText(["Best time1,100 people", "Coins640 people"]);
   await expect(card(page, "stats")).toContainText("The middle one is 2,155 · Lower is better");
   await expect(card(page, "stats")).toContainText("The middle one is 48 · Higher is better · Stopped");
   // These are of the days picked above.
   await expect(card(page, "events")).not.toContainText("Since it came out");
   await expect(card(page, "events")).toContainText("1,890 times");
-  await expect(card(page, "events")).toContainText("44 times · Stopped");
+  await expect(card(page, "events")).toContainText("40 times · Stopped");
 });
 
 test("a group under 10 has no number in Numbers, and a game nobody earned anything in says so", async ({ page }) => {
@@ -74,7 +74,7 @@ test("the rest of Numbers still shows when what the game reported didn't load", 
   await expect(page.locator(".metrics .panel")).toHaveCount(5);
 });
 
-for (const name of ["r-numbers deeper", "r-numbers deeper with few", "r-numbers deeper with nothing yet", "r-numbers 12 months", "r-numbers no numbers yet", "r-numbers spreadsheet ready", "r-numbers spreadsheet failed"])
+for (const name of ["r-numbers with money and reviews", "r-numbers with little money and few reviews", "r-numbers money and reviews didn't load", "r-numbers deeper", "r-numbers deeper with few", "r-numbers deeper with nothing yet", "r-numbers 12 months", "r-numbers no numbers yet", "r-numbers spreadsheet ready", "r-numbers spreadsheet failed"])
   test(`Numbers / ${name} fits every layout`, async ({ page }) => {
     await open(page, name);
     for (const [layout, { viewport }] of Object.entries(LAYOUTS)) {
@@ -89,7 +89,7 @@ test("Numbers says what brought players and how each clip did, with a longer bar
   await open(page, "r-numbers deeper");
   const deeper = (name: string) => page.locator(`[data-deeper="${name}"]`), wide = async (name: string) =>
     deeper(name).locator(".hb i").evaluateAll(bars => bars.map(bar => bar.getBoundingClientRect().width));
-  await expect(page.locator("[data-daily]")).toContainText("Saturday was your best day: 251 people.");
+  await expect(page.locator("[data-daily]")).toContainText("Saturday was your best day: 250 people.");
   await expect(deeper("clips").locator("li")).toHaveText([/^\s*Upright clip 1\s*Best\s*Shown 8,200 times · 12% tapped Play\s*$/, /Upright clip 2.*8% tapped Play/, /Wide clip 1.*5% tapped Play/]);
   await expect(deeper("places")).toContainText("United Kingdom");
   await expect(page.locator("[data-retention]")).toContainText("Games like Moss Runner: about 30% come back the next day.");
@@ -109,4 +109,22 @@ test("a small group has no number and no bar, and Numbers says since when it cou
   await expect(page.locator('[data-deeper="clips"] li').first()).toContainText("Shown 41 times · Fewer than 10 tapped Play");
   await open(page, "r-numbers deeper with nothing yet");
   await expect(page.getByText("Nothing to show yet.")).toHaveCount(4);
+});
+
+test("Numbers says what made the money, the most first, and how the score moved", async ({ page }) => {
+  await open(page, "r-numbers with money and reviews");
+  const made = page.locator("[data-made]"), scored = page.locator("[data-scored]");
+  await expect(made.getByRole("listitem")).toHaveText([/Moss Pass\s*\$98\.58\s*31 sold/, /Play time from members\s*\$51\.30\s*Your share of the members' pool/, /Frog Island\s*\$40\.04\s*22 sold/, /Night Mode\s*\$15\.96\s*14 sold/]);
+  await expect(scored.locator(".split")).toHaveText(["Score now4.6 · up from 4.5", "New reviews14", "All reviews128"]);
+  await open(page, "r-numbers with little money and few reviews");
+  await expect(made.getByRole("listitem")).toHaveText([/−\$3\.19\s*0 sold/]);
+  await expect(scored).toContainText("It has a score from 3 reviews on.");
+  await open(page, "r-numbers money and reviews didn't load");
+  for (const card of [made, scored]) await expect(card).toContainText("That didn't load.");
+});
+
+test("a live game nobody played yet has one big button to share it", async ({ page }) => {
+  await open(page, "r-numbers no numbers yet");
+  await page.getByRole("button", { name: "Share Moss Runner" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Moss Runner");
 });

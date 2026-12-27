@@ -13,7 +13,10 @@ export function destination(fallback: string, by = false) {
     return back;
   }
   if (press.kind === "you") return "/me";
-  return press.kind === "play" && press.game ? "/play/" + encodeURIComponent(press.game) + fromPost(press.post) + (by ? (press.post ? "&" : "?") + "by=feed" : "") : press.address;
+  return press.kind === "play" && press.game ? playPath(press.game, press.post, by) : press.address;
 }
+
+export const playPath = (game: string, post?: string, by = false) =>
+  "/play/" + encodeURIComponent(game) + fromPost(post) + (by ? (post ? "&" : "?") + "by=feed" : "");
 
 export const fromPost = (post?: string) => post ? "?from=" + encodeURIComponent(post) : "";

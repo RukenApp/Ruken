@@ -5,6 +5,7 @@ import { countClipDays, gamesLike, keepWhatBrought, numbers, playedOnTablet, typ
 import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { POST } from "../../../src/routes/api/feed/clips/+server.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -62,6 +63,17 @@ it("counts a live game's clips by day, adds up, and leaves out its maker, other 
   });
 });
 
+it("takes 60 calls a minute from one place, and counts nothing of the next", async () => {
+  await request(async () => {
+    const url = new URL("https://ruken.test/api/feed/clips"), before = await db.clipDay.count();
+    const call = async () => (await POST({ url, getClientAddress: () => "203.0.113.9", locals: { viewer: null, root: { auth: { production: false, secret: "test-secret-that-is-long-enough" } } },
+      request: new Request(url, { method: "POST", headers: { origin: url.origin, "content-type": "application/json" }, body: JSON.stringify({ clips: [{ clip: "zzzzzzzzzz/" + clip("a"), shown: true }] }) }) } as never)).status;
+    expect(new Set(await Promise.all(Array.from({ length: 60 }, call)))).toEqual(new Set([204]));
+    expect(await call()).toBe(429);
+    expect(await db.clipDay.count()).toBe(before);
+  });
+});
+
 it("keeps what brought a play once, only for one that Numbers counts, and an iPad that says it's a Mac becomes a tablet", async () => {
   await request(async () => {
     const mine = await play(await person()), staff = await play(await person(), { basis: "staff" }), nobody = await play(null, { basis: "free_game" });
@@ -96,11 +108,41 @@ it("says each person's first play once, as parts of the groups of 10 or more, an
       devices: [{ key: "phone", share: 100 }, { key: "computer", share: few }],
       // 3 and 6 are too few each, and together too.
       places: [{ key: "US", share: 100 }, { key: "other", share: few }],
-      feed: { shown: 25, watched: 12, played: 12, stayed: 12, ofWatched: 100, ofPlayed: 100 },
-      clips: [{ shape: "wide", n: 1, shown: 12, tapped: null, best: false }, { shape: "upright", n: 1, shown: 13, tapped: 92, best: true }, { shape: "upright", n: 2, shown: few, tapped: null, best: false }],
+      feed: { shown: 30, watched: 10, played: 10, stayed: 10, ofWatched: 100, ofPlayed: 100 },
+      clips: [{ shape: "wide", n: 1, shown: 10, tapped: null, best: false }, { shape: "upright", n: 1, shown: 10, tapped: 92, best: true }, { shape: "upright", n: 2, shown: few, tapped: null, best: false }],
     });
-    expect((await deeper("all")).feed.shown).toBe(26);
+    expect((await deeper("all")).feed.shown).toBe(30);
     expect(await numbers(slug, makerUserId, "7d", { clock })).not.toHaveProperty("deeper");
+  });
+}, 30_000);
+
+it("gives no small group away: every count is to the nearest 10, so what is left after taking one from another is not a number", async () => {
+  await request(async () => {
+    const other = await db.game.findFirstOrThrow({ where: { state: "live", id: { not: gameId }, makerUserId, livePullId: { not: null }, playSessions: { none: {} } }, select: { id: true, slug: true, livePullId: true } });
+    const game = { gameId: other.id, pullId: other.livePullId! };
+    const read = async (period: "7d" | "28d") => await numbers(other.slug, makerUserId, period, { clock, deeper: true }) as
+      { peoplePlayed: number; newPlayers: number | string; cameBack: number; daily: { people: number | string }[]; deeper: Deeper };
+    // 50 who played weeks ago came back yesterday, 3 new ones came 2 days ago, and 4 more only ever played weeks ago.
+    for (let i = 0; i < 57; i++) {
+      const userId = await person();
+      if (i < 50 || i >= 53) await play(userId, { game, ago: 10, minutes: 0 });
+      if (i < 50) await play(userId, { game, ago: 1, minutes: 0 });
+      else if (i < 53) await play(userId, { game, ago: 2, minutes: 0 });
+    }
+    const [week, month] = [await read("7d"), await read("28d")];
+    expect(week).toMatchObject({ peoplePlayed: 50, newPlayers: few, cameBack: 50 });
+    expect(week.daily.map(({ people }) => people)).toEqual([few, 50]);
+    expect(month.peoplePlayed).toBe(60);
+    // One more play changes nothing that is said.
+    await play(await person(), { game, ago: .1, minutes: 0 });
+    expect(await read("7d")).toMatchObject({ peoplePlayed: 50, newPlayers: few, cameBack: 50 });
+    // Nor does a clip that was taken off, which was shown 3 times, stand out from the total.
+    await db.gameClip.deleteMany({ where: { gameId: other.id } });
+    await db.gameClip.create({ data: { gameId: other.id, key: `clips/aaaaaaaaaa/upright-${"9".repeat(16)}.mp4`, shape: "upright", position: 0, durationMs: 15_000, bytes: 10, contentType: "video/mp4", ladder: [360], encodedAt: new Date(now) } });
+    const day = new Date("2027-02-20");
+    await db.clipDay.createMany({ data: [{ gameId: other.id, clip: "upright-" + "9".repeat(16), day, shown: 100, watched: 40, played: 20 }, { gameId: other.id, clip: "upright-" + "8".repeat(16), day, shown: 3, watched: 1, played: 1 }] });
+    const { feed, clips } = (await read("7d")).deeper;
+    expect([feed.shown, feed.watched, feed.played, clips[0]!.shown]).toEqual([100, 40, 20, 100]);
   });
 }, 30_000);
 

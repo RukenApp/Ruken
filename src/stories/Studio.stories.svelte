@@ -41,10 +41,10 @@
   ];
   const few = "Fewer than 10";
   const figures = {
-    state: "ready" as const, period: "7d" as const, showsPlayerCount: true, peoplePlayed: 1240, newPlayers: 812, cameBack: 428,
-    timePerPlayerMs: 900000, newWishlists: 86, retention: { nextDay: 38, afterWeek: 21, afterMonth: 9 },
+    state: "ready" as const, period: "7d" as const, showsPlayerCount: true, peoplePlayed: 1240, newPlayers: 810, cameBack: 430,
+    timePerPlayerMs: 900000, newWishlists: 90, retention: { nextDay: 38, afterWeek: 21, afterMonth: 9 },
     change: { peoplePlayed: 18, newPlayers: 22, cameBack: null, timePerPlayerMs: 120000, newWishlists: 4 },
-    daily: [110, 140, 165, 145, 180, 251, 195].map((people, i) => ({ day: "2027-02-0" + (i + 1), people })),
+    daily: [110, 140, 170, 150, 180, 250, 200].map((people, i) => ({ day: "2027-02-0" + (i + 1), people })),
   };
   const deeper = { ...figures, alike: 30, deeper: {
     since: null, feed: { shown: 18_400, watched: 9_900, played: 1_610, stayed: 1_050, ofWatched: 16, ofPlayed: 65 },
@@ -139,11 +139,16 @@
 <Story asChild name="r-numbers with what they earned"><NumbersRoom {game} {figures} earned={{ cents: 20_588, change: 31 }} /></Story>
 <Story asChild name="r-numbers with more given back than earned"><NumbersRoom {game} {figures} earned={{ cents: -1_234_567, change: null }} /></Story>
 <Story asChild name="r-numbers what they earned didn't load"><NumbersRoom {game} {figures} earned="failed" /></Story>
+<Story asChild name="r-numbers with money and reviews"><NumbersRoom {game} figures={deeper} earned={{ cents: 15_458, change: 31 }} scored={{ score: 4.6, before: 4.5, fresh: 14, all: 128 }}
+  made={{ pool: 5130, extras: [{ id: "a", name: "Moss Pass", cents: 9858, sold: 31 }, { id: "b", name: "Frog Island", cents: 4004, sold: 22 }, { id: "c", name: "Night Mode", cents: 1596, sold: 14 }] }} /></Story>
+<Story asChild name="r-numbers with little money and few reviews"><NumbersRoom {game} {figures} earned={{ cents: -319, change: null }} scored={{ score: null, before: null, fresh: 2, all: 2 }}
+  made={{ pool: null, extras: [{ id: "a", name: "Thelongestnameanextracanhaveisfortyletter", cents: -319, sold: 0 }] }} /></Story>
+<Story asChild name="r-numbers money and reviews didn't load"><NumbersRoom {game} {figures} earned="failed" made="failed" scored="failed" /></Story>
 <Story asChild name="r-numbers with what the game reported"><NumbersRoom {game} {figures} reported={{
   most: { name: "Coin Keeper", percent: 64 }, rarest: { name: "Moon Jump", percent: 2 },
-  stats: [{ id: "time", name: "Best time", lowerIsBetter: true, stopped: false, people: 1104, middle: 2155 },
+  stats: [{ id: "time", name: "Best time", lowerIsBetter: true, stopped: false, people: 1100, middle: 2155 },
     { id: "score", name: "Coins", lowerIsBetter: false, stopped: true, people: 640, middle: 48 }],
-  events: [{ id: "done", name: "Level 3 done", stopped: false, people: 512, times: 1890 }, { id: "boat", name: "Took the boat", stopped: true, people: 31, times: 44 }],
+  events: [{ id: "done", name: "Level 3 done", stopped: false, people: 512, times: 1890 }, { id: "boat", name: "Took the boat", stopped: true, people: 30, times: 40 }],
 }} /></Story>
 <Story asChild name="r-numbers small groups"><NumbersRoom {game} {figures} reported={{
   most: { name: "The Keeper of Every Single Coin There Is", percent: null }, rarest: few,

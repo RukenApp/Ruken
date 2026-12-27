@@ -29,7 +29,7 @@ Only here:
 | **PlaytesterLists** | Asking, Invited, Playing; Let <name> play, No, Stop, Take back | `#testers` |
 | **StoreList**, **ExtraPage**, **BundleMaker**, **SaleMaker** | the game's store: extras and the pass with what sold, a bundle, a sale with days and percent off | `#r-store`, `#x-one`, `#bundle`, `#sale` |
 | **AchievementList** and **AchievementPage** | each with how many players have it, the name the game uses (Copy), Retire | `#r-ach`, `#a-one` |
-| **NumbersPage** | charts for one game by 7 days, 28 days, 12 months, since it came out: each day, from the feed to playing, each clip, who comes back beside games like it, where players came from, what they played on and where they live; Get a spreadsheet | `#r-numbers` |
+| **NumbersPage** | charts for one game by 7 days, 28 days, 12 months, since it came out: each day, from the feed to playing, each clip, who comes back beside games like it, where players came from, what they played on where they live, what made the money and how the review score moved; every count of players to the nearest 10; Get a spreadsheet; Share while nobody has played | `#r-numbers` |
 | **ReviewAnswers** | the game's reviews with Answer, Change my answer, Report | `#r-reviews` |
 | **TalkTools** | the game's talks with Pin it, Close it, Open it again, Answer | `#r-talks` |
 | **LanguageCheck** | look over the words Ruken's AI wrote in another language, line by line | `#langs`, `#langcheck` |
@@ -172,7 +172,7 @@ Each room under the game's home is a Loader with an empty state, plus Commands w
 | Versions | `#versions`, `#r-version` | send a new version, go back to an older one after its question (`.rollq`), versions players pick from |
 | Playtesters | `#testers` | invite friends or by link, let in, say no, stop one after its question |
 | Languages | `#langs`, `#langcheck` | add a language, look over the AI's words, take one off |
-| Numbers | `#r-numbers` | charts; no numbers yet; spreadsheet being made, ready, failed |
+| Numbers | `#r-numbers` | charts; no numbers yet, with Share; money or reviews that didn't load; spreadsheet being made, ready, failed |
 | Reviews | `#r-reviews` | answer, change the answer, report |
 | Talks | `#r-talks` | pin (one moves the other down), close and open, answer, report |
 | Kit | `#kit` | how the game tells Ruken about buys and achievements |

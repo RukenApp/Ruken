@@ -12,7 +12,7 @@ import { wordsLocked } from "../childsafety/childsafety.ts";
 import { visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
 import { appendRecord, closeFlag, tell, wantLook } from "../record/record.ts";
-import type { PostKind, ReportReason, ReviewChange, ReviewPage, ReviewRepository } from "./ports.ts";
+import type { PostKind, ReportReason, ReviewChange, ReviewPage, ReviewRepository, ScoreSince } from "./ports.ts";
 import { reportLimit } from "./reports.ts";
 import { minimumSeconds } from "./rules.ts";
 import { reviewScore } from "./score.ts";
@@ -330,6 +330,14 @@ export async function makerReviews(viewer: Player, game: string, cursor: string 
   const row = await prisma().game.findFirst({ where: { slug: game, makerUserId: viewer.userId, ...visible(viewer) },
     select: { slug: true } });
   return row ? reviewPage(viewer, row.slug, { sort: "newest", cursor }, clock, true) : null;
+}
+
+/** A game's score as its page says it, what it was before `start`, and how many reviews came since. A review that was changed counts as it is now. */
+export async function scoreSince(gameId: string, start: Date | null, db: Pick<Tx, "playerReview"> = prisma()): Promise<ScoreSince> {
+  const by = (since?: Prisma.DateTimeFilter) => db.playerReview.groupBy({ by: ["stars", "tellAFriend", "fromPlaytest"], where: { gameId, ...up, madeAt: since }, _count: true });
+  const [all, earlier] = await Promise.all([by(), start ? by({ lt: start }) : []]);
+  const now = reviewScore(all), before = reviewScore(earlier);
+  return { score: now.mean, before: before.mean, fresh: now.count - before.count, all: now.count };
 }
 
 const snippet = (words: string) => [...words].slice(0, 100).join("");

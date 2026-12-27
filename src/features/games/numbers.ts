@@ -1,4 +1,5 @@
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
+import { tens } from "../../lib/tens.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
 import { ownGameOr404 } from "./own-game.ts";
@@ -10,7 +11,7 @@ const w = words.numbers;
 export type NumbersPeriod = "7d" | "28d" | "12m" | "all";
 
 function figures(row: Awaited<ReturnType<typeof playerNumbers>>) {
-  const count = (n: number) => n < 10 ? w.few : n;
+  const count = (n: number) => tens(n) ?? w.few;
   function retention(days: number) {
     const group = row.retention.find(r => r.days === days);
     return !group || group.returned < 10 ? w.few : Math.round(100 * group.returned / group.eligible);

@@ -8,6 +8,7 @@ import { GameError, languages, freeSlug, slugProblem } from "./fields.ts";
 import type { GameStore, GamesRepository, MakerGame } from "./ports.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { ReportInput } from "./reports.ts";
+import { tens } from "../../lib/tens.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
 import { isAdultOn, type Viewer } from "../accounts/accounts.ts";
@@ -134,7 +135,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
     languages: game.languages.map(code => languages[code as keyof typeof languages] ?? code),
     tags: [...new Set([...game.genres, ...game.moods])], released: game.releasedAt,
     bytes: Number(game.livePull?.totalBytes ?? 0),
-    week: !game.showsPlayerCount ? null : counts.week < 10 ? words.numbers.few : counts.week,
+    week: !game.showsPlayerCount ? null : tens(counts.week) ?? words.numbers.few,
     media, updates: game.updates.map(({ title, body, publishedAt, pictureKey }) => ({
       title, body, date: publishedAt, picture: pictureKey && "/media/" + pictureKey,
     })),
@@ -737,12 +738,14 @@ export async function nextDayOfGamesLike(gameId: string, start: Date, end: Date)
     WITH alike AS (
       SELECT o.id FROM "Game" g JOIN "Game" o ON o.genres && g.genres AND o.state = 'live' AND o."makerUserId" <> g."makerUserId" WHERE g.id = ${gameId}
     ), days AS (
-      SELECT s."gameId", s."userId", (s."startedAt" AT TIME ZONE ${CALENDAR_ZONE})::date AS day, min(s."startedAt") AS first
-      FROM "PlaySession" s JOIN alike a ON a.id = s."gameId" WHERE s."userId" IS NOT NULL AND s.basis IN ('member','free_game') AND s."startedAt" <= ${end}
+      SELECT s."gameId", s."userId", (s."startedAt" AT TIME ZONE ${CALENDAR_ZONE})::date AS day
+      FROM "PlaySession" s JOIN alike a ON a.id = s."gameId"
+      WHERE s."userId" IS NOT NULL AND s.basis IN ('member','free_game') AND s."startedAt" >= ${start} AND s."startedAt" <= ${end}
       GROUP BY 1, 2, 3
     ), joined AS (
-      SELECT "gameId", "userId", min(day) AS day FROM days GROUP BY 1, 2
-      HAVING min(first) >= ${start} AND min(day) < (${end}::timestamptz AT TIME ZONE ${CALENDAR_ZONE})::date
+      SELECT "gameId", "userId", min(day) AS day FROM days d WHERE NOT EXISTS (SELECT FROM "PlaySession" p
+        WHERE p."gameId" = d."gameId" AND p."userId" = d."userId" AND p.basis IN ('member','free_game') AND p."startedAt" < ${start})
+      GROUP BY 1, 2 HAVING min(day) < (${end}::timestamptz AT TIME ZONE ${CALENDAR_ZONE})::date
     )
     SELECT count(DISTINCT j."gameId")::int AS games, count(*)::int AS eligible, count(d.day)::int AS returned
     FROM joined j LEFT JOIN days d ON d."gameId" = j."gameId" AND d."userId" = j."userId" AND d.day = j.day + 1`;

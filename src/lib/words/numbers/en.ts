@@ -24,12 +24,22 @@ export const words = {
   sources: { title: "Where they came from", feed: "The feed", maker_page: "Your page", friend: "Sent by a friend", search: "Search", other: "Somewhere else" },
   devices: { title: "What they played on", phone: "Phone", computer: "Computer", tablet: "Tablet" },
   places: { title: "Where they live", other: "Other places" },
-  privacy: "We never show who a player is, and a group under 10 people has no number. The same numbers are in the Ruken CLI.",
+  money: {
+    title: "Money", pool: "Play time from members", poolLine: "Your share of the members' pool",
+    rule: "Extras are after fees, on the day they sold. Play time is added when a month's statement is final.",
+  },
+  reviews: {
+    title: "Reviews", score: "Score now", fresh: "New reviews", all: "All reviews", few: "It has a score from 3 reviews on.",
+    moved: { up: (was: string) => `up from ${was}`, down: (was: string) => `down from ${was}`, same: "the same as before" },
+  },
+  share: (game: string) => `Share ${game}`,
+  exact: "Sales and reviews are counted one by one.",
+  privacy: "We never show who a player is. Numbers of players are to the nearest 10, and a group under 10 people has no number. The same numbers are in the Ruken CLI.",
   sheet: {
     get: "Get a spreadsheet", making: "Making it", ready: "Your spreadsheet is ready.", failed: "The spreadsheet didn't work.",
     name: (game: string, period: string) => `ruken-${game}-numbers-${period}.csv`,
     columns: { part: "Part", what: "What", number: "Number", unit: "Counted in" },
-    all: "All of it", people: "people", percent: "percent", minutes: "minutes", times: "times", dollars: "US dollars",
-    percentPlayed: "percent who tapped Play", middle: "the middle one",
+    since: "Counting started", alike: "Next day, in games like it", all: "All of it", people: "people", percent: "percent", minutes: "minutes", times: "times", dollars: "US dollars",
+    percentPlayed: "percent who tapped Play", middle: "the middle one", sold: "sold", stars: "stars", reviews: "reviews",
   },
 };

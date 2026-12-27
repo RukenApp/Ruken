@@ -57,7 +57,7 @@ test("a maker reads where players came from, and saves the same numbers as a spr
     await expect(card("devices").getByRole("listitem")).toHaveText([/^Phone\s*100%\s*$/]);
     await expect(card("places").getByRole("listitem")).toHaveText([/^Mexico\s*100%\s*$/]);
     await page.getByText("See every day").click();
-    await expect(page.locator("[data-daily] li")).toContainText("12 people");
+    await expect(page.locator("[data-daily] li")).toContainText("10 people");
     await checkPage(page);
 
     await page.route("**/numbers/file?*", route => route.abort("internetdisconnected"), { times: 1 });
@@ -67,10 +67,43 @@ test("a maker reads where players came from, and saves the same numbers as a spr
     expect(download.suggestedFilename()).toBe(`ruken-${slug}-numbers-7d.csv`);
     await expect(page.getByText("Your spreadsheet is ready.")).toBeVisible();
     const file = readFileSync(await download.path(), "utf8");
-    for (const line of ['"All of it","People played",12,"people"', '"From the feed to playing","Saw a clip",1200,"times"', '"Where they came from","The feed",100,"percent"', '"Where they came from","Search","Fewer than 10","percent"'])
+    for (const line of ['"All of it","People played",10,"people"', '"From the feed to playing","Saw a clip",1200,"times"', '"Where they came from","The feed",100,"percent"', '"Where they came from","Search","Fewer than 10","percent"'])
       expect(file).toContain(line);
     // Nobody else gets it.
     await page.context().clearCookies({ name: "rk_session" });
     expect((await page.request.get(base + "/numbers/file")).status()).toBe(401);
+  } finally { await fixture.finish(); }
+});
+
+test("a clip under a shared game page counts as the feed", async ({ page }) => {
+  const member = await player(page), slug = "test-orbit-hop";
+  try {
+    await openApp(page, "/g/" + slug);
+    await page.getByRole("button", { name: "Back", exact: true }).first().click();
+    const current = page.locator("[data-current=true]");
+    await waitForState(current.locator(".clip"), "playing");
+    const told = page.waitForRequest(request => new URL(request.url()).pathname === "/api/feed/clips" && request.postData()!.includes('"played":true'));
+    await page.locator(".info .play").click();
+    await told;
+    await playing(page);
+    await expect.poll(() => member.brought()).toEqual(["feed"]);
+  } finally { await member.cleanup(); }
+});
+
+test("a maker whose game nobody played yet shares it from Numbers", async ({ page }, info) => {
+  const fixture = await studio(page, info, "748"), { slug } = fixture;
+  try {
+    const { base } = await completeGame(page, fixture);
+    await openApp(page, base + "/numbers");
+    await waitForState(page.locator("#r-numbers"), "empty");
+    const share = page.getByRole("button", { name: /^Share / });
+    await share.press("Enter");
+    const card = page.getByRole("dialog");
+    await expect(card).toBeVisible();
+    await expect(card.getByRole("button", { name: /Copy/ })).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(card).toHaveCount(0);
+    await expect(share).toBeFocused();
+    await expect(page).toHaveURL(new RegExp(slug + "/numbers$"));
   } finally { await fixture.finish(); }
 });

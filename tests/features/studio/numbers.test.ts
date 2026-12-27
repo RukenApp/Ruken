@@ -32,7 +32,8 @@ it("names clips, countries and groups, and has no part of a group that is too sm
 });
 
 it("makes a spreadsheet with everything the page shows, and no name a spreadsheet would run", () => {
-  const { name, body } = numbersFile({ game: { name: "Moss Runner", slug: "moss-runner" }, figures, earned: { cents: -505, change: null }, reported: {
+  const { name, body } = numbersFile({ game: { name: "Moss Runner", slug: "moss-runner" }, figures, earned: { cents: -505, change: null }, made: { extras: [{ id: "x", name: "Moss Pass", cents: 9858, sold: 31 }], pool: 5130 },
+    scored: { score: 4.6, before: 4.5, fresh: 14, all: 128 }, reported: {
     most: { name: "Coin Keeper", percent: 64 }, rarest: few, stats: [], events: [{ id: "a", name: "=SUM(A1)", stopped: false, people: 31, times: 44 }] } }, words);
   expect(name).toBe("ruken-moss-runner-numbers-7d.csv");
   const lines = body.slice(1).trimEnd().split("\r\n");
@@ -40,7 +41,8 @@ it("makes a spreadsheet with everything the page shows, and no name a spreadshee
   for (const line of ['"All of it","People played",1240,"people"', '"All of it","Time per player",15.1,"minutes"', '"All of it","New wishlists","Fewer than 10","people"', '"All of it","You earned",-5.05,"US dollars"',
     '"People played each day","2027-03-02","Fewer than 10","people"', '"Do they come back?","Next day",38,"percent"', '"From the feed to playing","Saw a clip",18400,"times"',
     '"Your clips","Upright clip 1",12,"percent who tapped Play"', '"Your clips","Wide clip 1","Fewer than 10","times"', '"Where they came from","Sent by a friend","Fewer than 10","percent"', '"Where they live","Mexico",60,"percent"',
-    '"Achievements","Most earned: Coin Keeper",64,"percent"', `"What happens in your game","'=SUM(A1)",44,"times"`]) expect(lines).toContain(line);
-  const closed = numbersFile({ game: { name: "Moss Runner", slug: "moss-runner" }, figures: { ...figures, deeper: null }, earned: null, reported: null }, words).body;
+    '"Achievements","Most earned: Coin Keeper",64,"percent"', '"Money","Moss Pass",98.58,"US dollars"', '"Money","Moss Pass",31,"sold"', '"Money","Play time from members",51.3,"US dollars"',
+    '"Reviews","Score now",4.6,"stars"', '"Reviews","New reviews",14,"reviews"', `"What happens in your game","'=SUM(A1)",44,"times"`]) expect(lines).toContain(line);
+  const closed = numbersFile({ game: { name: "Moss Runner", slug: "moss-runner" }, figures: { ...figures, deeper: null }, earned: null, made: null, scored: null, reported: null }, words).body;
   expect(closed).not.toContain("Your clips");
 });

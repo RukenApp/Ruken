@@ -36,6 +36,7 @@ async function run([game, days = "7"], ctx) {
     ctx.out(`${labels[key]}: ${value}${typeof value === "number" ? "%" : ""}`);
   if (row.alike) ctx.out(words.alike(row.alike));
   if (row.deeper) deeper(row.deeper, ctx);
+  if (row.reviews) ctx.out(words.reviews(row.reviews));
   for (const { day, people } of row.daily) ctx.out(`${day} · ${people}`);
 }
 

@@ -1,7 +1,7 @@
 <!-- Instagram Reels feed, with the Game Pass menu. -->
 <script lang="ts">
   import { feedEvents } from "./feed-events.ts";
-  import { getContext, onDestroy, tick, untrack } from "svelte";
+  import { getContext, onDestroy, onMount, tick, untrack } from "svelte";
   import { goto, invalidate, invalidateAll, preloadData } from "$app/navigation";
   import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
@@ -27,7 +27,7 @@
   import SoundCue from "./SoundCue.svelte";
   import { sound } from "./sound.ts";
   import { append, emptyList, type FirstPage } from "./item-list.ts";
-  import { destination, rememberPress, fromPost, takePress } from "./share.ts";
+  import { destination, playPath, rememberPress, takePress } from "./share.ts";
   import { TABS, stepOfWheel, stepOfSwipe, tabFrom, onBrowserEdge, WHEEL_STILL, type TabKey } from "./tabs.ts";
   import type { FeedClip, FeedPage } from "./service.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
@@ -79,6 +79,8 @@
     if (data.first?.posts?.length && !extra) void posts();
   });
   const received = $derived(finite && data.first ? append(emptyList<FeedClip>(), extra?.together(data.first) ?? data.first) : null);
+  // Only once the feed is on screen, so counting never holds up a clip. A game page has a feed under it too.
+  onMount(() => { if (page.data.counts) void import("./clip-count.ts").then(all => all.countClips(), () => {}); });
   let tabIndex = $state(0);
   let removed = $state<string[]>(untrack(() => preview?.removed ?? []));
   let phase = $state<"shown" | "removing" | "removed" | "remove-failed" | "undoing">(untrack(() => preview?.phase ?? "shown"));
@@ -283,7 +285,7 @@
       if (signedIn) {
         const box = document.querySelector("[data-current=true] video")?.getBoundingClientRect();
         const playFrom = box && { left: box.left, top: box.top, width: box.width, height: box.height };
-        void go(resolve("/play/[slug]", { slug: item.slug }) + fromPost(item.post?.id), { state: { playFrom } });
+        void go(playPath(item.slug, item.post?.id, page.data.counts && !page.route.id?.startsWith("/feed")), { state: { playFrom } });
         return;
       }
     }

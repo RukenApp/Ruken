@@ -23,6 +23,17 @@ export type ReportedRow = { id: string; name: string; stopped: boolean; people: 
 export type Reported = { most: Award; rarest: Award; stats: (ReportedRow & { lowerIsBetter: boolean; middle: number | null })[]; events: (ReportedRow & { times: number | null })[] };
 /** What its extras made this person, null while nobody can be paid and for someone with no share, or "failed" when it couldn't be read. */
 export type Earned = { cents: number; change: number | null } | "failed" | null;
+/** What made that money, the same as `Earned` in when there is none of it to say. */
+export type Made = { extras: { id: string; name: string; cents: number; sold: number }[]; pool: number | null } | "failed" | null;
+/** Its reviews, null for a game that has none, or "failed" when they couldn't be read. */
+export type Scored = { score: number | null; before: number | null; fresh: number; all: number } | "failed" | null;
+
+/** The Money card's rows, the most first. The pool has no number sold. */
+export function moneyRows(made: Exclude<Made, "failed" | null>, w: NumbersWords) {
+  const rows: { id: string; name: string; cents: number; sold: number | null }[] = [...made.extras];
+  if (made.pool !== null) rows.push({ id: "pool", name: w.money.pool, cents: made.pool, sold: null });
+  return rows.sort((a, b) => b.cents - a.cents);
+}
 
 const DAY_MS = 86_400_000;
 /** The days as columns. One that nobody played on isn't in the list, and still takes its place in the chart. */

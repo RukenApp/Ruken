@@ -18,3 +18,6 @@ export interface ReviewRepository {
   game(viewer: Player, slug: string): Promise<{ id: string } | null>;
   save(viewer: Player, id: string, change: ReviewChange): Promise<Answer>;
 }
+
+/** How a game's reviews moved in some days. A score needs three reviews, as on the game's page. */
+export type ScoreSince = { score: number | null; before: number | null; fresh: number; all: number };
