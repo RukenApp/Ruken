@@ -66,5 +66,5 @@ export interface AccountView extends PersonFound {
 export const WHYS = ["help", "report", "money", "law"] as const;
 export type Why = (typeof WHYS)[number];
 /** What a why opens. */
-export interface Details { phone: string | null; /** The names of the extras they bought, newest first. */ extras: string[]; places: { id: string; device: "phone" | "tablet" | "computer"; place: string; at: string }[] }
+export interface Details { phone: string | null; /** For someone who signs in with one. */ email?: string; /** The names of the extras they bought, newest first. */ extras: string[]; places: { id: string; device: "phone" | "tablet" | "computer"; place: string; at: string }[] }
 export const NOTE_LONGEST = 1000;

@@ -21,6 +21,7 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, se
   }
   const service = accountsOf(root);
   const settings = await service.settings(viewer.userId, consent, root.placeOf(request).country);
+  if (section === "texts" && !settings.ending) redirect(303, "/settings");
   if (section === "name" && settings.maker && fansOpen(root)) settings.addressNote = pickProfileWords((await parent()).languages).pageEditor.fanLink;
   if (section === "friends") settings.friends = await friendsSee(viewer.userId);
   if (section === "devices") settings.devices = {

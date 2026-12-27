@@ -59,6 +59,7 @@
 <Story asChild name="Held send our message"><Held {onback} view={{ ...view, rows: [], care: careOf(said) }} sample={{ post: { message: careLines(pickInboxWords("en"), false) } }} /></Story>
 <Story asChild name="Held send our message to Canada"><Held {onback} view={{ ...view, rows: [], care: careOf({ ...said, canada: true }) }} sample={{ post: { message: careLines(pickInboxWords("en"), true) } }} /></Story>
 <Story asChild name="CareCards what 911 needs">{@render needs({ details: { phone: "(312) 555-0100", place: "Illinois, United States" } })}</Story>
+<Story asChild name="CareCards what 911 needs, email alone">{@render needs({ details: { phone: null, email: "dana@example.com", place: "Illinois, United States" } })}</Story>
 <Story asChild name="CareCards nothing for 911">{@render needs({ details: { phone: null, place: null } })}</Story>
 <Story asChild name="CareCards saving">{@render needs({ phase: "saving" })}</Story>
 <Story asChild name="CareCards failed">{@render needs({ phase: "failed" })}</Story>

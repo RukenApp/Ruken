@@ -114,3 +114,19 @@ test("a child isn't offered texts, and can't turn one on", async ({ page }, info
     expect(await choices(account)).toEqual([]);
   } finally { await finish(account); }
 });
+
+test("someone with only an email is offered no texts, and an old link leads back to Settings", async ({ page }, info) => {
+  const account = await settingsFixture(page, info, "791");
+  const row = page.locator("button.row").filter({ hasText: words.title });
+  try {
+    await openApp(page, "/settings");
+    await expect(row).toBeVisible();
+    await account.db.user.update({ where: { id: account.id }, data: { phoneNumber: null, phoneNumberVerified: false, email: `texts${account.phone.slice(1)}@example.com`, emailVerified: true } });
+    await openApp(page, "/settings/texts");
+    await expect(page).toHaveURL("/settings");
+    await expect(page.locator("button.row").first()).toBeVisible();
+    await expect(row).toHaveCount(0);
+  } finally {
+    await finish(account);
+  }
+});

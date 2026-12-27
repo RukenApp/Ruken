@@ -1,5 +1,5 @@
 import type { RequestHandler } from "@sveltejs/kit";
-import { accountsOf, cookiePolicy, copyAuthCookies, newBrowserValue, PENDING_MS, typedNumber } from "../../../../features/accounts/accounts.ts";
+import { accountsOf, cookiePolicy, copyAuthCookies, newBrowserValue, PENDING_MS } from "../../../../features/accounts/accounts.ts";
 import { lookSoon } from "../../../../features/looks/looks.ts";
 import { switches } from "../../../../features/staff/staff.ts";
 import { pickSiteWords } from "../../../../lib/words/site/index.ts";
@@ -36,6 +36,7 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
     return reply(saved, { adult: viewer.ageBand === "adult" });
   }
   const phone = field("phone");
+  const email = field("email");
   const password = field("password");
   const code = field("code");
   const address = getClientAddress();
@@ -44,7 +45,7 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
   if (step === "signup") {
     const browser = newBrowserValue();
     const birthDate = { year: Number(field("year")), month: Number(field("month")), day: Number(field("day")) };
-    const result = await accounts.beginSignUp({ country, region, phone, birthDate, password, browser, address });
+    const result = await accounts.beginSignUp({ country, region, phone, email, birthDate, password, browser, address });
     if (result === "sent") cookies.set(browserKey, browser, {
       path: "/", httpOnly: true, sameSite: "lax", secure: cookiePolicy(url.origin).secure, maxAge: PENDING_MS / 1000,
     });
@@ -52,7 +53,7 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
       "too-many": "many", "not-sent": "failed", sent: "sent", taken: "taken" };
     return reply(states[result]);
   }
-  const number = typedNumber(country, phone);
+  const number = accounts.nameOf({ country, phone, email });
   if (!number) return reply("badphone");
   if (step === "forgot") return reply(await accounts.forgot(number, address));
   if ((step === "code" || step === "newpw") && !/^\d{6}$/.test(code)) return reply("wrong");

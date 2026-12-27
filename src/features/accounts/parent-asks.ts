@@ -3,12 +3,15 @@ import { isAdultOn } from "./age.ts";
 import { chicagoDayOf, type Clock } from "../../lib/clock.ts";
 import { type AccountDatabase, holdsYes, parentRepository } from "./repository.ts";
 import type { Texter } from "../../lib/server/text.ts";
+import type { Mailer } from "../../lib/server/mail.ts";
 import { hashNumber, typedNumber } from "./phone.ts";
+import { inboxOf, isEmail, typedEmail } from "./email.ts";
+import { sendNotice } from "./notices.ts";
 export { holdsYes } from "./repository.ts";
 
-// A parent's yes (learned feed spec 6.5, unit I): a teen asks a parent, Ruken texts the parent a link, and the parent's
+// A parent's yes (learned feed spec 6.5, unit I): a teen asks a parent, Ruken texts or emails the parent a link, and the parent's
 // Yes turns on the teen's learning feed until the parent turns it off. The link's secret part is the one-time code, so
-// the parent never types one; only its hash is kept, and the parent's number only as a keyed hash.
+// the parent never types one; only its hash is kept, and the parent's number or address only as a keyed hash.
 
 /** How long an unanswered ask stays open. */
 export const ASK_DAYS = 5;
@@ -71,8 +74,8 @@ export type ParentChoice = "yes" | "no" | "off";
 export interface ParentAsksDeps {
   db: AccountDatabase;
   clock: Clock;
-  /** The Texter, and the server's secret for the keyed hash of the parent's number. */
-  texting: () => { texter: Texter; secret: string };
+  /** What sends the link, and the server's secret for the keyed hash of the parent's number or address. */
+  texting: () => { texter: Texter; mailer: Mailer; secret: string; production: boolean };
   /** FEED_PUBLIC's `teenPersonal`: off, a yes is kept but the feed stays calm. */
   teenPersonal: () => boolean;
   /** The private per-number limit (PARENT_ASK_LIMITS); left out, the stand-in. */
@@ -87,6 +90,8 @@ const hashOf = (token: string): string => createHash("sha256").update(token).dig
 export function parentText(name: string, link: string): string {
   return `Your teen ${name} asked for a Ruken feed that learns what they like. Say yes or no: ${link}`;
 }
+
+export const parentSubject = (name: string): string => `${name} asked you about Ruken`;
 
 /**
  * The first name as typed, tidied, or null when it could not be one: letters, with spaces, dots, dashes and apostrophes
@@ -122,33 +127,29 @@ export function createParentAsks(deps: ParentAsksDeps) {
     },
 
     /**
-     * Texts the parent a link, once the name and number are right and the teen has no ask open, no yes holding and
+     * Texts or emails the parent a link, once the name and the number or address are right and the teen has no ask open, no yes holding and
      * texts left today. The ask is kept before the text goes, so two presses at once cannot both text; a text that
      * could not go ends its ask.
      */
     async ask(
       teenUserId: string,
-      typed: { name: string; country: string; phone: string },
+      typed: { name: string; country: string; phone: string; email?: string },
       origin: string,
     ): Promise<AskOutcome> {
       const name = nameOf(typed.name);
       if (name === null) return "bad-name";
-      const number = typedNumber(typed.country, typed.phone);
+      const { texter, mailer, secret, production } = deps.texting();
+      const number = typed.email ? typedEmail(typed.email, production) : typedNumber(typed.country, typed.phone);
       if (number === null) return "bad-number";
       const token = randomBytes(32).toString("base64url");
 
       const limit = (deps.limits?.() ?? STAND_IN_PARENT_ASK_LIMITS).perNumberADay;
-      const kept = await rows.keep(teenUserId, number, hashNumber(number, deps.texting().secret), hashOf(token), limit);
+      const kept = await rows.keep(teenUserId, number, hashNumber(isEmail(number) ? inboxOf(number) : number, secret), hashOf(token), limit);
       if (typeof kept === "string") return kept;
 
       let sent = false;
       try {
-        const result = await deps.texting().texter.send({
-          to: number,
-          line: "account",
-          body: parentText(name, `${origin}/parent/${token}`),
-        });
-        sent = result.sent;
+        sent = await sendNotice({ texter, mailer }, number, { subject: parentSubject(name), body: parentText(name, `${origin}/parent/${token}`) });
       } catch (error) {
         console.error(
           `parent's yes: the text did not go: ${error instanceof Error ? error.name : "unknown error"}`,

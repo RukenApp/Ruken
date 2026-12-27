@@ -19,6 +19,7 @@
     fieldsOnly = false,
     label = words.code.label,
     wrong = words.code.wrong,
+    resent = words.code.resent,
     oncomplete,
     onresend,
     onchangenumber,
@@ -30,6 +31,7 @@
     /** The words for a code that was not texted, such as a code app's. */
     label?: string;
     wrong?: string;
+    resent?: string;
     oncomplete?: (code: string) => void;
     onresend?: () => void;
     onchangenumber?: () => void;
@@ -77,7 +79,7 @@
     {/each}
   </span>
   {#if now === "right"}<p class="status ok" role="status">{words.code.right}</p>{/if}
-  {#if now === "resent"}<p class="status" role="status">{words.code.resent}</p>{/if}
+  {#if now === "resent"}<p class="status" role="status">{resent}</p>{/if}
   {#if line}<FieldError id="{id}-line" text={line} />{/if}
   {#if !fieldsOnly}
   {#if now === "tooOld"}

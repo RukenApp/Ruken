@@ -11,7 +11,7 @@ export const words = {
     draft: "This is a draft. A lawyer has not checked it yet. It says how Ruken works today, and it will change before Ruken's public launch.",
     intro: "These are the rules for using Ruken. By making an account, you agree to them.",
     short: [
-        "One account per person. Sign in with your phone number and a password. Keep your code to yourself: Ruken never asks for it.",
+        "One account per person. Sign in with your phone number or email, and a password. Keep your code to yourself: Ruken never asks for it.",
         "Games run in your browser. Your saves stay with your account. A game can be taken down; if it is, your saves are kept.",
         "Extras and season passes are yours to keep, even if the maker takes them out of the store. They can't be refunded.",
         `Free while Ruken is in public beta. ${common.join.price}`,
@@ -32,8 +32,8 @@ export const words = {
       title: "Who can join",
       bullets: [
         `You must be ${MIN_AGE} or older to make an account.`,
-        "Sign-up is open to phone numbers in the United States and Canada.",
-        "One person, one account. Use a phone number that's yours.",
+        "Sign-up is open in the United States and Canada.",
+        "One person, one account. Use a phone number or email that's yours.",
         `If you're under ${ADULT_AGE}, you don't see games made for adults.`,
         `Before your first ${ADULT_AGE}+ game, Didit checks your age.`,
       ],
@@ -104,7 +104,7 @@ export const words = {
     draft: "This is a draft. A lawyer has not checked it yet. It says what Ruken does today, and it will change before Ruken's public launch.",
     short: [
         "You can watch the feed without an account.",
-        "To make an account, we need your phone number, a password and your date of birth.",
+        "To make an account, we need your phone number or email, a password and your date of birth.",
         `We don't keep your birthday. We keep only the day you turn ${ADULT_AGE}.`,
         "Membership is free during the public beta. We don't take a card or payment method.",
         "We count how long members play each game, so we can pay the people who made it.",
@@ -114,7 +114,7 @@ export const words = {
     keep: {
       title: "What we keep",
       bullets: [
-        "Your phone number. It's how you sign in. We text you codes and notes about your account.",
+        "Your phone number, your email, or both: whichever you sign in with. We send codes and notes about your account there.",
         "Your password. We keep it scrambled, so nobody at Ruken can read it.",
         "Your name. The name you give when you join. People who follow you, your friends and anyone who sees your games see it.",
         "Your address. We make one from your name, so friends can find you and send you games.",
@@ -156,7 +156,7 @@ export const words = {
         "Twilio sends our texts. We only text codes, notes about your account, and a teen's ask to their parent.",
         "Reply STOP to stop texts, or HELP for help. Message and data rates may apply.",
         "We keep a note that a text went out and when. That note doesn't hold your number.",
-        "Sign-up is open to phone numbers in the United States and Canada.",
+        "Sign-up is open in the United States and Canada.",
       ],
     },
     membership: {
@@ -181,7 +181,7 @@ export const words = {
         `If you're ${ADULT_AGE} or older, or a parent said yes, and signed in, you can tell your feed what you want more of and less of: from a game in the feed, from Your feed in your account, or by answering "Good pick?". We keep what you chose, and when.`,
         "You see all of it on Your feed, and you can take any of it off. Start over forgets all of it. Turning off Learn from what I do keeps nothing new, and turning it back on starts fresh.",
         `If you're under ${ADULT_AGE}, your feed doesn't learn from what you do until a parent says yes.`,
-        "To ask, you type your first name and a parent's phone number, and we text your parent a link. We keep a scrambled copy of their number, never the number itself, and we don't keep your name. We keep their answer and when they gave it. A yes holds until your parent turns it off.",
+        "To ask, you type your first name and a parent's phone number or email, and we send your parent a link. We keep a scrambled copy of their number or email, never the real one, and we don't keep your name. We keep their answer and when they gave it. A yes holds until your parent turns it off.",
         "It's gone when you delete your account.",
       ],
     },
@@ -244,7 +244,7 @@ export const words = {
         "Neon keeps our database.",
         "Didit checks ages.",
         "Twilio sends our texts and checks phone numbers.",
-        "Resend sends our few emails.",
+        "Resend sends our emails: codes, notes about your account, and a teen's ask to their parent.",
         "GitHub, for makers only, lets Ruken read the repositories they pick.",
         "Sentry helps us find errors.",
         "PostHog counts visits in the EU.",

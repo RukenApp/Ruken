@@ -155,12 +155,13 @@ export async function openAccount(id: string, by: By) {
  * Writes why this person is about to see an account's personal details, then lets `read` read them in the same transaction.
  * A line that cannot be written stops the read. Null when there is no account, or this person was taken off staff meanwhile.
  */
-export const underWhy = <T>(id: string, by: Presser, why: Pick<NewLine, "why" | "detail">, read: (tx: Tx, phone: string | null) => Promise<T>) =>
+export const underWhy = <T>(id: string, by: Presser, why: Pick<NewLine, "why" | "detail">, read: (tx: Tx, phone: string | null, email: string | null) => Promise<T>) =>
   prisma().$transaction(async tx => {
     if (!await stillOnStaff(tx, by) || !await tx.user.count({ where: { AND: [{ id }, existing] } })) return null;
     await write(tx, by, id, "account.details", why);
-    const { phoneNumber } = await tx.user.findUniqueOrThrow({ where: { id }, select: { phoneNumber: true } });
-    return read(tx, phoneNumber);
+    const { phoneNumber, email, emailVerified } = await tx.user.findUniqueOrThrow({ where: { id }, select: { phoneNumber: true, email: true, emailVerified: true } });
+    // An address nobody proved is a stand-in, and says nothing about them.
+    return read(tx, phoneNumber, emailVerified ? email : null);
   });
 
 /** Writes why this person is about to see whose account it is, then reads the name in the same transaction. Null as for `underWhy`. */

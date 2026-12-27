@@ -14,6 +14,7 @@
   import StatePill from "../lib/ui/StatePill.svelte";
   import Switch from "../lib/ui/Switch.svelte";
   import Tabs from "../lib/ui/Tabs.svelte";
+  import TwoWays from "../lib/ui/TwoWays.svelte";
   import VerifiedTick from "../lib/ui/VerifiedTick.svelte";
   import Stage from "./Stage.svelte";
 
@@ -72,3 +73,4 @@
 <Story asChild name="VerifiedTick, maker"><Stage><VerifiedTick onclick={() => {}} /></Stage></Story>
 <Story asChild name="VerifiedTick, studio"><Stage><VerifiedTick kind="studio" onclick={() => {}} /></Stage></Story>
 <Story asChild name="Spinner" tags={["display"]}><Stage><Spinner /></Stage></Story>
+<Story asChild name="TwoWays"><Stage column><TwoWays label="Phone or email" ways={[{ value: "phone", label: "Phone" }, { value: "email", label: "Email" }]} value="phone" /></Stage></Story>

@@ -6,6 +6,7 @@ export { default as AppShell } from "./AppShell.svelte";
 export { default as AppealCard } from "./AppealCard.svelte";
 export { default as Banner } from "./Banner.svelte";
 export { default as BirthdayField } from "./BirthdayField.svelte";
+export { default as TwoWays } from "./TwoWays.svelte";
 export { default as Button } from "./Button.svelte";
 export { default as BuyCard } from "./BuyCard.svelte";
 export { default as Calendar } from "./Calendar.svelte";

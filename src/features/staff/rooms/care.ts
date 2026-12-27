@@ -25,7 +25,7 @@ export async function decideCare(access: Access, id: string, action: CareAction)
     if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });
     const writer = await careFor(id);
     const found = writer && !await ownFor(access, { writer, reporters: [] }) && await careDetails(writer, access.staff, details.why.danger);
-    return found ? Response.json({ phone: found.phone && shownAs(found.phone), place: livesIn(found.countryCode, found.regionCode) } satisfies CareDetails) : empty(404);
+    return found ? Response.json({ phone: found.phone && shownAs(found.phone), ...found.email && { email: found.email }, place: livesIn(found.countryCode, found.regionCode) } satisfies CareDetails) : empty(404);
   }
   const limit = await heldRows().limit(access.userId);
   if (!limit.allowed) return respond({ limited: limit.retryAfterSeconds });

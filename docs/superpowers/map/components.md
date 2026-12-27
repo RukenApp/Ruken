@@ -88,6 +88,7 @@ Shared cards, each built once and opened from many pages:
 | **PhoneField** | country code button (opens the country list) and the number | blank, too short, taken or unknown, country not open yet |
 | **PasswordField** | | blank, typed, too short, wrong, locked after too many tries |
 | **CodeBoxes** | six boxes for a texted code | see the Code machine |
+| **TwoWays** | Phone or Email over the box it changes: a dark track, the picked half white | first picked, second picked |
 | **BirthdayField** | three lists of our own (month, day, year) | none picked, picked |
 | **AddressField** | `ruken.io/@` then the name (owner 2026-12-12 06:59 UTC, `sheets.html`), with three free suggestions | free, taken, letters numbers and dots only, picked a suggestion |
 | **PickerList** | our own scrolling list with a search on top; never the device's | country, state or province, language, year |

@@ -14,6 +14,15 @@ export function signInPausedText(site: string): string {
   return `Ruken: too many wrong passwords, so sign-in is paused for an hour. Not you? Choose a new password: ${site}/forgot-password`;
 }
 
+/** What each notice is called when it goes to an email address instead. */
+export const SUBJECTS = {
+  already: "You already have a Ruken account",
+  passwordChanged: "Your Ruken password changed",
+  signInPaused: "Sign-in to Ruken is paused",
+  phoneChanged: "Your Ruken phone number changed",
+  emailChanged: "Your Ruken email changed",
+} as const;
+
 // GSM-7's basic set takes one place each, and these take two (the escape place and the character).
 const GSM_SINGLE = new Set(
   "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?¡ABCDEFGHIJKLMNOPQRSTUVWXYZÄÖÑܧ¿abcdefghijklmnopqrstuvwxyzäöñüà",

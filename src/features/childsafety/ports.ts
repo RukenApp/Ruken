@@ -16,7 +16,7 @@ export type PostFacts = { game: string; address: string; answers: string | null 
 
 /** What a report needs that we hold, copied when the thing is locked, because the account may go later. */
 export type SafetyFacts = {
-  name: string; handle: string | null; phone: string | null; paidWith: string | null;
+  name: string; handle: string | null; phone: string | null; /** Missing in a case from before people could sign in with one. */ email?: string | null; paidWith: string | null;
   /** The day they turn 18, as a date alone. Null when their age isn't known. */
   adultOn: string | null; country: string | null; region: string | null; joined: string;
   signIns: { ip: string | null; from: string; at: string; seen: string }[];

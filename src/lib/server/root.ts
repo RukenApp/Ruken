@@ -14,7 +14,7 @@ import type { ClipEncoder } from "./encoder.ts";
 import type { FileStore } from "../files/store.ts";
 
 import { createFakeTexter, createTwilioTexter, type Texter, type TextLine } from "./text.ts";
-import { createResendMailer, createSinkMailer, type Mailer } from "./mail.ts";
+import { createFakeMailer, createResendMailer, type Mailer } from "./mail.ts";
 import { bannedPhoneKey, lookKey, staffSealKey } from "./keys.ts";
 import { createFakeDecisions, createOffDecisions, type Decisions } from "./ai-decisions.ts";
 import { createFakeWriter, createOffWriter, type Writer } from "./ai-writer.ts";
@@ -28,7 +28,7 @@ import { POST_LOCK_SINCE } from "./post-lock.ts";
 
 export interface Place { city: string | null; country: string | null; regionCode?: string | null }
 
-const sink = createFakeTexter();
+const sink = createFakeTexter(), mailSink = createFakeMailer();
 
 function placeOf(request: Request): Place {
   const cf = (request as Request & { cf?: Record<string, unknown> }).cf;
@@ -90,7 +90,8 @@ export interface AppRoot extends Root {
   texts: { signingToken: string; services: Record<TextLine, string> };
   mailer: Mailer;
   placeOf(request: Request): Place;
-  lastText(number: string): { body: string; code?: string } | null;
+  /** The last text to a made-up number, or mail to a made-up address. Null in production. */
+  lastText(to: string): { body: string; code?: string } | null;
   auth: { production: boolean; baseURL: string; secret: string };
   ageCheck: { apiKey: string; workflowId: string; webhookSecret: string };
   payments: { apiKey: string; merchantId: string; webhookSecret: string; environment: string };
@@ -221,8 +222,8 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
         : { signingToken: "ruken-synthetic-preview-texts-only", services: { account: "preview-account", news: "preview-news" } },
       mailer: production ? createResendMailer({
         apiKey: env.RESEND_API_KEY ?? "", from: env.MAIL_FROM ?? "", allowlist: env.MAIL_ALLOWLIST,
-      }) : createSinkMailer(),
-      lastText: production ? () => null : sink.last,
+      }) : mailSink,
+      lastText: production ? () => null : to => sink.last(to) ?? mailSink.last(to),
       placeOf,
       runInBackground: (task) => waitUntil(task()),
       ageCheck: { apiKey: env.DIDIT_API_KEY ?? "", workflowId: env.DIDIT_WORKFLOW_ID ?? "", webhookSecret: env.DIDIT_WEBHOOK_SECRET ?? "" },

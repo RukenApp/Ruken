@@ -18,7 +18,8 @@ export const load: PageServerLoad = async ({ locals, request, url, setHeaders })
   settings.people = viewer ? await peopleCount(id) : 0;
   const free = !!viewer && (await membershipOf(root).mine(id)).state === "free";
   const lastPay = viewer ? null : await lastPayOf(moneyOn(root), id, undefined, undefined, gate(locals.root, "pool"));
-  const texts = viewer?.ageBand === "adult" && noticeTextsOpen(root) ? await choicesOf(id) : null;
+  // Someone who joined with an email has no number to text.
+  const texts = viewer?.ageBand === "adult" && settings.ending && noticeTextsOpen(root) ? await choicesOf(id) : null;
   return { settings, texts, lastPay, free, games: viewer ? await makerGameCount(id) : 0, kept: !!viewer && url.searchParams.has("kept") };
 };
 

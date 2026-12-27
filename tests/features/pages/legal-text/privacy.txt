@@ -3,14 +3,14 @@ Changed on December 20, 2026
 This is a draft. A lawyer has not checked it yet. It says what Ruken does today, and it will change before Ruken's public launch.
 The short version
 You can watch the feed without an account.
-To make an account, we need your phone number, a password and your date of birth.
+To make an account, we need your phone number or email, a password and your date of birth.
 We don't keep your birthday. We keep only the day you turn 18.
 Membership is free during the public beta. We don't take a card or payment method.
 We count how long members play each game, so we can pay the people who made it.
 Ruken has no ads, and no game on Ruken may have ads. We don't sell what we know about you.
 You can delete your account at any time. 14 days later, your details are gone.
 What we keep
-Your phone number. It's how you sign in. We text you codes and notes about your account.
+Your phone number, your email, or both: whichever you sign in with. We send codes and notes about your account there.
 Your password. We keep it scrambled, so nobody at Ruken can read it.
 Your name. The name you give when you join. People who follow you, your friends and anyone who sees your games see it.
 Your address. We make one from your name, so friends can find you and send you games.
@@ -34,7 +34,7 @@ Texts
 Twilio sends our texts. We only text codes, notes about your account, and a teen's ask to their parent.
 Reply STOP to stop texts, or HELP for help. Message and data rates may apply.
 We keep a note that a text went out and when. That note doesn't hold your number.
-Sign-up is open to phone numbers in the United States and Canada.
+Sign-up is open in the United States and Canada.
 Your membership
 Joining is free during the public beta. We don't take a card or payment method, and nothing is sent to a payment company.
 We keep your plan, whether your membership is running, and when you joined. Before paid plans start, we'll update this page and ask you to add a payment method before any charge.
@@ -48,7 +48,7 @@ Your feed
 If you're 18 or older, or a parent said yes, and signed in, you can tell your feed what you want more of and less of: from a game in the feed, from Your feed in your account, or by answering "Good pick?". We keep what you chose, and when.
 You see all of it on Your feed, and you can take any of it off. Start over forgets all of it. Turning off Learn from what I do keeps nothing new, and turning it back on starts fresh.
 If you're under 18, your feed doesn't learn from what you do until a parent says yes.
-To ask, you type your first name and a parent's phone number, and we text your parent a link. We keep a scrambled copy of their number, never the number itself, and we don't keep your name. We keep their answer and when they gave it. A yes holds until your parent turns it off.
+To ask, you type your first name and a parent's phone number or email, and we send your parent a link. We keep a scrambled copy of their number or email, never the real one, and we don't keep your name. We keep their answer and when they gave it. A yes holds until your parent turns it off.
 It's gone when you delete your account.
 What you do on a clip
 Games you like, save or repost. When you press Like, Save or Repost on a game, we keep which game, which one you pressed, and when. Everyone sees how many people like a game. Your friends (people you follow who follow you back) also see your name on the games you like, and your picture if you are an adult; nobody else sees who. It's gone when you press it again, or when you delete your account.
@@ -99,7 +99,7 @@ Cloudflare runs the website, keeps game files, clips and photos. Its network see
 Neon keeps our database.
 Didit checks ages.
 Twilio sends our texts and checks phone numbers.
-Resend sends our few emails.
+Resend sends our emails: codes, notes about your account, and a teen's ask to their parent.
 GitHub, for makers only, lets Ruken read the repositories they pick.
 Sentry helps us find errors.
 PostHog counts visits in the EU.

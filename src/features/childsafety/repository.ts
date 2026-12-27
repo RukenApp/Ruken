@@ -39,12 +39,12 @@ const line = ({ actorId, job, doneAlone }: Press, at: Date, action: string, id: 
 const SIGN_INS = 50;
 async function factsOf(tx: Tx, userId: string): Promise<SafetyFacts> {
   const user = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: {
-    name: true, phoneNumber: true, paperEmail: true, adultOn: true, countryCode: true, regionCode: true, createdAt: true,
+    name: true, phoneNumber: true, email: true, emailVerified: true, paperEmail: true, adultOn: true, countryCode: true, regionCode: true, createdAt: true,
     makerPage: { select: { handle: true } },
     sessions: { orderBy: { updatedAt: "desc" }, take: SIGN_INS, select: { ipAddress: true, userAgent: true, createdAt: true, updatedAt: true } },
   } });
   return {
-    name: user.name, handle: user.makerPage?.handle ?? null, phone: user.phoneNumber, paidWith: user.paperEmail,
+    name: user.name, handle: user.makerPage?.handle ?? null, phone: user.phoneNumber, email: user.emailVerified ? user.email : null, paidWith: user.paperEmail,
     adultOn: user.adultOn?.toISOString().slice(0, 10) ?? null, country: user.countryCode, region: user.regionCode, joined: user.createdAt.toISOString(),
     // A sign-in is kept as "phone|IL, US": the kind of device and roughly where.
     signIns: user.sessions.map(({ ipAddress, userAgent, createdAt, updatedAt }) => ({

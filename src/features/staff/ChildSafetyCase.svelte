@@ -59,7 +59,7 @@
     ...facts?.post ? [...facts.post.game ? [[w.fact.game, facts.post.game]] : [], [w.fact.post, w.postAt(facts.post.address)], ...facts.post.answers ? [[view.stream ? creators.fact.channel : w.fact.answers, facts.post.answers]] : []] : [],
     [w.fact.locked, w.lockedBy(at(view.lockedAt), view.byAi ? w.byAi : view.lockedBy ?? words.shell.left)], [w.fact.account, view.uploaderId],
     ...facts ? [
-      [w.fact.name, facts.name], [w.fact.address, facts.handle && words.shell.address(facts.handle)], [w.fact.phone, facts.phone], [w.fact.paidWith, facts.paidWith],
+      [w.fact.name, facts.name], [w.fact.address, facts.handle && words.shell.address(facts.handle)], [w.fact.phone, facts.phone], ...facts.email ? [[w.fact.email, facts.email]] : [], [w.fact.paidWith, facts.paidWith],
       [w.fact.adultOn, facts.adultOn && day.format(new Date(facts.adultOn))], [w.fact.place, [facts.country, facts.region].filter(Boolean).join(", ")],
       [w.fact.joined, at(facts.joined)],
       ...facts.signIns.map(({ ip, from, at: began, seen }) => [w.fact.signIn, w.signIn(ip ?? w.unknown, from || w.unknown, at(began), at(seen))]),

@@ -9,6 +9,7 @@ import {
 } from "../../../src/features/accounts/parent-asks.ts";
 import { repository } from "../../../src/features/accounts/repository.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
+import { createFakeMailer } from "../../../src/lib/server/mail.ts";
 import type { TextMessage, Texter } from "../../../src/lib/server/text.ts";
 import { createUser } from "./create-user.ts";
 import { startTestDatabase, type TestDatabase } from "../../features/accounts/database.ts";
@@ -32,6 +33,7 @@ const texter: Texter = {
   codeUsed: () => Promise.resolve(),
   changedHands: () => Promise.resolve("cannot_say"),
 };
+const mailer = createFakeMailer();
 let teenPersonal = true;
 /** Most tests text the same number from many teens in one test day, so the per-number limit is high unless a test lowers it. */
 let perNumberADay = 1000;
@@ -48,7 +50,7 @@ beforeAll(async () => {
   parents = createParentAsks({
     db: db(),
     clock,
-    texting: () => ({ texter, secret: "test-only-secret" }),
+    texting: () => ({ texter, mailer, secret: "test-only-secret", production: false }),
     teenPersonal: () => teenPersonal,
     limits: () => ({ perNumberADay }),
   });
