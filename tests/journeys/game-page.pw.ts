@@ -2,7 +2,7 @@ import { selectClip } from "../support/feed-actions.ts";
 import { player } from "../support/playing.ts";
 import { expect, test, type Page } from "@playwright/test";
 import { layoutProblems } from "../support/layout.ts";
-import { clipLiesUnder } from "../support/game-page.ts";
+import { clipLiesUnder, fanClipsAreIn } from "../support/game-page.ts";
 import { openApp, pageRoot, presetConsent, tabKey } from "../support/phone.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { pageHasSettled, waitForState } from "../support/wait.ts";
@@ -204,6 +204,7 @@ async function pressWhileWriting(page: Page, name: RegExp, next: string) {
     `,
   }));
   const { release } = await holdGameLookup(page);
+  await fanClipsAreIn(page);
   await page.getByRole("button", { name }).click();
   await expect(page.locator("html")).toHaveAttribute("data-pending-next", "yes");
   release();
