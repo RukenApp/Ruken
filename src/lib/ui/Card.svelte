@@ -4,6 +4,11 @@
      never on top of each other; one that holds typed words asks Leave without saving? before it closes. Its state is
      the Card machine's (src/lib/machines/card.ts). A native modal dialog, so the gamepad layer keeps the ring inside it
      and its Back closes it, as Escape does. Reference: Game Pass (one card, one main action). -->
+<script lang="ts" module>
+  /** What opened a card whose next step is taking its place right now. By then the button that was pressed is gone, so the next one can't tell. */
+  let before: { opener: Element | null; holder: Element | null } | undefined;
+</script>
+
 <script lang="ts">
   import { tick, type Snippet } from "svelte";
   import Button from "./Button.svelte";
@@ -139,12 +144,22 @@
     if (open && !dialog.open) {
       holder = document.activeElement;
       opener = holder?.contains(last.button) ? last.button : holder;
+      if (before) ({ opener, holder } = before);
       dialog.showModal();
       // The card itself takes the focus as it opens, so no ring shows until a key or the pad moves it.
       dialog.focus();
       go("open");
       if (asking) go("closeWithWords");
     } else if (!open && dialog.open) shut();
+  });
+
+  $effect(() => {
+    const mine = dialog;
+    return () => {
+      if (!mine?.open) return;
+      before = { opener, holder };
+      void tick().then(() => (before = undefined));
+    };
   });
 
   // The typing shape (components.md section 5): with the phone's own keyboard up over a field in the card, the card
