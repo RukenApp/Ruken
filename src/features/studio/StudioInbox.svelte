@@ -11,6 +11,7 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
   import type { Show, StudioPage } from "../gethelp/gethelp.browser.ts";
+  import { kept } from "../profiles/profiles.browser.ts";
   import type { MoneyNotice } from "./money/notices.ts";
   import "./studio.css";
 
@@ -79,7 +80,7 @@
         {#each rows as row (row.id)}
           {@const needs = row.quote !== null}
           {@const time = ago(Date.parse(inbox.asOf) - Date.parse(row.at))}
-          <a href={resolve("/make/inbox/help/[id=id]", { id: row.id })}>
+          <a href={resolve(kept(`/make/inbox/help/${row.id}`))}>
             <Row title={needs ? w.needs(row.player, row.game) : w.fixed(row.player)}
               line={w.line(row.quote === null ? row.game : w.quote(row.quote), time)} value={needs ? w.answer : undefined} fresh={needs}>
               {#snippet picture()}<Face name={row.player} size="small" />{/snippet}

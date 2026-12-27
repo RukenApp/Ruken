@@ -229,6 +229,27 @@ test("what someone saves goes to the studio the page was opened for, whichever t
   } finally { await finish(mia); }
 });
 
+test("a player's question to a studio opens and leads back in that studio, whichever they work in by then", async ({ page }, info) => {
+  const mia = await someone(page, info, "635", "Mia"), at = new Date();
+  try {
+    const fern = await studioOf(mia, "Pixel Fern"), slug = await gameOf(mia, fern);
+    await mia.db.helpThread.create({ data: { game: { connect: { slug } }, user: { connect: { id: mia.id } }, topic: "save", state: "open", madeAt: at, lastAt: at,
+      messages: { create: { user: { connect: { id: mia.id } }, fromMaker: false, words: "Where did my save go?", madeAt: at } } } });
+    await openApp(page, "/make/inbox");
+    await mia.db.studioMember.updateMany({ where: { userId: mia.id }, data: { working: false } });
+    await page.getByRole("link", { name: /Moss Runner/ }).click();
+    await expect(page.locator("[data-help-answer]")).toContainText("Where did my save go?");
+    await page.locator("[data-help-answer]").getByRole("textbox").fill("It is back now.");
+    await page.locator("[data-help-answer]").getByRole("button", { name: /^Send/ }).click();
+    await page.locator("[data-help-answer]").getByRole("link").click();
+    await expect(page).toHaveURL("/make/inbox?as=" + fern);
+    await expect(page.locator("[data-studio-inbox]")).toContainText("Pixel Fern");
+  } finally {
+    await mia.db.helpThread.deleteMany({ where: { userId: mia.id } });
+    await finish(mia);
+  }
+});
+
 test("an Owner asks for another look at their studio's page from its own editor, and never about their own page", async ({ page }, info) => {
   const mia = await someone(page, info, "631", "Mia");
   let fern = "";
