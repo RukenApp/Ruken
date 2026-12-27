@@ -283,7 +283,7 @@ for (const [width, height] of [[360, 640], [820, 1180], [844, 390], [1440, 900]]
       seen.add(at.name);
       if (at.hidden || at.low) covered.push(at.name);
     }
-    expect([seen.size, covered]).toEqual([10, []]);
+    expect([seen.size, covered]).toEqual([11, []]);
     await page.locator('[data-switch="ai_send_back"]').getByRole("switch").focus();
     await page.keyboard.press("Space");
     await expect(page.getByRole("dialog")).toContainText("Turn AI send-backs off?");

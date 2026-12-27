@@ -12,7 +12,7 @@ const back = "Go back";
 const overCost = "One call cost more than we set aside for it.";
 const stopped = {
   words: "Our AI stopped its full check of words. " + overCost, pictures: "Our AI stopped checking pictures and clips. " + overCost,
-  staff: "Our AI stopped helping staff. " + overCost, rest_money: "The credit for our AI is used up, so it stopped its full check of posts.",
+  staff: "Our AI stopped helping staff. " + overCost, help: "Our AI stopped answering in Ask Ruken, so every chat goes to a person. " + overCost, rest_money: "The credit for our AI is used up, so it stopped its full check of posts.",
   rest_key: "The key for our AI was turned away, so it stopped its full check of posts.",
 };
 /** Our AI may hide a clearly bad new post by itself, until staff put back too many. */
@@ -21,7 +21,7 @@ const hidesStopped = "Our AI stopped hiding new posts. " + putBack + ". It still
 // Only while it does.
 const goesOn = " Our free checker goes on.";
 /** The button that starts each of them again, in Our AI. The Desk names the same button. */
-const again = { words: retry + ": words", pictures: retry + ": pictures and clips", staff: retry + ": helping staff", rest_money: retry + ": posts", rest_key: retry + ": posts" };
+const again = { words: retry + ": words", pictures: retry + ": pictures and clips", staff: retry + ": helping staff", help: retry + ": Ask Ruken", rest_money: retry + ": posts", rest_key: retry + ": posts" };
 const thenAgain = (what: keyof typeof again) => ` When that's sorted out, press "${again[what]}" in Our AI.`;
 const stillReportNow = " People can still report posts", stillReport = stillReportNow + ".";
 const notOn = "Not switched on", notWorking = "Not working";
@@ -76,7 +76,7 @@ export const words = {
   },
   // One name per room: the room list, the page's title and the Record's Room column all use it.
   rooms: {
-    desk: "Desk", find: "Look up", owner: "Owner", child_safety: "Child safety", games: "To check", money: "Money", money_held: "Held payouts",
+    desk: "Desk", find: "Look up", owner: "Owner", child_safety: "Child safety", games: "To check", help: "Help", money: "Money", money_held: "Held payouts",
     reports: "Reports", held: "Held", safety: "Safety",
     set_up: "Set up", ai: "Our AI", people: "Staff", first_week: "My first week", practice: "Practice", how: "How we do it",
     record: "Record", sign_in: "Staff sign-in",
@@ -147,12 +147,12 @@ export const words = {
     waiting: (n: number) => n === 1 ? "1 waiting" : `${n} waiting`, oldest: (age: string) => `Oldest: ${age}`,
     rows: {
       care: "Someone may need help", owner: "Things only you can do", asks: "Needs a second yes", games: "To check", reports: "Reports",
-      held: "Held pictures, links and posts", appeals: "Look again", lookOver: "Calls to look over", ai: "Check the AI",
+      held: "Held pictures, links and posts", appeals: "Look again", lookOver: "Calls to look over", ai: "Check the AI", chats: "People who asked for help",
       lostPhones: "Lost phones", suggestions: "Changes to How we do it",
     },
     none: {
       care: "Nobody", owner: "Nothing needs you", asks: "Nobody is asking", games: "All done", reports: "All done", held: "Nothing is held",
-      appeals: "Nobody is asking", lookOver: "All looked over", ai: "All checked this week", lostPhones: "Nobody", suggestions: "None",
+      appeals: "Nobody is asking", lookOver: "All looked over", ai: "All checked this week", chats: "Nobody is waiting", lostPhones: "Nobody", suggestions: "None",
     },
     checkLeft: (n: number, of: number) => `${n} of ${of} left this week`,
     away: {
@@ -168,7 +168,7 @@ export const words = {
     },
     // `refused` shows for a day after it last happened, so it says what goes on "while" it does, and never that it is over.
     stopped: {
-      words: stopped.words + goesOn + thenAgain("words"), pictures: stopped.pictures + thenAgain("pictures"), staff: stopped.staff + thenAgain("staff"),
+      words: stopped.words + goesOn + thenAgain("words"), pictures: stopped.pictures + thenAgain("pictures"), staff: stopped.staff + thenAgain("staff"), help: stopped.help + thenAgain("help"),
       rest_money: stopped.rest_money + thenAgain("rest_money"), rest_key: stopped.rest_key + thenAgain("rest_key"),
       purge: "An account that should be deleted by now is still here. Something they wrote could harm a child, and we have no locked copy of it yet. We try every hour. If this stays, our file storage may be down.",
       refused: "Our AI gave no answer we could use 5 times in a row. While that goes on, it takes breaks of 10 minutes and our free checker looks at new posts.",
@@ -703,6 +703,8 @@ export const words = {
       payoutAsked: (who: string, about: string) => `${who} asked Coinflow about ${about}`, payoutSaid: (who: string, about: string) => `${who} said yes to what Coinflow said about ${about}`,
       cashedOut: (who: string) => `${who} said yes to a cash-out by Ruken`, cashOutStopped: (who: string) => `${who} stopped a cash-out by Ruken`, rukenWay: (who: string) => `${who} said yes to another place for Ruken's money`, rukenKept: (who: string) => `${who} changed what Ruken keeps back`,
       moneyHeld: (who: string, about: string) => `${who} held ${about}`, moneyLetGo: (who: string, about: string) => `${who} said ${about} can be paid`, moneyFake: (who: string, about: string) => `${who} sent ${about} back to the pool`,
+      chatTaken: (who: string, about: string) => `${who} took the help chat of ${about}`, chatAnswered: (who: string, about: string) => `${who} answered the help chat of ${about}`,
+      chatHanded: (who: string, about: string) => `${who} handed the help chat of ${about} to Money`, chatClosed: (who: string, about: string) => `${who} closed the help chat of ${about} without an answer`, chatOpened: (who: string, about: string) => `${who} opened the help chat of ${about} again`,
       moneyAnswered: (who: string, about: string) => `${who} answered a money question of ${about}`,
       saidNo: (who: string, ask: string) => `${who} said no: ${ask}`, tookBack: (who: string, ask: string) => `${who} took back an ask: ${ask}`,
       storeOff: (who: string, about: string) => `${who} turned off the store of ${about}`, storeOn: (who: string, about: string) => `${who} turned on the store of ${about}`,
@@ -843,6 +845,11 @@ export const words = {
         title: "The AI hides clearly bad reported posts", line: "Off leaves reported posts up until a person looks", ask: "Turn hiding reported posts off?",
         off: "Reported posts stay up until a person looks.",
         back: "Turn hiding reported posts back on?", on: "The AI may hide a clearly bad reported post until a person looks.",
+      },
+      ai_help: {
+        title: "Ask Ruken's AI helper", line: "Off sends every help chat to a person", ask: "Turn the AI helper off?",
+        off: "Every help chat waits for a person in Help.",
+        back: "Turn the AI helper back on?", on: "The AI answers first again. A person takes over when it isn't sure, or when someone asks.",
       },
     },
     // The AI's switches for new posts, which are the owner's. `waits` says what each needs before it can go on.

@@ -43,6 +43,10 @@ for (const story of stories) {
     // Lazy cards can arrive after the screen behind them has already drawn a state.
     if (story.name.startsWith("FeedScreen TasteCard") || story.name === "Sent back ask to look again")
       await expect(page.getByRole("dialog")).toBeVisible();
+    if (story.name.startsWith("LookAgain, ")) {
+      await expect(page.locator("[data-look-again]")).toBeVisible();
+      if (/too many|asked before|too long/.test(story.name)) await expect(page.getByRole("dialog")).toBeVisible();
+    }
     if (story.title === "Profiles/MakerPage") {
       const states = new Map([
         ["pmenu open", "rest"], ["person member menu", "rest"], ["person restrict", "asking"],
@@ -80,6 +84,12 @@ for (const story of stories) {
     if (story.name.startsWith("sfriends ")) {
       await expect(page.locator("[data-friends-see]")).toHaveAttribute("data-state", story.name.split(" ")[1]!);
       await expect(page.getByRole("switch")).toHaveCount(3);
+    }
+    if (story.name.startsWith("snote ")) {
+      await expect(page.locator("[data-texts]")).toHaveAttribute("data-state", story.name.split(/[ ,]+/)[1]!);
+      await expect(page.getByRole("switch")).toHaveCount(4);
+      await expect(page.getByText("You texted STOP, so these are off")).toHaveCount(story.name.endsWith("stopped") ? 1 : 0);
+      await expect(page.getByText("we also can't text you about your account")).toHaveCount(story.name.endsWith("account stopped") ? 1 : 0);
     }
     if (story.name === "player friend" || story.name === "player friend long")
       await expect(page.getByRole("region", { name: "What friends see" }).getByRole("link")).toHaveCount(3);

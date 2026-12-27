@@ -96,7 +96,7 @@ export type SpotCheck = AiCallLine & { agreed: boolean | null };
 export type AiBudget = { limitMicros: number; spentMicros: number };
 
 /** What a call is for. `words` and `pictures` look at what people put on Ruken, and `staff` is the staff AI's own work. */
-export type AiLane = "words" | "pictures" | "staff";
+export type AiLane = "words" | "pictures" | "staff" | "help";
 /**
  * Why no money was set aside: this day's share of the limit, the words' share of it, or all of it is used up. `over` is a lane
  * that stopped itself, because a call of its kind cost more than was set aside for it.

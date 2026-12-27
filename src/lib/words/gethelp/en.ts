@@ -12,7 +12,7 @@ export const words = {
     hidden: "This answer was taken down.", hiddenMessage: "This message was taken down.", checking: "We're checking this message.",
     sent: (maker: string) => `${maker} has it. We'll tell you in your inbox when they answer.`,
     add: "Add more", waiting: (maker: string) => `${maker} hasn't answered in 2 days.`,
-    waitingHint: "You can add more, or look in Help.", help: "Help",
+    waitingHint: "You can add more, or look in Help.", help: "Help", ask: "Ask Ruken instead",
     fix: "That fixed it", reply: "Write back", report: "Report this answer",
     replyTo: (maker: string) => `Write back to ${maker}`, addTo: "Add to your question",
     write: "Write here…", failed: "That didn't send. Your words are still here.",

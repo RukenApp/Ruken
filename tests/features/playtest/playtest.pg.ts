@@ -6,7 +6,8 @@ import { gamePage, setPlaytestAsking } from "../../../src/features/games/games.t
 import { feedRepository } from "../../../src/features/feed/repository.ts";
 import { playRepository } from "../../../src/features/play/repository.ts";
 import { recordBeat, startPlay } from "../../../src/features/play/sessions.ts";
-import { playtests, playtestsOf } from "../../../src/features/playtest/playtest.ts";
+import { inviteFriend, playtests, playtestsOf } from "../../../src/features/playtest/playtest.ts";
+import { load as room } from "../../../src/routes/make/[game]/playtesters/+page.server.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -48,6 +49,8 @@ it("only the owner can read or change a game, even with a valid row ID from anot
       } as never);
       expect(response.status).toBe(404);
     }
+    // Another game of theirs that can be playtested.
+    await database.prisma.game.update({ where: { id: GAMES[0].id }, data: { releasedAt: new Date(+now + 1) } });
     await tests().manage(GAMES[0].slug, maker, { id, action: "yes" });
     const room = await tests().pageFor(slug, maker);
     expect(room.waiting[0]?.id).toBe(id);
@@ -111,6 +114,8 @@ it("restricts the badge, ask, link and play together and keeps rows at the openi
     const token = await link();
     const game = GAMES[0];
     await setPlaytestAsking(game.id, true);
+    // One with no day of its own comes out when Ruken opens.
+    await db.game.update({ where: { id: game.id }, data: { releasedAt: null } });
     for (const [ageRating, ageBand] of [["age_16", "under16"], ["age_18", "under16"], ["age_18", "under18"]] as const) {
       const viewer = { ...player, ageBand };
       await db.game.update({ where: { id: gameId }, data: { ageRating, playtestAsking: true,
@@ -127,12 +132,48 @@ it("restricts the badge, ask, link and play together and keeps rows at the openi
     await tests(now).openLink(token, player);
     expect(await tests(now).viewOf(slug, player)).toMatchObject({ action: "play" });
     expect(await db.playtester.count({ where: { userId: player.userId } })).toBe(1);
-    await db.game.update({ where: { id: gameId }, data: { releasedAt: now } });
+    await db.game.update({ where: { id: gameId }, data: { releasedAt: null } });
     expect((await tests(new Date(+now + 1)).viewOf(slug, player)).action).toBe("play");
     expect((await tests(now).viewOf(slug, player)).action).toBe("none");
     expect(await tests(now).playtestBadgesForViewer([game.id, gameId], null)).toEqual(new Set());
     expect(await tests(now).change(slug, player, "leave")).toBeNull();
     expect(await db.playtester.count({ where })).toBe(1);
+  });
+});
+
+it("ends a playtest the moment its game comes out, whether or not Ruken is open", async () => {
+  await request(async () => {
+    const db = database.prisma, waits = "seed-member-two", old = new Date(+now - 1000);
+    await db.game.update({ where: { id: gameId }, data: { ageRating: "age_12", contentMarks: [], playtestAsking: true, releasedAt: new Date(+now + 1) } });
+    await db.playtester.deleteMany({ where: { gameId } });
+    await db.playtester.createMany({ data: [{ ...where, state: "in", via: "ask", askedAt: old, decidedAt: old }, { gameId, userId: waits, state: "asked", via: "ask", askedAt: old }] });
+    const token = await link(), before = await db.playtester.findMany({ where: { gameId }, orderBy: { id: "asc" } });
+    const asker = before.find(row => row.userId === waits)!.id, late = { ...player, userId: "seed-member-one" };
+    expect(await tests().viewOf(slug, player)).toMatchObject({ action: "play" });
+
+    await db.game.update({ where: { id: gameId }, data: { releasedAt: now } });
+    for (const opensAt of [null, new Date(+now + 1000), now]) {
+      const service = tests(opensAt);
+      for (const viewer of [null, player, late, { ...player, userId: maker }]) expect(await service.viewOf(slug, viewer)).toEqual({ badge: false, action: "none" });
+      expect(await service.playtestBadgesForViewer([gameId], null)).toEqual(new Set());
+      expect((await playtestsOf(player, opensAt, now)).some(game => game.slug === slug)).toBe(false);
+      // Nobody asks, and nobody is let in, by a yes or by a link that still leads to the game.
+      expect(await service.change(slug, late, "ask")).toBeNull();
+      expect(await service.openLink(token, late)).toBe(slug);
+      for (const action of [{ id: asker, action: "yes" }, { asking: true }, { link: "new" }] as const)
+        await expect(service.manage(slug, maker, action)).rejects.toMatchObject({ status: 404 });
+      await expect(service.inviteRoom(slug, maker)).rejects.toMatchObject({ status: 404 });
+    }
+    const friend = (await db.makerPage.findUniqueOrThrow({ where: { userId: player.userId } })).handle!;
+    expect(await inviteFriend(maker, crypto.randomUUID(), slug, friend, null, clock)).toBe(404);
+    expect(await db.playtester.findMany({ where: { gameId }, orderBy: { id: "asc" } })).toEqual(before);
+
+    // The maker's old address of the room leads to the game's own, and nobody else learns the game is theirs.
+    await db.game.update({ where: { id: gameId }, data: { releasedAt: new Date("2020-01-01") } });
+    const open = (viewer: object) => room({ params: { game: slug }, url: new URL("https://ruken.test/make/x"), request: new Request("https://ruken.test/make/x"), setHeaders() {}, locals: { viewer, root: { opensAt: null } } } as never);
+    await expect(open({ ...player, userId: maker })).rejects.toMatchObject({ status: 303, location: "/make/" + slug });
+    await expect(open(player)).rejects.toMatchObject({ status: 404 });
+    await db.game.update({ where: { id: gameId }, data: { releasedAt: new Date("2027-06-01") } });
   });
 });
 

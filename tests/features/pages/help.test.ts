@@ -78,5 +78,6 @@ it("says when a maker is paid only where somebody can be", async () => {
 
 it("keeps private contacts and deferred answers out of public Help", () => {
   const open = { ...words.answers, mpaid: undefined };
-  expect(JSON.stringify({ ...words, answers: open })).not.toMatch(/@|\d{3}[) -]+\d{3}-\d{4}|npx ruken|inbox|ask ruken|text help|did this help|refund|extras|when do i get paid|cancel my membership/i);
+  // Ask Ruken has its own card, which the page shows only once the help chat is open.
+  expect(JSON.stringify({ ...words, ask: undefined, answers: open })).not.toMatch(/@|\d{3}[) -]+\d{3}-\d{4}|npx ruken|inbox|ask ruken|text help|did this help|refund|extras|when do i get paid|cancel my membership/i);
 });
