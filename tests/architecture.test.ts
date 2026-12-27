@@ -299,7 +299,7 @@ const feedStrays = (changed?: Source) => reach(["src/features/feed/feed.browser.
 /** What a person who opens the feed waits for: nothing in it is behind a tap. */
 const FIRST_LOAD = ["src/features/feed/feed.browser.ts", "src/routes/+layout.svelte", "src/routes/feed/+layout.svelte", "src/routes/feed/+page.svelte"];
 const firstLoadStrays = (changed?: Source) => reach(FIRST_LOAD, staticImports, changed).filter(path => outsideFeed.test(path) ||
-  /^src\/(?:features\/(?:kit|store|money|creators|sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:store|selling|money|moneypages|moneydesk|creators|creatordesk|actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff|public|makerpages|company))\//.test(path));
+  /^src\/(?:features\/(?:kit|store|money|creators|sends|reviews|talks|you|pages|inbox|gethelp|staff|record)|lib\/words\/(?:email|store|selling|money|moneypages|moneydesk|creators|creatordesk|actions|sends|gamepage|reviews|talks|you|site|legal|help|inbox|gethelp|staff|public|makerpages|company))\//.test(path));
 
 it("the feed never loads the store, the kit, the money or their words, at first or behind a tap", () => {
   expect(feedStrays()).toEqual([]);

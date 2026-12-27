@@ -17,6 +17,7 @@
   import TextField from "../../lib/ui/TextField.svelte";
   import TwoWays from "../../lib/ui/TwoWays.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickEmailWords } from "../../lib/words/email/index.ts";
   import { dialedNumber, rejectedCode } from "./getting-in.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { resolve } from "$app/paths";
@@ -26,6 +27,7 @@
   const formId = $props.id();
   const words = getWords();
   const w = words.gettingIn;
+  const e = pickEmailWords(words.locale);
   type Sheet = keyof typeof w.title;
   /** What they sign in with. Both go through the same cards and the same checks. */
   type Way = "phone" | "email";
@@ -48,10 +50,10 @@
   let way = $state<Way>(initial?.way ?? "phone");
   /** Whether "Use email" was pressed. It goes away with the press, so the caret moves to the box it made. */
   let toEmail = $state(false);
-  const ways = [{ value: "phone", label: w.ways.phone }, { value: "email", label: w.ways.email }] as const;
+  const ways = [{ value: "phone", label: e.ways.phone }, { value: "email", label: e.ways.email }] as const;
   /** The words that depend on the way. */
-  const by = $derived(way === "email" ? { ...w, ...w.byEmail, title: { ...w.title, ...w.byEmail.title } } : w);
-  const codeWords = $derived(way === "email" ? { ...words.code, ...words.code.byEmail } : words.code);
+  const by = $derived(way === "email" ? { ...w, ...e.gettingIn, title: { ...w.title, ...e.gettingIn.title } } : w);
+  const codeWords = $derived(way === "email" ? { ...words.code, ...e.code } : words.code);
   let phone = $state(initial?.phone ?? "");
   let email = $state(initial?.email ?? "");
   let password = $state(initial?.password ?? "");
@@ -80,7 +82,7 @@
   const picksWay = $derived(sheet === "signin" || sheet === "signup" || sheet === "forgot" || sheet === "parent");
   let picker = $state<{ part: Part; choices: Choice[] } | null>(null);
   const labels = $derived({ month: words.field.month, day: words.field.day, year: words.field.year,
-    country: asksCountry ? w.live : w.country, region: w[selected.subdivisionKind ?? "region"] });
+    country: asksCountry ? e.live : w.country, region: w[selected.subdivisionKind ?? "region"] });
   if (initial?.state === "yrpick") picker = { part: "year", choices: years.map(y => ({ value: String(y), label: String(y) })) };
   if (initial?.state === "ccpick" || initial?.state === "pickc") picker = { part: "country", choices: untrack(() => places) };
   if (initial?.state === "pick") picker = { part: "region", choices: untrack(() => regions) };
@@ -104,7 +106,7 @@
   const codeState = $derived<CodeState>(drawn === "old" ? "tooOld" : drawn === "many" ? "tooMany" :
     drawn === "wrong" || drawn === "resent" || drawn === "checking" ? drawn : $challenge);
   const fresh = $derived(sheet === "signup" || sheet === "newpw");
-  const badName = $derived(way === "email" ? words.field.emailWrong : words.field.phoneTooShort);
+  const badName = $derived(way === "email" ? e.wrong : words.field.phoneTooShort);
   const nameError = $derived(reason === "badphone" ? badName :
     reason === "taken" || reason === "own" || reason === "nophone" ? by[reason] : undefined);
 
@@ -298,7 +300,7 @@
         {#if sheet === "parent"}<p>{w.ask}</p>{/if}
         {#if picksWay}
           {@const parent = sheet === "parent"}
-          <div class="way"><TwoWays label={w.way} {ways} bind:value={way} onchange={() => { toEmail = false; edit(); }} /></div>
+          <div class="way"><TwoWays label={e.way} {ways} bind:value={way} onchange={() => { toEmail = false; edit(); }} /></div>
           {#if way === "email"}
             <TextField label={parent ? by.parentPhone : words.field.email} labelAloud={!parent} type="email" inputmode="email" bind:value={email}
               autocomplete={parent ? "off" : "email"} placeholder={parent ? by.parentPhone : by.phoneHint} error={nameError} focusNow={toEmail} />
@@ -319,11 +321,11 @@
         {#if sheet === "signup"}
           <BirthdayField label={w.birthday} {years} bind:day bind:month bind:year onlist={list} error={reason === "nobday" ? w.nobday : undefined} />
           {#if asksCountry}
-            <div class="region field live">{w.live}<ListPick label={w.live} choices={places} value={selected.code} onopen={() => list("country", places)} /></div>
+            <div class="region field live">{e.live}<ListPick label={e.live} choices={places} value={selected.code} onopen={() => list("country", places)} /></div>
           {/if}
           {#if asksRegion}{@render regionPick()}{/if}
           {#if way === "phone" && selected.code === "CN"}
-            <p>{w.texts} <Button variant="link" onclick={() => { way = "email"; toEmail = true; edit(); }}>{w.useEmail}</Button></p>
+            <p>{e.texts} <Button variant="link" onclick={() => { way = "email"; toEmail = true; edit(); }}>{e.useEmail}</Button></p>
           {:else if !reason || reason === "blank"}<p class="explain">{by.hint(minAge)}</p>{/if}
         {:else if sheet === "name"}
           <TextField label={w.display} bind:value={name} most={40} />
@@ -331,7 +333,7 @@
             picked={reason === "picked"} oninput={(value) => { if (suggestions.includes(value)) reason = "picked"; }} />
           {#if reason === "badaddr"}<FieldError text={w.badaddr} />{:else if reason !== "taken"}<p>{w.nameHint}</p>{/if}
         {:else if sheet === "about"}
-          <p>{cameBack ? w.byEmail.guessed : by.guessed}</p>
+          <p>{cameBack ? e.gettingIn.guessed : by.guessed}</p>
           <div>{w.country}<ListPick label={w.country} choices={places} value={selected.code} onopen={() => list("country", places)} /></div>
           {#if asksRegion}{@render regionPick()}{/if}
           <p>{w.birthday} <strong>{birthday}</strong></p><p>{w.placeHint}</p>
@@ -372,7 +374,7 @@
               {:else if codeState !== "tooOld"}
                 <Button variant="quiet" state={wait || busy ? "disabled" : "rest"} onclick={() => submit(true)}>{wait ? words.code.wait(wait) : words.code.again}</Button>
               {/if}
-              <Button variant="quiet" onclick={changeNumber}>{sheet === "nocountry" && way === "email" ? w.changeCountry : codeWords.changeNumber}</Button>
+              <Button variant="quiet" onclick={changeNumber}>{sheet === "nocountry" && way === "email" ? e.changeCountry : codeWords.changeNumber}</Button>
             </div>
           {/if}
         </div>

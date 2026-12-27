@@ -13,6 +13,7 @@
   import TextField from "../../lib/ui/TextField.svelte";
   import TwoWays from "../../lib/ui/TwoWays.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickEmailWords } from "../../lib/words/email/index.ts";
   import { change, type Settings } from "./settings.ts";
   import { dialedNumber } from "./getting-in.ts";
   import { COUNTRIES } from "./countries.ts";
@@ -24,7 +25,7 @@
     settings: Settings; section: Edit; sample?: "phone" | "email" | "confirm" | "ask";
     onback: () => void; onclose: () => void; onlanguage: () => void;
   } = $props();
-  const words = getWords(), w = words.settings, a = words.gettingIn;
+  const words = getWords(), w = words.settings, a = words.gettingIn, e = pickEmailWords(words.locale);
   const initial = untrack(() => settings);
   const formId = $props.id();
   let step = $state<Step>(untrack(() => sample ?? (section === "phone" || section === "email" ? "current" : section)));
@@ -36,7 +37,7 @@
   let email = $state(untrack(() => sample === "confirm" ? "rosa@example.com" : ""));
   /** A new phone number or email, or a parent's: which one is being typed. */
   let way = $state<"phone" | "email">(untrack(() => section === "email" ? "email" : "phone"));
-  const ways = [{ value: "phone", label: a.ways.phone }, { value: "email", label: a.ways.email }] as const;
+  const ways = [{ value: "phone", label: e.ways.phone }, { value: "email", label: e.ways.email }] as const;
   /** Their codes go to the phone, or to the email of someone who has no phone. */
   const phoneless = !initial.ending;
   const adds = $derived(way === "email" ? !initial.email : phoneless);
@@ -47,18 +48,18 @@
   let busy = $state(false), saved = $state(false), reason = $state("");
   const checking = $derived(step === "check" || step === "confirm");
   const number = $derived(way === "email" ? email.trim() : dialedNumber(country.dialing, phone));
-  const by = $derived(way === "email" ? { ...a, ...a.byEmail, title: { ...a.title, ...a.byEmail.title } } : a);
-  const codeWords = $derived((step === "check" ? phoneless : way === "email") ? { ...words.code, ...words.code.byEmail } : words.code);
-  const badName = $derived(way === "email" ? words.field.emailWrong : words.field.phoneTooShort);
+  const by = $derived(way === "email" ? { ...a, ...e.gettingIn, title: { ...a.title, ...e.gettingIn.title } } : a);
+  const codeWords = $derived((step === "check" ? phoneless : way === "email") ? { ...words.code, ...e.code } : words.code);
+  const badName = $derived(way === "email" ? e.wrong : words.field.phoneTooShort);
   const titles = $derived({ name: w.name, phone: w.phone, email: words.field.email, current: w.first, password: a.password, forgot: a.title.forgot,
-    check: phoneless ? a.byEmail.title.code : a.title.code, confirm: by.title.code, reset: a.title.newpw, ask: a.title.parent, feed: w.feed });
-  const title = $derived(!saved ? titles[step] : step === "name" ? w.savedName : step === "confirm" ? way === "email" ? adds ? w.email.added : w.email.changed : adds ? w.addedPhone : w.savedPhone : w.savedPassword);
+    check: phoneless ? e.gettingIn.title.code : a.title.code, confirm: by.title.code, reset: a.title.newpw, ask: a.title.parent, feed: w.feed });
+  const title = $derived(!saved ? titles[step] : step === "name" ? w.savedName : step === "confirm" ? way === "email" ? adds ? e.settings.added : e.settings.changed : adds ? e.settings.addedPhone : w.savedPhone : w.savedPassword);
   const status = $derived(busy ? "saving" : reason ? "failed" : saved ? "saved" : checking ? "code" : "rest");
   const error = $derived(({ wrongpw: a.wrongpw, locked: a.locked, short: a.short, many: a.many, old: words.code.tooOld,
-    wrong: codeWords.wrong, shortph: badName, usedph: way === "email" ? w.email.used : w.usedph, shutph: w.shutph,
+    wrong: codeWords.wrong, shortph: badName, usedph: way === "email" ? e.settings.used : w.usedph, shutph: w.shutph,
     own: by.own, invalid: w.invalid, badaddr: w.badaddr, expired: w.expired, noconn: a.noconn,
     "bad-phone": badName, "too-many": a.many, "not-sent": by.parentFailed } as Record<string, string>)[reason] ?? words.common.didntSave);
-  const primary = $derived(checking ? words.code.check : step === "current" ? a.next : step === "phone" || step === "email" ? by.text : step === "forgot" ? phoneless ? a.byEmail.text : a.text :
+  const primary = $derived(checking ? words.code.check : step === "current" ? a.next : step === "phone" || step === "email" ? by.text : step === "forgot" ? phoneless ? e.gettingIn.text : a.text :
     step === "ask" ? by.parent : step === "feed" ? parent === "waiting" ? w.cancel : parent === "no" ? w.again : a.title.parent : words.cookies.save);
 
   const controller = new AbortController();
@@ -159,32 +160,32 @@
   <Card open look="solid" {title} onback={back} {onclose} {onlanguage}>
     <form inert={busy} novalidate id={formId} data-state={status} data-settings={step} onsubmit={event => { event.preventDefault(); void submit(); }}>
       {#if saved}
-        <p role="status">{step === "name" ? w.page(handle) : step !== "confirm" ? w.nextPassword : adds ? w.addedLine[way === "email" ? "phone" : "email"](number) : way === "email" ? w.email.changedLine(number) : w.changedPhone(number)}</p>
+        <p role="status">{step === "name" ? w.page(handle) : step !== "confirm" ? w.nextPassword : adds ? e.settings.addedLine[way === "email" ? "phone" : "email"](number) : way === "email" ? e.settings.changedLine(number) : w.changedPhone(number)}</p>
       {:else if step === "name"}
         <TextField label={w.display} bind:value={name} most={40} />
         <AddressField label={a.address} bind:value={handle} taken={reason === "taken"} {suggestions} oninput={checkAddress}
           checked={available === handle && !!handle} />
         {#if settings.addressNote}<p data-address-note>{settings.addressNote}</p>{/if}
       {:else if step === "current"}
-        <p>{way === "email" ? adds ? w.email.why : w.email.whyChange : adds ? w.whyNoPhone : w.why}</p>
+        <p>{way === "email" ? adds ? e.settings.why : e.settings.whyChange : adds ? e.settings.whyNoPhone : w.why}</p>
         <PasswordField label={a.yourPassword} bind:value={password} />
       {:else if step === "phone" || step === "email" || step === "ask"}
         {#if step === "ask"}
           <p>{w.ask}</p>
-          <TwoWays label={a.way} {ways} bind:value={way} onchange={() => reason = ""} />
-        {:else}<p>{step === "email" ? adds ? w.email.none : w.email.now(settings.email) : adds ? w.noPhone : w.number(settings.ending)}</p>{/if}
+          <TwoWays label={e.way} {ways} bind:value={way} onchange={() => reason = ""} />
+        {:else}<p>{step === "email" ? adds ? e.settings.none : e.settings.now(settings.email) : adds ? e.settings.noPhone : w.number(settings.ending)}</p>{/if}
         {#if way === "email"}
-          <TextField label={step === "ask" ? by.parentPhone : w.email.field} type="email" inputmode="email" autocomplete={step === "ask" ? "off" : "email"} bind:value={email} />
+          <TextField label={step === "ask" ? by.parentPhone : e.settings.field} type="email" inputmode="email" autocomplete={step === "ask" ? "off" : "email"} bind:value={email} />
         {:else}
           <PhoneField label={step === "ask" ? a.parentPhone : w.newPhone} country={country.dialing}
             bind:value={phone} oncountry={() => picking = true} />
         {/if}
-        {#if step !== "ask"}<p>{way === "email" ? w.email.check : w.checkPhone}</p>{/if}
+        {#if step !== "ask"}<p>{way === "email" ? e.settings.check : w.checkPhone}</p>{/if}
       {:else if checking}
-        <p>{step === "confirm" ? by.sent(number) : phoneless ? w.email.sent(settings.email) : w.sent(settings.ending)}</p>
+        <p>{step === "confirm" ? by.sent(number) : phoneless ? e.settings.sent(settings.email) : w.sent(settings.ending)}</p>
         <CodeBoxes fieldsOnly label={codeWords.label} bind:value={code} />
       {:else if step === "forgot"}
-        <p>{phoneless ? w.email.forgot(settings.email) : w.forgot(settings.ending)}</p>
+        <p>{phoneless ? e.settings.forgot(settings.email) : w.forgot(settings.ending)}</p>
       {:else if step === "password" || step === "reset"}
         {#if step === "password"}<PasswordField label={w.current} bind:value={password} />{/if}
         <PasswordField fresh label={a.newPassword} bind:value={fresh} hint={a.passwordHint} />

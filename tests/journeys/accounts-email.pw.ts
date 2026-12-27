@@ -4,12 +4,13 @@ import { settingsFixture } from "../support/settings.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { words } from "../../src/lib/words/en.ts";
+import { words as emailWords } from "../../src/lib/words/email/en.ts";
 
 // Joining, signing in and the rest with an email address and no phone number.
-const w = words.gettingIn, by = w.byEmail, mail = words.settings.email;
+const w = words.gettingIn, by = emailWords.gettingIn, mail = emailWords.settings;
 /** A box by its label, which can also hold a Show button, a count or what is wrong. */
 const field = (page: Page, name: string) => page.getByLabel(name).and(page.locator("input"));
-const byEmail = (page: Page) => page.getByRole("group", { name: w.way }).getByRole("button", { name: w.ways.email }).click();
+const byEmail = (page: Page) => page.getByRole("group", { name: emailWords.way }).getByRole("button", { name: emailWords.ways.email }).click();
 /** A made-up inbox no other journey running now can have: `phone` is this journey's own. */
 const inboxFor = (phone: string, name: string) => `${name}${phone.slice(1)}@example.com`;
 async function pick(page: Page, label: string | RegExp, choice: string) {
@@ -30,15 +31,15 @@ test("a teen joins with an email, asks a parent by email, forgets the password a
     await pick(page, words.field.month, "January");
     await pick(page, words.field.day, "1");
     await pick(page, words.field.year, String(new Date().getFullYear() - 15));
-    await pick(page, new RegExp("^" + w.live), "United States");
+    await pick(page, new RegExp("^" + emailWords.live), "United States");
     await button(by.text).click();
     await state("signup", "badphone");
-    await expect(page.getByRole("alert")).toHaveText(words.field.emailWrong);
+    await expect(page.getByRole("alert")).toHaveText(emailWords.wrong);
     await field(page, words.field.email).fill(" " + email.toUpperCase());
     await button(by.text).click();
     await state("code", "waiting");
     await expect(page.getByRole("dialog").getByRole("heading")).toHaveText(by.title.code);
-    await field(page, words.code.byEmail.label).fill(await readCode(email));
+    await field(page, emailWords.code.label).fill(await readCode(email));
     await state("name", "blank");
     await field(page, w.display).fill("River");
     await page.getByLabel(w.address).fill("mail" + phone.slice(-2));
@@ -67,7 +68,7 @@ test("a teen joins with an email, asks a parent by email, forgets the password a
     await field(page, words.field.email).fill(email);
     await button(by.text).click();
     await state("newpw", "waiting");
-    await field(page, words.code.byEmail.label).fill(await readCode(email));
+    await field(page, emailWords.code.label).fill(await readCode(email));
     await field(page, w.newPassword).fill("newpassword");
     await button(w.save).click();
     await expect(page).toHaveURL(/\/feed$/);
@@ -97,10 +98,10 @@ test("someone with a phone number adds an email in Settings, then signs in with 
     await field(page, mail.field).fill(email);
     await button(by.text).click();
     await waitForState(page.locator('[data-settings="confirm"]'), "code");
-    await field(page, words.code.byEmail.label).fill(await readCode(email));
+    await field(page, emailWords.code.label).fill(await readCode(email));
     await button(words.code.check).click();
     await waitForState(page.locator("form[data-settings]"), "saved");
-    await expect(page.getByText(words.settings.addedLine.phone(email))).toBeVisible();
+    await expect(page.getByText(mail.addedLine.phone(email))).toBeVisible();
     await expect.poll(async () => (await text())?.body).toContain("email changed");
     await button(words.common.done).click();
     await expect(row).toContainText("da•••@example.com");
@@ -122,10 +123,10 @@ test("a closed country takes an email to tell, and China points to email", async
   try {
     await openApp(page, "/sign-up");
     await pick(page, /^Country code/, "China");
-    await button(w.useEmail).press("Enter");
+    await button(emailWords.useEmail).press("Enter");
     // The button goes away with the press, so the keys go on from the box it made.
     await expect(field(page, words.field.email)).toBeFocused();
-    await expect(page.getByRole("dialog").getByRole("button", { name: w.live + ", China" })).toBeVisible();
+    await expect(page.getByRole("dialog").getByRole("button", { name: emailWords.live + ", China" })).toBeVisible();
     await field(page, words.field.email).fill(email);
     await button(by.text).click();
     await state("nocountry", "country-closed");
