@@ -103,13 +103,13 @@ it("says each person's first play once, as parts of the groups of 10 or more, an
     }
     expect(await deeper()).toMatchObject({
       since: null,
-      sources: [{ key: "feed", share: 58 }, { key: "search", share: 42 }],
+      sources: [{ key: "feed", share: 50 }, { key: "search", share: 50 }],
       // 4 on a computer stay out of the whole too.
       devices: [{ key: "phone", share: 100 }, { key: "computer", share: few }],
       // 3 and 6 are too few each, and together too.
       places: [{ key: "US", share: 100 }, { key: "other", share: few }],
       feed: { shown: 30, watched: 10, played: 10, stayed: 10, ofWatched: 100, ofPlayed: 100 },
-      clips: [{ shape: "wide", n: 1, shown: 10, tapped: null, best: false }, { shape: "upright", n: 1, shown: 10, tapped: 92, best: true }, { shape: "upright", n: 2, shown: few, tapped: null, best: false }],
+      clips: [{ shape: "wide", n: 1, shown: 10, tapped: null, best: false }, { shape: "upright", n: 1, shown: 10, tapped: 100, best: true }, { shape: "upright", n: 2, shown: few, tapped: null, best: false }],
     });
     expect((await deeper("all")).feed.shown).toBe(30);
     expect(await numbers(slug, makerUserId, "7d", { clock })).not.toHaveProperty("deeper");
@@ -143,6 +143,27 @@ it("gives no small group away: every count is to the nearest 10, so what is left
     await db.clipDay.createMany({ data: [{ gameId: other.id, clip: "upright-" + "9".repeat(16), day, shown: 100, watched: 40, played: 20 }, { gameId: other.id, clip: "upright-" + "8".repeat(16), day, shown: 3, watched: 1, played: 1 }] });
     const { feed, clips } = (await read("7d")).deeper;
     expect([feed.shown, feed.watched, feed.played, clips[0]!.shown]).toEqual([100, 40, 20, 100]);
+  });
+}, 30_000);
+
+it("says the same after one more play, in every percent and in the time too, and nothing of the one person who didn't come back", async () => {
+  await request(async () => {
+    const other = await db.game.findFirstOrThrow({ where: { state: "live", id: { not: gameId }, livePullId: { not: null }, playSessions: { none: {} } }, select: { id: true, slug: true, makerUserId: true, livePullId: true } });
+    const game = { gameId: other.id, pullId: other.livePullId! };
+    const one = async (i: number, minutes: number) => {
+      const userId = await person(i < 30 ? "US" : "MX");
+      await keepWhatBrought(await play(userId, { game, ago: 3, minutes }), i < 30 ? "feed" : "search", "phone");
+      return userId;
+    };
+    for (let i = 0; i < 50; i++) {
+      const userId = await one(i, 6);
+      if (i) await play(userId, { game, ago: 2, minutes: 0 });
+    }
+    const read = async () => await numbers(other.slug, other.makerUserId, "7d", { clock, deeper: true }) as { retention: object; timePerPlayerMs: number; deeper: Deeper };
+    const before = await read();
+    expect(before).toMatchObject({ retention: { nextDay: 100 }, timePerPlayerMs: 360_000, deeper: { sources: [{ key: "feed", share: 60 }, { key: "search", share: 40 }], places: [{ key: "US", share: 60 }, { key: "MX", share: 40 }] } });
+    await one(50, 20);
+    expect(await read()).toEqual(before);
   });
 }, 30_000);
 

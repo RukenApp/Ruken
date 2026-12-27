@@ -380,7 +380,7 @@ it("prints what brought players and how each clip did, and nothing of it where R
   const deeper = { since: "2027-01-01", feed: { shown: 400, watched: 90, played: 12, stayed: few, ofWatched: 13, ofPlayed: null },
     clips: [{ shape: "upright", n: 1, shown: 300, tapped: 4, best: true }, { shape: "wide", n: 1, shown: 100, tapped: null, best: false }, { shape: "wide", n: 2, shown: few, tapped: null, best: false }],
     sources: [{ key: "maker_page", share: 100 }, { key: "friend", share: few }], devices: [{ key: "tablet", share: 100 }], places: [{ key: "MX", share: 60 }, { key: "other", share: 40 }] };
-  const answers: object[] = [{ ...row, deeper, reviews }, row, { ...row, reviews: { score: null, before: null, fresh: 2, all: 2 } }];
+  const answers: object[] = [{ ...row, deeper, reviews }, row, { ...row, reviews: { score: null, before: null, fresh: 2, all: 2 } }, { ...row, reviews: { score: 4.6, before: null, fresh: null, all: 128 } }, { ...row, reviews: "failed" }];
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => Response.json(answers.shift()) });
   try {
     const before = "Players: 24 (+4%)\nBack next day: 38%\nGames like it: about 30% back next day\n", after = "2027-01-02 · Fewer than 10\n";
@@ -401,5 +401,7 @@ Reviews: 4.6 stars, was 4.5 · 14 new · 128 in all
 ` + after);
     expect(await cli(server.port!, "numbers pond")).toBe(before + after);
     expect(await cli(server.port!, "numbers pond")).toBe(before + "Reviews: 2 new · 2 in all\n" + after);
+    expect(await cli(server.port!, "numbers pond")).toBe(before + "Reviews: 4.6 stars · 128 in all\n" + after);
+    expect(await cli(server.port!, "numbers pond")).toBe(before + "Reviews: they didn't load. Try again in a minute.\n" + after);
   } finally { server.stop(true); }
 });

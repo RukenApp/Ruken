@@ -1,5 +1,5 @@
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
-import { tens } from "../../lib/tens.ts";
+import { percentOfTens, tens } from "../../lib/tens.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
 import { ownGameOr404 } from "./own-game.ts";
@@ -14,11 +14,12 @@ function figures(row: Awaited<ReturnType<typeof playerNumbers>>) {
   const count = (n: number) => tens(n) ?? w.few;
   function retention(days: number) {
     const group = row.retention.find(r => r.days === days);
-    return !group || group.returned < 10 ? w.few : Math.round(100 * group.returned / group.eligible);
+    return (group && percentOfTens(group.returned, group.eligible)) ?? w.few;
   }
+  // Whole minutes and rounded counts only, so one more play between two looks says nothing of who it was.
   return {
     peoplePlayed: count(row.played), newPlayers: count(row.newcomers), cameBack: count(row.played - row.newcomers),
-    timePerPlayerMs: row.played < 10 ? w.few : Math.round(row.ms / row.played),
+    timePerPlayerMs: row.played < 10 ? w.few : 60_000 * Math.round(row.ms / row.played / 60_000),
     newWishlists: count(row.wishlists), daily: row.daily.map(({ day, people }) => ({ day, people: count(people) })),
     retention: { nextDay: retention(1), afterWeek: retention(7), afterMonth: retention(30) },
   };

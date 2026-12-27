@@ -256,6 +256,10 @@ it("says a game's score, what it was before these days, and how many reviews are
     await add(1, now, true);
     expect(await scoreSince(game.id, since)).toEqual({ score: 4.2, before: 4, fresh: 2, all: 5 });
     // All time has nothing before it.
-    expect(await scoreSince(game.id, null)).toMatchObject({ score: 4.2, before: null, all: 5 });
+    expect(await scoreSince(game.id, null)).toEqual({ score: 4.2, before: null, fresh: null, all: 5 });
+    // Nobody kept what a review said before it was changed, so then there is nothing to compare with.
+    const older = await db().playerReview.findFirstOrThrow({ where: { gameId: game.id, madeAt: { lt: since } } });
+    await db().playerReview.update({ where: { id: older.id }, data: { stars: 1, changedAt: new Date(now) } });
+    expect(await scoreSince(game.id, since)).toMatchObject({ before: null, fresh: 2, all: 5 });
   });
 });

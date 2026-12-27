@@ -206,9 +206,9 @@
         {@render groups("devices", deep.devices.title, rows.devices)}
         {@render groups("places", deep.places.title, rows.places)}
       {/if}
-      {#if made === "failed"}
+      {#if made === "failed" && earned !== "failed"}
         <div class="panel group" data-made="failed"><h2>{deep.money.title}</h2><p>{list.didntLoad}</p></div>
-      {:else if money}
+      {:else if made !== "failed" && money}
         <div class="panel group" data-made>
           <h2>{deep.money.title}</h2>
           <ul class="hbars">
@@ -226,7 +226,7 @@
           <h2>{deep.reviews.title}</h2>
           {#if scored.score === null}<p class="hint">{deep.reviews.few}</p>
           {:else}<div class="split">{deep.reviews.score}<b>{stars(scored.score)}{#if scored.before !== null}{" · " + moved(scored.score, scored.before)}{/if}</b></div>{/if}
-          {#if figures.period !== "all"}<div class="split">{deep.reviews.fresh}<b>{display(scored.fresh)}</b></div>{/if}
+          {#if scored.fresh !== null}<div class="split">{deep.reviews.fresh}<b>{display(scored.fresh)}</b></div>{/if}
           <div class="split">{deep.reviews.all}<b>{display(scored.all)}</b></div>
         </div>
       {/if}

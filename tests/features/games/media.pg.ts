@@ -272,7 +272,7 @@ it("counts eligible players, attentive time, wishlists and return days and masks
       retention: { nextDay: 100, afterWeek: 100, afterMonth: 100 },
     });
     for (const period of ["7d", "28d"] as const) expect(await numbers(slug, makerUserId, period, { clock })).toMatchObject({
-      peoplePlayed: 10, newPlayers: "Fewer than 10", cameBack: 10, timePerPlayerMs: period === "7d" ? 75000 : 150000,
+      peoplePlayed: 10, newPlayers: "Fewer than 10", cameBack: 10, timePerPlayerMs: period === "7d" ? 60_000 : 180_000,
     });
     for (const value of [true, false]) {
       await setShowsPlayerCount(slug, makerUserId, value);

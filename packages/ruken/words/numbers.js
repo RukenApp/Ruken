@@ -7,8 +7,9 @@ export const numbers = {
   nextDay: "Back next day", afterWeek: "Back after a week", afterMonth: "Back after a month",
   /** @param {number} percent */
   alike: percent => `Games like it: about ${percent}% back next day`,
-  /** @param {{ score: number | null, before: number | null, fresh: number, all: number }} reviews */
-  reviews: ({ score, before, fresh, all }) => `Reviews: ${score === null ? "" : `${score} stars${before === null ? "" : `, was ${before}`} · `}${fresh} new · ${all} in all`,
+  reviewsFailed: "Reviews: they didn't load. Try again in a minute.",
+  /** @param {{ score: number | null, before: number | null, fresh: number | null, all: number }} reviews */
+  reviews: ({ score, before, fresh, all }) => `Reviews: ${score === null ? "" : `${score} stars${before === null ? "" : `, was ${before}`} · `}${fresh === null ? "" : `${fresh} new · `}${all} in all`,
   deeper: {
     /** @param {string} day */
     since: day => `Counted since ${day}:`,

@@ -1,3 +1,4 @@
+import { captureException } from "@sentry/sveltekit";
 import { daysOf, deeperOpen, numbers } from "../../../../../../features/games/games.ts";
 import { scoreSince } from "../../../../../../features/reviews/reviews.ts";
 import { problem } from "../../../api.server.ts";
@@ -8,6 +9,9 @@ export const GET = onGame(async ({ event, game, userId }) => {
   const period = days === "7" ? "7d" : days === "28" ? "28d" : days === "365" ? "12m" : days === "all" ? "all" : null;
   if (!period) return problem(400, "Choose 7, 28, 365 or all.");
   const [figures, reviews] = await Promise.all([numbers(game.slug, userId, period, { deeper: deeperOpen(event.locals.root) }),
-    scoreSince(game.id, period === "all" ? null : daysOf(period, null).start)]);
-  return Response.json(figures.state === "ready" && reviews.all ? { ...figures, reviews } : figures);
+    scoreSince(game.id, period === "all" ? null : daysOf(period, null).start).catch((cause: unknown) => {
+      captureException(cause);
+      return "failed" as const;
+    })]);
+  return Response.json(figures.state === "ready" && (reviews === "failed" || reviews.all) ? { ...figures, reviews } : figures);
 });

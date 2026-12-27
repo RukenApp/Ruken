@@ -42,7 +42,7 @@ it("makes a spreadsheet with everything the page shows, and no name a spreadshee
     '"People played each day","2027-03-02","Fewer than 10","people"', '"Do they come back?","Next day",38,"percent"', '"From the feed to playing","Saw a clip",18400,"times"',
     '"Your clips","Upright clip 1",12,"percent who tapped Play"', '"Your clips","Wide clip 1","Fewer than 10","times"', '"Where they came from","Sent by a friend","Fewer than 10","percent"', '"Where they live","Mexico",60,"percent"',
     '"Achievements","Most earned: Coin Keeper",64,"percent"', '"Money","Moss Pass",98.58,"US dollars"', '"Money","Moss Pass",31,"sold"', '"Money","Play time from members",51.3,"US dollars"',
-    '"Reviews","Score now",4.6,"stars"', '"Reviews","New reviews",14,"reviews"', `"What happens in your game","'=SUM(A1)",44,"times"`]) expect(lines).toContain(line);
+    '"Reviews","Score now",4.6,"stars"', '"Reviews","New reviews",14,"reviews"', '"Reviews","Score before",4.5,"stars"', '"Reviews","All reviews",128,"reviews"', `"What happens in your game","'=SUM(A1)",44,"times"`]) expect(lines).toContain(line);
   const closed = numbersFile({ game: { name: "Moss Runner", slug: "moss-runner" }, figures: { ...figures, deeper: null }, earned: null, made: null, scored: null, reported: null }, words).body;
   expect(closed).not.toContain("Your clips");
 });

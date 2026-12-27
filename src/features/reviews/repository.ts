@@ -332,12 +332,18 @@ export async function makerReviews(viewer: Player, game: string, cursor: string 
   return row ? reviewPage(viewer, row.slug, { sort: "newest", cursor }, clock, true) : null;
 }
 
-/** A game's score as its page says it, what it was before `start`, and how many reviews came since. A review that was changed counts as it is now. */
-export async function scoreSince(gameId: string, start: Date | null, db: Pick<Tx, "playerReview"> = prisma()): Promise<ScoreSince> {
-  const by = (since?: Prisma.DateTimeFilter) => db.playerReview.groupBy({ by: ["stars", "tellAFriend", "fromPlaytest"], where: { gameId, ...up, madeAt: since }, _count: true });
-  const [all, earlier] = await Promise.all([by(), start ? by({ lt: start }) : []]);
-  const now = reviewScore(all), before = reviewScore(earlier);
-  return { score: now.mean, before: before.mean, fresh: now.count - before.count, all: now.count };
+/**
+ * A game's score as its page says it, how many reviews came since `start`, and what the score was before. That is null when an older review
+ * was changed or hidden since, because nobody kept what it said.
+ */
+export async function scoreSince(gameId: string, start: Date | null): Promise<ScoreSince> {
+  const db = prisma(), by = (since?: Prisma.DateTimeFilter) => db.playerReview.groupBy({ by: ["stars", "tellAFriend", "fromPlaytest"], where: { gameId, ...up, madeAt: since }, _count: true });
+  const now = reviewScore(await by());
+  if (!start) return { score: now.mean, before: null, fresh: null, all: now.count };
+  const [earlier, moved] = await Promise.all([by({ lt: start }),
+    db.playerReview.count({ where: { gameId, madeAt: { lt: start }, OR: [{ changedAt: { gte: start } }, { hiddenAt: { gte: start } }] } })]);
+  const before = reviewScore(earlier);
+  return { score: now.mean, before: moved ? null : before.mean, fresh: now.count - before.count, all: now.count };
 }
 
 const snippet = (words: string) => [...words].slice(0, 100).join("");

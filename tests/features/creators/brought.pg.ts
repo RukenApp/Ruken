@@ -188,7 +188,7 @@ it("passes on the post and nothing else of an address, on every way to the game"
   });
 });
 
-it("has the addresses it had before while its gate is shut", async () => {
+it("passes on no post while its gate is shut", async () => {
   const root = { auth: { production: true } };
   if (gate(root, "brings")) return;
   const adult = await someone({ isMember: false, ageVerified: false }), member = await someone(), production = true, plain = encodeURIComponent("/play/" + game.slug), later: Later = [];
@@ -196,12 +196,16 @@ it("has the addresses it had before while its gate is shut", async () => {
     await expect(page(null, from(clip) + more, later, { production })).rejects.toMatchObject({ location: "/sign-in?next=" + plain });
     await expect(page(adult, from(clip) + more, later, { production })).rejects.toMatchObject({ location: "/join?next=" + plain });
     expect((await page(adult, from(clip) + more, later, { slug: "test-night", production })).gate?.next).toBe("/play/test-night?checked=1");
-    expect(await goesOn(member, `/play/${game.slug}?from=${clip}`, production)).toEqual({ name: game.name, slug: game.slug });
-    expect(await goesOn(member, "/play/test-night?from=" + clip, production)).toBeNull();
+    expect(await goesOn(member, `/play/${game.slug}?from=${clip}`, production)).toEqual({ name: game.name, slug: game.slug, href: "/play/" + game.slug });
+    expect(await goesOn(member, `/play/${game.slug}?from=${clip}&by=feed`, production)).toMatchObject({ href: `/play/${game.slug}?by=feed` });
+    expect(await goesOn(member, "/play/test-night?from=" + clip, production)).toMatchObject({ href: "/play/test-night" });
     // Nothing is even asked about who came.
     expect(await page(member, from(clip), later, { production })).toMatchObject({ play: { session: {} } });
   });
-  expect(later).toEqual([]);
+  // What is kept beside the play is only where they were, for the maker's Numbers.
+  expect(later).toHaveLength(1);
+  await inside(async () => { for (const keep of later) await keep(); });
+  expect(await brought(member)).toEqual([]);
 });
 
 it("opens the game before it keeps who came, and also when that can't be kept", async () => {
@@ -209,7 +213,8 @@ it("opens the game before it keeps who came, and also when that can't be kept", 
   await inside(async () => {
     expect(await page(who, from(clip), later)).toMatchObject({ play: { session: {} } });
     expect(await brought(who)).toEqual([]);
-    expect(later).toHaveLength(1);
+    // Who came, and where they were.
+    expect(later).toHaveLength(2);
   });
   const unlucky = await someone();
   let tried = 0;

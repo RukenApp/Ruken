@@ -120,7 +120,9 @@ test("Numbers says what made the money, the most first, and how the score moved"
   await expect(made.getByRole("listitem")).toHaveText([/−\$3\.19\s*0 sold/]);
   await expect(scored).toContainText("It has a score from 3 reviews on.");
   await open(page, "r-numbers money and reviews didn't load");
-  for (const card of [made, scored]) await expect(card).toContainText("That didn't load.");
+  // The amount on top has said so already.
+  await expect(made).toHaveCount(0);
+  await expect(scored).toContainText("That didn't load.");
 });
 
 test("a live game nobody played yet has one big button to share it", async ({ page }) => {

@@ -26,7 +26,7 @@ export type Earned = { cents: number; change: number | null } | "failed" | null;
 /** What made that money, the same as `Earned` in when there is none of it to say. */
 export type Made = { extras: { id: string; name: string; cents: number; sold: number }[]; pool: number | null } | "failed" | null;
 /** Its reviews, null for a game that has none, or "failed" when they couldn't be read. */
-export type Scored = { score: number | null; before: number | null; fresh: number; all: number } | "failed" | null;
+export type Scored = { score: number | null; before: number | null; fresh: number | null; all: number } | "failed" | null;
 
 /** The Money card's rows, the most first. The pool has no number sold. */
 export function moneyRows(made: Exclude<Made, "failed" | null>, w: NumbersWords) {

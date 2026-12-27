@@ -39,7 +39,9 @@ export function numbersFile({ game, figures, earned, made, scored, reported }: {
     }
     if (scored && scored !== "failed") {
       if (scored.score !== null) row(deep.reviews.title, deep.reviews.score, scored.score, sheet.stars);
-      row(deep.reviews.title, deep.reviews.fresh, scored.fresh, sheet.reviews);
+      if (scored.before !== null) row(deep.reviews.title, sheet.before, scored.before, sheet.stars);
+      if (scored.fresh !== null) row(deep.reviews.title, deep.reviews.fresh, scored.fresh, sheet.reviews);
+      row(deep.reviews.title, deep.reviews.all, scored.all, sheet.reviews);
     }
     if (reported && reported !== "failed") {
       for (const [label, award] of [[said.most, reported.most], [said.rarest, reported.rarest]] as const)
