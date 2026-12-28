@@ -30,24 +30,31 @@ export function newsMail(site: string, { email, news }: Pick<Due, "email" | "new
   };
 }
 
-/** Whether another email may still go after this answer. A refused address is about that address, and anything else says that Resend has a problem. */
-const onlyThisOne = (error: MailError) => [400, 422].includes(error.responseCode);
+/** Refused, and about that one address, so another may still go. */
+const ONLY_THIS_ONE = [400, 422];
+/** This many refused in a row are no longer about their addresses. */
+const MOST_REFUSED = 5;
+/** Refused before anything went. After any other answer the email may have gone. */
+const SURELY_NOT = [401, 403, 429, 503];
 
 /** Emails makers what happened to their games since they were last told. The hourly job calls it. */
 export async function sendNews(root: Pick<AppRoot, "auth" | "mailer" | "play">, clock: Clock = systemClock, since = NOTICES_SINCE): Promise<number> {
   if (!noticesOpen(root, since, clock)) return 0;
-  let sent = 0;
+  let sent = 0, refused: Due[] = [];
   for (const due of await dueNews(root.auth.production && since ? new Date(since) : null, clock)) {
     if (!await roomForNews(clock)) break;
     if (!await claimNews(due, clock)) continue;
     try {
       if (await root.mailer.send(newsMail(root.play.siteOrigin, due))) sent += 1;
+      refused = [];
     } catch (error) {
       console.error(`maker notices: one did not go: ${mailFailureCode(error)}`);
-      // With no answer it may have gone, so it isn't sent again.
-      if (!(error instanceof MailError)) break;
-      if (onlyThisOne(error)) continue;
-      await unclaimNews(due);
+      const code = error instanceof MailError ? error.responseCode : 0;
+      if (ONLY_THIS_ONE.includes(code)) {
+        refused.push(due);
+        if (refused.length < MOST_REFUSED) continue;
+        for (const one of refused) await unclaimNews(one);
+      } else if (SURELY_NOT.includes(code)) await unclaimNews(due);
       break;
     }
   }

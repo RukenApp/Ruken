@@ -467,3 +467,24 @@ it("reads what needs an Owner's OK through the CLI and MCP, and says yes only to
     expect(await cli(server.port!, "changes")).toBe(none + "\n");
   } finally { server.stop(true); }
 });
+
+it("sees what Ruken emails about and turns one off through the CLI and MCP, with the same requests", async () => {
+  const requests: string[] = [], path = "/api/v1/notices", rows = [{ kind: "help", title: "A player needs help", on: true }, { kind: "talks", title: "New talks", on: false }];
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    requests.push([request.method, new URL(request.url).pathname, request.method === "GET" ? "" : await request.text()].join(" ").trim());
+    return Response.json({ email: "mi•••@example.com", notices: rows });
+  } });
+  const list = "What we email to mi•••@example.com. It all stays in your Studio too.\nhelp · A player needs help · on\ntalks · New talks · off";
+  const cases = [
+    ["notices", "list_notices", {}, `GET ${path}`], ["notices set talks off", "set_notice", { kind: "talks", on: false }, `PUT ${path} {"kind":"talks","on":false}`],
+    ["notices set help on", "set_notice", { kind: "help", on: true }, `PUT ${path} {"kind":"help","on":true}`],
+  ] as const;
+  try {
+    for (const [command, name, args, request] of cases) {
+      expect(await cli(server.port!, command)).toBe(list + "\n");
+      const reply = JSON.parse(await cli(server.port!, "mcp", JSON.stringify({ id: 1, method: "tools/call", params: { name, arguments: args } }) + "\n")).result;
+      expect(reply).toEqual({ content: [{ type: "text", text: list }], isError: false });
+      expect(requests.splice(0), command).toEqual([request, request]);
+    }
+  } finally { server.stop(true); }
+});

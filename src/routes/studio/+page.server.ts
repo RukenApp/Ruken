@@ -33,7 +33,9 @@ export const load: PageServerLoad = async event => {
   // The games and the inbox are the studio's they work in. Money and clips are their own.
   const team = viewer.teams?.find(one => one.working), looks = team?.role === "numbers", works = team?.id ?? viewer.userId;
   const hand = looks || !team ? undefined : handOf(viewer.userId, team);
-  const [creator, count, told, money, asks] = await Promise.all([tile, makerGameCount(works), looks || hand?.edits ? 0 : studioInboxCount(works), pool || moneyOn(root) || sharesOpen(root) || fansOpen(root) ? moneyAtHome(event.locals, viewer.userId, languages, pool) : null, hand ? asksFor(works, hand) : []]);
-  const makes = !!count || viewer.teams?.some(one => one.role === "owner"), { title, tile: line } = pickNoticesWords(languages);
+  const owns = viewer.teams?.some(one => one.role === "owner");
+  // What Ruken emails them about is their own, whichever studio they work in.
+  const [creator, count, own, told, money, asks] = await Promise.all([tile, makerGameCount(works), team && !owns ? makerGameCount(viewer.userId) : 0, looks || hand?.edits ? 0 : studioInboxCount(works), pool || moneyOn(root) || sharesOpen(root) || fansOpen(root) ? moneyAtHome(event.locals, viewer.userId, languages, pool) : null, hand ? asksFor(works, hand) : []]);
+  const makes = owns || (team ? own : count) > 0, { title, tile: line } = pickNoticesWords(languages);
   return { notices: makes && viewer.ageBand === "adult" && noticesOpen(root) ? { title, line } : null, count, inboxCount: told + asks.length + (team ? 0 : money?.toLookAt ?? 0), name: team?.name ?? viewer.name, looks, studios: viewer.teams?.length ? pickStudiosWords(languages).tile.switch : null, money: money && money.way, creator };
 };

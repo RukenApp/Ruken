@@ -11,8 +11,8 @@ import { TestClock } from "../../support/test-clock.ts";
 
 const production = { auth: { production: true } }, preview = { auth: { production: false } };
 /** Changing a letter of these, or what is kept, needs the owner's yes. */
-const KEEP = "If you make games, we email you when something happens with them, like a question, a review, a sale or an answer from Ruken. You pick what we send in your Studio. We keep what you picked and when we last sent you news. We delete both with your account.";
-const RESEND = "Resend sends our emails: codes, notes about your account, news about games you make, and a teen's ask to their parent.";
+const KEEP = "If you make games, we email you when something happens with them or your studio, like a question, a review, a sale, someone joining your team or news from Ruken. You pick what we send in your Studio. We keep what you picked and when, and when we last sent you news. We delete all of it with your account.";
+const RESEND = "Resend sends our emails: codes, notes about your account, news about games you make or your studio, and a teen's ask to their parent.";
 
 it("is shut in production until the owner's date, and open in a preview", () => {
   const last = new TestClock("2027-01-30T23:59:59Z"), first = new TestClock("2027-01-31T00:00:00Z"), since = "2027-01-31";
@@ -50,8 +50,8 @@ it("writes how much is new, each with where to look, and how to stop it", () => 
   expect(text.split("\n\n")).toEqual(["Here's what's new.",
     "A player needs help with Moss Runner.\nhttps://ruken.io/make/inbox?as=me",
     "There are 2 answers from Ruken about reports.\nhttps://ruken.io/make/inbox?as=fern",
-    "There's an answer from Ruken about Moss Runner.\nhttps://ruken.io/make/moss-runner",
-    "There's an answer from Ruken about Pixel Fern.\nhttps://ruken.io/make/inbox?as=fern",
+    "There's news from Ruken about Moss Runner.\nhttps://ruken.io/make/moss-runner",
+    "There's news from Ruken about Pixel Fern.\nhttps://ruken.io/make/inbox?as=fern",
     "Someone changed Moss Runner, and it needs your yes.\nhttps://ruken.io/make?as=fern",
     "Moss Runner has 3 new reviews.\nhttps://ruken.io/make/moss-runner/reviews",
     "You sold 1 extra in Moss Runner.\nhttps://ruken.io/make/moss-runner/store",

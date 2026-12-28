@@ -44,7 +44,7 @@ test("a maker picks what Ruken emails them, is told when it didn't save, and fin
     await waitForState(room, "failed");
     await expect(one("New reviews")).toBeChecked();
     await expect(one("New reviews")).toBeFocused();
-    await expect(room.locator("[data-notice=reviews]").getByRole("status")).toContainText("didn't save");
+    await expect(room.locator("[data-notice=reviews]").getByRole("alert")).toContainText("didn't save");
     await checkPage(page);
     expect(await kept()).toEqual({ talks: true, reviews: true });
     await page.unroute("**/api/notices");

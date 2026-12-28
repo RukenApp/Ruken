@@ -49,7 +49,7 @@
         <div class="one" data-notice={kind} data-state={states[kind] ?? "ready"} aria-busy={states[kind] === "saving"}>
           <Switch title={w.kinds[kind]} line={!on[kind] ? w.off : isSoon(kind) ? w.soon : w.daily} bind:checked={() => on[kind], to => change(kind, to)} />
           {#if states[kind] === "saving"}<div class="busy"><Spinner /></div>{/if}
-          <div role="status">{#if states[kind] === "failed"}<FieldError text={w.failed} />{/if}</div>
+          {#if states[kind] === "failed"}<FieldError text={w.failed} />{/if}
         </div>
       {/each}
     </div>

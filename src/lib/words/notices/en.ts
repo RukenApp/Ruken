@@ -16,7 +16,7 @@ export const words = {
   kinds: {
     help: "A player needs help",
     reports: "What we decided about reports",
-    checks: "Ruken checked a game or a change",
+    checks: "Ruken checked something of yours",
     oks: "A change needs your yes",
     reviews: "New reviews",
     sales: "Sales",
@@ -29,7 +29,7 @@ export const words = {
     lines: {
       help: (n: number, game: string) => n === 1 ? `A player needs help with ${game}.` : `${n} players need help with ${game}.`,
       reports: (n: number) => n === 1 ? "There's an answer from Ruken about a report." : `There are ${n} answers from Ruken about reports.`,
-      checks: (_n: number, name: string) => `There's an answer from Ruken about ${name}.`,
+      checks: (_n: number, name: string) => `There's news from Ruken about ${name}.`,
       oks: (_n: number, game: string) => `Someone changed ${game}, and it needs your yes.`,
       reviews: (n: number, game: string) => `${game} has ${many(n, "new review", "new reviews")}.`,
       sales: (n: number, game: string) => `You sold ${many(n, "extra", "extras")} in ${game}.`,

@@ -24,6 +24,8 @@ export const GET = api(async event => list(event, await person(event)));
 export const PUT = api(async event => {
   const userId = await person(event), pick = readPick(await readJson(event.request) ?? {});
   if (!pick) return problem(400, cli.pick);
+  // Without an email there is nothing to pick yet, and it says so before it saves.
+  if (!(await noticesOf(userId, { sells: false })).email) return problem(409, cli.noEmail);
   const said = await pickNotice({ userId, ageBand: "adult" }, crypto.randomUUID(), pick);
   if (typeof said === "number") return problem(said, cli.missing);
   return "limited" in said ? problem(429, "Wait a minute and try again.") : list(event, userId);

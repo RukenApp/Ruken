@@ -13,7 +13,7 @@ const { sql } = Prisma;
 const FRESH_MS = 2 * 86_400_000;
 /** What is still being saved may say a moment that has passed, so the newest minute waits for the next hour. */
 const SETTLE_MS = 60_000;
-/** Resend sends 100 emails a day for free, and sign-in codes are among them. This many are for news, so a busy day never keeps anyone out. */
+/** Resend sends 100 emails a UTC day for free, and sign-in codes are among them. This many are for news, so a busy day never keeps anyone out. */
 const MOST_A_DAY = { max: 40, windowMs: 86_400_000 };
 /** What is told once a day goes from this hour on, in Chicago. */
 const DAILY_FROM = 9;
@@ -89,8 +89,8 @@ export async function dueNews(since: Date | null, clock: Clock = systemClock): P
         ORDER BY "madeAt" DESC, id DESC LIMIT 1) m ON NOT m."fromMaker"
       WHERE t.state = 'open' AND t."lastAt" > ${oldest} AND ${within(sql`m."madeAt"`)}
       UNION ALL
-      -- As the Studio inbox tells it. An ask to look again is an answer about a game.
-      SELECT CASE WHEN n.kind IN ('appeal_changed', 'appeal_kept') THEN 'checks' ELSE 'reports' END, n."userId", NULL, NULL, n.at FROM "ModerationNotice" n
+      -- As the Studio inbox tells it. What Ruken decided about a studio itself, such as a strike or its page, is not about a report.
+      SELECT CASE WHEN n.kind IN ('message_report_left_up', 'message_report_taken_down', 'page_report_left_up', 'page_report_taken_down') THEN 'reports' ELSE 'checks' END, n."userId", NULL, NULL, n.at FROM "ModerationNotice" n
       WHERE (n.studio OR EXISTS (SELECT 1 FROM "Studio" s WHERE s."userId" = n."userId")) AND ${within(sql`n.at`)}
       UNION ALL
       -- A decision that waits for its day is told when it goes out.
@@ -116,7 +116,7 @@ export async function dueNews(since: Date | null, clock: Clock = systemClock): P
     JOIN person p ON p.id = s.person AND h.kind = ANY(p.wants)
     JOIN "User" made ON made.id = h.maker LEFT JOIN "MakerPage" page ON page."userId" = h.maker
     LEFT JOIN "Game" g ON g.id = h.game LEFT JOIN "User" w ON w.id = h.writer
-    WHERE h.at > coalesce(CASE WHEN ${soon} THEN p."soonAt" ELSE p."dailyAt" END, 'epoch')
+    WHERE g.state IS DISTINCT FROM 'thrown_away' AND h.at > coalesce(CASE WHEN ${soon} THEN p."soonAt" ELSE p."dailyAt" END, 'epoch')
       AND (${soon} OR ${day}::timestamptz IS NOT NULL AND (p."dailyAt" IS NULL OR p."dailyAt" < ${day}::timestamptz))
       AND (h.writer IS NULL OR w.status = 'active' AND w.id <> p.id AND ${apartSql(sql`p.id`, sql`w.id`)})
     GROUP BY p.id, p.email, p."soonAt", p."dailyAt", p."changedAt", h.kind, s.studio, h.maker, page.name, made.name, h.game, g.name, g.slug
@@ -132,7 +132,8 @@ export async function dueNews(since: Date | null, clock: Clock = systemClock): P
 }
 
 /** Whether one more email about news may go today. */
-export const roomForNews = async (clock: Clock = systemClock) => (await createRateLimiter(prisma(), clock).hit("mail:maker-notices", MOST_A_DAY)).allowed;
+export const roomForNews = async (clock: Clock = systemClock) =>
+  (await createRateLimiter(prisma(), clock).hit("mail:maker-notices:" + new Date(clock.epochMs()).toISOString().slice(0, 10), MOST_A_DAY)).allowed;
 
 /**
  * Keeps that they are told, before the email goes. False when someone else told them, or when they picked something, changed their
