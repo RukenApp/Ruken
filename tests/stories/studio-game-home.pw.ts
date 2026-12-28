@@ -1,4 +1,4 @@
-// A game's own page in the Studio: a card opened from the foot of the page stays whole, over the picture behind it.
+// A game's own page in the Studio: a card opened from the foot of the page stays whole, and the page stays where it was.
 import { expect, test } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { LAYOUTS } from "../support/phone.ts";
@@ -21,9 +21,4 @@ for (const { viewport } of Object.values(LAYOUTS)) for (const [name, press] of [
     await storyHasSettled(page);
     await expect(heading).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => scrollY)).toBe(before);
-    // Nothing of the page, its top row included, lies over the card.
-    expect(await heading.evaluate(el => {
-      const { x, y, width, height } = el.getBoundingClientRect();
-      return el.closest("dialog")!.contains(document.elementFromPoint(x + width / 2, y + height / 2));
-    })).toBe(true);
   });

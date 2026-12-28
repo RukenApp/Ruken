@@ -135,7 +135,7 @@
   .behind { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
   .behind img { width: 100%; height: 100%; object-fit: cover; filter: var(--clip-dim); transform: scale(var(--clip-blur-scale)); }
   .behind::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--felt) 72%, transparent); }
-  /* No z-index, so a card opened from in here still lies over the top row. A card places itself. */
+  /* Over the picture. A question's card places itself. */
   section > :global(:not(.behind, dialog)) { position: relative; }
   .head { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: var(--space-5); }
   .head:not(:has(> .cover)) { grid-template-columns: minmax(0, 1fr); }
