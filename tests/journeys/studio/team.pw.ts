@@ -346,7 +346,7 @@ test("a maker moves a game they already have into their studio, and players find
     await waitForState(games, "ready");
     await expect(games).toContainText("Moss Runner");
     await expect(games).not.toContainText("Fog");
-    await expect(page.getByRole("link", { name: "Pixel Fern Owner · team and settings" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Pixel Fern Owner · team, helpers and history" })).toBeVisible();
     await clearOfMenu(page);
     await checkPage(page);
     expect(await mia.db.game.findMany({ where: { slug: { in: [slug, waiting] } }, select: { slug: true, makerUserId: true, state: true }, orderBy: { name: "desc" } }))
