@@ -1215,6 +1215,9 @@ export async function startPurge(tx: Prisma.TransactionClient, id: string, now: 
     WHERE id = ${id} AND "cancelledAt" IS NULL AND "purgedAt" IS NULL AND "purgeAfter" <= ${now}` === 1;
 }
 
+/** How many copies of files this person's games ever had. No row of one is ever deleted. */
+const copiesOf = (tx: Prisma.TransactionClient, makerUserId: string) => tx.gamePull.count({ where: { game: { makerUserId } } });
+
 function removedGames(makerUserId: string) {
   return { makerUserId, state: { not: "live" as const } };
 }
@@ -1223,9 +1226,10 @@ function removedGames(makerUserId: string) {
  * Marks this person's games as leaving, under their locks and before any file is deleted, and answers the public id of each that is
  * off Ruken. One of those has no live files from now on, so taking back its take-down can't put it up again. Its clips and pictures are
  * out of it and of its store, so nobody can lock one as possible harm to a child while its folder is emptied. And nothing that waits for
- * staff, an extra, an achievement or a language included, can be let in, so `waiting` answers the folder of each version that only waits on a live game.
+ * staff, an extra, an achievement or a language included, can be let in, and nobody is left to go back to an older version. So of each live game's
+ * files only those players have stay (`clearVersions`): `live` answers its id and public id.
  */
-export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
+export async function leaveGames(tx: Prisma.TransactionClient, userId: string, now: Date) {
   // In the order a decision day takes them.
   await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} ORDER BY id FOR UPDATE`;
   const removed = removedGames(userId);
@@ -1242,14 +1246,47 @@ export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
   await tx.extraDraft.updateMany(back);
   await tx.achievementDraft.updateMany(back);
   await tx.languageDraft.updateMany(back);
-  const games = await tx.game.findMany({
-    where: { makerUserId: userId }, select: { state: true, publicId: true, livePullId: true, pendingPullId: true },
-  });
+  await tx.gameVersion.updateMany({ where: { game: { makerUserId: userId }, goneAt: null, pull: { liveFor: null } }, data: { goneAt: now } });
+  const games = await tx.game.findMany({ where: { makerUserId: userId }, select: { id: true, state: true, publicId: true } });
   return {
     removed: games.filter(game => game.state !== "live").map(game => game.publicId),
-    waiting: games.filter(game => game.state === "live" && game.pendingPullId && game.pendingPullId !== game.livePullId)
-      .map(game => `files/${game.publicId}/${game.pendingPullId}/`),
+    live: games.filter(game => game.state === "live"),
+    copies: await copiesOf(tx, userId),
   };
+}
+
+const CUSTODIAN = "ruken-custodian";
+/** Someone may be in the middle of a game on files that were replaced since they pressed Play. Their pass opens those for a day. */
+const stillPlayed = (now: Date) => ({ some: { expiresAt: { gt: now } } }) satisfies Prisma.PlayPassListRelationFilter;
+
+/**
+ * Hands `clear` the folders to keep of a leaving maker's game that stays up: the files players have, and those someone still plays, which
+ * `leftVersions` finds later. The game is held until `clear` ends, so no other version becomes the one players have meanwhile, and Play
+ * goes on working. A game that
+ * came off Ruken since is left for `finishDeletion`, which sends it to the next run.
+ */
+export const clearVersions = (prisma: AccountDatabase, { id, publicId }: { id: string; publicId: string }, now: Date, clear: (keep: ReadonlySet<string>) => Promise<void>) => prisma.$transaction(async tx => {
+  // A new pass names the game, so FOR UPDATE would make everyone who presses Play wait for the bucket.
+  await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${id} FOR NO KEY UPDATE`;
+  const game = await tx.game.findUniqueOrThrow({ where: { id }, select: { state: true, livePullId: true,
+    pulls: { where: { version: { isNot: null }, playPasses: stillPlayed(now) }, select: { id: true } } } });
+  if (game.state !== "live" || !game.livePullId) return;
+  const played = game.pulls.map(pull => pull.id).filter(pull => pull !== game.livePullId);
+  // `leftVersions` looks for a week from here. An earlier run may have marked them long ago, or not at all.
+  await tx.gameVersion.updateMany({ where: { pullId: { in: played } }, data: { goneAt: now } });
+  await clear(new Set([game.livePullId, ...played].map(pull => `files/${publicId}/${pull}/`)));
+}, { maxWait: 10_000, timeout: 60_000 });
+
+/**
+ * The folders of versions that went with their maker while someone still played them, now that nobody does. Each is answered for a week, so
+ * a run that fails is made up for. Only a version marked as gone is, so none that an account left behind before that was kept here.
+ */
+export async function leftVersions(prisma: AccountDatabase, now: Date): Promise<string[]> {
+  const pulls = await prisma.gamePull.findMany({
+    where: { liveFor: null, game: { makerUserId: CUSTODIAN }, version: { goneAt: { gte: new Date(+now - 7 * 86_400_000) } }, NOT: { playPasses: stillPlayed(now) } },
+    select: { id: true, game: { select: { publicId: true } } },
+  });
+  return pulls.map(({ id, game }) => `files/${game.publicId}/${id}/`);
 }
 
 /**
@@ -1333,11 +1370,12 @@ class HarmWaits extends Error {}
 /**
  * Finishes one deletion. Answers false when another run claimed it first, or if `closeMoney` says they have to wait for money after all, and "waits" on
  * `HarmWaits`: the hourly job opens that case, and the next run goes on. Neither keeps anything. Someone who waits for both answers false.
- * `cleared` is the removed games `leaveGames` answered, whose files are gone. It throws, and keeps nothing, if another game is off Ruken by now.
+ * `cleared` is the removed games `leaveGames` answered, whose files are gone. It throws, and keeps nothing, if another game is off Ruken by
+ * now, or more copies of files have landed than the `copies` there were then.
  */
 export function finishDeletion(
   prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string, cleared: readonly string[],
-  closeMoney: (tx: AccountTx, userId: string) => Promise<boolean>,
+  closeMoney: (tx: AccountTx, userId: string) => Promise<boolean>, copies?: number,
 ): Promise<boolean | "waits"> {
   const removed = removedGames(userId);
   return prisma.$transaction(async (tx) => {
@@ -1374,6 +1412,8 @@ export function finishDeletion(
     // Staff can take a live game down after the games were marked, and then its files are still there. The next run deletes them.
     const off = await tx.game.findMany({ where: removed, select: { publicId: true } });
     if (off.some(({ publicId }) => !cleared.includes(publicId))) throw new Error("A game came off Ruken during its maker's purge");
+    // A copy that was under way can land after the game's folder was emptied. The next run deletes it.
+    if (copies !== undefined && await copiesOf(tx, userId) !== copies) throw new Error("New files came during their maker's purge");
     // What staff decided about the person, and their own time on staff. A hold names its strike, so it goes first.
     // BannedPhone, StaffRecord, AiCall, StaffNote, StaffAsk and StaffLookOver stay: they hold opaque ids at most, and
     // the ban and the record must outlive the account.
@@ -1517,7 +1557,7 @@ async function takeGamesOff(
 ): Promise<void> {
   const live = { makerUserId: userId, state: "live" as const };
   if (await tx.game.count({ where: live })) {
-    const id = "ruken-custodian";
+    const id = CUSTODIAN;
     await tx.user.upsert({
       where: { id }, update: {}, create: { id, name: "Ruken", email: "custodian@test.ruken.invalid" },
     });

@@ -40,6 +40,8 @@ beforeEach(async () => {
   clock = new TestClock(at.toISOString());
   // No account an earlier test left open comes due in this one.
   await db.deletionRequest.updateMany({ where: { cancelledAt: null, purgedAt: null }, data: { cancelledAt: at } });
+  // Nor does a version one left to be deleted.
+  await db.gameVersion.updateMany({ where: { goneAt: { not: null } }, data: { goneAt: new Date(0) } });
 });
 
 async function person() {
@@ -176,6 +178,115 @@ it.each(["banner", "clip", "its smaller sizes", "its old pieces", "picture", "po
       .toMatchObject({ state: "live", makerUserId: "ruken-custodian", livePullId: live.livePullId, pendingPullId: null });
     expect(await purge()).toBe(0);
   });
+
+it("keeps only the files players have of a live game: every older, unsent and half copied version goes", async () => {
+  const maker = await person(), other = await person(), mine = await game(maker, "live"), others = await game(other, "live");
+  // Staff let in the version that waits, so the one before it is an older one.
+  for (const one of [mine, others]) {
+    await applyDecision(one.id, { state: "live", pullId: one.pendingPullId, seen: null, decision: "accepted" }, clock, gamesRepository(db));
+    expect(files.keys()).toContain(`files/${one.publicId}/${one.livePullId}/index.html`);
+  }
+  // One that was copied and never sent, and one whose copy stopped halfway, which no row names.
+  const unsent = await db.gamePull.create({ data: { id: crypto.randomUUID(), gameId: mine.id, commitSha: "b".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: at } });
+  const halfway = crypto.randomUUID();
+  for (const id of [unsent.id, halfway, mine.pendingPullId]) await store(`files/${mine.publicId}/${id}/art/one.png`);
+  const theirs = files.keys().filter(key => key.includes(`/${others.publicId}/`));
+  await due(maker);
+
+  // The bucket fails at one of them, so the next run has to find what is left.
+  files.before = path => path === `files/${mine.publicId}/${mine.livePullId}/` ? Promise.reject(new Error("the bucket is down")) : Promise.resolve();
+  await expect(purge()).rejects.toThrow(FAILED);
+  expect(await statusOf(maker)).toBe("pending_deletion");
+  files.before = () => Promise.resolve();
+  expect(await purge()).toBe(1);
+
+  expect(files.keys().filter(key => key.startsWith(`files/${mine.publicId}/`)).toSorted())
+    .toEqual(["art/one.png", "index.html"].map(name => `files/${mine.publicId}/${mine.pendingPullId}/${name}`));
+  expect(await db.game.findUniqueOrThrow({ where: { id: mine.id } }))
+    .toMatchObject({ state: "live", makerUserId: "ruken-custodian", livePullId: mine.pendingPullId, pendingPullId: null });
+  // The versions say so too.
+  const gone = async (gameId: string) => Object.fromEntries((await db.gameVersion.findMany({ where: { gameId } })).map(row => [row.pullId, row.goneAt !== null]));
+  expect(await gone(mine.id)).toEqual({ [mine.livePullId]: true, [mine.pendingPullId]: false });
+  expect(await gone(others.id)).toEqual({ [others.livePullId]: false, [others.pendingPullId]: false });
+  expect(files.keys().filter(key => key.includes(`/${others.publicId}/`))).toEqual(theirs);
+});
+
+it("lets someone who is mid-game on a version that was just replaced finish, and deletes it the next day", async () => {
+  const maker = await person(), player = await person(), live = await game(maker, "live");
+  // What an account left behind before this was kept track of. Cleaning that up is a decision of its own, so no run may touch it.
+  const before = await game(maker, "live");
+  await due(maker);
+  const pass = (pullId: string, hours: number) => db.playPass.create({ data: { id: crypto.randomUUID().replaceAll("-", "").slice(0, 22), gameId: live.id, pullId, userId: player,
+    madeAt: new Date(clock.epochMs()), expiresAt: new Date(clock.epochMs() + hours * HOUR_MS) } });
+  await pass(live.livePullId, 23);
+  await applyDecision(live.id, { state: "live", pullId: live.pendingPullId, seen: null, decision: "accepted" }, clock, gamesRepository(db));
+
+  expect(await purge()).toBe(1);
+  // Their details don't wait for that.
+  expect(await statusOf(maker)).toBe("deleted");
+  const [old, up] = [live.livePullId, live.pendingPullId].map(id => `files/${live.publicId}/${id}/index.html`) as [string, string];
+  expect(files.keys()).toEqual(expect.arrayContaining([old, up]));
+  const legacy = await db.gamePull.create({ data: { id: crypto.randomUUID(), gameId: before.id, commitSha: "c".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: at } });
+  await db.gameVersion.create({ data: { gameId: before.id, pullId: legacy.id, number: 50, sentAt: at } });
+  const left = await store(`files/${before.publicId}/${legacy.id}/index.html`);
+
+  clock.advance(22 * HOUR_MS);
+  expect(await purge()).toBe(0);
+  expect(files.keys()).toContain(old);
+  clock.advance(2 * HOUR_MS);
+  files.before = () => Promise.reject(new Error("the bucket is down"));
+  await expect(purge()).rejects.toThrow("1 old version(s) of games could not be deleted.");
+  files.before = () => Promise.resolve();
+  expect(await purge()).toBe(0);
+  expect(files.keys()).not.toContain(old);
+  expect(files.keys()).toEqual(expect.arrayContaining([up, left, `files/${before.publicId}/${before.livePullId}/index.html`]));
+});
+
+it("lets people press Play while the older versions are deleted", async () => {
+  const maker = await person(), player = await person(), live = await game(maker, "live");
+  await due(maker);
+  const pressed = during(waitingFiles(live), () => db.$transaction(async tx => {
+    await tx.$executeRaw`SET LOCAL lock_timeout = '1s'`;
+    await tx.playPass.create({ data: { id: "q".repeat(22), gameId: live.id, pullId: live.livePullId, userId: player, madeAt: at, expiresAt: new Date(+at + HOUR_MS) } });
+  }));
+  expect(await purge()).toBe(1);
+  expect(pressed()).toBe(true);
+});
+
+it("deletes a copy that lands after its game's folder was emptied, and a .zip still going up", async () => {
+  const maker = await person(), live = await game(maker, "live");
+  await store(`uploads/${live.publicId}/1-a/0`);
+  await due(maker);
+  const late = crypto.randomUUID();
+  const landed = during(`uploads/${live.publicId}/`, async () => {
+    await db.gamePull.create({ data: { id: late, gameId: live.id, commitSha: "d".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: new Date(clock.epochMs()) } });
+    await store(`files/${live.publicId}/${late}/index.html`);
+  });
+  await expect(purge()).rejects.toThrow(FAILED);
+  expect(landed()).toBe(true);
+  expect(await statusOf(maker)).toBe("pending_deletion");
+  clock.advance(DAY_MS);
+  expect(await purge()).toBe(1);
+  expect(files.keys().filter(key => /^(files|uploads)/.test(key))).toEqual([`files/${live.publicId}/${live.livePullId}/index.html`]);
+});
+
+it("keeps the version that became the one players have in the middle of the purge, and the one before it until nobody plays that", async () => {
+  const maker = await person(), player = await person(), live = await game(maker, "live");
+  await db.gameVersion.createMany({ data: [live.livePullId, live.pendingPullId].map((pullId, number) => ({ gameId: live.id, pullId, number, sentAt: at })) });
+  const photo = await store("photos/0123456789abcdef0123456789abcdef.jpg");
+  await db.mediaCheck.create({ data: { ownerId: maker, kind: "photo", key: photo, state: "shown", at } });
+  await due(maker);
+  // The purge has marked the maker's games by then, and deletes the photo before any game's files.
+  await db.playPass.create({ data: { id: crypto.randomUUID().replaceAll("-", "").slice(0, 22), gameId: live.id, pullId: live.livePullId, userId: player,
+    madeAt: new Date(clock.epochMs()), expiresAt: new Date(clock.epochMs() + HOUR_MS) } });
+  const swapped = during(photo, () => db.game.update({ where: { id: live.id }, data: { livePullId: live.pendingPullId, pendingPullId: null } }));
+  expect(await purge()).toBe(1);
+  expect(swapped()).toBe(true);
+  expect(files.keys()).toContain(`files/${live.publicId}/${live.livePullId}/index.html`);
+  clock.advance(DAY_MS);
+  expect(await purge()).toBe(0);
+  expect(files.keys().filter(key => key.startsWith("files/"))).toEqual([`files/${live.publicId}/${live.pendingPullId}/index.html`]);
+});
 
 it("deletes the files of a game staff take down in the middle of its maker's purge", async () => {
   const maker = await person(), off = await game(maker, "taken_off"), live = await game(maker, "live");
