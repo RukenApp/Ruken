@@ -57,7 +57,8 @@ export type PlayDecision =
 export function mayPlay(game: PlayGame | null, viewer: PlayViewer | null, now = new Date(systemClock.epochMs())): PlayDecision {
   if (!game) return { refused: "missing" };
   const reason = playBasis({ game, viewer });
-  // Nobody checked the newest files yet, so they are for who acts for the maker. Someone who only sees a studio's numbers plays what is out.
+  // Nobody checked the newest files yet, so they are for who acts for the maker. Someone who only sees a studio's numbers
+  // plays the ones that passed, before the day it comes out too, as the feed's button says.
   const own = !!viewer && ownsAs(viewer).includes(game.makerUserId), tries = reason !== "own_game" && !!viewer?.tries && !!viewer.isPlaytester;
   // A try is a playtest whoever makes it, staff and members too, so it never counts for pay.
   const basis = tries ? "playtest" : reason;
@@ -67,7 +68,7 @@ export function mayPlay(game: PlayGame | null, viewer: PlayViewer | null, now = 
   if (!pullId) return { refused: "missing" };
   // The new files may be for older people than the game that passed its check.
   if (tries && pullId !== live) game = { ...game, ageRating: stricter(game.ageRating, game.heldAgeRating ?? null) };
-  if (game.releasedAt && game.releasedAt > now && !own && basis !== "staff" && !viewer?.isPlaytester) return { refused: "not-out" };
+  if (game.releasedAt && game.releasedAt > now && basis !== "own_game" && basis !== "staff" && !viewer?.isPlaytester) return { refused: "not-out" };
   if (game.ageRating === "age_18" && viewer?.ageBand !== "adult") return { refused: "missing" };
   if (game.ageRating === "age_16" && viewer?.ageBand === "under16") return { refused: "missing" };
   if (!viewer) return { refused: "sign-in" };

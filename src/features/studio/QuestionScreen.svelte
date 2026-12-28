@@ -126,7 +126,7 @@
   <h1 bind:this={heading} tabindex="-1">{typeof title === "string" ? title : title(form.name)}</h1>
   <div class="stack" inert={saving}>
     {#if question === "name"}
-      <NameQuestion bind:form {slug} bind:checking />
+      <NameQuestion bind:form {slug} {as} bind:checking />
     {:else if question === "line"}
       <TextField label={w.line} bind:value={form.oneLine} hint={w.under + " " + w.letters([...form.oneLine].length, 60)} />
     {:else if question === "files"}

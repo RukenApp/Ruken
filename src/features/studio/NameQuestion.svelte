@@ -9,7 +9,7 @@
   import { slugOf, slugProblem } from "../games/games.browser.ts";
   import { post, type Form } from "./answers.ts";
 
-  let { form = $bindable(), slug, checking = $bindable() }: { form: Form; slug: string; checking: string } = $props();
+  let { form = $bindable(), slug, checking = $bindable(), as = "me" }: { form: Form; slug: string; checking: string; /** Whose a new game is. */ as?: string } = $props();
   const { questions: q, studio: w } = pickMakerWords(getWords().locale);
   let custom = $state(untrack(() => !!slug));
   let suggestion = $state("");
@@ -33,7 +33,7 @@
     const { signal } = controller;
     const timer = setTimeout(async () => {
       try {
-        const result = await post<{ slug: string }>("/api/make/new", { check: true, slug: value }, w.failed, signal);
+        const result = await post<{ slug: string }>("/api/make/new?as=" + as, { check: true, slug: value }, w.failed, signal);
         if (signal.aborted) return;
         checking = result.slug === value ? "free" : "taken";
         if (result.slug !== value) suggestion = result.slug;
