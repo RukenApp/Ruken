@@ -112,7 +112,7 @@ export const words = {
         "Membership is free during the public beta. We don't take a card or payment method.",
         "We count how long members play each game, so we can pay the people who made it.",
         "Ruken has no ads, and no game on Ruken may have ads. We don't sell what we know about you.",
-        `You can delete your account at any time. ${DELETION_WAIT_DAYS} days later, your details are gone.`,
+        `You can delete your account at any time. ${DELETION_WAIT_DAYS} days later, we remove your details, except the records listed under Deleting your account.`,
       ],
     keep: {
       title: "What we keep",
@@ -133,8 +133,8 @@ export const words = {
         "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker reports a message. Then they see that message and the ones before it. We delete it when you delete your account.",
         "You can report anyone's page. We keep which page, your reason, any words you wrote and when. Only staff read the report. You can choose to mute the person once the report goes through.",
         "Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.",
-        "When Ruken acts. If we send a game back, take something down, give a warning or pause an account, we keep what we did, when and why. Staff can also write notes about an account. We keep these after an account is deleted. They name the account by a code, and we hide phone numbers, emails and birth dates that staff type.",
-        "If we tell you about something we decided, the message stays in your inbox for 90 days. If you ask us to look again, we delete your words with your account.",
+        "When Ruken acts. If we send a game back, take something down, give a warning or pause an account, we keep what we did, when and why. Staff can also write notes about an account. We keep these after an account is deleted. They name the account by a code, and we hide phone numbers, emails and birth dates that staff type in notes about an account.",
+        "If we tell you about something we decided, the message stays in your inbox for 90 days. If you ask us to look again, we delete your words with your account. If you asked for a studio, they go when the studio is deleted.",
         "If we close an account for good, we keep a scrambled copy of its phone number and email, so they can't be used to join again. We keep it after the account is deleted.",
         `Harm to a child. If a picture or banner could harm a child, we lock it away and may report it to the CyberTipline, as the law asks. We keep the picture and who put it up, with their name, address on Ruken, phone number, the email they sign in with, the email they pay with if there is one, the day they turn ${ADULT_AGE}, country and region, when they joined, and up to 50 sign-ins with the internet address, the kind of device and roughly where. We keep this after the account is deleted. If we got it wrong and didn't report it, we delete what we copied about them after 7 days, unless another case about them is open or was reported.`,
       ],
@@ -279,7 +279,7 @@ export const words = {
     },
     long: {
       title: "How long we keep it",
-      text: "While you have an account, we keep what this page lists.",
+      text: "While you have an account, we keep what this page lists. After you delete it, the records listed under Deleting your account stay.",
     },
     choices: {
       title: "Your choices",
@@ -304,7 +304,7 @@ export const words = {
       title: "Deleting your account",
       bullets: [
         `When you delete your account, your membership ends at once. You're signed out everywhere, and every computer you let in is removed. You have ${DELETION_WAIT_DAYS} days to change your mind: just sign in again.`,
-        `After ${DELETION_WAIT_DAYS} days, we remove your phone number, email, name and age, your page, photo and links, your GitHub connection and your list of games. Your games come off Ruken, with their files and clips. If we closed your account for good, a scrambled copy of your phone number and email stays. If we locked something of yours because it could harm a child, what we copied for that stays too.`,
+        `After ${DELETION_WAIT_DAYS} days, we remove your phone number, email, name and age, your page, photo and links, your GitHub connection and your list of games. Your games come off Ruken, with their files and clips. If we closed your account for good, a scrambled copy of your phone number and email stays. If we locked something of yours because it could harm a child, what we copied for that stays too, unless we got it wrong.`,
         "At the same time, we remove your banner, section choices and What friends see switches. We clear blocks, mutes and restrictions in both directions.",
         "Some records stay, with no phone number or email on them: payments, play time, which agreement a maker agreed to, and that texts went out. We need them to keep our money records right. What staff decided about your account and why, and the notes staff wrote about it, stay too. They name the account by a code.",
         "If you made games, each game's name and line, the GitHub repository it came from, and staff notes about it stay too. A repository's name often holds your GitHub name.",
