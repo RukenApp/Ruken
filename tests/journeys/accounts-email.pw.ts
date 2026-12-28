@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { accountFixture } from "../support/accounts.ts";
+import { accountFixture, somewhereElse } from "../support/accounts.ts";
 import { settingsFixture } from "../support/settings.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
@@ -137,6 +137,57 @@ test("a closed country takes an email to tell, and China points to email", async
     expect(await text(email)).toBeNull();
   } finally {
     await db.countryWaitlist.deleteMany({ where: { email } });
+    await cleanup();
+  }
+});
+
+test("an adult in Australia joins with an email, and someone of 17 can't", async ({ page }, info) => {
+  const { db, phone, readCode, text, button, state, cleanup } = accountFixture(page, info, "619");
+  await somewhereElse(page);
+  const email = inboxFor(phone, "bay");
+  try {
+    await openApp(page, "/sign-up?next=%2Ffeed");
+    await pick(page, /^Country code/, "Australia");
+    await expect(page.getByRole("dialog").getByText(emailWords.noTexts("Australia"))).toBeVisible();
+    await button(emailWords.useEmail).press("Enter");
+    await expect(field(page, words.field.email)).toBeFocused();
+    await expect(page.getByRole("dialog").getByRole("button", { name: emailWords.live + ", Australia" })).toBeVisible();
+    // Hidden on a phone held sideways, where there is no room for it.
+    await expect(page.getByText(by.hint(18))).toBeAttached();
+    const fill = async (years: number) => {
+      await field(page, words.field.email).fill(email);
+      await field(page, w.pickPassword).fill("eight123");
+      await pick(page, words.field.month, "January");
+      await pick(page, words.field.day, "1");
+      await pick(page, words.field.year, String(new Date().getFullYear() - years));
+      await button(by.text).click();
+    };
+    await fill(17);
+    await state("young", "too-young");
+    await expect(page.getByRole("dialog").getByRole("heading")).toHaveText(w.title.young(18));
+    expect(await text(email)).toBeNull();
+
+    await openApp(page, "/sign-up?next=%2Ffeed");
+    await byEmail(page);
+    await pick(page, new RegExp("^" + emailWords.live), "Australia");
+    await fill(30);
+    await state("code", "waiting");
+    await field(page, emailWords.code.label).fill(await readCode(email));
+    await state("name", "blank");
+    // Kept already, so somebody who leaves here still gets their own help line.
+    expect(await db.user.findUniqueOrThrow({ where: { email } })).toMatchObject({ countryCode: "AU" });
+    await field(page, w.display).fill("Bay");
+    await page.getByLabel(w.address).fill("bay" + phone.slice(-2));
+    await button(w.next).click();
+    // Where they said they live is picked already, and Australia asks for no state.
+    await state("about", "blank");
+    await expect(page.getByRole("dialog").getByRole("button", { name: w.country + ", Australia" })).toBeVisible();
+    await button(w.done).click();
+    await expect(page).toHaveURL(/\/feed$/);
+    expect(await db.user.findUniqueOrThrow({ where: { email } })).toMatchObject({ phoneNumber: null, countryCode: "AU", regionCode: null });
+  } finally {
+    await db.makerPage.deleteMany({ where: { user: { email } } });
+    await db.user.deleteMany({ where: { email } });
     await cleanup();
   }
 });

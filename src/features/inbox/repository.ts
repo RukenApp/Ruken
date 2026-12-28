@@ -154,7 +154,7 @@ async function noticeRows(viewer: Player, { opensAt, clock = systemClock, produc
         WHERE o."userId" = ${me} AND o.role = 'owner') n WHERE NOT studio
       UNION ALL
       -- The card that a person on staff answered with our message. The words it was about aren't said again.
-      SELECT 'care', f.id, f."decidedAt", NULL, NULL, NULL, jsonb_build_object('canada', coalesce(u."countryCode" = 'CA', false)), 1
+      SELECT 'care', f.id, f."decidedAt", NULL, NULL, NULL, jsonb_build_object('country', u."countryCode"), 1
       FROM "AiFlag" f JOIN "User" u ON u.id = f."personId"
       WHERE f."personId" = ${me} AND f.kind = 'care' AND f.decision = 'wrote'
       UNION ALL

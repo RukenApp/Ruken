@@ -10,7 +10,7 @@ export interface Game {
 /** Null for a maker's own game, where nobody asks an Owner. */
 export type Asked = AskedOwner | null;
 export interface Summary {
-  name: string; oneLine: string; about: string; repoFullName: string; hosts: string; copied: boolean;
+  name: string; oneLine: string; about: string; repoFullName: string; zip?: { name: string } | null; hosts: string; copied: boolean;
   kind: string[]; controls: string[]; languages: string[]; playerModes: string[]; age: GamePage["age"] | null;
   playsOffline: boolean | null; goodToKnow: string[]; serverAreas: string[];
   contentAnswers?: unknown; contentNote: string; releasedAt: Date | null; clips: number; pictures: number; missing: QuestionId | null;

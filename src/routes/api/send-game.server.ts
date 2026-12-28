@@ -21,10 +21,13 @@ export async function sendGame(root: App.Locals["root"], games: ReturnType<typeo
     seen = game.changedAt;
   }
   if (!["draft", "sent_back", "taken_off", "live"].includes(game.state)) return games.sendForReview(slug, userId);
+  // Files that came in a .zip are here already. A new copy, for new websites, goes in the step that sends it.
+  if (await gameFilesOf(root).settle(game, newGamesOpen, true)) return;
   if (game.state === "live" && !game.heldAnswers?.files && !game.pendingPullId &&
       (game.heldAnswers || game.heldBannerKey || game.hasHeldMedia))
     return games.sendLiveChanges(slug, userId, files, seen);
-  if (!game.repoFullName && !game.heldAnswers?.files) return games.sendForReview(slug, userId, files, seen);
+  if (!(game.heldAnswers?.files ?? game).repoFullName)
+    return game.state === "live" ? games.sendLiveChanges(slug, userId, files, seen) : games.sendForReview(slug, userId, files, seen);
   if (files) await recordClips(files, game.id);
   await gameFilesOf(root).pull(game, newGamesOpen, true);
 }

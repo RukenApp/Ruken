@@ -1,5 +1,6 @@
 import { createChecks } from "../../../../../features/checks/checks.ts";
 import { canPutBack, deleteRemoved, forOwner, GameError, setShowsPlayerCount, text, undoRemoval } from "../../../../../features/games/games.ts";
+import { gameFilesOf } from "../../../../../features/gamefiles/gamefiles.ts";
 import { pickMakerWords } from "../../../../../lib/words/maker/index.ts";
 import type { RequestHandler } from "./$types";
 import { newGamesOpen } from "../../../new-games.server.ts";
@@ -28,7 +29,10 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
       case "take-off": keys = await games.takeOff(slug, userId); break;
       case "put-back":
         // One that changed while it was off goes to a person again, so it is a game being sent.
-        if (game.state === "taken_off" && !canPutBack(game)) await newGamesOpen();
+        if (game.state === "taken_off" && !canPutBack(game)) {
+          await newGamesOpen();
+          await gameFilesOf(locals.root).settle(game, newGamesOpen);
+        }
         return games.putBack(slug, userId);
       case "throw-away": keys = await games.throwAway(slug, userId); break;
       case "take-back-held":

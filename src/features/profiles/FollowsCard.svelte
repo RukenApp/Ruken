@@ -110,7 +110,7 @@
 </script>
 
 <svelte:window onkeydowncapture={reachTab} />
-<Card open look="solid" title={name} {onclose} {onlanguage}>
+<Card open lightFields look="solid" title={name} {onclose} {onlanguage}>
   <div bind:this={panel} data-follows data-state={status}>
     <div class="tabs">
       <Tabs {tabs} label={name} value={tab} onchange={value => {

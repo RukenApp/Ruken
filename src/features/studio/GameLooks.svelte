@@ -6,6 +6,7 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickStudiosWords } from "../../lib/words/studios/index.ts";
   import type { Game } from "./rooms.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { game }: { game: Game } = $props();
@@ -13,8 +14,8 @@
   const live = $derived(game.state === "live"), base = $derived("/make/" + game.slug);
 </script>
 
+<RoomTop href="/make" label={w.games} />
 <section id="looks" class="studio rooms rk-solid" data-state={live ? "ready" : "empty"}>
-  <a href={resolve("/make")}><Icon name="back" />{w.games}</a>
   <h1>{game.name}</h1>
   <p class="hint">{live ? s.roleLine.numbers : s.notLive}</p>
   {#if live}

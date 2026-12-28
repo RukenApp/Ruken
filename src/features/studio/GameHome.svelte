@@ -8,6 +8,7 @@
   import { pickChangesWords } from "../../lib/words/changes/index.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
+  import { pickTryWords } from "../../lib/words/tries/index.ts";
   import type { AppealState } from "../actions/actions.browser.ts";
   import AskAgain from "./AskAgain.svelte";
   import GameAction from "./GameAction.svelte";
@@ -15,15 +16,21 @@
   import InFeed, { type Pulse } from "./InFeed.svelte";
   import type { FanSetting } from "../creators/creators.browser.ts";
   import type { Closed } from "./extras.ts";
+  import { pickVersionWords } from "../../lib/words/versions/index.ts";
   import { release, type Asked, type Game } from "./rooms.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
-  let { game, asked = null, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true }: {
+  let { game, asked = null, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true, trying = false, version }: {
+    /** What the version players have is called. */
+    version?: string | null;
     fans?: FanSetting;
     /** What an Owner is asked about it, for a studio's team. */
     asked?: Asked;
     /** Whether it can be playtested. Not once it is out. */
     testing?: boolean;
+    /** Whether it has files that players can't play yet. */
+    trying?: boolean;
     fanQuestion?: boolean;
     /** How many extras players can buy, how many wait for a check, and why no player sees them. Null when they didn't load. */
     store?: { selling: number; waiting: number; closed: Closed } | null;
@@ -39,6 +46,8 @@
   const { locale } = getWords();
   const { rooms: r, studio: w, social } = pickMakerWords(locale);
   const { store: selling, achievements, kit } = pickSellingWords(locale);
+  const { list: versions } = pickVersionWords(locale);
+  const t = pickTryWords(locale);
   const base = $derived("/make/" + game.slug);
   const view = $derived(game.state === "taken_down" ? "down" : game.state === "taken_off" ? "off"
     : game.state === "waiting" ? "waiting" : game.soon ? "soon" : "live");
@@ -46,12 +55,15 @@
   const earns = $derived(awards === undefined ? [] : [["star", achievements.title, !awards ? achievements.failed : view === "off" ? achievements.gameOff
     : achievements.tile(awards.live, awards.waiting), base + "/achievements"]] as const);
   const uses = $derived(["code", kit.title, awards === undefined ? kit.tileClosed : kit.tile, base + "/kit"] as const);
-  /** Its store, and taking it off, are an Owner's. */
+  /** Its store, its files and taking it off are an Owner's. */
   const edits = $derived(!!asked?.edits);
-  /** While a new game waits, and while it is off, only its store, its achievements and the kit have something to open. */
-  const rooms = $derived(view === "waiting" || view === "off" ? [...edits ? [] : [sells], ...earns, uses] : [
+  const tries = $derived(trying && !edits ? [["play", t.title, t.hint, base + "/try"] as const] : []);
+  /** While a new game waits, and while it is off, only its try link, its store, its achievements and the kit have something to open. */
+  const rooms = $derived(view === "waiting" || view === "off" ? [...tries, ...edits ? [] : [sells], ...earns, uses] : [
+    ...tries,
     ["edit", r.page, r.pageHint, base + "/page"],
     ["image", r.yours, r.look, "/g/" + game.slug + "?edit=1"],
+    ...game.state === "live" && !edits ? [["restart", versions.title, version ? versions.tile(version) : versions.tileNone, base + "/versions"]] as const : [],
     ["bars", r.numbers, r.visits, base + "/numbers"],
     ...game.state === "live" ? [
       ["star", social.reviews, social.reviewsHint, base + "/reviews"],
@@ -64,9 +76,9 @@
   ] as const);
 </script>
 
+<RoomTop href="/make" label={w.games} inert={off || discard || put} />
 <section id="live" class="studio rooms rk-solid" data-state={view}>
   <div class="stack" inert={off || discard || put}>
-    <a href={resolve("/make")}><Icon name="back" />{w.games}</a>
     <div class="panel split">
       {#if game.poster}<img class="cover" src={game.poster} alt="" />{/if}
       <div class="group">
@@ -97,7 +109,7 @@
       {/if}
       <nav class="tiles">
         {#each rooms as [icon, title, hint, path] (path)}
-          <a class="panel tile" href={resolve(path)}>
+          <a class="panel tile" data-sveltekit-preload-data={path.endsWith("/try") ? "off" : undefined} href={resolve(path)}>
             <Icon name={icon} /><span class="group"><b>{title}</b><span class="hint">{hint}</span></span><Icon name="next" />
           </a>
         {/each}

@@ -14,6 +14,7 @@
   import { pickChangesWords } from "../../lib/words/changes/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { LOOKS, rowOf, type MyAward } from "./awards.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { visit = (path: string) => location.assign(path), slug, name, awards, off = false }: {
@@ -34,8 +35,8 @@
 
 {#snippet adds()}<Button onclick={add}><Icon name="plus" size="small" />{w.achievements.add}</Button>{/snippet}
 
+<RoomTop href={base} label={name} />
 <section class="studio rk-solid" data-achievements-room data-state={!awards ? "failed" : awards.length ? "ready" : "empty"}>
-  <a href={resolve(base)}><Icon name="back" />{name}</a>
   <div class="split">
     <h1>{w.achievements.title}</h1>
     {#if awards?.length && !off}{@render adds()}{/if}

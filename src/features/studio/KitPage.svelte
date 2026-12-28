@@ -12,6 +12,7 @@
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { examplesIn, guideLines, KIT_LINE, type Guide, type KitSetUp } from "./kit-lines.ts";
   import KitSignals from "./KitSignals.svelte";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { slug, name, kit, awards = false, shows = awards ? "achievements" : null, ask }: {
@@ -41,8 +42,8 @@
   <div class="split line"><code>{line}</code><CopyButton label={all.copy} text={line} /></div>
 {/snippet}
 
+<RoomTop href={awards ? base + "/achievements" : base} label={awards ? all.achievements.title : name} />
 <section class="studio rk-solid" data-kit data-state={kit ? "ready" : "failed"}>
-  <a href={resolve(awards ? base + "/achievements" : base)}><Icon name="back" />{awards ? all.achievements.title : name}</a>
   <h1>{w.title}</h1>
   <p class="hint">{w.line}</p>
   <div class="panel group">

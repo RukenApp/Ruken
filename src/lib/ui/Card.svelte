@@ -37,6 +37,7 @@
     asking = false,
     beside = false,
     scrolls = false,
+    lightFields = false,
     onback,
     onlanguage,
     onclose,
@@ -55,6 +56,8 @@
     beside?: boolean;
     /** The content scrolls by itself, between a title and an action row that stay put: for a long list of choices. */
     scrolls?: boolean;
+    /** Its text boxes are white, where the mockups draw them so (`.rk-light-fields`, tokens.css). */
+    lightFields?: boolean;
     onback?: () => void;
     onlanguage?: () => void;
     onclose?: () => void;
@@ -245,6 +248,7 @@
   class:rk-solid={look === "solid"}
   class:rk-glass-heavy={look === "glass"}
   class:typing
+  class:rk-light-fields={lightFields}
   class:beside
   style:--keyboard-up={typing ? `${keysUp / 16}rem` : undefined}
   onpointerdown={startPress}
@@ -335,11 +339,19 @@
     .card::before { display: none; }
   }
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    .solid .top { flex-wrap: wrap; justify-content: space-between; row-gap: var(--space-1); }
-    .solid .title { order: 1; flex-basis: 100%; }
+    /* One row, as drawn: the globe alone stays on the left (owner, 2026-12-05), and the title takes the rest. */
+    .solid .top { --target: var(--target-small); }
+    .solid .top > :global(.lang) { min-width: var(--target); padding: 0; border-radius: var(--radius-round); }
+    .solid .top > :global(.lang .word) { display: none; }
+    .solid .title { text-wrap: balance; }
     .card { padding: var(--space-3) var(--space-5) var(--space-5); }
     .actions { bottom: calc(var(--space-5) * -1); padding-bottom: var(--space-5); margin-bottom: calc(var(--space-5) * -1); }
     .title, .middle h2 { font-size: var(--text-xl); }
+  }
+  /* The narrowest phones, where the longest word of a title still has to fit between the buttons. */
+  @media (max-width: 25rem) and (orientation: portrait) {
+    .solid .top { gap: var(--space-1); }
+    .solid .title { font-size: var(--title-sm); }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .card { width: min(var(--card-width-sideways), 100% - var(--space-5)); padding: var(--space-3) var(--space-5) var(--space-4); gap: var(--space-2); }

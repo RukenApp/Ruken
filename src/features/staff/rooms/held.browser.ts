@@ -63,11 +63,11 @@ export type OnPostAsk = (about: PostAsk, answer: (reason: string | null) => void
 export interface Flood { id: string; name: string; account: string | null; n: number; since: string; own: Own }
 /**
  * Someone who may want to hurt themselves, and what they put up as it is now. `post` is null once it was deleted, or while only the Owner may
- * see it. `up`: it still shows. `changed`: it was changed after our AI saw it. `wroteAt` is when we last sent them the message, and `canada`
- * is whether that has the line for Canada.
+ * see it. `up`: it still shows. `changed`: it was changed after our AI saw it. `wroteAt` is when we last sent them the message, and `country`
+ * says whose help line it has.
  */
 export interface CareCard {
-  id: string; name: string; kind: PostKind | LabelKind | PictureKind; thingId: string; canada: boolean;
+  id: string; name: string; kind: PostKind | LabelKind | PictureKind; thingId: string; country: string | null;
   post: { words: string | null; picture: string | null; game: string; to: string | null; address: string | null; version: string; up: boolean; changed: boolean } | null;
   since: string; wroteAt: string | null; account: string | null; own: Own;
 }

@@ -1,7 +1,6 @@
 <!-- Linktree, studio.html#bringfan -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { resolve } from "$app/paths";
   import Button from "../../../lib/ui/Button.svelte";
   import CopyButton from "../../../lib/ui/CopyButton.svelte";
   import EmptyState from "../../../lib/ui/EmptyState.svelte";
@@ -14,6 +13,7 @@
   import type { Fans } from "../../money/money.browser.ts";
   import { HOME } from "./ask.ts";
   import { moneyFormat } from "./written.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   let { fans, origin, paid = false, sample }: {
@@ -26,8 +26,8 @@
   const link = $derived(fans.handle && origin + "/join/@" + fans.handle), newest = $derived(fans.months[0]);
 </script>
 
+<RoomTop href={HOME} label={words.title} say={words.back} />
 <section class="studio rk-solid" data-fans={fans.count ? "some" : "none"} data-state="ready">
-  <a href={resolve(HOME)}><Icon name="back" />{words.back}</a>
   <div class="group">
     <h1>{w.title}</h1>
     <p>{w.line(fans.studio)}</p>

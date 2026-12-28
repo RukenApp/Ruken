@@ -82,10 +82,10 @@ export async function change(call: GameCall, body: Record<string, unknown> | nul
       case "files": return await changeFiles(call, body.files);
       case "websites": {
         if (!Array.isArray(websites) || websites.some(value => typeof value !== "string")) return bad();
-        const pulls = !!(game.repoFullName || game.heldAnswers?.files);
-        if (pulls && game.pendingSince) await newGamesOpen();
+        const has = !!(game.repoFullName || game.zipName || game.heldAnswers?.files);
+        if (has && game.pendingSince) await newGamesOpen();
         await service.answers(game.slug, userId, { question: "websites", connectHosts: websites });
-        if (pulls) await gameFilesOf(call.event.locals.root).pull(await ownGameOr404(service, game.slug, userId), newGamesOpen);
+        if (has) await gameFilesOf(call.event.locals.root).refresh(await ownGameOr404(service, game.slug, userId), newGamesOpen);
         return;
       }
       case "ageRating":

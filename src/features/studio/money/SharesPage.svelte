@@ -1,7 +1,6 @@
 <!-- Linktree, studio.html#shares -->
 <script lang="ts">
   import { tick, untrack } from "svelte";
-  import { resolve } from "$app/paths";
   import Button from "../../../lib/ui/Button.svelte";
   import FieldError from "../../../lib/ui/FieldError.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
@@ -12,6 +11,7 @@
   import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
   import { FRESH_A_DAY, MOST_PEOPLE, typedHandle, type FormShare, type ShareForm } from "../../money/money.browser.ts";
   import { ask, HOME, payday, signInTo } from "./ask.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   let { visit = (path: string) => location.assign(path), studio, lines: start, seen, instead, agreed, paid = false, sample }: ShareForm & {
@@ -104,8 +104,8 @@
 
 <svelte:window onpageshow={returned} />
 
+<RoomTop href={HOME} label={w.title} say={w.back} />
 <section class="studio rk-solid" data-share-form data-state={busy ? "busy" : problem ? "failed" : "ready"}>
-  <a href={resolve(HOME)}><Icon name="back" />{w.back}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{edit.title}</h1>
     <p>{edit.line(studio)}</p>

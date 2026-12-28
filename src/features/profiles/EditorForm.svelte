@@ -75,7 +75,7 @@
   };
 </script>
 
-<section class="editor rk-solid" data-editor data-state={phase}>
+<section class="editor rk-solid rk-light-fields" data-editor data-state={phase}>
   {#if back}
     <a href={resolve(kept(typeof back === "string" ? back : `/make/page/links/${back.link}`))} class="back"><Icon name="back" size="small" />{words.back}</a>
   {/if}

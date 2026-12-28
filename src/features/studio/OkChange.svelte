@@ -6,7 +6,6 @@
   import Button from "../../lib/ui/Button.svelte";
   import ClipPlayer from "../../lib/ui/ClipPlayer.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
-  import Icon from "../../lib/ui/Icon.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
   import { giveFocus, giveLostFocus } from "../../lib/ui/give-focus.ts";
@@ -18,6 +17,7 @@
   import type { Asked, Game, Summary } from "./rooms.ts";
   import { changesIn, putIn } from "./said.ts";
   import SendBack from "./SendBack.svelte";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { visit = (path: string) => location.assign(path), refresh = invalidateAll, game, asked, seen, before, after, media, newFiles = false, agreed = true, sample = {} }: {
@@ -62,8 +62,8 @@
   <span class="look"><span class="swatch">{#each colours as colour, i (i)}<i style:background={colour}></i>{/each}</span>{maker.look.fonts[font]}</span>
 {/snippet}
 
+<RoomTop href="/make" label={p.back} />
 <section class="studio rooms rk-solid" data-ok-change data-state={sent ? "back" : busy ? "sending" : problem ? "failed" : "ready"}>
-  <a href={resolve("/make")}><Icon name="back" />{p.back}</a>
   <div class="two">
     <div class="group top">
       <h1 bind:this={heading} tabindex="-1">{live ? w.title.page(by, game.name) : w.title.first(by, game.name)}</h1>

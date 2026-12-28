@@ -41,7 +41,7 @@ export function fakeGitHub(): GitHub & GitHubConnect {
     async branchesOf(repo) { return games.includes(repo) ? ["main"] : []; },
     async commitOf(repo, branch) {
       if (!games.includes(repo) || (branch && branch !== "main")) throw new Error("Unknown preview branch");
-      return (games.indexOf(repo) + 1).toString().repeat(40);
+      return { sha: (games.indexOf(repo) + 1).toString().repeat(40), title: "Faster loading and a new boss", at: "2026-12-01T17:00:00Z" };
     },
     async tarball(repo) { return archive(repo); },
   };

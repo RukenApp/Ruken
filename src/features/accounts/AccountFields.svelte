@@ -16,7 +16,7 @@
   import { pickEmailWords } from "../../lib/words/email/index.ts";
   import { change, type Settings } from "./settings.ts";
   import { dialedNumber } from "./getting-in.ts";
-  import { COUNTRIES } from "./countries.ts";
+  import { COUNTRIES, textsReach } from "./countries.ts";
   import { validHandle } from "./handle.ts";
 
   type Edit = "name" | "phone" | "email" | "password" | "feed";
@@ -41,9 +41,9 @@
   /** Their codes go to the phone, or to the email of someone who has no phone. */
   const phoneless = !initial.ending;
   const adds = $derived(way === "email" ? !initial.email : phoneless);
-  let country = $state(COUNTRIES.find(c => c.open && c.code === initial.country) ?? COUNTRIES[0]!);
+  let country = $state(COUNTRIES.find(c => textsReach(c) && c.code === initial.country) ?? COUNTRIES[0]!);
   let picking = $state(false);
-  const choices = COUNTRIES.map(c => ({ value: c.code, label: c.name, aside: c.open ? c.dialing : c.dialing + " · " + a.closed }));
+  const choices = COUNTRIES.map(c => ({ value: c.code, label: c.name, aside: textsReach(c) ? c.dialing : c.dialing + " · " + (c.open ? e.emailOnly : a.closed) }));
   let parent = $state(initial.parent), learning = $state(initial.learning);
   let busy = $state(false), saved = $state(false), reason = $state("");
   const checking = $derived(step === "check" || step === "confirm");
@@ -56,7 +56,7 @@
   const title = $derived(!saved ? titles[step] : step === "name" ? w.savedName : step === "confirm" ? way === "email" ? adds ? e.settings.added : e.settings.changed : adds ? e.settings.addedPhone : w.savedPhone : w.savedPassword);
   const status = $derived(busy ? "saving" : reason ? "failed" : saved ? "saved" : checking ? "code" : "rest");
   const error = $derived(({ wrongpw: a.wrongpw, locked: a.locked, short: a.short, many: a.many, old: words.code.tooOld,
-    wrong: codeWords.wrong, shortph: badName, usedph: way === "email" ? e.settings.used : w.usedph, shutph: w.shutph,
+    wrong: codeWords.wrong, shortph: badName, usedph: way === "email" ? e.settings.used : w.usedph, shutph: country.open ? e.noTexts(country.name) : w.shutph,
     own: by.own, invalid: w.invalid, badaddr: w.badaddr, expired: w.expired, noconn: a.noconn,
     "bad-phone": badName, "too-many": a.many, "not-sent": by.parentFailed } as Record<string, string>)[reason] ?? words.common.didntSave);
   const primary = $derived(checking ? words.code.check : step === "current" ? a.next : step === "phone" || step === "email" ? by.text : step === "forgot" ? phoneless ? e.gettingIn.text : a.text :
@@ -117,7 +117,7 @@
       reason = "short";
       return;
     }
-    if ((action === "ask" || action === "phone") && way === "phone" && !country.open) { reason = "shutph"; return; }
+    if ((action === "ask" || action === "phone") && way === "phone" && !textsReach(country)) { reason = "shutph"; return; }
     if (action === "feed" && parent !== "waiting") return show("ask");
     lookup?.abort();
     reason = "";
@@ -149,15 +149,15 @@
 </script>
 
 {#if picking}
-  <Card open look="solid" title={a.country} {onlanguage} onback={() => picking = false} onclose={() => picking = false}>
+  <Card open lightFields look="solid" title={a.country} {onlanguage} onback={() => picking = false} onclose={() => picking = false}>
     <PickerList label={a.country} {choices} pageSize={12} onpick={value => {
       country = COUNTRIES.find(c => c.code === value)!;
-      reason = country.open ? "" : "shutph";
+      reason = textsReach(country) ? "" : "shutph";
       picking = false;
     }} />
   </Card>
 {:else}
-  <Card open look="solid" {title} onback={back} {onclose} {onlanguage}>
+  <Card open lightFields look="solid" {title} onback={back} {onclose} {onlanguage}>
     <form inert={busy} novalidate id={formId} data-state={status} data-settings={step} onsubmit={event => { event.preventDefault(); void submit(); }}>
       {#if saved}
         <p role="status">{step === "name" ? w.page(handle) : step !== "confirm" ? w.nextPassword : adds ? e.settings.addedLine[way === "email" ? "phone" : "email"](number) : way === "email" ? e.settings.changedLine(number) : w.changedPhone(number)}</p>

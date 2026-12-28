@@ -50,6 +50,10 @@ sending with `set moon-run address new-address`. For online play choose
 
 ## Manage a game
 
+- No GitHub? Send your game from this computer with `files moon-run moon.zip`. It needs an index.html at the top, and can
+  be up to 500 MB. For a live game, `update moon-run` then sends it for review.
+- `versions moon-run` lists every version you sent. `versions use moon-run 1.3` gives players that one again, or a newer
+  one they had, right away.
 - Run `clips moon-run upright` or `pictures moon-run` to see positions, starting
   at 0. Use `clips remove moon-run upright 1` or `pictures remove moon-run 2`.
   The original `video moon-run wide movie.mp4` replaces the first wide clip.
@@ -60,6 +64,8 @@ sending with `set moon-run address new-address`. For online play choose
 - Run `look moon-run` for colour sets. Try `look set moon-run 0 old` or
   `look banner moon-run banner.png`. Replace the filename with `remove` to clear it.
 - Run `numbers moon-run 28` for the last 28 days. Other choices are 7, 365 and all.
+- Run `try moon-run` for a link that opens your newest files on a phone. It works for
+  7 days. Only you can open it, and your playtesters while your game isn't out.
 - Run `playtesters moon-run` for the list. Use `playtesters on moon-run` or
   `playtesters off moon-run`, then `playtesters invite moon-run` to copy a link.
   Add `--new` to replace it. Use `playtesters yes moon-run handle`, `no` or `remove`.

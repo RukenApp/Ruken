@@ -104,15 +104,19 @@ describe("mayPlay", () => {
     });
     expect(mayPlay(future, adult, new Date(1000))).toMatchObject({ basis: "free_game", pullId: "p1" });
   });
-  it("gives the files nobody checked yet to a studio's Owners and who can edit, and what is out to the rest of its team", () => {
+  it("gives the files nobody checked yet to a studio's Owners and who can edit, and the ones that passed to the rest of its team", () => {
     const on = (role: "owner" | "edit" | "numbers") => ({ teams: [{ id: "maker", name: "Pixel Fern", handle: "fern", role, working: true }] });
     const update = { ...live, testPullId: "new", waitingHosts: ["test.example"] };
     for (const role of ["owner", "edit"] as const) expect(mayPlay(update, { ...adult, ...on(role) })).toMatchObject({ basis: "own_game", pullId: "new" });
     // What they play never counts for pay either.
     for (const looker of [{ ...adult, ...on("numbers") }, { ...teen, ...on("numbers") }]) {
       expect(mayPlay(update, looker)).toMatchObject({ basis: "own_game", pullId: "p1" });
+      // Not by a playtester's try either.
+      expect(mayPlay(update, { ...looker, isPlaytester: true, tries: true })).toMatchObject({ basis: "own_game", pullId: "p1" });
       for (const state of ["draft", "sent_back", "checking"]) expect(mayPlay({ ...update, state, livePullId: null }, looker)).toEqual({ refused: "missing" });
-      expect(mayPlay({ ...update, releasedAt: new Date(1000) }, looker, new Date(999))).toEqual({ refused: "not-out" });
+      // The feed offers them Play before it comes out, so it opens, with the files that passed.
+      for (const isStaff of [false, true]) for (const isPlaytester of [false, true])
+        expect(mayPlay({ ...update, releasedAt: new Date(1000) }, { ...looker, isStaff, isPlaytester }, new Date(999))).toMatchObject({ basis: "own_game", pullId: "p1" });
     }
     expect(mayPlay({ ...update, ageRating: "age_18" }, { ...teen, ...on("numbers") })).toEqual({ refused: "missing" });
   });

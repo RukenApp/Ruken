@@ -6,7 +6,6 @@
   import ConfirmCard from "../../lib/ui/ConfirmCard.svelte";
   import CopyButton from "../../lib/ui/CopyButton.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
-  import Icon from "../../lib/ui/Icon.svelte";
   import StatePill from "../../lib/ui/StatePill.svelte";
   import { giveLostFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
@@ -18,6 +17,8 @@
   import OwnerSaid from "./OwnerSaid.svelte";
   import SendBack from "./SendBack.svelte";
   import DeleteExtra from "./DeleteExtra.svelte";
+  import { kept } from "../profiles/profiles.browser.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { visit = (path: string) => location.assign(path), slug, award, off = false, inbox = false, edits = false, ask, sample = "" }: {
@@ -67,9 +68,9 @@
   {/each}
 {/snippet}
 
+<RoomTop href={inbox ? kept("/make/inbox") : room} label={inbox ? news.title : w.title} />
 <section class="studio rk-solid" data-achievement-screen data-listing={LOOKS[row.state][0]} data-change={change ? LOOKS[change.state][0] : "none"}
   data-state={busy ? "saving" : problem ? "failed" : "ready"}>
-  <a href={resolve(inbox ? "/make/inbox" : room)}><Icon name="back" />{inbox ? news.title : w.title}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{isNew && waits ? w.waiting(row.name) : row.name}</h1>
     <!-- One that waits says so in its heading. -->

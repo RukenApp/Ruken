@@ -85,7 +85,7 @@ export async function maker(event: RequestEvent) {
   const { request, url } = event;
   if (request.body && (request.method === "DELETE" || url.pathname === "/api/v1/agreement" ||
       url.pathname === "/api/v1/page" && request.method === "PUT" ||
-      /^\/api\/v1\/games\/[^/]+\/(send|new-version|take-off|put-back)$/.test(url.pathname)))
+      /^\/api\/v1\/games\/[^/]+\/(send|new-version|take-off|put-back|zip\/[^/]+)$/.test(url.pathname)))
     checkedLength(request, JSON_MAX_BYTES, () => "That answer is too long.");
   // At the addresses for games and pages they act for a studio, as on the site: the one that made the game, or the one they work in now.
   const teams = await teamsOf(caller.userId, service.clock), { cli } = pickStudiosWords("en");

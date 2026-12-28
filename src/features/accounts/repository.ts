@@ -1365,6 +1365,7 @@ export function finishDeletion(
     await tx.playtester.deleteMany({ where: { OR: [{ userId }, { game: removed }] } });
     await tx.playtestLink.deleteMany({ where: { game: removed } });
     await tx.playtestOldLink.deleteMany({ where: { game: removed } });
+    await tx.tryLink.deleteMany({ where: { game: removed } });
     // The person's page, and its links with it, so the address is free for someone else. It stays up for the 14
     // days of the wait, and goes only here.
     await tx.pageReport.deleteMany({ where: { OR: [{ userId }, { pageUserId: userId }] } });

@@ -3,7 +3,7 @@ import { redirect } from "@sveltejs/kit";
 import { createChecks } from "../../../features/checks/checks.ts";
 import { askedOf, firstUnanswered } from "../../../features/games/games.ts";
 import { makingAchievements, reportsOpen } from "../../../features/kit/kit.ts";
-import { eligible } from "../../../features/playtest/playtest.ts";
+import { eligible, tries } from "../../../features/playtest/playtest.ts";
 import { pulseCard } from "../../../features/play/play.ts";
 import { fanSetting } from "../../../features/creators/creators.ts";
 import { makingExtras } from "../../../features/store/store.ts";
@@ -29,13 +29,17 @@ export const load: PageServerLoad = async event => {
     captureException(cause);
     return null;
   };
-  const [asked, store, awards, pulse, fans] = await Promise.all([
+  const [asked, store, awards, pulse, fans, versions] = await Promise.all([
     askedOf(game),
     edits ? undefined : Promise.all([makingExtras(event.locals.root.files, game).list(), storeClosed(event.locals, game)]).then(([extras, closed]) => ({ ...tally(extras), closed }), failed),
     reportsOpen(event.locals.root) ? makingAchievements(game).list().then(awardTally, failed) : undefined,
     game.state === "live" && !edits ? pulseCard(event.locals.root, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
     !edits && (game.state === "live" || game.state === "taken_off")
       ? fanSetting(event.locals.root, event.locals.viewer!, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
+    game.state === "live" && !edits ? games.versions(game.slug, userId).catch(failed) : null,
   ]);
-  return { menu: false, looks: false as const, game: roomGame(game), asked, accepted: edits ? null : accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, testing: game.state === "live" && !edits && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt), ...(fans && { fans }) };
+  // Its try link and its versions are an Owner's, as its files are.
+  const testing = game.state === "live" && !edits && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt);
+  const trying = !edits && tries(event.locals.root).has(game) && (!!game.pendingPullId || game.state !== "live" || testing);
+  return { menu: false, looks: false as const, trying, testing, game: roomGame(game), asked, accepted: edits ? null : accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, version: versions?.find(({ state }) => state === "live")?.label, ...(fans && { fans }) };
 };

@@ -30,7 +30,7 @@ export const load: PageServerLoad = async event => {
   if (!query) error(400);
   const { languages } = await event.parent(), title = pickMakerWords(languages).inbox.title;
   const { person, studio } = event.locals, hand = handOf(person?.userId, studio), edits = !!hand?.edits;
-  const page = { edits, as: event.locals.studio?.id ?? "me", keep: keepAs(event), title, show: query.show, menu: true, backTo: "/studio" };
+  const page = { edits, as: event.locals.studio?.id ?? "me", keep: keepAs(event), title, show: query.show, menu: true, topRow: true, backTo: "/studio" };
   try {
     // Money is on the first page, as the news is, and so is what an Owner is asked.
     const [inbox, money, asks] = await Promise.all([forMaker(userId, { ...query, edits }), query.cursor || edits ? { notices: [], failed: false, canPass: false } : moneyNotices(event.locals, userId, languages, pool), hand && !query.cursor ? asksFor(userId, hand) : []]);

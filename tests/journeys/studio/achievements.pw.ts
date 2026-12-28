@@ -71,7 +71,7 @@ test("a maker adds an achievement, sends it for a check, and retires one that is
     await expect(one).toContainText("Players who have it keep it");
     await checkPage(page);
     expect(await db.gameAchievement.findFirstOrThrow({ where: { gameId } })).toMatchObject({ retired: true });
-    await one.getByRole("link", { name: "Achievements", exact: true }).click();
+    await page.locator("[data-room-top]").getByRole("link", { name: "Achievements", exact: true }).click();
     await waitForState(room, "ready");
     await expect(room.locator("[data-listing=retired]")).toContainText("Coin Keeper");
   } finally {

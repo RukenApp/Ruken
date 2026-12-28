@@ -14,9 +14,9 @@ Picture of record: `docs/mockups/player/studio.html` (`#okchange`, `#team`, and 
 ## Rules
 
 1. Nothing someone who can edit does reaches players or Ruken's checkers without an Owner. That holds for colours too, which go live at once when an Owner changes them.
-2. These stay with an Owner: the game's files and the websites it uses, prices, playtesters, signals, adding a game, sending it, taking it off, back or throwing it away, taking away anything players already see (a clip, a picture, a banner, an update, an achievement), how many people played, asking for another look, and a game that is off.
+2. These stay with an Owner: the game's files, its versions and try link, and the websites it uses, prices, playtesters, signals, adding a game, sending it, taking it off, back or throwing it away, taking away anything players already see (a clip, a picture, a banner, an update, an achievement), how many people played, asking for another look, and a game that is off.
 3. While Ruken checks a game, someone who can edit doesn't change it, or an Owner's yes would cover words they never read. An Owner can.
-4. A yes is to what was on the screen. The page sends when what it shows last changed (`seen`), and anything newer refuses the yes and shows the game again. The page shows what goes and what is replaced too, and whether followers are told. Where an Owner isn't shown what is new (the terminal's own `send`, a new banner, asking for another look), nothing goes while someone else's work waits in the game.
+4. A yes is to what was on the screen. The page sends when what it shows last changed (`seen`), and anything newer refuses the yes and shows the game again. The page shows what goes and what is replaced too, and whether followers are told. Where an Owner isn't shown what is new (the terminal's own `send`, a new version, a new banner, asking for another look), nothing goes while someone else's work waits in the game.
 5. There is one ask for a game and one for each achievement. Asking again takes away what an Owner wrote.
 6. When someone leaves the team, their name goes off what they changed and asked. The ask itself waits on. What they began before that and is only written after it is refused.
 7. An Owner who sends the game on their own answers the ask too.

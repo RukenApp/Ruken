@@ -1,3 +1,4 @@
+import { zipOf } from "../support/zip.ts";
 import { beforeAll, afterAll, it, expect, spyOn } from "bun:test";
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from "node:fs";
 import { execFileSync } from "node:child_process";
@@ -54,6 +55,7 @@ import * as banner from "../../src/routes/api/v1/games/[game]/look/banner/+serve
 import * as numbers from "../../src/routes/api/v1/games/[game]/numbers/+server.ts";
 import * as testers from "../../src/routes/api/v1/games/[game]/playtesters/+server.ts";
 import * as invite from "../../src/routes/api/v1/games/[game]/playtesters/link/+server.ts";
+import * as tryLink from "../../src/routes/api/v1/games/[game]/try/+server.ts";
 import * as tester from "../../src/routes/api/v1/games/[game]/playtesters/[handle]/+server.ts";
 import * as page from "../../src/routes/api/v1/page/+server.ts";
 import * as colours from "../../src/routes/api/v1/page/colours/+server.ts";
@@ -81,6 +83,11 @@ import * as signals from "../../src/routes/api/v1/games/[game]/signals/+server.t
 import { DELETE as stopSignal } from "../../src/routes/api/v1/games/[game]/signals/[kind]/[code]/+server.ts";
 import { POST as achievementState } from "../../src/routes/api/v1/games/[game]/achievements/[code]/state/+server.ts";
 
+import { POST as startZip } from "../../src/routes/api/v1/games/[game]/zip/+server.ts";
+import * as zipUpload from "../../src/routes/api/v1/games/[game]/zip/[upload]/+server.ts";
+import { PUT as zipPart } from "../../src/routes/api/v1/games/[game]/zip/[upload]/[piece=piece]/+server.ts";
+import * as versions from "../../src/routes/api/v1/games/[game]/versions/+server.ts";
+
 const tasks: (() => Promise<void>)[] = [];
 let db: TestDatabase;
 let userId: string;
@@ -98,6 +105,9 @@ const routes = Object.entries({
   "GET /api/v1/games": games.GET, "POST /api/v1/games": games.POST,
   "GET /api/v1/games/:game": game.GET, "PATCH /api/v1/games/:game": game.PATCH, "DELETE /api/v1/games/:game": game.DELETE,
   "PATCH /api/v1/games/:game/files": files.PATCH, "DELETE /api/v1/games/:game/files": files.DELETE,
+  "POST /api/v1/games/:game/zip": startZip, "PUT /api/v1/games/:game/zip/:upload/:piece": zipPart,
+  "POST /api/v1/games/:game/zip/:upload": zipUpload.POST, "DELETE /api/v1/games/:game/zip/:upload": zipUpload.DELETE,
+  "GET /api/v1/games/:game/versions": versions.GET, "POST /api/v1/games/:game/versions": versions.POST,
   "PUT /api/v1/games/:game/videos/:shape": video, "DELETE /api/v1/games/:game/waiting/:part": keep,
   "POST /api/v1/games/:game/send": send, "POST /api/v1/games/:game/new-version": update,
   "POST /api/v1/games/:game/take-off": off, "POST /api/v1/games/:game/put-back": back,
@@ -120,6 +130,7 @@ const routes = Object.entries({
   "PUT /api/v1/games/:game/look/banner": banner.PUT,
   "DELETE /api/v1/games/:game/look/banner": banner.DELETE,
   "GET /api/v1/games/:game/numbers": numbers.GET,
+  "POST /api/v1/games/:game/try": tryLink.POST,
   "GET /api/v1/games/:game/playtesters": testers.GET,
   "PATCH /api/v1/games/:game/playtesters": testers.PATCH,
   "POST /api/v1/games/:game/playtesters/link": invite.POST,
@@ -369,7 +380,16 @@ preview-maker/unfinished (main branch: main)
 `);
   expect(await cli("branches preview-maker/sample-game")).toBe("Branches of preview-maker/sample-game:\nmain\n");
   expect(await cli("files moon-run preview-maker/sample-game")).toBe(saved);
-  expect((await state()).files).toEqual({ repo: "preview-maker/sample-game", branch: null, folder: "" });
+  expect((await state()).files).toEqual({ repo: "preview-maker/sample-game", zip: null, branch: null, folder: "" });
+  // The files can come from this computer instead, and GitHub takes their place again.
+  const zip = join(dir, "moon.zip");
+  writeFileSync(zip, await zipOf([{ path: "moon/index.html", content: "<h1>Moon</h1>", deflate: true }]));
+  expect(await cli("files moon-run " + zip)).toBe("Sent. It starts. See Moon Run with: npx ruken game moon-run\n");
+  expect((await state()).files).toEqual({ repo: null, zip: "moon.zip", branch: null, folder: "" });
+  expect(await cli("game moon-run")).toContain("Files: moon.zip\n");
+  expect(await cli("files list moon-run")).toBe("index.html (13 bytes)\n1 files, 13 bytes. Unlisted websites: none.\n");
+  expect(await cli("versions moon-run")).toBe("You haven't sent a version yet.\n");
+  expect(await cli("files moon-run preview-maker/sample-game")).toBe(saved);
   const defaultBranch = await dispatch(jsonRequest(origin + "/api/v1/games/moon-run/files", "PATCH",
     { repo: "preview-maker/sample-game" }, "Bearer " + key));
   expect(defaultBranch.status).toBe(200);
@@ -473,6 +493,9 @@ It is waiting for review.
   expect(invite).toContain(origin + "/p/");
   expect(await cli("playtesters invite moon-run --new")).not.toBe(invite);
   expect(await cli("playtesters off moon-run")).toContain("off");
+  const tried = await cli("try moon-run");
+  expect(tried).toMatch(new RegExp("^" + origin + "/try/[a-z2-7]{10}\\nIt works until \\w+ \\d+, \\d{4}\\."));
+  expect(await cli("try moon-run")).toBe(tried);
   expect(await cli("page set name Moon Maker")).toContain("Moon Maker");
   // Another address is another Bring a fan link, for someone who makes games. Nothing else says so.
   const moved = "Your Bring a fan link changes with your address.";
@@ -537,6 +560,9 @@ It is waiting for review.
   expect(await cli("player-count moon-run off")).toBe("Done. Moon Run no longer shows its player count.\n");
   expect((await state()).playerCount).toBe(false);
   const takeOff = "Moon Run is off Ruken. Put it back with: npx ruken put-back moon-run\n";
+  expect(await cli("versions moon-run")).toMatch(/^1\.1 · .* · waiting for review · today · .*\n1\.0 · .* · players have this · .*\n$/);
+  expect(await cli("versions use moon-run 1.1", "", 1)).toContain("can't have that version again without a check");
+  expect(await cli("versions use moon-run 1.0")).toBe("Players have 1.0 again.\n");
   expect(await cli("take-off moon-run", slug)).toBe(takeOff);
   expect(await cli("put-back moon-run")).toBe("Put back. Moon Run waits for review. See it with: npx ruken game moon-run\n");
   expect((await state()).state).toBe("live");

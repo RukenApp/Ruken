@@ -2,7 +2,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { invalidateAll } from "$app/navigation";
-  import { resolve } from "$app/paths";
   import Button from "../../../lib/ui/Button.svelte";
   import Chips from "../../../lib/ui/Chips.svelte";
   import FieldError from "../../../lib/ui/FieldError.svelte";
@@ -14,6 +13,7 @@
   import { ask, HOME, reasonOf, signInTo, type Said } from "./ask.ts";
   import FormFrame from "./FormFrame.svelte";
   import SureCard from "./SureCard.svelte";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   let { visit = (path: string) => location.assign(path), reload = invalidateAll, home = HOME, form, sample }: {
@@ -89,8 +89,8 @@
   }
 </script>
 
+<RoomTop href={home} label={home === HOME ? w.title : w.studioName} say={home === HOME ? w.back : w.studio} />
 <section class="studio rk-solid" data-tax={step} data-state={busy ? "busy" : problem ? "failed" : "ready"}>
-  <a href={resolve(home)}><Icon name="back" />{home === HOME ? w.back : w.studio}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{step === "done" ? tax.done : tax.title}</h1>
     {#if step !== "young"}<p class="hint">{step === "done" ? tax.doneLine : tax.line}</p>{/if}

@@ -6,7 +6,7 @@ import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { Prisma as values } from "../../lib/server/generated/prisma/browser.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
-import { GameError, languages, freeSlug, slugProblem } from "./fields.ts";
+import { GameError, hasFiles, languages, freeSlug, slugProblem } from "./fields.ts";
 import type { GameStore, GamesRepository, Hand, MakerGame } from "./ports.ts";
 import { hasChanges } from "./held.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
@@ -225,9 +225,9 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       if (game.state !== "live") return false;
       const parts = [...Object.keys(game.heldAnswers ?? {}), ...game.heldAgeRating ? ["age_rating"] : [], ...game.heldBannerKey ? ["page_look"] : [], ...game.heldPictures.length ? ["pictures"] : [],
         ...game.updates.length ? ["updates"] : [], ...game.heldClips.map(({ shape }) => shape === "wide" ? "wide_video" : "upright_video")];
-      // Nobody's name stands beside what someone changed who left since, so that counts as theirs too.
+      // Nobody's name stands beside what someone changed who left since, so that counts as theirs too. Files come from Owners only, and whoever sends them knows.
       const own = new Set<string>((await db.gameEdit.findMany({ where: { gameId, byId: hand.personId }, select: { part: true } })).map(({ part }) => part));
-      return parts.some(part => !own.has(part));
+      return parts.some(part => part !== "files" && !own.has(part));
     },
     async gameForMaker(slug, makerUserId) {
       const row = await db.game.findFirst({
@@ -252,7 +252,7 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       const encoded = clips.filter(c => c.encodedAt && c.ladder.length);
       return {
         ...game, adultOn: maker.adultOn, newestPullId, contentAnswers, heldAnswers: heldAnswers as MakerGame["heldAnswers"],
-        hasFiles: !!(game.repoFullName && game.madeWith && newestPullId && !game.pullProblem),
+        hasFiles: hasFiles(game, !!newestPullId),
         everLive: !!game.livePullId || _count.reviews > 0,
         clipCount: clips.length, encodedClips: encoded.length,
         poster: encoded[0] ? folder(encoded[0].key) + "poster.jpg" : undefined,
@@ -288,6 +288,31 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       return pulls.map(pull => pull.id);
     },
     async ownsPull(gameId, id) { return !!await db.gamePull.count({ where: { gameId, id } }); },
+    async versionSent(gameId, pullId, sentAt) {
+      if (await db.gameVersion.count({ where: { pullId } })) return;
+      const { _max } = await db.gameVersion.aggregate({ where: { gameId }, _max: { number: true } });
+      await db.gameVersion.create({ data: { gameId, pullId, sentAt, number: (_max.number ?? -1) + 1 } });
+    },
+    async versionLive(gameId, pullId, at, { ageRating, contentMarks }) {
+      // The Worker before versions could have sent it, with no number.
+      await this.versionSent(gameId, pullId, at);
+      await db.gameVersionLive.create({ data: { gameId, pullId, at, ageRating, contentMarks } });
+    },
+    async versionNamed(gameId, pullId, name) { await db.gameVersion.updateMany({ where: { gameId, pullId }, data: { name } }); },
+    async versionsGone(gameId, goneAt) { await db.gameVersion.updateMany({ where: { gameId, goneAt: null }, data: { goneAt } }); },
+    async versions(gameId) {
+      const rows = await db.gameVersion.findMany({ where: { gameId }, orderBy: { number: "desc" }, select: {
+        pullId: true, number: true, name: true, sentAt: true, goneAt: true,
+        pull: { select: { title: true, totalBytes: true, reviews: {
+          where: { OR: [{ goesOutOn: null }, { outcome: { result: "applied" } }] },
+          orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }], take: 1,
+          select: { decision: true, decidedAt: true, parts: { select: { part: true, reason: true, note: true } } },
+        } } },
+      } });
+      const live = await db.gameVersionLive.findMany({ where: { gameId }, orderBy: { id: "desc" }, select: { pullId: true, at: true, ageRating: true, contentMarks: true } });
+      return { live, sent: rows.map(({ pull: { title, totalBytes, reviews }, ...row }) =>
+        ({ ...row, name: row.name ?? title, bytes: Number(totalBytes), review: reviews[0] ?? null })) };
+    },
     async promoteMedia(gameId, publishedAt) {
       const removed: string[] = [];
       for (const { id } of await db.gameHeldClip.findMany({ where: { gameId }, select: { id: true } })) {
@@ -689,7 +714,7 @@ export function v1MakerGames(makerUserId: string, slug?: string) {
       languages: true, playsOffline: true, goodToKnow: true, contentAnswers: true, contentNote: true,
       releasedAt: true, madeWith: true, heldAnswers: true,
       _count: { select: { pictures: true, clips: { where: clip.where } } },
-      heldAgeRating: true, heldContentMarks: true, showsPlayerCount: true, repoFullName: true, repoBranch: true,
+      heldAgeRating: true, heldContentMarks: true, showsPlayerCount: true, repoFullName: true, zipName: true, repoBranch: true,
       repoFolder: true, connectHosts: true, pullProblem: true, pendingSince: true, toFix: true,
       clips: first, heldClips: first, pulls: { take: 1, select: { id: true } },
       reviews: {
@@ -712,7 +737,7 @@ export async function makerGames(makerUserId: string) {
     select: {
       slug: true, name: true, state: true, releasedAt: true, pendingSince: true, toFix: true,
       oneLine: true, about: true, genres: true, moods: true, playerModes: true, playsOffline: true,
-      contentAnswers: true, repoFullName: true, madeWith: true, pullProblem: true,
+      contentAnswers: true, repoFullName: true, zipName: true, madeWith: true, pullProblem: true,
       _count: { select: { pictures: true, pulls: true, clips: { where: clip.where } } },
     },
   });
@@ -721,7 +746,7 @@ export async function makerGames(makerUserId: string) {
     return {
       ...game, contentAnswers: Object.keys(answers).length ? answers : null,
       releaseAnswered: !!game.releasedAt || rightAway === true,
-      hasFiles: !!(game.repoFullName && game.madeWith && _count.pulls && !game.pullProblem),
+      hasFiles: hasFiles(game, _count.pulls > 0),
       encodedClips: _count.clips, pictures: _count.pictures,
     };
   });

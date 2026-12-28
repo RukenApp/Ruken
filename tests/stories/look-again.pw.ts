@@ -35,7 +35,7 @@ test("an ask whose answer was lost is sent again once, and keeps what was typed"
   const line = page.getByRole("status");
   await expect(line).toHaveText("We'll look again. We'll tell you in your inbox.");
   await expect(line).toBeFocused();
-  expect(sent).toEqual(Array(2).fill('{"kind":"page","words":"I drew it myself."}'));
+  expect(sent).toEqual(Array(2).fill('{"kind":"page","as":"me","words":"I drew it myself."}'));
 });
 
 test("an ask that was answered while the page was open says what the answer was", async ({ page }) => {

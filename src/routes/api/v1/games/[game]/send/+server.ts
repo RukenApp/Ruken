@@ -1,3 +1,4 @@
+import { gameFilesOf } from "../../../../../../features/gamefiles/gamefiles.ts";
 import { GameError } from "../../../../../../features/games/games.ts";
 import { pickMakerWords } from "../../../../../../lib/words/maker/index.ts";
 import { newGamesOpen } from "../../../../new-games.server.ts";
@@ -14,14 +15,17 @@ export const POST = onGame(async ({ service, game, userId, event }) => {
   // In a studio others change it too, so this sends the version that has nobody else's work in it.
   const seen = game.hand && game.changedAt;
   if (game.hand) await service.mustLook(game);
+  const settled = () => gameFilesOf(event.locals.root).settle(game, newGamesOpen, true);
   try {
     if (game.state === "live") {
       const action = liveSend(await readGame(game.slug, userId));
       if (action !== "again") return gameProblem(new GameError("That game can't be sent again right now."),
         action === "new_version" ? { next: "update" } : {});
+      if (await settled()) return;
       await service.sendLiveChanges(game.slug, userId, event.locals.root.files, seen);
     } else if (game.state === "draft" || game.state === "sent_back") {
       if (game.state === "draft" && !await service.hasAgreed(userId)) throw new GameError(words.agreement);
+      if (await settled()) return;
       await service.sendForReview(game.slug, userId, event.locals.root.files, seen);
     } else return problem(400, "That game can't be sent right now.");
   } catch (error) {

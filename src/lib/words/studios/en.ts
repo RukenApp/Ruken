@@ -73,7 +73,7 @@ export const words = {
       numbers: "You'd see the studio's numbers and reviews. You can't change anything." },
     seen: "Your name and photo show on the studio's page. You can turn that off any time.", seenYoung: "The team can see your name. You aren't on the studio's page while you're under 18.",
     yes: (studio: string) => `Join ${studio}`, no: "No thanks", busy: "Joining",
-    gone: "This invite was taken back", goneLine: "Ask whoever sent it if you think that's a mistake.", inbox: "Back to your inbox",
+    gone: "This invite was taken back", goneLine: "Ask whoever sent it if you think that's a mistake.", inbox: "Back to your inbox", inboxName: "Inbox",
   },
   notice: {
     asked: (by: string, studio: string) => `${by} asked you to join ${studio}`, askedLine: "See what you could do there",

@@ -4,17 +4,20 @@ import { GAMES, seed } from "../../../scripts/seed-preview.ts";
 import { teamsOf } from "../../../src/features/accounts/accounts.ts";
 import { applyDecision, askedOf, asksFor, createGames, gamePage, gamesRepository, mediaToOk, ownGameOr404, setShowsPlayerCount, themeEditor, updatesOf } from "../../../src/features/games/games.ts";
 import { createChecks } from "../../../src/features/checks/checks.ts";
+import { gameFilesOf } from "../../../src/features/gamefiles/gamefiles.ts";
 import { forMaker } from "../../../src/features/gethelp/gethelp.ts";
 import { makingAchievements } from "../../../src/features/kit/kit.ts";
 import { actingAt, answerInvite, handOf, invite, leaveStudio, removeMember, setRole, startStudio, teamView } from "../../../src/features/studios/studios.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
 import { POST as state } from "../../../src/routes/api/make/[game]/state/+server.ts";
+import { sendVersion } from "../../../src/routes/api/new-version.server.ts";
 import { sendGame } from "../../../src/routes/api/send-game.server.ts";
 import { asRequest } from "../../support/books.ts";
 import type { PrismaClient as Seeded } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { pngFile } from "../../support/picture-files.ts";
 import { TestClock } from "../../support/test-clock.ts";
+import { zipOf } from "../../support/zip.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 let database: TestDatabase, db: PrismaClient, fern: string;
@@ -73,7 +76,8 @@ it("opens what they can change, and leads them back from what is an Owner's", ()
   for (const [route, method] of [["/make/[game]", "GET"], ["/make/[game]/numbers", "GET"], ["/make/[game]/[question=question]", "GET"], ["/make/[game]/page", "GET"], ["/make/[game]/achievements/new", "GET"], ["/make/[game]/talks", "GET"],
     ["/api/make/[game]/answers", "POST"], ["/api/make/[game]/pictures", "POST"], ["/api/make/[game]/updates", "POST"], ["/api/make/[game]/send", "POST"], ["/api/make/[game]/look/banner", "POST"], ["/api/v1/games/[game]/send", "POST"]] as const)
     expect(await at(route, method), route).toMatchObject({ id: fern });
-  for (const [route, method] of [["/make/[game]/ok", "GET"], ["/make/[game]/store", "GET"], ["/make/[game]/playtesters", "GET"], ["/make/[game]/agreement", "GET"], ["/api/make/[game]/ok", "POST"], ["/make/[game]/check", "POST"], ["/api/make/[game]/extras", "POST"],
+  for (const [route, method] of [["/make/[game]/ok", "GET"], ["/make/[game]/store", "GET"], ["/make/[game]/playtesters", "GET"], ["/make/[game]/agreement", "GET"], ["/make/[game]/try", "GET"], ["/make/[game]/versions", "GET"], ["/make/[game]/versions/new", "GET"], ["/api/make/[game]/ok", "POST"],
+    ["/api/make/[game]/zip", "POST"], ["/api/make/[game]/versions", "POST"], ["/api/make/[game]/versions/new", "POST"], ["/api/v1/games/[game]/versions", "GET"], ["/api/v1/games/[game]/zip", "POST"], ["/api/v1/games/[game]/try", "POST"], ["/make/[game]/check", "POST"], ["/api/make/[game]/extras", "POST"],
     ["/api/make/[game]/fan-clips", "PUT"], ["/api/make/[game]/signals", "POST"], ["/api/make/[game]/branches", "GET"], ["/api/v1/games/[game]/files", "PUT"], ["/api/v1/games/[game]/take-off", "POST"], ["/api/v1/games/[game]/new-version", "POST"]] as const)
     expect(await at(route, method), route).toBe("refused");
   for (const [route, method] of [["/make/new", "GET"], ["/make/page", "GET"], ["/make", "POST"], ["/make/inbox", "POST"], ["/api/make/new", "POST"]] as const) expect(await at(route, method, null), route).toBe("refused");
@@ -218,6 +222,40 @@ it("knows what in a live game an Owner didn't change, also after they added to i
   expect(await look()).toBe("looks");
   await mias().takeBackHeld(slug, fern);
   expect(await look()).toBe("sends");
+}));
+
+it("sends an Owner's .zip with someone else's change only from where an Owner sees both", () => inside(async () => {
+  const root = { files, github: null } as unknown as App.Locals["root"], none = async () => undefined;
+  const bring = async (text: string) => {
+    const game = await ofGame(mias()), uploads = gameFilesOf(root).uploads(game), zip = await zipOf([{ path: "index.html", content: text }]);
+    const { id } = await uploads.start({ name: "moss.zip", size: zip.length });
+    await uploads.part(id, 0, new Request("https://ruken.test", { method: "PUT", body: zip, headers: { "content-length": String(zip.length) } }));
+    await gameFilesOf(root).land(game, id, none);
+  };
+  await expect(leos().useVersion(slug, fern, 0)).rejects.toMatchObject({ status: 403 });
+  await expect(leos().nameVersion(slug, fern, "Leo's")).rejects.toMatchObject({ status: 403 });
+  await save(leos(), "about", { about: "Leo wrote of the wind." });
+  await leos().askOwner(slug, fern);
+  await bring("<p>New");
+  // The page for a new version shows its files and its news, and nothing of what waits on the game's page.
+  await expect(sendVersion({ root } as App.Locals, await ofGame(mias()))).rejects.toMatchObject({ status: 409 });
+  const before = (await ofGame(mias())).changedAt;
+  await save(mias(), "websites", { connectHosts: ["far.test"] });
+  await expect(sendGame(root, mias(), await ofGame(mias()), before, true)).rejects.toMatchObject({ status: 409 });
+  expect(await row()).toMatchObject({ pendingSince: null });
+  // New websites need a new copy of the same files. It goes in one step with the yes, which is to what the Owner saw.
+  const game = await ofGame(mias());
+  await sendGame(root, mias(), game, game.changedAt, true);
+  const sent = await db.game.findUniqueOrThrow({ where: { id }, include: { pendingPull: true } });
+  expect(sent).toMatchObject({ pendingSince: expect.any(Date), heldAnswers: { about: "Leo wrote of the wind." }, pendingPull: { connectHosts: ["far.test"] } });
+  expect(sent.pendingPullId).not.toBe(game.pendingPullId);
+  expect(await edit("mia", false)).toEqual([]);
+  await accept();
+  // With nobody else's work there, an Owner's new version goes as any maker's does.
+  await bring("<p>Newer");
+  await sendVersion({ root } as App.Locals, await ofGame(mias()), { title: "Wind", body: "It blows." });
+  expect((await mias().versions(slug, fern))[0]).toMatchObject({ state: "waiting", name: "Wind" });
+  await accept();
 }));
 
 it("takes a yes only to an ask nobody answered yet", () => inside(async () => {
