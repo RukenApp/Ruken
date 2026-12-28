@@ -48,14 +48,14 @@ export async function startPlay(
 
   const owner = { userId, gameId: game.id, pullId };
   const now = clock.epochMs();
-  const { id: passId, pass } = await passFor(repository, owner, game.publicId, game.connectHosts, deps.passSecret, now);
+  const { id: passId, pass, threads } = await passFor(repository, owner, game.publicId, game.connectHosts, deps.passSecret, now);
   const token = randomBytes(32).toString("base64url");
   const id = randomUUID();
   await repository.addSession({
     ...owner, id, passId, basis, tokenHash: sha256(token).toString("hex"), startedAt: new Date(now),
   });
   url.pathname = url.pathname.replace(/\/$/, "") + `/${pass}/`;
-  return { game: found.preview, frameUrl: url.href, session: { id, token }, basis };
+  return { game: found.preview, frameUrl: url.href, session: { id, token }, basis, threads };
 }
 
 export interface SessionProof { sessionId: string; token: string }

@@ -53,6 +53,7 @@
 <Story asChild name="extras in a test"><PlayExtrasStage rows={extras} test /></Story>
 <Story asChild name="extras loading"><PlayExtrasStage reads="loading" /></Story>
 <Story asChild name="extras failed"><PlayExtrasStage reads="failed" /></Story>
+<Story asChild name="needs another browser"><PlayScreen {...props} sample={{ state: "needs-browser" }} /></Story>
 <Story asChild name="restart"><PlayScreen {...props} sample={{ state: "paused", panel: "restart" }} /></Story>
 <Story asChild name="problem"><PlayScreen {...props} sample={{ state: "paused", panel: "problem" }} /></Story>
 <Story asChild name="problem.unsafe"><PlayScreen {...props} sample={{ state: "paused", panel: "problem.unsafe" }} /></Story>

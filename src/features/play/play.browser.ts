@@ -1,6 +1,6 @@
 export { createAttention, createBeatReporter, type Look } from "./attention.ts";
 export { gameBridge, type GameCommand, type GameMessage } from "./bridge.ts";
-export { GAME_FRAME_ALLOW, GAME_FRAME_SANDBOX } from "./frame.ts";
+export { GAME_FRAME_ALLOW, GAME_FRAME_SANDBOX, runsUnreal } from "./frame.ts";
 export * from "./menu-tab.ts";
 export { default as PlayScreen } from "./PlayScreen.svelte";
 export { default as EdgeTab } from "./EdgeTab.svelte";

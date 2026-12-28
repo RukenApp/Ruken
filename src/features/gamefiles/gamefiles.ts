@@ -1,6 +1,6 @@
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { GameError, mergedAnswers, type MakerGame, type StillOpen } from "../games/games.ts";
+import { GameError, mergedAnswers, recordClips, type MakerGame, type StillOpen } from "../games/games.ts";
 import { githubOf } from "./github.ts";
 import { pullGame } from "./pull.ts";
 import { gameFilesRepository } from "./repository.ts";
@@ -52,10 +52,15 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
       if (from.repoFullName) await this.pull(game, stillOpen);
       else await this.settle(game, stillOpen);
     },
-    /** Asked before a game is sent as it is: files from a .zip are held against its answers of now. GitHub's are copied again instead. */
-    async settle(game: MakerGame, stillOpen: StillOpen) {
+    /**
+     * Asked before a game is sent as it is: files from a .zip are held against its answers of now. GitHub's are copied again instead.
+     * With `send` a game that needed a new copy is sent with it. Says whether it was.
+     */
+    async settle(game: MakerGame, stillOpen: StillOpen, send = false) {
       const from = { ...game, ...mergedAnswers(game) };
-      if (!from.repoFullName && from.zipName) await copyFiles({ files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game);
+      if (from.repoFullName || !from.zipName) return false;
+      if (send) await recordClips(root.files, game.id);
+      return await copyFiles({ files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game, send) && send;
     },
     /** Whether what is newest on GitHub waits for a check already, as when the answer to sending it got lost. Its scan follows the answers of now. */
     async sentAlready(game: MakerGame) {

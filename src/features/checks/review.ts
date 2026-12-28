@@ -1,5 +1,5 @@
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { ladderFolderOf, type Part } from "../games/games.ts";
+import { ladderFolderOf, lookIn, type Part } from "../games/games.ts";
 import type { checksRepository } from "./repository.ts";
 import { lapsed } from "./decision-day.ts";
 
@@ -23,7 +23,7 @@ function rating(age: Case["ageRating"], marks: string[]) {
 export function heldParts(game: Case): Part[] {
   const parts = Object.keys(game.heldAnswers ?? {}) as Part[];
   if (game.heldAgeRating) parts.push("age_rating");
-  if (game.heldBannerKey) parts.push("page_look");
+  if (game.heldBannerKey && !parts.includes("page_look")) parts.push("page_look");
   if (game.heldPictures.length) parts.push("pictures");
   if (game.updates.length) parts.push("updates");
   for (const clip of game.heldClips) parts.push(clip.shape === "wide" ? "wide_video" : "upright_video");
@@ -48,7 +48,8 @@ export function lookAnswer(game: Case, look: string, playedSeconds: number, orig
       playsOffline: game.playsOffline, serverAreas: game.serverAreas, goodToKnow: game.goodToKnow },
   };
   for (const [part, waiting] of Object.entries(game.heldAnswers ?? {})) {
-    if (part !== "age_rating") changes.push({ part, now: live[part] ?? null, waiting });
+    if (part === "page_look") changes.push({ part, now: lookIn(game.look), waiting: lookIn(waiting) });
+    else if (part !== "age_rating") changes.push({ part, now: live[part] ?? null, waiting });
   }
   const media = (key: string) => new URL("/media/" + key, origin).href;
   if (game.heldBannerKey) changes.push({ part: "page_look", now: game.bannerKey && media(game.bannerKey), waiting: media(game.heldBannerKey) });

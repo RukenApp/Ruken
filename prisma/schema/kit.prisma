@@ -34,6 +34,7 @@ model AchievementDraft {
 
   game        Game             @relation(fields: [gameId], references: [id], onDelete: Restrict)
   achievement GameAchievement? @relation(fields: [achievementId], references: [id], onDelete: Restrict)
+  ownerAsk    OwnerAsk?
 
   @@unique([gameId, code])
 }

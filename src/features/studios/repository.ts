@@ -1,9 +1,10 @@
 import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { prisma } from "../../lib/server/db.ts";
+import { Prisma as values } from "../../lib/server/generated/prisma/browser.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
-import { closeStudio, heldAt, mayOwn, notForGood, saidReason, RESERVED_HANDLES, validHandle, type TeamRole } from "../accounts/accounts.ts";
+import { closeStudio, heldAt, keptRole, mayOwn, notForGood, roleOf, saidReason, unsign, RESERVED_HANDLES, validHandle, type TeamRole } from "../accounts/accounts.ts";
 import { notApart } from "../people/people.ts";
 import { wantLabelLook } from "../record/record.ts";
 import { INVITES, STUDIOS_MOST, TEAM_CHANGES, TEAM_MOST, typedHandle, type HeldTeam, type Invitation, type Outcome, type StudioRow, type TeamView } from "./rules.ts";
@@ -38,12 +39,12 @@ function onTeam<T extends Outcome>(userId: string, studioId: string, needs: Team
   const now = at(clock);
   return prisma().$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${studioId} FOR NO KEY UPDATE`;
-    const me = await tx.studioMember.findFirst({ where: { studioId, userId, studio: paused ? { user: { status: "active" } } : up(now) }, select: { role: true } });
-    return me && (!needs || me.role === needs) ? change(tx, me, now) : gone;
+    const me = await tx.studioMember.findFirst({ where: { studioId, userId, studio: paused ? { user: { status: "active" } } : up(now) }, select: { role: true, edits: true } });
+    return me && (!needs || me.role === needs) ? change(tx, { role: roleOf(me) }, now) : gone;
   });
 }
 /** The one on this team with that address. */
-const memberBy = (tx: Tx, studioId: string, handle: string) => tx.studioMember.findFirst({ where: { studioId, user: { makerPage: { handle } } }, select: { userId: true, role: true } });
+const memberBy = (tx: Tx, studioId: string, handle: string) => tx.studioMember.findFirst({ where: { studioId, user: { makerPage: { handle } } }, select: { userId: true, role: true, edits: true } });
 
 /** Which of these studios made the game at this address, if one did. */
 export async function madeBy(slug: string, studioIds: string[]): Promise<string | undefined> {
@@ -93,7 +94,7 @@ export function workIn(userId: string, studioId: string | null, clock: Clock = s
 
 /**
  * Asks someone onto the team by their Ruken address. They can be anyone with a page who is here and not on hold, with no block between the
- * two. Someone under 18 can be asked only by a friend, and never as an Owner. Nobody is on a team before they say yes.
+ * two. Someone under 18 can be asked only by a friend, and only to see numbers. Nobody is on a team before they say yes.
  */
 export async function invite(byId: string, studioId: string, typed: string, role: TeamRole, clock: Clock = systemClock): Promise<Outcome<{ name: string }>> {
   const handle = typedHandle(typed);
@@ -107,10 +108,10 @@ export async function invite(byId: string, studioId: string, typed: string, role
       if (await tx.studioMember.count({ where: { studioId, userId: user.id } })) return { problem: "member" };
       const adult = !!user.adultOn && user.adultOn <= new Date(chicagoDayOf(now.getTime()));
       if (!adult && !(user.followers.length && user.follows.length)) return { problem: "person" };
-      if (!adult && role === "owner") return { problem: "notOwner" };
+      if (!adult && role !== "numbers") return { problem: role === "owner" ? "notOwner" : "notEditor" };
       if (await tx.studioInvite.count({ where: { studioId, userId: user.id } })) return { problem: "asked" };
       if (await tx.studioMember.count({ where: { studioId } }) + await tx.studioInvite.count({ where: { studioId } }) >= TEAM_MOST) return { problem: "full" };
-      await tx.studioInvite.create({ data: { studioId, userId: user.id, role, byId, at: now } });
+      await tx.studioInvite.create({ data: { studioId, userId: user.id, ...keptRole(role), byId, at: now } });
       return { ...done, name: nameOf(user) };
     });
   } catch (error) {
@@ -136,9 +137,9 @@ const open = (userId: string, studioId: string, now: Date) => ({
 export async function invitationTo(userId: string, studioId: string, clock: Clock = systemClock): Promise<Invitation | null> {
   const now = at(clock);
   const row = await prisma().studioInvite.findFirst({ where: open(userId, studioId, now), select: {
-    role: true, user: { select: { adultOn: true } }, by: { select: named }, studio: { select: { user: { select: named }, members: { where: { shown: true }, orderBy: { joinedAt: "asc" }, take: 3, select: { user: { select: face } } } } },
+    role: true, edits: true, user: { select: { adultOn: true } }, by: { select: named }, studio: { select: { user: { select: named }, members: { where: { shown: true }, orderBy: { joinedAt: "asc" }, take: 3, select: { user: { select: face } } } } },
   } });
-  return row && { id: studioId, studio: nameOf(row.studio.user), by: nameOf(row.by), role: row.role, young: !grown(row.user, now),
+  return row && { id: studioId, studio: nameOf(row.studio.user), by: nameOf(row.by), role: roleOf(row), young: !grown(row.user, now),
     people: row.studio.members.map(({ user }) => ({ name: nameOf(user), photo: photoOf(user, now) })) };
 }
 
@@ -159,13 +160,13 @@ export function answerInvite(userId: string, studioId: string, yes: boolean, clo
     // They themselves first, as deleting an account does: two yeses at once would both make their studio the one they work in.
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${studioId} FOR NO KEY UPDATE`;
-    const asked = await tx.studioInvite.findFirst({ where: open(userId, studioId, now), select: { id: true, role: true } });
+    const asked = await tx.studioInvite.findFirst({ where: open(userId, studioId, now), select: { id: true, role: true, edits: true } });
     if (!asked) return gone;
-    if (yes && asked.role === "owner" && !await tx.user.count({ where: { id: userId, ...mayOwn(now) } })) return { problem: "young" };
+    if (yes && roleOf(asked) !== "numbers" && !await tx.user.count({ where: { id: userId, ...mayOwn(now) } })) return { problem: "young" };
     await tx.studioInvite.delete({ where: { id: asked.id } });
     if (!yes) return done;
     await tx.studioMember.updateMany({ where: { userId, working: true }, data: { working: false } });
-    await tx.studioMember.create({ data: { studioId, userId, role: asked.role, joinedAt: now, working: true } });
+    await tx.studioMember.create({ data: { studioId, userId, role: asked.role, edits: asked.edits, joinedAt: now, working: true } });
     return done;
   });
 }
@@ -176,9 +177,9 @@ export const setRole = (byId: string, studioId: string, handle: string, role: Te
     const member = await memberBy(tx, studioId, handle);
     // Their own role isn't theirs to change: an Owner who has had enough leaves, or asks another one.
     if (!member || member.userId === byId) return gone;
-    if (member.role === role) return done;
-    if (role === "owner" && !await tx.user.count({ where: { id: member.userId, ...mayOwn(now) } })) return { problem: "notOwner" };
-    await tx.studioMember.update({ where: { studioId_userId: { studioId, userId: member.userId } }, data: { role, handedAt: role === "owner" ? now : null } });
+    if (roleOf(member) === role) return done;
+    if (role !== "numbers" && !await tx.user.count({ where: { id: member.userId, ...mayOwn(now) } })) return { problem: role === "owner" ? "notOwner" : "notEditor" };
+    await tx.studioMember.update({ where: { studioId_userId: { studioId, userId: member.userId } }, data: { ...keptRole(role), handedAt: role === "owner" ? now : null } });
     if (role !== "owner") await tx.studioInvite.deleteMany({ where: { studioId, byId: member.userId } });
     return done;
   });
@@ -189,6 +190,7 @@ export const removeMember = (byId: string, studioId: string, handle: string, clo
     if (!member || member.userId === byId) return gone;
     await tx.studioInvite.deleteMany({ where: { studioId, byId: member.userId } });
     await tx.studioMember.delete({ where: { studioId_userId: { studioId, userId: member.userId } } });
+    await unsign(tx, studioId, member.userId);
     return done;
   });
 
@@ -212,17 +214,20 @@ export const leaveStudio = (userId: string, studioId: string, next: { to: string
       if (!next) return { problem: "last" };
       if (!await tx.studio.count({ where: { userId: studioId, ...up(now) } })) return gone;
       if (next === "keep" || next === "off") {
-        if (next === "off") await tx.game.updateMany({ where: { makerUserId: studioId, state: "live" }, data: { state: "taken_off", stateReason: null, playtestAsking: false } });
+        if (next === "off") await tx.game.updateMany({ where: { makerUserId: studioId, state: "live" }, data: { state: "taken_off", stateReason: null, playtestAsking: false,
+          // What waited for a check goes, as it does when an Owner takes one game off.
+          heldAnswers: values.DbNull, heldBannerKey: null, heldAgeRating: null, heldContentMarks: [], pendingSince: null, pendingPullId: null, toFix: [], changedAt: null } });
         await closeStudio(tx, studioId, now);
         return done;
       }
       const heir = await memberBy(tx, studioId, next.to);
       if (!heir || heir.userId === userId) return gone;
       if (!await tx.user.count({ where: { id: heir.userId, ...mayOwn(now) } })) return { problem: "notOwner" };
-      await tx.studioMember.update({ where: { studioId_userId: { studioId, userId: heir.userId } }, data: { role: "owner", handedAt: now } });
+      await tx.studioMember.update({ where: { studioId_userId: { studioId, userId: heir.userId } }, data: { ...keptRole("owner"), handedAt: now } });
     }
     await tx.studioInvite.deleteMany({ where: { studioId, byId: userId } });
     await tx.studioMember.delete({ where: { studioId_userId: { studioId, userId } } });
+    await unsign(tx, studioId, userId);
     return done;
   }, true);
 
@@ -244,22 +249,22 @@ export async function teamView(userId: string, studioId: string, clock: Clock = 
   const now = at(clock);
   const studio = await prisma().studio.findFirst({ where: { userId: studioId, ...up(now), members: { some: { userId } } }, select: {
     user: { select: named },
-    members: { orderBy: [{ joinedAt: "asc" }, { userId: "asc" }], select: { userId: true, role: true, shown: true, user: { select: { ...face, holds: { where: heldAt(now), select: { until: true } } } } } },
-    invites: { orderBy: { at: "asc" }, select: { role: true, user: { select: face } } },
+    members: { orderBy: [{ joinedAt: "asc" }, { userId: "asc" }], select: { userId: true, role: true, edits: true, shown: true, user: { select: { ...face, holds: { where: heldAt(now), select: { until: true } } } } } },
+    invites: { orderBy: { at: "asc" }, select: { role: true, edits: true, user: { select: face } } },
   } });
   const me = studio?.members.find(member => member.userId === userId);
   if (!studio || !me) return null;
-  const people = studio.members.map(({ userId: id, role, shown, user }) => ({
-    handle: user.makerPage?.handle ?? "", name: nameOf(user), photo: photoOf(user, now), role, you: id === userId,
+  const people = studio.members.map(({ userId: id, role, edits, shown, user }) => ({
+    handle: user.makerPage?.handle ?? "", name: nameOf(user), photo: photoOf(user, now), role: roleOf({ role, edits }), you: id === userId,
     // Someone under 18 is never on the page. The team reads only that they aren't there, as with anyone who hid themselves.
     shown: shown && grown(user, now), ...id === userId && !grown(user, now) && { young: true },
     // Someone's age or a hold on them is nobody else's to know, so only an Owner, who picks what each may do, hears of it, and not which it is.
     ...me.role === "owner" && { mayOwn: user.status === "active" && !user.holds.length && grown(user, now) },
   }));
-  return { id: studioId, name: nameOf(studio.user), handle: studio.user.makerPage?.handle ?? "", role: me.role,
+  return { id: studioId, name: nameOf(studio.user), handle: studio.user.makerPage?.handle ?? "", role: roleOf(me),
     // Who looks comes first.
     people: people.sort((a, b) => Number(b.you) - Number(a.you)),
-    asked: me.role === "owner" ? studio.invites.map(({ role, user }) => ({ handle: user.makerPage?.handle ?? "", name: nameOf(user), photo: photoOf(user, now), role })) : [],
+    asked: me.role === "owner" ? studio.invites.map(({ role, edits, user }) => ({ handle: user.makerPage?.handle ?? "", name: nameOf(user), photo: photoOf(user, now), role: roleOf({ role, edits }) })) : [],
     last: me.role === "owner" && !studio.members.some(({ userId: id, role, user }) => id !== userId && role === "owner" && user.status === "active" && user.holds.every(hold => hold.until)) };
 }
 
@@ -280,12 +285,12 @@ export async function studiosOf(userId: string, clock: Clock = systemClock): Pro
   const [me, teams] = await Promise.all([
     prisma().user.findUniqueOrThrow({ where: { id: userId }, select: face }),
     prisma().studioMember.findMany({ where: { userId, studio: { user: { status: "active" } } }, orderBy: [{ joinedAt: "asc" }, { studioId: "asc" }],
-      select: { studioId: true, role: true, working: true, studio: { select: { user: { select: { ...face, holds: { where: heldAt(now), select: { id: true }, take: 1 } } } } } } }),
+      select: { studioId: true, role: true, edits: true, working: true, studio: { select: { user: { select: { ...face, holds: { where: heldAt(now), select: { id: true }, take: 1 } } } } } } }),
   ]);
   const counts = await prisma().game.groupBy({ by: ["makerUserId"], where: { makerUserId: { in: [userId, ...teams.map(team => team.studioId)] }, state: { not: "thrown_away" } }, _count: true });
   const games = (id: string) => counts.find(row => row.makerUserId === id)?._count ?? 0;
   return [
     { id: null, handle: me.makerPage?.handle ?? null, name: nameOf(me), photo: photoOf(me, now), role: null, games: games(userId), now: !teams.some(team => team.working && !team.studio.user.holds.length), paused: false },
-    ...teams.map(({ studioId: id, role, working, studio: { user } }) => ({ id, handle: user.makerPage?.handle ?? null, name: nameOf(user), photo: photoOf(user, now), role, games: games(id), now: working && !user.holds.length, paused: !!user.holds.length })),
+    ...teams.map(({ studioId: id, role, edits, working, studio: { user } }) => ({ id, handle: user.makerPage?.handle ?? null, name: nameOf(user), photo: photoOf(user, now), role: roleOf({ role, edits }), games: games(id), now: working && !user.holds.length, paused: !!user.holds.length })),
   ];
 }

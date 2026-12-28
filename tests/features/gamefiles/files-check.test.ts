@@ -3,6 +3,7 @@ import {
   checkGameFiles,
   isMissingIndexHtml,
   MAX_FILE_BYTES,
+  MAX_UNREAL_FILE_BYTES,
   MAX_GAME_BYTES,
   MAX_GAME_FILES,
   safePath,
@@ -109,6 +110,16 @@ describe("checkGameFiles", () => {
       ok: false,
       problem: "assets/big.bin is 51 MB. The biggest single file Ruken takes is 50 MB.",
     });
+  });
+
+  it("takes Unreal's engine, which is one big file, and still refuses one over its own limit", () => {
+    const engine = "Moss/Binaries/Wasm/Moss-Wasm-Shipping.wasm";
+    const build = (size: number, path = engine) => checkGameFiles([...tiny, file(path, size), file("Moss/Content/Paks/Moss-Wasm.ucas", 58_000_000)], INDEX);
+    expect(MAX_UNREAL_FILE_BYTES).toBe(200_000_000);
+    expect(build(140_000_000)).toMatchObject({ ok: true, totalBytes: 198_000_600 });
+    expect(build(200_000_001)).toEqual({ ok: false, problem: `${engine} is 201 MB. The biggest single file Ruken takes is 200 MB.` });
+    // A big file of any other game stays too big.
+    expect(build(140_000_000, "game.wasm")).toEqual({ ok: false, problem: "game.wasm is 140 MB. The biggest single file Ruken takes is 50 MB." });
   });
 
   it("refuses a game that is too big in all", () => {

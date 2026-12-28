@@ -1,24 +1,24 @@
 import type { RequestHandler } from "./$types";
-import type { Viewer } from "../../../../features/accounts/accounts.ts";
-import { answerInvite, invite, isRole, leaveStudio, mayPress, removeMember, setRole, showMember, takeInviteBack } from "../../../../features/studios/studios.ts";
+import type { TeamRole, Viewer } from "../../../../features/accounts/accounts.ts";
+import { answerInvite, editorsOpen, invite, isRole, leaveStudio, mayPress, removeMember, setRole, showMember, takeInviteBack } from "../../../../features/studios/studios.ts";
 import { noStore, pressed, texts } from "../press.server.ts";
 
 /** Everything someone can do about one studio's team. `do` names it, and who may do it is for the feature to say. */
 export const POST: RequestHandler = async event => {
   const { request, url } = event;
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  return pressed(event, (person, fields) => change(event.params.studio, person, fields));
+  return pressed(event, (person, fields) => change(event.params.studio, person, fields, editorsOpen(event.locals.root)));
 };
 
-function change(studio: string, { userId }: Viewer, { do: what, ...fields }: Record<string, unknown>) {
+function change(studio: string, { userId }: Viewer, { do: what, ...fields }: Record<string, unknown>, edits: boolean) {
   switch (what) {
     case "invite": {
       const input = texts(fields, "who", "role");
-      return input && isRole(input.role) ? asked(input.who, input.role) : null;
+      return input && mayGive(input.role) ? asked(input.who, input.role) : null;
     }
     case "role": {
       const input = texts(fields, "who", "role");
-      return input && isRole(input.role) ? setRole(userId, studio, input.who, input.role) : null;
+      return input && mayGive(input.role) ? setRole(userId, studio, input.who, input.role) : null;
     }
     case "take-back": {
       const input = texts(fields, "who");
@@ -42,7 +42,11 @@ function change(studio: string, { userId }: Viewer, { do: what, ...fields }: Rec
     default: return null;
   }
 
-  async function asked(who: string, role: "owner" | "numbers") {
+  // Nobody is let edit before the Privacy page says what the team sees of it.
+  function mayGive(role: string): role is TeamRole {
+    return isRole(role) && (edits || role !== "edit");
+  }
+  async function asked(who: string, role: TeamRole) {
     return await mayPress(userId, "invite") ? invite(userId, studio, who, role) : { problem: "many" };
   }
 }

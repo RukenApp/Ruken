@@ -104,10 +104,10 @@ describe("mayPlay", () => {
     });
     expect(mayPlay(future, adult, new Date(1000))).toMatchObject({ basis: "free_game", pullId: "p1" });
   });
-  it("gives the files nobody checked yet to a studio's Owners only, and the ones that passed to the rest of its team", () => {
-    const on = (role: "owner" | "numbers") => ({ teams: [{ id: "maker", name: "Pixel Fern", handle: "fern", role, working: true }] });
+  it("gives the files nobody checked yet to a studio's Owners and who can edit, and the ones that passed to the rest of its team", () => {
+    const on = (role: "owner" | "edit" | "numbers") => ({ teams: [{ id: "maker", name: "Pixel Fern", handle: "fern", role, working: true }] });
     const update = { ...live, testPullId: "new", waitingHosts: ["test.example"] };
-    expect(mayPlay(update, { ...adult, ...on("owner") })).toMatchObject({ basis: "own_game", pullId: "new" });
+    for (const role of ["owner", "edit"] as const) expect(mayPlay(update, { ...adult, ...on(role) })).toMatchObject({ basis: "own_game", pullId: "new" });
     // What they play never counts for pay either.
     for (const looker of [{ ...adult, ...on("numbers") }, { ...teen, ...on("numbers") }]) {
       expect(mayPlay(update, looker)).toMatchObject({ basis: "own_game", pullId: "p1" });

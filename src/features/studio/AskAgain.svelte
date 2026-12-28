@@ -6,7 +6,7 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { loadLookAgain, type AppealState } from "../actions/actions.browser.ts";
 
-  let { slug, look, byAi = false }: { slug: string; look: AppealState; /** A machine made the first call, so any person may look. */ byAi?: boolean } = $props();
+  let { slug, look, byAi = false, seen }: { slug: string; look: AppealState; /** When the game last changed, from the page that shows what someone else changed. */ seen?: string | null; /** A machine made the first call, so any person may look. */ byAi?: boolean } = $props();
   const { rooms: r } = pickMakerWords(getWords().locale);
 
   /** The game moved on while its page was open, so the page is an old one. */
@@ -16,6 +16,7 @@
   async function ask(words: string) {
     const body = new FormData();
     body.set("words", words);
+    if (seen !== undefined) body.set("seen", seen ?? "");
     const response = await fetch("/make/" + slug + "/check?/look-again", { method: "POST", body,
       headers: { accept: "application/json", "x-sveltekit-action": "true" }, signal: AbortSignal.timeout(WAIT_BUDGET_MS) });
     const result = deserialize<{ asked: true }, { problem: string }>(await response.text());

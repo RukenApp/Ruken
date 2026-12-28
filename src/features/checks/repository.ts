@@ -2,10 +2,11 @@ import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { chicagoDayOf, type Clock } from "../../lib/clock.ts";
+import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { selvesOf, staffRolesOf } from "../accounts/accounts.ts";
-import { applyDecision, createReports, GameError, gamesRepository, hasPlayable, ownGameOr404, reportRepository, sendAsIs, type Decision, type MakerGame, type StillOpen } from "../games/games.ts";
+import { applyDecision, createReports, forOwner, GameError, gamesRepository, hasPlayable, mustLook, ownGameOr404, reportRepository, sendAsIs, type Decision, type Hand, type MakerGame, type StillOpen } from "../games/games.ts";
 import { actionLimit, appealLimit, decided, keepAppeal, ownOf, waitingSince, recordOutcomes, type AppealState, type Decider, type Whose } from "../actions/actions.ts";
 import { acceptAchievement } from "../kit/kit.ts";
 import { countedMs, playRepository, reviewLook } from "../play/play.ts";
@@ -49,7 +50,7 @@ const details = {
     ...effective, decision: "accepted",
   } } } } } } } },
   pictures: { select: { key: true, position: true }, orderBy: byPosition },
-  heldAgeRating: true, heldContentMarks: true, heldAnswers: true, heldBannerKey: true, bannerKey: true,
+  heldAgeRating: true, heldContentMarks: true, heldAnswers: true, heldBannerKey: true, bannerKey: true, look: true,
   pulls: { orderBy: [{ pulledAt: "desc" }, { id: "desc" }], take: 1, select: { id: true } },
   pendingPull: { select: { id: true, gameId: true, connectHosts: true, fileCount: true, totalBytes: true, scan: true } },
   clips: { select: clip, orderBy: byPosition }, heldClips: { select: clip, orderBy: byPosition },
@@ -313,16 +314,20 @@ export function checksRepository(clock: Clock, db = prisma()) {
     },
     /**
      * Asks a different person to look at the game staff or the AI sent back, or staff took down, last. One ask for each
-     * decision, ever. A game that was sent back waits again as it is, and a person's decision there is the answer.
+     * decision, ever. A game that was sent back waits again as it is, and a person's decision there is the answer. `seen` is
+     * when it last changed as the page that shows someone else's work showed it.
      */
-    askAgain: (userId: string, slug: string, words: string, stillOpen: StillOpen) => db.$transaction(tx => gamesRepository(db, tx).locked(slug, userId, async store => {
+    askAgain: (userId: string, slug: string, words: string, stillOpen: StillOpen, hand?: Hand, seen?: Date | null) => db.$transaction(tx => gamesRepository(db, tx, hand).locked(slug, userId, async store => {
       const game = await ownGameOr404(store, slug, userId), refused = () => new GameError(pickMakerWords("en").checks.askOnce, 409);
+      forOwner(game);
       const last = await tx.gameReview.findFirst({ where: { gameId: game.id, ...effective }, orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }],
         select: { id: true, decision: true, staffUserId: true, parts: { select: { part: true } } } });
       if (!last || !askable(game, last)) throw refused();
       const ask = { userId, subjectKind: "game", subjectId: last.id, words, firstCallById: await calledByNobody(tx, game.id) ? null : last.staffUserId, askedAt: now() };
       if (!await keepAppeal(tx, ask)) throw refused();
       if (last.decision !== "sent_back") return;
+      if (seen === undefined) await mustLook(store, game);
+      else if (+(seen ?? 0) !== +(game.changedAt ?? 0)) throw new GameError(pickChangesWords("en").wrong.changed, 409);
       // One that changed since is a new version, as it is for "Put it back".
       if (game.changedAt) await stillOpen(tx);
       await sendAsIs(store, game, clock);
@@ -333,14 +338,14 @@ export function checksRepository(clock: Clock, db = prisma()) {
      * A pass to play the game with what waits in it, made with its line, on the version its checker looks at. The line is about
      * what waits. It is about the game when its own waiting version is played, so the AI's call on that sees a person opened it.
      */
-    lookListing: (by: Decider, id: string, version: number, play: Parameters<typeof reviewLook>[0]) => db.$transaction(async tx => {
+    lookListing: (by: Decider, id: string, version: number, play: Parameters<typeof reviewLook>[0], runs?: boolean) => db.$transaction(async tx => {
       const { kind, gameId, press } = await answering(tx, by, id, version), at = now();
       const game = await tx.game.findUniqueOrThrow({ where: { id: gameId }, select: playable }), pull = versionToPlay(game);
       if (!pull) throw new GameError(pickSellingWords("en").check.noGame, 409);
-      const url = await reviewLook(play, by.actorId, { id: gameId, publicId: game.publicId }, pull, +at, playRepository(tx as PrismaClient));
-      if (url) await appendRecord(tx, { actor: "person", ...press, at, room: "games", ...game.livePull ? { action: "listing.look", subjectKind: kind, subjectId: id }
+      const made = await reviewLook(play, by.actorId, { id: gameId, publicId: game.publicId }, pull, +at, playRepository(tx as PrismaClient), runs);
+      if (made?.url) await appendRecord(tx, { actor: "person", ...press, at, room: "games", ...game.livePull ? { action: "listing.look", subjectKind: kind, subjectId: id }
         : { action: "game.look", subjectKind: "game", subjectId: gameId, detail: { listing: id } } });
-      return url;
+      return made;
     }),
     /**
      * One answer about an extra or an achievement, on the version its checker looked at. The answer, what it changes and its line
@@ -373,12 +378,12 @@ export function checksRepository(clock: Clock, db = prisma()) {
     }, { timeout: DECISION_MS }),
     whoseGame: (slug: string) => whoseGame(db, { slug }),
     /** A pass to play what waits, made with its line. It holds the game, so the AI's own call on it sees that a person opened it. */
-    look: (by: Decider | null, lineFor: (press: Press | null) => NewLine, ...[play, userId, game, pull, at]: Parameters<typeof reviewLook>) => db.$transaction(async tx => {
+    look: (by: Decider | null, lineFor: (press: Press | null) => NewLine, runs: boolean, ...[play, userId, game, pull, at]: Parameters<typeof reviewLook>) => db.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${game.id} FOR UPDATE`;
       const line = lineFor(by && await pressOn(tx, by, game.id, "check"));
-      const url = await reviewLook(play, userId, game, pull, at, playRepository(tx as PrismaClient));
-      if (url) await appendRecord(tx, line);
-      return url;
+      const made = await reviewLook(play, userId, game, pull, at, playRepository(tx as PrismaClient), runs);
+      if (made?.url) await appendRecord(tx, line);
+      return made;
     }),
     limit: (userId: string) => actionLimit(createRateLimiter(db, clock), userId),
     sentDays: () => db.decisionDay.findMany({ select: { day: true } }),

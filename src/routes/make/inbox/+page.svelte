@@ -9,7 +9,8 @@
   const marked = new SvelteSet<string>();
   $effect(() => {
     // What didn't load and may load the next time wasn't seen, so it is still new then. What never will doesn't keep the rest new.
-    const at = data.moneyCanPass ? undefined : data.inbox?.asOf;
+    // Someone who can edit reads it beside the Owners, whose news stays new until one of them has seen it.
+    const at = data.moneyCanPass || data.edits ? undefined : data.inbox?.asOf;
     if (at && !marked.has(at)) return afterVisiblePaint(() => {
       marked.add(at);
       void markInboxSeen(at, data.as);

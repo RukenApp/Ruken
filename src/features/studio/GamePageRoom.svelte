@@ -6,11 +6,11 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import AnswerList from "./AnswerList.svelte";
   import HeldChanges from "./HeldChanges.svelte";
-  import type { Game, Summary, Update } from "./rooms.ts";
+  import type { Asked, Game, Summary, Update } from "./rooms.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
-  let { game, answers, posts }: { game: Game; answers: Summary; posts: Update[] } = $props();
+  let { game, asked = null, answers, posts }: { game: Game; asked?: Asked; answers: Summary; posts: Update[] } = $props();
   const { rooms: r, studio: w } = pickMakerWords(getWords().locale);
   const base = $derived("/make/" + game.slug);
 </script>
@@ -20,7 +20,7 @@
 </RoomTop>
 <section id="r-page" class="studio rk-solid" data-state={game.sent ? "sent" : "ready"}>
   <div class="group"><h1>{r.page}</h1><p>{r.room(game.name)}</p></div>
-  <HeldChanges {game} />
+  <HeldChanges {game} {asked} />
   <div class="columns">
     <div class="panel sheet">
       {#if game.poster}<img class="cover" src={game.poster} alt="" />{/if}
@@ -33,6 +33,6 @@
       {:else}<p class="hint">{r.empty}</p>{/each}
       <a href={resolve(base + "/page/post")}><Icon name="plus" />{r.post}</a>
     </div>
-    <AnswerList slug={game.slug} {answers} from="page" />
+    <AnswerList slug={game.slug} {answers} from="page" edits={asked?.edits} />
   </div>
 </section>

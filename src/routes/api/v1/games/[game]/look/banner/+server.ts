@@ -4,8 +4,8 @@ import { upload } from "../../../../api.server.ts";
 import { cleanUp, onGame } from "../../../../games/game-call.server.ts";
 
 export const PUT = onGame(async ({ event, caller, game, service }) => {
-  await service.saveLook(game, await upload(event, caller, PICTURE_MAX_BYTES), event.locals.root.files, newGamesOpen);
-  return Response.json({ waitsForReview: true });
+  const unsent = await service.saveLook(game, await upload(event, caller, PICTURE_MAX_BYTES), event.locals.root.files, newGamesOpen);
+  return Response.json({ waitsForReview: !unsent });
 });
 
 export const DELETE = onGame(async ({ event, game, userId, service }) => {

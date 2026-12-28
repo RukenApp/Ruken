@@ -11,7 +11,7 @@ import { clipsToEncode, failureOf, LADDER_TRIES, recordLadder } from "./ladders.
 import { CLIPS_MOST, isHeld, nextPosition, randomKey, storeUpload, uploadBytes } from "./media.ts";
 import type { MakerGame } from "./ports.ts";
 import { partOf } from "./questions.ts";
-import { ladderRepository, mediaRepository } from "./repository.ts";
+import { ladderRepository, mayTakeOut, mediaRepository } from "./repository.ts";
 
 const words = pickMakerWords("en");
 const w = words.media;
@@ -108,6 +108,7 @@ export function clipsOf(root: Root, owner: MakerGame, shape: Shape, clock: Clock
       const { game, item, held } = await repo.edit(owner, partOf(shape), clock, async (store, game) => {
         const rows = await store.clips(shape);
         const held = isHeld(rows, key);
+        mayTakeOut(game, !held);
         const item = (held ? rows.held : rows.public).find(row => row.key === key)!;
         if (!held && (game.state === "live" || game.state === "waiting")) {
           if (game.clipCount <= 1 || (item.encodedAt && item.ladder.length > 0 && game.encodedClips <= 1))

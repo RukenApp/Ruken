@@ -1,4 +1,5 @@
 import type { Clock } from "../../lib/clock.ts";
+import type { Hand } from "../games/games.browser.ts";
 import type { scanFiles } from "./scan.ts";
 
 export interface Connection {
@@ -24,6 +25,8 @@ export interface GitHub {
 }
 
 export interface Target {
+  /** Whoever on a studio's team brings the files in. Their place is asked again before they land. */
+  hand?: Hand;
   id: string;
   publicId: string;
   makerUserId: string;

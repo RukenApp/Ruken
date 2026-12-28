@@ -91,6 +91,9 @@ model User {
   studios       StudioMember[] @relation("StudioPerson")
   studioInvites StudioInvite[] @relation("StudioInvited")
   studioAsks    StudioInvite[] @relation("StudioInviter")
+  gameEdits     GameEdit[]     @relation("GameEditBy")
+  ownerAsks     OwnerAsk[]     @relation("OwnerAskBy")
+  ownerAnswers  OwnerAsk[]     @relation("OwnerAskBack")
 
   // What GitHub said this person can reach; declared in games.prisma.
   githubInstallations GitHubInstallation[]

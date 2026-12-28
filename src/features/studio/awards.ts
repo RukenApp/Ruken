@@ -1,3 +1,4 @@
+import type { OwnerAsk } from "../games/games.browser.ts";
 import type { SellingWords } from "../../lib/words/selling/index.ts";
 import { LOOKS as EXTRA_LOOKS } from "./extras.ts";
 
@@ -12,9 +13,11 @@ export interface MyAward extends AwardParts {
   codeFixed: boolean;
   state: Working | "live" | "retired";
   words: string;
+  /** What an Owner is asked about what is being worked on, or why one sent it back. */
+  ask?: Pick<OwnerAsk, "by" | "back"> | null;
   /** How many of its players have it: "few" while fewer than 10 do, and null while the game is too new for a number. */
   percent: number | "few" | null;
-  change: (AwardParts & { state: Working; words: string }) | null;
+  change: (AwardParts & { state: Working; words: string; ask?: Pick<OwnerAsk, "by" | "back"> | null }) | null;
   /** Why a person at Ruken sent it, or the change, back. It stands until it is sent again. */
   why: string | null;
 }
@@ -29,7 +32,7 @@ export const workOn = (award: MyAward) => award.change ?? (award.state === "live
 export const STEPS = ["name", "how", "secret"] as const;
 export type Step = typeof STEPS[number];
 /** One that was never sent. It is asked question after question, and has no screen of its own yet. */
-export const isFresh = ({ state, codeFixed }: Pick<MyAward, "state" | "codeFixed">) => state === "draft" && !codeFixed;
+export const isFresh = ({ state, codeFixed, ask }: Pick<MyAward, "state" | "codeFixed" | "ask">) => state === "draft" && !codeFixed && !ask;
 /** Where its maker goes on. Whether it is a secret has an answer from the start, so that question is asked last each time. */
 export const nextStep = ({ how }: AwardParts): Step => how === null ? "how" : "secret";
 

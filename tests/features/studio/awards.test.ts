@@ -12,7 +12,7 @@ it("has an address for each question", () => {
 
 it("asks one that was never sent, from the first question without an answer", () => {
   const draft = { ...coin, state: "draft" as const, codeFixed: false };
-  expect([draft, { ...draft, codeFixed: true }, coin, { ...coin, state: "sent_back" as const }].map(isFresh)).toEqual([true, false, false, false]);
+  expect([draft, { ...draft, codeFixed: true }, { ...draft, ask: { by: "Leo", back: null } }, coin, { ...coin, state: "sent_back" as const }].map(isFresh)).toEqual([true, false, false, false, false]);
   expect([nextStep({ ...draft, how: null }), nextStep(draft)]).toEqual(["how", "secret"]);
 });
 

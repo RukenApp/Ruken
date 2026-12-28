@@ -8,7 +8,7 @@ import { bodyOf, makerChange, noStore } from "../../../maker.server.ts";
 export const POST: RequestHandler = async ({ request, url, locals, params }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
   if (!locals.viewer) return new Response(null, { status: 401, headers: noStore });
-  return makerChange(params.game, locals.viewer.userId, async game => {
+  return makerChange(params.game, locals, async game => {
     const { action, shown = null } = await bodyOf(request), which = { id: params.award };
     const making = makingAchievements(game, { open: reportsOpen(locals.root) });
     if (action === "send") return making.send(which, shown);

@@ -14,8 +14,8 @@ export type Guide = typeof guides[keyof typeof guides];
 export const isGuide = (article: Article): article is Guide => Object.values(guides).some(id => id === article);
 /** `When do I get paid?` is here only where somebody can be paid (`moneyOn`). Until then no list, no search and no address has it. */
 export const isOpen = (article: Article, pays: boolean) => pays || article !== "mpaid";
-/** What More about this lists. The guides are for one engine each, so nothing else lists them all, and they list only what goes with them. */
-export const related = (article: Article, topic: Topic) => isGuide(article) ? ["get-your-game-on-ruken", "github"] as const
+/** What More about this lists. The guides are for one engine each, so nothing else lists them all, and they list only what goes with them. Unreal's files are too big for GitHub. */
+export const related = (article: Article, topic: Topic) => isGuide(article) ? article === "unreal" ? ["get-your-game-on-ruken"] as const : ["get-your-game-on-ruken", "github"] as const
   : byTopic[topic].filter(id => id !== article && !isGuide(id));
 /** The answers that are open everywhere: the site map's. */
 export const articles = [...new Set<Article>(Object.values(byTopic).flat())].filter(id => isOpen(id, false));
