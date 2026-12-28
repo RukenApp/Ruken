@@ -104,6 +104,18 @@ describe("mayPlay", () => {
     });
     expect(mayPlay(future, adult, new Date(1000))).toMatchObject({ basis: "free_game", pullId: "p1" });
   });
+  it("gives the files nobody checked yet to a studio's Owners only, and what is out to the rest of its team", () => {
+    const on = (role: "owner" | "numbers") => ({ teams: [{ id: "maker", name: "Pixel Fern", handle: "fern", role, working: true }] });
+    const update = { ...live, testPullId: "new", waitingHosts: ["test.example"] };
+    expect(mayPlay(update, { ...adult, ...on("owner") })).toMatchObject({ basis: "own_game", pullId: "new" });
+    // What they play never counts for pay either.
+    for (const looker of [{ ...adult, ...on("numbers") }, { ...teen, ...on("numbers") }]) {
+      expect(mayPlay(update, looker)).toMatchObject({ basis: "own_game", pullId: "p1" });
+      for (const state of ["draft", "sent_back", "checking"]) expect(mayPlay({ ...update, state, livePullId: null }, looker)).toEqual({ refused: "missing" });
+      expect(mayPlay({ ...update, releasedAt: new Date(1000) }, looker, new Date(999))).toEqual({ refused: "not-out" });
+    }
+    expect(mayPlay({ ...update, ageRating: "age_18" }, { ...teen, ...on("numbers") })).toEqual({ refused: "missing" });
+  });
   it("checks adulthood before access, including for a game's maker", () => {
     expect(mayPlay(rated, adult)).toEqual({ refused: "age-check" });
     expect(mayPlay(rated, { ...adult, userId: "maker" })).toEqual({ refused: "age-check" });
