@@ -23,7 +23,7 @@ const SAYS: Record<string, [says: string, main: string | null]> = {
   question: ["Up to 500 MB. It must start in a web browser.", null], "question with its .zip here": ["Sent. It starts.", "Next"],
   zip: ["or drop it here", "Pick a .zip"], "zip sending": ["31 MB of 48 MB", null], "zip opening": ["Opening it…", null], "zip sent": ["moss-runner.zip · 48 MB", null],
   "zip failed": ["It didn't send", "Try again"], "zip too big": ["It's 812 MB", null], "zip without index.html": ["There's no index.html in it.", null],
-  "home with versions to pick": ["Uncensored version", null], picks: ["Its own files · branch classic · for everyone", "Send the newest"], "picks none yet": ["Players pick which one to play.", "Send the newest"],
+  "home with its versions": ["Uncensored version", null], picks: ["Its own files · branch classic · for everyone", "Send the newest"], "picks none yet": ["Players pick which one to play.", "Send the newest"],
   "picks to finish": ["Must come out 18+", "Send the newest"], "picks didn't load": ["Your other versions didn't load.", "Send the newest"],
   "pick to finish": ["Add its files.", null], "pick ready": ["It comes out 18+", "Send it for a check"], "pick waiting": ["Only grown-ups who have shown their age get this one.", null],
   "pick sent back": ["The game stops at the first boss.", "Send it again"], "pick live": ["Players got it 1 week ago.", null], "pick live and changed": ["Players keep what they have", "Send it for a check"],

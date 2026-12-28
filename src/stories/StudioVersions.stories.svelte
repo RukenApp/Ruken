@@ -62,7 +62,7 @@
 <Story asChild name="zip failed"><section class="studio rk-solid"><ZipUpload {...zip} sample={{ state: "failed", going }} /></section></Story>
 <Story asChild name="zip too big"><section class="studio rk-solid"><ZipUpload {...zip} sample={{ state: "refused", title: w.zip.big("812 MB"), line: w.zip.bigLine }} /></section></Story>
 <Story asChild name="zip without index.html"><section class="studio rk-solid"><ZipUpload {...zip} sample={{ state: "refused", title: w.zip.refused, line: w.zip.noIndex }} /></section></Story>
-<Story asChild name="home with versions to pick"><GameHome game={home} version="1.4" editions={[classic, uncut]} /></Story>
+<Story asChild name="home with its versions"><GameHome game={home} version="1.4" editions={[classic, uncut]} /></Story>
 <Story asChild name="picks"><VersionsRoom {...game} versions={kept} editions={[classic, uncut]} from={null} /></Story>
 <Story asChild name="picks none yet"><VersionsRoom {...game} versions={kept} editions={[]} /></Story>
 <Story asChild name="picks to finish"><VersionsRoom {...game} versions={kept} editions={[draft]} from="main" /></Story>
