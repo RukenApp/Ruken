@@ -132,6 +132,7 @@ export function createSearch(deps: SearchDeps) {
             handle: maker.handle,
             name: maker.name,
             photo: maker.photoKey === null ? null : deps.media(maker.photoKey),
+            games: games.filter(game => game.makerUserId === id).length,
           },
         },
       ];

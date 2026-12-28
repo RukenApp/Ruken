@@ -193,6 +193,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/feed.pw.ts` › `Back to Followed after Search still loads Fresh`
 - `tests/journeys/feed.pw.ts` › `Back during route resolution reveals the shared game instead of Fresh`
 - `tests/journeys/feed.pw.ts` › `Back restores the visible clip after swiping through a shared game feed`
+- `tests/journeys/game-page.pw.ts` › `the top row signs a visitor in and brings them back to the game`
 - `tests/journeys/game-page.pw.ts` › `sign-in keeps the interrupted Play or Share destination`
 - `tests/journeys/age-check.pw.ts` › `the age check goes back to the game or the extra it was asked for, and nowhere else`
 - `tests/journeys/age-check.pw.ts` › `the waiting age check keeps keyboard focus across a poll and shows the result in place`

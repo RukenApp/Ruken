@@ -15,7 +15,7 @@
   import { LookAgainRoom } from "../actions/actions.browser.ts";
   import { minimumSeconds, mutation, save, type Summary } from "./reviews.browser.ts";
 
-  let { data, ondone, initial, embedded = false }: { embedded?: boolean; data: Summary; ondone: (message: string) => void;
+  let { data, ondone, initial, onkeep }: { data: Summary; /** In Play: goes back to the game. */ onkeep?: () => void; ondone: (message: string) => void;
     initial?: "posting" | "deleting" | "failed" | "no-stars" | "starred" } = $props();
   const words = getWords(), w = pickReviewWords(words.locale);
   const { mine, seconds, draftKey } = untrack(() => data);
@@ -55,18 +55,21 @@
     });
   }
 </script>
-<section class:embedded data-review-form data-state={data.maker || wait > 0 ? "cant-yet" : formState}>
-  {#if !embedded}<h2>{mine ? w.change : w.write}</h2>{/if}
-  {#if data.maker || wait > 0}<p>{data.maker ? w.makerNote : w.wait(wait)}</p>
-  {:else}
-    {#if mine?.hidden === "checking"}<p>{words.common.checking}</p>
-    {:else if mine?.hidden}<p>{w.takenDown}</p><LookAgainRoom kind="review" id={mine.id} />
+<!-- On the game page each question has its own card and the button stays at the foot of the screen. In Play the questions
+     scroll between the pause card's title and its buttons. -->
+<section class={onkeep ? "play" : "page"} data-review-form data-state={data.maker || wait > 0 ? "cant-yet" : formState}>
+  <div class="parts" inert={busy}>
+    {#if data.maker || wait > 0}<p class="part">{data.maker ? w.makerNote : w.wait(wait)}</p>
+    {:else if mine?.hidden === "checking"}<p class="part">{words.common.checking}</p>
+    {:else if mine?.hidden}<div class="part"><p>{w.takenDown}</p><LookAgainRoom kind="review" id={mine.id} /></div>
     {:else}
-      <div inert={busy}>
+      <div class="part">
         <b>{w.how}</b>
         <Stars pick bind:value={stars} label={w.how} />
         <span aria-live="polite">{stars ? w.picked(words.stars.pick(stars), w.stars[stars - 1]!) : w.pick}</span>
         {#if phase === "no-stars" && !stars}<strong role="alert">{w.missing}</strong>{/if}
+      </div>
+      <div class="part">
         <b>{w.friend}</b>
         <div class="choices">
           {#each [true, false] as answer (answer)}
@@ -74,22 +77,67 @@
               onclick={() => tellAFriend = tellAFriend === answer ? null : answer}>{answer ? w.yes : w.no}</Button>
           {/each}
         </div>
-        <TextArea hint={w.beKind} label={w.thought} placeholder={w.placeholder} bind:value={text} most={500} rows={3} />
+      </div>
+      <div class="part words">
+        <TextArea hint={w.beKind} label={w.thought} placeholder={w.placeholder} bind:value={text} most={500} rows={onkeep ? 2 : 3} />
         <Switch title={w.show(w.time(seconds))} bind:checked={showsPlayed} />
       </div>
-      <Button wide variant={!stars && !busy && phase !== "failed" ? "quiet" : "main"}
+    {/if}
+  </div>
+  <!-- Over the pinned row, so the gamepad reads down through the page and ends on Save. -->
+  {#if !onkeep}{@render remove()}{/if}
+  <div class="foot">
+    {#if phase === "failed"}<strong role="alert">{mine ? w.saveFailed : w.failed} {w.checkConnection}</strong>{/if}
+    {#if !(data.maker || wait > 0 || mine?.hidden)}
+      <Button wide data-waiting={!stars && !busy && phase !== "failed"}
         state={phase === "failed" ? "failed" : phase === "posting" ? "busy" : busy ? "disabled" : "rest"} onclick={() => submit()}>{mine ? w.save : w.post}</Button>
     {/if}
-    {#if phase === "failed"}<strong role="alert">{mine ? w.saveFailed : w.failed} {w.checkConnection}</strong>{/if}
-    {#if mine}<Button wide variant="remove" state={phase === "deleting" ? "busy" : busy ? "disabled" : "rest"} onclick={() => submit(true)}>{w.remove}</Button>{/if}
-  {/if}
+    {#if onkeep}
+      <div class="links">
+        <Button variant="link" data-pad-first="" onclick={onkeep}>{w.keepPlaying}</Button>
+        {@render remove()}
+      </div>
+    {/if}
+  </div>
 </section>
+{#snippet remove()}
+  {#if mine}<Button variant="remove" state={phase === "deleting" ? "busy" : busy ? "disabled" : "rest"} onclick={() => submit(true)}>{w.remove}</Button>{/if}
+{/snippet}
 <style>
-  section, div { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
-  section { max-width: var(--card-width-upright); margin: auto; background: var(--felt); padding: var(--space-3); border-radius: var(--radius-card); }
-  .embedded { --field-bg: var(--pg-bg); background: var(--pg-card); }
-  h2 { margin: 0; font: var(--weight-text) var(--title-sm)/var(--line-tight) var(--font-display); }
-  .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  section :global(.stars) { justify-content: space-between; }
-  [role="alert"] { color: var(--coral); }
+  section, .parts, .part, .foot { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
+  section, .parts { gap: var(--space-4); }
+  p { margin: 0; }
+  /* What is pressed inside a card is the page's own colour, so it stands out from the card. */
+  .page .part { --felt-raised: var(--pg-bg); --field-bg: var(--pg-bg); background: var(--pg-card); padding: var(--space-5); border-radius: var(--radius-tile); }
+  .choices { display: grid; gap: var(--space-2); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .page .foot { position: sticky; bottom: var(--pad-keys-up, 0); z-index: var(--layer-top); padding: var(--space-2) 0 var(--space-3); background: var(--pg-bg); }
+  .foot > :global(.button) { min-height: var(--play-action); font-size: var(--play-action-text); }
+  .foot > :global(.main[data-waiting="true"]) { background: var(--pay-off); }
+  section > :global(.remove) { justify-self: center; }
+  /* A control that takes the focus stops clear of the row over the foot of the screen. */
+  .page .part :global(:is(button, textarea)) { scroll-margin-bottom: calc(var(--play-action) + var(--space-7)); }
+  [aria-live] { color: var(--sage); }
+  [role="alert"] { color: var(--coral-light); }
+  .play { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; gap: var(--space-2); }
+  .play .parts { flex: 0 1 auto; min-height: 0; overflow: auto; align-content: start; gap: var(--space-3); margin: 0 calc(-1 * var(--space-2)); padding: var(--space-2); }
+  .play .part { gap: var(--space-2); }
+  .play .foot { flex: none; margin-top: auto; gap: var(--space-1); }
+  .links { display: flex; flex-wrap: wrap; justify-content: space-evenly; }
+  .links :global(.button) { font-size: var(--text-md); text-decoration: none; min-height: var(--target-small); }
+  @media (max-width: 37.5rem), (max-height: 31.25rem) {
+    .play { --star-tile: var(--target-small); }
+    .play .choices :global(.button) { min-height: var(--target-small); }
+    .play .parts { gap: var(--space-2); }
+    .play .part { gap: var(--space-1); }
+    .play :global(textarea) { min-height: var(--target-big); }
+    .play :global([role="switch"]) { min-height: var(--target-small); }
+  }
+  /* Sideways: the stars and the friend on the left, the words on the right, and one row of buttons under them. */
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    .page .foot { position: static; }
+    .play .parts { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--space-6); }
+    .play .words { grid-column: 2; grid-row: 1 / span 2; }
+    .play .foot { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; column-gap: var(--space-6); }
+    .play .foot strong { grid-column: 1 / -1; }
+  }
 </style>

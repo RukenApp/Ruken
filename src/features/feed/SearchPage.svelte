@@ -2,7 +2,6 @@
 <script lang="ts">
   import { onDestroy, onMount } from "svelte";
   import EmptyState from "../../lib/ui/EmptyState.svelte";
-  import FailedState from "../../lib/ui/FailedState.svelte";
   import GamepadHelpButton from "../../lib/ui/GamepadHelpButton.svelte";
   import GameTile from "../../lib/ui/GameTile.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
@@ -12,12 +11,14 @@
   import { getWords } from "../../lib/ui/words.ts";
   import type { Found } from "./ports.ts";
 
-  let { query, found, longest, looking = false, signIn, follows, onperson, onback, onsearch }: {
+  let { query, found, longest, looking = false, signIn, madeGames, follows, onperson, onback, onsearch }: {
     query: string;
     found: Found | null;
     longest: number;
     looking?: boolean;
     signIn?: string;
+    /** "4 games", under a maker's name. */
+    madeGames?: (count: number) => string;
     follows?: Map<string, { on: boolean; phase: "rest" | "saving"; tap(): void }>;
     onperson?: (handle: string) => void;
     onback?: () => void;
@@ -90,14 +91,16 @@
   </div>
   <div class="body" aria-live="polite">
     {#if now === "blank"}
-      <EmptyState icon="search" title={copy.title} line={copy.hint} />
+      <EmptyState page icon="search" title={copy.title} line={copy.hint} />
     {:else if now === "looking"}
       <div class="looking"><Spinner />{words.field.looking}</div>
     {:else if now === "failed"}
-      <FailedState title={copy.failed} line={copy.failedLine} onretry={() => request(typed, true)} />
+      <div role="alert">
+        <EmptyState page icon="close" title={copy.failed} line={copy.failedLine} action={words.common.tryAgain} onaction={() => request(typed, true)} />
+      </div>
     {:else if now === "nothing"}
       <div data-members={found?.memberState}>
-        <EmptyState icon="search" title={words.field.nothingFound} line={copy.nothingLine} />
+        <EmptyState page icon="search" title={words.field.nothingFound} line={copy.nothingLine} />
         {#if found?.memberState === "signed-out"}<p>{signIn}</p>{/if}
       </div>
     {:else if found}
@@ -120,7 +123,7 @@
               <h2>{copy.makers}</h2>
               {#each found.makers as maker (maker.handle)}
                 {@const follow = follows?.get(maker.handle)}
-                <PersonRow name={maker.name} address={"@" + maker.handle} face={maker.photo ?? undefined}
+                <PersonRow name={maker.name} address={madeGames?.(maker.games) ?? "@" + maker.handle} face={maker.photo ?? undefined}
                   onclick={() => onperson?.(maker.handle)} following={follow?.on ?? maker.following}
                   state={follow?.phase} onfollow={follow?.tap} />
               {/each}
@@ -146,16 +149,26 @@
 </section>
 
 <style>
-  section { display: flex; flex-direction: column; width: min(var(--reading-width), 100%); margin: 0 auto; height: 100dvh; padding: var(--feed-top) var(--feed-edge) 0; }
+  section { display: flex; flex-direction: column; width: min(var(--search-width), 100%); margin: 0 auto; height: 100dvh; padding: var(--feed-top) var(--feed-edge) 0; }
+  .bar :global(.clear) { background: var(--wash); border-radius: var(--radius-box); }
   .bar { position: sticky; top: 0; display: flex; align-items: center; gap: var(--space-3); background: var(--felt); }
   form { flex: 1; min-width: 0; }
-  .body { overflow-y: auto; padding: var(--space-3); flex: 1; }
-  .body:not(:has(.groups)), .looking { display: grid; place-items: center; gap: var(--space-3); }
-  .people { container-type: inline-size; display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
-  /* Keep Follow and Following on the same line of their own in narrow result columns. */
-  @container (max-width: 21rem) {
-    .people :global(.who) { flex-basis: 100%; }
-  }
+  /* The room at its sides is for a focus ring; what is in it lines up with the box above. */
+  .body { overflow-y: auto; margin: 0 calc(-1 * var(--space-3)); padding: var(--space-3); flex: 1; }
+  .body:not(:has(.groups)), .looking { display: grid; place-items: start center; align-content: start; gap: var(--space-3); }
+  .body:not(:has(.groups)) { padding-top: 10vh; }
+  .body :global(.empty) { gap: var(--space-4); padding-block: 0; }
+  .body :global(.mark) { background: var(--felt-raised); corner-shape: var(--corner-round); color: var(--pay-light); }
+  .body :global(.empty h1) { font-size: var(--search-title); text-wrap: balance; }
+  .body :global(.empty p) { color: var(--chalk); }
+  .body :global(.empty .button) { min-width: var(--search-again); min-height: var(--play-action); font-size: var(--play-action-text); }
+  .people { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
+  /* Each person on a card of their own, with Follow beside the name however narrow the column is. */
+  .people :global(.person) { flex-wrap: nowrap; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-tile); background: var(--felt-raised); }
+  .people :global(.person + .person) { margin-top: var(--space-2); }
+  .people :global(.who) { flex: 1 1 0; }
+  .people :global(.follow) { flex: none; padding-inline: var(--space-3); background: var(--pay); box-shadow: none; }
+  .people :global(.follow.on) { background: var(--felt); }
   .people:not(:has(h2, p)), .people > div:empty { display: none; }
   p { color: var(--sage); text-align: center; }
   .groups, .games { display: grid; gap: var(--space-4); align-items: start; }
@@ -166,6 +179,11 @@
     .games { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
+    .body:not(:has(.groups)) { padding-top: var(--space-3); }
+    .body :global(.empty) { gap: var(--space-2); }
+    .body :global(.mark) { width: var(--target); height: var(--target); }
+    .body :global(.mark .icon) { width: var(--icon); height: var(--icon); }
+    .people :global(.person) { min-height: var(--target); padding-block: var(--space-1); }
     .groups:has(> div + .people h2, > div + .people p) { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); }
   }
   h2 { color: var(--sage); margin: 0 0 var(--space-3); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }

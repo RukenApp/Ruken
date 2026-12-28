@@ -23,7 +23,7 @@
     shop?: { title: string; whole?: string; list: Snippet; onwhole?: () => void }; initial?: Panel; sample?: "busy" | "failed" | "picked";
   } = $props();
   const words = getWords(), w = words.playCard, r = words.report;
-  const reviews = getContext<{ line: () => string; body: Snippet<[() => void, () => void]> }>("play-reviews");
+  const reviews = getContext<{ line: () => string; short?: () => string; body: Snippet<[() => void, () => void]> }>("play-reviews");
   const unsafeChoices = [r.reasons[1], r.reasons[2], r.reasons[3], r.reasons[4], r.other];
   const reasons = ["other", "hateful", "scam", "copied", "other"];
   let dialog: HTMLDialogElement;
@@ -80,6 +80,7 @@
   }
 </script>
 
+{#snippet word(long: string, short = long)}<span class="long">{long}</span><span class="short">{short}</span>{/snippet}
 <dialog bind:this={dialog} class="rk-solid" data-play-card="" data-state={panel} data-side={side}
   class:small={sent || panel === "restart"} aria-label={title} onkeydown={wrapTab}
   oncancel={event => { event.preventDefault(); back(); }}>
@@ -107,12 +108,12 @@
         </div>
       {/if}
       {#if reviews}
-        <Button variant="quiet" state={offline ? "disabled" : "rest"} onclick={() => show("reviews")}><Icon name="star" filled />{reviews.line()}</Button>
+        <Button variant="quiet" state={offline ? "disabled" : "rest"} aria-label={reviews.line()} onclick={() => show("reviews")}><Icon name="star" filled />{@render word(reviews.line(), reviews.short?.())}</Button>
       {/if}
       {#if shop}
         <Button variant="quiet" state={offline ? "disabled" : "rest"} onclick={() => show("extras")}><Icon name="bag" size="small" />{shop.title}</Button>
       {/if}
-      <Button variant="quiet" state={offline ? "disabled" : "rest"} onclick={onback}><Icon name="back" size="small" />{w.back}</Button>
+      <Button variant="quiet" state={offline ? "disabled" : "rest"} aria-label={w.back} onclick={onback}><Icon name="back" size="small" />{@render word(w.back, words.gamePage.title)}</Button>
     </div>
     <footer>
       {#if offline}<p class="offline" role="status">{w.offline}</p>{/if}
@@ -191,6 +192,7 @@
   .controls :global(.button) { border-radius: var(--radius-button); min-height: var(--play-control); }
   .choices :global(.button[aria-pressed="true"]) { color: var(--pay-light); }
   .choices :global(.icon) { margin-left: auto; }
+  .short { display: none; }
   .offline { color: var(--play-warning); font-weight: var(--weight-strong); }
   footer :global(.main) { min-height: var(--play-action); font-size: var(--play-action-text); }
   .links { display: flex; justify-content: space-evenly; }
@@ -235,10 +237,13 @@
     dialog[open] { padding: var(--space-3) var(--space-5); width: min(var(--play-sideways), 100% - 2 * var(--gap)); gap: var(--space-2); }
     header, .controls, footer { display: flex; align-items: center; gap: var(--space-3); }
     .controls { flex-wrap: wrap; }
-    .controls > *, footer > :global(.button) { flex: 1; }
-    .pair { display: contents; }
-    .pair :global(.button) { flex: 1; }
-    .controls :global(.button) { flex-direction: column; justify-content: center; font-size: var(--text-sm); }
+    .controls { align-items: stretch; gap: var(--space-2); }
+    .maker { flex: 0 0 100%; }
+    footer > :global(.button) { flex: 1; }
+    .pair, .short { display: contents; }
+    .long { display: none; }
+    .controls :global(.button) { flex: 1 1 0; min-width: 0; flex-direction: column; justify-content: center; gap: var(--space-1); padding: var(--space-1); font-size: var(--text-sm); text-align: center; }
+    .controls :global(.button .icon) { width: var(--icon-small); height: var(--icon-small); }
     dialog[open]:has(.report) { width: calc(100% - 2 * var(--gap)); }
     .report { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); align-items: start; }
     .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }

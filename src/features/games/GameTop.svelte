@@ -6,7 +6,7 @@
     following?: boolean; updates?: boolean; wishlisted?: boolean; reposted?: boolean;
     followState?: Phase; updatesState?: Phase; wishlistState?: Phase; repostState?: Phase;
     onfollow?: () => void; onupdates?: () => void; onwishlist?: () => void; onrepost?: () => void;
-    onshare?: () => void; now?: Date;
+    onshare?: () => void; onedit?: () => void; now?: Date;
   }
 </script>
 <script lang="ts">
@@ -23,9 +23,13 @@
   import IconButton from "../../lib/ui/IconButton.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { makeFormat } from "../../lib/words/format.ts";
+  import { ago } from "../../lib/words/relative-time.ts";
+  import ClipLine from "../../lib/ui/ClipLine.svelte";
   import ClipPlayer from "../../lib/ui/ClipPlayer.svelte";
+  import Face from "../../lib/ui/Face.svelte";
   import MediaStrip from "../../lib/ui/MediaStrip.svelte";
-  import MediaViewer from "../../lib/ui/MediaViewer.svelte";
+  import Later from "../../lib/ui/Later.svelte";
+  import { ahead } from "../../lib/ui/ahead.ts";
   import Chips from "../../lib/ui/Chips.svelte";
   import PlayButton from "../../lib/ui/PlayButton.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
@@ -34,16 +38,19 @@
   let { game, notes, badge, soon, picked, onplay, onshare, ontag, moving, paused,
     handle, own, staff, following, updates = false, wishlisted = false, reposted = false, now,
     followState, updatesState = "rest", wishlistState = "rest", repostState = "rest",
-    onfollow, onupdates, onwishlist, onrepost }: GameControls & {
+    onfollow, onupdates, onwishlist, onrepost, onedit }: GameControls & {
     notes?: Snippet<[() => void]>; badge?: boolean; soon?: boolean; picked?: boolean;
     game: GamePage; onplay: () => void; onshare: () => void; ontag: (tag: string) => void;
     moving: boolean; paused: boolean;
   } = $props();
   const words = getWords(), w = words.gamePage;
-  const mean = $derived((page.data.reviews as { score: { mean: number | null } } | null)?.score.mean);
+  const score = $derived((page.data.reviews as { score: { mean: number | null; count: number } } | null)?.score);
+  const reviews = pickReviewWords(words.locale);
   const copy = pickGamePageWords(words.locale);
   const kinds: Record<string, string> = pickMakerWords(words.locale).questions.kinds;
   const format = makeFormat({ language: words.locale, timeZone: "America/Chicago" });
+  const month = new Intl.DateTimeFormat(words.locale, { month: "short", year: "numeric", timeZone: "America/Chicago" });
+  const updated = $derived(now && game.updates[0] ? copy.updated(ago(now.getTime() - game.updates[0].date.getTime())) : undefined);
   let local = $state(false);
   onMount(() => { local = true; });
   const release = $derived.by(() => {
@@ -68,7 +75,11 @@
     });
   }
   let viewing = $state(false), at = $state(0);
+  // The viewer comes once the page is in, so the play page, which has this page ready for Back, never waits for it.
+  let early = $state(false);
+  onMount(() => ahead(() => { early = true; }));
   let box: HTMLDivElement | undefined = $state();
+  let clip: HTMLVideoElement | undefined = $state();
   export async function grow() {
     if (!box || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const { left, top, width, height } = box.getBoundingClientRect();
@@ -102,20 +113,22 @@
     <div bind:this={box} data-moving={moving ? "yes" : "no"}>
       {#if trailer}
         <ClipPlayer framed fixedWide solidSound loop onclip={() => { at = 0; viewing = true; }} active={!viewing && !paused}
-          wide={trailer.src} poster={trailer.poster} label={game.name} />
+          bind:video={clip} wide={trailer.src} poster={trailer.poster} label={game.name} />
+        <span class="along"><ClipLine video={clip} /></span>
       {:else if game.media[0]}<img src={game.media[0].src} alt={game.media[0].label} />{/if}
     </div>
     <MediaStrip items={game.media} picked={at} onpick={(i) => { at = i; viewing = true; }}>
       {#snippet still(item, i)}<img src={game.media[i]?.poster} alt={item.label} />{/snippet}
     </MediaStrip>
-    <MediaViewer items={full} bind:open={viewing} bind:at {onshare}>
-      {#snippet still(item)}<img src={item.poster} alt={item.label} />{/snippet}
-    </MediaViewer>
+    <Later bind:open={viewing} {early} load={() => import("../../lib/ui/MediaViewer.svelte")} items={full} {at} onat={(to: number) => { at = to; }} {onshare}>
+      {#snippet still(item: GamePage["media"][number])}<img src={item.poster} alt={item.label} />{/snippet}
+    </Later>
   </section>
 {/if}
 <section class="heading" class:full={!game.media.length}>
   <h1>{game.name}{#if badge} <span class="badge" role="img" aria-label={words.playtest.badge} title={words.playtest.badge}><Icon name="pad" /></span>{/if}</h1>
   <div class="maker">
+    <Face src={game.makerPhoto ?? undefined} name={game.maker} size="small" />
     <strong>{game.maker}</strong>
     {#if !own}
       {#if handle}<FollowButton {following} state={followState} onclick={onfollow} />{/if}
@@ -124,6 +137,7 @@
         aria-busy={updatesState === "saving"} onclick={onupdates} />
     {/if}
   </div>
+  {#if game.line}<p class="line">{game.line}</p>{/if}
   <div class="tags">
     <b>{w.ages[game.age]}</b>
     {#if game.tags.length}
@@ -131,10 +145,14 @@
     {/if}
   </div>
   <div class="numbers">
-    <div>{w.reviews}<strong>{mean == null ? pickReviewWords(words.locale).fresh : mean.toFixed(1)}</strong></div>
-    {#if game.week !== null}<div>{w.week}<strong>{typeof game.week === "number" ? format.number(game.week) : game.week}</strong></div>{/if}
-    <div>{w.out}<strong>{game.released ? format.date(game.released) : w.dash}</strong></div>
-    <div>{w.size}<strong><span aria-hidden="true">{sizeIn("short")}</span><span class="unseen">{sizeIn("long")}</span></strong></div>
+    <div>{w.reviews}<strong>{score?.mean == null ? reviews.fresh : score.mean.toFixed(1)}</strong>
+      <small>{score?.mean && score.mean >= 4.5 ? reviews.loved : score?.count ? reviews.count(score.count) : reviews.none}</small></div>
+    {#if game.week !== null}<div>{w.week}<strong>{typeof game.week === "number" ? format.number(game.week) : game.week}</strong>
+      <small>{copy.played}</small></div>{/if}
+    <div>{soon ? copy.comes : w.out}<strong>{game.released ? month.format(game.released) : w.dash}</strong>
+      {#if updated && !soon}<small>{updated}</small>{/if}</div>
+    <div>{w.size}<strong><span aria-hidden="true">{sizeIn("short")}</span><span class="unseen">{sizeIn("long")}</span></strong>
+      <small>{copy.noDownload}</small></div>
   </div>
   {#if release}<strong class="release" class:out={!soon}>{release}</strong>{/if}
   <div class="actions">
@@ -150,12 +168,18 @@
           state={wishlistState === "saving" ? "busy" : wishlistState} />
       </div>
     {/if}
-    <IconButton icon="repost" label={words.rail.repost} on={reposted} aria-pressed={reposted}
+    <Button variant="plain" aria-label={words.rail.repost} aria-pressed={reposted}
       data-state={repostState === "rest" ? reposted ? "on" : "off" : repostState}
-      aria-busy={repostState === "saving"} onclick={onrepost} />
-    <Button variant="plain" aria-label={words.common.share} data-share onclick={onshare}><Icon name="share" /></Button>
+      aria-busy={repostState === "saving"} onclick={onrepost}><Icon name="repost" /><span class="word">{words.rail.repost}</span></Button>
+    <Button variant="plain" aria-label={words.common.share} data-share onclick={onshare}><Icon name="share" /><span class="word">{words.common.share}</span></Button>
   </div>
   {#if notes}<div class="notes">{@render notes(onplay)}</div>{/if}
+  {#if own}
+    <div class="own">
+      <p><b>{copy.own.title}</b>{copy.own.line}</p>
+      <Button variant="quiet" onclick={onedit}><Icon name="edit" size="small" />{copy.own.edit}</Button>
+    </div>
+  {/if}
 </section>
 <style>
   /* What takes the focus stays clear of the top row, or a gamepad skips what is beside it. */
@@ -170,8 +194,10 @@
   .release:not(.out) { min-block-size: 2lh; }
   .out { background: var(--pg-bg); color: var(--pg-text); border-radius: var(--radius-field); padding: var(--space-3); }
   section { min-width: 0; display: grid; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-tile); background: var(--pg-card); }
-  [data-moving] { transform-origin: top left; }
-  [data-moving="yes"] { position: relative; z-index: var(--layer-dim); }
+  [data-moving] { position: relative; overflow: hidden; border-radius: var(--radius-field); transform-origin: top left; }
+  .along { position: absolute; inset: auto 0 0; }
+  .line { margin: 0; color: var(--pg-soft); }
+  [data-moving="yes"] { z-index: var(--layer-dim); }
   .gallery { padding: var(--space-2); gap: var(--space-1); align-self: start; grid-template-columns: minmax(0, 1fr); }
   img { width: 100%; display: block; }
   .heading { align-content: start; grid-template-columns: minmax(0, 1fr); }
@@ -181,21 +207,44 @@
   .tags b, .tags :global(.rk-chip) { background: var(--pg-bg); }
   .tags b { padding: var(--space-2) var(--space-3); border-radius: var(--radius-chip); }
   .actions { align-items: stretch; container-type: inline-size; }
-  .actions :global(.button.plain) { width: var(--target); padding: 0; background: var(--pg-bg); color: var(--pg-text); }
+  /* Play has a row of its own, over Repost and Share with their words. An upright phone has them beside it as pictures. */
+  .actions :global(.button.plain) { flex: 1 1 0; gap: var(--space-2); padding: 0 var(--space-2); background: var(--pg-bg); color: var(--pg-text); font-size: var(--text-md); }
+  .actions :global(.button.plain[aria-pressed="true"]) { background: var(--pg-text); color: var(--pg-card); }
   .actions :global(.round) { height: auto; min-height: var(--target); }
-  .wishlist { display: flex; flex: 1; min-width: 0; }
-  .actions :global(.play) { flex: 1; min-width: 0; padding-inline: var(--space-3); }
+  .wishlist { display: flex; flex: 1 1 100%; min-width: 0; }
+  .actions :global(.play) { flex: 1 1 100%; min-width: 0; padding-inline: var(--space-3); }
+  .actions:has(> :global(.round)) :global(.play) { flex-basis: calc(100% - var(--target) - var(--space-2)); }
   .wishlist :global(.play) { font-size: var(--text-lg); gap: var(--space-2); }
   .wishlist.wished :global(.play:not(.rk-glass-pay)) { color: var(--pg-text); background: var(--pg-bg); }
-  @container (max-width: 21rem) {
-    .actions :global(.button.plain), .actions :global(.round) { width: var(--target-small); }
-    .wishlist :global(.play) { font-size: var(--text-md); }
-  }
+  .own { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-field); background: var(--pg-bg); }
+  .own p { flex: 1 1 10rem; margin: 0; color: var(--pg-soft); font-size: var(--text-sm); }
+  .own b { display: block; color: var(--pg-text); font-size: var(--text-md); }
+  .own :global(.button) { min-height: var(--target-small); padding-inline: var(--space-4); gap: var(--space-2); font-size: var(--text-md); }
   .numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
   .numbers div { display: grid; align-content: start; gap: var(--space-1); background: var(--pg-bg); padding: var(--space-3); border-radius: var(--radius-field); color: var(--pg-soft); font-size: var(--text-sm); }
   .numbers div:first-child:nth-last-child(3) { grid-column: 1 / -1; }
-  .numbers strong { color: var(--pg-text); font-size: var(--text-lg); }
+  .numbers strong { color: var(--pg-text); font-size: var(--title-sm); line-height: var(--line-tight); }
+  .numbers small { font-size: inherit; line-height: var(--line-tight); }
   .unseen { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
+  /* An upright tablet has room for the boxes in one row. */
+  @media (min-width: 37.5625rem) and (orientation: portrait) {
+    .numbers { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+    .numbers div:first-child:nth-last-child(3) { grid-column: auto; }
+    .actions :global(.play), .wishlist { flex: 1; }
+    .actions:has(> :global(.round)) :global(.play) { flex-basis: 0; }
+    .actions :global(.button.plain) { flex: none; padding-inline: var(--space-5); }
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .word { display: none; }
+    .own { order: -1; }
+    .actions :global(.play), .wishlist { flex: 1; }
+    .actions:has(> :global(.round)) :global(.play) { flex-basis: 0; }
+    .actions :global(.button.plain) { flex: none; width: var(--target); padding: 0; }
+    @container (max-width: 21rem) {
+      .actions :global(.button.plain), .actions :global(.round) { width: var(--target-small); }
+      .wishlist :global(.play) { font-size: var(--text-md); }
+    }
+  }
   @media (max-width: 37.5rem), (max-height: 31.25rem) {
     h1 { font-size: var(--title-md); }
     .heading { padding: var(--space-3); gap: var(--space-2); }
@@ -203,5 +252,11 @@
     h1, .maker { order: -2; }
     .actions :global(.play) { min-height: var(--target); padding-inline: var(--space-2); }
     .numbers div { padding: var(--space-2); }
+  }
+  /* With Play and the wishlist both there, a sideways phone has room for one row only, so Repost and Share are pictures. */
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    .actions:has(> :global(.round)) .word { display: none; }
+    .actions:has(> :global(.round)) :global(.play) { flex: 1 1 0; }
+    .actions:has(> :global(.round)) :global(.button.plain) { flex: none; width: var(--target); padding: 0; }
   }
 </style>

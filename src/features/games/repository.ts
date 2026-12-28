@@ -96,7 +96,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
       id: true, look: true, bannerKey: true, name: true, state: true, makerUserId: true, oneLine: true, about: true, releasedAt: true,
       ageRating: true, contentMarks: true, controls: true, playerModes: true, languages: true, genres: true,
       moods: true, showsPlayerCount: true, livePull: { select: { totalBytes: true } },
-      maker: { select: { name: true, makerPage: { select: { name: true } } } },
+      maker: { select: { name: true, adultOn: true, makerPage: { select: { name: true, photoKey: true, listed: true } } } },
       clips: clip, pictures: { orderBy: { position: "asc" }, select: { key: true, alt: true } },
       updates: { orderBy: [{ publishedAt: "desc" }, { id: "asc" }],
         where: { waiting: false, publishedAt: { lte: now } },
@@ -110,6 +110,8 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
   if (!game?.ageRating) return { state: "missing" };
   const { name, makerUserId, ageRating: age } = game;
   const maker = makerUserId === "ruken-custodian" ? "Ruken" : game.maker.makerPage?.name ?? game.maker.name;
+  const page = game.maker.makerPage;
+  const photo = page?.listed && isAdultOn(game.maker.adultOn, clock) ? page.photoKey : null;
   if (game.state !== "live") return { state: "gone", name, maker, removed: game.state === "taken_down" };
   const [other, counts] = await Promise.all([db.game.findMany({
     where: { makerUserId, slug: { not: slug }, state: "live", ageRating: { in: ages },
@@ -127,6 +129,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
     state: "ready", slug, name, maker, age, marks: game.contentMarks, signedIn: !!viewer,
     look: gameLook(game.look), banner: game.bannerKey && "/media/" + game.bannerKey,
     needsCheck: age === "age_18" && !viewer?.ageVerified,
+    makerPhoto: photo && "/media/" + photo, line: game.about && game.about !== game.oneLine ? game.oneLine : null,
     about: [...(game.about ?? game.oneLine ?? "")].slice(0, 280).join(""),
     controls: game.controls,
     players: game.playerModes.map(code => words.questions.playerModes[code as keyof typeof words.questions.playerModes] ?? code),

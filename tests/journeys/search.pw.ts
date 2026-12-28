@@ -32,7 +32,7 @@ test("search finds games and listed makers, asks before following and clears", a
   await expect(screen.getByText(words.search.makers)).toBeVisible();
   await expect(screen.getByText("Test Cloud")).toHaveCount(0);
   await expect(screen.getByText("Test Night")).toHaveCount(0);
-  await expect(screen.getByRole("button", { name: /@test-pixel/ })).toBeVisible();
+  await expect(screen.getByRole("button", { name: /Test Maker Pixel.*[1-9]\d* games?$/ })).toBeVisible();
   expect(await layoutProblems(page)).toEqual([]);
   const follow = screen.getByRole("button", { name: words.follow.follow });
   await follow.focus();
@@ -182,7 +182,7 @@ test("a player follows a maker from Search and opens their page", async ({ page 
     await expect(page.getByText("Stopped following Test Maker Pixel")).toBeVisible();
     await page.getByRole("button", { name: words.common.undo, exact: true }).click();
     await expect(following).toHaveAttribute("aria-pressed", "true");
-    await screen.getByRole("button", { name: /@test-pixel/ }).click();
+    await screen.getByRole("button", { name: /Test Maker Pixel.*games?$/ }).click();
     await expect(page).toHaveURL("/@test-pixel");
     await waitForState(pageRoot(page), "ready");
     await expect(page.getByRole("heading", { name: "Test Maker Pixel" })).toBeVisible();

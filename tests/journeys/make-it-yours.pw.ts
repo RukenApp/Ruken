@@ -61,9 +61,14 @@ test("a maker picks colours, swaps two, picks a title font, and players see the 
     await expect(page.getByRole("status").filter({ hasText: w.saved })).toBeVisible();
     await button(page, words.common.done).click();
     await expect(page).toHaveURL(path);
+    // Their own page says so, and leads to the game's place in Studio. Players see no such bar.
+    await page.getByRole("button", { name: "Edit in studio" }).click();
+    await expect(page).toHaveURL(path.replace("/g/", "/make/"));
     await page.context().clearCookies({ name: "rk_session" });
     await openApp(page, path + "?edit=1");
     await expect(page.locator("[data-theme-editor]")).toHaveCount(0);
+    await waitForState(page.locator("[data-game-page]"), "ready");
+    await expect(page.getByRole("button", { name: "Edit in studio" })).toHaveCount(0);
     await expect(page.locator("[data-game-page]")).toHaveCSS("background-color", "rgb(246, 140, 80)");
     await expect(page.locator(".heading h1")).toHaveCSS("font-weight", "800");
   } finally { await close(); }

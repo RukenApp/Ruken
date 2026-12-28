@@ -17,7 +17,8 @@
   import LazyGrownUpGate from "./LazyGrownUpGate.svelte";
   import AchievementsList from "./AchievementsList.svelte";
   import UpdatesList from "./UpdatesList.svelte";
-  import GameReport, { type ReportPreview } from "./GameReport.svelte";
+  import Later from "../../lib/ui/Later.svelte";
+  import type { ReportPreview } from "./GameReport.svelte";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import GoodToKnow from "./GoodToKnow.svelte";
   import type { GameScreen, Gate } from "./page.ts";
@@ -42,6 +43,12 @@
   const reportWords = pickMakerWords(words.locale).gameReport;
   // svelte-ignore state_referenced_locally
   let reporting = $state(!!initialReport);
+  // The report's code comes with its press. The page stays live until then, so the card still finds the button to give the focus back to.
+  let reportHere = $state(false);
+  const loadReport = () => import("./GameReport.svelte").then(file => {
+    reportHere = true;
+    return file;
+  });
   let language = $state(false);
   let share = $state(false), ask = $state(""), moving = $state(false);
   const offline = $derived(game.state === "offline" || (frame && frame.now !== "on"));
@@ -96,8 +103,9 @@
 <PageColours look={game.state === "ready" ? game.look : null}>
 <div class="screen rk-solid" data-themed={game.state === "ready" && !!game.look && game.look.main === game.look.text} data-game-page={shown} data-state={shown}>
   {#if !editing}
-    <div class="top-wrap" inert={reporting}>
-    <TopRow title={inner && game.state === "ready" ? game.name : ""} {onback} onlanguage={() => (language = true)}>
+    <div class="top-wrap" inert={reporting && reportHere}>
+    <TopRow title={inner && game.state === "ready" ? game.name : ""} {onback} signedOut={game.state === "ready" && !game.signedIn}
+      onsignin={() => visit?.("/sign-in?next=" + encodeURIComponent(path + (inner ? "/" + inner : "")))} onlanguage={() => (language = true)}>
       {#snippet buttons()}
         <IconButton icon="search" label={words.common.search} onclick={() => visit?.("/search")} />
       {/snippet}
@@ -123,10 +131,10 @@
         {/if}
       </main>
     {:else}
-      <main class="bento" inert={reporting}>
+      <main class="bento" inert={reporting && reportHere}>
         {#if game.banner}<img class="banner" src={game.banner} alt="" />{/if}
         <GameTop {...controls} bind:this={top} {notes} {badge} {soon} {picked} {game} {moving} paused={!!asking || reporting || editing || !!gate || share || !!ask || language} onplay={() => { restoreShare = false; void play(); }}
-          onshare={openShare}
+          onshare={openShare} onedit={() => visit?.("/make/" + game.slug)}
           ontag={tag => visit?.("/search?q=" + encodeURIComponent(tag))} />
         <div class="column">
           <Tile title={w.about}><p>{game.about}</p></Tile>
@@ -165,7 +173,7 @@
         {/if}
       </main>
       {#if reporting}
-        <GameReport {game} preview={initialReport} onclose={() => reporting = false} onlanguage={() => language = true}
+        <Later open load={loadReport} {game} preview={initialReport} onclose={() => reporting = false} onlanguage={() => language = true}
           onsignin={() => visit?.("/sign-in?next=" + encodeURIComponent(path))} />
       {/if}
       {@render feedback?.()}
@@ -203,7 +211,7 @@
   [data-themed="true"] > .top-wrap :global(.top button:not(.rk-glass)) { background: var(--pg-card); color: var(--pg-text); }
   .screen main :global(.tile h2) { font-weight: var(--pg-title-weight); }
   [data-themed="true"] main :global(.tile .more),
-  [data-themed="true"] main :global(.heading .button.plain),
+  [data-themed="true"] main :global(.heading .button.plain:not([aria-pressed="true"])),
   [data-themed="true"] main :global(.heading .asked .button) { color: var(--pg-text); background: var(--pg-bg); }
   [data-themed="true"] main :global(.heading .play:not(.rk-glass-pay)),
   [data-themed="true"] main :global(.earned b) { background: var(--pg-main); color: var(--pg-card); }
