@@ -21,7 +21,7 @@ Picture of record: `docs/mockups/player/studio.html` (`#notify`). Order of autho
 ## Rules
 
 1. The choices are a person's own and cover their own games and every studio they own. Nobody else on a team is emailed about it.
-2. News is told once. That it was told is kept before the email goes, and taken back only when the mail service surely refused it. After an answer that doesn't say, it isn't sent again. A refused address is passed over, but five in a row mean the fault is ours, and those are tried again.
+2. News is told once. That it was told is kept before the email goes, and taken back only when the mail service surely refused it. After an answer that doesn't say, it isn't sent again. A refused address is passed over, and after five in a row the rest wait for the next hour.
    One time stands for every kind of news in a sort. So a kind turned on again also tells what happened in the last two days, if nothing else was told since, and a hidden question put back later isn't told once other news went out.
 3. Nothing is told that is hidden, that is from someone they blocked or who left, that is about a game they threw away, or that is older than two days. A question they answered is no news.
 4. At most 40 of these emails go a UTC day. Resend's free plan sends 100 in one, and sign-in codes need the rest. Whoever waits is told once there is room, whoever waited longest first.

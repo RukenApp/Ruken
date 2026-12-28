@@ -210,7 +210,7 @@ it("sends again only what surely didn't go, and stops when the mail service has 
   } finally { quiet.mockRestore(); }
 }));
 
-it("passes over a refused address, and tries again when so many in a row are refused that the fault is ours", () => inside(async () => {
+it("passes over a refused address, and lets the rest wait when so many in a row are refused that the fault is ours", () => inside(async () => {
   const quiet = spyOn(console, "error").mockImplementation(() => {});
   try {
     const player = await person();
@@ -224,7 +224,8 @@ it("passes over a refused address, and tries again when so many in a row are ref
     refuse = () => new MailError("Resend answered 422", "RESEND", 422);
     expect(await run()).toBe(0);
     refuse = null;
-    expect(await run()).toBe(6);
+    // The five aren't tried again, so they never stand in the way of whoever waits behind them.
+    expect(await run()).toBe(1);
   } finally { quiet.mockRestore(); }
 }));
 
