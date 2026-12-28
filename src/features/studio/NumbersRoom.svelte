@@ -28,7 +28,9 @@
   const deep = pickNumbersWords(locale);
   const labels = { nextDay: w.nextDay, afterWeek: w.week, afterMonth: w.month };
   type Saved = "saved" | "failed" | null;
-  let { game, figures, earned = null, made = null, scored = null, reported = null, sample = null }: {
+  let { game, figures, earned = null, made = null, scored = null, reported = null, looks = false, sample = null }: {
+    /** They can't change anything here. */
+    looks?: boolean;
     game: Game; figures: Figures; earned?: Earned; made?: Made; scored?: Scored; reported?: Reported | "failed" | null;
     /** For the catalogue: what became of the last spreadsheet. */
     sample?: Saved;
@@ -258,7 +260,7 @@
       {/if}
     </div>
   {/if}
-  <Switch title={w.show} bind:checked state={status} onchange={toggle} />
+  {#if !looks}<Switch title={w.show} bind:checked state={status} onchange={toggle} />{/if}
   <p class="hint">{deep.privacy}{#if money || scored}{" " + deep.exact}{/if}</p>
 </section>
 {#if sharing}

@@ -5,7 +5,7 @@ import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { whole } from "../../lib/whole.ts";
-import { isAdultOn } from "../accounts/accounts.ts";
+import { isTheirs, isAdultOn } from "../accounts/accounts.ts";
 import { decided, fingerprint, hiddenAs, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { wordsLocked } from "../childsafety/childsafety.ts";
@@ -53,7 +53,7 @@ export function reviewRepository(clock = systemClock, looker: Pick<Looker, "name
         const { gameId, input } = change;
         const game = await tx.game.findFirst({ where: { id: gameId, ...visible(viewer) }, select: { makerUserId: true } });
         if (!game) return 404;
-        if (game.makerUserId === userId) return 403;
+        if (isTheirs(viewer, game.makerUserId)) return 403;
         // Serialize even two first writes, when there is no review row to lock yet.
         await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
         await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE "gameId" = ${gameId} AND "userId" = ${userId} FOR UPDATE`;

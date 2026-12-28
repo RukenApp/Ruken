@@ -42,6 +42,7 @@ function fixture() {
     moderationNotice: { create() {} },
     staffSession: { findFirst: () => options.staff ? { memberSessionId: "member", user: { staffTicks: [] } } : null },
     user: { count: () => 0, findMany: () => [{ id: "player" }], findUniqueOrThrow: () => row.game.maker },
+    studioMember: { findMany: () => [] },
     computerKey: { findUnique: () => ({ userId: "one", user: { status: "active", holds: [] }, lastUsedAt: new Date() }) },
     game: { findFirst: () => options.visible ? { id: "game", helpThreads: [{ ...row, state: "open" }], makerUserId: options.own ? "one" : "maker" } : null },
     commandReceipt: {

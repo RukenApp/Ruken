@@ -11,7 +11,7 @@ import type { ReportInput } from "./reports.ts";
 import { tens } from "../../lib/tens.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
-import { isAdultOn, type Viewer } from "../accounts/accounts.ts";
+import { ownsAs, isAdultOn, type Viewer } from "../accounts/accounts.ts";
 import { deleteLadderOf, isClipKey, ladderFolderOf, type LadderRepository } from "./ladders.ts";
 import { CLIPS_MOST, PICTURES_MOST } from "./media.ts";
 import { fileIdOf } from "../../lib/files/file-id.ts";
@@ -28,9 +28,9 @@ const clip = {
 } satisfies Prisma.Game$clipsArgs;
 const folder = (key: string) => "/media/" + ladderFolderOf(key);
 
-export async function themeEditor(slug: string, makerUserId: string): Promise<Editor | null> {
+export async function themeEditor(slug: string, makers: readonly string[]): Promise<Editor | null> {
   const game = await prisma().game.findFirst({
-    where: { slug, makerUserId, state: "live" },
+    where: { slug, makerUserId: { in: [...makers] }, state: "live" },
     select: { look: true, heldBannerKey: true, toFix: true },
   });
   if (!game) return null;
@@ -62,7 +62,7 @@ export async function pictureAccess(key: string, viewer: Viewer | null): Promise
   if (published) return "public";
   if (!viewer) return null;
   const preview = await prisma().game.findFirst({
-    where: { publicId, ...(viewer.isStaff ? {} : { makerUserId: viewer.userId }), OR: [...shows(key), ...holds(key)] },
+    where: { publicId, ...(viewer.isStaff ? {} : { makerUserId: { in: ownsAs(viewer) } }), OR: [...shows(key), ...holds(key)] },
     select: { id: true },
   });
   return preview ? "private" : null;
@@ -669,7 +669,7 @@ export function clipCountLimit(userId: string | undefined, address: () => string
   const key = userId ? "user:" + userId : "address:" + createHmac("sha256", secret).update(address()).digest("hex");
   return createRateLimiter(prisma(), clock).hit("api:clip-counts:" + key, { max: 60, windowMs: 60_000 });
 }
-/** Only a clip that is a live game's now has a count, and never by its own maker. Rows are taken in one order, so two feeds never wait for each other. */
+/** Only a clip that is a live game's now has a count, and never by its own maker, or anyone on its studio's team. Rows are taken in one order, so two feeds never wait for each other. */
 export async function addClipDays(seen: ClipSeen[], viewerId: string | null, day: string) {
   const sorted = [...seen].sort((a, b) => a.publicId.localeCompare(b.publicId, "en") || a.name.localeCompare(b.name, "en"));
   const list = <K extends keyof ClipSeen>(key: K) => sorted.map(one => one[key]);
@@ -679,6 +679,7 @@ export async function addClipDays(seen: ClipSeen[], viewerId: string | null, day
     FROM unnest(${list("publicId")}::text[], ${list("name")}::text[], ${list("shown")}::boolean[], ${list("watched")}::boolean[], ${list("played")}::boolean[])
       WITH ORDINALITY AS s(game, name, shown, watched, played, n)
     JOIN "Game" g ON g."publicId" = s.game AND g.state = 'live' AND g."makerUserId" IS DISTINCT FROM ${viewerId}
+      AND NOT EXISTS (SELECT FROM "StudioMember" m WHERE m."studioId" = g."makerUserId" AND m."userId" = ${viewerId})
     WHERE EXISTS (SELECT FROM "GameClip" c WHERE c."gameId" = g.id AND c."encodedAt" IS NOT NULL
       AND c.key IN ('clips/' || s.game || '/' || s.name || '.mp4', 'clips/' || s.game || '/' || s.name || '.webm', 'clips/' || s.game || '/' || s.name || '.mov'))
     ORDER BY s.n

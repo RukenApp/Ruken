@@ -4,6 +4,7 @@ import { studioInboxCount } from "../../features/gethelp/gethelp.ts";
 import { makerGameCount } from "../../features/games/games.ts";
 import { fansOpen, moneyOn, sharesOpen } from "../../features/money/money.ts";
 import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
+import { pickStudiosWords } from "../../lib/words/studios/index.ts";
 import { moneyAtHome } from "../make/inbox/money.server.ts";
 import type { PageServerLoad } from "./$types";
 
@@ -26,6 +27,8 @@ export const load: PageServerLoad = async event => {
     return null;
   });
   if (!viewer) return { count: null, inboxCount: 0, money: null, creator: await tile };
-  const [creator, count, inboxCount, money] = await Promise.all([tile, makerGameCount(viewer.userId), studioInboxCount(viewer.userId), pool || moneyOn(root) || sharesOpen(root) || fansOpen(root) ? moneyAtHome(event.locals, viewer.userId, languages, pool) : null]);
-  return { count, inboxCount: inboxCount + (money?.toLookAt ?? 0), name: viewer.name, money: money && money.way, creator };
+  // The games and the inbox are the studio's they work in. Money and clips are their own.
+  const team = viewer.teams?.find(one => one.working), looks = team?.role === "numbers", works = team?.id ?? viewer.userId;
+  const [creator, count, inboxCount, money] = await Promise.all([tile, makerGameCount(works), looks ? 0 : studioInboxCount(works), pool || moneyOn(root) || sharesOpen(root) || fansOpen(root) ? moneyAtHome(event.locals, viewer.userId, languages, pool) : null]);
+  return { count, inboxCount: inboxCount + (team ? 0 : money?.toLookAt ?? 0), name: team?.name ?? viewer.name, looks, studios: viewer.teams?.length ? pickStudiosWords(languages).tile.switch : null, money: money && money.way, creator };
 };

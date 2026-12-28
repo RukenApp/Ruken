@@ -3,7 +3,7 @@ import { prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
-import type { Viewer } from "../accounts/accounts.ts";
+import { ownsAs, type Viewer } from "../accounts/accounts.ts";
 import { GameError, gamesRepository, hasPlayable, type MakerGame } from "../games/games.ts";
 
 const w = pickMakerWords("en").questions;
@@ -128,6 +128,6 @@ export async function extraPicture(key: string, viewer: Viewer | null): Promise<
   const game = { publicId: key.split("/")[1] };
   if (await prisma().gameExtra.count({ where: { pictureKey: key, game: { ...game, state: { not: "taken_down" } } } })) return "public";
   if (!viewer) return null;
-  const where = { pictureKey: key, game: { ...game, ...(viewer.isStaff ? {} : { makerUserId: viewer.userId }) } };
+  const where = { pictureKey: key, game: { ...game, ...(viewer.isStaff ? {} : { makerUserId: { in: ownsAs(viewer) } }) } };
   return await prisma().extraDraft.count({ where }) || await prisma().gameExtra.count({ where }) ? "private" : null;
 }

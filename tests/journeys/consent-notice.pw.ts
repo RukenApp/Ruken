@@ -28,7 +28,8 @@ test("the first-visit cookie notice saves choices, preserves focus across What a
   for (const control of await switches.all()) await expect(control).not.toBeChecked();
   await button(words.language.button + " " + words.language.name).click();
   await page.getByRole("button", { name: words.language.name, exact: true }).click();
-  expect((await context.cookies()).find((cookie) => cookie.name === "rk_lang")?.value).toBe(words.locale);
+  // WebKit can hand a new cookie over a moment after the page has it.
+  await expect.poll(async () => (await context.cookies()).find((cookie) => cookie.name === "rk_lang")?.value).toBe(words.locale);
   await switches.last().click();
   await button(words.cookies.keep).press("Enter");
   await waitForState(notice, "keep");

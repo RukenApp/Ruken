@@ -44,13 +44,17 @@ async function play(userId: string | null, { game = { gameId, pullId } as { game
 }
 const deeper = async (period: "7d" | "all" = "7d") => (await numbers(slug, makerUserId, period, { clock, deeper: true }) as { deeper: Deeper }).deeper;
 
-it("counts a live game's clips by day, adds up, and leaves out its maker, other clips and games that aren't live", async () => {
+it("counts a live game's clips by day, adds up, and leaves out its maker, their team, other clips and games that aren't live", async () => {
   await request(async () => {
     const seen = (name: string, more = {}) => ({ publicId, name, shown: true, watched: false, played: false, ...more });
     const viewer = await person();
     const all = [seen(clip("c", "wide")), seen(clip("a"), { watched: true, played: true }), seen(clip("f")), { ...seen(clip("a")), publicId: "zzzzzzzzzz" }];
     await Promise.all(Array.from({ length: 12 }, (_, i) => countClipDays(i % 2 ? all : [...all].reverse(), i % 3 ? viewer : null, clock)));
     await countClipDays(all, makerUserId, clock);
+    // The game's own studio: nobody on its team is counted either, whatever they may do there.
+    const [owner, looker] = [await person(), await person()];
+    await db.studio.create({ data: { userId: makerUserId, startedAt: new Date(now), members: { create: [{ userId: owner, role: "owner", joinedAt: new Date(now) }, { userId: looker, role: "numbers", joinedAt: new Date(now) }] } } });
+    for (const id of [owner, looker]) await countClipDays(all, id, clock);
     await countClipDays([seen(clip("a"))], null, new TestClock("2027-02-19T18:00:00Z"));
     await countClipDays([seen(clip("b"))], null, new TestClock("2027-01-01T18:00:00Z"));
     const rows = await db.clipDay.findMany({ orderBy: [{ clip: "asc" }, { day: "asc" }] });

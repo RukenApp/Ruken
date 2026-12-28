@@ -5,7 +5,7 @@ import { reviewsOf, reviewRepository } from "../../../features/reviews/reviews.t
 export async function reviewsSlot(slug: string, { viewer }: App.Locals) {
   const [seconds, actions, result] = await Promise.all([
     viewer ? secondsPlayed(viewer, slug) : 0,
-    viewer && pageActions(slug, viewer.userId),
+    viewer && pageActions(slug, viewer),
     reviewsOf(viewer, slug, { sort: "helpful", cursor: null }),
   ]);
   return result && { ...result, slug, draftKey: viewer ? viewer.userId + ":" + slug : undefined, seconds, maker: !!actions?.own, signedIn: !!viewer };
