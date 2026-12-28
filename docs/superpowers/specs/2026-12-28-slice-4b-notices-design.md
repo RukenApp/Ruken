@@ -33,7 +33,7 @@ Picture of record: `docs/mockups/player/studio.html` (`#notify`). Order of autho
 
 ## Privacy
 
-It is shut in production until the owner says yes to these lines. Then `NOTICES_SINCE` in `src/features/notices/gate.ts` gets that day, and the Privacy page shows them:
+The owner approved these lines on 2026-12-28, and `NOTICES_SINCE` opens it in production from that day:
 
 > If you make games, we email you when something happens with them or your studio, like a question, a review, a sale, someone joining your team or news from Ruken. You pick what we send in your Studio. We keep what you picked and when, and when we last sent you news. We delete all of it with your account.
 

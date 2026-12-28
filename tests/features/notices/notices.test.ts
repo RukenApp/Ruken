@@ -27,7 +27,7 @@ it("says on Privacy what makers are emailed, wherever they are, and has a day on
   expect([await open(production), await open(preview)]).toEqual([noticesOpen(production), true]);
   if (NOTICES_SINCE === null) return;
   expect(PRIVACY_CHANGED.toISOString().slice(0, 10) >= NOTICES_SINCE).toBe(true);
-  expect(OWNER_READ!.slice(0, 10) >= "2026-12-28").toBe(true);
+  expect(OWNER_READ! >= "2026-12-28T19:27:29Z").toBe(true);
 });
 
 it("has no page in production before that, and sends someone under 18 back to the Studio", async () => {
