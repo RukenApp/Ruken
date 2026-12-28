@@ -1,4 +1,5 @@
 import type { Viewer } from "../accounts/accounts.browser.ts";
+import type { GamePage } from "../games/games.browser.ts";
 import type { Friend } from "../sends/sends.browser.ts";
 import type { LookRow } from "./look.ts";
 
@@ -46,6 +47,14 @@ export interface PlaytestStore {
   decide(gameId: string, id: string, action: Decision, now: Date): Promise<void>;
   link(gameId: string, rotate: boolean, now: Date, token: string): Promise<string>;
   resolve(token: string): Promise<{ game: Game; active: boolean } | null>;
+}
+
+interface TryRow { token: string; madeAt: Date }
+export interface TryStore {
+  linkOf(gameId: string): Promise<TryRow | null>;
+  /** The first link of a game, or the next one in place of `old`. Two asks at once end with one link, which both are given: the first to be kept. */
+  make(gameId: string, link: TryRow, old?: string): Promise<TryRow>;
+  find(token: string): Promise<{ madeAt: Date; game: Pick<Game, "slug" | "state" | "releasedAt" | "ageRating"> & Record<"contentMarks" | "heldContentMarks", GamePage["marks"]> } | null>;
 }
 
 export type LibraryTest = {

@@ -17,7 +17,8 @@ export function playRepository(db = prisma(), follow?: (at: Date) => Prisma.Sql)
           clips: { where: { encodedAt: { not: null }, ladder: { isEmpty: false } },
             select: { shape: true, key: true, ladder: true } },
           id: true, publicId: true, state: true, livePullId: true, ageRating: true, releasedAt: true,
-          pendingPullId: true, pendingPull: { select: { gameId: true, connectHosts: true } },
+          pendingPullId: true, heldAgeRating: true,
+          pendingPull: { select: { gameId: true, connectHosts: true, reviews: { where: { decision: "sent_back" }, take: 1, select: { id: true } } } },
           pulls: { orderBy: [{ pulledAt: "desc" }, { id: "desc" }], take: 1, select: { id: true, connectHosts: true } },
           freeToPlay: true, makerUserId: true, livePull: { select: { gameId: true, connectHosts: true } },
         },
@@ -34,7 +35,7 @@ export function playRepository(db = prisma(), follow?: (at: Date) => Prisma.Sql)
         }),
       };
       const testPullId = testPlayPullId({ state: game.state, livePullId: game.livePullId, pendingPullId, newestPullId: pulls[0]?.id ?? null });
-      return { ...details, preview, testPullId, connectHosts: livePull?.connectHosts ?? [],
+      return { ...details, preview, testPullId, testSentBack: !!pendingPull?.reviews.length, connectHosts: livePull?.connectHosts ?? [],
         waitingHosts: pendingPull?.connectHosts ?? pulls[0]?.connectHosts };
     },
     reusablePass(owner, through) {

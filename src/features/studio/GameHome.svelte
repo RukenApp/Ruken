@@ -7,6 +7,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
+  import { pickTryWords } from "../../lib/words/tries/index.ts";
   import type { AppealState } from "../actions/actions.browser.ts";
   import AskAgain from "./AskAgain.svelte";
   import GameAction from "./GameAction.svelte";
@@ -18,10 +19,12 @@
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
-  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true }: {
+  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true, trying = false }: {
     fans?: FanSetting;
     /** Whether it can be playtested. Not once it is out. */
     testing?: boolean;
+    /** Whether it has files that players can't play yet. */
+    trying?: boolean;
     fanQuestion?: boolean;
     /** How many extras players can buy, how many wait for a check, and why no player sees them. Null when they didn't load. */
     store?: { selling: number; waiting: number; closed: Closed } | null;
@@ -37,6 +40,7 @@
   const { locale } = getWords();
   const { rooms: r, studio: w, social } = pickMakerWords(locale);
   const { store: selling, achievements, kit } = pickSellingWords(locale);
+  const t = pickTryWords(locale);
   const base = $derived("/make/" + game.slug);
   const view = $derived(game.state === "taken_down" ? "down" : game.state === "taken_off" ? "off"
     : game.state === "waiting" ? "waiting" : game.soon ? "soon" : "live");
@@ -44,8 +48,10 @@
   const earns = $derived(awards === undefined ? [] : [["star", achievements.title, !awards ? achievements.failed : view === "off" ? achievements.gameOff
     : achievements.tile(awards.live, awards.waiting), base + "/achievements"]] as const);
   const uses = $derived(["code", kit.title, awards === undefined ? kit.tileClosed : kit.tile, base + "/kit"] as const);
-  /** While a new game waits, and while it is off, only its store, its achievements and the kit have something to open. */
-  const rooms = $derived(view === "waiting" || view === "off" ? [sells, ...earns, uses] : [
+  const tries = $derived(trying ? [["play", t.title, t.hint, base + "/try"] as const] : []);
+  /** While a new game waits, and while it is off, only its try link, its store, its achievements and the kit have something to open. */
+  const rooms = $derived(view === "waiting" || view === "off" ? [...tries, sells, ...earns, uses] : [
+    ...tries,
     ["edit", r.page, r.pageHint, base + "/page"],
     ["image", r.yours, r.look, "/g/" + game.slug + "?edit=1"],
     ["bars", r.numbers, r.visits, base + "/numbers"],
@@ -92,7 +98,7 @@
       {/if}
       <nav class="tiles">
         {#each rooms as [icon, title, hint, path] (path)}
-          <a class="panel tile" href={resolve(path)}>
+          <a class="panel tile" data-sveltekit-preload-data={path.endsWith("/try") ? "off" : undefined} href={resolve(path)}>
             <Icon name={icon} /><span class="group"><b>{title}</b><span class="hint">{hint}</span></span><Icon name="next" />
           </a>
         {/each}

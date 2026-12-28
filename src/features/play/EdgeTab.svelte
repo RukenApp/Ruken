@@ -19,14 +19,16 @@
   let spot = $state<{ left: number; top: number }>();
   let dragged = false;
 
+  /** The player's own height: a try has a bar under it. */
+  const room = () => probe.offsetParent?.clientHeight || innerHeight;
   function bounds() {
     const style = getComputedStyle(probe);
-    return { windowWidth: innerWidth, windowHeight: innerHeight,
+    return { windowWidth: innerWidth, windowHeight: room(),
       insets: { top: parseFloat(style.paddingTop), bottom: parseFloat(style.paddingBottom) } };
   }
   function fit() {
     const { insets } = bounds();
-    const { least, most } = heightRange(innerHeight, insets);
+    const { least, most } = heightRange(room(), insets);
     place = { ...place, height: Math.max(least, Math.min(most, place.height)) };
   }
   onMount(() => {
@@ -61,7 +63,7 @@
     spot = press = undefined;
   }
   function key(event: KeyboardEvent) {
-    const next = tabByKey(place, event.key, heightRange(innerHeight, bounds().insets));
+    const next = tabByKey(place, event.key, heightRange(room(), bounds().insets));
     if (!next) return;
     event.preventDefault();
     remember(next);
