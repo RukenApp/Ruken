@@ -98,7 +98,7 @@ export async function pullGame({ github, files, repository, clock = systemClock 
   const prefix = `files/${game.publicId}/${id}/`;
   let writing = false;
   try {
-    const commitSha = await github.commitOf(repo, target.repoBranch, installation);
+    const { sha: commitSha, title } = await github.commitOf(repo, target.repoBranch, installation);
     const download = () => github.tarball(repo, commitSha, installation);
     const checked = await checkArchive(target, await download());
     const { verdict } = checked;
@@ -112,7 +112,7 @@ export async function pullGame({ github, files, repository, clock = systemClock 
     } else {
       await uploadArchive(await download(), target.repoFolder, checked.files, files, prefix);
     }
-    const pull = { id, commitSha, fileCount: verdict.fileCount, totalBytes: verdict.totalBytes };
+    const pull = { id, commitSha, title, fileCount: verdict.fileCount, totalBytes: verdict.totalBytes };
     await repository.withPull(target, clock, store => store.land(pull, checked.files, checked.scan));
     return pull;
   } catch (error) {

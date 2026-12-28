@@ -3,6 +3,13 @@ const decision = (thing: string) => ({
   left_up: `The ${thing} you reported stays up. It doesn't break our rules. Thank you for telling us.`,
 });
 
+/** One country's help line. */
+const help = (how: string, danger: string, call: string, text: string) => ({
+  line: `You don't have to carry this alone. You can talk to a trained person right now, ${how}. If you're in danger right now, call ${danger}.`,
+  call: `Call ${call}`, callTo: call.replaceAll(" ", ""),
+  text: `Text ${text}`, textTo: text.replaceAll(" ", ""),
+});
+
 export const words = {
   locale: "en",
   title: "Inbox", alerts: "Alerts", everything: "Everything", answers: "Answers", games: "Games",
@@ -41,14 +48,18 @@ export const words = {
     title: "A message from the people at Ruken",
     lines: [
       "Hi. We read what you wrote, and we're glad you said it. You're not in trouble.",
-      "You don't have to carry this alone. You can talk to a trained person right now, for free, day or night: call or text 988. If you're in danger right now, call 911.",
     ],
+    /** Who to call, by country. Someone whose country has none here gets the first. Each number was read on its own site on 2026-12-27. */
+    help: {
+      US: help("for free, day or night: call or text 988", "911", "988", "988"),
+      AU: help("day or night: call Lifeline on 13 11 14, or text 0477 13 11 14", "000", "13 11 14", "0477 13 11 14"),
+      NZ: help("for free, day or night: call or text 1737", "111", "1737", "1737"),
+    },
     canada: "If you're young, you can also call Kids Help Phone at 1-800-668-6868, or text CONNECT to 686868.",
     more: [
       "If you can, tell a parent or another adult you trust.",
       "This message comes from the people who work at Ruken. We can't read an answer here, so please call or text one of the numbers above.",
     ],
-    call: "Call 988", text: "Text 988",
   },
   refund: (price: string) => `${price} is on its way back`, refundLine: "It goes back to how you paid.",
   // What Ruken decided about them. The keys are the database's ModerationNoticeKind. `whys` is for what isn't on

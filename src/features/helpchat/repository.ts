@@ -103,13 +103,13 @@ export async function reportAnswer({ userId }: Player, id: string, messageId: st
 /** One chat as its person reads it, or the one they have open without an id. `titleOf` names the page an answer is from, or null for one that is gone. */
 export async function chatFor(userId: string, id: string | null, titleOf: (page: string) => string | null): Promise<Chat | null> {
   const row = await prisma().rukenChat.findFirst({ where: { userId, ...id ? { id } : { state: { not: "done" } } }, select: {
-    id: true, state: true, why: true, closedById: true, takenBy: { select: { name: true, status: true } },
+    id: true, state: true, why: true, closedById: true, user: { select: { countryCode: true } }, takenBy: { select: { name: true, status: true } },
     messages: { orderBy: inOrder, select: { id: true, writer: true, words: true, page: true, madeAt: true, by: { select: { name: true, status: true } }, report: { select: { messageId: true } } } },
   } });
   if (!row) return null;
   const nameOf = (one: { name: string; status: string } | null) => one?.status === "active" ? firstName(one.name) || null : null;
   return {
-    id: row.id, state: row.state, asks: row.state === "helper" && row.messages.at(-1)?.writer === "member", has: nameOf(row.takenBy), danger: row.why === "danger", closed: row.state === "done" && row.closedById !== null,
+    id: row.id, state: row.state, asks: row.state === "helper" && row.messages.at(-1)?.writer === "member", has: nameOf(row.takenBy), danger: row.why === "danger", country: row.user.countryCode, closed: row.state === "done" && row.closedById !== null,
     messages: row.messages.map(({ id, writer, words, page, madeAt, by, report }) => {
       const title = page && titleOf(page);
       return { id, from: writer, words, at: madeAt.toISOString(), name: nameOf(by), page: page && title ? { href: page, title } : null, reported: !!report };

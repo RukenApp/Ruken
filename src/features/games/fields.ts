@@ -79,7 +79,18 @@ export function websites(input: unknown) {
   return checked.hosts;
 }
 
-export function filesFrom(input: Record<string, unknown>) {
+/** Whether a game has files that can be sent: it says where they come from, and what came passed our checks. */
+export const hasFiles = (game: { repoFullName: string | null; zipName: string | null; madeWith: string | null; pullProblem: string | null }, copied: boolean) =>
+  !!((game.repoFullName || game.zipName) && game.madeWith && copied && !game.pullProblem);
+
+/** Where a game's files come from. `zipName` is the .zip we already have: its name never comes from the request. */
+export function filesFrom(input: Record<string, unknown>, zipName: string | null = null) {
+  const madeWith = text(input.madeWith);
+  const made = () => {
+    if (!MADE_WITH.includes(madeWith)) throw new GameError(w.engine);
+    return { madeWith, connectHosts: websites(input.connectHosts ?? []) };
+  };
+  if (zipName) return { repoFullName: null, repoBranch: null, repoFolder: "", zipName, ...made() };
   const repoBranch = input.repoBranch === null ? null : text(input.repoBranch);
   const repoFullName = text(input.repoFullName), repoFolder = text(input.repoFolder ?? "");
   if (!/^[A-Za-z0-9_.-]{1,39}\/[A-Za-z0-9_.-]{1,100}$/.test(repoFullName) ||
@@ -88,9 +99,7 @@ export function filesFrom(input: Record<string, unknown>) {
       [...repoBranch].some(c => c <= " " || c === "\x7f"))) throw new GameError(w.branch);
   if (repoFolder.length > 200 || repoFolder.startsWith("/") || repoFolder.endsWith("/") ||
       repoFolder.split("/").includes("..")) throw new GameError(w.folder);
-  const madeWith = text(input.madeWith);
-  if (!MADE_WITH.includes(madeWith)) throw new GameError(w.engine);
-  return { repoFullName, repoBranch, repoFolder, madeWith, connectHosts: websites(input.connectHosts ?? []) };
+  return { repoFullName, repoBranch, repoFolder, zipName: null, ...made() };
 }
 
 export function picks(value: unknown, allowed: string[]) {

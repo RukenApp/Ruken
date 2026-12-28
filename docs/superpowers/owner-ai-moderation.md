@@ -22,7 +22,7 @@ Read on 2026-12-23. The forms can change.
 
 Open the chat at [help.openai.com](https://help.openai.com) and ask for a person. Keep the answer in writing, with its date.
 
-> We run ruken.io, a games website for people aged 13 and up (14 and up in Quebec). It is open in the United States and Canada. We want to use the API only on our own servers, to check posts, pictures, stills from clips and the words spoken in clips against our safety rules. No user can use it or see its answers.
+> We run ruken.io, a games website for people aged 13 and up (14 and up in Quebec, 18 and up in Australia and New Zealand). It is open in the United States, Canada, Australia and New Zealand. We want to use the API only on our own servers, to check posts, pictures, stills from clips and the words spoken in clips against our safety rules. No user can use it or see its answers.
 >
 > 1. Do your terms allow this without asking each teen's parent? We mean section 3.3(c) of the Services Agreement and your Under-18 API guidance.
 > 2. May we send pictures that members uploaded, before we know what they show? We never send one we already suspect.
@@ -63,7 +63,7 @@ Only you know the ones in brackets. Say what is true on the day you send it. Ope
 | Company name, addresses, number, start date, employees, income, parent company | [yours] |
 | Website | https://ruken.io |
 | Kind of organization (OpenAI) | Gaming platform |
-| Countries | United States and Canada. Not the UK |
+| Countries | United States, Canada, Australia and New Zealand. Not the UK |
 | Do people post their own content? | Yes |
 | How much a month? | "We are new. We expect under 10,000 pictures and clips a month in our first year, and will tell you if that changes." This is our guess: 1,000 busy people make about 2,200 |
 | How many a day? (Microsoft) | `< 1,000 requests`, the lowest choice |

@@ -14,10 +14,13 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
   return makerRequest(slug, userId, async (games, game) => {
     await newGamesOpen();
     if (!["draft", "sent_back", "taken_off", "live"].includes(game.state)) return games.sendForReview(slug, userId);
+    await gameFilesOf(locals.root).settle(game, newGamesOpen);
     if (game.state === "live" && !game.heldAnswers?.files && !game.pendingPullId &&
         (game.heldAnswers || game.heldBannerKey || game.hasHeldMedia))
       return games.sendLiveChanges(slug, userId, files);
-    if (!game.repoFullName && !game.heldAnswers?.files) return games.sendForReview(slug, userId, files);
+    // Files that came in a .zip are here already.
+    if (!(game.heldAnswers?.files ?? game).repoFullName)
+      return game.state === "live" ? games.sendLiveChanges(slug, userId, files) : games.sendForReview(slug, userId, files);
     if (files) await recordClips(files, game.id);
     await gameFilesOf(locals.root).pull(game, newGamesOpen, true);
   });

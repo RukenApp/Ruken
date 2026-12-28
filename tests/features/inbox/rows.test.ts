@@ -101,13 +101,18 @@ it("links a shared talk to the thread and accepts its cursor", () => {
   });
 });
 
-it("reads our message about help lines whole, with one more line for Canada, and says nothing of what it is about", () => {
+it("reads our message about help lines whole, with the line of where they live and one more for Canada, and says nothing of what it is about", () => {
   const { care } = pickInboxWords(), cursor = { key: "care:card-1", at: sample.at };
   expect(decodeCursor(encodeCursor(cursor))).toEqual(cursor);
-  const read = (canada: boolean) => view({ kind: "care", name: null, game: null, slug: null, targetId: null, extra: { canada } });
-  expect(read(false)).toMatchObject({ title: care.title, line: undefined, quote: undefined, href: null, icon: "heart", care: [...care.lines, ...care.more] });
-  expect(read(true).care).toEqual([...care.lines, care.canada, ...care.more]);
-  expect(read(false).care!.join(" ")).toContain("call or text 988");
+  const read = (country: string | null) => view({ kind: "care", name: null, game: null, slug: null, targetId: null, extra: { country } });
+  expect(read(null)).toMatchObject({ title: care.title, line: undefined, quote: undefined, href: null, icon: "heart", care: [...care.lines, care.help.US.line, ...care.more], help: { callTo: "988", textTo: "988" } });
+  expect(read("CA").care).toEqual([...care.lines, care.help.US.line, care.canada, ...care.more]);
+  expect(read("US").care!.join(" ")).toContain("call or text 988");
+  // No number of another country is left in it.
+  for (const [country, to] of [["AU", { callTo: "131114", textTo: "0477131114" }], ["NZ", { callTo: "1737", textTo: "1737" }]] as const) {
+    expect(read(country).help).toMatchObject(to);
+    expect(read(country).care!.join(" ")).not.toMatch(/\b(?:988|911)\b/);
+  }
 });
 
 it("links a studio answer to the private question", () => {

@@ -27,14 +27,15 @@ export const load: PageServerLoad = async event => {
     captureException(cause);
     return null;
   };
-  const [store, awards, pulse, fans] = await Promise.all([
+  const [store, awards, pulse, fans, versions] = await Promise.all([
     Promise.all([makingExtras(event.locals.root.files, game).list(), storeClosed(event.locals, game)]).then(([extras, closed]) => ({ ...tally(extras), closed }), failed),
     reportsOpen(event.locals.root) ? makingAchievements(game).list().then(awardTally, failed) : undefined,
     game.state === "live" ? pulseCard(event.locals.root, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
     game.state === "live" || game.state === "taken_off"
       ? fanSetting(event.locals.root, event.locals.viewer!, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
+    game.state === "live" ? games.versions(game.slug, userId).catch(failed) : null,
   ]);
   const testing = game.state === "live" && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt);
   const trying = tries(event.locals.root).has(game) && (!!game.pendingPullId || game.state !== "live" || testing);
-  return { menu: false, looks: false as const, trying, testing, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, ...(fans && { fans }) };
+  return { menu: false, looks: false as const, trying, testing, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, version: versions?.find(({ state }) => state === "live")?.label, ...(fans && { fans }) };
 };
