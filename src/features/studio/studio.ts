@@ -3,9 +3,12 @@ import { CALENDAR_ZONE, systemClock } from "../../lib/clock.ts";
 import { firstUnanswered, mergedAnswers, type MakerGame, type makerGames } from "../games/games.ts";
 import type { GameRow } from "./answers.ts";
 
+export { changesIn, type Change } from "./said.ts";
 export { tally, unanswered } from "./extras.ts";
 export { awardTally, isFresh, nextStep } from "./awards.ts";
 export { kitSetUp } from "./kit-lines.ts";
+export { askNotice, askRow } from "./asks.ts";
+export { askTitle } from "./rooms.ts";
 export { moneyNotice, shownUnder, type MoneyNotice } from "./money/notices.ts";
 export { askProblem, earnedTitle, lineTitle, lineWords, moneyFormat } from "./money/written.ts";
 export { moneyTold, sharesTold, statementTold } from "./money/told.ts";
@@ -40,6 +43,8 @@ export function editorValues(game: MakerGame) {
 export function roomGame(game: MakerGame, clock = systemClock) {
   const { slug, name, state, everLive, releasedAt, pendingSince, heldAnswers } = game;
   const parts = Object.keys(heldAnswers ?? {}) as (keyof NonNullable<typeof heldAnswers>)[];
+  // The terminal says the rating alone, without the answers it comes from.
+  if (game.heldAgeRating && !parts.includes("age_rating")) parts.push("age_rating");
   const other = game.hasHeldMedia || !!game.heldBannerKey || !!(game.pendingPullId && game.pendingPullId !== game.livePullId && !heldAnswers?.files);
   return { slug, name, state, everLive, poster: game.poster, soon: releasedAt && +releasedAt > clock.epochMs() ? releasedAt : null,
     sent: !!pendingSince, parts, other };

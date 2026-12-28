@@ -1,7 +1,7 @@
 import { captureException } from "@sentry/sveltekit";
 import { redirect } from "@sveltejs/kit";
 import { createChecks } from "../../../features/checks/checks.ts";
-import { firstUnanswered } from "../../../features/games/games.ts";
+import { askedOf, firstUnanswered } from "../../../features/games/games.ts";
 import { makingAchievements, reportsOpen } from "../../../features/kit/kit.ts";
 import { eligible } from "../../../features/playtest/playtest.ts";
 import { pulseCard } from "../../../features/play/play.ts";
@@ -16,8 +16,10 @@ export const load: PageServerLoad = async event => {
   const { game, games, userId } = await owned(event, event.params.game, "private, no-store");
   // They open nothing but its numbers and reviews, so an unfinished game has nothing for them yet.
   if (event.locals.studio?.role === "numbers") return { menu: false, looks: true as const, game: roomGame(game) };
+  const edits = !!game.hand?.edits;
   if (game.state === "draft") {
-    const next = firstUnanswered(game) ?? (await games.hasAgreed(userId) ? "check" : "agreement");
+    // Its files and the agreement are for an Owner, so someone who can edit goes past them. The check page says what is left.
+    const next = edits ? firstUnanswered({ ...game, hasFiles: true }) ?? "check" : firstUnanswered(game) ?? (await games.hasAgreed(userId) ? "check" : "agreement");
     redirect(303, "/make/" + game.slug + "/" + next);
   }
   const checks = createChecks(event.locals.root);
@@ -27,12 +29,13 @@ export const load: PageServerLoad = async event => {
     captureException(cause);
     return null;
   };
-  const [store, awards, pulse, fans] = await Promise.all([
-    Promise.all([makingExtras(event.locals.root.files, game).list(), storeClosed(event.locals, game)]).then(([extras, closed]) => ({ ...tally(extras), closed }), failed),
+  const [asked, store, awards, pulse, fans] = await Promise.all([
+    askedOf(game),
+    edits ? undefined : Promise.all([makingExtras(event.locals.root.files, game).list(), storeClosed(event.locals, game)]).then(([extras, closed]) => ({ ...tally(extras), closed }), failed),
     reportsOpen(event.locals.root) ? makingAchievements(game).list().then(awardTally, failed) : undefined,
-    game.state === "live" ? pulseCard(event.locals.root, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
-    game.state === "live" || game.state === "taken_off"
+    game.state === "live" && !edits ? pulseCard(event.locals.root, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
+    !edits && (game.state === "live" || game.state === "taken_off")
       ? fanSetting(event.locals.root, event.locals.viewer!, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
   ]);
-  return { menu: false, looks: false as const, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, testing: game.state === "live" && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt), ...(fans && { fans }) };
+  return { menu: false, looks: false as const, game: roomGame(game), asked, accepted: edits ? null : accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, testing: game.state === "live" && !edits && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt), ...(fans && { fans }) };
 };

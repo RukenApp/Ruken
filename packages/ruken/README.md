@@ -107,7 +107,9 @@ sending with `set moon-run address new-address`. For online play choose
 - Run `studios` to see the studios you can work in. `studios use pixelfern` works in that one from now on, here and on
   ruken.io, and `studios use me` goes back to your own. Your games and page commands are about the studio you work in.
 - Run `team` to see who is on its team. An Owner can run `team invite leo` so Leo sees its numbers and reviews,
-  `team take-back leo` before Leo says yes, and `team remove leo`. Start a studio, make someone an Owner or leave on ruken.io.
+  `team invite leo edit` so Leo can change your game pages too, `team take-back leo` before Leo says yes, and `team remove leo`. Start a studio, make someone an Owner or leave on ruken.io.
+- What someone who can edit changes waits for an Owner. They run `send moon-run` to ask. An Owner runs `changes` to see
+  what waits, `changes moon-run` to read it, then `changes ok moon-run`, or `changes send-back moon-run "Say why"`.
 - Run `invites` to see which studios asked you onto their team. Answer with `invites yes pixelfern` or `invites no pixelfern`.
 
 ## See your money

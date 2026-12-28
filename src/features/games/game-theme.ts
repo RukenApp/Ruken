@@ -5,7 +5,7 @@ export const fonts = {
 };
 export type Look = { set: number; order: number[]; font: keyof typeof fonts };
 export type Palette = { set: number; colours: string[] };
-export type Editor = { sets: Palette[]; look: Look; held: boolean; rejected: boolean };
+export type Editor = { sets: Palette[]; look: Look; held: boolean; rejected: boolean; /** They can edit, so what they save waits for an Owner. */ edits?: true };
 export const original: Look = { set: 0, order: [0, 1, 2, 3], font: "young" };
 
 function channels(hex: string) {

@@ -1,9 +1,10 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
-import { codeFrom, GameError, isCode, percentOf, playersOf, text, type MakerGame } from "../games/games.ts";
+import { pickChangesWords } from "../../lib/words/changes/index.ts";
+import { BACK_MAX, codeFrom, GameError, isCode, percentOf, playersOf, text, type MakerGame } from "../games/games.ts";
 import { achievementsFor, changingAchievements, type AchievementAnswers, type AchievementStore, type WhichAchievement } from "./repository.ts";
 
-const w = pickSellingWords("en");
+const w = pickSellingWords("en"), changesWords = pickChangesWords("en").wrong;
 /** The most a game has at once. Retired ones don't count. */
 export const ACHIEVEMENTS_MAX = 100;
 const missing = () => new GameError(w.missing, 404);
@@ -68,14 +69,16 @@ async function change(kept: AchievementStore, which: WhichAchievement, said: Par
 type All = Awaited<ReturnType<typeof achievementsFor>>;
 const shown = ({ title, description, hidden }: { title: string; description: string | null; hidden: boolean }) =>
   ({ name: title, how: description, secret: hidden });
-const unfinished = (draft: All["fresh"][number]) => ({ ...shown(draft), state: draft.state, words: w.state[draft.state] });
+const nameOf = (person: { name: string; makerPage: { name: string } | null } | null) => person && (person.makerPage?.name ?? person.name);
+const unfinished = (draft: All["fresh"][number]) => ({ ...shown(draft), state: draft.state, words: w.state[draft.state],
+  ask: draft.ownerAsk && { by: nameOf(draft.ownerAsk.by), at: draft.ownerAsk.at, back: draft.ownerAsk.words === null ? null : { by: nameOf(draft.ownerAsk.back), words: draft.ownerAsk.words } } });
 
 /** A maker's achievements: each that is out or retired with the change beside it, then the new ones. Once one was sent, its code is fixed. */
 function view({ listed, fresh }: All, players: number) {
   return [
     ...listed.map(award => {
       const state = award.retired ? "retired" as const : "live" as const;
-      return { id: award.id, code: award.code, codeFixed: true, ...shown(award), state, words: w.state[state], percent: percentOf(award.earned, players),
+      return { id: award.id, code: award.code, codeFixed: true, ...shown(award), state, words: w.state[state], ask: null, percent: percentOf(award.earned, players),
         change: award.change && unfinished(award.change) };
     }),
     ...fresh.map(draft => ({ id: draft.id, code: draft.code, codeFixed: draft.version > 0, ...unfinished(draft), percent: null, change: null })),
@@ -91,6 +94,10 @@ export const testAwards = (awards: ReturnType<typeof view>) =>
  * While reports aren't `open` (`reportsOpen`), nobody can earn one, so none is sent for a check.
  */
 export function makingAchievements(owner: MakerGame, { open = false, clock = systemClock }: { open?: boolean; clock?: Clock } = {}) {
+  const edits = !!owner.hand?.edits, now = () => new Date(clock.epochMs());
+  const forOwner = () => { if (edits) throw new GameError(changesWords.owner, 403); };
+  /** What Ruken checks is what an Owner said yes to, so someone who can edit leaves it alone until then. */
+  const notWaiting = (draft: { state: string } | null) => { if (edits && draft?.state === "waiting") throw new GameError(changesWords.checking, 409); };
   const players = async () => (await playersOf(owner.id, new Date(clock.epochMs()))).total;
   /** Players are counted first, so nothing that can fail comes after what is saved. */
   async function save(work: (kept: AchievementStore) => Promise<string>) {
@@ -114,18 +121,23 @@ export function makingAchievements(owner: MakerGame, { open = false, clock = sys
     },
     async change(which: WhichAchievement, input: Record<string, unknown>) {
       const said = answersIn(input);
-      return save(kept => change(kept, which, said));
+      return save(async kept => {
+        notWaiting((await kept.achievementBy(which)).draft);
+        return change(kept, which, said);
+      });
     },
     /** Deletes what the maker is working on: a new achievement, or the change beside one that is out, which stays as it is. */
     remove: (which: WhichAchievement) => changingAchievements(owner, async kept => {
       const { listed, draft } = await kept.achievementBy(which);
       if (!draft) throw listed ? new GameError(w.wrong.onlyRetire, 409) : missing();
+      notWaiting(draft);
       await kept.dropDraft(draft.id);
     }),
     /**
      * Sends a new achievement, or the change beside one that is out, for a check. It has to say how to earn it, and its game has to
      * be sent, so there is a version to play. One that waits already stays as it is, with its place in the queue. `seen` is what
-     * Studio's page showed: what was changed since, in the terminal or on another page, isn't sent unread.
+     * Studio's page showed: what was changed since, in the terminal or on another page, isn't sent unread. From someone who can edit it
+     * goes to an Owner first, who sends it.
      */
     async send(which: WhichAchievement, seen?: unknown) {
       if (!open) throw new GameError(w.achievements.closed, 409);
@@ -138,13 +150,24 @@ export function makingAchievements(owner: MakerGame, { open = false, clock = sys
           if (draft.description === null) throw new GameError(w.wrong.unfinished);
           if (await kept.gameIsOff()) throw new GameError(w.achievements.gameOff, 409);
           if (!await kept.canPlay()) throw new GameError(w.wrong.notSent, 409);
-          await kept.sendDraft(draft.id, new Date(clock.epochMs()));
+          if (edits) await kept.askOwner(draft.id, owner.hand!.personId, now());
+          else await kept.sendDraft(draft.id, now());
         }
         return listed?.id ?? draft.id;
       });
     },
+    /** An Owner sends it back to whoever asked, with why. */
+    sendBackAsk: (which: WhichAchievement, said: unknown) => save(async kept => {
+      forOwner();
+      const { listed, draft } = await kept.achievementBy(which), why = text(said).trim();
+      if (!why) throw new GameError(changesWords.why);
+      if ([...why].length > BACK_MAX) throw new GameError(changesWords.long);
+      if (!draft || !await kept.sendBackAsk(draft.id, why, owner.hand?.personId, now())) throw new GameError(changesWords.gone, 409);
+      return listed?.id ?? draft.id;
+    }),
     /** Nobody new can earn it, for good, and whoever has it keeps it. A change beside it can't go out any more, so it goes. */
     retire: (which: WhichAchievement) => save(async kept => {
+      forOwner();
       const { listed, draft } = await kept.achievementBy(which);
       if (!listed) throw draft ? new GameError(w.wrong.notOut, 409) : missing();
       if (draft) await kept.dropDraft(draft.id);

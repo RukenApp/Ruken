@@ -14,12 +14,16 @@
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { post } from "./answers.ts";
   import { LOOKS, STEPS, workOn, type AwardParts, type MyAward, type Step } from "./awards.ts";
+  import { pickChangesWords } from "../../lib/words/changes/index.ts";
+  import OwnerSaid from "./OwnerSaid.svelte";
+  import SendBack from "./SendBack.svelte";
   import DeleteExtra from "./DeleteExtra.svelte";
   import "./studio.css";
 
-  let { visit = (path: string) => location.assign(path), slug, award, off = false, inbox = false, ask, sample = "" }: {
+  let { visit = (path: string) => location.assign(path), slug, award, off = false, inbox = false, edits = false, ask, sample = "" }: {
     visit?: (path: string) => void; slug: string; award: MyAward; /** A game its maker took off can only be read here. */ off?: boolean;
     /** They came from the Studio inbox, so Back goes there. */ inbox?: boolean;
+    /** They can edit, so an Owner says yes first. */ edits?: boolean;
     /** For the catalogue: a card that is open, and what went wrong. */ ask?: "retire" | "remove"; sample?: string;
   } = $props();
   const { locale } = getWords(), all = pickSellingWords(locale), w = all.achievements, { inbox: news, studio, numbers } = pickMakerWords(locale);
@@ -31,6 +35,8 @@
   const room = $derived("/make/" + slug + "/achievements"), api = $derived("/api/make/" + slug + "/achievements/" + row.id);
   const said = (parts: AwardParts, part: Step) => part === "secret" ? parts.secret ? w.isSecret : w.isShown : parts[part] ?? all.state.draft;
 
+  const c = pickChangesWords(locale), asked = $derived(work?.ask ?? null), open = $derived(!!asked && !asked.back);
+  let sendsBack = $state(false);
   let busy = $state(""), problem = $state(untrack(() => sample)), heading = $state<HTMLElement>(), asksRetire = $state(untrack(() => ask === "retire"));
   /** The reason it was sent back is the page's own. */
   async function act(action: "send" | "retire") {
@@ -78,8 +84,9 @@
   {#if row.why && !waits}
     <div class="panel group" data-why><h2>{all.extra.sentBack}</h2><p>{row.why}</p></div>
   {/if}
+  <OwnerSaid asked={asked && { edits, ask: asked }} />
   <div class="panel sheet">
-    {@render list(row, STEPS, !retired && !off)}
+    {@render list(row, STEPS, !retired && !off && !(edits && waits))}
     {#if !retired}
       <div class="row" data-part="code">
         <div class="group"><b>{w.rows.code}</b><span class="hint">{row.code}</span></div>
@@ -94,20 +101,23 @@
     </div>
   {/if}
   {#if waits}<p role="status">{w.asked}</p>
+  {:else if open && edits}<p role="status">{c.mine.awardAsked}</p>
   {:else if retired || !off}<p class="hint">{retired ? w.kept : w.checked}</p>{/if}
   {#if problem}<FieldError text={problem} />{/if}
   <div class="group end">
-    {#if !off && work && !waits && work.how !== null}
-      <Button state={busy === "send" ? "busy" : busy ? "disabled" : "rest"} onclick={() => act("send")}>{all.send}</Button>
+    {#if !off && work && !waits && work.how !== null && !(open && edits)}
+      <Button state={busy === "send" ? "busy" : busy ? "disabled" : "rest"} onclick={() => act("send")}>{edits ? asked ? c.mine.again : c.mine.ask : open ? c.page.yes : all.send}</Button>
+      {#if open}<Button variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => sendsBack = true}>{c.page.no(asked!.by)}</Button>{/if}
     {:else if isNew && waits}
       <Button onclick={() => visit(room)}>{w.toRoom}</Button>
     {/if}
-    {#if !off && work}<DeleteExtra {slug} id={row.id} what="achievements" change={!isNew} off={!!busy} ask={ask === "remove"} ongone={gone} />{/if}
-    {#if !off && row.state === "live"}
+    {#if !off && work && !(edits && waits)}<DeleteExtra {slug} id={row.id} what="achievements" change={!isNew} off={!!busy} ask={ask === "remove"} ongone={gone} />{/if}
+    {#if !off && row.state === "live" && !edits}
       <Button variant="remove" state={busy ? "disabled" : "rest"} onclick={() => asksRetire = true}>{w.retire}</Button>
     {/if}
   </div>
 </section>
+<SendBack bind:open={sendsBack} {slug} award={row.id} by={asked?.by ?? null} onback={() => visit("/make?back")} />
 <ConfirmCard bind:open={asksRetire} question={w.retireAsk(row.name)} line={w.retireLine + (change ? " " + w.retireChange : "")} yes={w.retireYes} keep={w.retireNo} danger
   state={busy ? "busy" : "rest"} busyWord={studio.saving} onyes={() => act("retire")} />
 

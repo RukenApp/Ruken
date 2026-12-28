@@ -9,7 +9,7 @@ export const TEAM_CHANGES = { max: 60, windowMs: 60 * 60_000 };
 /** Invites one person can send, so nobody's inbox fills up. */
 export const INVITES = { max: 20, windowMs: 24 * 60 * 60_000 };
 
-export const ROLES = ["owner", "numbers"] as const satisfies readonly TeamRole[];
+export const ROLES = ["owner", "edit", "numbers"] as const satisfies readonly TeamRole[];
 export const isRole = (said: unknown): said is TeamRole => (ROLES as readonly unknown[]).includes(said);
 
 /** A Ruken address as someone types it or copies it, as it is kept: `leo`, `@leo` or `ruken.io/@leo`. */
@@ -21,10 +21,10 @@ export const handleFrom = (name: string) =>
 
 /**
  * Why nothing changed. `person`: nobody on Ruken who can be asked has that address. It never says that they exist, blocked the asker or are
- * under 18. `young`: who presses is under 18. `notOwner`: who they picked can't be an Owner now, and never why. `last`: the only Owner has to say who takes over. `gone`: the studio, the person or
+ * under 18. `young`: who presses is under 18. `notOwner`: who they picked can't be an Owner now, and never why. `notEditor`: the same for someone who can edit. `last`: the only Owner has to say who takes over. `gone`: the studio, the person or
  * the invite isn't there any more, or it isn't theirs to change.
  */
-export type TeamProblem = "name" | "handle" | "taken" | "most" | "young" | "notOwner" | "person" | "member" | "asked" | "full" | "last" | "gone" | "many";
+export type TeamProblem = "name" | "handle" | "taken" | "most" | "young" | "notOwner" | "notEditor" | "person" | "member" | "asked" | "full" | "last" | "gone" | "many";
 export type Outcome<T = object> = ({ done: true } & T) | { problem: TeamProblem };
 
 export interface TeamPerson {
@@ -37,7 +37,7 @@ export interface TeamPerson {
   shown: boolean;
   /** Who looks is under 18, so they are never on it. Only on their own row. */
   young?: boolean;
-  /** Whether they can be made an Owner: they are 18 or over, here, and not on hold. Only for an Owner to read. */
+  /** Whether they can be made an Owner, or be let edit: they are 18 or over, here, and not on hold. Only for an Owner to read. */
   mayOwn?: boolean;
 }
 export interface TeamView {

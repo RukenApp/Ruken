@@ -5,9 +5,12 @@ import type { Age, Mark } from "./page.ts";
 import type { Answers, Part } from "./questions.ts";
 import type { StillOpen } from "./repository.ts";
 
+/** Who changes a studio's game: someone on its team. `edits` is for someone who can edit, whose changes wait for an Owner. */
+export interface Hand { personId: string; edits: boolean }
 export type State = "draft" | "waiting" | "live" | "sent_back" | "taken_off" | "taken_down" | "thrown_away";
 export interface MakerGame extends Answers, Held {
   bannerKey?: string | null;
+  look?: unknown;
   id: string;
   slug: string;
   publicId: string;
@@ -39,12 +42,13 @@ export interface MakerGame extends Answers, Held {
   hasHeldMedia: boolean;
   showsPlayerCount: boolean;
   clipCount: number;
+  /** Who opened it, when they act for a studio. */
+  hand?: Hand;
 }
 
 export type Changes = Omit<ReturnType<typeof mergedAnswers>, "contentAnswers" | "bannerKey"> & Partial<Held> & {
   bannerKey?: string | null;
   contentAnswers?: (ContentAnswers & { rightAway?: true }) | { rightAway: true } | null;
-  look?: import("./game-theme.ts").Look;
   slug?: string;
   state?: State;
   stateReason?: string | null;
@@ -66,6 +70,15 @@ export interface GameStore extends AgreementStore {
   save(id: string, changes: Changes): Promise<void>;
   promoteMedia(id: string, at: Date): Promise<string[]>;
   discardHeld(id: string): Promise<string[]>;
+  /** Writes down who changed these parts of a live game, when a studio made it. */
+  credit(id: string, parts: readonly Part[], at: Date): Promise<void>;
+  /** Forgets who changed these parts, or all of them, as nothing in them waits any more. */
+  uncredit(id: string, parts?: readonly Part[]): Promise<void>;
+  /** Asks an Owner to say yes to what waits in a game. The newest ask stands. */
+  askOwner(id: string, at: Date): Promise<void>;
+  /** An Owner sends it back with why. False when nobody asks now. */
+  sendBackAsk(id: string, words: string, at: Date): Promise<boolean>;
+  dropAsk(id: string): Promise<void>;
   pullIds(gameId: string): Promise<string[]>;
   ownsPull(id: string, pullId: string): Promise<boolean>;
 }

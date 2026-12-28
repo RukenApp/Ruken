@@ -9,13 +9,16 @@
   import AnswerList from "./AnswerList.svelte";
   import SendButton from "./SendButton.svelte";
   import GameAction from "./GameAction.svelte";
-  import type { Game, Summary } from "./rooms.ts";
+  import { pickChangesWords } from "../../lib/words/changes/index.ts";
+  import OwnerSaid from "./OwnerSaid.svelte";
+  import type { Asked, Game, Summary } from "./rooms.ts";
   import "./studio.css";
 
-  let { game, answers, agreed, acceptance, report }: {
-    game: Game; answers: Summary; agreed: boolean; acceptance: string; report: string | null;
+  let { game, asked = null, answers, agreed, acceptance, report }: {
+    game: Game; asked?: Asked; answers: Summary; agreed: boolean; acceptance: string; report: string | null;
   } = $props();
   const { rooms: r, studio: w, questions: q } = pickMakerWords(getWords().locale);
+  const c = pickChangesWords(getWords().locale), edits = $derived(!!asked?.edits), open = $derived(!!asked?.ask && !asked.ask.back);
   const base = $derived("/make/" + game.slug);
   const missing = $derived(answers.missing === "whats-in" ? q.whatsIn : answers.missing && q[answers.missing]);
   let status = $state("rest");
@@ -32,17 +35,24 @@
       {#if report}
         <div class="group"><p>{report === "found" ? r.found : r.machine}</p><a href={resolve(base + "/report")}>{r.report}</a></div>
       {/if}
-      {#if answers.missing}
+      <OwnerSaid {asked} />
+      {#if edits && answers.missing === "files"}
+        <p>{c.mine.files}</p>
+      {:else if answers.missing}
         <FieldError text={q.unfinished} /><a href={resolve(base + "/" + answers.missing)}>{w.resume(counterOf(answers.missing).n)} {typeof missing === "function" ? missing(answers.name) : missing}</a>
       {:else if game.sent || game.state === "sent_back"}
         <a href={resolve(base)}>{r.home}</a>
+      {:else if edits}
+        {#if open}<p role="status">{c.mine.asked}</p>{:else}<SendButton slug={game.slug} label={asked?.ask ? c.mine.again : c.mine.ask} bind:status />{/if}
+      {:else if open}
+        <a href={resolve(base + "/ok")}>{c.look}</a>
       {:else if !agreed}
         <a href={resolve(base + "/agreement")}>{w.deal}</a>
       {:else}
         <SendButton slug={game.slug} label={r.send} bind:status />
       {/if}
     </div>
-    <AnswerList slug={game.slug} {answers} from="check" />
+    <AnswerList slug={game.slug} {answers} from="check" {edits} />
   </div>
-  {#if !game.everLive}<GameAction {game} action="throw-away" />{/if}
+  {#if !game.everLive && !edits}<GameAction {game} action="throw-away" />{/if}
 </section>

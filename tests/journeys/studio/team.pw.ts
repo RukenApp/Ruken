@@ -2,7 +2,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { settingsFixture } from "../../support/settings.ts";
 import { openApp } from "../../support/phone.ts";
 import { waitForState } from "../../support/wait.ts";
-import { checkPage } from "../inbox/check-page.ts";
+import { checkClear, checkPage } from "../inbox/check-page.ts";
 
 type Person = Awaited<ReturnType<typeof someone>>;
 /** Someone with a page of their own, on a page of the browser's own. */
@@ -67,9 +67,7 @@ test("someone starts a studio and asks a friend on, who sees its numbers and not
     const games = page.locator("#gamesempty");
     await waitForState(games, "empty");
     await expect(games).toContainText("Owner · team and settings");
-    // At its end, where nothing is left to scroll under a phone's menu.
-    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
-    await checkPage(page);
+    await checkClear(page);
     const { studioId } = await mia.db.studioMember.findFirstOrThrow({ where: { userId: mia.id } });
     const slug = await gameOf(mia, studioId);
 
@@ -106,7 +104,7 @@ test("someone starts a studio and asks a friend on, who sees its numbers and not
     await jo.button("Join " + name).click();
     await expect(jo.page.locator("#games")).toContainText("You can see numbers here.");
     await expect(jo.button("Add a game")).toHaveCount(0);
-    await checkPage(jo.page);
+    await checkClear(jo.page);
     await jo.page.getByRole("link", { name: /Moss Runner/ }).click();
     await waitForState(jo.page.locator("#looks"), "ready");
     await checkPage(jo.page);

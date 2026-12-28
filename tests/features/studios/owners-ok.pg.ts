@@ -1,0 +1,193 @@
+// Someone on a studio's team who can edit, in a real database: what they may change, and that nothing of it gets past an Owner.
+import { afterAll, beforeAll, expect, it } from "bun:test";
+import { GAMES, seed } from "../../../scripts/seed-preview.ts";
+import { teamsOf } from "../../../src/features/accounts/accounts.ts";
+import { applyDecision, askedOf, asksFor, createGames, gamePage, gamesRepository, mediaToOk, ownGameOr404, themeEditor, updatesOf } from "../../../src/features/games/games.ts";
+import { forMaker } from "../../../src/features/gethelp/gethelp.ts";
+import { makingAchievements } from "../../../src/features/kit/kit.ts";
+import { actingAt, answerInvite, handOf, invite, removeMember, setRole, startStudio, teamView } from "../../../src/features/studios/studios.ts";
+import type { PrismaClient } from "../../../src/lib/server/db.ts";
+import { asRequest } from "../../support/books.ts";
+import type { PrismaClient as Seeded } from "../../support/generated/prisma/client.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { pngFile } from "../../support/picture-files.ts";
+import { TestClock } from "../../support/test-clock.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+let database: TestDatabase, db: PrismaClient, fern: string;
+const clock = new TestClock("2026-12-20T12:00:00Z"), { id, slug } = GAMES[0], files = new MemoryFileStore();
+const inside = <T>(work: () => Promise<T>) => asRequest(db, work);
+const person = (name: string, young = false) => db.user.create({ data: { id: name, name, email: name + "@example.test", adultOn: new Date(young ? "2030-01-01" : "2020-01-01"), makerPage: { create: { handle: name, name, listed: true } } } });
+/** The studio's games as one of its team works on them. */
+const by = (who: string, role: "owner" | "edit") => createGames(gamesRepository(undefined, undefined, handOf(who, { role })), clock);
+const mias = () => by("mia", "owner"), leos = () => by("leo", "edit");
+const row = () => db.game.findUniqueOrThrow({ where: { id } });
+const save = (games: ReturnType<typeof by>, question: string, fields: object) => games.answers(slug, fern, { question, ...fields });
+const ofGame = async (games: ReturnType<typeof by>) => ownGameOr404(games, slug, fern);
+const edit = (personId: string, edits: boolean) => asksFor(fern, { personId, edits });
+
+beforeAll(async () => {
+  database = await startTestDatabase();
+  db = database.prisma;
+  await seed(db as unknown as Seeded);
+  for (const name of ["mia", "leo", "joe"]) await person(name);
+  await person("kid", true);
+  await db.makerFollow.createMany({ data: [["mia", "kid"], ["kid", "mia"]].map(([followerId, makerId]) => ({ followerId: followerId!, makerId: makerId!, followedAt: new Date(clock.epochMs()) })) });
+  await inside(async () => {
+    const said = await startStudio("mia", "Pixel Fern", "pixelfernteam", undefined, clock);
+    if (!("id" in said)) throw new Error(JSON.stringify(said));
+    fern = said.id;
+    await db.game.update({ where: { id }, data: { makerUserId: fern } });
+    await mias().recordAgreement(fern);
+  });
+}, 60_000);
+afterAll(async () => { await database?.stop(); });
+
+it("gives the role to grown-ups only, by an invite or by a change, and keeps it as the older Worker reads it", () => inside(async () => {
+  clock.advance(1000);
+  expect(await invite("mia", fern, "kid", "edit", clock)).toEqual({ problem: "notEditor" });
+  expect(await invite("mia", fern, "leo", "edit", clock)).toMatchObject({ done: true });
+  expect((await teamView("mia", fern, clock))?.asked).toMatchObject([{ handle: "leo", role: "edit" }]);
+  expect(await answerInvite("leo", fern, true, clock)).toEqual({ done: true });
+  expect(await db.studioMember.findFirst({ where: { userId: "leo" } })).toMatchObject({ role: "numbers", edits: true });
+  expect(await teamsOf("leo", clock)).toMatchObject([{ id: fern, role: "edit" }]);
+  // Someone who can edit changes nobody, and hears nothing of who was asked.
+  expect(await setRole("leo", fern, "mia", "numbers", clock)).toEqual({ problem: "gone" });
+  expect((await teamView("leo", fern, clock))?.asked).toEqual([]);
+  expect(await invite("mia", fern, "kid", "numbers", clock)).toMatchObject({ done: true });
+  await answerInvite("kid", fern, true, clock);
+  expect(await setRole("mia", fern, "kid", "edit", clock)).toEqual({ problem: "notEditor" });
+  await db.studioInvite.create({ data: { studioId: fern, userId: "joe", byId: "mia", role: "numbers", edits: true, at: new Date(clock.epochMs()) } });
+  expect(await answerInvite("joe", fern, true, clock)).toEqual({ done: true });
+  for (const [role, kept] of [["numbers", { role: "numbers", edits: false }], ["owner", { role: "owner", edits: false }], ["edit", { role: "numbers", edits: true }]] as const) {
+    expect(await setRole("mia", fern, "joe", role, clock)).toEqual({ done: true });
+    expect(await db.studioMember.findFirst({ where: { userId: "joe" } })).toMatchObject(kept);
+  }
+}));
+
+it("opens what they can change, and leads them back from what is an Owner's", () => inside(async () => {
+  const teams = await teamsOf("leo", clock), at = (route: string, method = "GET", slug: string | null = GAMES[0].slug) => actingAt(teams, { route, method, slug });
+  for (const [route, method] of [["/make/[game]", "GET"], ["/make/[game]/numbers", "GET"], ["/make/[game]/[question=question]", "GET"], ["/make/[game]/page", "GET"], ["/make/[game]/achievements/new", "GET"], ["/make/[game]/talks", "GET"],
+    ["/api/make/[game]/answers", "POST"], ["/api/make/[game]/pictures", "POST"], ["/api/make/[game]/updates", "POST"], ["/api/make/[game]/send", "POST"], ["/api/make/[game]/look/banner", "POST"], ["/api/v1/games/[game]/send", "POST"]] as const)
+    expect(await at(route, method), route).toMatchObject({ id: fern });
+  for (const [route, method] of [["/make/[game]/ok", "GET"], ["/make/[game]/store", "GET"], ["/make/[game]/playtesters", "GET"], ["/make/[game]/agreement", "GET"], ["/api/make/[game]/ok", "POST"], ["/api/make/[game]/extras", "POST"],
+    ["/api/make/[game]/fan-clips", "PUT"], ["/api/make/[game]/signals", "POST"], ["/api/make/[game]/branches", "GET"], ["/api/v1/games/[game]/files", "PUT"], ["/api/v1/games/[game]/take-off", "POST"], ["/api/v1/games/[game]/new-version", "POST"]] as const)
+    expect(await at(route, method), route).toBe("refused");
+  for (const [route, method] of [["/make/new", "GET"], ["/make/page", "GET"], ["/make", "POST"], ["/api/make/new", "POST"]] as const) expect(await at(route, method, null), route).toBe("refused");
+  expect(await at("/make/inbox", "GET", null)).toMatchObject({ id: fern });
+}));
+
+it("keeps what they change from players until an Owner said yes to that very version and Ruken did too", () => inside(async () => {
+  const before = await row();
+  await save(leos(), "about", { about: "Leo's words about moss." });
+  await leos().saveLook(await ofGame(leos()), new Request("https://ruken.test", { method: "POST", headers: { "content-length": "48" }, body: JSON.stringify({ set: 253, order: [1, 0, 2, 3], font: "bold" }).padEnd(48) }), files);
+  expect(await row()).toMatchObject({ about: before.about, look: before.look, pendingSince: null, heldAnswers: { about: "Leo's words about moss.", page_look: { set: 253, font: "bold" } } });
+  expect(await themeEditor(slug, [fern], [])).toMatchObject({ look: { set: 253 }, edits: true });
+  expect(await themeEditor(slug, [fern], [fern])).not.toHaveProperty("edits");
+  const game = await ofGame(mias());
+  expect(await askedOf(game)).toMatchObject({ edits: false, ask: null, who: { about: "leo", page_look: "leo" } });
+  expect((await mediaToOk(game)).look).toMatchObject({ next: { font: "bold" } });
+  // Nothing of theirs goes out by itself, whichever way it is sent.
+  await expect(leos().sendLiveChanges(slug, fern)).rejects.toMatchObject({ status: 403 });
+
+  clock.advance(1000);
+  await leos().askOwner(slug, fern);
+  expect(await edit("mia", false)).toMatchObject([{ by: "leo", game: { slug }, award: null, back: null }]);
+  expect([await edit("leo", true), await edit("joe", true)]).toEqual([[], []]);
+  await expect(leos().sendBackAsk(slug, fern, "No")).rejects.toMatchObject({ status: 403 });
+  for (const words of ["  ", "x".repeat(301), 7]) await expect(mias().sendBackAsk(slug, fern, words)).rejects.toMatchObject({ status: 400 });
+  await mias().sendBackAsk(slug, fern, " Say it's windy. ");
+  await expect(mias().sendBackAsk(slug, fern, "Again")).rejects.toMatchObject({ status: 409 });
+  expect(await edit("mia", false)).toEqual([]);
+  expect(await edit("joe", true)).toEqual([]);
+  expect(await edit("leo", true)).toMatchObject([{ back: { by: "mia", words: "Say it's windy." } }]);
+
+  await save(leos(), "about", { about: "Leo's windy words about moss." });
+  await leos().askOwner(slug, fern);
+  const { changedAt } = await ofGame(mias());
+  expect(await askedOf(await ofGame(mias()))).toMatchObject({ ask: { by: "leo", back: null } });
+  // It changed while the Owner was looking, so that yes isn't to what is there now.
+  await save(leos(), "about", { about: "Leo's last words." });
+  await expect(mias().sendLiveChanges(slug, fern, undefined, changedAt)).rejects.toMatchObject({ status: 409 });
+  expect((await row()).pendingSince).toBeNull();
+  await mias().sendLiveChanges(slug, fern, undefined, (await ofGame(mias())).changedAt);
+  expect((await row()).pendingSince).not.toBeNull();
+  expect(await edit("mia", false)).toEqual([]);
+
+  // What Ruken checks is what the Owner said yes to. The Owner can still change it.
+  for (const change of [() => save(leos(), "about", { about: "Sneaked in." }), () => leos().askOwner(slug, fern), () => leos().takeBackHeld(slug, fern), () => updatesOf({ id, slug, makerUserId: fern, hand: { personId: "leo", edits: true } } as never, clock).save({ title: "New", body: "News", tellFollowers: false })])
+    await expect(change()).rejects.toMatchObject({ status: 409 });
+  const { pendingPullId, changedAt: seen } = await row();
+  await applyDecision(id, { decision: "accepted", state: "live", pullId: pendingPullId!, seen }, clock);
+  expect(await row()).toMatchObject({ about: "Leo's last words.", look: { set: 253, font: "bold" }, heldAnswers: null });
+  expect(await askedOf(await ofGame(mias()))).toMatchObject({ ask: null, who: {} });
+  expect(await gamePage(slug, null, clock)).toMatchObject({ state: "ready" });
+}));
+
+it("leaves an Owner's work to the Owner", () => inside(async () => {
+  const game = await ofGame(leos()), games = leos();
+  const theirs: Record<string, () => Promise<unknown>> = {
+    files: () => save(games, "files", { repoFullName: "leo/other", repoBranch: "main", madeWith: "godot", connectHosts: [] }),
+    websites: () => save(games, "websites", { connectHosts: ["leo.test"] }),
+    madeWith: () => games.changeField(slug, fern, "madeWith", "godot"),
+    "take off": () => games.takeOff(slug, fern), "put back": () => games.putBack(slug, fern), "throw away": () => games.throwAway(slug, fern),
+    "delete files": () => games.deleteLeftFiles(slug, fern), banner: () => games.removeBanner(slug, fern), send: () => games.sendForReview(slug, fern),
+  };
+  for (const [name, change] of Object.entries(theirs)) await expect(change(), name).rejects.toMatchObject({ status: 403 });
+  // News that is out, and pictures players see, stay up until an Owner takes them out.
+  const post = await db.gameUpdate.create({ data: { gameId: id, title: "Out", body: "Out now.", waiting: false, publishedAt: new Date(clock.epochMs()) } });
+  await expect(updatesOf(game, clock).remove(post.id)).rejects.toMatchObject({ status: 403 });
+  expect(await row()).toMatchObject({ state: "live", heldAnswers: null });
+}));
+
+it("asks nobody any more once the last change was taken back", () => inside(async () => {
+  await save(leos(), "about", { about: "Not this." });
+  await leos().askOwner(slug, fern);
+  await leos().takeBackHeld(slug, fern, "about");
+  expect(await askedOf(await ofGame(leos()))).toMatchObject({ edits: true, ask: null, who: {} });
+  await expect(leos().askOwner(slug, fern)).rejects.toMatchObject({ status: 400 });
+}));
+
+it("keeps their picture for the page private to the team, and shows an Owner's colours at once", () => inside(async () => {
+  const png = pngFile({ width: 1200, height: 400 });
+  await leos().saveLook(await ofGame(leos()), new Request("https://ruken.test", { method: "POST", headers: { "content-length": String(png.length) }, body: new Uint8Array(png) }), files, async () => undefined);
+  const { heldBannerKey, pendingSince } = await row();
+  expect([!!heldBannerKey, pendingSince]).toEqual([true, null]);
+  expect((await mediaToOk(await ofGame(mias()))).banner).toMatchObject({ next: "/media/" + heldBannerKey });
+  const body = JSON.stringify({ set: 0, order: [0, 1, 2, 3], font: "young" });
+  await mias().saveLook(await ofGame(mias()), new Request("https://ruken.test", { method: "POST", headers: { "content-length": String(body.length) }, body }), files);
+  expect(await row()).toMatchObject({ look: { set: 0 }, heldAnswers: null });
+  await mias().takeBackHeld(slug, fern, "page_look");
+}));
+
+it("asks about each achievement by itself, which only an Owner sends", () => inside(async () => {
+  const leo = makingAchievements(await ofGame(leos()), { open: true, clock }), mia = makingAchievements(await ofGame(mias()), { open: true, clock });
+  const award = await leo.add({ name: "Dry feet" });
+  await expect(leo.send({ id: award.id })).rejects.toMatchObject({ status: 400 });
+  await leo.change({ id: award.id }, { how: "Finish the marsh without touching water." });
+  const state = async () => (await db.achievementDraft.findUniqueOrThrow({ where: { id: award.id } })).state;
+  await leo.send({ id: award.id });
+  expect(await state()).toBe("draft");
+  expect(await edit("mia", false)).toMatchObject([{ by: "leo", award: { id: award.id, name: "Dry feet" } }]);
+  await expect(leo.sendBackAsk({ id: award.id }, "No")).rejects.toMatchObject({ status: 403 });
+  await mia.sendBackAsk({ id: award.id }, "Which marsh?");
+  expect(await edit("leo", true)).toMatchObject([{ award: { id: award.id }, back: { by: "mia", words: "Which marsh?" } }]);
+  await leo.change({ id: award.id }, { how: "Finish the Foggy Marsh without touching water." });
+  await leo.send({ id: award.id });
+  await mia.send({ id: award.id });
+  expect(await state()).toBe("waiting");
+  expect(await edit("mia", false)).toEqual([]);
+  await expect(leo.change({ id: award.id }, { how: "Sneaked in." })).rejects.toMatchObject({ status: 409 });
+}));
+
+it("tells someone who can edit only of achievements in the inbox, and lets an ask go with whoever leaves", () => inside(async () => {
+  expect((await forMaker(fern, { clock, edits: true })).notices).toEqual([]);
+  expect((await forMaker(fern, { clock })).notices.length).toBeGreaterThan(0);
+  await save(leos(), "about", { about: "The last of Leo." });
+  await leos().askOwner(slug, fern);
+  expect(await removeMember("mia", fern, "leo", clock)).toEqual({ done: true });
+  expect(await db.gameEdit.count({ where: { byId: "leo" } })).toBe(0);
+  // What they changed stays, and so does the ask, without their name.
+  expect(await askedOf(await ofGame(mias()))).toMatchObject({ ask: { by: null, back: null }, who: {} });
+  expect((await row()).heldAnswers).toEqual({ about: "The last of Leo." });
+}));

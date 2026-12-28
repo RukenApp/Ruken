@@ -1,15 +1,19 @@
-import { gameLook, offeredSets, readLook } from "./look.ts";
+import { gameLook, lookIn, offeredSets, readLook } from "./look.ts";
+import type { AskedOwner, MediaToOk } from "./asked.ts";
+import type { Part } from "./questions.ts";
 import { original, type Editor } from "./game-theme.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { Prisma as values } from "../../lib/server/generated/prisma/browser.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { GameError, languages, freeSlug, slugProblem } from "./fields.ts";
-import type { GameStore, GamesRepository, MakerGame } from "./ports.ts";
+import type { GameStore, GamesRepository, Hand, MakerGame } from "./ports.ts";
+import { hasChanges } from "./held.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { ReportInput } from "./reports.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
-import { ownsAs, isAdultOn, type Viewer } from "../accounts/accounts.ts";
+import { editsAs, isAdultOn, type Viewer } from "../accounts/accounts.ts";
 import { deleteLadderOf, isClipKey, ladderFolderOf, type LadderRepository } from "./ladders.ts";
 import { CLIPS_MOST, PICTURES_MOST } from "./media.ts";
 import { fileIdOf } from "../../lib/files/file-id.ts";
@@ -17,7 +21,7 @@ import type { FileStore } from "../../lib/files/store.ts";
 import { mustStay, type GameFrom } from "../record/record.ts";
 import { achievement, duration, visibleAges, type GameGlance, type GameScreen, type Gate, type Media } from "./page.ts";
 
-const words = pickMakerWords("en");
+const words = pickMakerWords("en"), changesWords = pickChangesWords("en");
 
 const clip = {
   where: { encodedAt: { not: null }, ladder: { isEmpty: false } },
@@ -25,16 +29,20 @@ const clip = {
   select: { key: true, ladder: true, durationMs: true },
 } satisfies Prisma.Game$clipsArgs;
 const folder = (key: string) => "/media/" + ladderFolderOf(key);
+/** A clip that has its sizes: its first picture, and the size to watch it in. */
+export const posterOf = (key: string, ladder: number[]) =>
+  ({ poster: folder(key) + "poster.jpg", video: folder(key) + String(ladder.find(size => size >= 720) ?? ladder.at(-1)) + ".mp4" });
 
-export async function themeEditor(slug: string, makers: readonly string[]): Promise<Editor | null> {
+export async function themeEditor(slug: string, makers: readonly string[], owners = makers): Promise<Editor | null> {
   const game = await prisma().game.findFirst({
     where: { slug, makerUserId: { in: [...makers] }, state: "live" },
-    select: { look: true, heldBannerKey: true, toFix: true },
+    select: { makerUserId: true, look: true, heldAnswers: true, heldBannerKey: true, toFix: true },
   });
   if (!game) return null;
   const rejected = game.toFix.includes("page_look");
-  return { sets: offeredSets, look: gameLook(game.look) ? readLook(game.look) : original,
-    held: !!game.heldBannerKey && !rejected, rejected };
+  const waits = (game.heldAnswers as MakerGame["heldAnswers"])?.page_look, look = gameLook(waits) ? waits : game.look;
+  return { sets: offeredSets, look: gameLook(look) ? readLook(look) : original,
+    held: !!game.heldBannerKey && !rejected, rejected, ...!owners.includes(game.makerUserId) && { edits: true as const } };
 }
 
 const publicIdOf = (key: string) => key.split("/")[1] ?? "";
@@ -60,7 +68,7 @@ export async function pictureAccess(key: string, viewer: Viewer | null): Promise
   if (published) return "public";
   if (!viewer) return null;
   const preview = await prisma().game.findFirst({
-    where: { publicId, ...(viewer.isStaff ? {} : { makerUserId: { in: ownsAs(viewer) } }), OR: [...shows(key), ...holds(key)] },
+    where: { publicId, ...(viewer.isStaff ? {} : { makerUserId: { in: editsAs(viewer) } }), OR: [...shows(key), ...holds(key)] },
     select: { id: true },
   });
   return preview ? "private" : null;
@@ -184,8 +192,22 @@ export function reportRepository(clock: Clock, db = prisma()) {
   };
 }
 
-function gameStore(db: Prisma.TransactionClient): GameStore {
+function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
+  const theirs = (gameId: string) => ({ gameId, awardId: null });
   return {
+    async credit(gameId, parts, at) {
+      if (!hand) return;
+      const data = { byId: hand.personId, at };
+      for (const part of new Set(parts)) await db.gameEdit.upsert({ where: { gameId_part: { gameId, part } }, create: { gameId, part, ...data }, update: data });
+    },
+    async uncredit(gameId, parts) { await db.gameEdit.deleteMany({ where: { gameId, ...parts && { part: { in: [...parts] } } } }); },
+    async askOwner(gameId, at) {
+      await db.ownerAsk.deleteMany({ where: theirs(gameId) });
+      await db.ownerAsk.create({ data: { gameId, byId: hand?.personId, at } });
+    },
+    sendBackAsk: async (gameId, words, backAt) =>
+      (await db.ownerAsk.updateMany({ where: { ...theirs(gameId), words: null }, data: { words, backAt, backBy: hand?.personId } })).count > 0,
+    async dropAsk(gameId) { await db.ownerAsk.deleteMany({ where: theirs(gameId) }); },
     async gameForMaker(slug, makerUserId) {
       const row = await db.game.findFirst({
         where: { slug, makerUserId, state: { not: "thrown_away" } },
@@ -215,6 +237,7 @@ function gameStore(db: Prisma.TransactionClient): GameStore {
         poster: encoded[0] ? folder(encoded[0].key) + "poster.jpg" : undefined,
         pictures: _count.pictures, hasHeldMedia: !!(_count.heldClips || _count.heldPictures || _count.updates),
         releaseAnswered: game.state !== "draft" || !!game.releasedAt || rightAway === true,
+        ...hand && { hand },
       };
     },
     async taken(candidates) {
@@ -229,9 +252,9 @@ function gameStore(db: Prisma.TransactionClient): GameStore {
       }
       return made;
     },
-    async save(id, { heldAnswers, contentAnswers, ...data }) {
+    async save(id, { heldAnswers, contentAnswers, look, ...data }) {
       await db.game.update({ where: { id }, data: {
-        ...data, ...(heldAnswers !== undefined && { heldAnswers: heldAnswers ?? values.DbNull }),
+        ...data, ...(look && { look: { ...look } }), ...(heldAnswers !== undefined && { heldAnswers: heldAnswers ?? values.DbNull }),
         ...(contentAnswers !== undefined && { contentAnswers: contentAnswers ?? values.DbNull }),
       } });
     },
@@ -272,6 +295,8 @@ function gameStore(db: Prisma.TransactionClient): GameStore {
       return removed;
     },
     async discardHeld(gameId) {
+      await this.dropAsk(gameId);
+      await this.uncredit(gameId);
       const clips = await db.gameHeldClip.findMany({ where: { gameId }, select: { key: true } });
       const pictures = await db.gameHeldPicture.findMany({ where: { gameId }, select: { key: true } });
       const updates = await db.gameUpdate.findMany({ where: { gameId }, select: {
@@ -302,25 +327,25 @@ export type StillOpen = (tx: Prisma.TransactionClient) => Promise<void>;
 export const mayChange = async (userId: string, clock: Clock = systemClock) =>
   (await createRateLimiter(prisma(), clock).hit("api:make:" + userId, { max: 60, windowMs: 60_000 })).allowed;
 
-export function gamesRepository(client = prisma(), transaction?: Prisma.TransactionClient): GamesRepository {
+export function gamesRepository(client = prisma(), transaction?: Prisma.TransactionClient, hand?: Hand): GamesRepository {
   function run<T>(work: (tx: Prisma.TransactionClient) => Promise<T>) {
     return transaction ? work(transaction) : client.$transaction(work);
   }
   return {
-    ...gameStore(transaction ?? client),
+    ...gameStore(transaction ?? client, hand),
     async locked(slug, userId, action) {
       if (slugProblem(slug)) throw new GameError(words.questions.missing, 404);
       return run(async tx => {
         const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Game"
           WHERE slug = ${slug} AND "makerUserId" = ${userId} AND state <> 'thrown_away' FOR UPDATE`;
         if (!rows.length) throw new GameError(words.questions.missing, 404);
-        return action(gameStore(tx), tx);
+        return action(gameStore(tx, hand), tx);
       });
     },
     byId: (id, action) => run(async tx => {
       const [row] = await tx.$queryRaw<{ slug: string; makerUserId: string }[]>`SELECT slug, "makerUserId" FROM "Game"
         WHERE id = ${id} FOR UPDATE`;
-      const store = gameStore(tx);
+      const store = gameStore(tx, hand);
       const game = row && await store.gameForMaker(row.slug, row.makerUserId);
       if (!game) throw new GameError(words.questions.missing, 404);
       return action(store, game);
@@ -518,6 +543,15 @@ export async function roomFor(tx: Prisma.TransactionClient, key: string, { gameI
   };
 }
 
+/** Someone who can edit changes nothing in a game that Ruken is checking: what an Owner said yes to is what gets checked. */
+export function mayEditNow(game: MakerGame) {
+  if (game.hand?.edits && game.pendingSince) throw new GameError(changesWords.wrong.checking, 409);
+}
+/** What players have already seen is for an Owner to take out, as that happens at once. */
+export function mayTakeOut(game: MakerGame, up: boolean) {
+  if (game.hand?.edits && up && game.state === "live") throw new GameError(changesWords.wrong.up, 403);
+}
+
 export function mediaRepository(client = prisma()) {
   return {
     forGame: (id: string) => mediaStore(client, id),
@@ -530,15 +564,24 @@ export function mediaRepository(client = prisma()) {
     }),
     edit<T>(owner: MakerGame, part: MakerGame["toFix"][number], clock: Clock,
       work: (store: ReturnType<typeof mediaStore>, game: MakerGame) => Promise<T>) {
-      return client.$transaction(tx => gamesRepository(client, tx).locked(owner.slug, owner.makerUserId, async store => {
+      return client.$transaction(tx => gamesRepository(client, tx, owner.hand).locked(owner.slug, owner.makerUserId, async store => {
         const game = await store.gameForMaker(owner.slug, owner.makerUserId);
         if (!game || game.id !== owner.id) throw new GameError(words.questions.missing, 404);
         if (game.state === "taken_down") throw new GameError(words.questions.locked);
-        const result = await work(mediaStore(tx, game.id), game);
+        mayEditNow(game);
+        const result = await work(mediaStore(tx, game.id), game), at = new Date(clock.epochMs());
         await store.save(game.id, {
           changedAt: new Date(Math.max(clock.epochMs(), Number(game.changedAt) + 1)),
           toFix: game.toFix.filter(p => p !== part),
         });
+        if (game.state === "live") {
+          await store.credit(game.id, [part], at);
+          // The last thing that waited can have been taken out just now.
+          if (!hasChanges((await store.gameForMaker(owner.slug, owner.makerUserId))!)) {
+            await store.dropAsk(game.id);
+            await store.uncredit(game.id);
+          }
+        }
         return result;
       }));
     },
@@ -660,3 +703,57 @@ export const gameCards: import("./ports.ts").ReadGameCards = async (viewer, ids,
     poster: state === "live" && livePullId && clips[0] ? folder(clips[0].key) + "poster.jpg" : null,
   }]));
 };
+
+// What someone who can edit changed in a studio's game, for the Owner who says yes to it and for the team.
+const askerNamed = { select: { name: true, makerPage: { select: { name: true } } } } as const;
+const askerName = (row: { name: string; makerPage: { name: string } | null } | null) => row && (row.makerPage?.name ?? row.name);
+const askSelect = { at: true, words: true, by: askerNamed, back: askerNamed } as const;
+type AskRow = { at: Date; words: string | null; by: Parameters<typeof askerName>[0]; back: Parameters<typeof askerName>[0] };
+const askIn = ({ at, words, by, back }: AskRow) => ({ by: askerName(by), at, back: words === null ? null : { by: askerName(back), words } });
+
+/** What an Owner is asked about a game, and who changed which part. Null for a maker's own game, where nobody asks. */
+export async function askedOf({ id, hand }: MakerGame): Promise<AskedOwner | null> {
+  if (!hand) return null;
+  const [row, edits] = await Promise.all([
+    prisma().ownerAsk.findFirst({ where: { gameId: id, awardId: null }, select: askSelect }),
+    prisma().gameEdit.findMany({ where: { gameId: id }, select: { part: true, by: askerNamed } }),
+  ]);
+  return { edits: hand.edits, ask: row && askIn(row), who: Object.fromEntries(edits.map(({ part, by }) => [part, askerName(by)!])) as Partial<Record<Part, string>> };
+}
+
+const mediaAt = (key: string) => "/media/" + key;
+/** The clips, pictures and news an Owner looks at: what waits in a live game, and all of them in one that was never out. */
+export async function mediaToOk(game: MakerGame): Promise<MediaToOk> {
+  const live = game.state === "live", gameId = game.id, db = prisma(), byPlace = [{ position: "asc" as const }];
+  const clip = { where: { gameId }, orderBy: [{ shape: "desc" as const }, ...byPlace], select: { key: true, shape: true, encodedAt: true, ladder: true } };
+  const still = { where: { gameId }, orderBy: byPlace, select: { key: true, alt: true } };
+  const [clips, pictures, posts] = await Promise.all([
+    live ? db.gameHeldClip.findMany(clip) : db.gameClip.findMany(clip), live ? db.gameHeldPicture.findMany(still) : db.gamePicture.findMany(still),
+    db.gameUpdate.findMany({ where: { gameId, ...live && { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } }, { heldPictureKey: { not: null } }] } },
+      orderBy: { publishedAt: "desc" }, select: { id: true, title: true, body: true, pictureKey: true, heldTitle: true, heldBody: true, heldPictureKey: true, waiting: true } }),
+  ]);
+  return {
+    clips: clips.map(({ key, shape, encodedAt, ladder }) => ({ shape, ...encodedAt && ladder.length ? posterOf(key, ladder) : { poster: null, video: null } })),
+    pictures: pictures.map(({ key, alt }) => ({ src: mediaAt(key), alt })),
+    posts: posts.map(post => {
+      const changed = live && !post.waiting, key = changed ? post.heldPictureKey : post.pictureKey;
+      return { id: post.id, title: post.heldTitle ?? post.title, body: post.heldBody ?? post.body, picture: key && mediaAt(key), was: changed ? { title: post.title, body: post.body } : null };
+    }),
+    banner: live && game.heldBannerKey ? { now: game.bannerKey ? mediaAt(game.bannerKey) : null, next: mediaAt(game.heldBannerKey) } : null,
+    look: live && game.heldAnswers?.page_look ? { now: lookIn(game.look), next: lookIn(game.heldAnswers.page_look) } : null,
+  };
+}
+
+/** Everything a studio's team asked an Owner about, or had sent back, the newest first. An achievement is asked about by itself. */
+export async function asksIn(studioId: string) {
+  const rows = await prisma().ownerAsk.findMany({ where: { game: { makerUserId: studioId, state: { in: ["draft", "sent_back", "live", "waiting", "taken_off"] } } }, orderBy: [{ at: "desc" }, { id: "desc" }],
+    select: { id: true, ...askSelect, byId: true, backAt: true, game: { select: { slug: true, name: true, state: true } }, award: { select: { id: true, code: true, title: true, achievementId: true } } } });
+  return rows.map(({ id, byId, backAt, game, award, ...row }) => ({ id, byId, backAt, game, ...askIn(row),
+    // The change to one that is out has that one's address.
+    award: award && { id: award.achievementId ?? award.id, code: award.code, name: award.title } }));
+}
+export type AskIn = Awaited<ReturnType<typeof asksIn>>[number];
+
+/** What waits for this person: an Owner has each ask that nobody answered, and someone who can edit has theirs that came back. */
+export const asksFor = async (studioId: string, { personId, edits }: { personId: string; edits: boolean }) =>
+  (await asksIn(studioId)).filter(one => edits ? one.back && one.byId === personId : !one.back);

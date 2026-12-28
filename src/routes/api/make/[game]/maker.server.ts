@@ -1,5 +1,6 @@
 import { json } from "@sveltejs/kit";
-import { createGames, GameError, mayChange, ownGameOr404, type MakerGame } from "../../../../features/games/games.ts";
+import { GameError, gamesBy, mayChange, ownGameOr404, type MakerGame } from "../../../../features/games/games.ts";
+import { handOf } from "../../../../features/studios/studios.ts";
 import { pickMakerWords } from "../../../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../../../lib/words/selling/index.ts";
 
@@ -13,11 +14,12 @@ export async function bodyOf(request: Request): Promise<Record<string, unknown>>
   return data as Record<string, unknown>;
 }
 
-export async function makerRequest(slug: string, userId: string,
-  handle: (games: ReturnType<typeof createGames>, game: MakerGame) => Promise<unknown>) {
+/** One thing done to a game by whoever is signed in, for themselves or for the studio that made it. */
+export async function makerRequest(slug: string, { viewer, person, studio }: App.Locals,
+  handle: (games: ReturnType<typeof gamesBy>, game: MakerGame) => Promise<unknown>) {
   try {
-    const games = createGames();
-    const game = await ownGameOr404(games, slug, userId);
+    const games = gamesBy(handOf(person?.userId, studio));
+    const game = await ownGameOr404(games, slug, viewer!.userId);
     const result = await handle(games, game);
     return result === undefined ? new Response(null, { status: 204, headers: noStore }) : json(result, { headers: noStore });
   } catch (error) {
@@ -27,8 +29,8 @@ export async function makerRequest(slug: string, userId: string,
 }
 
 /** One change to what a maker's own game sells or gives, at most 60 a minute. */
-export const makerChange = (slug: string, userId: string, change: (game: MakerGame) => Promise<unknown>) =>
-  makerRequest(slug, userId, async (_, game) => {
-    if (!await mayChange(userId)) throw new GameError(pickSellingWords("en").wait, 429);
+export const makerChange = (slug: string, locals: App.Locals, change: (game: MakerGame) => Promise<unknown>) =>
+  makerRequest(slug, locals, async (_, game) => {
+    if (!await mayChange(locals.viewer!.userId)) throw new GameError(pickSellingWords("en").wait, 429);
     return change(game);
   });

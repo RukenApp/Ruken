@@ -11,6 +11,7 @@
   import StatePill from "../../lib/ui/StatePill.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickChangesWords } from "../../lib/words/changes/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { LOOKS, rowOf, type MyAward } from "./awards.ts";
   import "./studio.css";
@@ -20,6 +21,7 @@
     /** Their game is off Ruken, so they can only be read. */ off?: boolean;
   } = $props();
   const { locale } = getWords(), w = pickSellingWords(locale), { few } = pickMakerWords(locale).numbers, percent = new Intl.NumberFormat(locale, { style: "percent" });
+  const changes = pickChangesWords(locale);
   const base = $derived("/make/" + slug);
   const add = () => visit(base + "/achievements/new");
   let trying = $state(false);
@@ -51,6 +53,7 @@
     <div class="panel awards">
       {#each awards as award (award.id)}
         {@const row = rowOf(award, w)}
+        {@const ask = (award.change ?? award).ask}
         <div class="award" role="group" aria-label={award.name} data-listing={LOOKS[award.state][0]}>
           {#snippet picture()}
             <!-- "New" is for one that players can earn. The others' pill says where they are. -->
@@ -60,7 +63,8 @@
             {@const copies = award.codeFixed && award.state !== "retired"}
             <span class="said">{row.line + (copies ? " · " : "")}{#if copies}<code>{award.code}</code>{/if}</span>
             <span class="pills">
-              <StatePill kind={LOOKS[award.state][1]} word={award.words} />
+              {#if award.change || !ask}<StatePill kind={LOOKS[award.state][1]} word={award.words} />{/if}
+              {#if ask}<StatePill kind={ask.back ? "sentBack" : "waiting"} word={ask.back ? changes.mine.back(ask.back.by) : changes.mine.draftAsked} />{/if}
               {#if award.change}<StatePill kind={LOOKS[award.change.state][1]} word={w.extra.change + ": " + award.change.words} />{/if}
             </span>
           {/snippet}

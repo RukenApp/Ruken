@@ -2,7 +2,8 @@
 // and money are kept as any maker's are, and `Game.makerUserId` names it. A person's own account is their own studio: it has no
 // row here and no team.
 
-/// `numbers` sees numbers and reviews, and changes nothing.
+/// `numbers` sees numbers and reviews, and changes nothing, unless `edits` stands beside it: then they can edit. A role of its own would
+/// keep the Worker before it from reading anyone who has it, so it could not go live again.
 enum StudioRole {
   owner
   numbers
@@ -24,6 +25,8 @@ model StudioMember {
   studioId String
   userId   String
   role     StudioRole
+  /// They can edit: an Owner says yes to what they change before Ruken checks it. Nothing for an Owner.
+  edits    Boolean    @default(false)
   /// On the studio's own page, once that lists its team.
   shown    Boolean    @default(true)
   joinedAt DateTime   @db.Timestamptz
@@ -47,6 +50,7 @@ model StudioInvite {
   studioId String
   userId   String
   role     StudioRole
+  edits    Boolean    @default(false)
   byId     String
   at       DateTime   @db.Timestamptz
 
@@ -57,4 +61,45 @@ model StudioInvite {
   @@unique([studioId, userId])
   @@index([userId])
   @@index([byId])
+}
+
+/// Which part of a live game someone on its studio's team changed last, while players don't have it yet. It goes with what was changed: once
+/// that is let in, taken back or thrown away, and once whoever changed it is off the team.
+model GameEdit {
+  gameId String
+  part   GamePart
+  byId   String
+  at     DateTime @db.Timestamptz
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  by   User @relation("GameEditBy", fields: [byId], references: [id], onDelete: Restrict)
+
+  @@id([gameId, part])
+  @@index([byId])
+}
+
+/// Someone who can edit asks an Owner to say yes: to what waits in a game, or to one achievement. An Owner's yes deletes it.
+/// SQL: partial unique index "OwnerAsk_game_key" (one for a game itself), CHECK "OwnerAsk_back_check".
+model OwnerAsk {
+  id      String    @id @default(cuid(2))
+  gameId  String
+  /// The achievement it is about. Null for the game itself.
+  awardId String?   @unique
+  /// Null once they are off the team. What they asked still waits.
+  byId    String?
+  at      DateTime  @db.Timestamptz
+  /// What an Owner wrote when they sent it back. Null while it waits for one.
+  words   String?
+  /// That Owner, until they are off the team.
+  backBy  String?
+  backAt  DateTime? @db.Timestamptz
+
+  game  Game              @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  award AchievementDraft? @relation(fields: [awardId], references: [id], onDelete: Cascade)
+  by    User?             @relation("OwnerAskBy", fields: [byId], references: [id], onDelete: Restrict)
+  back  User?             @relation("OwnerAskBack", fields: [backBy], references: [id], onDelete: Restrict)
+
+  @@index([gameId])
+  @@index([byId])
+  @@index([backBy])
 }

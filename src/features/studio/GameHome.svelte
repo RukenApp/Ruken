@@ -14,11 +14,13 @@
   import InFeed, { type Pulse } from "./InFeed.svelte";
   import type { FanSetting } from "../creators/creators.browser.ts";
   import type { Closed } from "./extras.ts";
-  import { release, type Game } from "./rooms.ts";
+  import { release, type Asked, type Game } from "./rooms.ts";
   import "./studio.css";
 
-  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true }: {
+  let { game, asked = null, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true }: {
     fans?: FanSetting;
+    /** What an Owner is asked about it, for a studio's team. */
+    asked?: Asked;
     /** Whether it can be playtested. Not once it is out. */
     testing?: boolean;
     fanQuestion?: boolean;
@@ -43,8 +45,10 @@
   const earns = $derived(awards === undefined ? [] : [["star", achievements.title, !awards ? achievements.failed : view === "off" ? achievements.gameOff
     : achievements.tile(awards.live, awards.waiting), base + "/achievements"]] as const);
   const uses = $derived(["code", kit.title, awards === undefined ? kit.tileClosed : kit.tile, base + "/kit"] as const);
+  /** Its store, and taking it off, are an Owner's. */
+  const edits = $derived(!!asked?.edits);
   /** While a new game waits, and while it is off, only its store, its achievements and the kit have something to open. */
-  const rooms = $derived(view === "waiting" || view === "off" ? [sells, ...earns, uses] : [
+  const rooms = $derived(view === "waiting" || view === "off" ? [...edits ? [] : [sells], ...earns, uses] : [
     ["edit", r.page, r.pageHint, base + "/page"],
     ["image", r.yours, r.look, "/g/" + game.slug + "?edit=1"],
     ["bars", r.numbers, r.visits, base + "/numbers"],
@@ -52,10 +56,10 @@
       ["star", social.reviews, social.reviewsHint, base + "/reviews"],
       ["chat", social.talks, social.talksHint, base + "/talks"],
     ] as const : [],
-    sells,
+    ...edits ? [] : [sells],
     ...earns,
     uses,
-    ...testing ? [["pad", r.testers, r.invite, base + "/playtesters"]] as const : [],
+    ...testing && !edits ? [["pad", r.testers, r.invite, base + "/playtesters"]] as const : [],
   ] as const);
 </script>
 
@@ -87,7 +91,7 @@
       {#if view === "waiting"}
         <a href={resolve(base + "/check")}>{r.edit}</a>
       {:else if view !== "off"}
-        <HeldChanges {game} />
+        <HeldChanges {game} {asked} />
       {/if}
       <nav class="tiles">
         {#each rooms as [icon, title, hint, path] (path)}
@@ -101,7 +105,8 @@
       {/if}
     {/if}
   </div>
-  {#if game.state === "live"}
+  {#if edits}<!-- An Owner's. -->
+  {:else if game.state === "live"}
     <GameAction {game} action="take-off" bind:open={off} />
   {:else if view === "off"}
     <GameAction {game} action="put-back" bind:open={put} inactive={discard} />

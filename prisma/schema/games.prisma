@@ -215,6 +215,10 @@ model Game {
   storeOff          GameStoreOff?
   pulse             GamePulse?
 
+  // Who on a studio's team changed what, and what waits for an Owner; the tables are in studios.prisma.
+  edits     GameEdit[]
+  ownerAsks OwnerAsk[]
+
   @@index([makerUserId])
 }
 

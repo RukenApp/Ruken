@@ -8,12 +8,16 @@
   import AskAgain from "./AskAgain.svelte";
   import GameAction from "./GameAction.svelte";
   import SendButton from "./SendButton.svelte";
-  import { editPath, type Fix, type Game } from "./rooms.ts";
+  import { pickChangesWords } from "../../lib/words/changes/index.ts";
+  import OwnerSaid from "./OwnerSaid.svelte";
+  import { editPath, type Asked, type Fix, type Game } from "./rooms.ts";
   import "./studio.css";
 
-  let { game, fixes, byAi = false, look }: { game: Game; fixes: Fix[]; byAi?: boolean; /** Where the ask to look again stands. */ look?: AppealState | null } = $props();
+  let { game, asked = null, fixes, byAi = false, look }: { game: Game; asked?: Asked; fixes: Fix[]; byAi?: boolean; /** Where the ask to look again stands. */ look?: AppealState | null } = $props();
   const { studio: w, rooms: r, checks } = pickMakerWords(getWords().locale);
   const left = $derived(fixes.filter(f => !f.fixed).length);
+  const c = pickChangesWords(getWords().locale), edits = $derived(!!asked?.edits), open = $derived(!!asked?.ask && !asked.ask.back);
+  const mayFix = (part: Fix["part"]) => part !== "files" && part !== "other_websites";
   let status = $state("rest");
 </script>
 
@@ -24,7 +28,10 @@
       <strong class="hint">{game.state === "live" ? w.returned : w.state.sentBack}</strong>
       <h1>{left ? r.fixes(game.name, left) : r.all}</h1>
       {#if left}<p>{r.fixHelp}</p>{/if}
-      <SendButton slug={game.slug} label={r.again} disabled={!!left} bind:status />
+      <OwnerSaid {asked} />
+      {#if open && edits}<p role="status">{c.mine.asked}</p>
+      {:else if open}<a href={resolve("/make/" + game.slug + "/ok")}>{c.look}</a>
+      {:else}<SendButton slug={game.slug} label={edits ? asked?.ask ? c.mine.again : c.mine.ask : r.again} disabled={!!left} bind:status />{/if}
     </div>
     <!-- What was wrong comes first, and then how to say it wasn't. -->
     <div class="stack">
@@ -33,15 +40,16 @@
           <div class="row" data-state={fix.fixed ? "fixed" : "to-fix"}>
             <div class="group"><b>{checks.parts[fix.part][0]}</b>
               {#if fix.fixed}<span><Icon name="check" />{r.fixed}</span>{:else}<span class="issue">{fix.reason}</span>{/if}
+              {#if edits && !fix.fixed && !mayFix(fix.part)}<span class="hint">{c.mine.files}</span>{/if}
             </div>
-            <a href={resolve(editPath(game.slug, fix.part))}>{fix.fixed ? w.change : r.fix}</a>
+            {#if !edits || mayFix(fix.part)}<a href={resolve(editPath(game.slug, fix.part))}>{fix.fixed ? w.change : r.fix}</a>{/if}
           </div>
         {/each}
       </div>
       {#if byAi}<p>{r.byAi}</p>{/if}
-      {#if look}<AskAgain slug={game.slug} {look} {byAi} />{/if}
+      {#if look && !edits}<AskAgain slug={game.slug} {look} {byAi} />{/if}
     </div>
   </div>
-  {#if !game.everLive}<GameAction {game} action="throw-away" />{/if}
-  {#if game.state === "live"}<GameAction {game} action="take-off" />{/if}
+  {#if !game.everLive && !edits}<GameAction {game} action="throw-away" />{/if}
+  {#if game.state === "live" && !edits}<GameAction {game} action="take-off" />{/if}
 </section>

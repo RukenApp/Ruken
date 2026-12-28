@@ -8,6 +8,8 @@ import { liveSend, readGame } from "../../game-view.server.ts";
 const words = pickMakerWords("en").questions;
 
 export const POST = onGame(async ({ service, game, userId, event }) => {
+  // From someone who can edit it goes to an Owner first.
+  if (game.hand?.edits) return void await service.askOwner(game.slug, userId, event.locals.root.files);
   await newGamesOpen();
   try {
     if (game.state === "live") {

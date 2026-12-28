@@ -49,7 +49,7 @@ const details = {
     ...effective, decision: "accepted",
   } } } } } } } },
   pictures: { select: { key: true, position: true }, orderBy: byPosition },
-  heldAgeRating: true, heldContentMarks: true, heldAnswers: true, heldBannerKey: true, bannerKey: true,
+  heldAgeRating: true, heldContentMarks: true, heldAnswers: true, heldBannerKey: true, bannerKey: true, look: true,
   pulls: { orderBy: [{ pulledAt: "desc" }, { id: "desc" }], take: 1, select: { id: true } },
   pendingPull: { select: { id: true, gameId: true, connectHosts: true, fileCount: true, totalBytes: true, scan: true } },
   clips: { select: clip, orderBy: byPosition }, heldClips: { select: clip, orderBy: byPosition },

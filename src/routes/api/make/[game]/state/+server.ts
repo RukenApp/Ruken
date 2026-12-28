@@ -13,7 +13,7 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
   if (!viewer) return new Response(null, { status: 401 });
   const { userId } = viewer;
   const slug = params.game;
-  return makerRequest(slug, userId, async (games, game) => {
+  return makerRequest(slug, locals, async (games, game) => {
     const { action, part, show, token } = await bodyOf(request);
     let keys: string[];
     switch (action) {
