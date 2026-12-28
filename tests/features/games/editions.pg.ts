@@ -4,7 +4,8 @@ import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { seed } from "../../../scripts/seed-preview.ts";
 import { finishDeletion, leaveGames } from "../../../src/features/accounts/repository.ts";
 import { checksRepository, createChecks, type ListingCall } from "../../../src/features/checks/checks.ts";
-import { createGames, gamePage, gamesRepository, ownGameOr404 } from "../../../src/features/games/games.ts";
+import { applyDecision, createGames, gamePage, gamesRepository, ownGameOr404 } from "../../../src/features/games/games.ts";
+import { editionFilesRepository } from "../../../src/features/gamefiles/repository.ts";
 import { forMaker } from "../../../src/features/gethelp/gethelp.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { playRepository } from "../../../src/features/play/repository.ts";
@@ -18,6 +19,7 @@ import { DELETE as throwAway, PATCH as change } from "../../../src/routes/api/ma
 import { POST as send } from "../../../src/routes/api/make/[game]/editions/[edition]/send/+server.ts";
 import { POST as startZip } from "../../../src/routes/api/make/[game]/zip/+server.ts";
 import { POST as landZip } from "../../../src/routes/api/make/[game]/zip/[upload]/+server.ts";
+import { load as open } from "../../../src/routes/play/[slug]/+page.server.ts";
 import { PUT as sendPart } from "../../../src/routes/api/make/[game]/zip/[upload]/[piece=piece]/+server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -137,7 +139,15 @@ it("goes to a person, who plays it and lets it in, and only grown-ups who showed
     files: { from: "uncensored-version.zip", fresh: true, flags: [] } });
   // Nobody says yes to what they didn't play.
   await expect(checks().decideListing(pressBy(staff), id, { version, decision: "accepted" })).rejects.toMatchObject({ status: 400 });
+  const { adultOn } = await db.user.findUniqueOrThrow({ where: { id: maker } });
+  await db.user.update({ where: { id: maker }, data: { adultOn: new Date("2040-01-01") } });
+  await expect(answer("uncensored-version", { decision: "accepted" })).rejects.toMatchObject({ status: 400 });
+  await db.user.update({ where: { id: maker }, data: { adultOn } });
+  // Answers saved as they are change nothing, in whatever order the database gives them back.
+  expect((await call(change, { method: "PATCH", edition: "uncensored-version", body: { content: grown, note: "" } })).status).toBe(204);
+  expect(await row("uncensored-version")).toMatchObject({ state: "waiting", version });
   await answer("uncensored-version", { decision: "accepted" });
+  expect((await call(change, { method: "PATCH", edition: "uncensored-version", body: { content: grown, note: "" } })).status).toBe(204);
   expect(await row("uncensored-version")).toMatchObject({ livePullId: newPullId, newPullId: null, liveName: "Uncensored version", liveAge: "age_18", state: "draft" });
   expect((await myEditions(await own()))[0]).toMatchObject({ state: "live", out: true, needs: [] });
   expect(await db.staffRecord.count({ where: { subjectKind: "edition", subjectId: id, action: "listing.accept" } })).toBe(1);
@@ -150,6 +160,14 @@ it("goes to a person, who plays it and lets it in, and only grown-ups who showed
   // The one for everyone is played as before, with the version named and without.
   expect(await plays(person, null)).toBe((await own()).livePullId!);
   expect(await plays(person, "no-such-one")).toBe("missing");
+
+  // Before the game is out, an address that names a version somebody can't have answers as one that never was.
+  const { releasedAt } = await db.game.findUniqueOrThrow({ where: { slug } });
+  await db.game.update({ where: { slug }, data: { releasedAt: new Date("2099-01-01") } });
+  for (const viewer of [null, teen, unchecked, person]) for (const version of ["uncensored-version", "no-such-one"])
+    await expect(open({ url: new URL(`https://example.test/play/${slug}?version=${version}`), params: { slug }, request: new Request("https://example.test/"), getClientAddress: () => "127.0.0.1", setHeaders: () => {},
+      locals: { viewer, root: { ...root, runInBackground: () => {}, play } } } as never), version).rejects.toMatchObject({ status: 303, location: "/play/" + slug });
+  await db.game.update({ where: { slug }, data: { releasedAt } });
 }));
 
 it("shows one for everyone to everyone, and keeps what players have while its maker changes it", () => inside(async () => {
@@ -185,6 +203,17 @@ it("asks for the files again when the game's websites changed", () => inside(asy
   await db.game.update({ where: { slug }, data: { connectHosts: [] } });
 }));
 
+it("takes no files from someone who left the team while they were on their way", () => inside(async () => {
+  const code = await sent("Team version", false), before = await row(code), game = await own();
+  const land = (personId: string, edits: boolean) => editionFilesRepository(before.id).withPull({ ...game, hand: { personId, edits } } as never, systemClock, async ({ land }) => {
+    await land({ id: crypto.randomUUID(), commitSha: "b".repeat(40), fileCount: 0, totalBytes: 0 } as never, [], { outsideHosts: [], unlistedHosts: [], flags: [], saidOffline: false } as never);
+  });
+  // Nobody of that name is on it any more, and somebody else can only edit now.
+  for (const edits of [false, true]) await expect(land(staff, edits), String(edits)).rejects.toMatchObject({ status: 403 });
+  expect(await row(code)).toEqual(before);
+  expect((await call(throwAway, { method: "DELETE", edition: code })).status).toBe(204);
+}));
+
 it("throws one away with its files, and its name is free again", () => inside(async () => {
   const code = await sent("Short version", false), { id, newPullId, game } = await row(code), folder = `files/${game.publicId}/${newPullId}/`;
   expect(files.keys().some(key => key.startsWith(folder))).toBe(true);
@@ -204,13 +233,24 @@ it("waits for nobody once its game is off Ruken", () => inside(async () => {
   // Nobody plays any version of a game that is off.
   expect(await plays(person, "classic-version")).toBe("missing");
   await games.putBack(slug, maker);
+  // The same when Ruken takes it down and gives it back.
+  expect((await call(send, { edition: code })).status).toBe(204);
+  const { id: gameId, changedAt, livePullId } = await own(), clock = new TestClock(new Date().toISOString());
+  await applyDecision(gameId, { decision: "taken_down", reason: "It isn't theirs.", state: "live", pullId: livePullId!, seen: changedAt }, clock);
+  expect((await row(code)).state).toBe("draft");
+  expect(await plays(person, "classic-version")).toBe("missing");
+  await db.game.update({ where: { slug }, data: { state: "live", stateReason: null } });
   expect(await plays(person, "classic-version")).not.toBe("missing");
 }));
 
 it("keeps what players have when its maker leaves, and nothing else", () => inside(async () => {
+  // Two copies of the one nobody ever had: the older goes too.
+  const { newPullId: older } = await row("late-version");
+  expect((await upload("late-version", "<p>Later")).status).toBe(200);
   const gone = await row("late-version"), kept = await row("classic-version");
   const { waiting, removed } = await db.$transaction(tx => leaveGames(tx as never, maker));
   expect(waiting).toContain(`files/${gone.game.publicId}/${gone.newPullId}/`);
+  expect(waiting).toContain(`files/${gone.game.publicId}/${older}/`);
   expect(waiting).toContain(`files/${kept.game.publicId}/${kept.newPullId}/`);
   expect(waiting).not.toContain(`files/${kept.game.publicId}/${kept.livePullId}/`);
   await db.deletionRequest.deleteMany({ where: { userId: maker } });

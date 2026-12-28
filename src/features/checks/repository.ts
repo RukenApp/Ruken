@@ -394,7 +394,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
         const back = { where: { id }, data: { state: "sent_back" as const } };
         await (kind === "extra" ? tx.extraDraft.update(back) : kind === "edition" ? tx.gameEdition.update(back) : tx.achievementDraft.update(back));
       } else if (kind === "extra") unused = await acceptExtra(tx, id, at);
-      else if (kind === "edition") await acceptEdition(tx, id, at);
+      else if (kind === "edition") await acceptEdition(tx, id, at, clock);
       else await acceptAchievement(tx, id);
       // Each reason is a code. Words staff wrote for the maker stay with the answer.
       await appendRecord(tx, { actor: "person", ...press, at, action: call.decision === "accepted" ? "listing.accept" : "listing.send_back", room: "games",

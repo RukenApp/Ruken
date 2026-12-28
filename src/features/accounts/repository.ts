@@ -1166,12 +1166,14 @@ export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
   await emptyEditions(tx, removed);
   await unsendEditions(tx, { makerUserId: userId });
   const games = await tx.game.findMany({
-    where: { makerUserId: userId }, select: { state: true, publicId: true, livePullId: true, pendingPullId: true, editions: { where: { newPullId: { not: null } }, select: { newPullId: true } } },
+    where: { makerUserId: userId }, select: { state: true, publicId: true, livePullId: true, pendingPullId: true,
+      // Every copy that was made for a version, but the one players have.
+      pulls: { where: { editionId: { not: null }, liveForEdition: null }, select: { id: true } } },
   });
   return {
     removed: games.filter(game => game.state !== "live").map(game => game.publicId),
     waiting: games.filter(game => game.state === "live").flatMap(game => [
-      ...game.pendingPullId && game.pendingPullId !== game.livePullId ? [game.pendingPullId] : [], ...game.editions.map(one => one.newPullId!),
+      ...game.pendingPullId && game.pendingPullId !== game.livePullId ? [game.pendingPullId] : [], ...game.pulls.map(({ id }) => id),
     ].map(pull => `files/${game.publicId}/${pull}/`)),
   };
 }

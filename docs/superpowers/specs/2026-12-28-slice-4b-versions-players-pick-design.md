@@ -30,7 +30,7 @@ The code says "edition", because "version" there is already what a maker sent on
 7. Thrown away, its files are deleted at once. What was played and what was answered keep pointing at a row with nothing in it.
 8. An address that names a version someone can't have opens the one for everyone, and doesn't say why.
 9. Clips, pictures, the store and achievements are the game's, so they are the same for every version.
-10. Someone who can only edit (piece F) doesn't reach these pages, as with the game's files.
+10. Someone who can only edit (piece F) doesn't reach these pages, as with the game's files. They can play one that isn't checked yet, as they can the game's own newest files.
 
 ## How it is kept
 

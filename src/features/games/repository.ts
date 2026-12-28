@@ -876,8 +876,10 @@ export function editionStore(tx: Prisma.TransactionClient, gameId: string) {
 }
 
 /** Puts a version out as its maker sent it, for whoever may see one of its age. A person at Ruken said yes. */
-export async function acceptEdition(tx: Prisma.TransactionClient, id: string, at: Date) {
-  const { name, line, ageRating, contentMarks, newPullId, livePullId } = await tx.gameEdition.findUniqueOrThrow({ where: { id } });
+export async function acceptEdition(tx: Prisma.TransactionClient, id: string, at: Date, clock: Clock) {
+  const { name, line, adults, ageRating, contentMarks, newPullId, livePullId, game } = await tx.gameEdition.findUniqueOrThrow({ where: { id }, include: { game: { select: { maker: { select: { adultOn: true } } } } } });
+  // Asked again, as for a game: a maker's age can be put right while theirs waits.
+  if (adults && !isAdultOn(game.maker.adultOn, clock)) throw new GameError(words.content.adult);
   await tx.gameEdition.update({ where: { id }, data: {
     ...noFiles, livePullId: newPullId ?? livePullId, liveName: name, liveLine: line, liveAge: ageRating, liveMarks: contentMarks, liveAt: at, changedAt: at,
   } });

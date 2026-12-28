@@ -30,6 +30,9 @@ function nameFrom(value: unknown, others: readonly Pick<EditionRow, "name">[]) {
   return name;
 }
 
+/** An answer as text to compare. The database gives the topics back in an order of its own. */
+const written = (value: unknown) => JSON.stringify(value instanceof Object ? Object.entries(value).sort(([a], [b]) => a < b ? -1 : 1) : value);
+
 /** What its address and the terminal call it, made from its name. */
 function codeFor(name: string, rows: readonly Pick<EditionRow, "code">[]) {
   const stem = (slugOf(name) ?? "version").slice(0, SLUG_MAX - 3).replace(/-$/, ""), used = new Set([...TAKEN, ...rows.map(({ code }) => code)]);
@@ -84,7 +87,7 @@ export function editionsOf(owner: MakerGame, clock: Clock = systemClock) {
       const rated = answers === undefined ? {} : contentFrom(answers, note ?? "");
       if ("ageRating" in rated && (rated.ageRating === "age_18") !== row.adults) throw new GameError(row.adults ? w.wrong.young : w.wrong.old, 400, "ages");
       const next = { ...name !== undefined && { name: nameFrom(name, rows.filter(one => one !== row)) }, ...said !== undefined && { line: line(said, 60, w.wrong.line) }, ...rated };
-      if (Object.entries(next).every(([part, value]) => JSON.stringify(value) === JSON.stringify(row[part as keyof EditionRow]))) return;
+      if (Object.entries(next).every(([part, value]) => written(value) === written(row[part as keyof EditionRow]))) return;
       await store.save(row.id, { ...next, state: "draft", sentAt: null, changedAt: at(row) });
     }),
     /** Sends one to a person, once the game itself is out and it is whole. `stillOpen` says whether anything can be sent now. */

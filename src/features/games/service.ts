@@ -216,7 +216,7 @@ async function leaveLive(store: GameStore, game: MakerGame, state: "taken_off" |
     state, stateReason: reason, ...clearedHeld, changedAt: unchecked(game, clock), toFix: [], pendingPullId: null, pendingSince: null,
     pullProblem: null, playtestAsking: false,
   });
-  if (state === "taken_off") await store.versionsUnsent(game.id);
+  await store.versionsUnsent(game.id);
   return keys;
 }
 

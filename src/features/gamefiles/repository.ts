@@ -90,7 +90,9 @@ export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameF
 /** Where a game's files are kept while they become those of a version beside the one for everyone. The game's own stay as they are. */
 export function editionFilesRepository(editionId: string): GameFilesRepository {
   const db = prisma(), games = gameFilesRepository();
-  return { ...games, withPull: (target, clock, work) => db.$transaction(tx => gamesRepository(db, tx).byId(target.id, async (_, game) => {
+  return { ...games, withPull: (target, clock, work) => db.$transaction(tx => gamesRepository(db, tx, target.hand).byId(target.id, async (_, game) => {
+    // Their place on the team is asked again, as they may have left while the files were on their way.
+    forOwner(game);
     // The game's row is held, so nobody throws the version away meanwhile.
     if (game.state === "taken_down" || game.makerUserId !== target.makerUserId || !(await editionRows(game.id, tx)).some(({ id }) => id === editionId))
       throw new GameError(words.questions.changed, 409);

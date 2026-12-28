@@ -1269,7 +1269,7 @@ it("adds a version players pick from the terminal, with its own .zip and answers
     await sendGame(db.prisma, gameId, new Date(), whole);
     const { pendingPullId } = await db.prisma.game.findUniqueOrThrow({ where: { id: gameId } });
     await db.prisma.game.update({ where: { id: gameId }, data: { state: "live", livePullId: pendingPullId, pendingPullId: null, pendingSince: null } });
-    expect(await cli(0, "send", "bat-cave", "classic-version")).toBe(said + `Waiting for a check\n  The first levels\n  bats.zip · All Ages\n${asked}`);
+    expect(await cli(0, "send", "bat-cave", "classic-version")).toBe(said + `Our team is looking\n  The first levels\n  bats.zip · All Ages\n${asked}`);
     expect(await cli(0, "change", "bat-cave", "classic-version", "--says", "The oldest levels")).toContain("Not sent yet\n  The oldest levels");
     for (typed of ["", "yes\n"]) expect(await cli(1, "throw-away", "bat-cave", "classic-version")).toContain("nothing was changed");
     typed = "classic-version\n";

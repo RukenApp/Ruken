@@ -36,7 +36,7 @@ export const load: PageServerLoad = async ({ locals, params, url, parent, reques
   });
   // A version that is gone, or that isn't for them, opens the one for everyone. It says nothing of why, so nobody learns there is one for grown-ups.
   const refused = "refused" in play && play.refused;
-  if (version && (refused === "missing" || refused === "age-check")) redirect(303, playAddress(slug, { from, by }));
+  if (version && (refused === "missing" || refused === "age-check" || refused === "not-out")) redirect(303, playAddress(slug, { from, by }));
   if (!("refused" in play)) {
     // It is kept beside the play, on a connection of its own, and nothing here waits for it.
     if (viewer && from) root.runInBackground(() => broughtBy(root, viewer, from, play.session.id).catch(() => { captureException(new Error("Who brought a player wasn't kept")); }));
