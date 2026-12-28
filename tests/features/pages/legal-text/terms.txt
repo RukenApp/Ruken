@@ -1,5 +1,5 @@
 Terms
-Changed on December 20, 2026
+Changed on December 28, 2026
 This is a draft. A lawyer has not checked it yet. It says how Ruken works today, and it will change before Ruken's public launch.
 The short version
 One account per person. Sign in with your phone number or email, and a password. Keep your code to yourself: Ruken never asks for it.
