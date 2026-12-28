@@ -444,8 +444,10 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       const part = found.line.what as keyof HeldAnswers, after = { ...game, ...back.data };
       await store.save(game.id, back.data);
       await store.undid(id, now(clock));
-      if (game.state !== "live" || after.heldAnswers?.[part]) await store.credit(game.id, [part], now(clock));
-      else await store.uncredit(game.id, [part]);
+      if (part === "age_rating" && game.pendingSince && (after.heldAgeRating ?? after.ageRating) === "age_18" && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
+      if (game.state !== "live" || after.heldAnswers?.[part]) await store.creditBack(game, found.line, part, now(clock));
+      // A new banner that waits is whoever put it there's.
+      else if (part !== "page_look" || !game.heldBannerKey) await store.uncredit(game.id, [part]);
       await settle(store, after as MakerGame);
       return { atOnce: back.atOnce };
     }, id),
@@ -591,6 +593,7 @@ export function applyDecision(id: string, decision: Decision, clock: Clock = sys
       if ((!["live", "taken_off"].includes(game.state) && !game.everLive) ||
           !decision.reason.trim() || [...decision.reason].length > 500 ||
           decision.pullId !== (game.livePullId ?? game.pendingPullId ?? game.newestPullId)) throw conflict();
+      if (game.state === "live") await store.notedThrown(id, now(clock));
       return leaveLive(store, game, "taken_down", decision.reason, clock);
     }
     const live = game.state === "live";
@@ -641,7 +644,8 @@ export function undoTakeDown(id: string, wasUp: boolean, repository = gamesRepos
   });
 }
 
-export function pullLanded(id: string, pullId: string, clock: Clock = systemClock, repository = gamesRepository()) {
+/** New files came. `noted` writes that in the game's history, when they aren't sent or said there already. */
+export function pullLanded(id: string, pullId: string, clock: Clock = systemClock, repository = gamesRepository(), noted = false) {
   return repository.byId(id, async (store, game) => {
     if (game.state === "taken_down" || !await store.ownsPull(id, pullId)) throw new GameError(w.changed, 409);
     await store.save(id, { pullProblem: null, pendingPullId: game.state === "draft" ? null : pullId,
@@ -649,6 +653,7 @@ export function pullLanded(id: string, pullId: string, clock: Clock = systemCloc
       toFix: game.toFix.filter(part => part !== "files") });
     // It takes the place of the one that waited, so it is sent too.
     if (game.pendingSince) await store.versionSent(id, pullId, now(clock));
+    if (noted) await store.notedLines(game, [{ what: "files" }], now(clock));
   });
 }
 
@@ -657,7 +662,9 @@ export function zipLanded(id: string, zipName: string, clock: Clock = systemCloc
   return repository.byId(id, async (store, game) => {
     const files = { repoFullName: null, repoBranch: null, repoFolder: "", zipName };
     const madeWith = game.heldAnswers?.files?.madeWith ?? game.madeWith ?? "other";
-    await store.save(id, game.state === "live" ? { heldAnswers: { ...game.heldAnswers, files: { ...files, madeWith } } } : files);
+    const data: Changes = game.state === "live" ? { heldAnswers: { ...game.heldAnswers, files: { ...files, madeWith } } } : files;
+    await store.save(id, data);
+    await store.noted(game, { ...game, ...data } as MakerGame, now(clock));
     await store.credit(id, ["files"], now(clock));
   });
 }

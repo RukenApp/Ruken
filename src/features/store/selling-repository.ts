@@ -4,7 +4,7 @@ import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { ownsAs, type Viewer } from "../accounts/accounts.ts";
-import { GameError, gamesRepository, hasPlayable, noteOut, noteThings, type GameStore, type MakerGame, type Thing } from "../games/games.ts";
+import { GameError, gamesRepository, hasPlayable, noteOut, noteThings, noteYes, type GameStore, type MakerGame, type Thing } from "../games/games.ts";
 
 const w = pickMakerWords("en").questions;
 
@@ -66,6 +66,8 @@ function extraStore(tx: Prisma.TransactionClient, gameId: string) {
       await tx.extraDraft.update({ where: { id }, data: { ...data, state: "draft" } });
     },
     /** Now it waits for staff, under a number of its own, so an answer is about these very words. */
+    /** Someone sends one, so they said yes to it. */
+    saidYes: (game: MakerGame, subjectId: string) => noteYes(tx, game, game.hand, subjectId),
     async sendDraft(id: string, sentAt: Date) {
       await tx.extraDraft.update({ where: { id }, data: { state: "waiting", version: { increment: 1 }, sentAt } });
     },

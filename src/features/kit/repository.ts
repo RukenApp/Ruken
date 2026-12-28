@@ -4,7 +4,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { GameError, gamesRepository, hasPlayable, noteOut, noteThings, noteYes, type GameStore, type Hand, type MakerGame, type Thing } from "../games/games.ts";
+import { GameError, gamesRepository, hasPlayable, noteOut, noteThings, noteYes, type GameStore, type MakerGame, type Thing } from "../games/games.ts";
 import { DAY_TIMES_MAX, FORGET_MS } from "./limits.ts";
 import type { SignalKind } from "./ports.ts";
 
@@ -117,8 +117,8 @@ function achievementStore(tx: Prisma.TransactionClient, gameId: string) {
   return {
     all: () => achievementsIn(tx, gameId),
     things: async () => thingsIn(await achievementsIn(tx, gameId)),
-    /** An Owner sends one that someone else on the team wrote, so they said yes to it. */
-    saidYes: (hand: Hand | undefined, subjectId: string) => noteYes(tx, gameId, hand, subjectId),
+    /** Someone sends one, so they said yes to it. */
+    saidYes: (game: MakerGame, subjectId: string) => noteYes(tx, game, game.hand, subjectId),
     /** The one that is out and what is being worked on: the change beside it, or a new one. A change always keeps its code. */
     async achievementBy(which: WhichAchievement) {
       const listed = await tx.gameAchievement.findFirst({ where: { gameId, ...which }, select: { ...answers, retired: true } });

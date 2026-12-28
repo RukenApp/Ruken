@@ -205,6 +205,7 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
         if (await extras.gameIsOff()) throw new GameError(w.store.gameOff, 409);
         if (!await extras.canPlay()) throw new GameError(w.wrong.notSent, 409);
         await extras.sendDraft(draft.id, new Date(clock.epochMs()));
+        await extras.saidYes(owner, extra?.id ?? draft.id);
       }
       return read(extras, extra?.id ?? draft.id);
     }),

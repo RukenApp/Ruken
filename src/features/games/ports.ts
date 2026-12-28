@@ -73,6 +73,8 @@ export interface GameStore extends AgreementStore {
   discardHeld(id: string, keepWho?: boolean): Promise<string[]>;
   /** Writes down who changed these parts of a live game, when a studio made it. */
   credit(id: string, parts: readonly Part[], at: Date): Promise<void>;
+  /** An undo put back what this part said before a line. It counts as changed by whoever wrote that then. */
+  creditBack(game: Pick<MakerGame, "id" | "makerUserId">, line: import("./history.ts").Undoing, part: Part, at: Date): Promise<void>;
   /** Forgets who changed these parts, or all of them, as nothing in them waits any more. */
   uncredit(id: string, parts?: readonly Part[]): Promise<void>;
   /** Asks an Owner to say yes to what waits in a game. The newest ask stands. */
@@ -86,6 +88,8 @@ export interface GameStore extends AgreementStore {
   notedLines(game: Pick<MakerGame, "id" | "makerUserId">, lines: readonly import("./history.ts").Line[], at: Date): Promise<void>;
   /** It was sent for a check, with these files when they are new. Whoever sent it said yes to what others changed. */
   notedSent(game: Pick<MakerGame, "id" | "makerUserId">, newPullId: string | null, at: Date): Promise<void>;
+  /** What waited in it was thrown away. */
+  notedThrown(id: string, at: Date): Promise<void>;
   /** Players got all that waited in it. */
   notedOut(id: string, at: Date): Promise<void>;
   /** A line of its history, and whether nothing has been changed there since. */

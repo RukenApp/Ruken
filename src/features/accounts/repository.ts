@@ -778,6 +778,20 @@ export async function dropHelperKeys(tx: Pick<AccountTx, "helperKey" | "computer
   await tx.computerSignIn.deleteMany({ where: { helperOfId: userId, makerId } });
 }
 
+/** Turns off sending from GitHub for these makers, and forgets what was seen there. The setting goes first: whoever notes what they saw holds it. */
+export async function stopSends(tx: Pick<AccountTx, "gitHubSend" | "gitHubSeen">, where: Prisma.GitHubSendWhereInput) {
+  const makers = (await tx.gitHubSend.findMany({ where, select: { makerId: true } })).map(({ makerId }) => makerId);
+  if (!makers.length) return;
+  await tx.gitHubSend.deleteMany({ where: { AND: [where, { makerId: { in: makers } }] } });
+  await tx.gitHubSeen.deleteMany({ where: { game: { makerUserId: { in: makers } } } });
+}
+/** Whether someone's say still sends new files for a maker: never once they are no Owner, and not now while either is on hold. */
+export async function maySendFor(clock: Clock, userId: string, makerId: string, db: Pick<AccountDatabase, "user" | "studioMember"> = prisma()): Promise<"yes" | "later" | "never"> {
+  if (userId !== makerId && !await db.studioMember.count({ where: { studioId: makerId, userId, role: "owner" } })) return "never";
+  const both = [...new Set([userId, makerId])];
+  return await db.user.count({ where: { id: { in: both }, status: "active", holds: { none: heldAt(new Date(clock.epochMs())) } } }) === both.length ? "yes" : "later";
+}
+
 /** Removes one of the maker's own computers. It stops working on its next request. */
 export async function removeComputer(deps: ComputerDeps, userId: string, id: string): Promise<boolean> {
   const done = await deps.prisma.computerKey.deleteMany({ where: { id, userId } });
@@ -864,6 +878,7 @@ export async function closeForGood(tx: StandingTx, userId: string, { reason, cal
   await tx.computerKey.deleteMany({ where: { userId } });
   await tx.computerSignIn.deleteMany({ where: { userId } });
   await dropHelperKeys(tx, userId);
+  await stopSends(tx, { byId: userId });
   await tell(tx, { userId, kind: "hold", reason: saidReason(reason), at });
   return null;
 }
@@ -1090,6 +1105,7 @@ export async function beginDeletion(prisma: AccountDatabase, userId: string, kee
       await tx.computerKey.deleteMany({ where: { userId } });
       await tx.computerSignIn.deleteMany({ where: { userId } });
       await dropHelperKeys(tx, userId);
+      await stopSends(tx, { byId: userId });
       return { purgeAfter };
     });
   } catch (error) {
@@ -1129,7 +1145,7 @@ async function dropHistory(tx: AccountTx, makerId: string) {
   await tx.gameChange.deleteMany({ where: { game: { makerUserId: makerId } } });
   await tx.helperKey.deleteMany({ where: { makerId } });
   await tx.computerSignIn.deleteMany({ where: { makerId } });
-  await tx.gitHubSend.deleteMany({ where: { OR: [{ makerId }, { byId: makerId }] } });
+  await stopSends(tx, { OR: [{ makerId }, { byId: makerId }] });
 }
 /** Takes someone's name off what they changed in a studio's games, as they leave its team. What they changed, and asked an Owner about, stays. */
 export async function unsign(tx: AccountTx, studioId: string, userId: string) {
@@ -1141,7 +1157,7 @@ export async function unsign(tx: AccountTx, studioId: string, userId: string) {
   await tx.gameChange.updateMany({ where: { game, byId: userId }, data: { byId: null, helper: null } });
   await tx.gameChange.updateMany({ where: { game, okById: userId }, data: { okById: null } });
   await dropHelperKeys(tx, userId, studioId);
-  await tx.gitHubSend.deleteMany({ where: { makerId: studioId, byId: userId } });
+  await stopSends(tx, { makerId: studioId, byId: userId });
 }
 
 /** Not on hold for good. An Owner on a hold that ends keeps their studio through it. */

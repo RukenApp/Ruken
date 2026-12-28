@@ -104,7 +104,7 @@ function notOff(said: Record<string, unknown> | null) {
 }
 
 /** What an undo looks at. */
-export interface Undoing { id: number; what: ChangeKind; subjectId: string | null; before: unknown; after: unknown; wasOut: boolean; outAt: Date | null; undoneAt: Date | null; undoesId: number | null }
+export interface Undoing { id: number; what: ChangeKind; subjectId: string | null; before: unknown; after: unknown; wasOut: boolean; outAt: Date | null; undoneAt: Date | null; isUndo: boolean }
 
 /** The parts of a game's page that an Owner can put back. Files and websites need new files, and a day can be past. */
 const PUT_BACK = ["name", "one_line", "about", "kind", "facts", "age_rating", "page_look"] as const;
@@ -120,8 +120,8 @@ function blank(what: PutBack, value: unknown) {
   return what === "age_rating" && !((value as Said["age_rating"]).contentAnswers && (value as Said["age_rating"]).ageRating);
 }
 /** Whether a line has something to go back to. Whether that still fits is asked under the game's lock. */
-export function hasUndo({ what, before, after, undoneAt, undoesId }: Pick<Undoing, "what" | "before" | "after" | "undoneAt" | "undoesId">) {
-  if (undoneAt || undoesId) return false;
+export function hasUndo({ what, before, after, undoneAt, isUndo }: Pick<Undoing, "what" | "before" | "after" | "undoneAt" | "isUndo">) {
+  if (undoneAt || isUndo) return false;
   if (putsBack(what)) return !blank(what, before);
   const [old, now] = [before, after] as (Record<string, unknown> | null)[];
   // A new one is deleted where it is, and one that was deleted is gone. A retired achievement stays retired, and the file of a picture that was

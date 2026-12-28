@@ -27,7 +27,7 @@ enum ChangeKind {
 }
 
 /// One change to a game, for its maker's or its studio's history. It goes a year after the change (the hourly job).
-/// SQL: CHECKs "GameChange_undone_check", "GameChange_helper_check".
+/// SQL: CHECKs "GameChange_undone_check", "GameChange_undo_check", "GameChange_helper_check".
 model GameChange {
   /// Goes up, so two in the same moment keep their order.
   id        Int        @id @default(autoincrement())
@@ -46,14 +46,15 @@ model GameChange {
   at        DateTime   @db.Timestamptz
   /// Players had what it was before, so going back to it needs no check.
   wasOut    Boolean    @default(false)
-  /// The Owner who sent someone else's change for a check, until they are off the team.
+  /// Who sent it for a check, until they are off the team.
   okById    String?
   /// When players got it.
   outAt     DateTime?  @db.Timestamptz
   /// A person at Ruken let it in.
   checked   Boolean    @default(false)
   undoneAt  DateTime?  @db.Timestamptz
-  /// This line is itself an undo, of that one.
+  /// This line is itself an undo, of `undoesId` until that one is a year old and gone.
+  isUndo    Boolean    @default(false)
   undoesId  Int?       @unique
 
   game   Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
@@ -106,7 +107,7 @@ model GitHubSend {
   @@index([byId])
 }
 
-/// The newest commit that was looked at for a game, so each is sent at most once, and none from before it was turned on.
+/// The newest commit that was looked at for a game while its maker's files are sent by themselves, so each is sent at most once, and none from before it was turned on.
 model GitHubSeen {
   gameId    String   @id
   commitSha String

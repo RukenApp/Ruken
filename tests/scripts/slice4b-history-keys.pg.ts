@@ -75,10 +75,16 @@ it("goes in under a studio that is at work, keeps each rule, and comes out again
     expect(unnumbered(await whole(db))).toEqual(unnumbered(forward));
 
     // The Prisma schema agrees with the SQL.
+    // An undo that was written before it could say so itself says so after.
+    await db.query(change() + `INSERT INTO "GameChange" (id,"gameId",what,at,"undoesId") VALUES (901,'g','about',now(),900);`);
     for (const folder of folders) if (folder > unit) await db.query(sql(folder));
+    expect((await db.query(`SELECT id, "isUndo" FROM "GameChange" ORDER BY id`)).rows).toEqual([{ id: 900, isUndo: false }, { id: 901, isUndo: true }]);
+    for (const bad of [`UPDATE "GameChange" SET "isUndo" = false;`, `UPDATE "GameChange" SET "undoneAt" = now() WHERE "isUndo";`]) await expect(undone(db, bad), bad).rejects.toMatchObject({ code: "23514" });
     execFileSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"], {
       env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: address, DIRECT_DATABASE_URL: address },
     });
+    // The one rollback takes that column out too.
+    await undone(db, rollback.replace(/^(BEGIN|COMMIT|SET LOCAL.*);$/gm, ""));
   } finally {
     await Promise.allSettled([db.end(), second.end()]);
     await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);

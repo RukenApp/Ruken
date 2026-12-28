@@ -8,7 +8,7 @@ export const words = {
       title: "Set up your AI helper", one: "1. Type this once on the computer your AI helper is on. You press Yes on Ruken, and pick what it can do:", two: "2. Paste this where your AI helper adds tools:",
       three: "3. Say what you want, like \"Send Moss Runner's newest version and post what's new.\"",
     },
-    keys: "Keys", keysLine: (maker: string) => `A key lets a helper or a script act for ${maker}, and does no more than you may do there. Only you see your keys.`, own: "your own games", none: "No keys yet.",
+    keys: "Keys", keysLine: (maker: string) => `A key lets a helper or a script act for ${maker}, and does no more than you may do there. Only you can see or remove your keys, and History says which one made a change.`, own: "your own games", none: "No keys yet.",
     make: "Make a key", remove: "Remove", removeOf: (name: string) => `Remove the key ${name}`, copy: "Copy the key",
     made: "Key made. Copy it now: we only show it once.", fresh: "new", used: (ago: string) => `used ${ago}`, unused: (ago: string) => `made ${ago}, not used yet`, stopped: "not used for 90 days, so it stopped working",
     script: "Big team? The same commands work in your own scripts. Put a key in RUKEN_KEY.",

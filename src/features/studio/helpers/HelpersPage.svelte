@@ -138,9 +138,14 @@
   .cmd { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); padding: var(--space-3) var(--space-4); border-radius: var(--radius-box); background: var(--felt); }
   code { min-width: 0; overflow-wrap: anywhere; }
   ul { display: grid; margin: 0; padding: 0; list-style: none; }
-  li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); padding-block: var(--space-3); overflow-wrap: anywhere; }
+  li { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-2) var(--space-3); padding-block: var(--space-3); overflow-wrap: anywhere; }
   li + li { border-top: var(--thin-line) solid var(--wash); }
   .panel :global(.button.quiet) { background: var(--felt); }
   li :global(.button.quiet) { color: var(--wrong); }
+  li :global(.button) { grid-column: 2; justify-self: start; }
+  @media (min-width: 37.5625rem) {
+    li { grid-template-columns: auto minmax(0, 1fr) auto; }
+    li :global(.button) { grid-column: 3; }
+  }
   .mark { display: grid; place-items: center; width: var(--face); height: var(--face); border-radius: var(--radius-box); background: var(--felt); color: var(--pay-light); }
 </style>

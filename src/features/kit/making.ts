@@ -162,7 +162,7 @@ export function makingAchievements(owner: MakerGame, { open = false, clock = sys
           if (edits) await kept.askOwner(draft.id, owner.hand!.personId, now());
           else {
             await kept.sendDraft(draft.id, now());
-            await kept.saidYes(owner.hand, listed?.id ?? draft.id);
+            await kept.saidYes(owner, listed?.id ?? draft.id);
           }
         }
         return listed?.id ?? draft.id;

@@ -26,8 +26,8 @@ export async function historyOf(makerId: string, { personId: me, edits }: Pick<H
     rows: rows.map(row => {
       const live = (row.game.state as State) === "live", can = !edits && row.game.state !== "taken_down" && row.game.state !== "thrown_away" && newest.has(row.id) && hasUndo(row);
       const put = ({ what, before, after }: { what: ChangeKind; before: unknown; after: unknown }) => ({ what, before: shown(what, before), after: shown(what, after) });
-      return { id: row.id, at: row.at, helper: row.helper, subject: row.subject, subjectId: row.subjectId, checked: row.checked, undone: !!row.undoneAt, isUndo: row.undoesId !== null, ...put(row),
-        by: actor(row.by, me), okBy: actor(row.okBy, me), game: { slug: row.game.slug, name: row.game.name, there: row.game.state !== "thrown_away" },
+      return { id: row.id, at: row.at, helper: row.helper, subject: row.subject, subjectId: row.subjectId, checked: row.checked, undone: !!row.undoneAt, isUndo: row.isUndo, ...put(row),
+        by: actor(row.by, me), okBy: row.okBy?.id === row.by?.id && !row.helper ? null : actor(row.okBy, me), game: { slug: row.game.slug, name: row.game.name, there: row.game.state !== "thrown_away" },
         waits: row.what === "clips" || row.what === "pictures" ? null : !row.outAt && !row.undoneAt,
         undid: row.undoes && { ...put(row.undoes), subject: row.undoes.subject, helper: row.undoes.helper, by: actor(row.undoes.by, me) },
         undo: !can ? null : !row.outAt && live ? "unsent" : undoneAtOnce(row, live) || row.what === "extra" && isOff(row.after) ? "now" : live ? "check" : "unsent" };

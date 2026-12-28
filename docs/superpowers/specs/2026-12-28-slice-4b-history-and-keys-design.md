@@ -14,29 +14,29 @@ Pictures of record: `docs/mockups/player/studio.html` (`#studiohome`, `#history`
 
 ## Rules
 
-1. A line that players don't have yet is written again while the same person goes on with it. Once it is out, was sent by an Owner, or someone else changed the same part, the next change is a new line. A change that is taken back before players had it says so.
+1. A line that players don't have yet is written again while the same person goes on with it. Once it is out, was sent for a check, or someone else changed the same part, the next change is a new line. A change that is taken back or thrown away before players had it says so. New files that nobody sent are a line too.
 2. Only an Owner undoes, and only the newest change of a part. An undo is a line of its own and can't be undone.
 3. An undo shows at once only when players had those very words before and a person at Ruken had let them in. An age rating always waits for a check. Anything else waits on the game, and goes nowhere until an Owner sends it. Colours need no check, as when they are changed.
-4. An undo touches one part. What else waits in the game goes on waiting. A check that has nothing left to look at is called off.
+4. An undo touches one part. What else waits in the game goes on waiting. When it brings back words that wait, they are whose they were, so an Owner still has to look at them on the page for that before they go for a check. A check that has nothing left to look at is called off.
 5. Files, websites, a release day, clips, pictures and a banner have no Undo here. Files go back on the game's Versions, and a file that was replaced can be gone.
 6. A key does no more than its role, and no more than its person may do there now. It works for one maker only. Nobody but its person sees it. It is shown once, and Ruken keeps only its hash. It stops when it is removed, when its person leaves that team, changes their password or deletes their account, and after 90 days unused.
 7. A key that can edit never sends anything for a check, in a studio or in someone's own games: its person does. A key can't make or remove keys, and the terminal makes none that does all an Owner may.
-8. From GitHub, only a live game's newer files are sent, once each, within about an hour. Nothing goes while anything else in that game waits, because a send would take it along unread. It stops when whoever turned it on is no Owner any more. What was on GitHub before that day waits for a person.
+8. From GitHub, only a live game's newer files are sent, once each, within about an hour. Nothing goes while anything else in that game waits, because a send would take it along unread. It is turned off when whoever turned it on is no Owner any more or deletes their account, and it rests while they or the studio are on hold. Files that Ruken can't use are tried once. When something else stopped them, they are tried again. What was on GitHub before that day waits for a person.
 
 ## How it is kept
 
-- `GameChange` is a line, with `before` and `after` as the game's own answers. It is written in the transaction that makes the change (`own` in `games/service.ts`, `edit` for news and media, `changingExtras`, `changingAchievements`). `games/history.ts` says what differs and what an undo saves, without a database. A line goes after a year, and with its game. When someone leaves, their name and their key's come off.
+- `GameChange` is a line, with `before` and `after` as the game's own answers. It is written in the transaction that makes the change (`own` in `games/service.ts`, `edit` for news and media, `changingExtras`, `changingAchievements`). `games/history.ts` says what differs and what an undo saves, without a database. `isUndo` marks an undo, also after the line it undid is gone. A line goes after a year, and with its game. When someone leaves, their name and their key's come off.
 - `HelperKey` is a key. A `Hand` carries its name, and `own` when it works in its person's own games. `maker()` in `api/v1/api.server.ts` keeps it to its maker and role, and `keyMay` in `studios/acting.ts` names what it may do away from games.
 - `ComputerSignIn` has four new columns for a Yes with a role. `answer` says `role` then, so the Worker before this one gives no key for it, instead of one that may do everything.
-- `GitHubSend` says who turned sending on, and `GitHubSeen` the newest commit that was looked at. `/jobs/github` runs every hour.
+- `GitHubSend` says who turned sending on, and `GitHubSeen` the newest commit that was looked at, only while it is on. `/jobs/github` runs every hour.
 
 ## Privacy
 
 The owner has not read these lines yet. `HISTORY_SINCE` is null until they say yes, and until then nothing is written down on ruken.io and the pages, addresses, keys and jobs aren't there. They are `privacy.history` in `src/lib/words/legal/en.ts`:
 
-> When you or your team change a game, we keep what changed, what it said before, when, and who did it, or which helper or key did it for them. We keep each change for a year. In a studio, its Owners and the people who can edit can see it. When you leave a team, your name comes off your changes there.
+> When you or your team change a game, we keep what changed, when, and who did it. If a helper or a key did it for them, we keep its name too. For words, answers, prices and colors, we also keep what was there before. We keep who sent it for a check, when players got it, if we checked it, and if it was undone. Each change stays for up to a year. In a studio, its Owners and the people who can edit can see all of this. When you leave a team, your name and your keys' names come off the changes there.
 
-> If you make a key for an AI helper or a script, we keep its name, which games it is for, what it can do, and when it was made and last used, until you remove it or leave that team. If you ask us to send new versions from GitHub, we keep who turned that on and when, and the newest version we saw, until it's turned off.
+> If you make a key for an AI helper or a script, we keep its name, a scrambled copy of it, which games it is for, what it can do, and when it was made and last used. We delete that when you remove the key, change your password, leave that team or delete your account. If you ask us to send new versions from GitHub, we keep who turned that on and when, the newest version we saw, and when we looked. We delete that when it's turned off.
 
 ## Our readings, the owner's to overturn
 

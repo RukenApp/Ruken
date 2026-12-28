@@ -303,7 +303,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - An Owner sees what someone changed, looks at it and undoes it, and players have the old words again: `tests/journeys/studio/history.pw.ts` › `an Owner sees in History what someone changed, looks at it and undoes it, and players have the old words again`
 - A key made on the site changes a game for its studio, and stops when it is removed: `tests/journeys/studio/history.pw.ts` › `a key made on the site changes a game for its studio, shows in History, and stops when it is removed`
 - A computer is let in with a role: `tests/journeys/studio/history.pw.ts` › `a computer is let in to edit a studio's games and nothing else`
-- What is written down, what an undo does to what players have, what it leaves alone, and what stays of someone who left: `tests/features/studios/history.pg.ts`. How each line reads: `tests/features/studio/history.test.ts`.
+- What is written down, what an undo does to what players have, what it leaves alone, and what stays of someone who left: `tests/features/studios/history.pg.ts`. How each line reads: `tests/features/studio/history.test.ts`. What an undo, a take-down and GitHub may not pass on or claim: `tests/features/studios/history-holds.pg.ts`.
 - What each key may do, what ends one, and what GitHub sends by itself: `tests/features/studios/helper-keys.pg.ts`.
 - Shut in production until the owner has read its Privacy lines (`HISTORY_SINCE`): `tests/features/studios/open.test.ts`.
 - The migration and its rollback: `tests/scripts/slice4b-history-keys.pg.ts`.

@@ -1,6 +1,6 @@
 import { prisma } from "../../lib/server/db.ts";
 import { systemClock } from "../../lib/clock.ts";
-import { roleFor } from "../accounts/accounts.ts";
+import { roleFor, stopSends } from "../accounts/accounts.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { createGames, forOwner, GameError, gamesRepository, pullLanded, pullRefused, zipLanded, type StillOpen } from "../games/games.ts";
 import type { GameFilesRepository } from "./ports.ts";
@@ -74,7 +74,8 @@ export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameF
               files: { createMany: { data: files } }, scan: { create: { ...scan, scannedAt: pulledAt } },
             } });
             if (zipName) await zipLanded(id, zipName, clock, games);
-            await pullLanded(id, pull.id, clock, games);
+            // A new .zip is a line of its own already, and so is a version that is sent.
+            await pullLanded(id, pull.id, clock, games, !target.send && (!zipName || zipName === (game.heldAnswers?.files ?? game).zipName));
             // New files for a game that waits go to a person as they are.
             if (target.send || game.pendingSince) await stillOpen?.(tx);
             if (target.send) {
@@ -98,8 +99,7 @@ export async function githubSendOf(makerId: string) {
 
 /** Turns that on for this Owner, from now on, or off with null. What was looked at before counts for nothing then. */
 export const setGitHubSend = (makerId: string, byId: string | null, now: Date) => prisma().$transaction(async tx => {
-  await tx.gitHubSend.deleteMany({ where: { makerId } });
-  await tx.gitHubSeen.deleteMany({ where: { game: { makerUserId: makerId } } });
+  await stopSends(tx, { makerId });
   if (byId) await tx.gitHubSend.create({ data: { makerId, byId, since: now } });
 });
 
@@ -110,7 +110,7 @@ export const githubGames = (most: number) => prisma().$queryRaw<{ id: string; sl
   WHERE g.state = 'live' AND g."repoFullName" IS NOT NULL AND g."pendingSince" IS NULL
   ORDER BY e.at ASC NULLS FIRST, g.id LIMIT ${most}`;
 
-/** Notes the newest commit that was looked at. An empty one says that GitHub didn't answer for it. */
-export async function sawCommit(gameId: string, commitSha: string, at: Date) {
-  await prisma().gitHubSeen.upsert({ where: { gameId }, create: { gameId, commitSha, at }, update: { commitSha, at } });
-}
+/** Notes the newest commit that was looked at, while that is still turned on. An empty one says that GitHub didn't answer for it. */
+export const sawCommit = (gameId: string, commitSha: string, at: Date) => prisma().$executeRaw`
+  INSERT INTO "GitHubSeen" ("gameId", "commitSha", at) SELECT g.id, ${commitSha}, ${at} FROM "Game" g JOIN "GitHubSend" s ON s."makerId" = g."makerUserId" WHERE g.id = ${gameId} FOR SHARE OF s
+  ON CONFLICT ("gameId") DO UPDATE SET "commitSha" = excluded."commitSha", at = excluded.at`;
