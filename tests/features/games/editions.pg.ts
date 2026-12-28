@@ -208,8 +208,14 @@ it("takes no files from someone who left the team while they were on their way",
   const land = (personId: string, edits: boolean) => editionFilesRepository(before.id).withPull({ ...game, hand: { personId, edits } } as never, systemClock, async ({ land }) => {
     await land({ id: crypto.randomUUID(), commitSha: "b".repeat(40), fileCount: 0, totalBytes: 0 } as never, [], { outsideHosts: [], unlistedHosts: [], flags: [], saidOffline: false } as never);
   });
-  // Nobody of that name is on it any more, and somebody else can only edit now.
+  // Not on the team any more, then on it as somebody who only edits.
   for (const edits of [false, true]) await expect(land(staff, edits), String(edits)).rejects.toMatchObject({ status: 403 });
+  await db.studio.create({ data: { userId: maker, startedAt: new Date() } });
+  await db.studioMember.create({ data: { studioId: maker, userId: staff, role: "numbers", edits: true, joinedAt: new Date() } });
+  await expect(land(staff, false)).rejects.toMatchObject({ status: 403 });
+  await expect(land(staff, true)).rejects.toThrow("Only an Owner can do that");
+  await db.studioMember.deleteMany({ where: { studioId: maker } });
+  await db.studio.delete({ where: { userId: maker } });
   expect(await row(code)).toEqual(before);
   expect((await call(throwAway, { method: "DELETE", edition: code })).status).toBe(204);
 }));
