@@ -193,8 +193,8 @@ async function send(store: GameStore, game: MakerGame, clock: Clock, live: boole
     ...(!live && { state: "waiting", ...said }),
   });
   await store.dropAsk(game.id);
-  // All that is in it now was sent by an Owner. A live game's changes wait apart, and keep who made them until they are let in.
-  if (!live) await store.uncredit(game.id);
+  // An Owner said yes to all that is in it now, so only what is changed from here on is someone's to look at.
+  await store.uncredit(game.id);
   await store.versionSent(game.id, pendingPullId, now(clock));
 }
 
@@ -483,12 +483,13 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       await store.versionsGone(game.id, now(clock));
       return pulls.map(id => `files/${game.publicId}/${id}/`);
     }),
-    putBack: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
+    /** Puts a game back that its maker took off. With `seen` an Owner looked at what someone else changed in it, as it was then. */
+    putBack: (slug: string, userId: string, seen?: Date | null) => own(slug, userId, async (store, game) => {
       forOwner(game);
       if (game.state !== "taken_off") throw new GameError(w.off);
       if (!canPutBack(game)) {
-        await mustLook(store, game);
-        return send(store, game, clock, false);
+        if (seen === undefined) await mustLook(store, game);
+        return send(store, game, clock, false, seen);
       }
       return store.save(game.id, { state: "live" });
     }),

@@ -95,6 +95,7 @@
 <Story asChild name="okchange for a game that was never out"><OkChange {...change} game={unready} media={{ ...nothing, pictures: change.media.pictures }} /></Story>
 <Story asChild name="okchange that changed since"><OkChange {...change} sample={{ problem: "It changed while you were looking. Look at it again." }} /></Story>
 <Story asChild name="okchange that nobody asked about"><OkChange {...change} asked={unasked} /></Story>
+<Story asChild name="okchange in a game that was sent back"><OkChange {...change} asked={unasked} unfixed look="open" /></Story>
 <Story asChild name="backp"><OkChange {...change} sample={{ back: back.words }} /></Story>
 <Story asChild name="backp for someone who left"><OkChange {...change} asked={{ ...owner, ask: { ...ask, by: null }, who: {} }} sample={{ back: "" }} /></Story>
 <Story asChild name="okchange sent back"><OkChange {...change} sample={{ sent: true }} /></Story>
@@ -111,6 +112,7 @@
 <Story asChild name="check that needs its files from an Owner"><CheckList game={unready} asked={returned} answers={{ ...answers, missing: "files" }} agreed acceptance="12% of games get in." report={null} /></Story>
 <Story asChild name="check for an Owner who was asked"><CheckList game={unready} asked={owner} {answers} agreed acceptance="12% of games get in." report="clean" /></Story>
 <Story asChild name="sentback for someone who can edit"><FixList game={sentBack} asked={{ ...edits, ask: null }} fixes={[{ part: "about", reason: "Tell us what players do in the game.", fixed: true }, { part: "files", reason: "The game stops after level 2.", fixed: true }]} /></Story>
+<Story asChild name="sentback with changes for an Owner to look at"><FixList game={sentBack} asked={unasked} look="open" fixes={[{ part: "about", reason: "Tell us what players do in the game.", fixed: false }]} /></Story>
 <Story asChild name="sentback for an Owner who was asked"><FixList game={sentBack} asked={owner} fixes={[{ part: "about", reason: "Tell us what players do in the game.", fixed: true }]} /></Story>
 <Story asChild name="StudioHome in a studio"><StudioHome {visit} count={0} name="Pixel Fern" studios="Your studios" /></Story>
 <Story asChild name="StudioHome where they see numbers"><StudioHome {visit} count={3} name="Pixel Fern" studios="Your studios" looks /></Story>

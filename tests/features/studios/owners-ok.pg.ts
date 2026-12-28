@@ -222,7 +222,7 @@ it("knows what in a live game an Owner didn't change, also after they added to i
   expect(await look()).toBe("looks");
   expect((await askedOf(await ofGame(mias())))?.who).toMatchObject({ updates: "leo" });
   // Leo's name goes when Leo does, and the words don't.
-  await db.gameEdit.deleteMany({ where: { gameId: id, byId: "leo" } });
+  await db.$transaction(tx => unsign(tx as never, fern, "leo"));
   expect(await look()).toBe("looks");
   await mias().takeBackHeld(slug, fern);
   expect(await look()).toBe("sends");
@@ -369,6 +369,14 @@ it("keeps what players see at once, an Owner's news and a second look with an Ow
   await expect(again({ personId: "leo", edits: true })).rejects.toMatchObject({ status: 403 });
   await expect(again({ personId: "mia", edits: false })).rejects.toMatchObject({ status: 409 });
   expect([(await row()).pendingSince, await db.appeal.count({ where: { userId: fern } })]).toEqual([null, 0]);
+  // The page that shows Leo's words can ask, about just those.
+  const mia = { personId: "mia", edits: false }, from = (seen: Date | null) => checks.askAgain(fern, slug, "Please look.", async () => undefined, mia, seen);
+  await expect(from(new Date(1))).rejects.toMatchObject({ status: 409, message: "It changed while you were looking. Look at it again." });
+  await from((await row()).changedAt);
+  expect([(await row()).pendingSince, await db.appeal.count({ where: { userId: fern } }), await db.gameEdit.count({ where: { gameId: id } })]).toEqual([expect.any(Date), 1, 0]);
+  // Ruken sends it back again. Mia said yes to those words, so nothing in it is new to her.
+  await db.game.update({ where: { id }, data: { pendingSince: null, pendingPullId: null, toFix: ["about"] } });
+  expect((await askedOf(await ofGame(mias())))?.waits).toBe(false);
   await mias().takeBackHeld(slug, fern);
 }));
 

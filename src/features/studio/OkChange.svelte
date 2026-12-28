@@ -12,17 +12,20 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickChangesWords } from "../../lib/words/changes/index.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import type { AppealState } from "../actions/actions.browser.ts";
   import type { MediaToOk } from "../games/games.browser.ts";
   import { post } from "./answers.ts";
+  import AskAgain from "./AskAgain.svelte";
   import type { Asked, Game, Summary } from "./rooms.ts";
   import { changesIn, changeTitle, putIn } from "./said.ts";
   import SendBack from "./SendBack.svelte";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
-  let { visit = (path: string) => location.assign(path), refresh = invalidateAll, game, asked, seen, before, after, media, newFiles = false, agreed = true, sample = {} }: {
+  let { visit = (path: string) => location.assign(path), refresh = invalidateAll, game, asked, seen, before, after, media, newFiles = false, agreed = true, unfixed = false, look = null, byAi = false, sample = {} }: {
     visit?: (path: string) => void; refresh?: () => Promise<void>; game: Game; asked: NonNullable<Asked>; /** When the game last changed as this page shows it, so a yes is to this very version. */ seen: string | null;
     before: Summary; after: Summary; media: MediaToOk; /** Its files are new too. */ newFiles?: boolean; /** An Owner said yes to the maker agreement. */ agreed?: boolean;
+    /** Something Ruken sent back in it isn't fixed. */ unfixed?: boolean; /** Where the ask to look again stands. */ look?: AppealState | null; byAi?: boolean;
     /** For the catalogue. */ sample?: { problem?: string; back?: string; sent?: boolean };
   } = $props();
   const words = getWords(), maker = pickMakerWords(words.locale), w = pickChangesWords(words.locale), p = w.page;
@@ -72,9 +75,11 @@
     {#if !sent}
       <div class="group buttons">
         {#if problem}<FieldError text={problem} />{/if}
-        {#if agreed}<Button wide state={busy ? "busy" : "rest"} busyWord={p.busy} onclick={yes}>{p.yes}</Button>
+        {#if unfixed}<p>{maker.questions.fix}</p><a href={resolve("/make/" + game.slug)}>{maker.rooms.home}</a>
+        {:else if agreed}<Button wide state={busy ? "busy" : "rest"} busyWord={p.busy} onclick={yes}>{p.yes}</Button>
         {:else}<a href={resolve("/make/" + game.slug + "/agreement")}>{p.deal}</a>{/if}
         {#if asks}<Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => saying = true}>{p.no(by)}</Button>{/if}
+        {#if look === "open"}<AskAgain slug={game.slug} {look} {byAi} {seen} />{/if}
       </div>
     {/if}
     <div class="panel changes" bind:this={sheet}>

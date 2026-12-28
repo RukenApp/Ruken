@@ -228,9 +228,9 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       if (game.state !== "live") return !!await db.gameEdit.count({ where: { gameId, byId: { not: hand.personId } } });
       const parts = [...Object.keys(game.heldAnswers ?? {}), ...game.heldAgeRating ? ["age_rating"] : [], ...game.heldBannerKey ? ["page_look"] : [], ...game.heldPictures.length ? ["pictures"] : [],
         ...game.updates.length ? ["updates"] : [], ...game.heldClips.map(({ shape }) => shape === "wide" ? "wide_video" : "upright_video")];
-      // The studio's name stands beside what someone changed who left since, so that counts as theirs too.
-      const own = new Set<string>((await db.gameEdit.findMany({ where: { gameId, byId: hand.personId }, select: { part: true } })).map(({ part }) => part));
-      return parts.some(part => !own.has(part));
+      // The studio's name stands beside what someone changed who left since, so that counts as theirs too. What an Owner said yes to is nobody's.
+      const theirsIn = new Set<string>((await db.gameEdit.findMany({ where: { gameId, byId: { not: hand.personId } }, select: { part: true } })).map(({ part }) => part));
+      return parts.some(part => theirsIn.has(part));
     },
     async gameForMaker(slug, makerUserId) {
       const row = await db.game.findFirst({

@@ -21,6 +21,9 @@ export async function sendGame(root: App.Locals["root"], games: ReturnType<typeo
     seen = game.changedAt;
   }
   if (!["draft", "sent_back", "taken_off", "live"].includes(game.state)) return games.sendForReview(slug, userId);
+  // One that is off goes back with the files players had, as its own button does.
+  if (game.state === "taken_off")
+    return await gameFilesOf(root).settle(game, newGamesOpen, true) ? undefined : games.putBack(slug, userId, seen);
   // Files that came in a .zip are here already. A new copy, for new websites, goes in the step that sends it.
   if (await gameFilesOf(root).settle(game, newGamesOpen, true)) return;
   if (game.state === "live" && !game.heldAnswers?.files && !game.pendingPullId &&
