@@ -21,8 +21,8 @@ async function run(args, ctx) {
       await askOrTell(ctx, "DELETE", path + "/banner");
       ctx.out(words.saved);
     } else {
-      await upload(ctx, "PUT", path + "/banner", args[0]);
-      ctx.out(words.held);
+      const answer = await upload(ctx, "PUT", path + "/banner", args[0]);
+      ctx.out(answer?.waitsForReview === false ? words.waits : words.held);
     }
   } else throw new Told(words.usage);
 }

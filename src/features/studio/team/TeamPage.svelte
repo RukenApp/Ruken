@@ -22,8 +22,8 @@
   import "./team.css";
 
   type Open = "invite" | "role" | "owner" | "remove" | "leave" | "who" | "close";
-  let { visit = (path: string) => location.assign(path), reload, team, sample }: {
-    visit?: (path: string) => void; /** Reads the team again after a change. */ reload: () => Promise<void>; team: TeamView;
+  let { visit = (path: string) => location.assign(path), reload, team, edits = false, sample }: {
+    visit?: (path: string) => void; /** Reads the team again after a change. */ reload: () => Promise<void>; team: TeamView; /** Someone can be let edit here. */ edits?: boolean;
     /** For the catalogue: the card that is open, whose, and what was wrong. */ sample?: { open?: Open; who?: string; problem?: string };
   } = $props();
   const w = pickStudiosWords(getWords().locale), { team: t, invite: i, change: c, leave: l } = w;
@@ -35,7 +35,11 @@
   const owner = $derived(team.role === "owner"), me = $derived(team.people.find(({ you }) => you));
   const said = $derived(wrongOf(problem, w)), heirs = $derived(team.people.filter(person => !person.you && person.mayOwn));
   const heir = $derived(heirs.find(({ handle }) => handle === next)), name = $derived(who?.name ?? "");
-  const roles = $derived(ROLES.toReversed().map(value => ({ value, title: w.role[value], line: value === "owner" && open === "role" && !who?.mayOwn ? c.notOwner : w.roleLine[value], off: value === "owner" && open === "role" && !who?.mayOwn })));
+  const given = $derived(ROLES.filter(value => value !== "edit" || edits || team.people.some(person => person.role === "edit")));
+  const roles = $derived(given.toReversed().map(value => {
+    const off = value !== "numbers" && open === "role" && !who?.mayOwn;
+    return { value, title: w.role[value], line: !off ? w.roleLine[value] : value === "owner" ? c.notOwner : c.notEditor, off };
+  }));
   const ends = $derived([...heirs.map(({ handle, name }) => ({ value: handle, title: name, line: l.heir })),
     { value: "*keep", title: l.keep, line: l.keepLine }, { value: "*off", title: l.off, line: l.offLine }]);
 
@@ -86,7 +90,7 @@
   function saveRole() {
     if (role === who!.role) open = undefined;
     else if (role === "owner") show("owner", who);
-    else void send({ do: "role", who: who!.handle, role }, () => c.saved.numbers(name));
+    else void send({ do: "role", who: who!.handle, role }, () => (role === "edit" ? c.saved.edit : c.saved.numbers)(name));
   }
   async function shown(on: boolean) {
     saving = "saving";
@@ -132,7 +136,7 @@
   {#if problem && !open}<FieldError text={said} />{/if}
   <div class="panel group">
     <h2>{t.who}</h2>
-    {#each ROLES as one (one)}<p><b>{w.role[one]}</b><br />{w.roleLine[one]}</p>{/each}
+    {#each given as one (one)}<p><b>{w.role[one]}</b><br />{w.roleLine[one]}</p>{/each}
     <p class="hint">{t.money}</p>
   </div>
   {#if me}<Button variant="remove" onclick={() => show(team.last ? "who" : "leave")}>{t.leave(team.name)}</Button>{/if}

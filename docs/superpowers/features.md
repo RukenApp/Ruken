@@ -215,6 +215,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - The loading screens recover from slow, failed, and offline states: `tests/journeys/play-edges.pw.ts` › `game loading handles failure, retry, Tell the maker, and offline play without losing the game`
 - `tests/journeys/play-edges.pw.ts` › `Tell the maker can be pressed again when it didn't send, and Go back leaves the game that won't load`
 - A problem report that fails: `tests/journeys/play-edges.pw.ts` › `a problem report that doesn't send says so, and sends once on the next press`
+- A game made with Unreal 5 gets its threads and no other game does, and a browser that can't run it says so: `tests/journeys/play-unreal.pw.ts` › `an Unreal game gets its threads where the browser has them, and any other browser says which to use`. Its card is asked for again if it was lost: `tests/journeys/play-unreal.pw.ts` › `a card that didn't come is asked for again, and the game never starts in its place`. What the gate sends: `tests/features/play/gate.test.ts`. How big its files may be: `tests/features/gamefiles/files-check.test.ts`
 - Playing with keys alone: `tests/journeys/play-edges.pw.ts` › `keys alone move the game menu, look round the pause card and go back to the game`
 - Full screen: `tests/journeys/play-edges.pw.ts` › `a game takes the whole screen and gives it back`
 - A Play link that goes nowhere: `tests/journeys/play-edges.pw.ts` › `Play for a game that isn't there or is off Ruken says so, and leads on`
@@ -292,6 +293,9 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - A player's question to a studio stays with that studio: `tests/journeys/studio/team.pw.ts` › `a player's question to a studio opens and leads back in that studio, whichever they work in by then`
 - Asking for another look at a studio's page goes from the studio whose editor is open: `tests/journeys/studio/team.pw.ts` › `an Owner asks for another look at their studio's page from its own editor, and never about their own page`
 - A studio Ruken paused, why, and asking for another look: `tests/journeys/studio/team.pw.ts` › `an Owner of a studio Ruken paused hears why and asks for another look, and works there again once it is back`
+- Someone who can edit changes a game's page and asks, and an Owner sends it back, looks again when it changed meanwhile, and says yes: `tests/journeys/studio/owners-ok.pw.ts` › `someone who can edit changes a game page, and nothing goes for a check until an Owner says yes to it`
+- The same for an achievement: `tests/journeys/studio/owners-ok.pw.ts` › `someone who can edit writes an achievement, which an Owner sends back and then for a check`
+- What stays with an Owner, whose name stands beside a change, and what a yes covers: `tests/features/studios/owners-ok.pg.ts`. Its migration and rollback: `tests/scripts/slice4b-owners-ok.pg.ts`.
 - Who can be asked and by whom, who may change what, what each may open, and what happens to a studio when its only Owner's account goes: `tests/features/studios/studios.pg.ts`.
 - Open in production from the day in `STUDIOS_SINCE`, the owner's day, and shut before it: `tests/routes/studios-gate.test.ts`.
 - Nobody on staff decides about a studio they are on the team of, while someone else could: `tests/features/staff/own-case.pg.ts`, `look-again.pg.ts` and `standing.pg.ts` beside it.
@@ -524,7 +528,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ### M. Privacy and closeout
 
 - `tests/journeys/legal.pw.ts` › `Privacy explains member pages, friend activity and limits`
-- Keyboard and gamepad journeys are listed with the controls they exercise in B, G and I. Gate 6 still needs the owner's reading of Cookies and Privacy before the dates change.
+- Keyboard and gamepad journeys are listed with the controls they exercise in B, G and I. The owner read the Cookies and Privacy lines that waited for Gate 6 on 2026-12-28.
 
 ## Staff (slice 8)
 
@@ -732,7 +736,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Every press that changes something for staff has a row in the manifest, with no list of exceptions left: `tests/staff-rules.test.ts`, and `tests/features/staff/presses.pg.ts` for what each writes in the Record.
 - Each link in Child safety says what it opens: `tests/stories/child-safety.pw.ts`.
 - A preview has a refund that waits for Money, on Test Case Reported: `tests/scripts/seed.pg.ts`.
-- Privacy, Cookies and Terms keep their words. Gate 6 still needs the owner's reading of the lines Slices 7 and 8 propose, and of the live lines Slice 8 made untrue, before the dates change. Both lists are in the [Slice 8 spec](specs/2026-12-21-slice-8-staff-design.md#gate-6-hand-back-for-the-owner).
+- Privacy says what Ruken keeps when staff act, and Terms and Privacy give the age of 14 in Quebec. The owner read these lines, and the ones Slices 7 and 8 had put up, on 2026-12-28 (Gate 6).
 
 ## Store (slice 9)
 

@@ -28,7 +28,7 @@
   },
   {
     "id": "team-invite",
-    "browser": "Invite someone to see the studio's numbers",
+    "browser": "Invite someone to see the studio's numbers, or to edit",
     "command": "team invite",
     "mcp": "invite_to_team",
     "endpoint": "POST /api/v1/studios/team",
@@ -77,6 +77,35 @@
     "command": "invites no",
     "mcp": "decline_studio_invite",
     "endpoint": "POST /api/v1/studios/invites",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "changes",
+    "browser": "See what needs an Owner's OK",
+    "command": "changes",
+    "mcp": "list_changes",
+    "endpoint": "GET /api/v1/studios/changes",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "changes-ok",
+    "browser": "Say yes to a change",
+    "command": "changes ok",
+    "mcp": "ok_change",
+    "endpoint": "POST /api/v1/studios/changes",
+    "actions": [
+      "api/make/[game]/ok#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "changes-send-back",
+    "browser": "Send a change back",
+    "command": "changes send-back",
+    "mcp": "send_change_back",
+    "endpoint": "POST /api/v1/studios/changes",
     "actions": [],
     "built": true
   }

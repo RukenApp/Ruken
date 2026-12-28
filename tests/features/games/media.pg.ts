@@ -275,7 +275,7 @@ it("counts eligible players, attentive time, wishlists and return days and masks
       peoplePlayed: 10, newPlayers: "Fewer than 10", cameBack: 10, timePerPlayerMs: period === "7d" ? 60_000 : 180_000,
     });
     for (const value of [true, false]) {
-      await setShowsPlayerCount(slug, makerUserId, value);
+      await setShowsPlayerCount({ slug, makerUserId }, value);
       expect(await gamePage(slug, null, clock)).toMatchObject({ week: value ? 10 : null });
     }
   });

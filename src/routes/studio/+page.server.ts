@@ -1,8 +1,9 @@
 import { captureException } from "@sentry/sveltekit";
 import { gate, creatorTile, type CreatorTile } from "../../features/creators/creators.ts";
 import { studioInboxCount } from "../../features/gethelp/gethelp.ts";
-import { makerGameCount } from "../../features/games/games.ts";
+import { asksFor, makerGameCount } from "../../features/games/games.ts";
 import { fansOpen, moneyOn, sharesOpen } from "../../features/money/money.ts";
+import { handOf } from "../../features/studios/studios.ts";
 import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
 import { pickStudiosWords } from "../../lib/words/studios/index.ts";
 import { moneyAtHome } from "../make/inbox/money.server.ts";
@@ -29,6 +30,7 @@ export const load: PageServerLoad = async event => {
   if (!viewer) return { count: null, inboxCount: 0, money: null, creator: await tile };
   // The games and the inbox are the studio's they work in. Money and clips are their own.
   const team = viewer.teams?.find(one => one.working), looks = team?.role === "numbers", works = team?.id ?? viewer.userId;
-  const [creator, count, inboxCount, money] = await Promise.all([tile, makerGameCount(works), looks ? 0 : studioInboxCount(works), pool || moneyOn(root) || sharesOpen(root) || fansOpen(root) ? moneyAtHome(event.locals, viewer.userId, languages, pool) : null]);
-  return { count, inboxCount: inboxCount + (team ? 0 : money?.toLookAt ?? 0), name: team?.name ?? viewer.name, looks, studios: viewer.teams?.length ? pickStudiosWords(languages).tile.switch : null, money: money && money.way, creator };
+  const hand = looks || !team ? undefined : handOf(viewer.userId, team);
+  const [creator, count, told, money, asks] = await Promise.all([tile, makerGameCount(works), looks || hand?.edits ? 0 : studioInboxCount(works), pool || moneyOn(root) || sharesOpen(root) || fansOpen(root) ? moneyAtHome(event.locals, viewer.userId, languages, pool) : null, hand ? asksFor(works, hand) : []]);
+  return { count, inboxCount: told + asks.length + (team ? 0 : money?.toLookAt ?? 0), name: team?.name ?? viewer.name, looks, studios: viewer.teams?.length ? pickStudiosWords(languages).tile.switch : null, money: money && money.way, creator };
 };

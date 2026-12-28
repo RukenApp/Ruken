@@ -3,7 +3,7 @@
   import upright from "./clips/ladder/tall/poster.jpg";
   import wide from "./clips/ladder/wide/poster.jpg";
   import { CheckList, MachineReport, FixList, AcceptedScreen, GameHome, GameLooks, ReviewsRoom, TalksRoom, GamePageRoom, UpdatePost, ClipsRoom, NumbersRoom,
-    MakerDeal, QuestionScreen, StudioInbox, StudioHome, YourGames } from "../features/studio/studio.browser.ts";
+    MakerDeal, OkChange, QuestionScreen, StudioInbox, StudioHome, YourGames } from "../features/studio/studio.browser.ts";
 
   const { Story } = defineMeta({ title: "Studio/Adding a game" });
   const visit = () => undefined;
@@ -65,6 +65,18 @@
   const answers = { ...initial, about: "Run through the mossy hills and collect every coin. Each level hides a frog who needs your help.",
     age: "age_12" as const, contentNote: "A few mild rude words", releasedAt: new Date("2027-01-30T18:00:00Z"),
     repoFullName: projects[0]!.fullName, languages: ["en", "es"], serverAreas: [], goodToKnow: [], clips: 3, pictures: 3, hosts: "", copied: true, missing: null };
+  const studio = { id: "a".repeat(24), role: "edit" as const }, held = { ...game, parts: ["about" as const, "page_look" as const] }, who = { about: "Leo", page_look: "Leo" };
+  const back = { by: "Mia", words: "Say what the wind does before you say how it feels. And use the new picture of the cliffs, not the old one." };
+  const ask = { by: "Leo", at: date, back: null }, edits = { edits: true, waits: false, ask, who }, owner = { edits: false, waits: true, ask, who }, unasked = { ...owner, ask: null }, returned = { ...edits, ask: { ...ask, back } };
+  const row = { id: "ask", by: "Leo", slug: game.slug, game: game.name, first: false, award: null, back: null };
+  const unready = { ...game, state: "draft", everLive: false }, sentBack = { ...game, state: "sent_back", everLive: false };
+  const nothing = { clips: [], pictures: [], posts: [], banner: null, look: null };
+  const looked = { now: { colours: ["var(--felt)", "var(--felt-raised)", "var(--chalk)", "var(--pay-light)"], font: "young" as const }, next: { colours: ["var(--sage)", "var(--felt-deep)", "var(--chalk)", "var(--wrong)"], font: "bold" as const } };
+  const change = { visit, game: { ...game, parts: ["name" as const, "about" as const, "facts" as const] }, asked: owner, seen: null,
+    before: answers, after: { ...answers, about: answers.about + " New: the windy cliffs, seven levels high above the hills.", name: "Moss Runner 2", controls: ["touch"] },
+    media: { ...nothing, pictures: [{ src: wide, alt: "The windy cliffs", was: null }, { src: wide, alt: "", was: { src: wide, alt: "The old cliffs" } }], look: looked } };
+  const everything = { ...change, newFiles: true, media: { ...change.media, banner: { now: wide, next: wide }, clips: [{ shape: "upright", poster: upright, video: "", was: null }, { shape: "wide", poster: null, video: null, was: { poster: wide, video: "" } }],
+    posts: [{ id: "a", title: "The windy cliffs", body: "A new level high on the cliffs.", picture: null, was: { title: "Cliffs", body: "A new level.", picture: wide }, tells: false }, { id: "b", title: "Boats", body: "Boats are here.", picture: null, was: null, tells: true }] } };
   const post = { id: "wind", title: "The windy cliffs", body: "A new level high on the cliffs, with wind that pushes you around. Hold on to your hat!",
     pictureKey: null, tellFollowers: true, waiting: true };
 </script>
@@ -82,6 +94,34 @@
 <Story asChild name="YourGames in a studio they own"><YourGames {visit} {...maker} rows={[]} studio={{ id: "a".repeat(24), role: "owner" }} /></Story>
 <Story asChild name="YourGames where they see numbers"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }]} studio={{ id: "a".repeat(24), role: "numbers" }} /></Story>
 <Story asChild name="YourGames where they see numbers and no game is"><YourGames {visit} {...maker} rows={[]} studio={{ id: "a".repeat(24), role: "numbers" }} /></Story>
+<Story asChild name="YourGames where they can edit"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }, { slug: "fog", name: "Fog", mark: "draft", next: "files" }]} {studio} asks={[{ ...row, back }]} /></Story>
+<Story asChild name="YourGames where they can edit and no game is"><YourGames {visit} {...maker} rows={[]} {studio} /></Story>
+<Story asChild name="YourGames with changes to say yes to"><YourGames {visit} {...maker} sent rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }]} studio={{ ...studio, role: "owner" }}
+  asks={[row, { ...row, id: "award", award: { id: "b", name: "Dry feet" } }, { ...row, id: "first", by: null, first: true, game: "Frog Inn" }]} /></Story>
+<Story asChild name="okchange"><OkChange {...change} /></Story>
+<Story asChild name="okchange with everything there can be"><OkChange {...everything} asked={{ ...owner, ask: { ...ask, by: null }, who: {} }} agreed={false} /></Story>
+<Story asChild name="okchange for a game that was never out"><OkChange {...change} game={unready} media={{ ...nothing, pictures: change.media.pictures }} /></Story>
+<Story asChild name="okchange that changed since"><OkChange {...change} sample={{ problem: "It changed while you were looking. Look at it again." }} /></Story>
+<Story asChild name="okchange that nobody asked about"><OkChange {...change} asked={unasked} /></Story>
+<Story asChild name="okchange in a game that was sent back"><OkChange {...change} asked={unasked} unfixed look="open" /></Story>
+<Story asChild name="backp"><OkChange {...change} sample={{ back: back.words }} /></Story>
+<Story asChild name="backp for someone who left"><OkChange {...change} asked={{ ...owner, ask: { ...ask, by: null }, who: {} }} sample={{ back: "" }} /></Story>
+<Story asChild name="okchange sent back"><OkChange {...change} sample={{ sent: true }} /></Story>
+<Story asChild name="live for someone who can edit"><GameHome game={held} asked={{ ...edits, ask: null }} store={{ selling: 3, waiting: 1, closed: null }} awards={{ live: 12, waiting: 2 }} /></Story>
+<Story asChild name="live waiting for an Owner"><GameHome game={held} asked={edits} /></Story>
+<Story asChild name="live sent back by an Owner"><GameHome game={held} asked={returned} /></Story>
+<Story asChild name="live with changes for an Owner to look at"><GameHome game={held} asked={owner} /></Story>
+<Story asChild name="live with changes nobody asked about"><GameHome game={held} asked={unasked} /></Story>
+<Story asChild name="off with changes for an Owner to look at"><GameHome game={{ ...game, state: "taken_off" }} asked={unasked} /></Story>
+<Story asChild name="live while Ruken checks what someone changed"><GameHome game={{ ...held, sent: true }} asked={{ ...edits, ask: null }} /></Story>
+<Story asChild name="r-page for someone who can edit"><GamePageRoom game={{ ...held, parts: ["about", "files"] }} asked={edits} {answers} posts={[post]} /></Story>
+<Story asChild name="check for someone who can edit"><CheckList game={unready} asked={{ ...edits, ask: null }} {answers} agreed={false} acceptance="12% of games get in." report="clean" /></Story>
+<Story asChild name="check that waits for an Owner"><CheckList game={unready} asked={edits} {answers} agreed acceptance="12% of games get in." report="clean" /></Story>
+<Story asChild name="check that needs its files from an Owner"><CheckList game={unready} asked={returned} answers={{ ...answers, missing: "files" }} agreed acceptance="12% of games get in." report={null} /></Story>
+<Story asChild name="check for an Owner who was asked"><CheckList game={unready} asked={owner} {answers} agreed acceptance="12% of games get in." report="clean" /></Story>
+<Story asChild name="sentback for someone who can edit"><FixList game={sentBack} asked={{ ...edits, ask: null }} fixes={[{ part: "about", reason: "Tell us what players do in the game.", fixed: true }, { part: "files", reason: "The game stops after level 2.", fixed: true }]} /></Story>
+<Story asChild name="sentback with changes for an Owner to look at"><FixList game={sentBack} asked={unasked} look="open" fixes={[{ part: "about", reason: "Tell us what players do in the game.", fixed: false }]} /></Story>
+<Story asChild name="sentback for an Owner who was asked"><FixList game={sentBack} asked={owner} fixes={[{ part: "about", reason: "Tell us what players do in the game.", fixed: true }]} /></Story>
 <Story asChild name="StudioHome in a studio"><StudioHome {visit} count={0} name="Pixel Fern" studios="Your studios" /></Story>
 <Story asChild name="StudioHome where they see numbers"><StudioHome {visit} count={3} name="Pixel Fern" studios="Your studios" looks /></Story>
 <Story asChild name="q-maker"><YourGames {visit} {...maker} rows={[]} first /></Story>
@@ -188,6 +228,7 @@
 <Story asChild name="StudioInbox only what Ruken decided"><StudioInbox inbox={{ ...inbox, notices, rows: [] }} show="news" /></Story>
 <Story asChild name="StudioInbox an extra passed and an achievement came back"><StudioInbox inbox={{ ...inbox, notices: [...listings, notices[2]!] }} show="everything" /></Story>
 <Story asChild name="StudioInbox someone joined the team"><StudioInbox inbox={{ ...inbox, notices: [{ ...notices[0]!, id: "leo", kind: "joined", title: "Leo joined the team" }] }} show="everything" /></Story>
+<Story asChild name="StudioInbox what an Owner is asked"><StudioInbox {inbox} money={[{ ...paid, id: "ask:a", title: "Leo changed Moss Runner's page", line: "Needs an Owner's OK before we check it", needs: "Look at it", face: "Leo", href: "/make/moss-runner/ok" }]} show="everything" /></Story>
 <Story asChild name="StudioInbox news it has no words for"><StudioInbox inbox={{ ...inbox, notices: [...["new_kind", "constructor"].map(kind => ({ ...notices[0]!, id: kind, kind: kind as "appeal_kept" })), notices[2]!] }} show="everything" /></Story>
 <Story asChild name="StudioInbox creator money"><StudioInbox inbox={{ ...inbox, rows: [] }} money={creatorMoney} show="everything" /></Story>
 <Story asChild name="StudioInbox money"><StudioInbox inbox={{ ...inbox, notices: [notices[2]!] }} {money} show="everything" /></Story>

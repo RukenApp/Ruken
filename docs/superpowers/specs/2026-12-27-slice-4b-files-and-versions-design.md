@@ -37,7 +37,7 @@ The migrations are additive. What the older Worker lets in meanwhile is written 
 
 ## Rules
 
-- The .zip obeys the rules a GitHub copy obeys: 500 MB, 1,500 files, 50 MB for each file, `index.html` on top, no links.
+- The .zip obeys the rules a GitHub copy obeys: 500 MB, 1,500 files, 50 MB for each file (200 MB in an Unreal game), `index.html` on top, no links.
   Sizes count the bytes that come out, not the sizes the .zip claims, so a small file can't unpack into a huge one.
 - One folder that holds everything is accepted as the top. `__MACOSX` and `.DS_Store` are left out.
 - A game has one upload at a time. Parts left behind are deleted after a day.

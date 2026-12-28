@@ -29,6 +29,8 @@ export interface PassClaims {
   pull: string;
   /** The servers the game may talk to, as the maker listed them. */
   connect: string[];
+  /** The game runs on threads, so the gate sets its page apart from every other site. */
+  threads?: true;
   expiresAtMs: number;
 }
 
@@ -72,6 +74,8 @@ export function makePass(claims: PassClaims, secret: string): string {
       p: claims.pull,
       c: claims.connect,
       exp: Math.floor(claims.expiresAtMs / 1000),
+      // Left out for every other game, so its address stays what the browser already has.
+      t: claims.threads && 1,
     }),
   ).toString("base64url");
   return `${VERSION}.${payload}.${macOf(payload, secret).toString("base64url")}`;
@@ -86,7 +90,7 @@ function claimsFrom(payload: string): PassClaims | null {
     return null;
   }
   if (typeof body !== "object" || body === null || Array.isArray(body)) return null;
-  const { i, g, p, c, exp } = body as Record<string, unknown>;
+  const { i, g, p, c, exp, t } = body as Record<string, unknown>;
 
   if (typeof i !== "string" || !ID.test(i)) return null;
   if (typeof g !== "string" || !GAME.test(g)) return null;
@@ -96,8 +100,9 @@ function claimsFrom(payload: string): PassClaims | null {
   const connect = hosts.filter((host): host is string => typeof host === "string" && HOST_NAME.test(host));
   if (connect.length !== hosts.length) return null;
   if (typeof exp !== "number" || !Number.isInteger(exp)) return null;
+  if (t !== undefined && t !== 1) return null;
 
-  return { id: i, game: g, pull: p, connect, expiresAtMs: exp * 1000 };
+  return { id: i, game: g, pull: p, connect, ...(t && { threads: true }), expiresAtMs: exp * 1000 };
 }
 
 /**

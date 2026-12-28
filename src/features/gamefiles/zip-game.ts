@@ -22,7 +22,7 @@ interface Deps {
   clock?: Clock;
 }
 type Game = Pick<MakerGame, Exclude<keyof Target, "send">> & Held;
-const targetOf = (game: Game): Target => ({ ...game, ...mergedAnswers(game), send: false });
+const targetOf = (game: Game, send = false): Target => ({ ...game, ...mergedAnswers(game), send });
 
 /** Runs the work on every row, a few at a time, and stops at the first that fails, once nothing is being written any more. */
 async function each<T>(rows: readonly T[], work: (row: T) => Promise<void>) {
@@ -117,14 +117,18 @@ export function landZip({ files, repository, clock = systemClock }: Deps, game: 
 /**
  * Holds files from a .zip against what their maker says about the game now, as another copy from GitHub would. New websites need
  * the same files once more. Which ones a version may use is fixed when it is
- * made, so what a person checked is what runs. A game from GitHub is copied from there again instead.
+ * made, so what a person checked is what runs. A game from GitHub is copied from there again instead. With `send` a copy that had to be
+ * made is sent in the same step, so nobody changes the game in between. Says whether there was one.
  */
-export async function copyFiles({ files, repository, clock = systemClock }: Deps, game: Game & Pick<MakerGame, "pendingPullId" | "livePullId" | "newestPullId">) {
-  const target = targetOf(game), from = game.pendingPullId ?? game.livePullId ?? game.newestPullId;
+export async function copyFiles({ files, repository, clock = systemClock }: Deps, game: Game & Pick<MakerGame, "pendingPullId" | "livePullId" | "newestPullId">, send = false) {
+  const target = targetOf(game, send), from = game.pendingPullId ?? game.livePullId ?? game.newestPullId;
   const was = from && await repository.scanned(from);
   if (!was) throw refused(pickMakerWords("en").questions.noPull);
   const { connectHosts, scan, ...facts } = was;
-  if (connectHosts.join() === target.connectHosts.join()) return repository.rescan(from, flagsOf(scan, target));
+  if (connectHosts.join() === target.connectHosts.join()) {
+    await repository.rescan(from, flagsOf(scan, target));
+    return false;
+  }
   const manifest = await repository.files(from);
   await landing(files, game, async (id, prefix) => {
     await each(manifest, async ({ path, bytes }) => {
@@ -136,4 +140,5 @@ export async function copyFiles({ files, repository, clock = systemClock }: Deps
     await repository.withPull(target, clock, store => store.land(pull, manifest, flagsOf(scan, target)));
     return pull;
   });
+  return true;
 }
