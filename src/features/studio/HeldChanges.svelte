@@ -47,7 +47,7 @@
     {#if game.sent}<strong>{r.sent}</strong>{#if edits}<p class="hint">{c.mine.checking}</p>{/if}
     {:else if edits}
       {#if open}<p role="status">{c.mine.asked}</p>{:else}<p class="hint">{c.mine.unasked}</p><SendButton slug={game.slug} seen={game.seen} label={asked?.ask ? c.mine.again : c.mine.ask} />{/if}
-    {:else if open}<a href={resolve("/make/" + game.slug + "/ok")}>{c.look}</a>
+    {:else if asked?.waits}<a href={resolve("/make/" + game.slug + "/ok")}>{c.look}</a>
     {:else}<SendButton slug={game.slug} seen={game.seen} label={r.change} />{/if}
   </div>
 {/if}

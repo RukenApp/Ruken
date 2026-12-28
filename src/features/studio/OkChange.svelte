@@ -15,7 +15,7 @@
   import type { MediaToOk } from "../games/games.browser.ts";
   import { post } from "./answers.ts";
   import type { Asked, Game, Summary } from "./rooms.ts";
-  import { changesIn, putIn } from "./said.ts";
+  import { changesIn, changeTitle, putIn } from "./said.ts";
   import SendBack from "./SendBack.svelte";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
@@ -26,9 +26,9 @@
     /** For the catalogue. */ sample?: { problem?: string; back?: string; sent?: boolean };
   } = $props();
   const words = getWords(), maker = pickMakerWords(words.locale), w = pickChangesWords(words.locale), p = w.page;
-  const live = $derived(game.state === "live"), by = $derived(asked.ask?.by ?? null), whose = $derived((part: keyof typeof asked.who) => p.change(asked.who[part] ?? (live ? null : by)));
+  const live = $derived(game.state === "live"), asks = $derived(!!asked.ask && !asked.ask.back), by = $derived(asks ? asked.ask!.by : null), whose = $derived((part: keyof typeof asked.who) => p.change(asked.who[part] ?? (live ? null : by)));
   const rows = $derived(changesIn({ live, parts: game.parts, before, after }, words, maker));
-  let busy = $state(false), problem = $state(untrack(() => sample.problem ?? "")), asks = $state(untrack(() => sample.back !== undefined)), sent = $state(untrack(() => !!sample.sent));
+  let busy = $state(false), problem = $state(untrack(() => sample.problem ?? "")), saying = $state(untrack(() => sample.back !== undefined)), sent = $state(untrack(() => !!sample.sent));
   let playing = $state<number>(), heading = $state<HTMLElement>(), sheet = $state<HTMLElement>();
   async function yes() {
     if (busy) return;
@@ -66,7 +66,7 @@
 <section class="studio rooms rk-solid" data-ok-change data-state={sent ? "back" : busy ? "sending" : problem ? "failed" : "ready"}>
   <div class="two">
     <div class="group top">
-      <h1 bind:this={heading} tabindex="-1">{live ? w.title.page(by, game.name) : w.title.first(by, game.name)}</h1>
+      <h1 bind:this={heading} tabindex="-1">{changeTitle(asked.ask, live, game.name, w)}</h1>
       <p>{sent ? w.sendBack.done(by) : p.lede}</p>
     </div>
     {#if !sent}
@@ -74,7 +74,7 @@
         {#if problem}<FieldError text={problem} />{/if}
         {#if agreed}<Button wide state={busy ? "busy" : "rest"} busyWord={p.busy} onclick={yes}>{p.yes}</Button>
         {:else}<a href={resolve("/make/" + game.slug + "/agreement")}>{p.deal}</a>{/if}
-        <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => asks = true}>{p.no(by)}</Button>
+        {#if asks}<Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => saying = true}>{p.no(by)}</Button>{/if}
       </div>
     {/if}
     <div class="panel changes" bind:this={sheet}>
@@ -129,7 +129,7 @@
     </div>
   </div>
 </section>
-<SendBack bind:open={asks} slug={game.slug} {by} sample={sample.back} onback={back} />
+<SendBack bind:open={saying} slug={game.slug} {by} sample={sample.back} onback={back} />
 {#if sent}<Toast message={w.sendBack.done(by)} stays={!!sample.sent} />{/if}
 
 <style>

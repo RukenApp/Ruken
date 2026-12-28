@@ -13,6 +13,7 @@
   import AskAgain from "./AskAgain.svelte";
   import GameAction from "./GameAction.svelte";
   import HeldChanges from "./HeldChanges.svelte";
+  import OwnerSaid from "./OwnerSaid.svelte";
   import InFeed, { type Pulse } from "./InFeed.svelte";
   import type { FanSetting } from "../creators/creators.browser.ts";
   import type { Closed } from "./extras.ts";
@@ -123,7 +124,7 @@
   {:else if game.state === "live"}
     <GameAction {game} action="take-off" bind:open={off} />
   {:else if view === "off"}
-    <GameAction {game} action="put-back" bind:open={put} inactive={discard} />
+    {#if asked?.waits}<OwnerSaid {asked} /><a href={resolve(base + "/ok")}>{pickChangesWords(locale).look}</a>{:else}<GameAction {game} action="put-back" bind:open={put} inactive={discard} />{/if}
     <GameAction {game} action="throw-away" bind:open={discard} inactive={put} />
   {:else if view === "waiting" && !game.everLive}
     <GameAction {game} action="throw-away" bind:open={discard} />

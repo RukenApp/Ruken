@@ -70,7 +70,7 @@ export interface GameStore extends AgreementStore {
   create(data: { name: string; slug: string; publicId: string; makerUserId: string }): Promise<{ id: string; slug: string }>;
   save(id: string, changes: Changes): Promise<void>;
   promoteMedia(id: string, at: Date): Promise<string[]>;
-  discardHeld(id: string): Promise<string[]>;
+  discardHeld(id: string, keepWho?: boolean): Promise<string[]>;
   /** Writes down who changed these parts of a live game, when a studio made it. */
   credit(id: string, parts: readonly Part[], at: Date): Promise<void>;
   /** Forgets who changed these parts, or all of them, as nothing in them waits any more. */

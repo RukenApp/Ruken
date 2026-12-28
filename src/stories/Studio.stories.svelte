@@ -59,7 +59,7 @@
     repoFullName: projects[0]!.fullName, languages: ["en", "es"], serverAreas: [], goodToKnow: [], clips: 3, pictures: 3, hosts: "", copied: true, missing: null };
   const studio = { id: "a".repeat(24), role: "edit" as const }, held = { ...game, parts: ["about" as const, "page_look" as const] }, who = { about: "Leo", page_look: "Leo" };
   const back = { by: "Mia", words: "Say what the wind does before you say how it feels. And use the new picture of the cliffs, not the old one." };
-  const ask = { by: "Leo", at: date, back: null }, edits = { edits: true, ask, who }, owner = { edits: false, ask, who }, returned = { ...edits, ask: { ...ask, back } };
+  const ask = { by: "Leo", at: date, back: null }, edits = { edits: true, waits: false, ask, who }, owner = { edits: false, waits: true, ask, who }, unasked = { ...owner, ask: null }, returned = { ...edits, ask: { ...ask, back } };
   const row = { id: "ask", by: "Leo", slug: game.slug, game: game.name, first: false, award: null, back: null };
   const unready = { ...game, state: "draft", everLive: false }, sentBack = { ...game, state: "sent_back", everLive: false };
   const nothing = { clips: [], pictures: [], posts: [], banner: null, look: null };
@@ -94,6 +94,7 @@
 <Story asChild name="okchange with everything there can be"><OkChange {...everything} asked={{ ...owner, ask: { ...ask, by: null }, who: {} }} agreed={false} /></Story>
 <Story asChild name="okchange for a game that was never out"><OkChange {...change} game={unready} media={{ ...nothing, pictures: change.media.pictures }} /></Story>
 <Story asChild name="okchange that changed since"><OkChange {...change} sample={{ problem: "It changed while you were looking. Look at it again." }} /></Story>
+<Story asChild name="okchange that nobody asked about"><OkChange {...change} asked={unasked} /></Story>
 <Story asChild name="backp"><OkChange {...change} sample={{ back: back.words }} /></Story>
 <Story asChild name="backp for someone who left"><OkChange {...change} asked={{ ...owner, ask: { ...ask, by: null }, who: {} }} sample={{ back: "" }} /></Story>
 <Story asChild name="okchange sent back"><OkChange {...change} sample={{ sent: true }} /></Story>
@@ -101,6 +102,8 @@
 <Story asChild name="live waiting for an Owner"><GameHome game={held} asked={edits} /></Story>
 <Story asChild name="live sent back by an Owner"><GameHome game={held} asked={returned} /></Story>
 <Story asChild name="live with changes for an Owner to look at"><GameHome game={held} asked={owner} /></Story>
+<Story asChild name="live with changes nobody asked about"><GameHome game={held} asked={unasked} /></Story>
+<Story asChild name="off with changes for an Owner to look at"><GameHome game={{ ...game, state: "taken_off" }} asked={unasked} /></Story>
 <Story asChild name="live while Ruken checks what someone changed"><GameHome game={{ ...held, sent: true }} asked={{ ...edits, ask: null }} /></Story>
 <Story asChild name="r-page for someone who can edit"><GamePageRoom game={{ ...held, parts: ["about", "files"] }} asked={edits} {answers} posts={[post]} /></Story>
 <Story asChild name="check for someone who can edit"><CheckList game={unready} asked={{ ...edits, ask: null }} {answers} agreed={false} acceptance="12% of games get in." report="clean" /></Story>

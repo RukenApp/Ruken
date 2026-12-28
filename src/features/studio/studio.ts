@@ -3,7 +3,7 @@ import { CALENDAR_ZONE, systemClock } from "../../lib/clock.ts";
 import { firstUnanswered, mergedAnswers, type MakerGame, type makerGames } from "../games/games.ts";
 import type { GameRow } from "./answers.ts";
 
-export { changesIn, type Change } from "./said.ts";
+export { changesIn, changeTitle, type Change } from "./said.ts";
 export { tally, unanswered } from "./extras.ts";
 export { awardTally, isFresh, nextStep } from "./awards.ts";
 export { kitSetUp } from "./kit-lines.ts";

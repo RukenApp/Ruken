@@ -47,7 +47,7 @@
         <a href={resolve(base)}>{r.home}</a>
       {:else if edits}
         {#if open}<p role="status">{c.mine.asked}</p>{:else}<SendButton slug={game.slug} seen={game.seen} label={asked?.ask ? c.mine.again : c.mine.ask} bind:status />{/if}
-      {:else if open}
+      {:else if asked?.waits}
         <a href={resolve(base + "/ok")}>{c.look}</a>
       {:else if !agreed}
         <a href={resolve(base + "/agreement")}>{w.deal}</a>

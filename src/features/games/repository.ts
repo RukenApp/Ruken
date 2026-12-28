@@ -192,8 +192,8 @@ export function reportRepository(clock: Clock, db = prisma()) {
   };
 }
 
-/** The parts of a game that hold more than one thing. */
-const SEVERAL: readonly Part[] = ["pictures", "updates", "wide_video", "upright_video"];
+/** The parts of a game that an Owner's change writes anew. The others hold more than one answer, and a change can leave the rest as it was. */
+const WHOLE: readonly Part[] = ["one_line", "about", "kind", "release", "files", "other_websites"];
 /** News, or a change to it, that players don't have yet. */
 const WAITS = { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } }, { heldPictureKey: { not: null } }] };
 
@@ -204,8 +204,8 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       if (!hand) return;
       const data = { byId: hand.personId, at };
       for (const part of new Set(parts)) {
-        // These hold more than one thing, so what someone else changed there is still in it after an Owner added to it.
-        const update = !hand.edits && SEVERAL.includes(part) ? {} : data;
+        // What someone else changed in the others is still in there after an Owner's change, so it stays theirs until an Owner looked at it.
+        const update = hand.edits || WHOLE.includes(part) ? data : {};
         await db.gameEdit.upsert({ where: { gameId_part: { gameId, part } }, create: { gameId, part, ...data }, update });
       }
     },
@@ -343,9 +343,9 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       }
       return removed;
     },
-    async discardHeld(gameId) {
+    async discardHeld(gameId, keepWho = false) {
       await this.dropAsk(gameId);
-      await this.uncredit(gameId);
+      if (!keepWho) await this.uncredit(gameId);
       const clips = await db.gameHeldClip.findMany({ where: { gameId }, select: { key: true } });
       const pictures = await db.gameHeldPicture.findMany({ where: { gameId }, select: { key: true } });
       const updates = await db.gameUpdate.findMany({ where: { gameId }, select: {
@@ -779,11 +779,12 @@ const askIn = ({ at, words, by, back }: AskRow) => ({ by: askerName(by), at, bac
 /** What an Owner is asked about a game, and who changed which part. Null for a maker's own game, where nobody asks. */
 export async function askedOf({ id, hand, makerUserId }: MakerGame): Promise<AskedOwner | null> {
   if (!hand) return null;
-  const [row, edits] = await Promise.all([
+  const [row, edits, waits] = await Promise.all([
     prisma().ownerAsk.findFirst({ where: { gameId: id, awardId: null }, select: askSelect }),
     prisma().gameEdit.findMany({ where: { gameId: id, byId: { not: makerUserId } }, select: { part: true, by: askerNamed } }),
+    !hand.edits && gameStore(prisma(), hand).othersWork(id),
   ]);
-  return { edits: hand.edits, ask: row && askIn(row), who: Object.fromEntries(edits.map(({ part, by }) => [part, askerName(by)!])) as Partial<Record<Part, string>> };
+  return { edits: hand.edits, waits, ask: row && askIn(row), who: Object.fromEntries(edits.map(({ part, by }) => [part, askerName(by)!])) as Partial<Record<Part, string>> };
 }
 
 const mediaAt = (key: string) => "/media/" + key;

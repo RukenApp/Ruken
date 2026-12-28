@@ -209,7 +209,8 @@ const unchecked = (game: MakerGame, clock: Clock) =>
   game.state === "live" ? null : game.changedAt ?? (game.state === "taken_off" ? null : now(clock));
 
 async function leaveLive(store: GameStore, game: MakerGame, state: "taken_off" | "taken_down", reason: string | null, clock: Clock) {
-  const keys = await store.discardHeld(game.id);
+  // What was changed in a game that isn't live goes nowhere, so an Owner still has it to look at once it is back.
+  const keys = await store.discardHeld(game.id, game.state !== "live");
   if (game.heldBannerKey) keys.push(game.heldBannerKey);
   await store.save(game.id, {
     state, stateReason: reason, ...clearedHeld, changedAt: unchecked(game, clock), toFix: [], pendingPullId: null, pendingSince: null,
@@ -248,6 +249,7 @@ async function changeField(store: GameStore, game: MakerGame, key: SingleField, 
   if (game.state === "draft") {
     await store.save(game.id, { ...fields, ...(typeof value === "boolean" && { playsOffline: value }),
       changedAt: changed(game, clock) });
+    await store.credit(game.id, ["facts"], now(clock));
     return;
   }
   // A maker switching a live game to online play can choose its servers first.
@@ -484,7 +486,10 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
     putBack: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
       forOwner(game);
       if (game.state !== "taken_off") throw new GameError(w.off);
-      if (!canPutBack(game)) return send(store, game, clock, false);
+      if (!canPutBack(game)) {
+        await mustLook(store, game);
+        return send(store, game, clock, false);
+      }
       return store.save(game.id, { state: "live" });
     }),
     throwAway: (slug: string, userId: string) => own(slug, userId, async (store, game) => {

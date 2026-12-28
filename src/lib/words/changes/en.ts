@@ -8,6 +8,8 @@ export const words = {
   title: {
     page: (name: string | null, game: string) => `${who(name)} changed ${of(game)} page`,
     first: (name: string | null, game: string) => `${who(name)} wants to send ${game} for a check`,
+    /** Nobody asked, or an Owner sent it back already. */
+    new: (game: string) => `What's new in ${game}`,
     award: (name: string | null, award: string, game: string) => `${who(name)} wrote "${award}" for ${game}`,
   },
   needs: "It needs your OK before we check it.", needsLine: "Needs an Owner's OK before we check it", look: "Look at it",
@@ -43,7 +45,8 @@ export const words = {
     up: "Players already see that. Ask an Owner to take it out.", changed: "It changed while you were looking. Look at it again.",
     why: "Say what should change.", long: "Keep it to 300 letters.", gone: "Nothing here needs an Owner's OK now.",
     off: "An Owner took this game off Ruken, so only an Owner can change it now.", left: "You can't change this game any more.",
-    look: "Someone else on your team changed this game too. Look at it in Studio, and send it from there.",
+    award: "Look at what it says in Studio, and send it from there.",
+    look: "Someone else on your team changed this game too. Look at what's new on the game in Studio, and send it from there.",
   },
   cli: { ok: (game: string) => `Sent ${game} for a check.`, back: "Sent back.", none: "Nothing in this studio needs an Owner's OK.", ownStudio: "You're working in your own studio, so nothing there needs an Owner's OK." },
 } as const;

@@ -3,8 +3,8 @@ import type { Part } from "./questions.ts";
 
 /** What someone who can edit asked an Owner. `by` is null once they left the team, and `back` is what an Owner wrote when they sent it back. */
 export interface OwnerAsk { by: string | null; at: Date; back: { by: string | null; words: string } | null }
-/** A studio's game as its team works on it: whether who looks can only edit, what an Owner is asked, and who changed each part that waits. */
-export interface AskedOwner { edits: boolean; ask: OwnerAsk | null; who: Partial<Record<Part, string>> }
+/** A studio's game as its team works on it: whether who looks can only edit, whether an Owner has to look at it first, what an Owner is asked, and who changed each part that waits. */
+export interface AskedOwner { edits: boolean; /** For an Owner: someone else's work is in it, so it goes for a check only from the page that shows what is new. */ waits: boolean; ask: OwnerAsk | null; who: Partial<Record<Part, string>> }
 
 interface Colours { colours: string[]; font: keyof typeof fonts }
 /** The clips, pictures, news and look an Owner says yes to. `was` and `now` are what players see until then, where they see something. */

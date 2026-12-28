@@ -182,7 +182,10 @@ it("asks about each achievement by itself, which only an Owner sends", () => ins
   expect(await edit("leo", true)).toMatchObject([{ award: { id: award.id }, back: { by: "mia", words: "Which marsh?" } }]);
   await leo.change({ id: award.id }, { how: "Finish the Foggy Marsh without touching water." });
   await leo.send({ id: award.id });
-  await mia.send({ id: award.id });
+  // Nothing says who wrote it, so an Owner's send without what they read of it is stopped, asked or not.
+  await expect(mia.send({ id: award.id })).rejects.toMatchObject({ status: 409, message: "Look at what it says in Studio, and send it from there." });
+  await expect(mia.send({ id: award.id }, { code: "dry-feet", name: "Dry feet", how: "Something older.", secret: false })).rejects.toMatchObject({ status: 409 });
+  await mia.send({ id: award.id }, { code: "dry-feet", name: "Dry feet", how: "Finish the Foggy Marsh without touching water.", secret: false });
   expect(await state()).toBe("waiting");
   expect(await edit("mia", false)).toEqual([]);
   await expect(leo.change({ id: award.id }, { how: "Sneaked in." })).rejects.toMatchObject({ status: 409 });
@@ -291,11 +294,49 @@ it("stops a terminal's send of a game that isn't live too, until an Owner saw wh
   await db.game.update({ where: { id }, data: { state: "live", about: out.about, toFix: [], pendingSince: null, pendingPullId: null, changedAt: null } });
 }));
 
-it("takes a yes only to an ask nobody answered yet", () => inside(async () => {
-  await save(leos(), "about", { about: "Second thoughts." });
+it("keeps every answer someone else changed theirs, also after an Owner changed the one beside it, until an Owner looked", () => inside(async () => {
+  const out = await row(), root = { files } as never, look = async () => mias().mustLook(await ofGame(mias())).then(() => "sends", () => "looks");
+  const field = (key: Parameters<ReturnType<typeof by>["changeField"]>[2], value: unknown, other: typeof key, second: unknown) =>
+    [() => leos().changeField(slug, fern, key, value), () => mias().changeField(slug, fern, other, second)] as const;
+  const everywhere = [
+    field("players", ["alone"], "languages", ["en"]), field("languages", ["en", "es"], "plays", ["touch"]), field("plays", ["gamepad", "touch"], "offline", true),
+    field("offline", false, "alsoTrue", []), field("alsoTrue", [], "players", ["alone"]),
+    [() => leos().declareRating(slug, fern, "age_18", ["gore"]), () => mias().declareRating(slug, fern, undefined, ["gore", "drugs"])],
+    [() => save(leos(), "about", { about: "Leo's own words." }), () => mias().changeField(slug, fern, "languages", ["en"])],
+  ] as const;
+  const parts = { controls: out.controls, playerModes: out.playerModes, languages: out.languages, playsOffline: out.playsOffline, goodToKnow: out.goodToKnow, serverAreas: out.serverAreas, about: out.about,
+    ageRating: out.ageRating, contentMarks: out.contentMarks, contentAnswers: out.contentAnswers ?? Prisma.DbNull };
+  for (const state of ["draft", "sent_back", "live"] as const) for (const [n, [leo, mia]] of everywhere.entries()) {
+    await db.gameEdit.deleteMany({ where: { gameId: id } });
+    await db.game.update({ where: { id }, data: { ...parts, contentAnswers: Prisma.DbNull, state, toFix: [], heldAnswers: Prisma.DbNull, heldAgeRating: null, heldContentMarks: [], pendingSince: null } });
+    const at = `${state} ${n}`;
+    expect(await look(), at).toBe("sends");
+    await leo();
+    expect(await look(), at).toBe("looks");
+    await mia();
+    expect(await look(), at).toBe("looks");
+    // A page that only names what changed can't send it either, even when it shows the newest version.
+    const game = await ofGame(mias());
+    await expect(sendGame(root, mias(), game, game.changedAt)).rejects.toMatchObject({ status: 409 });
+    expect((await askedOf(game))?.waits, at).toBe(true);
+    expect((await askedOf(await ofGame(leos())))?.waits, at).toBe(false);
+  }
+  // An Owner who writes a whole part anew left nothing of Leo's in it.
+  await mias().takeBackHeld(slug, fern);
+  await save(leos(), "about", { about: "Leo's." });
+  await save(mias(), "about", { about: "Mia's." });
+  expect(await look()).toBe("sends");
+  await mias().takeBackHeld(slug, fern);
+  await db.gameEdit.deleteMany({ where: { gameId: id } });
+  await db.game.update({ where: { id }, data: { ...parts, changedAt: null } });
+}));
+
+it("takes a yes only to someone else's work, as it was on the screen", () => inside(async () => {
+  await save(mias(), "about", { about: "Mia's own." });
   const root = { files } as never, yes = async (seen: Date | null) => sendGame(root, mias(), await ofGame(mias()), seen, true);
   const gone = { status: 409, message: "Nothing here needs an Owner's OK now." };
   await expect(yes((await ofGame(mias())).changedAt)).rejects.toMatchObject(gone);
+  await save(leos(), "about", { about: "Second thoughts." });
   await leos().askOwner(slug, fern);
   const { changedAt } = await ofGame(mias());
   clock.advance(1000);
@@ -303,8 +344,9 @@ it("takes a yes only to an ask nobody answered yet", () => inside(async () => {
   // Another Owner had it open before it went back.
   await expect(yes(changedAt)).rejects.toMatchObject({ status: 409, message: "It changed while you were looking. Look at it again." });
   await expect(mias().sendLiveChanges(slug, fern, undefined, changedAt)).rejects.toMatchObject({ status: 409 });
-  await expect(yes((await ofGame(mias())).changedAt)).rejects.toMatchObject(gone);
   expect((await row()).pendingSince).toBeNull();
+  // Nobody asks any more, and an Owner who looks can still say yes to it.
+  expect(await askedOf(await ofGame(mias()))).toMatchObject({ waits: true, ask: { back: { words: "Not yet." } } });
   await leos().takeBackHeld(slug, fern);
 }));
 

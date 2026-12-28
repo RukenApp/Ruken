@@ -184,7 +184,8 @@ it("lets an Owner's key answer what someone who can edit changed, and never that
   expect((await call("ada", C, answerChange, { do: "ok", game: "reed-run", seen: new Date(0).toISOString() }))[0]).toBe(409);
   for (const body of [{ do: "ok", game: "reed-run" }, { do: "nod", game: "reed-run" }, { do: "send-back", game: "reed-run" }]) expect((await call("ada", C, answerChange, body))[0]).toBe(400);
   expect((await call("ada", C, answerChange, { do: "send-back", game: "reed-run", words: "Say why it's windy." }))[0]).toBe(200);
-  expect((await call("ada", one, changes))[0]).toBe(409);
+  // Nobody asks now, and what is new in it can still be read.
+  expect(await call("ada", one, changes)).toMatchObject([200, { title: "What's new in Reed Run", lines: [{ after: "Reeds in the wind." }] }]);
   expect(await call("eli", C, changes)).toMatchObject([200, { changes: [{ back: "Say why it's windy." }] }]);
 });
 
