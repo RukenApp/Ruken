@@ -20,6 +20,18 @@ export const words = {
     title: "Your studios", line: "Pick the one you want to work in.", own: "Just you", row: (role: string, n: number) => `${role} · ${games(n)}`,
     now: "You work here now", start: "Start a new studio", team: (studio: string) => `${of(studio)} team`,
   },
+  /** A studio Ruken paused, for its team. */
+  paused: {
+    title: (studio: string) => `${studio} is paused`, closed: (studio: string) => `${studio} is closed`, row: (role: string) => `${role} · paused by Ruken`,
+    askOwner: "Its Owners know why.", stays: "Its games stay where they are. The studio opens again by itself.", leaveLine: "If it opens again, an Owner can ask you back.",
+    // As the page of a paused account says them (words/site, `held`), which only the pages about the site may read.
+    until: (day: string) => `Until ${day}.`, forGood: "It's closed for good.", why: "Why",
+    reasons: {
+      hateful: "Being mean or hateful", sexual: "Sexual content", scam: "A scam, or taking people's info", copied: "Copying someone else's work",
+      harassment: "Going after someone", fraud: "Fraud", threats: "Threats", other: "Breaking our rules",
+    },
+    asked: "We'll look again. We'll tell you soon.", kept: "We looked again. Our call stands.", help: "Get help",
+  },
   start: {
     title: "What's your studio called?", line: "A new studio has its own page, games and team. Your own page and games stay as they are.",
     name: "Studio name", address: "Its address", hint: (handle: string) => `Its page: ruken.io/@${handle || "..."}`,
@@ -27,7 +39,7 @@ export const words = {
   },
   team: {
     title: (studio: string) => `${of(studio)} team`, count: people, back: "Your games", you: (name: string) => `${name} (you)`,
-    shown: "shown on the page", hidden: "hidden from the page", show: "Show me on the studio's page",
+    shown: "shown on the page", hidden: "hidden from the page", show: "Show me on the studio's page", young: "You aren't on the studio's page while you're under 18.",
     invite: "Invite someone", waiting: (role: string) => `${role} · waiting for a yes`, takeBack: "Take back", takeBackOf: (name: string) => `Take back the invite to ${name}`,
     change: (name: string) => `Change what ${name} can do`, who: "Who can do what", page: "The studio's page",
     money: "Being on the team never changes anyone's share of the money.", leave: (studio: string) => `Leave ${studio}`,
@@ -57,13 +69,14 @@ export const words = {
     title: (by: string, studio: string) => `${by} asked you to join ${studio}`,
     as: { owner: "You'd be an Owner. You can change everything, including the team, prices and taking a game off Ruken.",
       numbers: "You'd see the studio's numbers and reviews. You can't change anything." },
-    seen: "Your name and photo show on the studio's page. You can turn that off any time.",
+    seen: "Your name and photo show on the studio's page. You can turn that off any time.", seenYoung: "The team can see your name. You aren't on the studio's page while you're under 18.",
     yes: (studio: string) => `Join ${studio}`, no: "No thanks", busy: "Joining",
     gone: "This invite was taken back", goneLine: "Ask whoever sent it if you think that's a mistake.", inbox: "Back to your inbox", inboxName: "Inbox",
   },
   notice: {
     asked: (by: string, studio: string) => `${by} asked you to join ${studio}`, askedLine: "See what you could do there",
     handed: (studio: string) => `You're an Owner of ${studio} now`, handedLine: "You can change everything there.",
+    held: (studio: string) => `Ruken paused ${studio}`, back: (studio: string) => `${studio} is back`, warned: (studio: string) => `${studio} got a warning`,
     joined: (name: string) => `${name} joined the team`,
   },
   wrong: {
@@ -74,5 +87,9 @@ export const words = {
     last: "Say who takes over first.", gone: "That changed while you were looking. Load the page again.", many: "That's a lot at once. Wait a while and try again.",
     failed: "That didn't go through. Check your Wi-Fi or data, then try again.", signedOut: "You're signed out. Sign in and try again.",
   },
-  cli: { numbersOnly: "You can only see numbers in this studio. Ask an Owner to change something." },
+  cli: {
+    ownStudio: "You're working in your own studio, which has no team. Run npx ruken studios to see the others.", noStudio: "You can't work in a studio by that name. Run npx ruken studios to see yours.",
+    noInvite: "There's no invite from that studio. Run npx ruken invites to see yours.", noMember: "There's nobody by that name on the team, or you can't change them here.",
+    numbersOnly: "You can only see numbers in this studio. Ask an Owner to change something.",
+  },
 } as const;

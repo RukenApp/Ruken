@@ -4,6 +4,6 @@ import type { Actions } from "./$types";
 export const actions: Actions = {
   default: async event => {
     const { edit, text } = await submission(event);
-    return finish(await edit.takeDown(text("value")));
+    return finish(event, await edit.takeDown(text("value")));
   },
 };

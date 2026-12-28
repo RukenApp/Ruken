@@ -101,7 +101,9 @@ it("opens the maker's own test for a studio's owners, and not for someone who se
     const { token } = await at().linkOf(await mine());
     const on = (role: "owner" | "numbers") => ({ ...stranger, teams: [{ id: maker.userId, name: "Pixel", handle: null, role, working: false }] });
     expect(await at().open(token, on("owner"))).toEqual({ to: "own", slug });
-    expect(await at().open(token, on("numbers"))).toEqual({ to: "page", slug, soon: true });
+    expect(await at().open(token, on("numbers"))).toEqual({ to: "page", slug, soon: false });
+    // So does a playtester who was asked onto the team since.
+    expect(await at().open(token, { ...on("numbers"), userId: player.userId })).toEqual({ to: "page", slug, soon: false });
     expect(await at(later(7)).open(token, on("owner"))).toEqual({ to: "renew", slug });
     expect(await at(later(7)).open(token, on("numbers"))).toEqual({ to: "stopped" });
     await expect(opening(token, on("owner"))).rejects.toMatchObject({ status: 303, location: "/make/" + slug + "/play?from=try" });

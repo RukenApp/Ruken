@@ -9,6 +9,7 @@
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
   import EditorForm from "./EditorForm.svelte";
   import TakenDown from "./TakenDown.svelte";
+  import { kept } from "./keep.ts";
   import type { EditorPage } from "./ports.ts";
 
   let { profile }: { profile: EditorPage } = $props();
@@ -46,7 +47,7 @@
     <nav aria-label={w.title}>
       {#each rooms as room (room.id)}
         {@const check = room.id === "photo" || room.id === "banner" ? profile.checks[room.id]?.state : room.id === "name" ? profile.hid.name : room.id === "about" ? profile.hid.line : null}
-        <a data-check={check} href={room.id === "links" ? resolve("/make/page/links") : resolve("/make/page/[room]", { room: room.id })} aria-label={check ? w.rooms[room.id] + ". " + room.line : w.rooms[room.id]}>
+        <a data-check={check} href={resolve(kept(`/make/page/${room.id}`))} aria-label={check ? w.rooms[room.id] + ". " + room.line : w.rooms[room.id]}>
           {#if room.id === "photo" && profile.photo}
             <Row title={w.rooms.photo} line={room.line}>
               {#snippet picture()}<Face src={profile.photo ?? undefined} name={profile.name} />{/snippet}
@@ -62,7 +63,7 @@
       <a class="see" href={resolve("/[handle=at]", { handle: "@" + profile.handle })}>{w.see}</a>
     {/if}
     <p>{w.opened(profile.views)}</p>
-    {#if profile.listed}<a class="take" href={resolve("/make/page/take-down")}>{w.takeDown}</a>{/if}
+    {#if profile.listed}<a class="take" href={resolve(kept("/make/page/take-down"))}>{w.takeDown}</a>{/if}
   {/snippet}
 </EditorForm>
 

@@ -2,6 +2,7 @@ import { chicagoDayOf, systemClock } from "../../../lib/clock.ts";
 import type { RateLimitResult } from "../../../lib/server/rate-limit.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
 import { namesOf, recordLines, type Press, type RecordLine, type RecordShow, type See } from "../../record/record.ts";
+import { selvesOf } from "../../accounts/accounts.ts";
 import { GameError } from "../../games/games.ts";
 import { FIX_ASK, holdsNamed } from "../../money/money.ts";
 import { empty, ownOf, type Decider, type Own, type Whose } from "../../actions/actions.ts";
@@ -24,7 +25,7 @@ export const pressOf = (access: Pick<Access, "staff" | "power">, powers: readonl
   ({ ...byline(access), still: tx => stillOnStaff(tx, access.staff), alone: (whose, tx) => aloneWith(powers, whose, tx) });
 /** Why a page has no buttons for this person, or null when they may decide. The press asks again. */
 export async function ownFor({ staff, power }: Pick<Access, "staff" | "power">, whose: Whose, powers: readonly Power[] = [power]): Promise<Own> {
-  const own = ownOf(whose, staff.userId);
+  const own = ownOf(whose, await selvesOf(staff.userId));
   return own && await aloneWith(powers, whose) ? null : own;
 }
 

@@ -1,0 +1,46 @@
+// What a maker's Numbers count beyond the plays themselves (slice 4b): what brought somebody to a play and what they played on,
+// and how each clip did in the feed. Neither table gets a row on ruken.io before the day in DEEPER_SINCE (src/features/games/deeper.ts).
+
+/// What somebody was on when they pressed Play. `feed` is a clip itself, and `feed_page` the game page that a clip opened: a maker
+/// reads them as one. `friend` is Your turn.
+enum CameFrom {
+  feed
+  feed_page
+  maker_page
+  friend
+  search
+  other
+}
+
+enum PlayedOn {
+  phone
+  tablet
+  computer
+}
+
+/// What brought one play, and what it was played on. Only a signed-in person's play that Numbers counts has one. It goes with the
+/// person's account, and the play stays.
+model PlayCame {
+  sessionId String   @id
+  source    CameFrom
+  device    PlayedOn
+
+  session PlaySession @relation(fields: [sessionId], references: [id], onDelete: Restrict)
+}
+
+/// How one clip did in the feed on one Chicago day, as counts, never who. `clip` is its file's name, so a new video starts at zero.
+/// SQL: CHECKs "ClipDay_clip_check" (the shape and 16 hex) and "ClipDay_counts_check" (none below zero).
+model ClipDay {
+  gameId  String
+  clip    String
+  day     DateTime @db.Date
+  shown   Int      @default(0)
+  /// How often it played for 3 seconds.
+  watched Int      @default(0)
+  /// How often Play was tapped on it.
+  played  Int      @default(0)
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
+
+  @@id([gameId, clip, day])
+}

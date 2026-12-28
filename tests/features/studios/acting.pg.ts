@@ -7,6 +7,9 @@ import { load as numbersPage } from "../../../src/routes/make/[game]/numbers/+pa
 import { GET as list } from "../../../src/routes/api/v1/games/+server.ts";
 import { DELETE as throwAway, GET as read } from "../../../src/routes/api/v1/games/[game]/+server.ts";
 import { GET as numbers } from "../../../src/routes/api/v1/games/[game]/numbers/+server.ts";
+import { GET as studios, PUT as use } from "../../../src/routes/api/v1/studios/+server.ts";
+import { GET as team, POST as change } from "../../../src/routes/api/v1/studios/team/+server.ts";
+import { GET as invites, POST as answer } from "../../../src/routes/api/v1/studios/invites/+server.ts";
 import { GET as github } from "../../../src/routes/api/v1/github/+server.ts";
 import { booksIn } from "../../support/books.ts";
 import { address } from "../../support/worker.ts";
@@ -73,6 +76,24 @@ it("opens the Studio's addresses as the studio for its Owner, and everything els
   expect(await visit("stranger", "/make/[game]/store")).toMatchObject({ as: "stranger", studio: undefined });
 });
 
+it("saves for the one a page was opened for, whichever they work in by then", async () => {
+  await db.user.create({ data: { id: "moss", name: "Moss", email: "studio-moss@studio.invalid", makerPage: { create: { handle: "moss", name: "Moss", listed: true } }, studio: { create: { startedAt: new Date() } } } });
+  await db.studioMember.create({ data: { studioId: "moss", userId: "mia", role: "owner", joinedAt: new Date() } });
+  const save = (who: string, id: string, as: string) => visit(who, id, { method: "POST", path: id + "?as=" + as });
+  for (const id of ["/make/page", "/make/page/[room]", "/api/make/new", "/api/make/page/banner", "/make"]) {
+    expect(await save("mia", id, "moss"), id).toMatchObject({ status: 200, as: "moss", person: "mia" });
+    expect(await save("mia", id, "me"), id).toMatchObject({ status: 200, as: "mia" });
+    // Theirs no more, or never. It is saved nowhere, and never to their own page.
+    for (const who of ["mia", "stranger"]) expect((await save(who, id, "gone")).as, id).toBeUndefined();
+    expect((await save("stranger", id, "moss")).as, id).toBeUndefined();
+    expect(await save("stranger", id, "me"), id).toMatchObject({ status: 200, as: "stranger" });
+  }
+  // A game says whose it is by itself, and an address that isn't for making games asks nobody.
+  expect(await visit("mia", "/make/[game]/store", { path: "/make/moss-run/store?as=moss" })).toMatchObject({ as: "fern" });
+  expect(await visit("stranger", "/feed", { path: "/feed?as=moss" })).toMatchObject({ status: 200, as: "stranger" });
+  await db.studioMember.deleteMany({ where: { studioId: "moss" } });
+});
+
 it("lets someone who sees numbers read those, and leads every other address back", async () => {
   for (const id of ["/make", "/make/[game]", "/make/[game]/numbers", "/make/[game]/reviews"]) expect(await visit("leo", id), id).toMatchObject({ status: 200, as: "fern", person: "leo" });
   for (const [id, to] of [["/make/new", "/make"], ["/make/page", "/make"], ["/make/inbox", "/make"], ["/make/[game]/store", "/make/moss-run"], ["/make/[game]/[question=question]", "/make/moss-run"]] as const) {
@@ -98,8 +119,35 @@ it("never gives what a game earned to someone who sees numbers", async () => {
   await db.ledgerPeriod.createMany({ data: [{ period }], skipDuplicates: true });
   await db.moneyIn.create({ data: { kind: "extra", sourceId: sale, paymentId: "in-" + sale, gameId: id, makerUserId: "fern", period, cents: 499, taxCents: 0, feeCents: 44, makersCents: 319, rukenCents: 136, rules: 1, at } });
   const load = numbersPage as never, owner = await visit("mia", "/make/[game]/numbers", { game: id, load }), looker = await visit("leo", "/make/[game]/numbers", { game: id, load });
-  expect(owner.data).toMatchObject({ looks: false, earned: { cents: 319 } });
-  expect(looker.data).toMatchObject({ looks: true, earned: null });
+  expect(owner.data).toMatchObject({ looks: false, earned: { cents: 319 }, made: { extras: [{ cents: 319 }] } });
+  expect(looker.data).toMatchObject({ looks: true, earned: null, made: null });
+});
+
+it("shows a computer's key the team, and lets it change that as far as the site does, but for making an Owner", async () => {
+  const inside = databasePerRequest(() => db as never, () => {});
+  const call = async (who: string, id: string, run: unknown, method = "GET", body?: object, production = false) => {
+    const url = new URL(origin + id), headers = { authorization: "Bearer " + keyOf(who), "content-type": "application/json", ...(body && { "content-length": String(JSON.stringify(body).length) }) };
+    const root = { opensAt: null, auth: { production, secret, baseURL: origin }, files: {}, services: {} };
+    const event = { url, request: new Request(url, { method, headers, body: body && JSON.stringify(body) }), route: { id }, params: {}, locals: { root } };
+    const response = await inside({ event: {} as never, resolve: async () => (run as (event: never) => Promise<Response>)(event as never) });
+    return [response.status, await response.json()] as const;
+  };
+  const S = "/api/v1/studios", T = S + "/team", I = S + "/invites", names = (rows: { handle: string }[]) => rows.map(({ handle }) => handle);
+  expect(await call("mia", S, studios)).toMatchObject([200, { studios: [{ handle: "mia", now: false }, { handle: "fern", role: "owner", now: true }] }]);
+  expect((await call("mia", T, team))[1]).toMatchObject({ studio: "Fern", asked: [] });
+  expect(await call("stranger", T, team)).toMatchObject([409, { problem: expect.stringContaining("your own studio") }]);
+  // Whoever sees numbers sees the team too, and changes nothing.
+  expect((await call("leo", T, team))[0]).toBe(200);
+  expect((await call("leo", T, change, "POST", { do: "invite", who: "stranger" }))[0]).toBe(403);
+  const [status, said] = await call("mia", T, change, "POST", { do: "invite", who: "@stranger", role: "owner" });
+  expect([status, said.asked]).toEqual([200, [{ handle: "stranger", name: "stranger", role: "numbers" }]]);
+  expect(await call("stranger", I, invites)).toEqual([200, { invites: [{ handle: "fern", studio: "Fern", by: "mia", role: "numbers" }] }]);
+  expect((await call("stranger", I, answer, "POST", { studio: "nobody", yes: true }))[0]).toBe(404);
+  expect(await call("stranger", I, answer, "POST", { studio: "fern", yes: true })).toEqual([200, { invites: [] }]);
+  expect(await call("stranger", S, use, "PUT", { studio: "me" })).toMatchObject([200, { studios: [{ handle: "stranger", now: true }, { handle: "fern", now: false }] }]);
+  expect((await call("stranger", S, use, "PUT", { studio: "leo" }))[0]).toBe(404);
+  expect(names((await call("mia", T, change, "POST", { do: "remove", who: "stranger" }))[1].people)).toEqual(["mia", "leo"]);
+  for (const body of [{ do: "remove", who: "mia" }, { do: "owner", who: "leo" }, {}]) expect((await call("mia", T, change, "POST", body))[0]).toBe(409);
 });
 
 it("holds a computer's key to the same", async () => {

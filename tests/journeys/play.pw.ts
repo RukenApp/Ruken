@@ -37,7 +37,7 @@ test("a game loads in a cross-origin sandboxed iframe with draggable R tab, Play
     await button(words.common.back).click();
     await waitForState(page.locator("[data-current=true] .clip"), "playing");
     await button(words.play.play).click();
-    await expect(page).toHaveURL("/play/test-orbit-hop");
+    await expect(page).toHaveURL("/play/test-orbit-hop?by=feed");
     const frame = await playing(page);
     const game = frame.contentFrame().locator("html");
     await expect(frame).toHaveAttribute("sandbox", "allow-scripts allow-same-origin allow-pointer-lock");

@@ -37,7 +37,7 @@
     {#if asked.people.length}<div class="faces" aria-hidden="true">{#each asked.people as person, i (i)}<Face name={person.name} src={person.photo ?? undefined} />{/each}</div>{/if}
     <h1 bind:this={heading} tabindex="-1">{j.title(asked.by, asked.studio)}</h1>
     <p>{j.as[asked.role]}</p>
-    <p class="hint">{j.seen}</p>
+    <p class="hint">{asked.young ? j.seenYoung : j.seen}</p>
     {#if problem}<FieldError text={problem} />{/if}
     <div class="group">
       <Button wide state={busy === "yes" ? "busy" : busy ? "disabled" : "rest"} busyWord={j.busy} onclick={() => answer("yes")}>{j.yes(asked.studio)}</Button>
