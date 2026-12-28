@@ -5,7 +5,7 @@ import type { FileStore } from "../../lib/files/store.ts";
 import { deleteOrNote, lookGoesOn } from "../record/record.ts";
 import type { AccountDatabase, AccountTx } from "./repository.ts";
 import {
-  beginDeletion, cancelDeletion, dueDeletions, accountFiles, finishDeletion, leaveGames, stalePreviewUsers, claimPreview,
+  beginDeletion, cancelDeletion, dueDeletions, accountFiles, finishDeletion, leaveGames, clearVersions, leftVersions, stalePreviewUsers, claimPreview,
   startPurge, unlessLocked,
 } from "./repository.ts";
 
@@ -106,11 +106,15 @@ export async function purgeDueAccounts(deps: PurgeDeps): Promise<number> {
       failures++;
     }
   }
+  // A version that someone still played when its maker's account went.
+  let left = 0;
+  for (const folder of await leftVersions(prisma, now)) await deps.files.deleteAll(folder).catch(() => { left += 1; });
   // The run still fails loudly, so the daily job's address answers an error and Cloudflare shows the run as failed.
   if (failures > 0)
     throw new Error(
       `${String(failures)} account(s) could not be deleted; ${String(finished)} were.`,
     );
+  if (left > 0) throw new Error(`${String(left)} old version(s) of games could not be deleted. The next run will retry them.`);
   return finished;
 }
 
@@ -145,7 +149,7 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
   }, { timeout: 60_000 });
   if (!games) return false;
   if (games === "waits") return games;
-  const { removed, live, folders } = games;
+  const { removed, live, folders, copies } = games;
   for (const folder of folders) await files.deleteAll(folder);
   // Delete these files while the request is open. Until a file is gone its row still holds its key, so the next run finishes one that fails.
   // A retry can safely delete a missing file.
@@ -162,9 +166,13 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
   });
   // Every other version of a live game: older ones, one that waits, one never sent, and what is left of a copy that stopped halfway, which
   // no row names. So the bucket is asked what is there.
-  for (const { folder, keep } of live) {
-    const versions = new Set((await files.list(folder)).map(key => key.slice(0, key.indexOf("/", folder.length) + 1)));
-    for (const version of versions) if (version !== keep) await files.deleteAll(version);
+  for (const game of live) {
+    const folder = `files/${game.publicId}/`;
+    await clearVersions(prisma, game, now, async keep => {
+      const versions = new Set((await files.list(folder)).map(key => key.slice(0, key.indexOf("/", folder.length) + 1)));
+      for (const version of versions) if (!keep.has(version)) await files.deleteAll(version);
+    });
+    await files.deleteAll(`uploads/${game.publicId}/`);
   }
   // `leaveGames` took these out of their games, so none is locked from here on. One that was before keeps its file until that has moved, and the hourly job deletes what is left of it.
   for (const publicId of removed) {
@@ -176,7 +184,7 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
     await deleteOrNote(files, [`clips/${publicId}/`, `pictures/${publicId}/`], now, prisma);
   }
 
-  return finishDeletion(prisma, id, userId, now, deps.secret, removed, money.closeMoney);
+  return finishDeletion(prisma, id, userId, now, deps.secret, removed, money.closeMoney, copies);
 }
 
 // The seed has already checked every account. Restrict each claim again, so unrelated
