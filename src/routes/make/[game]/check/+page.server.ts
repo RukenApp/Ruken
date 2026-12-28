@@ -14,7 +14,7 @@ export const actions: Actions = {
     const { userId, game } = await owned(event, event.params.game);
     const form = await event.request.formData();
     try {
-      await createChecks(event.locals.root).askAgain(userId, game.slug, form.get("words"), newGamesOpen);
+      await createChecks(event.locals.root).askAgain(userId, game.slug, form.get("words"), newGamesOpen, game.hand);
     } catch (e) {
       if (!(e instanceof GameError)) throw e;
       return fail(e.status, { problem: e.message });

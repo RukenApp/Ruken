@@ -29,6 +29,7 @@
   let step: Step = "rest";
   const room = $derived(steps.find(key => key === now));
   let draft = $state<Look>(untrack(() => editor.look));
+  let unsent = $state(false);
   let saved = $state<Look>(untrack(() => editor.look));
   let held = $state(untrack(() => editor.held));
   let rejected = $state(untrack(() => editor.rejected));
@@ -102,6 +103,8 @@
         problem = error?.problem ?? w.failed;
         now = "failed";
       } else {
+        // In a studio it can wait with what someone else changed, for an Owner to send.
+        unsent = !!(response.status === 200 && ((await response.json().catch(() => null)) as { unsent?: boolean } | null)?.unsent);
         saved = draft;
         now = file ? "held" : "saved";
         if (file) {
@@ -149,7 +152,7 @@
     </header>
     <div class="body" bind:this={body} inert={busy}>
       {#if problem || now === "failed"}<p role="alert">{problem || w.failed}</p>{/if}
-      {#if done}<p role="status">{editor.edits ? pickChangesWords(words.locale).mine.saved : now === "held" ? w.waiting : w.saved}</p>{/if}
+      {#if done}<p role="status">{editor.edits ? pickChangesWords(words.locale).mine.saved : unsent ? pickChangesWords(words.locale).mine.unsent : now === "held" ? w.waiting : w.saved}</p>{/if}
       {#if !room || room === "colours"}
         {#if !room}<strong class="colors">{w.colors}</strong>{:else}<p>{w.book}</p>{/if}
         <div class="sets">

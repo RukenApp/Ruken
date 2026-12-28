@@ -1,7 +1,8 @@
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
-import { ownGameOr404 } from "./own-game.ts";
+import { forOwner, ownGameOr404 } from "./own-game.ts";
+import type { Hand } from "./ports.ts";
 import { gamesRepository, playerNumbers } from "./repository.ts";
 
 const words = pickMakerWords("en");
@@ -49,10 +50,12 @@ export async function numbers(slug: string, userId: string, period: NumbersPerio
   } };
 }
 
-export function setShowsPlayerCount(slug: string, userId: string, showsPlayerCount: boolean) {
+/** Players see it at once, so in a studio only an Owner turns it on or off. */
+export function setShowsPlayerCount({ slug, makerUserId, hand }: { slug: string; makerUserId: string; hand?: Hand }, showsPlayerCount: boolean) {
   if (typeof showsPlayerCount !== "boolean") throw new GameError(words.questions.invalid);
-  return gamesRepository().locked(slug, userId, async store => {
-    const game = await ownGameOr404(store, slug, userId);
+  return gamesRepository(undefined, undefined, hand).locked(slug, makerUserId, async store => {
+    const game = await ownGameOr404(store, slug, makerUserId);
+    forOwner(game);
     await store.save(game.id, { showsPlayerCount });
   });
 }

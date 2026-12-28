@@ -5,6 +5,7 @@
   import Icon from "../../lib/ui/Icon.svelte";
   import StatePill from "../../lib/ui/StatePill.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickChangesWords } from "../../lib/words/changes/index.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import type { AppealState } from "../actions/actions.browser.ts";
@@ -79,7 +80,7 @@
     </div>
     {#if view === "down"}
       <p>{reason}</p>
-      {#if look}<AskAgain slug={game.slug} {look} />{/if}
+      {#if look && !edits}<AskAgain slug={game.slug} {look} />{/if}
     {:else}
       {#if waiting && view !== "off"}
         <div class="group" role="status">
@@ -88,6 +89,7 @@
         </div>
         {#if look === "asked"}<AskAgain slug={game.slug} {look} {byAi} />{/if}
       {/if}
+      {#if edits && view === "off"}<p class="hint">{pickChangesWords(locale).wrong.off}</p>{/if}
       {#if view === "waiting"}
         <a href={resolve(base + "/check")}>{r.edit}</a>
       {:else if view !== "off"}

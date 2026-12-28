@@ -79,6 +79,8 @@ export interface GameStore extends AgreementStore {
   /** An Owner sends it back with why. False when nobody asks now. */
   sendBackAsk(id: string, words: string, at: Date): Promise<boolean>;
   dropAsk(id: string): Promise<void>;
+  /** Whether an Owner is asked about a game, or someone else on its team changed what waits in it. Never for a maker's own game. */
+  othersWork(id: string): Promise<boolean>;
   pullIds(gameId: string): Promise<string[]>;
   ownsPull(id: string, pullId: string): Promise<boolean>;
 }

@@ -47,7 +47,7 @@ export function roomGame(game: MakerGame, clock = systemClock) {
   if (game.heldAgeRating && !parts.includes("age_rating")) parts.push("age_rating");
   const other = game.hasHeldMedia || !!game.heldBannerKey || !!(game.pendingPullId && game.pendingPullId !== game.livePullId && !heldAnswers?.files);
   return { slug, name, state, everLive, poster: game.poster, soon: releasedAt && +releasedAt > clock.epochMs() ? releasedAt : null,
-    sent: !!pendingSince, parts, other };
+    sent: !!pendingSince, parts, other, seen: game.changedAt?.toISOString() ?? null };
 }
 
 export function summary(game: MakerGame) {

@@ -43,13 +43,13 @@
       {:else if game.sent || game.state === "sent_back"}
         <a href={resolve(base)}>{r.home}</a>
       {:else if edits}
-        {#if open}<p role="status">{c.mine.asked}</p>{:else}<SendButton slug={game.slug} label={asked?.ask ? c.mine.again : c.mine.ask} bind:status />{/if}
+        {#if open}<p role="status">{c.mine.asked}</p>{:else}<SendButton slug={game.slug} seen={game.seen} label={asked?.ask ? c.mine.again : c.mine.ask} bind:status />{/if}
       {:else if open}
         <a href={resolve(base + "/ok")}>{c.look}</a>
       {:else if !agreed}
         <a href={resolve(base + "/agreement")}>{w.deal}</a>
       {:else}
-        <SendButton slug={game.slug} label={r.send} bind:status />
+        <SendButton slug={game.slug} seen={game.seen} label={r.send} bind:status />
       {/if}
     </div>
     <AnswerList slug={game.slug} {answers} from="check" {edits} />

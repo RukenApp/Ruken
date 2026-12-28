@@ -4,6 +4,7 @@ import type { AskedOwner, Part, GamePage, HeldAnswers, QuestionId } from "../gam
 
 export interface Game {
   slug: string; name: string; poster?: string; state: string; everLive: boolean; soon: Date | null;
+  /** When it last changed as this page shows it, so what an Owner sends is this very version. */ seen?: string | null;
   sent: boolean; parts: (keyof HeldAnswers)[]; other: boolean;
 }
 /** Null for a maker's own game, where nobody asks an Owner. */

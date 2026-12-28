@@ -31,7 +31,7 @@
       <OwnerSaid {asked} />
       {#if open && edits}<p role="status">{c.mine.asked}</p>
       {:else if open}<a href={resolve("/make/" + game.slug + "/ok")}>{c.look}</a>
-      {:else}<SendButton slug={game.slug} label={edits ? asked?.ask ? c.mine.again : c.mine.ask : r.again} disabled={!!left} bind:status />{/if}
+      {:else}<SendButton slug={game.slug} seen={game.seen} label={edits ? asked?.ask ? c.mine.again : c.mine.ask : r.again} disabled={!!left} bind:status />{/if}
     </div>
     <!-- What was wrong comes first, and then how to say it wasn't. -->
     <div class="stack">

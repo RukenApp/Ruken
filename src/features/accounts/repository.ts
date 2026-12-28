@@ -1037,9 +1037,10 @@ export async function beginDeletion(prisma: AccountDatabase, userId: string, kee
  * back. That run moves the games that are up to Ruken, so players keep them. Whoever calls this holds the studio's account.
  */
 export async function closeStudio(tx: AccountTx, studioId: string, now: Date) {
-  await unsignAll(tx, studioId);
   await tx.studioInvite.deleteMany({ where: { studioId } });
   await tx.studioMember.deleteMany({ where: { studioId } });
+  // After its team, so nobody who is still changing a game leaves their name in it.
+  await unsignAll(tx, studioId);
   if (!(await tx.user.updateMany({ where: { id: studioId, status: "active" }, data: { status: "pending_deletion" } })).count) return;
   // It has to be asked for before it is due (SQL: "DeletionRequest" checks).
   await tx.deletionRequest.create({ data: { userId: studioId, requestedAt: new Date(+now - 1), purgeAfter: now } });
@@ -1253,9 +1254,9 @@ export function finishDeletion(
     if (!await closeMoney(tx, userId)) throw new MoneyMoved();
     await leaveStudios(tx, userId, now);
     // A studio that staff closed for good still has its team.
-    await unsignAll(tx, userId);
     await tx.studioInvite.deleteMany({ where: { studioId: userId } });
     await tx.studioMember.deleteMany({ where: { studioId: userId } });
+    await unsignAll(tx, userId);
     await tx.studio.deleteMany({ where: { userId } });
     // Every change to a page's pictures and links locks the page before its checks. Keep that order here.
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;

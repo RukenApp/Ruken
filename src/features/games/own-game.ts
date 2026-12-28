@@ -1,7 +1,14 @@
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { GameError, slugProblem } from "./fields.ts";
+import type { Hand } from "./ports.ts";
 
-const words = pickMakerWords("en");
+const words = pickMakerWords("en"), changesWords = pickChangesWords("en").wrong;
+
+/** Refuses someone who can edit a studio's games what is for an Owner. */
+export function forOwner({ hand }: { hand?: Hand }) {
+  if (hand?.edits) throw new GameError(changesWords.owner, 403);
+}
 
 export async function ownGameOr404<T extends { makerUserId: string; state: string }>(
   store: { gameForMaker(slug: string, userId: string): Promise<T | null> }, slug: string, userId: string,

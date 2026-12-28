@@ -97,7 +97,7 @@ export async function change(call: GameCall, body: Record<string, unknown> | nul
       case "playerCount":
         if (typeof playerCount !== "boolean") return bad();
         if (game.state !== "live") return problem(400, "This game isn't live.");
-        return await setShowsPlayerCount(game.slug, userId, playerCount);
+        return await setShowsPlayerCount(game, playerCount);
       default: return bad();
     }
   } catch (error) {

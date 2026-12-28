@@ -5,7 +5,7 @@ import { chicagoDayOf, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { selvesOf, staffRolesOf } from "../accounts/accounts.ts";
-import { applyDecision, createReports, GameError, gamesRepository, hasPlayable, ownGameOr404, reportRepository, sendAsIs, type Decision, type MakerGame, type StillOpen } from "../games/games.ts";
+import { applyDecision, createReports, forOwner, GameError, gamesRepository, hasPlayable, mustLook, ownGameOr404, reportRepository, sendAsIs, type Decision, type Hand, type MakerGame, type StillOpen } from "../games/games.ts";
 import { actionLimit, appealLimit, decided, keepAppeal, ownOf, waitingSince, recordOutcomes, type AppealState, type Decider, type Whose } from "../actions/actions.ts";
 import { acceptAchievement } from "../kit/kit.ts";
 import { countedMs, playRepository, reviewLook } from "../play/play.ts";
@@ -315,14 +315,16 @@ export function checksRepository(clock: Clock, db = prisma()) {
      * Asks a different person to look at the game staff or the AI sent back, or staff took down, last. One ask for each
      * decision, ever. A game that was sent back waits again as it is, and a person's decision there is the answer.
      */
-    askAgain: (userId: string, slug: string, words: string, stillOpen: StillOpen) => db.$transaction(tx => gamesRepository(db, tx).locked(slug, userId, async store => {
+    askAgain: (userId: string, slug: string, words: string, stillOpen: StillOpen, hand?: Hand) => db.$transaction(tx => gamesRepository(db, tx, hand).locked(slug, userId, async store => {
       const game = await ownGameOr404(store, slug, userId), refused = () => new GameError(pickMakerWords("en").checks.askOnce, 409);
+      forOwner(game);
       const last = await tx.gameReview.findFirst({ where: { gameId: game.id, ...effective }, orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }],
         select: { id: true, decision: true, staffUserId: true, parts: { select: { part: true } } } });
       if (!last || !askable(game, last)) throw refused();
       const ask = { userId, subjectKind: "game", subjectId: last.id, words, firstCallById: await calledByNobody(tx, game.id) ? null : last.staffUserId, askedAt: now() };
       if (!await keepAppeal(tx, ask)) throw refused();
       if (last.decision !== "sent_back") return;
+      await mustLook(store, game);
       // One that changed since is a new version, as it is for "Put it back".
       if (game.changedAt) await stillOpen(tx);
       await sendAsIs(store, game, clock);

@@ -97,7 +97,8 @@
         <div class="change" data-part="clips">
           {#if live}{@render part(p.allClips, whose(media.clips[0]!.shape === "wide" ? "wide_video" : "upright_video"))}<b>{p.clips(media.clips.length)}</b>{:else}<span class="hint">{p.allClips}</span>{/if}
           <div class="shots">
-            {#each media.clips as { shape, poster, video }, n (n)}
+            {#each media.clips as { shape, poster, video, was }, n (n)}
+              {#if was}<div class="shot old" class:upright={shape === "upright"} data-was>{#if was.poster}<img src={was.poster} alt="" />{/if}<span class="tag">{p.before}</span></div>{/if}
               <div class="shot" class:upright={shape === "upright"} data-clip>
                 {#if !video}<p class="hint">{p.getting}</p>
                 {:else if playing === n}
@@ -111,12 +112,15 @@
       {#if media.pictures.length}
         <div class="change" data-part="pictures">
           {#if live}{@render part(p.allPictures, whose("pictures"))}<b>{p.pictures(media.pictures.length)}</b>{:else}<span class="hint">{p.allPictures}</span>{/if}
-          <div class="shots">{#each media.pictures as { src, alt }, n (n)}<img class="wide" {src} {alt} />{/each}</div>
+          <div class="shots">{#each media.pictures as { src, alt, was }, n (n)}
+            {#if was}<div class="shot old" data-was><img src={was.src} alt={was.alt} /><span class="tag">{p.before}</span></div>{/if}
+            <img class="wide" {src} {alt} />
+          {/each}</div>
         </div>
       {/if}
-      {#each media.posts as { id, title, body, picture, was } (id)}
-        {#if was}<div class="change" data-part="updates" data-was>{@render part(p.post(was.title), p.before)}<span class="was">{was.body}</span></div>{/if}
-        <div class="change" data-part="updates">{@render part(p.post(title), whose("updates"))}<b>{body}</b>{#if picture}<img class="wide" src={picture} alt="" />{/if}</div>
+      {#each media.posts as { id, title, body, picture, was, tells } (id)}
+        {#if was}<div class="change" data-part="updates" data-was>{@render part(p.post(was.title), p.before)}<span class="was">{was.body}</span>{#if was.picture}<img class="wide" src={was.picture} alt="" />{/if}</div>{/if}
+        <div class="change" data-part="updates">{@render part(p.post(title), whose("updates"))}<b>{body}</b>{#if picture}<img class="wide" src={picture} alt="" />{:else if was?.picture}<span data-gone>{p.noPicture}</span>{/if}{#if tells}<span data-tells>{p.tells}</span>{/if}</div>
       {/each}
       {#if newFiles}<div class="change" data-part="files"><b>{p.files}</b></div>{/if}
     </div>
@@ -146,6 +150,7 @@
   .shot.upright { width: min(10rem, 100%); aspect-ratio: 9/16; }
   .shot > img { width: 100%; height: 100%; object-fit: cover; }
   .shot > p { padding: var(--space-3); text-align: center; }
+  .tag { position: absolute; inset: auto auto var(--space-2) var(--space-2); padding: var(--space-1) var(--space-2); border-radius: var(--radius-chip); background: var(--felt); }
   .press { position: absolute; inset: 0; display: grid; place-items: center; }
   /* On a phone the two buttons stay at the foot of the screen, as drawn. */
   @media (max-width: 37.5rem) and (orientation: portrait) {

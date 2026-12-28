@@ -33,13 +33,17 @@ export const GET = api(async event => {
   if (!asked?.ask || asked.ask.back) return problem(409, w.wrong.gone);
   const { parts } = roomGame(game), media = await mediaToOk(game), live = game.state === "live", p = w.page, maker = pickMakerWords("en");
   const rows = changesIn({ live, parts, before: summary({ ...game, ...clearedHeld }), after: summary(game) }, pickWords("en"), maker);
+  const at = (path: string | null) => path && event.url.origin + path;
   const added = (label: string, after: string) => ({ label, before: null, after });
+  const looks = ({ colours, font }: NonNullable<typeof media.look>["now"]) => [...colours, maker.look.fonts[font]].join(", ");
   const lines = [...rows.map(({ label, before, after }) => ({ label, before: before === "" ? p.empty : before, after: after || p.empty })),
-    ...media.look ? [added(p.colours, [...media.look.next.colours, maker.look.fonts[media.look.next.font]].join(", "))] : [],
-    ...media.banner ? [added(p.banner, event.url.origin + media.banner.next)] : [],
-    ...media.clips.length ? [added(p.allClips, live ? p.clips(media.clips.length) : String(media.clips.length))] : [],
-    ...media.pictures.map(({ src, alt }, n) => added(p.see(n + 1), `${event.url.origin}${src} ${alt}`.trim())),
-    ...media.posts.map(({ title, body }) => added(p.post(title), body)),
+    ...media.look ? [{ label: p.colours, before: looks(media.look.now), after: looks(media.look.next) }] : [],
+    ...media.banner ? [{ label: p.banner, before: at(media.banner.now), after: at(media.banner.next)! }] : [],
+    ...media.clips.map(({ video, was }, n) => ({ label: p.clip(n + 1), before: was && (at(was.video) ?? p.getting), after: at(video) ?? p.getting })),
+    ...media.pictures.map(({ src, alt, was }, n) => ({ label: p.see(n + 1), before: was && `${at(was.src)} ${was.alt}`.trim(), after: `${at(src)} ${alt}`.trim() })),
+    ...media.posts.map(({ title, body, picture, was, tells }) => ({ label: p.post(title),
+      before: was && [was.title, was.body, at(was.picture)].filter(Boolean).join("\n"),
+      after: [body, at(picture) ?? (was?.picture ? p.noPicture : null), tells && p.tells].filter(Boolean).join("\n") })),
     ...game.pendingPullId && game.pendingPullId !== game.livePullId ? [added(p.files, "")] : []];
   return Response.json({ title: (live ? w.title.page : w.title.first)(asked.ask.by, game.name), seen: game.changedAt?.toISOString() ?? null, lines });
 });
@@ -50,7 +54,7 @@ export const POST = api(async event => {
   if (!hand || hand.edits) return problem(403, w.wrong.owner);
   const { do: what, game: slug, seen, words, achievement } = await pressBy(event, userId), { games, game } = await gameOf(hand, studio, slug), at = seenIn(seen);
   if (what === "ok" && at !== undefined) {
-    await sendGame(event.locals.root, games, game, at);
+    await sendGame(event.locals.root, games, game, at, true);
     return Response.json({ said: w.cli.ok(game.name) });
   }
   if (what !== "send-back") return problem(400, pickMakerWords("en").questions.invalid);

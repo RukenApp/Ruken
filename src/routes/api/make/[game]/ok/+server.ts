@@ -14,7 +14,7 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
   if (!locals.viewer) return new Response(null, { status: 401, headers: noStore });
   return makerRequest(params.game, locals, async (games, game) => {
     const { say, seen, words, award } = await bodyOf(request), at = seenIn(seen);
-    if (say === "yes" && at !== undefined) return sendGame(locals.root, games, game, at);
+    if (say === "yes" && at !== undefined) return sendGame(locals.root, games, game, at, true);
     if (say !== "back") throw new GameError(pickMakerWords("en").questions.invalid);
     if (award === undefined) return games.sendBackAsk(game.slug, game.makerUserId, words);
     if (typeof award !== "string") throw new GameError(pickMakerWords("en").questions.invalid);

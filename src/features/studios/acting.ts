@@ -30,8 +30,10 @@ export async function actingAt(teams: readonly Team[] = [], { route, method, slu
   if (!team) return !slug && as && as !== "me" ? "refused" : null;
   // Which GitHub is connected isn't about one game. Someone who only sees numbers can't use the studio's, so it is about their own.
   if (team.role !== "owner" && !slug && route.startsWith("/api/v1/github")) return null;
-  if (team.role === "owner" || team.role === "edit" && EDIT.test(route)) return team;
-  return ["GET", "HEAD"].includes(method) && NUMBERS.test(route) ? team : "refused";
+  const reads = ["GET", "HEAD"].includes(method);
+  // What a page itself takes in is an Owner's. All that someone who can edit changes goes to an address of the API.
+  if (team.role === "owner" || team.role === "edit" && EDIT.test(route) && (reads || route.startsWith("/api/"))) return team;
+  return reads && NUMBERS.test(route) ? team : "refused";
 }
 
 /** The person as that studio: what they open and change there is its own, as if it had signed in. Staff and team rights stay with the person. */

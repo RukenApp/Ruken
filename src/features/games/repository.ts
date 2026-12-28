@@ -208,6 +208,9 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
     sendBackAsk: async (gameId, words, backAt) =>
       (await db.ownerAsk.updateMany({ where: { ...theirs(gameId), words: null }, data: { words, backAt, backBy: hand?.personId } })).count > 0,
     async dropAsk(gameId) { await db.ownerAsk.deleteMany({ where: theirs(gameId) }); },
+    async othersWork(gameId) {
+      return !!hand && !!(await db.ownerAsk.count({ where: { ...theirs(gameId), words: null } }) || await db.gameEdit.count({ where: { gameId, byId: { not: hand.personId } } }));
+    },
     async gameForMaker(slug, makerUserId) {
       const row = await db.game.findFirst({
         where: { slug, makerUserId, state: { not: "thrown_away" } },
@@ -323,6 +326,16 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
 /** Throws, with what the maker reads, when games can't be sent any more. It asks in the transaction that would send this one. */
 export type StillOpen = (tx: Prisma.TransactionClient) => Promise<void>;
 
+/**
+ * Whether someone may still do what they could when their request began. It holds their place on the team, and whoever lets them go takes that
+ * place away before their name goes off what they changed. So a slow upload can't leave a name behind.
+ */
+async function stillMay(tx: Prisma.TransactionClient, studioId: string, { personId, edits }: Hand) {
+  const [now] = await tx.$queryRaw<{ role: string; edits: boolean }[]>`SELECT role::text, edits FROM "StudioMember"
+    WHERE "studioId" = ${studioId} AND "userId" = ${personId} FOR SHARE`;
+  return !!now && (now.role === "owner" || edits && now.edits);
+}
+
 /** Whether a maker may change one more thing in Studio this minute. The API and the terminal count their own calls. */
 export const mayChange = async (userId: string, clock: Clock = systemClock) =>
   (await createRateLimiter(prisma(), clock).hit("api:make:" + userId, { max: 60, windowMs: 60_000 })).allowed;
@@ -339,6 +352,7 @@ export function gamesRepository(client = prisma(), transaction?: Prisma.Transact
         const rows = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Game"
           WHERE slug = ${slug} AND "makerUserId" = ${userId} AND state <> 'thrown_away' FOR UPDATE`;
         if (!rows.length) throw new GameError(words.questions.missing, 404);
+        if (hand && !await stillMay(tx, userId, hand)) throw new GameError(changesWords.wrong.left, 403);
         return action(gameStore(tx, hand), tx);
       });
     },
@@ -543,8 +557,12 @@ export async function roomFor(tx: Prisma.TransactionClient, key: string, { gameI
   };
 }
 
-/** Someone who can edit changes nothing in a game that Ruken is checking: what an Owner said yes to is what gets checked. */
+/**
+ * Someone who can edit changes nothing in a game that Ruken is checking: what an Owner said yes to is what gets checked. Nor in one an Owner took
+ * off: what waits is kept apart only in a live game, so their words would go up with it.
+ */
 export function mayEditNow(game: MakerGame) {
+  if (game.hand?.edits && game.state === "taken_off") throw new GameError(changesWords.wrong.off, 409);
   if (game.hand?.edits && game.pendingSince) throw new GameError(changesWords.wrong.checking, 409);
 }
 /** What players have already seen is for an Owner to take out, as that happens at once. */
@@ -725,19 +743,29 @@ const mediaAt = (key: string) => "/media/" + key;
 /** The clips, pictures and news an Owner looks at: what waits in a live game, and all of them in one that was never out. */
 export async function mediaToOk(game: MakerGame): Promise<MediaToOk> {
   const live = game.state === "live", gameId = game.id, db = prisma(), byPlace = [{ position: "asc" as const }];
-  const clip = { where: { gameId }, orderBy: [{ shape: "desc" as const }, ...byPlace], select: { key: true, shape: true, encodedAt: true, ladder: true } };
-  const still = { where: { gameId }, orderBy: byPlace, select: { key: true, alt: true } };
-  const [clips, pictures, posts] = await Promise.all([
+  const clip = { where: { gameId }, orderBy: [{ shape: "desc" as const }, ...byPlace], select: { key: true, shape: true, position: true, encodedAt: true, ladder: true } };
+  const still = { where: { gameId }, orderBy: byPlace, select: { key: true, position: true, alt: true } };
+  const [clips, pictures, posts, outClips, outPictures] = await Promise.all([
     live ? db.gameHeldClip.findMany(clip) : db.gameClip.findMany(clip), live ? db.gameHeldPicture.findMany(still) : db.gamePicture.findMany(still),
     db.gameUpdate.findMany({ where: { gameId, ...live && { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } }, { heldPictureKey: { not: null } }] } },
-      orderBy: { publishedAt: "desc" }, select: { id: true, title: true, body: true, pictureKey: true, heldTitle: true, heldBody: true, heldPictureKey: true, waiting: true } }),
+      orderBy: { publishedAt: "desc" }, select: { id: true, title: true, body: true, pictureKey: true, heldTitle: true, heldBody: true, heldPictureKey: true, waiting: true, tell: { select: { updateId: true } } } }),
+    live ? db.gameClip.findMany(clip) : [], live ? db.gamePicture.findMany(still) : [],
   ]);
+  const shown = ({ key, encodedAt, ladder }: (typeof clips)[number]) => encodedAt && ladder.length ? posterOf(key, ladder) : { poster: null, video: null };
   return {
-    clips: clips.map(({ key, shape, encodedAt, ladder }) => ({ shape, ...encodedAt && ladder.length ? posterOf(key, ladder) : { poster: null, video: null } })),
-    pictures: pictures.map(({ key, alt }) => ({ src: mediaAt(key), alt })),
+    clips: clips.map(clip => {
+      const old = outClips.find(({ shape, position }) => shape === clip.shape && position === clip.position);
+      return { shape: clip.shape, ...shown(clip), was: old ? shown(old) : null };
+    }),
+    pictures: pictures.map(({ key, alt, position }) => {
+      const old = outPictures.find(one => one.position === position);
+      return { src: mediaAt(key), alt, was: old ? { src: mediaAt(old.key), alt: old.alt } : null };
+    }),
     posts: posts.map(post => {
       const changed = live && !post.waiting, key = changed ? post.heldPictureKey : post.pictureKey;
-      return { id: post.id, title: post.heldTitle ?? post.title, body: post.heldBody ?? post.body, picture: key && mediaAt(key), was: changed ? { title: post.title, body: post.body } : null };
+      return { id: post.id, title: post.heldTitle ?? post.title, body: post.heldBody ?? post.body, picture: key && mediaAt(key), was: changed ? { title: post.title, body: post.body, picture: post.pictureKey && mediaAt(post.pictureKey) } : null,
+        // News that is out was told already.
+        tells: !changed && !!post.tell };
     }),
     banner: live && game.heldBannerKey ? { now: game.bannerKey ? mediaAt(game.bannerKey) : null, next: mediaAt(game.heldBannerKey) } : null,
     look: live && game.heldAnswers?.page_look ? { now: lookIn(game.look), next: lookIn(game.heldAnswers.page_look) } : null,

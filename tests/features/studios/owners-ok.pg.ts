@@ -2,11 +2,14 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
 import { teamsOf } from "../../../src/features/accounts/accounts.ts";
-import { applyDecision, askedOf, asksFor, createGames, gamePage, gamesRepository, mediaToOk, ownGameOr404, themeEditor, updatesOf } from "../../../src/features/games/games.ts";
+import { applyDecision, askedOf, asksFor, createGames, gamePage, gamesRepository, mediaToOk, ownGameOr404, setShowsPlayerCount, themeEditor, updatesOf } from "../../../src/features/games/games.ts";
+import { createChecks } from "../../../src/features/checks/checks.ts";
 import { forMaker } from "../../../src/features/gethelp/gethelp.ts";
 import { makingAchievements } from "../../../src/features/kit/kit.ts";
 import { actingAt, answerInvite, handOf, invite, removeMember, setRole, startStudio, teamView } from "../../../src/features/studios/studios.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
+import { POST as state } from "../../../src/routes/api/make/[game]/state/+server.ts";
+import { sendGame } from "../../../src/routes/api/send-game.server.ts";
 import { asRequest } from "../../support/books.ts";
 import type { PrismaClient as Seeded } from "../../support/generated/prisma/client.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
@@ -70,10 +73,10 @@ it("opens what they can change, and leads them back from what is an Owner's", ()
   for (const [route, method] of [["/make/[game]", "GET"], ["/make/[game]/numbers", "GET"], ["/make/[game]/[question=question]", "GET"], ["/make/[game]/page", "GET"], ["/make/[game]/achievements/new", "GET"], ["/make/[game]/talks", "GET"],
     ["/api/make/[game]/answers", "POST"], ["/api/make/[game]/pictures", "POST"], ["/api/make/[game]/updates", "POST"], ["/api/make/[game]/send", "POST"], ["/api/make/[game]/look/banner", "POST"], ["/api/v1/games/[game]/send", "POST"]] as const)
     expect(await at(route, method), route).toMatchObject({ id: fern });
-  for (const [route, method] of [["/make/[game]/ok", "GET"], ["/make/[game]/store", "GET"], ["/make/[game]/playtesters", "GET"], ["/make/[game]/agreement", "GET"], ["/api/make/[game]/ok", "POST"], ["/api/make/[game]/extras", "POST"],
+  for (const [route, method] of [["/make/[game]/ok", "GET"], ["/make/[game]/store", "GET"], ["/make/[game]/playtesters", "GET"], ["/make/[game]/agreement", "GET"], ["/api/make/[game]/ok", "POST"], ["/make/[game]/check", "POST"], ["/api/make/[game]/extras", "POST"],
     ["/api/make/[game]/fan-clips", "PUT"], ["/api/make/[game]/signals", "POST"], ["/api/make/[game]/branches", "GET"], ["/api/v1/games/[game]/files", "PUT"], ["/api/v1/games/[game]/take-off", "POST"], ["/api/v1/games/[game]/new-version", "POST"]] as const)
     expect(await at(route, method), route).toBe("refused");
-  for (const [route, method] of [["/make/new", "GET"], ["/make/page", "GET"], ["/make", "POST"], ["/api/make/new", "POST"]] as const) expect(await at(route, method, null), route).toBe("refused");
+  for (const [route, method] of [["/make/new", "GET"], ["/make/page", "GET"], ["/make", "POST"], ["/make/inbox", "POST"], ["/api/make/new", "POST"]] as const) expect(await at(route, method, null), route).toBe("refused");
   expect(await at("/make/inbox", "GET", null)).toMatchObject({ id: fern });
 }));
 
@@ -180,6 +183,89 @@ it("asks about each achievement by itself, which only an Owner sends", () => ins
   await expect(leo.change({ id: award.id }, { how: "Sneaked in." })).rejects.toMatchObject({ status: 409 });
 }));
 
+/** A new banner picture, as the page sends one. */
+const banner = () => { const png = pngFile({ width: 1200, height: 400 }); return new Request("https://ruken.test", { method: "POST", headers: { "content-length": String(png.length) }, body: new Uint8Array(png) }); };
+const accept = async () => { const { pendingPullId, changedAt } = await row(); return applyDecision(id, { decision: "accepted", state: "live", pullId: pendingPullId!, seen: changedAt }, clock); };
+
+it("sends nothing of theirs with an Owner's picture, and leaves no ask behind a check", () => inside(async () => {
+  await save(leos(), "about", { about: "Nobody read this." });
+  await leos().askOwner(slug, fern);
+  expect(await mias().saveLook(await ofGame(mias()), banner(), files, async () => undefined)).toBe(true);
+  expect(await row()).toMatchObject({ pendingSince: null, heldAnswers: { about: "Nobody read this." }, heldBannerKey: expect.any(String) });
+  // From a terminal an Owner isn't shown what is new, so nothing is sent from there while it holds someone else's work.
+  await expect(mias().mustLook(await ofGame(mias()))).rejects.toMatchObject({ status: 409 });
+  await mias().sendLiveChanges(slug, fern, undefined, (await ofGame(mias())).changedAt);
+  await accept();
+  expect([await db.ownerAsk.count({ where: { gameId: id, awardId: null } }), await db.gameEdit.count({ where: { gameId: id } })]).toEqual([0, 0]);
+  await mias().mustLook(await ofGame(mias()));
+  // With nothing else waiting it goes to a person at once, as any maker's does.
+  expect(await mias().saveLook(await ofGame(mias()), banner(), files, async () => undefined)).toBeUndefined();
+  expect((await row()).pendingSince).not.toBeNull();
+  await accept();
+}));
+
+it("takes a yes only to an ask nobody answered yet", () => inside(async () => {
+  await save(leos(), "about", { about: "Second thoughts." });
+  const root = { files } as never, yes = async (seen: Date | null) => sendGame(root, mias(), await ofGame(mias()), seen, true);
+  const gone = { status: 409, message: "Nothing here needs an Owner's OK now." };
+  await expect(yes((await ofGame(mias())).changedAt)).rejects.toMatchObject(gone);
+  await leos().askOwner(slug, fern);
+  const { changedAt } = await ofGame(mias());
+  clock.advance(1000);
+  await mias().sendBackAsk(slug, fern, "Not yet.");
+  // Another Owner had it open before it went back.
+  await expect(yes(changedAt)).rejects.toMatchObject({ status: 409, message: "It changed while you were looking. Look at it again." });
+  await expect(mias().sendLiveChanges(slug, fern, undefined, changedAt)).rejects.toMatchObject({ status: 409 });
+  await expect(yes((await ofGame(mias())).changedAt)).rejects.toMatchObject(gone);
+  expect((await row()).pendingSince).toBeNull();
+  await leos().takeBackHeld(slug, fern);
+}));
+
+it("keeps what players see at once, an Owner's news and a second look with an Owner", () => inside(async () => {
+  const game = await ofGame(leos()), shows = (await row()).showsPlayerCount;
+  await expect(setShowsPlayerCount(game, !shows)).rejects.toMatchObject({ status: 403 });
+  expect((await row()).showsPlayerCount).toBe(shows);
+  await setShowsPlayerCount(await ofGame(mias()), !shows);
+  expect((await row()).showsPlayerCount).toBe(!shows);
+  // Each thing one address does, as the person: what is refused by who asks, not by the address.
+  const press = (body: object) => { const url = new URL("https://ruken.test/api/make/" + slug + "/state"); return state({ url, params: { game: slug }, request: new Request(url, { method: "POST", headers: { origin: url.origin }, body: JSON.stringify(body) }),
+    locals: { root: { files }, person: { userId: "leo" }, viewer: { userId: fern }, studio: { id: fern, role: "edit" } } } as never); };
+  for (const body of [{ action: "count", show: shows }, { action: "seen" }, { action: "take-off" }, { action: "throw-away" }, { action: "put-back" }]) expect((await press(body)).status, body.action).toBe(403);
+  // Ruken sent a live game back. Whoever can edit can't ask for another look at it, with their words in it.
+  await db.game.update({ where: { id }, data: { heldAnswers: { about: "An Owner's words." }, toFix: ["about"] } });
+  await db.user.create({ data: { id: "checker", name: "Checker", email: "checker@example.test" } });
+  await db.gameReview.create({ data: { gameId: id, pullId: (await row()).livePullId!, decision: "sent_back", staffUserId: "checker", decidedAt: new Date(clock.epochMs()), parts: { create: [{ part: "about", reason: "unclear" }] } } as never });
+  await save(leos(), "about", { about: "Sneaked in." });
+  const checks = createChecks({ files } as never, clock), again = (hand: { personId: string; edits: boolean }) => checks.askAgain(fern, slug, "Please look.", async () => undefined, hand);
+  await expect(again({ personId: "leo", edits: true })).rejects.toMatchObject({ status: 403 });
+  await expect(again({ personId: "mia", edits: false })).rejects.toMatchObject({ status: 409 });
+  expect([(await row()).pendingSince, await db.appeal.count({ where: { userId: fern } })]).toEqual([null, 0]);
+  await mias().takeBackHeld(slug, fern);
+}));
+
+it("shows an Owner what goes, what is put in its place, and what followers are told", () => inside(async () => {
+  const key = "pictures/" + GAMES[0].publicId + "/0123456789abcdef.png", at = new Date(clock.epochMs()), game = await ofGame(leos());
+  const post = await db.gameUpdate.create({ data: { gameId: id, title: "Cliffs", body: "New cliffs.", pictureKey: key, waiting: false, publishedAt: at } });
+  await updatesOf(game, clock).save({ pictureKey: null }, post.id);
+  await updatesOf(game, clock).save({ title: "Boats", body: "Boats are here.", tellFollowers: true });
+  const old = await db.gamePicture.findFirstOrThrow({ where: { gameId: id }, orderBy: { position: "asc" } });
+  await db.gameHeldPicture.create({ data: { gameId: id, key, alt: "New", contentType: "image/png", bytes: 10, width: 8, height: 8, position: old.position } });
+  const { posts, pictures } = await mediaToOk(await ofGame(mias()));
+  expect(posts.find(one => one.id === post.id)).toMatchObject({ picture: null, was: { title: "Cliffs", picture: "/media/" + key }, tells: false });
+  expect(posts.find(one => one.title === "Boats")).toMatchObject({ was: null, tells: true });
+  expect(pictures).toMatchObject([{ src: "/media/" + key, was: { src: "/media/" + old.key } }]);
+  await mias().takeBackHeld(slug, fern);
+}));
+
+it("leaves a game that an Owner took off as it is", () => inside(async () => {
+  await mias().takeOff(slug, fern);
+  const post = await db.gameUpdate.findFirstOrThrow({ where: { gameId: id, waiting: false } }), game = await ofGame(leos());
+  for (const change of [() => save(leos(), "about", { about: "While it's off." }), () => updatesOf(game, clock).remove(post.id), () => updatesOf(game, clock).save({ title: "New", body: "News" })])
+    await expect(change()).rejects.toMatchObject({ status: 409 });
+  await mias().putBack(slug, fern);
+  expect((await row()).state).toBe("live");
+}));
+
 it("tells someone who can edit only of achievements in the inbox, and lets an ask go with whoever leaves", () => inside(async () => {
   expect((await forMaker(fern, { clock, edits: true })).notices).toEqual([]);
   expect((await forMaker(fern, { clock })).notices.length).toBeGreaterThan(0);
@@ -190,4 +276,10 @@ it("tells someone who can edit only of achievements in the inbox, and lets an as
   // What they changed stays, and so does the ask, without their name.
   expect(await askedOf(await ofGame(mias()))).toMatchObject({ ask: { by: null, back: null }, who: {} });
   expect((await row()).heldAnswers).toEqual({ about: "The last of Leo." });
+  // What they began before that and is only written now is refused, so their name can't come back.
+  for (const late of [() => save(leos(), "about", { about: "Late." }), () => leos().askOwner(slug, fern), async () => makingAchievements(await ofGame(leos()), { open: true, clock }).add({ name: "Late" })]) await expect(late()).rejects.toMatchObject({ status: 403 });
+  expect(await db.gameEdit.count({ where: { byId: "leo" } }) + await db.ownerAsk.count({ where: { byId: "leo" } })).toBe(0);
+  // Someone who was an Owner when they began, and isn't one now, does no Owner's work either.
+  await setRole("mia", fern, "joe", "edit", clock);
+  await expect(by("joe", "owner").takeOff(slug, fern)).rejects.toMatchObject({ status: 403 });
 }));

@@ -1,5 +1,5 @@
 import { createChecks } from "../../../../../features/checks/checks.ts";
-import { canPutBack, deleteRemoved, GameError, setShowsPlayerCount, text, undoRemoval } from "../../../../../features/games/games.ts";
+import { canPutBack, deleteRemoved, forOwner, GameError, setShowsPlayerCount, text, undoRemoval } from "../../../../../features/games/games.ts";
 import { pickMakerWords } from "../../../../../lib/words/maker/index.ts";
 import type { RequestHandler } from "./$types";
 import { newGamesOpen } from "../../../new-games.server.ts";
@@ -18,10 +18,13 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
     let keys: string[];
     switch (action) {
       case "undo": return undoRemoval(locals.root, game, text(token));
-      case "seen": return createChecks(locals.root).markAcceptedSeen(userId, slug);
+      // An Owner's news. It would be gone before one read it.
+      case "seen":
+        forOwner(game);
+        return createChecks(locals.root).markAcceptedSeen(userId, slug);
       case "count":
         if (typeof show !== "boolean") throw new GameError(words.questions.invalid);
-        return setShowsPlayerCount(slug, userId, show);
+        return setShowsPlayerCount(game, show);
       case "take-off": keys = await games.takeOff(slug, userId); break;
       case "put-back":
         // One that changed while it was off goes to a person again, so it is a game being sent.

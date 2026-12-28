@@ -9,9 +9,9 @@ export interface AskedOwner { edits: boolean; ask: OwnerAsk | null; who: Partial
 interface Colours { colours: string[]; font: keyof typeof fonts }
 /** The clips, pictures, news and look an Owner says yes to. `was` and `now` are what players see until then, where they see something. */
 export interface MediaToOk {
-  clips: { shape: string; poster: string | null; video: string | null }[];
-  pictures: { src: string; alt: string }[];
-  posts: { id: string; title: string; body: string; picture: string | null; was: { title: string; body: string } | null }[];
+  clips: { shape: string; poster: string | null; video: string | null; was: { poster: string | null; video: string | null } | null }[];
+  pictures: { src: string; alt: string; was: { src: string; alt: string } | null }[];
+  posts: { id: string; title: string; body: string; picture: string | null; was: { title: string; body: string; picture: string | null } | null; /** Followers hear of it once it is out. */ tells: boolean }[];
   banner: { now: string | null; next: string } | null;
   look: { now: Colours; next: Colours } | null;
 }

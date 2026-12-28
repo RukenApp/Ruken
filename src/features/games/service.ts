@@ -15,7 +15,7 @@ import {
 import { clearedHeld, hasChanges, mergedAnswers, withoutHeld, type HeldAnswers } from "./held.ts";
 import { kindsFrom } from "./kinds.ts";
 import { canPutBack } from "./live-send.ts";
-import { ownGameOr404 } from "./own-game.ts";
+import { forOwner, ownGameOr404 } from "./own-game.ts";
 import type { Changes, GamesRepository, GameStore, Hand, MakerGame, State } from "./ports.ts";
 import { firstUnanswered, type Part } from "./questions.ts";
 import { releaseAt } from "./release.ts";
@@ -56,9 +56,6 @@ function checkFiles(game: MakerGame) {
 }
 
 /** What only an Owner does: it happens at once, or it brings in files. */
-function forOwner(game: MakerGame) {
-  if (game.hand?.edits) throw new GameError(changesWords.owner, 403);
-}
 /** The parts of a game that hold its files, which are an Owner's to change. */
 const OWNERS_PARTS: readonly string[] = ["files", "other_websites"];
 
@@ -259,6 +256,13 @@ async function changeField(store: GameStore, game: MakerGame, key: SingleField, 
   return answer(store, game, { ...input, question: "facts" }, clock);
 }
 
+/**
+ * Stops an Owner who sends a game from where they aren't shown what is new in it, as in a terminal, while someone else's work waits there.
+ */
+export async function mustLook(store: Pick<GameStore, "othersWork">, game: Pick<MakerGame, "id">) {
+  if (await store.othersWork(game.id)) throw new GameError(changesWords.look, 409);
+}
+
 /** The games of a studio as someone on its team works on them. Without a `hand` it is a maker with their own. */
 export const gamesBy = (hand?: Hand) => createGames(gamesRepository(undefined, undefined, hand));
 
@@ -280,7 +284,8 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
   }
   return {
     gameForMaker: repository.gameForMaker,
-    /** Keeps how a game's page looks. With `stillOpen` the bytes are a new picture for it, which goes to a person once that has been asked. */
+    mustLook: (game: MakerGame) => mustLook(repository, game),
+    /** Keeps how a game's page looks, and says whether a new picture waits to be sent with what else waits. With `stillOpen` the bytes are a new picture for it, which goes to a person once that has been asked. */
     async saveLook(owner: MakerGame, request: Request, files: FileStore, stillOpen?: StillOpen, keyOf = randomKey) {
       const banner = !!stillOpen;
       if (owner.state !== "live") throw new GameError(w.missing, 404);
@@ -291,6 +296,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       try { draft = input === null ? undefined : JSON.parse(input); }
       catch { throw new GameError(words.look.invalid); }
       const look = draft === undefined ? undefined : readLook(draft);
+      let unsent = false;
       const save = (key?: string) => own(owner.slug, owner.makerUserId, async (store, game, tx) => {
         if (game.id !== owner.id || game.state !== "live") throw new GameError(w.missing, 404);
         const edits = !!game.hand?.edits, rest = withoutHeld(game, "page_look").heldAnswers;
@@ -299,6 +305,8 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
         const data: Changes = !look ? {} : edits ? { heldAnswers: { ...game.heldAnswers, page_look: look }, ...clean }
           : { look, ...game.heldAnswers?.page_look && { heldAnswers: rest, ...clean } };
         if (key && edits) Object.assign(data, { heldBannerKey: key, ...clean });
+        // A check takes all that waits in a game. In a studio the rest waits for an Owner who looked at it, and this waits with it.
+        else if (key && game.hand && !game.pendingSince && hasChanges(game)) Object.assign(data, { heldBannerKey: key, ...clean });
         else if (key) {
           await stillOpen?.(tx);
           if (clean.toFix.length || game.pullProblem || !game.livePullId) throw new GameError(w.fix);
@@ -310,14 +318,16 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
         if (after.heldBannerKey || after.heldAnswers?.page_look) await store.credit(game.id, ["page_look"], now(clock));
         else await store.uncredit(game.id, ["page_look"]);
         await settle(store, after);
+        unsent = !!key && !data.pendingSince && !game.pendingSince;
         return game.heldBannerKey;
       });
       if (!banner) {
         await save();
-        return;
+        return undefined;
       }
       const { key, old } = await storePicture(files, owner, bytes, keyOf, async ({ key }) => ({ key, old: await save(key) }), true);
       if (old && old !== key) await deleteRemoved(files, [old], clock);
+      return unsent || undefined;
     },
     changeField: (slug: string, userId: string, key: SingleField, value: unknown) =>
       own(slug, userId, (store, game) => changeField(store, game, key, value, clock)),
@@ -399,6 +409,8 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       if (!why) throw new GameError(changesWords.why);
       if ([...why].length > BACK_MAX) throw new GameError(changesWords.long);
       if (!await store.sendBackAsk(game.id, why, now(clock))) throw new GameError(changesWords.gone, 409);
+      // Another Owner who has it open says yes to what one just sent back, so that is an old page now.
+      await store.save(game.id, { changedAt: changed(game, clock) });
     }),
     takeOff: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
       forOwner(game);
@@ -507,6 +519,7 @@ export function applyDecision(id: string, decision: Decision, clock: Clock = sys
       ...(!game.everLive && { acceptedSeenAt: null }),
     });
     await store.uncredit(id);
+    await store.dropAsk(id);
     const unused = live ? await store.promoteMedia(id, at) : [];
     if (game.heldBannerKey && game.bannerKey && game.bannerKey !== game.heldBannerKey) unused.push(game.bannerKey);
     return unused;

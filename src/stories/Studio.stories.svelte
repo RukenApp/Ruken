@@ -66,9 +66,9 @@
   const looked = { now: { colours: ["var(--felt)", "var(--felt-raised)", "var(--chalk)", "var(--pay-light)"], font: "young" as const }, next: { colours: ["var(--sage)", "var(--felt-deep)", "var(--chalk)", "var(--wrong)"], font: "bold" as const } };
   const change = { visit, game: { ...game, parts: ["name" as const, "about" as const, "facts" as const] }, asked: owner, seen: null,
     before: answers, after: { ...answers, about: answers.about + " New: the windy cliffs, seven levels high above the hills.", name: "Moss Runner 2", controls: ["touch"] },
-    media: { ...nothing, pictures: [{ src: wide, alt: "The windy cliffs" }, { src: wide, alt: "" }], look: looked } };
-  const everything = { ...change, newFiles: true, media: { ...change.media, banner: { now: wide, next: wide }, clips: [{ shape: "upright", poster: upright, video: "" }, { shape: "wide", poster: null, video: null }],
-    posts: [{ id: "a", title: "The windy cliffs", body: "A new level high on the cliffs.", picture: wide, was: { title: "Cliffs", body: "A new level." } }, { id: "b", title: "Boats", body: "Boats are here.", picture: null, was: null }] } };
+    media: { ...nothing, pictures: [{ src: wide, alt: "The windy cliffs", was: null }, { src: wide, alt: "", was: { src: wide, alt: "The old cliffs" } }], look: looked } };
+  const everything = { ...change, newFiles: true, media: { ...change.media, banner: { now: wide, next: wide }, clips: [{ shape: "upright", poster: upright, video: "", was: null }, { shape: "wide", poster: null, video: null, was: { poster: wide, video: "" } }],
+    posts: [{ id: "a", title: "The windy cliffs", body: "A new level high on the cliffs.", picture: null, was: { title: "Cliffs", body: "A new level.", picture: wide }, tells: false }, { id: "b", title: "Boats", body: "Boats are here.", picture: null, was: null, tells: true }] } };
   const post = { id: "wind", title: "The windy cliffs", body: "A new level high on the cliffs, with wind that pushes you around. Hold on to your hat!",
     pictureKey: null, tellFollowers: true, waiting: true };
 </script>

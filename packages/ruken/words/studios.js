@@ -11,7 +11,11 @@ export const studios = {
   change: ({ title, game, achievement, back }) =>
     `${title} · ${back ?? (achievement ? `send it with ${PREFIX} achievements send ${game} ${achievement}` : `see it with ${PREFIX} changes ${game}`)}`,
   /** @param {{ label: string, before: string | null, after: string }} line */
-  line: ({ label, before, after }) => before === null ? `  ${label}: ${after}` : `  ${label}\n    before: ${before}\n    now:    ${after}`,
+  line: ({ label, before, after }) => {
+    /** @param {string} said */
+    const under = said => said.replaceAll("\n", "\n            ");
+    return before === null ? `  ${label}: ${under(after)}` : `  ${label}\n    before: ${under(before)}\n    now:    ${under(after)}`;
+  },
   /** @param {string} game */
   answerWith: game => `Say yes with ${PREFIX} changes ok ${game}, or ${PREFIX} changes send-back ${game} "what to change".`,
   invitesUsage: `${PREFIX} invites [yes|no <studio>]`,

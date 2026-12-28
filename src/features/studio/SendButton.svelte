@@ -5,8 +5,8 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { post } from "./answers.ts";
-  let { slug, label, status = $bindable("rest"), disabled = false }: {
-    slug: string; label: string; status?: string; disabled?: boolean;
+  let { slug, seen, label, status = $bindable("rest"), disabled = false }: {
+    slug: string; /** The version this page shows. */ seen?: string | null; label: string; status?: string; disabled?: boolean;
   } = $props();
   const { studio: w } = pickMakerWords(getWords().locale);
   let problem = $state("");
@@ -14,7 +14,7 @@
     status = "sending";
     problem = "";
     try {
-      await post("/api/make/" + slug + "/send", {}, w.mediaFailed);
+      await post("/api/make/" + slug + "/send", { seen }, w.mediaFailed);
       status = "waiting";
       location.assign("/make/" + slug);
     } catch (e) {

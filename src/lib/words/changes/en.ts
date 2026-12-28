@@ -16,7 +16,7 @@ export const words = {
     yes: "Yes, send it for a check", busy: "Sending", no: (name: string | null) => name === null ? "Send it back" : `Send it back to ${name}`,
     before: "before", nothing: "before (nothing was taken out)", change: (name: string | null) => name === null ? "the change" : `${of(name)} change`,
     empty: "Nothing yet", pictures: (n: number) => n === 1 ? "1 new picture" : `${n} new pictures`, clips: (n: number) => n === 1 ? "1 new clip" : `${n} new clips`,
-    allPictures: "Pictures", allClips: "Clips", files: "New game files", see: (n: number) => `Picture ${n}`, banner: "Banner picture", colours: "Colors and title font", post: (title: string) => `Update: ${title}`,
+    allPictures: "Pictures", allClips: "Clips", noPicture: "No picture any more", tells: "Your followers hear about it once it's out.", files: "New game files", clip: (n: number) => `Clip ${n}`, see: (n: number) => `Picture ${n}`, banner: "Banner picture", colours: "Colors and title font", post: (title: string) => `Update: ${title}`,
     getting: "This clip isn't ready to watch yet.", deal: "Say yes to the maker agreement first", failed: "That didn't go through. Check your Wi-Fi or data, then try again.",
   },
   sendBack: {
@@ -33,6 +33,7 @@ export const words = {
     back: (name: string | null) => name === null ? "An Owner sent it back" : `${name} sent it back`, files: "An Owner adds the game's files and the websites it uses.",
     checking: "Ruken is checking it now. You can change it again after that.", draftAsked: "It's waiting for an Owner's OK",
     awardAsked: "It's waiting for an Owner's OK. You can still change it.", up: "An Owner can take out what players already see.",
+    unsent: "Saved. It waits with the other changes. Send them from the game's own screen in Studio.",
     saved: "Saved. Ask an Owner to OK it on the game's own screen in Studio.",
   },
   inbox: { back: (name: string | null, what: string) => name === null ? `${what} was sent back` : `${name} sent back ${what}`, page: (game: string) => `${of(game)} page`, award: (award: string) => `"${award}"` },
@@ -41,6 +42,8 @@ export const words = {
     owner: "Only an Owner can do that.", checking: "Ruken is checking it now. You can change it again after that.",
     up: "Players already see that. Ask an Owner to take it out.", changed: "It changed while you were looking. Look at it again.",
     why: "Say what should change.", long: "Keep it to 300 letters.", gone: "Nothing here needs an Owner's OK now.",
+    off: "An Owner took this game off Ruken, so only an Owner can change it now.", left: "You can't change this game any more.",
+    look: "Someone else on your team changed this game too. Look at it in Studio, and send it from there.",
   },
   cli: { ok: (game: string) => `Sent ${game} for a check.`, back: "Sent back.", none: "Nothing in this studio needs an Owner's OK.", ownStudio: "You're working in your own studio, so nothing there needs an Owner's OK." },
 } as const;
