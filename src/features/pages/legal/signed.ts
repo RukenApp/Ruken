@@ -1,5 +1,7 @@
-// The owner's latest yes to words on these pages. It covers the lines shown with it, listed in owner-rules.md, not every
-// line since 2026-12-20: the owner still has to read the Slice 7 and Slice 8 lines (plan.md, Gate 6, before Slice 12).
+/**
+ * The time of the owner's latest yes. It covers only the lines they were shown with it, not the whole pages: older Privacy and
+ * Cookies lines still wait for them to read (Gate 6 in docs/superpowers/plan.md).
+ */
 export const OWNER_READ: string | null = "2026-12-28T10:24:41Z";
 export const LAWYER_READ = false;
 

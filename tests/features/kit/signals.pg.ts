@@ -376,10 +376,10 @@ it("says fewer than 10 for 9 people and a number for 10, and never a group's own
   await add(ids[9]!, 9);
   expect(await shown()).toEqual(totals(10, 50, 40));
   await add(ids[10]!, 10);
-  expect(await shown()).toEqual(totals(11, 60, 44));
+  expect(await shown()).toEqual(totals(10, 60, 40));
   // Stopping one keeps what it counted.
   await signals.stop({ id: event });
-  expect((await shown()).events).toMatchObject([{ stopped: true, people: 11, times: 44 }]);
+  expect((await shown()).events).toMatchObject([{ stopped: true, people: 10, times: 40 }]);
 }));
 
 it("counts the events of the period, today included, and the best values of all time", () => inside(async () => {
@@ -456,8 +456,8 @@ it("gives Numbers what the game reported for the period it shows, and in product
   }
 }));
 
-it("shows the seed's twelve people", () => inside(async () => {
+it("shows the seed's twelve people to the nearest 10", () => inside(async () => {
   const numbers = await reportedNumbers(await own(STORE_GAMES[0]!), "all", clock);
-  expect(numbers.stats).toMatchObject([{ name: "Best time", people: 12, middle: 55 }]);
-  expect(numbers.events).toMatchObject([{ name: "Level 3 done", people: 12, times: 24 }]);
+  expect(numbers.stats).toMatchObject([{ name: "Best time", people: 10, middle: 55 }]);
+  expect(numbers.events).toMatchObject([{ name: "Level 3 done", people: 10, times: 20 }]);
 }));

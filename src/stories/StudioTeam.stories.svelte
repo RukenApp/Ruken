@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { JoinStudio, StartStudio, StudioSwitch, TeamPage } from "../features/studio/studio.browser.ts";
-  import type { TeamPerson, TeamView } from "../features/studios/studios.browser.ts";
+  import { HeldStudio, JoinStudio, StartStudio, StudioSwitch, TeamPage } from "../features/studio/studio.browser.ts";
+  import type { HeldTeam, TeamPerson, TeamView } from "../features/studios/studios.browser.ts";
 
   const { Story } = defineMeta({ title: "Studio/Team" });
   const page = { visit: () => undefined }, team = { ...page, reload: () => Promise.resolve() };
@@ -15,16 +15,23 @@
   const crowd: TeamView = { ...fern, name: long, asked: [{ handle: "jo", name: long, photo: null, role: "numbers" }],
     people: [person("mia", long, "owner", { you: true }), ...Array.from({ length: 12 }, (_, n) => person(`p${String(n)}`, n % 2 ? long : "Sam", "numbers"))] };
   const rows = [
-    { id: null, name: "Mia", photo: null, role: null, games: 1, now: false }, { id: fern.id, name: "Pixel Fern", photo: null, role: "owner" as const, games: 4, now: true },
-    { id: "b".repeat(24), name: "Frog Friends", photo: null, role: "numbers" as const, games: 2, now: false },
+    { id: null, handle: "mia", name: "Mia", photo: null, role: null, games: 1, now: false, paused: false }, { id: fern.id, handle: "pixelfern", name: "Pixel Fern", photo: null, role: "owner" as const, games: 4, now: true, paused: false },
+    { id: "b".repeat(24), handle: "frogfriends", name: "Frog Friends", photo: null, role: "numbers" as const, games: 2, now: false, paused: false },
   ];
-  const invitation = { id: fern.id, studio: "Pixel Fern", by: "Mia", role: "numbers" as const, people: [{ name: "Mia", photo: null }, { name: "Leo", photo: null }] };
+  const invitation = { id: fern.id, studio: "Pixel Fern", by: "Mia", role: "numbers" as const, young: false, people: [{ name: "Mia", photo: null }, { name: "Leo", photo: null }] };
+  const paused: HeldTeam = { id: fern.id, name: "Pixel Fern", until: new Date("2027-01-31T18:00:00Z"), reason: "copied", last: false };
+  const teen: TeamView = { ...looks, people: [person("leo", "Leo", "numbers", { you: true, shown: false, young: true }), person("mia", "Mia", "owner")] };
 </script>
 
 <Story asChild name="your studios"><StudioSwitch {...page} studios={rows} adult /></Story>
 <Story asChild name="your studios, with only your own"><StudioSwitch {...page} studios={[{ ...rows[0]!, now: true }]} adult /></Story>
 <Story asChild name="your studios, under 18"><StudioSwitch {...page} studios={[rows[0]!, rows[2]!]} adult={false} /></Story>
 <Story asChild name="your studios with long names"><StudioSwitch {...page} studios={rows.map(row => ({ ...row, name: long }))} adult /></Story>
+<Story asChild name="your studios, with one paused"><StudioSwitch {...page} studios={[{ ...rows[0]!, now: true }, { ...rows[1]!, now: false, paused: true }]} adult /></Story>
+<Story asChild name="a paused studio"><HeldStudio {...page} team={paused} look="open" /></Story>
+<Story asChild name="a paused studio, once an Owner asked"><HeldStudio {...page} team={{ ...paused, last: true }} look="asked" /></Story>
+<Story asChild name="a paused studio, for someone who sees numbers"><HeldStudio {...page} team={{ ...paused, reason: null }} /></Story>
+<Story asChild name="a studio closed for good"><HeldStudio {...page} team={{ ...paused, name: long, until: null, reason: "fraud" }} look="kept" /></Story>
 <Story asChild name="starting a studio"><StartStudio {...page} adult /></Story>
 <Story asChild name="starting a studio, with a name"><StartStudio {...page} adult sample={{ name: "Fern Nights" }} /></Story>
 <Story asChild name="starting a studio on a taken address"><StartStudio {...page} adult sample={{ name: "Fern Nights", problem: "taken" }} /></Story>
@@ -32,6 +39,7 @@
 <Story asChild name="starting a studio, under 18"><StartStudio {...page} adult={false} /></Story>
 <Story asChild name="the team"><TeamPage {...team} team={fern} /></Story>
 <Story asChild name="the team, for someone who sees numbers"><TeamPage {...team} team={looks} /></Story>
+<Story asChild name="the team, for someone under 18"><TeamPage {...team} team={teen} /></Story>
 <Story asChild name="the team, with just you"><TeamPage {...team} team={alone} /></Story>
 <Story asChild name="a big team with long names"><TeamPage {...team} team={crowd} /></Story>
 <Story asChild name="an invite"><TeamPage {...team} team={fern} sample={{ open: "invite" }} /></Story>
@@ -46,5 +54,6 @@
 <Story asChild name="who takes over, with nobody else"><TeamPage {...team} team={alone} sample={{ open: "who" }} /></Story>
 <Story asChild name="closing the studio"><TeamPage {...team} team={alone} sample={{ open: "close" }} /></Story>
 <Story asChild name="asked to join"><JoinStudio {...page} {invitation} /></Story>
+<Story asChild name="asked to join, under 18"><JoinStudio {...page} invitation={{ ...invitation, young: true }} /></Story>
 <Story asChild name="asked to be an Owner"><JoinStudio {...page} invitation={{ ...invitation, role: "owner", studio: long, by: long, people: [] }} /></Story>
 <Story asChild name="an invite that was taken back"><JoinStudio {...page} invitation={null} /></Story>

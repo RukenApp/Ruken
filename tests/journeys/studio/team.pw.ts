@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { settingsFixture } from "../../support/settings.ts";
 import { openApp } from "../../support/phone.ts";
-import { waitForState } from "../../support/wait.ts";
+import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 type Person = Awaited<ReturnType<typeof someone>>;
@@ -15,7 +15,11 @@ async function someone(page: Page, info: TestInfo, area: string, name: string) {
 const other = async (page: Page, info: TestInfo, area: string, name: string) =>
   someone(await (await page.context().browser()!.newContext({ baseURL: info.project.use.baseURL, viewport: page.viewportSize() })).newPage(), info, area, name);
 /** Where nothing is left to scroll under the menu, which is along the bottom of an upright phone and the top of one on its side. */
-const clearOfMenu = (page: Page) => page.evaluate(() => scrollTo({ top: innerHeight > innerWidth ? document.documentElement.scrollHeight : 0, behavior: "instant" }));
+const clearOfMenu = async (page: Page) => {
+  // A page that just opened can still grow, and what was its end is then under the menu again.
+  await pageHasSettled(page);
+  await page.evaluate(() => scrollTo({ top: innerHeight > innerWidth ? document.documentElement.scrollHeight : 0, behavior: "instant" }));
+};
 /** A studio of theirs, as starting one leaves it. */
 async function studioOf({ db, id }: Person, name: string) {
   const at = new Date(Date.now() - 60_000);
@@ -130,6 +134,15 @@ test("someone starts a studio and asks a friend on, who sees its numbers and not
     await expect(shown).not.toBeChecked();
     await expect(jo.page.locator("[data-people]")).toContainText("hidden from the page");
 
+    // The studio's page shows who is on its team, and Jo isn't there now.
+    const { handle: address } = await mia.db.makerPage.findUniqueOrThrow({ where: { userId: studioId } });
+    await openApp(jo.page, "/@" + address);
+    const faces = jo.page.getByRole("region", { name: "The team" });
+    await expect(faces.getByRole("link")).toHaveText([/Mia/]);
+    await checkPage(jo.page);
+    await faces.getByRole("link", { name: /Mia/ }).click();
+    await expect(jo.page).toHaveURL(new RegExp("/@" + mia.handle + "$"));
+
     // Made an Owner, Jo is told, and can change everything.
     await openApp(page, `/studio/team/${studioId}`);
     await page.getByRole("button", { name: /^Jo / }).click();
@@ -188,6 +201,118 @@ test("the only Owner of a studio says who takes over, or closes it for good", as
   } finally {
     // The hourly job would clear the closed one. No other journey should find it due.
     await mia.db.deletionRequest.updateMany({ where: { user: { email: { endsWith: "@studio.invalid" }, status: "pending_deletion" } }, data: { cancelledAt: new Date() } });
+    await finish(mia, leo);
+  }
+});
+
+test("what someone saves goes to the studio the page was opened for, whichever they work in by then", async ({ page }, info) => {
+  const mia = await someone(page, info, "615", "Mia");
+  try {
+    const fern = await studioOf(mia, "Pixel Fern");
+    await openApp(page, "/make/page/name");
+    await expect(page.getByRole("textbox")).toHaveValue("Pixel Fern");
+    // In another tab they go back to their own studio.
+    const headers = { origin: new URL(page.url()).origin };
+    expect(await (await page.request.put("/api/studios", { headers, data: { studio: null } })).json()).toEqual({ done: true });
+    await page.getByRole("textbox").fill("Pixel Ferns");
+    await mia.button("Save").click();
+    const nameOf = async (userId: string) => (await mia.db.makerPage.findUniqueOrThrow({ where: { userId } })).name;
+    await expect.poll(() => nameOf(fern)).toBe("Pixel Ferns");
+    expect(await nameOf(mia.id)).toBe("Mia");
+    // Every way on from there stays with the studio too.
+    await expect(page).toHaveURL("/make/page?as=" + fern);
+    const link = await mia.db.pageLink.create({ data: { page: { connect: { userId: fern } }, title: "Our shop", url: "https://shop.example/", kind: "link", position: 0 } });
+    await openApp(page, "/make/page/links?as=" + fern);
+    await page.getByRole("link", { name: "Change" }).click();
+    await expect(page.getByRole("textbox")).toHaveValue("Our shop");
+    await page.getByRole("textbox").fill("The shop");
+    await mia.button("Next").click();
+    await page.getByRole("textbox").fill("https://shop.example/new");
+    await mia.button("Save").click();
+    await expect(page).toHaveURL("/make/page/links?as=" + fern);
+    await expect(page.getByText("The shop", { exact: true })).toBeVisible();
+    expect(await mia.db.pageLink.findUniqueOrThrow({ where: { id: link.id }, select: { page: { select: { userId: true } }, title: true, url: true } })).toEqual({ page: { userId: fern }, title: "The shop", url: "https://shop.example/new" });
+  } finally { await finish(mia); }
+});
+
+test("a player's question to a studio opens and leads back in that studio, whichever they work in by then", async ({ page }, info) => {
+  const mia = await someone(page, info, "635", "Mia"), at = new Date();
+  try {
+    const fern = await studioOf(mia, "Pixel Fern"), slug = await gameOf(mia, fern);
+    await mia.db.helpThread.create({ data: { game: { connect: { slug } }, user: { connect: { id: mia.id } }, topic: "save", state: "open", madeAt: at, lastAt: at,
+      messages: { create: { user: { connect: { id: mia.id } }, fromMaker: false, words: "Where did my save go?", madeAt: at } } } });
+    await openApp(page, "/make/inbox");
+    await mia.db.studioMember.updateMany({ where: { userId: mia.id }, data: { working: false } });
+    await page.getByRole("link", { name: /Moss Runner/ }).click();
+    await expect(page.locator("[data-help-answer]")).toContainText("Where did my save go?");
+    await page.locator("[data-help-answer]").getByRole("textbox").fill("It is back now.");
+    await page.locator("[data-help-answer]").getByRole("button", { name: /^Send/ }).click();
+    await page.locator("[data-help-answer]").getByRole("link").click();
+    await expect(page).toHaveURL("/make/inbox?as=" + fern);
+    await expect(page.locator("[data-studio-inbox]")).toContainText("Pixel Fern");
+  } finally {
+    await mia.db.helpThread.deleteMany({ where: { userId: mia.id } });
+    await finish(mia);
+  }
+});
+
+test("an Owner asks for another look at their studio's page from its own editor, and never about their own page", async ({ page }, info) => {
+  const mia = await someone(page, info, "631", "Mia");
+  let fern = "";
+  try {
+    fern = await studioOf(mia, "Pixel Fern");
+    await mia.db.makerPage.update({ where: { userId: fern }, data: { listed: false } });
+    await mia.db.pageTakedown.create({ data: { pageUserId: fern, reason: "copied", note: "", byId: mia.id, at: new Date() } });
+    await mia.db.studioMember.updateMany({ where: { userId: mia.id }, data: { working: false } });
+    await openApp(page, "/make/page");
+    await expect(page.getByText("Ask us to look again")).toHaveCount(0);
+    await openApp(page, "/make/page?as=" + fern);
+    await mia.button("Ask us to look again").click();
+    await page.getByRole("dialog").getByRole("textbox").fill("The logo is ours.");
+    await page.getByRole("dialog").getByRole("button", { name: /Send/ }).click();
+    await expect(page.locator("[data-look-again=asked]")).toBeVisible();
+    expect(await mia.db.appeal.findMany({ where: { userId: { in: [fern, mia.id] } }, select: { userId: true, subjectKind: true } })).toEqual([{ userId: fern, subjectKind: "page" }]);
+  } finally {
+    await mia.db.appeal.deleteMany({ where: { userId: fern } });
+    await mia.db.pageTakedown.deleteMany({ where: { pageUserId: fern } });
+    await finish(mia);
+  }
+});
+
+test("an Owner of a studio Ruken paused hears why and asks for another look, and works there again once it is back", async ({ page }, info) => {
+  const mia = await someone(page, info, "623", "Mia"), leo = await other(page, info, "627", "Leo");
+  let fern = "";
+  try {
+    fern = await studioOf(mia, "Pixel Fern");
+    await mia.db.studioMember.create({ data: { studioId: fern, userId: leo.id, role: "numbers", joinedAt: new Date() } });
+    const at = new Date();
+    await mia.db.accountHold.create({ data: { userId: fern, kind: "days", reason: "copied", fromAt: at, until: new Date(at.getTime() + 7 * 864e5), madeById: leo.id } });
+    await mia.db.moderationNotice.create({ data: { userId: fern, kind: "hold", reason: "copied", at } });
+    await openApp(page, "/inbox");
+    await page.getByRole("link", { name: /Ruken paused Pixel Fern/ }).click();
+    const held = page.locator("[data-held-studio]");
+    await waitForState(held, "owner");
+    await expect(held).toContainText("Copying someone else's work");
+    await checkPage(page);
+    await mia.button("Ask us to look again").click();
+    await page.getByRole("dialog").getByRole("textbox").fill("We drew it all ourselves.");
+    await page.getByRole("dialog").getByRole("button", { name: /Send/ }).click();
+    await expect(held).toContainText("We'll look again.");
+    expect(await mia.db.appeal.findMany({ where: { userId: fern }, select: { words: true, subjectKind: true } })).toEqual([{ words: "We drew it all ourselves.", subjectKind: "hold" }]);
+    // Leo reads that it is paused, and not why.
+    await openApp(leo.page, "/studio/switch");
+    await leo.page.getByRole("link", { name: /Pixel Fern.*paused by Ruken/ }).click();
+    await waitForState(leo.page.locator("[data-held-studio]"), "member");
+    await expect(leo.page.locator("[data-held-studio]")).not.toContainText("Copying");
+    await checkPage(leo.page);
+    await mia.db.accountHold.updateMany({ where: { userId: fern }, data: { liftedAt: new Date() } });
+    await openApp(page, "/make");
+    await expect(page.getByRole("link", { name: "Pixel Fern Owner · team and settings" })).toBeVisible();
+  } finally {
+    // Staff would find these in their list, in other journeys.
+    await mia.db.appeal.deleteMany({ where: { userId: fern } });
+    await mia.db.accountHold.deleteMany({ where: { userId: fern } });
+    await mia.db.moderationNotice.deleteMany({ where: { userId: fern } });
     await finish(mia, leo);
   }
 });

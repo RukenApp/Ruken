@@ -3,6 +3,7 @@ import type { FileStore } from "../../../lib/files/store.ts";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { empty, respond } from "../../actions/actions.ts";
 import { answerHeldClip, heldClips, PERSON_WHY } from "../../creators/creators.ts";
+import { selvesOf } from "../../accounts/accounts.ts";
 import { GameError } from "../../games/games.ts";
 import { mayLockPosts } from "../../looks/looks.ts";
 import { lockHeld, REFUSAL_REASONS, refuseHeld, showHeld } from "../../profiles/profiles.ts";
@@ -51,14 +52,15 @@ export async function heldQueue(access: Access, { searchParams }: URL): Promise<
   const show = asked === "pictures" || asked === "links" || asked === "posts" ? asked : "everything";
   const held = heldRows(), withCards = after === null;
   const { rows, more } = await held.waiting(KINDS[show], placeOf(after));
-  const own = rows.some(({ ownerId }) => ownerId === userId) && (await ownFor(access, { writer: userId, reporters: [] }) ? "other" : "alone");
+  const selves = await selvesOf(userId), theirs = [...new Set(rows.flatMap(({ ownerId }) => selves.includes(ownerId) ? ownerId : []))];
+  const own = new Map(await Promise.all(theirs.map(async writer => [writer, await ownFor(access, { writer, reporters: [] }) ? "other" as const : "alone" as const] as const)));
   const last = rows.at(-1);
   const hid = await sawHidden(rows.flatMap(({ kind, id }) => kind === "link" ? [] : [{ kind, id }]));
   // Every row here still waits, so none is a picture somebody locked.
   const found = new Map((await findingsOf(rows.flatMap(({ kind, aiCallId }) => kind !== "link" && aiCallId ? aiCallId : []))).map(said => [said.callId, viewOf(said)]));
   return {
     clips: withCards && (show === "everything" || show === "posts")
-      ? (await heldClips()).flatMap(({ creator, id, game, name, caption, video }) => creator === userId ? [] : [{ id, game, name, caption, video }]) : [],
+      ? (await heldClips()).flatMap(({ creator, id, game, name, caption, video }) => selves.includes(creator) ? [] : [{ id, game, name, caption, video }]) : [],
     // Someone who may need help is there whatever is picked.
     care: withCards ? await careQueue(access) : { steps: [], cards: [], more: false },
     posts: withCards && (show === "everything" || show === "posts") ? await hiddenQueue(access) : [], flagged: withCards ? await flaggedQueue(access, show) : { posts: [], labels: [], floods: [], more: false },
@@ -71,7 +73,7 @@ export async function heldQueue(access: Access, { searchParams }: URL): Promise<
         picture: kind === "link" ? null : "/media/" + key, link: link && { title: link.title, url: link.url },
         // A row still in `checking` had no answer. With no code, no check looked, and there is nothing to say.
         said: state === "checking" ? "slow" : SAID.get(why ?? "") ?? null,
-        own: ownerId === userId && own ? own : null, ai: saw?.ai ?? found.get(aiCallId ?? ""),
+        own: own.get(ownerId) ?? null, ai: saw?.ai ?? found.get(aiCallId ?? ""),
       };
     }),
   };

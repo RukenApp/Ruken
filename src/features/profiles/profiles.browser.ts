@@ -1,4 +1,5 @@
 export { default as MakerPageScreen } from "./MakerPageScreen.svelte";
+export { kept } from "./keep.ts";
 export * from "./links.ts";
 export { socialSiteOf } from "./social.ts";
 export type * from "./ports.ts";
