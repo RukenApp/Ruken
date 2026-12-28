@@ -1,5 +1,6 @@
 import type { Clock } from "../../lib/clock.ts";
 import type { MakerWordsShape } from "../../lib/words/maker/index.ts";
+import type { InboxWordsShape } from "../../lib/words/inbox/index.ts";
 import type { Own } from "../actions/actions.browser.ts";
 
 export const topics = ["wont_start", "save", "other"] as const;
@@ -39,8 +40,11 @@ export interface Thread {
 
 export type Show = "everything" | "needs" | "news";
 export type StudioRow = { id: string; at: string; player: string; game: string; quote: string | null };
-/** What Ruken decided about something they reported or asked. It never says who or what it was about. */
-export type StudioNotice = { id: string; at: string; kind: keyof MakerWordsShape["inbox"]["told"]; fresh: boolean };
+/**
+ * What Ruken decided about something they reported or asked. It never says who or what it was about. A studio has no inbox of its own but this
+ * one, so what was decided about its page is here too, and who joined its team (`name`). The page writes those as `title`.
+ */
+export type StudioNotice = { id: string; at: string; kind: keyof MakerWordsShape["inbox"]["told"] | keyof InboxWordsShape["told"] | "joined"; fresh: boolean; name?: string; title?: string };
 /**
  * What a person at Ruken answered about an extra or an achievement of theirs, and why it came back. It never says who answered.
  * `opens` is its screen under their game in Studio, such as `store/<id>`, or null when it isn't there any more.

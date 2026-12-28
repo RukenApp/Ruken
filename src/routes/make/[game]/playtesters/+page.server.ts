@@ -10,7 +10,7 @@ export const load: PageServerLoad = async event => {
   // An old link to this room, once its game is out, leads to the game's own room.
   if (game.state === "live" && !eligible(game, new Date(systemClock.epochMs()), root.opensAt)) redirect(303, "/make/" + game.slug);
   try {
-    return { fullBleed: true, menu: false, ...await playtests(root).inviteRoom(event.params.game, userId) };
+    return { fullBleed: true, menu: false, ...await playtests(root).inviteRoom(event.params.game, userId, event.locals.person?.userId) };
   } catch (cause) {
     if (cause instanceof GameError) error(404);
     throw cause;

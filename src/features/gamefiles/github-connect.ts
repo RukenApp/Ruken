@@ -15,7 +15,7 @@ export function sealState(userId: string, issuedAt: number, secret: string, game
   return payload + "." + mac(payload, secret);
 }
 
-export function openState(value: string | null, userId: string, now: number, secret: string) {
+export function openState(value: string | null, makers: readonly string[], now: number, secret: string) {
   const [payload, signature, extra] = (value ?? "").split(".");
   if (!payload || !signature || extra !== undefined || !secret) return;
   const expected = Buffer.from(mac(payload, secret));
@@ -25,7 +25,7 @@ export function openState(value: string | null, userId: string, now: number, sec
     userId: string; issuedAt: number; game: string | null;
   };
   const age = now - sealed.issuedAt;
-  if (sealed.userId === userId && age >= 0 && age <= 3_600_000) return { game: sealed.game };
+  if (makers.includes(sealed.userId) && age >= 0 && age <= 3_600_000) return { userId: sealed.userId, game: sealed.game };
 }
 
 type Root = Pick<AppRoot, "auth" | "github">;
@@ -36,12 +36,13 @@ export async function startGitHub(root: Root, userId: string, params: URLSearchP
   return github.address(state, params.get("install") === "1");
 }
 
-export async function finishGitHub(root: Root, userId: string, params: URLSearchParams, clock = systemClock) {
-  const state = openState(params.get("state"), userId, clock.epochMs(), root.auth.secret);
+/** `makers` is everyone the person may act for: what they came back with is kept for the one who asked. */
+export async function finishGitHub(root: Root, makers: readonly string[], params: URLSearchParams, clock = systemClock) {
+  const state = openState(params.get("state"), makers, clock.epochMs(), root.auth.secret);
   const code = params.get("code");
   if (!state || !code) return null;
   const github = await githubOf(root, clock);
   const connections = await github.connectionOf(code);
-  await gameFilesRepository().remember(userId, connections);
+  await gameFilesRepository().remember(state.userId, connections);
   return state.game ? "/make/" + state.game + "/files" : "/make";
 }

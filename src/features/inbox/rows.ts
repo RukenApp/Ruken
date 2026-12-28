@@ -1,12 +1,13 @@
 import { pickHelpChatWords } from "../../lib/words/helpchat/index.ts";
 import { pickCreatorsWords, type CreatorsWords } from "../../lib/words/creators/index.ts";
 import { careLines, helpIn, type InboxWordsShape } from "../../lib/words/inbox/index.ts";
+import { pickStudiosWords } from "../../lib/words/studios/index.ts";
 import type { ProfileWords } from "../../lib/words/profiles/index.ts";
 import type { IconName } from "../../lib/ui/icons.ts";
 
 export type InboxFilter = "everything" | "answers" | "games";
 const kinds = ["help_answer", "ruken_answer", "talk_shared", "talk_reply", "review_answer", "review_liked", "talk_liked", "follower",
-  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome", "moderation", "refund", "care", "creator"] as const;
+  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome", "moderation", "refund", "care", "creator", "studio_invite", "studio_owner"] as const;
 export type NoticeKind = typeof kinds[number];
 /** What Ruken decided about them, by the database's own names. The Studio inbox shows the rest. */
 type Told = keyof InboxWordsShape["told"];
@@ -56,6 +57,8 @@ export interface InboxRow {
     strike?: string;
     /** Where they live, which says whose help line to show. */
     country?: string | null;
+    /** The studio someone asks them onto, or that they were made an Owner of. */
+    studio?: string;
   };
 }
 
@@ -149,6 +152,11 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
         event === "shown" ? "check" : "info", line);
     }
     case "care": return item(w.care.title, undefined, null, "heart", undefined, undefined, careLines(w, extra.country ?? null), helpIn(w, extra.country ?? null));
+    case "studio_invite": case "studio_owner": {
+      const { notice: said } = pickStudiosWords(w.locale), studio = extra.studio ?? "";
+      return row.kind === "studio_invite" ? item(said.asked(name, studio), said.askedLine, "/studio/join/" + row.targetId)
+        : item(said.handed(studio), said.handedLine, "/studio/team/" + row.targetId, "check");
+    }
     case "parent_answer": return extra.answer === "yes"
       ? item(w.parentAgreed, w.learns, "/me/feed", "check")
       : item(w.parentDeclined, w.same, "/me/feed", "bell");

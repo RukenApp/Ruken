@@ -1,0 +1,183 @@
+<!-- Linktree team settings, studio.html#team, with .invitep, .rolep, .ownerq, .removeq and .leavep as cards -->
+<script lang="ts">
+  import { tick, untrack } from "svelte";
+  import { resolve } from "$app/paths";
+  import Button from "../../../lib/ui/Button.svelte";
+  import Card from "../../../lib/ui/Card.svelte";
+  import ChoiceList from "../../../lib/ui/ChoiceList.svelte";
+  import ConfirmCard from "../../../lib/ui/ConfirmCard.svelte";
+  import Face from "../../../lib/ui/Face.svelte";
+  import FieldError from "../../../lib/ui/FieldError.svelte";
+  import Icon from "../../../lib/ui/Icon.svelte";
+  import Row from "../../../lib/ui/Row.svelte";
+  import Switch from "../../../lib/ui/Switch.svelte";
+  import TextField from "../../../lib/ui/TextField.svelte";
+  import Toast from "../../../lib/ui/Toast.svelte";
+  import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
+  import { getWords } from "../../../lib/ui/words.ts";
+  import { pickStudiosWords } from "../../../lib/words/studios/index.ts";
+  import { press, wrongOf, type Said } from "./press.ts";
+  import { ROLES, type TeamPerson, type TeamView } from "../../studios/studios.browser.ts";
+  import "../studio.css";
+  import "./team.css";
+
+  type Open = "invite" | "role" | "owner" | "remove" | "leave" | "who" | "close";
+  let { visit = (path: string) => location.assign(path), reload, team, sample }: {
+    visit?: (path: string) => void; /** Reads the team again after a change. */ reload: () => Promise<void>; team: TeamView;
+    /** For the catalogue: the card that is open, whose, and what was wrong. */ sample?: { open?: Open; who?: string; problem?: string };
+  } = $props();
+  const w = pickStudiosWords(getWords().locale), { team: t, invite: i, change: c, leave: l } = w;
+
+  let open = $state<Open | undefined>(untrack(() => sample?.open)), problem = $state(untrack(() => sample?.problem ?? "")), busy = $state(false), told = $state("");
+  let who = $state<TeamPerson | undefined>(untrack(() => team.people.find(({ handle }) => handle === sample?.who)));
+  let address = $state(""), role = $state<string>(untrack(() => sample?.open === "role" && who?.role || "numbers")), next = $state<string>(untrack(() => team.people.find(person => !person.you && person.mayOwn)?.handle ?? "*keep"));
+  let heading = $state<HTMLElement>(), saving = $state("");
+  const owner = $derived(team.role === "owner"), me = $derived(team.people.find(({ you }) => you));
+  const said = $derived(wrongOf(problem, w)), heirs = $derived(team.people.filter(person => !person.you && person.mayOwn));
+  const heir = $derived(heirs.find(({ handle }) => handle === next)), name = $derived(who?.name ?? "");
+  const roles = $derived(ROLES.toReversed().map(value => ({ value, title: w.role[value], line: value === "owner" && open === "role" && !who?.mayOwn ? c.notOwner : w.roleLine[value], off: value === "owner" && open === "role" && !who?.mayOwn })));
+  const ends = $derived([...heirs.map(({ handle, name }) => ({ value: handle, title: name, line: l.heir })),
+    { value: "*keep", title: l.keep, line: l.keepLine }, { value: "*off", title: l.off, line: l.offLine }]);
+
+  function show(card: Open, person?: TeamPerson) {
+    problem = "";
+    who = person;
+    if (card === "invite") [address, role] = ["", "numbers"];
+    if (card === "role") role = person!.role;
+    if (card === "who") next = heirs[0]?.handle ?? "*keep";
+    open = card;
+  }
+  /** One card that makes room for the next closes too, and must not take the next with it. */
+  function shut(card: Open, on: boolean) {
+    if (!on && open === card) open = undefined;
+  }
+  /** Sends one press. What came of it is told once the team is read again. */
+  async function send(body: object, done: (said: Said) => string) {
+    if (busy) return;
+    busy = true;
+    problem = "";
+    const answer = await press(`/${team.id}`, body);
+    if (answer.done) {
+      await reload();
+      open = undefined;
+      told = done(answer);
+    } else problem = answer.problem ?? "failed";
+    busy = false;
+    await giveLostFocus(() => heading);
+  }
+  /** Leaving ends this page, so it stays busy until the next one is there. */
+  async function go(body: object) {
+    if (busy) return;
+    busy = true;
+    problem = "";
+    const answer = await press(`/${team.id}`, body);
+    if (answer.done) return visit("/make");
+    // The other Owner left in the meantime, so now this is the only one.
+    if (answer.problem === "last") {
+      await reload();
+      show("who");
+    } else problem = answer.problem ?? "failed";
+    busy = false;
+  }
+  function invite(event: SubmitEvent) {
+    event.preventDefault();
+    void send({ do: "invite", who: address, role }, ({ name }) => i.sent(name ?? address));
+  }
+  function saveRole() {
+    if (role === who!.role) open = undefined;
+    else if (role === "owner") show("owner", who);
+    else void send({ do: "role", who: who!.handle, role }, () => c.saved.numbers(name));
+  }
+  async function shown(on: boolean) {
+    saving = "saving";
+    const answer = await press(`/${team.id}`, { do: on ? "show" : "hide" });
+    if (answer.done) await reload();
+    saving = answer.done ? "" : "failed";
+    await tick();
+  }
+  const seen = (on: boolean) => on ? t.shown : t.hidden;
+</script>
+
+{#snippet face(person: { name: string; photo: string | null })}<Face name={person.name} src={person.photo ?? undefined} />{/snippet}
+
+<section class="studio studios rk-solid" id="team" data-state="ready">
+  <a href={resolve("/make")}><Icon name="back" />{t.back}</a>
+  <div class="group">
+    <h1 bind:this={heading} tabindex="-1">{t.title(team.name)}</h1>
+    <p class="hint">{t.count(team.people.length)} · <a href={resolve("/[handle=at]", { handle: "@" + team.handle })}>{t.page}</a></p>
+  </div>
+  {#if owner}<Button wide onclick={() => show("invite")}>{t.invite}</Button>{/if}
+  <ul class="panel" data-people>
+    {#each team.people as person (person.handle)}
+      {@const line = `${w.role[person.role]} · ${seen(person.shown)}`}
+      <li>
+        {#if person.you}
+          <Row title={t.you(person.name)} {line}>{#snippet picture()}{@render face(person)}{/snippet}</Row>
+          <Switch checked={person.shown} title={t.show} state={saving === "saving" ? "saving" : saving === "failed" ? "failed" : "rest"} onchange={shown} />
+        {:else if owner}
+          <Row title={person.name} {line} onclick={() => show("role", person)}>{#snippet picture()}{@render face(person)}{/snippet}</Row>
+        {:else}
+          <Row title={person.name} {line}>{#snippet picture()}{@render face(person)}{/snippet}</Row>
+        {/if}
+      </li>
+    {/each}
+    {#each team.asked as person (person.handle)}
+      <li class="asked">
+        <Row title={person.name} line={t.waiting(w.role[person.role])}>{#snippet picture()}{@render face(person)}{/snippet}</Row>
+        <Button variant="quiet" state={busy ? "disabled" : "rest"} aria-label={t.takeBackOf(person.name)} onclick={() => send({ do: "take-back", who: person.handle }, () => i.back(person.name))}>{t.takeBack}</Button>
+      </li>
+    {/each}
+  </ul>
+  {#if problem && !open}<FieldError text={said} />{/if}
+  <div class="panel group">
+    <h2>{t.who}</h2>
+    {#each ROLES as one (one)}<p><b>{w.role[one]}</b><br />{w.roleLine[one]}</p>{/each}
+    <p class="hint">{t.money}</p>
+  </div>
+  {#if me}<Button variant="remove" onclick={() => show(team.last ? "who" : "leave")}>{t.leave(team.name)}</Button>{/if}
+</section>
+
+<Card bind:open={() => open === "invite", on => shut("invite", on)} title={i.title(team.name)} {busy} holdsWords={!!address.trim()}>
+  <form id="invite" class="card" onsubmit={invite}>
+    <TextField label={i.address} bind:value={address} hint={i.example} error={problem ? said : undefined} autocomplete="off" oninput={() => { problem = ""; }} />
+    <ChoiceList choices={roles} bind:value={role} label={i.role} />
+  </form>
+  {#snippet actions()}<Button wide type="submit" form="invite" state={busy ? "busy" : address.trim() ? "rest" : "disabled"} busyWord={i.busy}>{i.go}</Button>{/snippet}
+</Card>
+
+<Card bind:open={() => open === "role", on => shut("role", on)} title={c.title(name)} {busy}>
+  <ChoiceList choices={roles} bind:value={role} label={c.title(name)} />
+  {#snippet actions()}
+    {#if problem}<FieldError text={said} />{/if}
+    <Button wide state={busy ? "busy" : "rest"} busyWord={c.busy} onclick={saveRole}>{c.save}</Button>
+    <Button wide variant="remove" state={busy ? "disabled" : "rest"} onclick={() => show("remove", who)}>{c.remove(name)}</Button>
+  {/snippet}
+</Card>
+
+<ConfirmCard bind:open={() => open === "owner", on => shut("owner", on)} question={c.owner(name)} line={c.ownerLine(name)} yes={c.ownerYes} keep={c.keep}
+  error={said || undefined} state={busy ? "busy" : "rest"} busyWord={c.busy} onyes={() => send({ do: "role", who: who!.handle, role: "owner" }, () => c.saved.owner(name))} />
+<ConfirmCard bind:open={() => open === "remove", on => shut("remove", on)} question={c.removeAsk(name)} line={c.removeLine(name)} yes={c.removeYes} keep={c.keep} danger
+  error={said || undefined} state={busy ? "busy" : "rest"} busyWord={c.busy} onyes={() => send({ do: "remove", who: who!.handle }, () => c.removed(name))} />
+<ConfirmCard bind:open={() => open === "leave", on => shut("leave", on)} question={l.ask(team.name)} line={l.line} yes={l.yes} keep={l.stay} danger
+  error={said || undefined} state={busy ? "busy" : "rest"} busyWord={l.busy} onyes={() => go({ do: "leave" })} />
+
+<Card bind:open={() => open === "who", on => shut("who", on)} title={l.who(team.name)} {busy}>
+  <div class="card"><p>{l.whoLine}</p><ChoiceList choices={ends} bind:value={next} label={l.who(team.name)} /></div>
+  {#snippet actions()}
+    {#if problem}<FieldError text={said} />{/if}
+    <Button wide state={busy ? "busy" : "rest"} busyWord={l.busy} onclick={() => heir ? go({ do: "hand-over", who: heir.handle }) : show("close")}>{heir ? l.go(heir.name) : l.next}</Button>
+    <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => { open = undefined; }}>{l.stay}</Button>
+  {/snippet}
+</Card>
+<ConfirmCard bind:open={() => open === "close", on => shut("close", on)} question={l.sure(team.name)} line={next === "*off" ? l.sureOff : l.sureKeep} yes={l.sureYes} keep={l.stay} danger
+  error={said || undefined} state={busy ? "busy" : "rest"} busyWord={l.busy} onyes={() => go({ do: "close", games: next === "*off" ? "off" : "keep" })} />
+
+{#if told}<Toast message={told} ongone={() => { told = ""; }} />{/if}
+
+<style>
+  .asked { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+  .asked :global(.row) { flex: 1 1 14rem; width: auto; }
+  .card { display: grid; gap: var(--space-4); }
+  p { margin: 0; }
+  section > :global(.button.remove) { justify-self: start; }
+</style>

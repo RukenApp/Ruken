@@ -271,6 +271,13 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - A website that the machine found: `tests/journeys/studio/changes.pw.ts` › `a maker lists a website the machine found in their files, then sends the game`
 - A draft is thrown away: `tests/journeys/studio-send.pw.ts` › `a maker throws a draft away after its question`
 
+## A studio with several people (slice 4b)
+
+- Someone starts a studio, asks a friend on, who sees its numbers and changes nothing, and hands over what they may do: `tests/journeys/studio/team.pw.ts` › `someone starts a studio and asks a friend on, who sees its numbers and nothing else until they are made an Owner`
+- Going, with someone who takes over or for good: `tests/journeys/studio/team.pw.ts` › `the only Owner of a studio says who takes over, or closes it for good`
+- Who can be asked and by whom, who may change what, what each may open, and what happens to a studio when its only Owner's account goes: `tests/features/studios/studios.pg.ts`.
+- Shut in production until the owner's day: `tests/features/studios/rules.test.ts` and `tests/routes/studios-gate.test.ts`. The migration and its rollback: `tests/scripts/slice4b-studios.pg.ts`.
+
 ## A live game (slice 4)
 
 - Changes wait for a check while players see the old page: `tests/journeys/studio-live.pw.ts` › `a live game's new about text, clip, and update wait for a check and show after a staff yes`

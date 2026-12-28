@@ -1,3 +1,4 @@
+import { isTheirs } from "../accounts/accounts.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, ownGameOr404, setPlaytestAsking, visibleAges } from "../games/games.ts";
@@ -21,7 +22,7 @@ export function playtests({ opensAt }: { opensAt: Date | null }, store: Playtest
   async function viewOf(slug: string, viewer: Player | null) {
     const game = await store.game(slug, viewer?.userId);
     return visible(game, viewer)
-      ? lookOf(game.playtesters[0] ?? null, { asking: game.playtestAsking, isMaker: viewer?.userId === game.makerUserId })
+      ? lookOf(game.playtesters[0] ?? null, { asking: game.playtestAsking, isMaker: isTheirs(viewer, game.makerUserId) })
       : NO_LOOK;
   }
 
@@ -43,7 +44,7 @@ export function playtests({ opensAt }: { opensAt: Date | null }, store: Playtest
     },
     async change(slug: string, viewer: Player, action: PlayerAction) {
       const game = await store.game(slug, viewer.userId);
-      if (!visible(game, viewer) || game.makerUserId === viewer.userId || (action === "ask" && !game.playtestAsking))
+      if (!visible(game, viewer) || isTheirs(viewer, game.makerUserId) || (action === "ask" && !game.playtestAsking))
         return null;
       await store.change(game.id, viewer.userId, action, now);
       return viewOf(slug, viewer);
@@ -52,13 +53,14 @@ export function playtests({ opensAt }: { opensAt: Date | null }, store: Playtest
       const link = await store.resolve(value);
       if (!link) return null;
       const { game } = link;
-      if (link.active && game.makerUserId !== viewer.userId && visible(game, viewer))
+      if (link.active && !isTheirs(viewer, game.makerUserId) && visible(game, viewer))
         await store.change(game.id, viewer.userId, "link", now);
       return game.slug;
     },
-    async inviteRoom(slug: string, userId: string) {
+    /** `personId` is who opened it. In a studio, their own friends are the ones to ask. */
+    async inviteRoom(slug: string, userId: string, personId = userId) {
       const game = await own(slug, userId);
-      const [people, friends] = await Promise.all([store.people(game.id, true), friendsOf(userId)]);
+      const [people, friends] = await Promise.all([store.people(game.id, true), friendsOf(personId)]);
       const playing = new Set(people.playing.map(person => person.handle));
       // Only mutual friends' handles belong in the browser.
       const mutual = new Set(friends.map(friend => friend.handle));
