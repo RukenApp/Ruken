@@ -100,7 +100,7 @@
 <Story asChild name="YourGames in a studio they own"><YourGames {visit} {...maker} rows={[]} studio={{ id: "a".repeat(24), role: "owner" }} /></Story>
 <Story asChild name="YourGames where they see numbers"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }]} studio={{ id: "a".repeat(24), role: "numbers" }} /></Story>
 <Story asChild name="YourGames where they see numbers and no game is"><YourGames {visit} {...maker} rows={[]} studio={{ id: "a".repeat(24), role: "numbers" }} /></Story>
-<Story asChild name="YourGames where they can edit"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }, { slug: "fog", name: "Fog", mark: "draft", next: "files" }]} {studio} asks={[{ ...row, back }]} /></Story>
+<Story asChild name="YourGames where they can edit"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }, { slug: "fog", name: "Fog", mark: "draft", next: "files" }, { slug: "reed", name: "Reed", mark: "held", next: null, waited: 90_000_000 }]} {studio} asks={[{ ...row, back }]} /></Story>
 <Story asChild name="YourGames where they can edit and no game is"><YourGames {visit} {...maker} rows={[]} {studio} /></Story>
 <Story asChild name="YourGames with changes to say yes to"><YourGames {visit} {...maker} sent rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }]} studio={{ ...studio, role: "owner" }}
   asks={[row, { ...row, id: "award", award: { id: "b", name: "Dry feet" } }, { ...row, id: "first", by: null, first: true, game: "Frog Inn" }]} /></Story>

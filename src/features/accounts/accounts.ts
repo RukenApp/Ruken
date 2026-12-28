@@ -27,7 +27,7 @@ export * from "./accounts.browser.ts";
 export { textCountryOpenThenForget } from "./opening-text.ts";
 export { fitText } from "./text-words.ts";
 export { saidReason } from "./standing.ts";
-export { forgetOldSignInTries, closable, closeForGood, closeStudio, heldAt, lockComputers, mayOwn, notForGood, selvesOf, selvesOfAll, staffRolesOf, startPurge, stopSelling, teamsOf, undoHold, undoStrike, unsign, type StandingRefusal } from "./repository.ts";
+export { forgetOldSignInTries, closable, closeForGood, closeStudio, heldAt, lockComputers, mayOwn, notForGood, selvesOf, selvesOfAll, staffRolesOf, startPurge, stopSelling, teamsOf, undoHold, undoStrike, unsign, voicesOf, type StandingRefusal } from "./repository.ts";
 export * from "./cookies.ts";
 export { editsAs, isTheirs, keptRole, ownsAs, roleOf, type Team, type TeamRole } from "./teams.ts";
 export * from "./forward.ts";

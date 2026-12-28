@@ -30,3 +30,13 @@ test("someone who can edit isn't told how many reviews wait, as only an Owner an
   await expect(tile).toContainText("4.6 from 48");
   await expect(tile).not.toContainText("new");
 });
+
+for (const [name, told] of [["YourGames list", true], ["YourGames where they can edit", false]] as const)
+  test(`${name}: a game that waits ${told ? "says its maker hears in the inbox" : "promises nothing to someone who isn't told"}`, async ({ page }) => {
+    await page.goto(storyPath(idOf(name)));
+    await storyHasSettled(page);
+    const line = page.locator(".studio a.game .hint").filter({ hasText: /^Sent / });
+    await expect(line).toHaveCount(1);
+    if (told) await expect(line).toContainText("We'll tell you in your Studio inbox.");
+    else await expect(line).not.toContainText("We'll tell you");
+  });

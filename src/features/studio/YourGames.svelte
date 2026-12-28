@@ -40,11 +40,11 @@
   const pills = { draft: "notFinished", off: "retired", refused: "retired", live: "live",
     held: "held", waiting: "waiting", sentBack: "sentBack" } as const;
   const number = new Intl.NumberFormat(locale);
-  /** The one line of news under a game. */
+  /** The one line of news under a game. Only an Owner hears in the inbox how a check went. */
   function newsOf({ mark, next, soon, people, waited, fixes }: GameRow) {
     if (next) return w.resume(counterOf(next).n);
     if (mark === "live" && people !== undefined) return (soon ? w.news.wished : w.news.played)(people === null ? numbers.few : number.format(people));
-    if ((mark === "waiting" || mark === "held") && waited !== undefined) return w.news.sent(waited);
+    if ((mark === "waiting" || mark === "held") && waited !== undefined) return w.news.sent(waited) + (adds ? " " + w.news.told : "");
     if (mark === "sentBack" && fixes) return w.news.fixes(fixes);
     return mark === "off" ? w.news.off : "";
   }

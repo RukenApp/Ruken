@@ -72,7 +72,7 @@ export const words = {
     // The line of news under a game. How many comes in already written.
     news: {
       played: (n: string) => `${n} people played this week`, wished: (n: string) => `${n} people wishlisted it`,
-      sent: (ms: number) => `Sent ${ago(ms)}. We'll tell you in your Studio inbox.`,
+      sent: (ms: number) => `Sent ${ago(ms)}.`, told: "We'll tell you in your Studio inbox.",
       fixes: (n: number) => n === 1 ? "1 small fix" : `${n} small fixes`, off: "Players' saves are kept.",
     },
     later: "Finish later", next: "Next", save: "Save", saving: "Saving…", cancel: "Cancel", back: "Back",

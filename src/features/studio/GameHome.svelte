@@ -133,7 +133,7 @@
   {:else if game.state === "live"}
     <GameAction {game} action="take-off" bind:open={off} />
   {:else if view === "off"}
-    {#if asked?.waits}<OwnerSaid {asked} /><a href={resolve(base + "/ok")}>{pickChangesWords(locale).look}</a>{:else}<GameAction {game} action="put-back" bind:open={put} inactive={discard} />{/if}
+    {#if asked?.waits}<OwnerSaid {asked} /><a class="act main" href={resolve(base + "/ok")}>{pickChangesWords(locale).look}</a>{:else}<GameAction {game} action="put-back" bind:open={put} inactive={discard} />{/if}
     <GameAction {game} action="throw-away" bind:open={discard} inactive={put} />
   {:else if view === "waiting" && !game.everLive}
     <GameAction {game} action="throw-away" bind:open={discard} />
