@@ -220,16 +220,16 @@ export async function notOnCards() {
 /** What waits for a person in each room, as plain counts. A report on a post that doesn't show waits for nobody. */
 export async function waitingCounts() {
   const unchecked = { state: "waiting" as const, game: { state: { notIn: ["taken_down" as const, "thrown_away" as const] } } }, listed = await notOnCards();
-  const [games, extras, achievements, languages, pages, gameReports, reviews, talks, messages, checks, posts, flags, care, clips] = await Promise.all([
+  const [games, extras, achievements, languages, editions, pages, gameReports, reviews, talks, messages, checks, posts, flags, care, clips] = await Promise.all([
     prisma().game.findMany({ where: sentIn, select: { state: true, pendingPullId: true, changedAt: true, reviews: { where: onItsDay, select: { pullId: true, decidedAt: true } } } }),
-    prisma().extraDraft.count({ where: unchecked }), prisma().achievementDraft.count({ where: unchecked }), prisma().languageDraft.count({ where: unchecked }),
+    prisma().extraDraft.count({ where: unchecked }), prisma().achievementDraft.count({ where: unchecked }), prisma().languageDraft.count({ where: unchecked }), prisma().gameEdition.count({ where: unchecked }),
     prisma().pageReport.count(), prisma().gameReport.count(),
     prisma().reviewReport.count({ where: { ...active, OR: [{ onAnswer: false, review: { ...up, game: live } }, { onAnswer: true, review: { ...up, game: live, answer: { is: up } } }] } }),
     prisma().talkReport.count({ where: { ...active, OR: [{ talk: up }, { reply: { ...up, ...inTalk } }] } }),
     prisma().helpReport.count({ where: { ...active, message: { hiddenAt: null } } }), prisma().mediaCheck.count({ where: { state: { in: ["checking", "held"] }, ...listed } }),
     hiddenIds(1), waitingFlags(), waitingCare(), prisma().aiFlag.count({ where: { kind: "fan_clip", decidedAt: null, person: { status: "active" } } }),
   ]);
-  return { games: games.filter(game => !decided(game)).length + extras + achievements + languages, reports: pages + gameReports + reviews + talks + messages,
+  return { games: games.filter(game => !decided(game)).length + extras + achievements + languages + editions, reports: pages + gameReports + reviews + talks + messages,
     held: checks + (posts[0]?.total ?? 0) + flags.length + care.length + clips };
 }
 

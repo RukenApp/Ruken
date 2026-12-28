@@ -11,6 +11,7 @@ export { askNotice, askRow } from "./asks.ts";
 export { askTitle } from "./rooms.ts";
 export { typedLines } from "./history/told.ts";
 export { undoLine } from "./history/undo.ts";
+export { myEditions } from "./versions/editions.ts";
 export { newVersion, versionRows } from "./versions/rows.ts";
 export { moneyNotice, shownUnder, type MoneyNotice } from "./money/notices.ts";
 export { askProblem, earnedTitle, lineTitle, lineWords, moneyFormat } from "./money/written.ts";

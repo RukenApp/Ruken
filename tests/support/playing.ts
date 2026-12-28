@@ -38,6 +38,7 @@ export async function player(page: Page) {
   await page.context().addCookies([{ name: "rk_session", value: encodeURIComponent(token + "." + signature),
     url: "http://localhost:4173", httpOnly: true }]);
   return {
+    showsAge: () => db.user.update({ where: { id }, data: { ageVerifiedAt: new Date(), ageCheckTier: "face" } }),
     earns: (achievementId: string) => db.playerAchievement.create({ data: { userId: id, achievementId } }),
     reports: () => db.gameReport.findMany({ where: { userId: id }, select: { reason: true, note: true } }),
     bought: () => db.extraPurchase.findMany({ where: { userId: id }, select: { priceCents: true, extra: { select: { code: true } } } }),

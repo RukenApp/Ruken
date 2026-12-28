@@ -1,3 +1,4 @@
+import type { ContentAnswers } from "./content.ts";
 import type { AskedOwner, MediaToOk } from "./asked.ts";
 import type { Part } from "./questions.ts";
 import { createHmac } from "node:crypto";
@@ -17,7 +18,7 @@ import type { ReportInput } from "./reports.ts";
 import { tens } from "../../lib/tens.ts";
 import { keepsHistory, prisma } from "../../lib/server/db.ts";
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
-import { editsAs, isAdultOn, type Viewer } from "../accounts/accounts.ts";
+import { editsAs, emptyEditions, isAdultOn, noFiles, notLive, unsendEditions, type Viewer } from "../accounts/accounts.ts";
 import { deleteLadderOf, isClipKey, ladderFolderOf, type LadderRepository } from "./ladders.ts";
 import { CLIPS_MOST, PICTURES_MOST } from "./media.ts";
 import { fileIdOf } from "../../lib/files/file-id.ts";
@@ -108,6 +109,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
       id: true, look: true, bannerKey: true, name: true, state: true, makerUserId: true, oneLine: true, about: true, releasedAt: true,
       ageRating: true, contentMarks: true, controls: true, playerModes: true, languages: true, genres: true,
       moods: true, showsPlayerCount: true, livePull: { select: { totalBytes: true } },
+      editions: { where: openEditions(viewer), orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { code: true, liveName: true, liveLine: true } },
       maker: { select: { name: true, makerPage: { select: { name: true } } } },
       clips: clip, pictures: { orderBy: { position: "asc" }, select: { key: true, alt: true } },
       updates: { orderBy: [{ publishedAt: "desc" }, { id: "asc" }],
@@ -139,6 +141,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
     state: "ready", slug, name, maker, age, marks: game.contentMarks, signedIn: !!viewer,
     look: gameLook(game.look), banner: game.bannerKey && "/media/" + game.bannerKey,
     needsCheck: age === "age_18" && !viewer?.ageVerified,
+    versions: game.editions.map(({ code, liveName, liveLine }) => ({ code, name: liveName!, line: liveLine! })),
     about: [...(game.about ?? game.oneLine ?? "")].slice(0, 280).join(""),
     controls: game.controls,
     players: game.playerModes.map(code => words.questions.playerModes[code as keyof typeof words.questions.playerModes] ?? code),
@@ -270,7 +273,7 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
         where: { slug, makerUserId, state: { not: "thrown_away" } },
         include: {
           maker: { select: { adultOn: true } },
-          pulls: { select: { id: true }, orderBy: [{ pulledAt: "desc" }, { id: "desc" }], take: 1 },
+          pulls: { where: { editionId: null }, select: { id: true }, orderBy: [{ pulledAt: "desc" }, { id: "desc" }], take: 1 },
           clips: { select: { key: true, encodedAt: true, ladder: true }, orderBy: [{ shape: "desc" }, { position: "asc" }] },
           _count: { select: {
             pictures: true, heldPictures: true, heldClips: true,
@@ -323,7 +326,7 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       const pulls = await db.gamePull.findMany({ where: { gameId }, select: { id: true } });
       return pulls.map(pull => pull.id);
     },
-    async ownsPull(gameId, id) { return !!await db.gamePull.count({ where: { gameId, id } }); },
+    async ownsPull(gameId, id) { return !!await db.gamePull.count({ where: { gameId, id, editionId: null } }); },
     async versionSent(gameId, pullId, sentAt) {
       if (await db.gameVersion.count({ where: { pullId } })) return;
       const { _max } = await db.gameVersion.aggregate({ where: { gameId }, _max: { number: true } });
@@ -335,7 +338,11 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       await db.gameVersionLive.create({ data: { gameId, pullId, at, ageRating, contentMarks } });
     },
     async versionNamed(gameId, pullId, name) { await db.gameVersion.updateMany({ where: { gameId, pullId }, data: { name } }); },
-    async versionsGone(gameId, goneAt) { await db.gameVersion.updateMany({ where: { gameId, goneAt: null }, data: { goneAt } }); },
+    async versionsGone(gameId, goneAt) {
+      await db.gameVersion.updateMany({ where: { gameId, goneAt: null }, data: { goneAt } });
+      await emptyEditions(db, { id: gameId });
+    },
+    versionsUnsent: async gameId => { await unsendEditions(db, { id: gameId }); },
     async versions(gameId) {
       const rows = await db.gameVersion.findMany({ where: { gameId }, orderBy: { number: "desc" }, select: {
         pullId: true, number: true, name: true, sentAt: true, goneAt: true,
@@ -768,7 +775,7 @@ export function v1MakerGames(makerUserId: string, slug?: string) {
       _count: { select: { pictures: true, clips: { where: clip.where } } },
       heldAgeRating: true, heldContentMarks: true, showsPlayerCount: true, repoFullName: true, zipName: true, repoBranch: true,
       repoFolder: true, connectHosts: true, pullProblem: true, pendingSince: true, toFix: true,
-      clips: first, heldClips: first, pulls: { take: 1, select: { id: true } },
+      clips: first, heldClips: first, pulls: { where: { editionId: null }, take: 1, select: { id: true } },
       reviews: {
         where: { OR: [{ goesOutOn: null }, { outcome: { result: "applied" } }] },
         orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }], take: 1,
@@ -790,7 +797,7 @@ export async function makerGames(makerUserId: string) {
       slug: true, name: true, state: true, releasedAt: true, pendingSince: true, toFix: true,
       oneLine: true, about: true, genres: true, moods: true, playerModes: true, playsOffline: true,
       contentAnswers: true, repoFullName: true, zipName: true, madeWith: true, pullProblem: true,
-      _count: { select: { pictures: true, pulls: true, clips: { where: clip.where } } },
+      _count: { select: { pictures: true, pulls: { where: { editionId: null } }, clips: { where: clip.where } } },
     },
   });
   return games.map(({ _count, contentAnswers, ...game }) => {
@@ -881,6 +888,53 @@ export type AskIn = Awaited<ReturnType<typeof asksIn>>[number];
 /** What waits for this person: an Owner has each ask that nobody answered, and someone who can edit has theirs that came back. */
 export const asksFor = async (studioId: string, { personId, edits }: { personId: string; edits: boolean }) =>
   (await asksIn(studioId)).filter(one => edits ? one.back && one.byId === personId : !one.back);
+
+// The versions of a game that players pick from (editions.ts).
+
+const editionPull = { select: { totalBytes: true, title: true, commitSha: true, connectHosts: true, pulledAt: true } } as const;
+
+/** Every version of a game beside the one for everyone, the oldest first, as its maker works on them. */
+export async function editionRows(gameId: string, db: Prisma.TransactionClient = prisma()) {
+  const rows = await db.gameEdition.findMany({ where: { gameId, goneAt: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], include: { newPull: editionPull, livePull: editionPull } });
+  return rows.map(({ contentAnswers, ...row }) => ({ ...row, contentAnswers: contentAnswers as ContentAnswers | null }));
+}
+export type EditionRow = Awaited<ReturnType<typeof editionRows>>[number];
+
+/**
+ * Which versions someone sees: those players have, for an age that is theirs. One for grown-ups only shows to someone who has shown
+ * their age, so nobody else is told that there is one.
+ */
+export const openEditions = (viewer: Pick<Viewer, "ageBand" | "ageVerified"> | null) =>
+  ({ livePullId: { not: null }, goneAt: null, liveAge: { in: visibleAges(viewer).filter(age => age !== "age_18" || viewer?.ageVerified) } }) satisfies Prisma.GameEditionWhereInput;
+
+export function editionStore(tx: Prisma.TransactionClient, gameId: string) {
+  return {
+    rows: () => editionRows(gameId, tx),
+    add: (data: { code: string; name: string; line: string; adults: boolean }, at: Date) => tx.gameEdition.create({ data: { ...data, gameId, createdAt: at, changedAt: at } }),
+    save: (id: string, data: Omit<Prisma.GameEditionUncheckedUpdateInput, "contentAnswers"> & { contentAnswers?: ContentAnswers }) => tx.gameEdition.update({ where: { id }, data }),
+    /** Throws one away, and answers the folders of its files. What was played and what staff answered keep pointing at it. */
+    async drop(id: string, publicId: string, at: Date) {
+      const pulls = await tx.gamePull.findMany({ where: { editionId: id }, select: { id: true } });
+      await tx.gameEdition.update({ where: { id }, data: { ...notLive, ...noFiles, code: id, goneAt: at } });
+      return pulls.map(one => `files/${publicId}/${one.id}/`);
+    },
+  };
+}
+
+/** Puts a version out as its maker sent it, for whoever may see one of its age. A person at Ruken said yes. */
+export async function acceptEdition(tx: Prisma.TransactionClient, id: string, at: Date, clock: Clock) {
+  const { name, line, adults, ageRating, contentMarks, newPullId, livePullId, game } = await tx.gameEdition.findUniqueOrThrow({ where: { id }, include: { game: { select: { maker: { select: { adultOn: true } } } } } });
+  // Asked again, as for a game: a maker's age can be put right while theirs waits.
+  if (adults && !isAdultOn(game.maker.adultOn, clock)) throw new GameError(words.content.adult);
+  await tx.gameEdition.update({ where: { id }, data: {
+    ...noFiles, livePullId: newPullId ?? livePullId, liveName: name, liveLine: line, liveAge: ageRating, liveMarks: contentMarks, liveAt: at, changedAt: at,
+  } });
+}
+
+/** Files that came for a version take the place of what its maker had. One that waited for a check is theirs to send again. */
+export async function editionLanded(tx: Prisma.TransactionClient, id: string, newPullId: string, from: Pick<EditionRow, "repoFullName" | "repoBranch" | "repoFolder" | "zipName">, at: Date) {
+  await tx.gameEdition.update({ where: { id }, data: { ...from, newPullId, state: "draft", sentAt: null, changedAt: at } });
+}
 
 export interface ClipSeen { publicId: string; name: string; shown: boolean; watched: boolean; played: boolean }
 /** Its own bucket, so that watching the feed can't spend anything else someone may do. The address is kept scrambled. */

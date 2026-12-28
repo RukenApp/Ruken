@@ -242,6 +242,35 @@ it("lets someone who is mid-game on a version that was just replaced finish, and
   expect(files.keys()).toEqual(expect.arrayContaining([up, left, `files/${before.publicId}/${before.livePullId}/index.html`]));
 });
 
+it("keeps the files of a version players pick, and an older copy of it only while somebody plays that", async () => {
+  const maker = await person(), player = await person(), live = await game(maker, "live"), { id: gameId, publicId } = live;
+  const edition = await db.gameEdition.create({ data: { gameId, code: "short", name: "Short version", line: "The first ten levels.", adults: false, changedAt: at, createdAt: at } });
+  const copy = async () => {
+    const { id } = await db.gamePull.create({ data: { id: crypto.randomUUID(), gameId, editionId: edition.id, commitSha: "e".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: at } });
+    return { id, key: await store(`files/${publicId}/${id}/index.html`) };
+  };
+  const [older, replaced, up, next] = [await copy(), await copy(), await copy(), await copy()];
+  await db.gameEdition.update({ where: { id: edition.id }, data: { livePullId: up.id, liveName: "Short version", liveLine: "The first ten levels.", liveAge: "age_12", liveAt: at, newPullId: next.id } });
+  await due(maker);
+  await db.playPass.create({ data: { id: crypto.randomUUID().replaceAll("-", "").slice(0, 22), gameId, pullId: replaced.id, userId: player, madeAt: new Date(clock.epochMs()), expiresAt: new Date(clock.epochMs() + 23 * HOUR_MS) } });
+  const left = () => [older, replaced, up, next].map(({ key }) => files.keys().includes(key));
+
+  expect(await purge()).toBe(1);
+  expect(left()).toEqual([false, true, true, false]);
+  clock.advance(22 * HOUR_MS);
+  await purge();
+  expect(left()).toEqual([false, true, true, false]);
+  clock.advance(2 * HOUR_MS);
+  await purge();
+  expect(left()).toEqual([false, false, true, false]);
+  expect(files.keys()).toContain(`files/${publicId}/${live.livePullId}/index.html`);
+  // Nor do the files players have go when they were last played long ago.
+  clock.advance(3 * DAY_MS);
+  await purge();
+  expect(left()).toEqual([false, false, true, false]);
+  expect(await db.gameEdition.findUniqueOrThrow({ where: { id: edition.id } })).toMatchObject({ livePullId: up.id, newPullId: null, goneAt: null });
+});
+
 it("lets people press Play while the older versions are deleted", async () => {
   const maker = await person(), player = await person(), live = await game(maker, "live");
   await due(maker);

@@ -38,8 +38,8 @@ export interface WeekView {
 
 export interface PracticePost { kind: PostKind; game: string; words: string; title?: string; stars?: number }
 export interface PracticeGame { kind: "game"; game: string; maker: string; picture: string | null; rows: { title: string; value: string }[] }
-/** What a call was about, when it is something written. A link has no game. `note` is what staff told an extra's, an achievement's or a language's maker. */
-export type CallWords = Omit<PracticePost, "kind" | "game"> & { kind: PostKind | "message" | "link" | "extra" | "achievement" | "language"; game?: string; note?: string };
+/** What a call was about, when it is something written. A link has no game. `note` is what staff told an extra's, an achievement's, a language's or a version's maker. */
+export type CallWords = Omit<PracticePost, "kind" | "game"> & { kind: PostKind | "message" | "link" | "extra" | "achievement" | "language" | "edition"; game?: string; note?: string };
 /** A past case. Nothing in it says what the team did. */
 export type PracticeCase = { id: string } & (PracticePost | PracticeGame);
 export interface PracticeView extends PracticeScore { now: PracticeCase | null }

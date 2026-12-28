@@ -12,6 +12,7 @@ import { readKey } from "../lib/settings.js";
 import { mcp as words } from "../words/mcp.js";
 import account from "../parity/account.json" with { type: "json" };
 import games from "../parity/games.json" with { type: "json" };
+import picks from "../parity/picks.json" with { type: "json" };
 import github from "../parity/github.json" with { type: "json" };
 import page from "../parity/page.json" with { type: "json" };
 import media from "../parity/media.json" with { type: "json" };
@@ -44,6 +45,8 @@ const inputs = {
   whoami: "", games: "", new: "name", game: "game", set: "game question value --note --marks",
   files: "game repo --branch --folder", "files list": "game", video: "game shape file",
   "keep-old": "game part", send: "game", update: "game", versions: "game", "versions use": "game version", "player-count": "game on",
+  picks: "game", "picks add": "game name --says --grownUps", "picks change": "game code --name --says", "picks files": "game code repo --branch --folder",
+  "picks content": "game code value --note", "picks send": "game code", "picks throw-away": "game code confirm",
   "take-off": "game confirm", "put-back": "game", "look-again": "game words", "delete-files": "game confirm",
   github: "", repos: "", branches: "repo",
   clips: "game shape", "clips add": "game shape file", "clips remove": "game shape position",
@@ -69,7 +72,7 @@ function tool(row) {
     optional: (token.startsWith("--") && !["--words", "--reason"].includes(token)) || token.endsWith("?"),
   }));
   const properties = Object.fromEntries(fields.map(({ key }) => [key, {
-    type: ["new", "on", "tellFollowers", "secret"].includes(key) ? "boolean" : ["position", "set", "line"].includes(key) ? "integer"
+    type: ["new", "on", "tellFollowers", "secret", "grownUps"].includes(key) ? "boolean" : ["position", "set", "line"].includes(key) ? "integer"
       : key === "value" ? ["string", "boolean", "integer", "object", "array"] : "string",
   }]));
   if (row.command === "page set") Object.assign(properties, {
@@ -84,7 +87,7 @@ function tool(row) {
   return { command: row.command, fields, spec: { name: row.mcp, description: row.browser, inputSchema } };
 }
 
-const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...money, ...inbox, ...talks, ...reviews, ...extras, ...achievements, ...languages, ...kit, ...studios, ...keys]
+const tools = [...account, ...games, ...picks, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...money, ...inbox, ...talks, ...reviews, ...extras, ...achievements, ...languages, ...kit, ...studios, ...keys]
   .filter(row => row.command !== "look banner" && row.mcp && !("browserOnly" in row && row.browserOnly)).map(tool);
 
 /** @param {string} text */
@@ -123,8 +126,8 @@ async function call(main, ctx, params) {
       argv.push("--tell-followers", value ? "on" : "off");
       continue;
     }
-    if (key === "secret") {
-      argv.push("--secret", value ? "yes" : "no");
+    if (key === "secret" || key === "grownUps") {
+      argv.push(key === "secret" ? "--secret" : "--grown-ups", value ? "yes" : "no");
       continue;
     }
     // `code` already says which one to change.

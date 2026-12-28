@@ -9,7 +9,7 @@ import { recordLines } from "../../record/record.ts";
 import { GameError } from "../../games/games.ts";
 import { mayLockPosts } from "../../looks/looks.ts";
 import { storePaymentsOf } from "../../store/store.ts";
-import { caseView, revision } from "../case.ts";
+import { caseView, findingsOf, revision } from "../case.ts";
 import { may } from "../jobs.ts";
 import { sentAt, storeNow, storesOffNow, turnStore, withWords, type StoreTurn } from "../repository.ts";
 import type { GameStore, ReportQueue } from "../views.ts";
@@ -111,12 +111,13 @@ export const decideGame: PressRun = async (access, body) => {
   }
 };
 
-/** An extra or an achievement that waits for a check, for the page. */
+/** An extra, an achievement or a version that waits for a check, for the page. */
 export async function listingCase(access: Access, id: string): Promise<Listing> {
   const { view, writer } = await access.checks.listing(access.userId, id), lock = await mayLock(access, writer);
   const inStore = view.kind === "extra" ? view.out?.picture : null, shown = view.kind === "extra" ? [...new Set([view.asked.picture, inStore])] : [];
   const pictures = shown.flatMap(src => src ? [{ key: src.slice("/media/".length), src, held: src !== inStore }] : []);
-  return { ...view, own: await ownFor(access, { writer, reporters: [] }), lock, locks: mayLockPosts(access.looks),
+  const found = view.kind === "edition" && view.files.flags ? { findings: findingsOf({ flags: view.files.flags, outsideHosts: view.files.outside, unlistedHosts: view.files.unlisted }) } : {};
+  return { ...view, ...found, own: await ownFor(access, { writer, reporters: [] }), lock, locks: mayLockPosts(access.looks),
     pictures: lock ? (await withWords({ clips: [], pictures })).pictures : pictures };
 }
 

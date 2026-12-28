@@ -1,6 +1,6 @@
 [
   {
-    "kinds": ["extra", "achievement", "language"],
+    "kinds": ["extra", "achievement", "language", "edition"],
     "code": "rude",
     "staff": "It's rude.",
     "maker": "We can't show this on Ruken. It's rude. Change it."
@@ -24,7 +24,7 @@
     "maker": "Players can use this without buying it. Lock it in your game, then send it again."
   },
   {
-    "kinds": ["extra"],
+    "kinds": ["extra", "edition"],
     "code": "not_as_said",
     "staff": "It isn't what the words say.",
     "maker": "What players get isn't what you wrote. Change the words or your game."
@@ -70,5 +70,23 @@
     "code": "other_language",
     "staff": "It's in another language.",
     "maker": "Some of it is in another language. Write every line in the one you added."
+  },
+  {
+    "kinds": ["edition"],
+    "code": "wont_play",
+    "staff": "It doesn't start, or it breaks.",
+    "maker": "We couldn't play this version. Fix its files, then send it again."
+  },
+  {
+    "kinds": ["edition"],
+    "code": "other_game",
+    "staff": "It's another game.",
+    "maker": "This isn't {name}. A version is the same game made another way. Add another game on its own."
+  },
+  {
+    "kinds": ["edition"],
+    "code": "wrong_age",
+    "staff": "There's more in it than they said.",
+    "maker": "This version has things in it that you didn't tell us about. Answer what's in it again."
   }
 ]

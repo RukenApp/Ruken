@@ -48,7 +48,8 @@ export function playBasis({ game, viewer }: {
 }
 
 const AGES = ["age_3", "age_7", "age_12", "age_16", "age_18"] as const;
-const stricter = (a: PlayGame["ageRating"], b: PlayGame["ageRating"]) => a && b && AGES.indexOf(b) > AGES.indexOf(a) ? b : a;
+/** The older of two ages. */
+export const stricter = (a: PlayGame["ageRating"], b: PlayGame["ageRating"]) => a && b && AGES.indexOf(b) > AGES.indexOf(a) ? b : a;
 
 export type PlayDecision =
   | { refused: "missing" | "not-out" | "sign-in" | "age-check" | "join" }

@@ -1,6 +1,7 @@
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, mergedAnswers, recordClips, type MakerGame, type StillOpen } from "../games/games.ts";
+import { editionFilesOf } from "./editions.ts";
 import { githubOf } from "./github.ts";
 import { pullGame } from "./pull.ts";
 import { gameFilesRepository } from "./repository.ts";
@@ -8,7 +9,7 @@ import { uploadsOf } from "./uploads.ts";
 import { copyFiles, landZip } from "./zip-game.ts";
 
 export { startGitHub, finishGitHub } from "./github-connect.ts";
-export { gameFilesRepository, pullGame };
+export { editionFilesOf, gameFilesRepository, pullGame };
 export { sendFromGitHub } from "./from-github.ts";
 export { githubSendOf, setGitHubSend } from "./repository.ts";
 export { dropOldUploads, uploadsOf } from "./uploads.ts";
@@ -28,13 +29,17 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
       return (await githubOf(root)).branchesOf(repo, installation);
     },
     uploads: (game: Pick<MakerGame, "publicId">) => uploadsOf(root.files, game),
-    /** Makes a .zip whose parts are all here the game's newest files. The parts go, unless it can be tried again as it is. */
-    async land(game: MakerGame, id: string, stillOpen: StillOpen) {
+    /**
+     * Makes a .zip whose parts are all here the game's newest files, or those of a version beside it (`editionId`). The parts go, unless
+     * it can be tried again as it is.
+     */
+    async land(game: MakerGame, id: string, stillOpen: StillOpen, editionId?: string) {
       const uploads = uploadsOf(root.files, game), before = await uploads.landed(id);
       if (before) return before;
       try {
         const upload = await uploads.whole(id);
-        const pull = await landZip({ files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game, upload);
+        const pull = editionId ? await editionFilesOf(root, game, editionId).zip(upload)
+          : await landZip({ files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game, upload);
         const landed = { name: upload.name, bytes: pull.totalBytes };
         // The files are the game's from here on, whatever happens to the parts.
         await uploads.settle(id, landed).catch(() => {});

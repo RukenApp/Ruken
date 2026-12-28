@@ -1,6 +1,7 @@
+import { captureException } from "@sentry/sveltekit";
 import { gameFilesOf } from "../../../../features/gamefiles/gamefiles.ts";
 import { testPlayPullId } from "../../../../features/games/games.ts";
-import { editorValues } from "../../../../features/studio/studio.ts";
+import { editorValues, myEditions } from "../../../../features/studio/studio.ts";
 import { chicagoDayOf, systemClock } from "../../../../lib/clock.ts";
 import { owned } from "../../studio.server.ts";
 import { redirect } from "@sveltejs/kit";
@@ -24,6 +25,7 @@ export const load: PageServerLoad = async event => {
   }
   return { menu: false, question, initial, today: chicagoDayOf(systemClock.epochMs()),
     projects: question === "files" ? await gameFilesOf(event.locals.root).repositories(userId) : [],
+    editions: question === "files" && game.state !== "taken_down" ? await myEditions(game).catch((cause: unknown) => { captureException(cause); return null; }) : undefined,
     edits, agreed: question === "when" && (edits || await games.hasAgreed(userId)),
     returnTo: event.url.searchParams.has("page") ? "/page" : event.url.searchParams.has("check") ? "/check" : "",
     onechange: event.url.searchParams.has("onechange") || game.state !== "draft" };

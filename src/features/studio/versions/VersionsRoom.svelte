@@ -9,13 +9,16 @@
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickVersionWords } from "../../../lib/words/versions/index.ts";
   import { post } from "../answers.ts";
+  import type { MyEdition } from "./edition.ts";
+  import EditionList from "./EditionList.svelte";
   import { called, type VersionRow } from "./called.ts";
   import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   type Notice = { message: string; kind: "undo" | "failed" | "note"; again?: VersionRow };
-  let { visit = (path: string) => location.assign(path), slug, name, versions, asking = null, notice: said }: {
+  let { visit = (path: string) => location.assign(path), slug, name, versions, editions, from, asking = null, notice: said }: {
     visit?: (path: string) => void; slug: string; name: string; /** The newest first. */ versions: VersionRow[];
+    /** The versions players pick beside this one. Null when they didn't load. */ editions?: MyEdition[] | null; /** The branch this one comes from (`EditionList`). */ from?: string | null;
     /** For the catalogue: the version the card asks about, and what the toast says. */ asking?: number | null; notice?: Notice;
   } = $props();
   const { locale } = getWords(), { list: w } = pickVersionWords(locale);
@@ -80,6 +83,7 @@
     {#if rows.length < 2}<p class="hint">{w.one}</p>{/if}
   </div>
   <p class="hint">{w.note}</p>
+  {#if editions !== undefined}<EditionList {slug} {editions} {from} />{/if}
 </section>
 <ConfirmCard bind:open question={target ? back ? w.askBack(target.label) : w.askForward(target.label) : ""}
   line={target && live ? w.ask(target.label, live.label, back) : ""} yes={target ? back ? w.yesBack(target.label) : w.yesForward(target.label) : ""}

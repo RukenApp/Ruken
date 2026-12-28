@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { loadFanTile, type GameFans } from "../features/creators/creators.browser.ts";
-  import { previewLook, type EditorState, loadThemeEditor, GamePageScreen, loadGrownUpGate, type Gate, type GamePage } from "../features/games/games.browser.ts";
+  import { previewLook, type EditorState, loadThemeEditor, GamePageScreen, loadGrownUpGate, loadVersionPick, type Gate, type GamePage } from "../features/games/games.browser.ts";
   import { PlaytestNotes } from "../features/playtest/playtest.browser.ts";
   import { loadPostReport } from "../features/actions/actions.browser.ts";
   import Button from "../lib/ui/Button.svelte";
@@ -32,7 +32,7 @@
       { earned: true, retired: false, title: "Early bird", description: "Play in the first week.", percent: null },
       { earned: false, retired: false, title: "Night owl", description: "Play at midnight.", percent: null },
     ],
-    more: [{ name: "Moss Runner", slug: "moss-runner", poster }],
+    versions: [], more: [{ name: "Moss Runner", slug: "moss-runner", poster }],
   };
   import sets from "./game-sets.json";
   const look = { set: 263, order: [0, 1, 2, 3], font: "young" as const };
@@ -46,7 +46,8 @@
   const live = [{ name: "Rosa", post: "live".padEnd(24, "x"), watching: 1200, place: "twitch" as const }];
   const fans: GameFans = { slug: game.slug, kind: "both", mine: false, on: true,
     clips: ["Rosa", "Kai", "Ana", "Someone with a very long name"].map((name, i) => ({ name, post: "c" + String(i).padStart(23, "0"), poster })) };
-  const FanTile = await loadFanTile();
+  const FanTile = await loadFanTile(), VersionPick = await loadVersionPick();
+  const picks = { ...game, versions: [{ code: "classic", name: "Classic version", line: "The first ten levels, as they were in 2024." }, { code: "uncensored", name: "Uncensored version", line: "More blood and scarier bosses." }] };
 </script>
 {#snippet fanPage(tile: GameFans)}
   <GamePageScreen game={tile.mine ? custom : game} own={tile.mine}>
@@ -177,3 +178,6 @@
 <Story asChild name="PostReport failed">{@render report(false, "failed")}</Story>
 <Story asChild name="PostReport thanks Wada">{@render report(true, "thanks")}</Story>
 <Story asChild name="PostReport saved answer Wada">{@render report(true, "rest", true)}</Story>
+<Story asChild name="VersionPick"><VersionPick game={picks} onclose={() => {}} onpick={() => {}} /></Story>
+<Story asChild name="VersionPick picked"><VersionPick game={{ ...picks, age: "age_18" }} picked="uncensored" onclose={() => {}} onpick={() => {}} /></Story>
+<Story asChild name="VersionPick many"><VersionPick game={{ ...picks, versions: Array.from({ length: 20 }, (_, at) => ({ code: "v" + String(at), name: "Version from the year " + String(2000 + at), line: "Thunderstorm".repeat(5) })) }} onclose={() => {}} onpick={() => {}} /></Story>

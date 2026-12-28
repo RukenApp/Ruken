@@ -2,7 +2,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { roleFor, stopSends } from "../accounts/accounts.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { createGames, forOwner, GameError, gamesRepository, pullLanded, pullRefused, zipLanded, type StillOpen } from "../games/games.ts";
+import { createGames, editionLanded, editionRows, forOwner, GameError, gamesRepository, pullLanded, pullRefused, zipLanded, type StillOpen } from "../games/games.ts";
 import type { GameFilesRepository } from "./ports.ts";
 
 const words = pickMakerWords("en");
@@ -69,7 +69,7 @@ export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameF
           },
           async land(pull, files, scan, zipName) {
             const pulledAt = new Date(clock.epochMs());
-            const last = await tx.gamePull.findFirst({ where: { gameId: id }, orderBy: { pulledAt: "desc" }, select: { commitSha: true } }), isNew = !pull.commitSha || pull.commitSha !== last?.commitSha;
+            const last = await tx.gamePull.findFirst({ where: { gameId: id, editionId: null }, orderBy: { pulledAt: "desc" }, select: { commitSha: true } }), isNew = !pull.commitSha || pull.commitSha !== last?.commitSha;
             await tx.gamePull.create({ data: {
               ...pull, totalBytes: BigInt(pull.totalBytes), pulledAt, gameId: id, connectHosts,
               files: { createMany: { data: files } }, scan: { create: { ...scan, scannedAt: pulledAt } },
@@ -121,3 +121,28 @@ export const githubGames = (most: number) => prisma().$queryRaw<{ id: string; sl
 export const sawCommit = (gameId: string, commitSha: string, at: Date) => prisma().$executeRaw`
   INSERT INTO "GitHubSeen" ("gameId", "commitSha", at) SELECT g.id, ${commitSha}, ${at} FROM "Game" g JOIN "GitHubSend" s ON s."makerId" = g."makerUserId" WHERE g.id = ${gameId} FOR SHARE OF s
   ON CONFLICT ("gameId") DO UPDATE SET "commitSha" = excluded."commitSha", at = excluded.at`;
+
+/** Where a game's files are kept while they become those of a version beside the one for everyone. The game's own stay as they are. */
+export function editionFilesRepository(editionId: string): GameFilesRepository {
+  const db = prisma(), games = gameFilesRepository();
+  return { ...games, withPull: (target, clock, work) => db.$transaction(tx => gamesRepository(db, tx, target.hand).byId(target.id, async (_, game) => {
+    // Their place on the team is asked again, as they may have left while the files were on their way.
+    forOwner(game);
+    // The game's row is held, so nobody throws the version away meanwhile.
+    if (game.state === "taken_down" || game.makerUserId !== target.makerUserId || !(await editionRows(game.id, tx)).some(({ id }) => id === editionId))
+      throw new GameError(words.questions.changed, 409);
+    return work({
+      // Whoever asked for them is told why they can't be used, and what was there stays.
+      refuse: async () => {},
+      async land(pull, files, scan, zipName = undefined) {
+        const at = new Date(clock.epochMs()), { repoFullName, repoBranch, repoFolder, connectHosts } = target;
+        await tx.gamePull.create({ data: {
+          ...pull, totalBytes: BigInt(pull.totalBytes), pulledAt: at, gameId: game.id, editionId, connectHosts,
+          files: { createMany: { data: files } }, scan: { create: { ...scan, scannedAt: at } },
+        } });
+        await editionLanded(tx, editionId, pull.id, zipName ? { repoFullName: null, repoBranch: null, repoFolder: "", zipName }
+          : { repoFullName, repoBranch, repoFolder, zipName: null }, at);
+      },
+    });
+  })) };
+}
