@@ -28,10 +28,10 @@
       {#each posts as item (item.id)}
         <div class="row">
           <div class="group"><b>{item.title}</b><span class="hint">{item.waiting ? w.waiting : r.onPage}</span></div>
-          <a href={resolve(base + "/page/post?id=" + encodeURIComponent(item.id))}>{w.change}</a>
+          <a class="act" href={resolve(base + "/page/post?id=" + encodeURIComponent(item.id))}>{w.change}</a>
         </div>
       {:else}<p class="hint">{r.empty}</p>{/each}
-      <a href={resolve(base + "/page/post")}><Icon name="plus" />{r.post}</a>
+      <a class="act" href={resolve(base + "/page/post")}><Icon name="plus" />{r.post}</a>
     </div>
     <AnswerList slug={game.slug} {answers} from="page" />
   </div>

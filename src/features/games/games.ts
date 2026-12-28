@@ -27,6 +27,6 @@ export * from "./ruken-games.ts";
 export type * from "./ports.ts";
 export { gamesRepository, hasPlayable, mayChange, v1MakerGames, type StillOpen } from "./repository.ts";
 export * from "./numbers.ts";
-export { makerGameCount, makerGames } from "./repository.ts";
+export { makerGameCount, makerGames, makerPicture } from "./repository.ts";
 export { deleteRemoved, finishRemovals, undoRemoval } from "./undo.ts";
 export { fileById, gameCards, gameOfFile, holdGame, holdGameOf, newFiles, roomFor } from "./repository.ts";

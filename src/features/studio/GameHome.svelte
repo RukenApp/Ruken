@@ -16,11 +16,15 @@
   import type { FanSetting } from "../creators/creators.browser.ts";
   import type { Closed } from "./extras.ts";
   import { pickVersionWords } from "../../lib/words/versions/index.ts";
+  import RoomTile from "./RoomTile.svelte";
   import { release, type Game } from "./rooms.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
-  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true, trying = false, version }: {
+  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true, trying = false, version, played, reviews, talks }: {
+    /** How many people played in the last 7 days. Null when that is under 10, and nothing when it wasn't counted. */ played?: number | null;
+    /** `fresh` came in the last 7 days and waits for their answer. Null when they didn't load. */
+    reviews?: { mean: number | null; count: number; fresh: number } | null; talks?: { count: number; fresh: number } | null;
     /** What the version players have is called. */
     version?: string | null;
     fans?: FanSetting;
@@ -41,11 +45,13 @@
   let discard = $state(untrack(() => confirm === "throw-away"));
   let put = $state(false);
   const { locale } = getWords();
-  const { rooms: r, studio: w, social } = pickMakerWords(locale);
+  const { rooms: r, studio: w, social, numbers } = pickMakerWords(locale);
   const { store: selling, achievements, kit } = pickSellingWords(locale);
   const { list: versions } = pickVersionWords(locale);
   const t = pickTryWords(locale);
+  const whole = new Intl.NumberFormat(locale), score = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const base = $derived("/make/" + game.slug);
+  const visits = $derived(played === undefined ? r.visits : r.played(played === null ? numbers.few : whole.format(played)));
   const view = $derived(game.state === "taken_down" ? "down" : game.state === "taken_off" ? "off"
     : game.state === "waiting" ? "waiting" : game.soon ? "soon" : "live");
   const sells = $derived(["bag", selling.title, !store ? selling.failed : store.closed ? selling[store.closed] : selling.tile(store.selling, store.waiting), base + "/store"] as const);
@@ -57,12 +63,12 @@
   const rooms = $derived(view === "waiting" || view === "off" ? [...tries, sells, ...earns, uses] : [
     ...tries,
     ["edit", r.page, r.pageHint, base + "/page"],
-    ["image", r.yours, r.look, "/g/" + game.slug + "?edit=1"],
+    ["taste", r.yours, r.look, "/g/" + game.slug + "?edit=1"],
     ...game.state === "live" ? [["restart", versions.title, version ? versions.tile(version) : versions.tileNone, base + "/versions"]] as const : [],
-    ["bars", r.numbers, r.visits, base + "/numbers"],
+    ["bars", r.numbers, visits, base + "/numbers"],
     ...game.state === "live" ? [
-      ["star", social.reviews, social.reviewsHint, base + "/reviews"],
-      ["chat", social.talks, social.talksHint, base + "/talks"],
+      ["reply", social.reviews, reviews?.count ? social.reviewsTile(reviews.mean === null ? null : score.format(reviews.mean), reviews.count, reviews.fresh) : social.reviewsHint, base + "/reviews", reviews?.fresh],
+      ["share", social.talks, talks?.count ? social.talksTile(talks.count, talks.fresh) : social.talksHint, base + "/talks", talks?.fresh],
     ] as const : [],
     sells,
     ...earns,
@@ -71,19 +77,22 @@
   ] as const);
 </script>
 
-<RoomTop href="/make" label={w.games} inert={off || discard || put} />
+<RoomTop href="/make" label={w.games} clear={!!game.poster} inert={off || discard || put} />
 <section id="live" class="studio rooms rk-solid" data-state={view}>
+  {#if game.poster}<div class="behind" aria-hidden="true"><img src={game.poster} alt="" /></div>{/if}
   <div class="stack" inert={off || discard || put}>
-    <div class="panel split">
+    <div class="head">
       {#if game.poster}<img class="cover" src={game.poster} alt="" />{/if}
-      <div class="group">
+      <div class="says">
         <div><StatePill kind={view === "live" ? "live" : view === "waiting" || view === "soon" ? "waiting" : "retired"}
           word={view === "down" ? w.state.refused : view === "off" ? w.state.off : view === "waiting" ? w.waiting
             : game.soon ? w.soon(release(game.soon, locale)) : w.state.live} /></div>
         <h1>{game.name}</h1>
-        {#if game.state === "live"}<p class="hint">{game.soon ? r.wishlist : r.find}</p>{/if}
+        {#if game.state === "live"}
+          <p class="hint">{game.soon ? r.wishlist : r.find}</p>
+          <a class="act main big" href={resolve("/g/[slug]", { slug: game.slug })}><Icon name="play" />{r.see}</a>
+        {/if}
       </div>
-      {#if game.state === "live"}<a href={resolve("/g/[slug]", { slug: game.slug })}>{r.see}<Icon name="next" /></a>{/if}
     </div>
     {#if view === "down"}
       <p>{reason}</p>
@@ -97,15 +106,13 @@
         {#if look === "asked"}<AskAgain slug={game.slug} {look} {byAi} />{/if}
       {/if}
       {#if view === "waiting"}
-        <a href={resolve(base + "/check")}>{r.edit}</a>
+        <a class="act" href={resolve(base + "/check")}>{r.edit}</a>
       {:else if view !== "off"}
         <HeldChanges {game} />
       {/if}
       <nav class="tiles">
-        {#each rooms as [icon, title, hint, path] (path)}
-          <a class="panel tile" data-sveltekit-preload-data={path.endsWith("/try") ? "off" : undefined} href={resolve(path)}>
-            <Icon name={icon} /><span class="group"><b>{title}</b><span class="hint">{hint}</span></span><Icon name="next" />
-          </a>
+        {#each rooms as [icon, title, hint, path, fresh] (path)}
+          <RoomTile {icon} {title} line={hint} href={path} {fresh} />
         {/each}
       </nav>
       {#if pulse !== undefined || fans}
@@ -122,3 +129,27 @@
     <GameAction {game} action="throw-away" bind:open={discard} />
   {/if}
 </section>
+
+<style>
+  /* The game's own picture, out of focus behind the whole page. The felt over it keeps every word readable on any picture. */
+  .behind { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
+  .behind img { width: 100%; height: 100%; object-fit: cover; filter: var(--clip-dim); transform: scale(var(--clip-blur-scale)); }
+  .behind::after { content: ""; position: absolute; inset: 0; background: color-mix(in srgb, var(--felt) 72%, transparent); }
+  section > :global(:not(.behind)) { position: relative; z-index: 1; }
+  .head { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: center; gap: var(--space-5); }
+  .head:not(:has(> .cover)) { grid-template-columns: minmax(0, 1fr); }
+  .says { display: grid; justify-items: start; gap: var(--space-3); min-width: 0; }
+  .studio .head .cover { max-height: 34vh; border-radius: var(--radius-small); box-shadow: var(--card-shadow); }
+  .says .act { padding-inline: var(--space-6); }
+  .studio .tiles { gap: var(--space-3); }
+  @media (orientation: portrait) {
+    .head { grid-template-columns: minmax(0, 1fr); }
+    .studio .head .cover { max-height: none; }
+    .says .act { width: 100%; }
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) { .studio .head .cover { justify-self: start; width: auto; max-width: 100%; height: 30vh; } }
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    .head { grid-template-columns: auto minmax(0, 1fr); }
+    .studio .head .cover { width: auto; height: 34vh; }
+  }
+</style>

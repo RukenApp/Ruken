@@ -13,22 +13,25 @@
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
   import { pickCreatorsWords } from "../../../lib/words/creators/index.ts";
   import { localeOf } from "../../../lib/words/format.ts";
-  import type { CreatorStudio, LeftChannel } from "../../creators/creators.browser.ts";
+  import type { CreatorStudio, LeftChannel, Place } from "../../creators/creators.browser.ts";
   import { lineOf, PILL, takeBack } from "./lines.ts";
   import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
-  let { studio, deleted = false, stays = false }: {
+  let { studio, streams = null, deleted = false, stays = false }: {
+    /** Their channels, while anyone may link one. The ones left over from then are in `studio.left`. */
+    streams?: { channels: Record<Place, { name: string; gone: boolean } | null>; /** None of their streams show. */ stopped: boolean; adult: boolean } | null;
     studio: CreatorStudio; /** They come from the page of a clip that they just deleted. */ deleted?: boolean; /** For the catalogue: what just happened stays. */ stays?: boolean;
   } = $props();
   const { locale } = getWords(), w = pickCreatorsWords(locale), place = localeOf({ language: locale, country: "US" }), counts = new Intl.NumberFormat(place);
+  const PLACES = ["twitch", "kick"] as const;
   // A day is a day already, so no time zone may move it.
   const days = new Intl.DateTimeFormat(place, { dateStyle: "long", timeZone: "UTC" });
-  let left = $derived(studio.left), said = $state(untrack(() => deleted ? w.clip.removed : "")), problem = $state(""), busy = $state("");
+  let left = $derived(studio.left), linked = $derived(streams?.channels), said = $state(untrack(() => deleted ? w.clip.removed : "")), problem = $state(""), busy = $state("");
   let asking = $state.raw<LeftChannel>(), open = $state(false), heading = $state<HTMLElement>();
 
   /** Takes one away that the page can still show, and says so. What was gone already goes without a word. */
-  async function take(id: string, path: string, words: { done: string; failed: string }, without: () => typeof left) {
+  async function take(id: string, path: string, words: { done: string; failed: string }, forget: () => void) {
     if (busy) return;
     busy = id;
     said = problem = "";
@@ -36,13 +39,17 @@
     busy = "";
     if (answer === "failed") { problem = words.failed; return; }
     if (answer === "done") said = words.done;
-    left = without();
+    forget();
     open = false;
     await giveLostFocus(() => heading);
   }
-  const drop = (id: string) => take(id, "/api/creators/posts/" + id, { done: w.clip.removed, failed: w.clip.notRemoved }, () => ({ ...left, clips: left.clips.filter(clip => clip.id !== id) }));
+  const drop = (id: string) => take(id, "/api/creators/posts/" + id, { done: w.clip.removed, failed: w.clip.notRemoved }, () => { left = { ...left, clips: left.clips.filter(clip => clip.id !== id) }; });
   const unlink = ({ place }: LeftChannel) => take(place, "/api/creators/streams/" + place, { done: w.channel.unlinked(w.places[place]), failed: w.channel.unlink.failed(w.places[place]) },
-    () => ({ ...left, channels: left.channels.filter(channel => channel.place !== place) }));
+    () => {
+      left = { ...left, channels: left.channels.filter(channel => channel.place !== place) };
+      if (linked) linked = { ...linked, [place]: null };
+    });
+  function ask(channel: LeftChannel) { problem = ""; asking = channel; open = true; }
 </script>
 
 <RoomTop href="/studio" label={w.home.studioName} say={w.home.studio} />
@@ -78,6 +85,30 @@
       {/if}
     </div>
   {/if}
+  {#if streams && linked}
+    {@const { channel: c } = w}
+    <div class="panel sheet" data-streams={!streams.adult ? "young" : streams.stopped ? "stopped" : linked.twitch || linked.kick ? "linked" : "none"}>
+      <h2>{w.home.streams}</h2>
+      <p class="hint">{streams.adult ? w.home.streamsLine : c.young}</p>
+      {#if streams.stopped && (linked.twitch || linked.kick)}<p>{c.off}</p>{/if}
+      {#each PLACES as at (at)}
+        {@const one = linked[at]}
+        {#if one || streams.adult}
+          <div class="row stream" data-place={at}>
+            <span class="place">{w.places[at]}</span>
+            <span class="group">
+              {#if one}<b><bdi>{one.name}</bdi></b><span class="hint">{one.gone ? c.gone(w.places[at]) : streams.stopped ? c.is.stopped : c.is.linked}</span>
+              {:else}<b>{c.is.none}</b>{/if}
+            </span>
+            <span class="does">
+              {#if streams.adult && (!one || one.gone)}<a class="act" href={resolve("/studio/creator/streams")} aria-label={c.link(w.places[at])}>{w.home.link}</a>{/if}
+              {#if one}<Button variant="quiet" aria-label={c.unlink.ask(w.places[at])} onclick={() => ask({ place: at, name: one.name })}>{c.unlink.go}</Button>{/if}
+            </span>
+          </div>
+        {/if}
+      {/each}
+    </div>
+  {/if}
   {#if left.clips.length}
     <div class="group list" data-left="clips">
       <h2>{w.home.clips}</h2>
@@ -98,7 +129,7 @@
         {#each left.channels as channel (channel.place)}
           <li class="panel line">
             <span class="group"><b id="of-{channel.place}">{w.places[channel.place]}</b><span class="hint">{channel.name}</span></span>
-            <Button variant="remove" id="drop-{channel.place}" aria-labelledby="drop-{channel.place} of-{channel.place}" onclick={() => { problem = ""; asking = channel; open = true; }}>{w.channel.unlink.go}</Button>
+            <Button variant="remove" id="drop-{channel.place}" aria-labelledby="drop-{channel.place} of-{channel.place}" onclick={() => ask(channel)}>{w.channel.unlink.go}</Button>
           </li>
         {/each}
       </ul>
@@ -108,8 +139,8 @@
 
 {#if asking}
   {@const { unlink: u } = w.channel}
-  <!-- Nobody can link one while the gate is shut, so it doesn't say that they can do it again. -->
-  <ConfirmCard bind:open question={u.ask(w.places[asking.place])} line={u.keeps} yes={u.go} keep={u.stay} danger error={problem || undefined} state={busy ? "busy" : "rest"} busyWord={u.go}
+  <!-- While the gate is shut nobody can link one, so then it doesn't say that they can do it again. -->
+  <ConfirmCard bind:open question={u.ask(w.places[asking.place])} line={streams ? u.line + " " + u.keeps : u.keeps} yes={u.go} keep={u.stay} danger error={problem || undefined} state={busy ? "busy" : "rest"} busyWord={u.go}
     onclose={() => { problem = ""; }} onyes={() => asking && unlink(asking)} />
 {/if}
 {#if said}{#key said}<Toast message={said} {stays} ongone={() => { said = ""; }} />{/key}{/if}
@@ -127,5 +158,12 @@
   .says small { color: var(--sage); font: var(--weight-text) var(--text-sm) / var(--line-text) var(--font-text); }
   .line { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); }
   .line .group { flex: 1 1 10rem; }
+  .stream { grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-3); }
+  .place { min-width: calc(var(--menu-item) + var(--space-3)); padding: var(--space-2) var(--space-3); border-radius: var(--radius-chip); background: var(--felt); font-size: var(--text-sm); font-weight: var(--weight-strong); text-align: center; }
+  .stream .group { gap: 0; }
+  .does { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--space-2); }
+  .does :global(.button) { min-height: var(--target-small); padding: 0 var(--space-4); border-radius: var(--radius-field); background: var(--felt); font-size: var(--text-md); line-height: var(--line-tight); }
+  /* Two buttons would leave no room for the name. */
+  @media (max-width: 37.5rem) { .does:has(> :nth-child(2)) { grid-column: 1 / -1; } }
   @media (max-width: 37.5rem) { a.clip { grid-template-columns: 4.5rem minmax(0, 1fr) auto; gap: var(--space-3); } }
 </style>

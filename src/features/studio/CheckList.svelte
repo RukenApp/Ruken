@@ -29,8 +29,8 @@
     <div class="stack">
       <div class="group"><strong class="hint">{r.last}</strong><h1>{game.sent ? w.waiting : r.check}</h1><p>{acceptance}</p><a href={resolve("/(public)/help/[article=article]", { article: "why-we-check-games" })}>{r.whyCheck}</a></div>
       {#if answers.copied}
-        <div class="panel split"><h2>{r.try}</h2><a data-sveltekit-preload-data="off" href={resolve(base + "/play")}><Icon name="play" />{r.play}</a>
-          <a data-sveltekit-preload-data="off" href={resolve(base + "/try")}><Icon name="phone" />{t.phone}</a></div>
+        <div class="panel sheet"><h2>{r.try}</h2><a class="act" data-sveltekit-preload-data="off" href={resolve(base + "/play")}><Icon name="play" />{r.play}</a>
+          <a class="act" data-sveltekit-preload-data="off" href={resolve(base + "/try")}><Icon name="phone" />{t.phone}</a></div>
       {/if}
       {#if report}
         <div class="group"><p>{report === "found" ? r.found : r.machine}</p><a href={resolve(base + "/report")}>{r.report}</a></div>

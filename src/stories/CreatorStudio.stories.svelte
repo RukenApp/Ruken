@@ -25,16 +25,21 @@
   const empty: CreatorStudio = { clips: [], tooYoung: false, left: { clips: [], channels: [] } };
   const all: OwnState[] = ["shown", "waiting", "sent-back", "hidden", "draft", "making", "failed", "asked-again", "taken-down", "checking"];
   const list = all.map((state, i) => clip(state, ["Moss Runner", "Frog Inn", "Night Lap", "Bog Bash"][i] ?? long));
+  const streams = { channels: { twitch: { name: "rosaplays", gone: false }, kick: null }, stopped: false, adult: true };
   const left: CreatorStudio = { ...empty, clips: null, left: {
     clips: [{ id: list[0]!.id, game: long, day: "2026-12-20" }], channels: [{ place: "twitch", name: "rosaplays" }],
   } };
 </script>
 
-<Story asChild name="tile"><StudioHome visit={onleave} count={0} creator={{ title: tile.title, line: tile.count(4), waiting: tile.waiting(1) }} /></Story>
-<Story asChild name="empty tile"><StudioHome visit={onleave} count={0} creator={{ title: tile.title, line: tile.empty.both, waiting: null }} /></Story>
+<Story asChild name="tile"><StudioHome visit={onleave} count={0} creator={{ title: tile.title, line: tile.count(4), waiting: { count: 1, words: tile.waiting } }} /></Story>
+<Story asChild name="empty tile"><StudioHome visit={onleave} count={0} creator={{ title: tile.title, line: tile.empty.both, waiting: null, post: tile.post, link: tile.link }} /></Story>
 <Story asChild name="empty"><CreatorHome studio={empty} /></Story>
 <Story asChild name="empty under 18"><CreatorHome studio={{ ...empty, tooYoung: true }} /></Story>
-<Story asChild name="your clips"><CreatorHome studio={{ ...empty, clips: list }} /></Story>
+<Story asChild name="your clips"><CreatorHome studio={{ ...empty, clips: list }} streams={streams} /></Story>
+<Story asChild name="your streams"><CreatorHome studio={empty} streams={{ ...streams, channels: { twitch: { name: long, gone: false }, kick: { name: "rosaplays", gone: true } } }} /></Story>
+<Story asChild name="your streams not linked"><CreatorHome studio={empty} streams={{ ...streams, channels: { twitch: null, kick: null } }} /></Story>
+<Story asChild name="your streams not showing"><CreatorHome studio={empty} streams={{ ...streams, stopped: true }} /></Story>
+<Story asChild name="your streams under 18"><CreatorHome studio={{ ...empty, tooYoung: true }} streams={{ ...streams, adult: false }} /></Story>
 <Story asChild name="gates shut"><CreatorHome studio={left} /></Story>
 <Story asChild name="deleted"><CreatorHome studio={empty} deleted stays /></Story>
 <Story asChild name="draft"><ClipPage clip={clip("draft")} {origin} {asOf} {onleave} /></Story>

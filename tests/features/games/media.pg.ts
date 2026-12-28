@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import { GAMES, HELD_CLIP, STUDIO_GAMES, seed } from "../../../scripts/seed-preview.ts";
 import {
   clipsOf, picturesOf, updatesOf, undoRemoval, applyDecision, createGames, gamesRepository, ownGameOr404, gamePage,
-  factsKeyOf, ladderFolderOf, failedMarkOf, numbers, setShowsPlayerCount,
+  factsKeyOf, ladderFolderOf, failedMarkOf, makerPicture, numbers, setShowsPlayerCount, weekOf,
 } from "../../../src/features/games/games.ts";
 import { feedRepository } from "../../../src/features/feed/repository.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -274,6 +274,14 @@ it("counts eligible players, attentive time, wishlists and return days and masks
     for (const period of ["7d", "28d"] as const) expect(await numbers(slug, makerUserId, period, clock)).toMatchObject({
       peoplePlayed: 10, newPlayers: "Fewer than 10", cameBack: 10, timePerPlayerMs: period === "7d" ? 75000 : 150000,
     });
+    // One line for each game of a list. The maker's own wish isn't counted, and under 10 says no number.
+    await db.wishlist.create({ data: { gameId, userId: makerUserId, addedAt: new Date(now - 1000) } });
+    expect((await weekOf([gameId], clock)).get(gameId)).toEqual({ played: 10, wished: 10 });
+    await db.wishlist.delete({ where: { userId_gameId: { gameId, userId: ids[0]! } } });
+    expect((await weekOf([gameId], clock)).get(gameId)).toEqual({ played: 10, wished: null });
+    expect(await weekOf([], clock)).toEqual(new Map());
+    expect(await makerPicture(makerUserId)).toContain("poster.jpg");
+    expect(await makerPicture(ids[0]!)).toBeNull();
     for (const value of [true, false]) {
       await setShowsPlayerCount(slug, makerUserId, value);
       expect(await gamePage(slug, null, clock)).toMatchObject({ week: value ? 10 : null });

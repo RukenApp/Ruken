@@ -10,4 +10,4 @@
 </script>
 
 <svelte:head><title>{home.title}</title></svelte:head>
-{#if data.studio}<CreatorHome studio={data.studio} deleted={!!page.state.clipDeleted} />{/if}
+{#if data.studio}<CreatorHome studio={data.studio} streams={data.streams} deleted={!!page.state.clipDeleted} />{/if}

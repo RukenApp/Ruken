@@ -56,7 +56,7 @@
   {#each rows as part (part)}
     <div class="row" data-part={part}>
       <div class="group"><b>{w.rows[part]}</b><span class="hint">{said(parts, part)}</span></div>
-      {#if changes}<a href={resolve(`${room}/${row.id}/${part}${inbox ? "?inbox" : ""}`)} aria-label={all.change + " " + w.rows[part]}>{all.change}</a>{/if}
+      {#if changes}<a class="act" href={resolve(`${room}/${row.id}/${part}${inbox ? "?inbox" : ""}`)} aria-label={all.change + " " + w.rows[part]}>{all.change}</a>{/if}
     </div>
   {/each}
 {/snippet}

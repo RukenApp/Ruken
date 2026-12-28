@@ -651,24 +651,45 @@ export function makerGameCount(makerUserId: string) {
   return prisma().game.count({ where: { makerUserId, state: { not: "thrown_away" } } });
 }
 
+/** The picture of their newest game that players can find. */
+export async function makerPicture(makerUserId: string) {
+  const game = await prisma().game.findFirst({
+    where: { makerUserId, state: "live", livePullId: { not: null }, clips: { some: clip.where } }, orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: { clips: { ...clip, take: 1 } },
+  });
+  return game?.clips[0] ? folder(game.clips[0].key) + "poster.jpg" : null;
+}
+
+/** How many people played each of these games since a moment, counted as Numbers does, and how many have it on their wishlist. */
+export async function gameCounts(ids: string[], since: Date) {
+  if (!ids.length) return new Map<string, { played: number; wished: number }>();
+  const rows = await prisma().$queryRaw<{ id: string; played: number; wished: number }[]>`
+    SELECT g.id,
+      (SELECT count(DISTINCT s."userId")::int FROM "PlaySession" s
+        WHERE s."gameId" = g.id AND s."userId" IS NOT NULL AND s.basis IN ('member','free_game') AND s."startedAt" >= ${since}) AS played,
+      (SELECT count(*)::int FROM "Wishlist" w WHERE w."gameId" = g.id AND w."userId" <> g."makerUserId") AS wished
+    FROM "Game" g WHERE g.id = ANY(${ids}::text[])`;
+  return new Map(rows.map(({ id, played, wished }) => [id, { played, wished }]));
+}
+
 export async function makerGames(makerUserId: string) {
   const games = await prisma().game.findMany({
     where: { makerUserId, state: { not: "thrown_away" } },
     orderBy: { createdAt: "desc" },
     select: {
-      slug: true, name: true, state: true, releasedAt: true, pendingSince: true, toFix: true,
-      oneLine: true, about: true, genres: true, moods: true, playerModes: true, playsOffline: true,
+      id: true, slug: true, name: true, state: true, releasedAt: true, pendingSince: true, toFix: true,
+      clips: { ...clip, take: 1 }, oneLine: true, about: true, genres: true, moods: true, playerModes: true, playsOffline: true,
       contentAnswers: true, repoFullName: true, zipName: true, madeWith: true, pullProblem: true,
       _count: { select: { pictures: true, pulls: true, clips: { where: clip.where } } },
     },
   });
-  return games.map(({ _count, contentAnswers, ...game }) => {
+  return games.map(({ _count, contentAnswers, clips, ...game }) => {
     const { rightAway, ...answers } = (contentAnswers ?? {}) as Prisma.JsonObject;
     return {
       ...game, contentAnswers: Object.keys(answers).length ? answers : null,
       releaseAnswered: !!game.releasedAt || rightAway === true,
       hasFiles: hasFiles(game, _count.pulls > 0),
-      encodedClips: _count.clips, pictures: _count.pictures,
+      encodedClips: _count.clips, pictures: _count.pictures, poster: clips[0] ? folder(clips[0].key) + "poster.jpg" : null,
     };
   });
 }

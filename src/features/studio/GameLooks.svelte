@@ -1,10 +1,9 @@
 <!-- Xbox Game Pass, studio.html#live, for someone who can see numbers there and change nothing -->
 <script lang="ts">
-  import { resolve } from "$app/paths";
-  import Icon from "../../lib/ui/Icon.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickStudiosWords } from "../../lib/words/studios/index.ts";
+  import RoomTile from "./RoomTile.svelte";
   import type { Game } from "./rooms.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
@@ -20,8 +19,8 @@
   <p class="hint">{live ? s.roleLine.numbers : s.notLive}</p>
   {#if live}
     <nav class="tiles">
-      <a class="panel tile" href={resolve(base + "/numbers")}><Icon name="bars" /><span class="group"><b>{r.numbers}</b><span class="hint">{r.visits}</span></span><Icon name="next" /></a>
-      <a class="panel tile" href={resolve(base + "/reviews")}><Icon name="star" /><span class="group"><b>{social.reviews}</b><span class="hint">{social.reviewsHint}</span></span><Icon name="next" /></a>
+      <RoomTile icon="bars" title={r.numbers} line={r.visits} href={base + "/numbers"} />
+      <RoomTile icon="star" title={social.reviews} line={social.reviewsHint} href={base + "/reviews"} />
     </nav>
   {/if}
 </section>

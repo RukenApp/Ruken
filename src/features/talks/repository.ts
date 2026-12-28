@@ -340,6 +340,15 @@ function next(offset: number, length: number) {
   return length > pageSize ? btoa(String(offset + pageSize)) : null;
 }
 
+/** What a game's room list says of its talks. `fresh` was started by a player since a moment, and its maker said nothing in it yet. */
+export async function makerTalkTally({ id: gameId, makerUserId }: { id: string; makerUserId: string }, since: Date) {
+  const [count, fresh] = await Promise.all([
+    prisma().talk.count({ where: { gameId, ...visible } }),
+    prisma().talk.count({ where: { gameId, ...visible, madeAt: { gte: since }, userId: { not: makerUserId }, closedAt: null, replies: { none: { userId: makerUserId } } } }),
+  ]);
+  return { count, fresh };
+}
+
 export function makerTalks(viewer: Reader, slug: string, sort: Sort, offset = 0, clock = systemClock) {
   return talkPage(viewer, slug, sort, offset, clock, true);
 }

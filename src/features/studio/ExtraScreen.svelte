@@ -72,7 +72,7 @@
         {#if part === "picture" && value}<img src={value} alt="" />
         {:else}<span class="hint">{value ?? (part === "picture" ? w.extra.none : w.state.draft)}</span>{/if}
       </div>
-      {#if changes && !reads}<a href={resolve(`${store}/${row.id}/${step}?onechange${inbox ? "&inbox" : ""}`)} aria-label={w.change + " " + label}>{w.change}</a>{/if}
+      {#if changes && !reads}<a class="act" href={resolve(`${store}/${row.id}/${step}?onechange${inbox ? "&inbox" : ""}`)} aria-label={w.change + " " + label}>{w.change}</a>{/if}
     </div>
   {/each}
 {/snippet}

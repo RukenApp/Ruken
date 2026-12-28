@@ -23,7 +23,7 @@ export const words = {
   // The tile on the Studio's home. `clips` and `streams` are for while only one of the two is open.
   tile: {
     title: "Creator studio", count: (n: number) => some(n, "fan clip", "fan clips"), linked: (places: string) => `${places} linked`,
-    both: "Twitch and Kick", waiting: (n: number) => `${n} waiting for a check`,
+    both: "Twitch and Kick", /** After how many there are. */ waiting: "waiting for a check",
     empty: {
       both: "Post clips of games you love, and show your Twitch or Kick streams.", clips: "Post clips of games you love.",
       streams: "Show your Twitch or Kick streams.",
@@ -32,7 +32,7 @@ export const words = {
   },
 
   home: {
-    title: "Creator studio", studio: "Back to Studio", studioName: "Studio", back: "Back to the Creator studio", post: "Post a fan clip", clips: "Your fan clips", streams: "Your streams",
+    title: "Creator studio", studio: "Back to Studio", studioName: "Studio", back: "Back to the Creator studio", post: "Post a fan clip", clips: "Your fan clips", streams: "Your streams", /** Links one. */ link: "Link",
     none: "No fan clips yet", noneLine: "Post a clip of a game you love. It shows in the feed with your name on it.",
     streamsLine: "Go live on Twitch or Kick while you play a Ruken game, and people see your stream in the feed.",
     live: (place: string) => `You're live on ${place}`, liveLine: (game: string) => `Playing ${game}. People see your stream in the feed and on the game's page.`, see: "See it",

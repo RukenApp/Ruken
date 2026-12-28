@@ -35,7 +35,7 @@
             <div class="group"><b>{checks.parts[fix.part][0]}</b>
               {#if fix.fixed}<span><Icon name="check" />{r.fixed}</span>{:else}<span class="issue">{fix.reason}</span>{/if}
             </div>
-            <a href={resolve(editPath(game.slug, fix.part))}>{fix.fixed ? w.change : r.fix}</a>
+            <a class="act" class:main={!fix.fixed} href={resolve(editPath(game.slug, fix.part))}>{fix.fixed ? w.change : r.fix}</a>
           </div>
         {/each}
       </div>

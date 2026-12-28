@@ -32,7 +32,7 @@
     {@const missing = a.missing && partOf(a.missing) === part}
     <div class="row" data-state={missing ? "missing" : "ready"}>
       <div class="group"><b>{label}</b><span class="hint">{missing ? w.state.draft : value || r.none}</span></div>
-      <a href={resolve(editPath(slug, part, from))} aria-label={w.change + " " + label}>{w.change}</a>
+      <a class="act" href={resolve(editPath(slug, part, from))} aria-label={w.change + " " + label}>{w.change}</a>
     </div>
   {/each}
 </div>

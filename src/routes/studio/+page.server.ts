@@ -1,7 +1,7 @@
 import { captureException } from "@sentry/sveltekit";
 import { gate, creatorTile, type CreatorTile } from "../../features/creators/creators.ts";
 import { studioInboxCount } from "../../features/gethelp/gethelp.ts";
-import { makerGameCount } from "../../features/games/games.ts";
+import { makerGameCount, makerPicture } from "../../features/games/games.ts";
 import { fansOpen, moneyOn, sharesOpen } from "../../features/money/money.ts";
 import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
 import { pickStudiosWords } from "../../lib/words/studios/index.ts";
@@ -9,11 +9,12 @@ import { moneyAtHome } from "../make/inbox/money.server.ts";
 import type { PageServerLoad } from "./$types";
 
 /** The way to the Creator studio, written here so the page loads none of its words. */
-function creatorAtHome({ open, tooYoung, clips, waiting, places }: CreatorTile, languages: string[]) {
+function creatorAtHome({ open, tooYoung, clips, waiting, places }: CreatorTile, grownUp: boolean, languages: string[]) {
   const { tile: w, places: names, post, channel } = pickCreatorsWords(languages), [first] = places;
   const has = [clips ? w.count(clips) : "", first ? w.linked(places.length > 1 ? w.both : names[first]) : ""].filter(Boolean).join(" · ");
   const none = open && (tooYoung ? open === "streams" ? channel.young : post.young : w.empty[open]);
-  return { title: w.title, line: has || none || "", waiting: waiting ? w.waiting(waiting) : null };
+  return { title: w.title, line: has || none || "", waiting: waiting ? { count: waiting, words: w.waiting } : null,
+    post: !has && open !== "streams" && open && !tooYoung ? w.post : null, link: !has && open !== "clips" && open && grownUp ? w.link : null };
 }
 
 export const load: PageServerLoad = async event => {
@@ -22,13 +23,13 @@ export const load: PageServerLoad = async event => {
   const { viewer, root } = event.locals;
   const { languages } = await event.parent();
   // The rest of the Studio stands without it.
-  const tile = creatorTile(root, viewer).then(found => found && creatorAtHome(found, languages)).catch((cause: unknown) => {
+  const tile = creatorTile(root, viewer).then(found => found && creatorAtHome(found, !viewer || viewer.ageBand === "adult", languages)).catch((cause: unknown) => {
     captureException(new Error("The way to the Creator studio didn't load: " + (cause instanceof Error ? cause.name : "unknown")));
     return null;
   });
-  if (!viewer) return { count: null, inboxCount: 0, money: null, creator: await tile };
+  if (!viewer) return { count: null, inboxCount: 0, picture: null, money: null, creator: await tile };
   // The games and the inbox are the studio's they work in. Money and clips are their own.
   const team = viewer.teams?.find(one => one.working), looks = team?.role === "numbers", works = team?.id ?? viewer.userId;
-  const [creator, count, inboxCount, money] = await Promise.all([tile, makerGameCount(works), looks ? 0 : studioInboxCount(works), pool || moneyOn(root) || sharesOpen(root) || fansOpen(root) ? moneyAtHome(event.locals, viewer.userId, languages, pool) : null]);
-  return { count, inboxCount: inboxCount + (team ? 0 : money?.toLookAt ?? 0), name: team?.name ?? viewer.name, looks, studios: viewer.teams?.length ? pickStudiosWords(languages).tile.switch : null, money: money && money.way, creator };
+  const [creator, count, picture, inboxCount, money] = await Promise.all([tile, makerGameCount(works), makerPicture(works), looks ? 0 : studioInboxCount(works), pool || moneyOn(root) || sharesOpen(root) || fansOpen(root) ? moneyAtHome(event.locals, viewer.userId, languages, pool) : null]);
+  return { count, picture, inboxCount: inboxCount + (team ? 0 : money?.toLookAt ?? 0), name: team?.name ?? viewer.name, looks, studios: viewer.teams?.length ? pickStudiosWords(languages).tile.switch : null, money: money && money.way, creator };
 };

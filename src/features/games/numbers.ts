@@ -2,7 +2,7 @@ import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
 import { ownGameOr404 } from "./own-game.ts";
-import { gamesRepository, playerNumbers } from "./repository.ts";
+import { gameCounts, gamesRepository, playerNumbers } from "./repository.ts";
 
 const words = pickMakerWords("en");
 const w = words.numbers;
@@ -47,6 +47,14 @@ export async function numbers(slug: string, userId: string, period: NumbersPerio
     peoplePlayed: change("peoplePlayed"), newPlayers: change("newPlayers"), cameBack: change("cameBack"),
     timePerPlayerMs: change("timePerPlayerMs"), newWishlists: change("newWishlists"),
   } };
+}
+
+/** This week of each game in one line, by its id. Null for a group under 10 people, as in Numbers, and the rest to the nearest 10. */
+export type Week = { played: number | null; wished: number | null };
+export async function weekOf(ids: string[], clock: Clock = systemClock): Promise<Map<string, Week>> {
+  const tens = (n: number) => n < 10 ? null : 10 * Math.round(n / 10);
+  const counts = await gameCounts(ids, daysOf("7d", null, clock).start);
+  return new Map([...counts].map(([id, { played, wished }]) => [id, { played: tens(played), wished: tens(wished) }]));
 }
 
 export function setShowsPlayerCount(slug: string, userId: string, showsPlayerCount: boolean) {

@@ -6,6 +6,7 @@ import { gate, SINCE } from "./gates.ts";
 import type { CreatorStudio, CreatorTile, Hidden, OwnClip, OwnClipPage, OwnState, PostCard, SeenPost } from "./ports.ts";
 import { postForAddress, postsOfPerson } from "./posts.ts";
 import { clipIdOf, type Person } from "./states.ts";
+import { myChannels, streamsHidden } from "./store/channels.ts";
 import { channelsOf, clipsLeft, countClips, countWaiting, ownFacts, type OwnFacts } from "./store/own.ts";
 
 // The Creator studio: what somebody posted themselves, and what they hear of it (sections 2 and 3.2 of the Slice 10a spec). Unit B5.
@@ -51,6 +52,12 @@ export async function creatorStudio(root: Root, viewer: Asking, cookie: string |
   const [own, leftClips, channels] = await Promise.all([clips ? clipsOf(root, viewer, cookie, clock) : null, clips ? [] : clipsLeft(viewer.userId), streams ? [] : channelsOf(viewer.userId)]);
   if (!clips && !streams && !leftClips.length && !channels.length) return null;
   return { ...gate(root, "pool", undefined, since, clock) && { earnings: true as const }, clips: own, tooYoung: tooYoung(root, viewer, clock, since), left: { clips: leftClips, channels } };
+}
+/** Their channels, to link and unlink there. Null while nobody can link one: what is left over from then is in `left`. */
+export async function studioStreams(root: Root, { userId, ageBand }: Asking) {
+  if (!gate(root, "/studio/creator/streams")) return null;
+  const [channels, stopped] = await Promise.all([myChannels(userId), streamsHidden(userId)]);
+  return { channels, stopped, adult: ageBand === "adult" };
 }
 async function clipsOf(root: Root, viewer: Asking, cookie: string | null, clock: Clock): Promise<OwnClip[]> {
   const cards = (await postsOfPerson(root, asked(viewer), viewer.userId, clock)).filter(({ seen }) => seen.kind === "clip");

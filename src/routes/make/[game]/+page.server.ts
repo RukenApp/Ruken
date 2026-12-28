@@ -1,13 +1,15 @@
 import { captureException } from "@sentry/sveltekit";
 import { redirect } from "@sveltejs/kit";
 import { createChecks } from "../../../features/checks/checks.ts";
-import { firstUnanswered } from "../../../features/games/games.ts";
+import { daysOf, firstUnanswered, weekOf } from "../../../features/games/games.ts";
 import { makingAchievements, reportsOpen } from "../../../features/kit/kit.ts";
 import { eligible, tries } from "../../../features/playtest/playtest.ts";
 import { pulseCard } from "../../../features/play/play.ts";
 import { fanSetting } from "../../../features/creators/creators.ts";
+import { makerReviewTally } from "../../../features/reviews/reviews.ts";
 import { makingExtras } from "../../../features/store/store.ts";
 import { awardTally, roomGame, tally } from "../../../features/studio/studio.ts";
+import { makerTalkTally } from "../../../features/talks/talks.ts";
 import { owned, storeClosed } from "../studio.server.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import type { PageServerLoad } from "./$types";
@@ -27,15 +29,19 @@ export const load: PageServerLoad = async event => {
     captureException(cause);
     return null;
   };
-  const [store, awards, pulse, fans, versions] = await Promise.all([
+  const live = game.state === "live", since = daysOf("7d", null).start;
+  const [store, awards, pulse, fans, versions, week, reviews, talks] = await Promise.all([
     Promise.all([makingExtras(event.locals.root.files, game).list(), storeClosed(event.locals, game)]).then(([extras, closed]) => ({ ...tally(extras), closed }), failed),
     reportsOpen(event.locals.root) ? makingAchievements(game).list().then(awardTally, failed) : undefined,
     game.state === "live" ? pulseCard(event.locals.root, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
     game.state === "live" || game.state === "taken_off"
       ? fanSetting(event.locals.root, event.locals.viewer!, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
     game.state === "live" ? games.versions(game.slug, userId).catch(failed) : null,
+    live ? weekOf([game.id]).then(weeks => weeks.get(game.id)?.played, cause => { failed(cause); return undefined; }) : undefined,
+    live ? makerReviewTally(game.id, since).catch(failed) : null,
+    live ? makerTalkTally(game, since).catch(failed) : null,
   ]);
   const testing = game.state === "live" && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt);
   const trying = tries(event.locals.root).has(game) && (!!game.pendingPullId || game.state !== "live" || testing);
-  return { menu: false, looks: false as const, trying, testing, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, version: versions?.find(({ state }) => state === "live")?.label, ...(fans && { fans }) };
+  return { menu: false, looks: false as const, trying, testing, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, version: versions?.find(({ state }) => state === "live")?.label, played: week, reviews, talks, ...(fans && { fans }) };
 };
