@@ -1,7 +1,8 @@
 // Someone on a studio's team who can edit, in a real database: what they may change, and that nothing of it gets past an Owner.
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
-import { teamsOf } from "../../../src/features/accounts/accounts.ts";
+import { teamsOf, unsign } from "../../../src/features/accounts/accounts.ts";
+import { Prisma } from "../../../src/lib/server/generated/prisma/client.ts";
 import { applyDecision, askedOf, asksFor, createGames, gamePage, gamesRepository, mediaToOk, ownGameOr404, setShowsPlayerCount, themeEditor, updatesOf } from "../../../src/features/games/games.ts";
 import { createChecks } from "../../../src/features/checks/checks.ts";
 import { gameFilesOf } from "../../../src/features/gamefiles/gamefiles.ts";
@@ -271,6 +272,23 @@ it("sends an Owner's .zip with someone else's change only from where an Owner se
   await sendVersion({ root } as App.Locals, await ofGame(mias()), { title: "Wind", body: "It blows." });
   expect((await mias().versions(slug, fern))[0]).toMatchObject({ state: "waiting", name: "Wind" });
   await accept();
+}));
+
+it("stops a terminal's send of a game that isn't live too, until an Owner saw what someone else changed", () => inside(async () => {
+  const look = async () => mias().mustLook(await ofGame(mias())).then(() => "sends", () => "looks"), out = await row();
+  await db.game.update({ where: { id }, data: { state: "sent_back", toFix: ["about"], heldAnswers: Prisma.DbNull } });
+  expect(await look()).toBe("sends");
+  await save(mias(), "about", { about: "Mia's words." });
+  expect(await look()).toBe("sends");
+  await save(leos(), "about", { about: "Leo never asked anyone." });
+  expect(await look()).toBe("looks");
+  // Also once Leo has gone.
+  await db.$transaction(tx => unsign(tx as never, fern, "leo"));
+  expect([await look(), (await askedOf(await ofGame(mias())))?.who, await db.gameEdit.count({ where: { byId: "leo" } })]).toEqual(["looks", {}, 0]);
+  // From the page that shows it, it goes, and nothing is left to look at.
+  await mias().sendForReview(slug, fern, undefined, (await ofGame(mias())).changedAt);
+  expect(await db.gameEdit.count({ where: { gameId: id } })).toBe(0);
+  await db.game.update({ where: { id }, data: { state: "live", about: out.about, toFix: [], pendingSince: null, pendingPullId: null, changedAt: null } });
 }));
 
 it("takes a yes only to an ask nobody answered yet", () => inside(async () => {

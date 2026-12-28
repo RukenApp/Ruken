@@ -224,10 +224,11 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       if (await db.ownerAsk.count({ where: { ...theirs(gameId), words: null } })) return true;
       const game = await db.game.findUniqueOrThrow({ where: { id: gameId }, select: { state: true, heldAnswers: true, heldAgeRating: true, heldBannerKey: true, heldClips: { select: { shape: true } },
         heldPictures: { select: { id: true }, take: 1 }, updates: { where: WAITS, select: { id: true }, take: 1 } } });
-      if (game.state !== "live") return false;
+      // In a game that isn't live nothing is held apart, so what was changed since it was last sent is all there is to go by.
+      if (game.state !== "live") return !!await db.gameEdit.count({ where: { gameId, byId: { not: hand.personId } } });
       const parts = [...Object.keys(game.heldAnswers ?? {}), ...game.heldAgeRating ? ["age_rating"] : [], ...game.heldBannerKey ? ["page_look"] : [], ...game.heldPictures.length ? ["pictures"] : [],
         ...game.updates.length ? ["updates"] : [], ...game.heldClips.map(({ shape }) => shape === "wide" ? "wide_video" : "upright_video")];
-      // Nobody's name stands beside what someone changed who left since, so that counts as theirs too.
+      // The studio's name stands beside what someone changed who left since, so that counts as theirs too.
       const own = new Set<string>((await db.gameEdit.findMany({ where: { gameId, byId: hand.personId }, select: { part: true } })).map(({ part }) => part));
       return parts.some(part => !own.has(part));
     },
@@ -638,8 +639,8 @@ export function mediaRepository(client = prisma()) {
           changedAt: new Date(Math.max(clock.epochMs(), Number(game.changedAt) + 1)),
           toFix: game.toFix.filter(p => p !== part),
         });
+        await store.credit(game.id, [part], at);
         if (game.state === "live") {
-          await store.credit(game.id, [part], at);
           // The last thing that waited can have been taken out just now.
           if (!hasChanges((await store.gameForMaker(owner.slug, owner.makerUserId))!)) {
             await store.dropAsk(game.id);
@@ -776,11 +777,11 @@ type AskRow = { at: Date; words: string | null; by: Parameters<typeof askerName>
 const askIn = ({ at, words, by, back }: AskRow) => ({ by: askerName(by), at, back: words === null ? null : { by: askerName(back), words } });
 
 /** What an Owner is asked about a game, and who changed which part. Null for a maker's own game, where nobody asks. */
-export async function askedOf({ id, hand }: MakerGame): Promise<AskedOwner | null> {
+export async function askedOf({ id, hand, makerUserId }: MakerGame): Promise<AskedOwner | null> {
   if (!hand) return null;
   const [row, edits] = await Promise.all([
     prisma().ownerAsk.findFirst({ where: { gameId: id, awardId: null }, select: askSelect }),
-    prisma().gameEdit.findMany({ where: { gameId: id }, select: { part: true, by: askerNamed } }),
+    prisma().gameEdit.findMany({ where: { gameId: id, byId: { not: makerUserId } }, select: { part: true, by: askerNamed } }),
   ]);
   return { edits: hand.edits, ask: row && askIn(row), who: Object.fromEntries(edits.map(({ part, by }) => [part, askerName(by)!])) as Partial<Record<Part, string>> };
 }

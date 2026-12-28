@@ -63,8 +63,8 @@ model StudioInvite {
   @@index([byId])
 }
 
-/// Which part of a live game someone on its studio's team changed last, while players don't have it yet. It goes with what was changed: once
-/// that is let in, taken back or thrown away, and once whoever changed it is off the team.
+/// Which part of a game someone on its studio's team changed last, while players don't have it yet. It goes with what was changed: once
+/// that is let in, taken back or thrown away, and once a game that isn't live is sent. The studio stands in for whoever is off the team.
 model GameEdit {
   gameId String
   part   GamePart

@@ -24,7 +24,7 @@ Picture of record: `docs/mockups/player/studio.html` (`#okchange`, `#team`, and 
 ## How it is kept
 
 - `StudioMember.edits` and `StudioInvite.edits` stand beside the role `numbers`. A third value in the enum would stop the Worker before this one from reading such a person, so it couldn't be put back. To that Worker, they see numbers.
-- `GameEdit` says who changed a part last, until that part is let in, taken back or thrown away. `OwnerAsk` is an ask, with what was written when it was sent back.
+- `GameEdit` says who changed a part last, until that part is let in, taken back or thrown away, or a game that isn't live is sent. The studio stands in for whoever left the team, so a terminal still knows there is something to look at. `OwnerAsk` is an ask, with what was written when it was sent back.
 - A `Hand` (who acts for a studio, and whether they can only edit) goes with every maker call. `gamesBy(hand)` holds the rules, so an address that forgets them is still refused.
 - `EDIT` in `src/features/studios/acting.ts` names the addresses someone who can edit may use. A new one is shut to them until it is named there.
 

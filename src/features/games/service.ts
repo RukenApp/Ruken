@@ -149,7 +149,7 @@ async function answer(store: GameStore, game: MakerGame, body: Record<string, un
   }
   data.toFix = game.toFix.filter(part => !fixed.includes(part) || part === "files");
   await store.save(game.id, data);
-  if (live) await store.credit(game.id, Object.keys(held) as Part[], now(clock));
+  await store.credit(game.id, Object.keys(held) as Part[], now(clock));
   return { slug: data.slug ?? game.slug };
 }
 
@@ -193,6 +193,8 @@ async function send(store: GameStore, game: MakerGame, clock: Clock, live: boole
     ...(!live && { state: "waiting", ...said }),
   });
   await store.dropAsk(game.id);
+  // All that is in it now was sent by an Owner. A live game's changes wait apart, and keep who made them until they are let in.
+  if (!live) await store.uncredit(game.id);
   await store.versionSent(game.id, pendingPullId, now(clock));
 }
 
@@ -254,7 +256,7 @@ async function changeField(store: GameStore, game: MakerGame, key: SingleField, 
     const facts = { ...fields, playsOffline: current.playsOffline };
     await store.save(game.id, { changedAt: changed(game, clock), ...(game.state === "live"
       ? { heldAnswers: { ...game.heldAnswers, facts } } : facts) });
-    if (game.state === "live") await store.credit(game.id, ["facts"], now(clock));
+    await store.credit(game.id, ["facts"], now(clock));
     return;
   }
   return answer(store, game, { ...input, question: "facts" }, clock);
@@ -404,7 +406,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
             contentAnswers: game.releaseAnswered && !game.releasedAt ? { rightAway: true } : null,
           } : {}),
         });
-        if (!live) return;
+        if (!live) return store.credit(game.id, ["age_rating"], now(clock));
         if (same) await store.uncredit(game.id, ["age_rating"]);
         else await store.credit(game.id, ["age_rating"], now(clock));
         await settle(store, { ...game, ...held });
