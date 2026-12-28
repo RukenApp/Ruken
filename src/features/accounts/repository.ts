@@ -1144,15 +1144,20 @@ const stillPlayed = (now: Date) => ({ some: { expiresAt: { gt: now } } }) satisf
 
 /**
  * Hands `clear` the folders to keep of a leaving maker's game that stays up: the files players have, and those someone still plays, which
- * `leftVersions` finds later. The game is held until `clear` ends, so no other version becomes the one players have meanwhile. A game that
+ * `leftVersions` finds later. The game is held until `clear` ends, so no other version becomes the one players have meanwhile, and Play
+ * goes on working. A game that
  * came off Ruken since is left for `finishDeletion`, which sends it to the next run.
  */
 export const clearVersions = (prisma: AccountDatabase, { id, publicId }: { id: string; publicId: string }, now: Date, clear: (keep: ReadonlySet<string>) => Promise<void>) => prisma.$transaction(async tx => {
-  await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${id} FOR UPDATE`;
+  // A new pass names the game, so FOR UPDATE would make everyone who presses Play wait for the bucket.
+  await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${id} FOR NO KEY UPDATE`;
   const game = await tx.game.findUniqueOrThrow({ where: { id }, select: { state: true, livePullId: true,
     pulls: { where: { version: { isNot: null }, playPasses: stillPlayed(now) }, select: { id: true } } } });
   if (game.state !== "live" || !game.livePullId) return;
-  await clear(new Set([game.livePullId, ...game.pulls.map(pull => pull.id)].map(pull => `files/${publicId}/${pull}/`)));
+  const played = game.pulls.map(pull => pull.id).filter(pull => pull !== game.livePullId);
+  // `leftVersions` looks for a week from here. An earlier run may have marked them long ago, or not at all.
+  await tx.gameVersion.updateMany({ where: { pullId: { in: played } }, data: { goneAt: now } });
+  await clear(new Set([game.livePullId, ...played].map(pull => `files/${publicId}/${pull}/`)));
 }, { maxWait: 10_000, timeout: 60_000 });
 
 /**

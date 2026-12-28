@@ -242,6 +242,17 @@ it("lets someone who is mid-game on a version that was just replaced finish, and
   expect(files.keys()).toEqual(expect.arrayContaining([up, left, `files/${before.publicId}/${before.livePullId}/index.html`]));
 });
 
+it("lets people press Play while the older versions are deleted", async () => {
+  const maker = await person(), player = await person(), live = await game(maker, "live");
+  await due(maker);
+  const pressed = during(waitingFiles(live), () => db.$transaction(async tx => {
+    await tx.$executeRaw`SET LOCAL lock_timeout = '1s'`;
+    await tx.playPass.create({ data: { id: "q".repeat(22), gameId: live.id, pullId: live.livePullId, userId: player, madeAt: at, expiresAt: new Date(+at + HOUR_MS) } });
+  }));
+  expect(await purge()).toBe(1);
+  expect(pressed()).toBe(true);
+});
+
 it("deletes a copy that lands after its game's folder was emptied, and a .zip still going up", async () => {
   const maker = await person(), live = await game(maker, "live");
   await store(`uploads/${live.publicId}/1-a/0`);
@@ -259,15 +270,21 @@ it("deletes a copy that lands after its game's folder was emptied, and a .zip st
   expect(files.keys().filter(key => /^(files|uploads)/.test(key))).toEqual([`files/${live.publicId}/${live.livePullId}/index.html`]);
 });
 
-it("keeps the version that became the one players have in the middle of the purge", async () => {
-  const maker = await person(), live = await game(maker, "live");
+it("keeps the version that became the one players have in the middle of the purge, and the one before it until nobody plays that", async () => {
+  const maker = await person(), player = await person(), live = await game(maker, "live");
+  await db.gameVersion.createMany({ data: [live.livePullId, live.pendingPullId].map((pullId, number) => ({ gameId: live.id, pullId, number, sentAt: at })) });
   const photo = await store("photos/0123456789abcdef0123456789abcdef.jpg");
   await db.mediaCheck.create({ data: { ownerId: maker, kind: "photo", key: photo, state: "shown", at } });
   await due(maker);
   // The purge has marked the maker's games by then, and deletes the photo before any game's files.
+  await db.playPass.create({ data: { id: crypto.randomUUID().replaceAll("-", "").slice(0, 22), gameId: live.id, pullId: live.livePullId, userId: player,
+    madeAt: new Date(clock.epochMs()), expiresAt: new Date(clock.epochMs() + HOUR_MS) } });
   const swapped = during(photo, () => db.game.update({ where: { id: live.id }, data: { livePullId: live.pendingPullId, pendingPullId: null } }));
   expect(await purge()).toBe(1);
   expect(swapped()).toBe(true);
+  expect(files.keys()).toContain(`files/${live.publicId}/${live.livePullId}/index.html`);
+  clock.advance(DAY_MS);
+  expect(await purge()).toBe(0);
   expect(files.keys().filter(key => key.startsWith("files/"))).toEqual([`files/${live.publicId}/${live.pendingPullId}/index.html`]);
 });
 
