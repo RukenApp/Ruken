@@ -23,7 +23,7 @@ const heading = (page: Page) => page.locator("main h1").evaluateAll(all => all.m
   return { says: one.textContent!.trim(), roomSize: Math.abs(size! - room!) < 0.1, whole: one.scrollWidth <= one.clientWidth && box.left >= 0 && box.right <= innerWidth && getComputedStyle(one).textOverflow === "clip" };
 }));
 
-const ROOMS = [["ToCheck ready", "To check"], ["RukenMoney last month", "Money"], ["Held posts", "Held"], ["Team ready", "Staff"]] as const;
+const ROOMS = [["ToCheck ready", "To check"], ["RukenMoney last month", "Money"], ["Held posts", "Held"], ["Team ready", "Staff"], ["Record ready", "Record"]] as const;
 const PAGES = [["CashOut ready", "Cash out Ruken's share", "Money"], ["MonthClose agrees", "Close November 2026", "Money"], ["Disputes", "Refunds and disputes", "Money"], ["Payday ready", "Payday, December 15, 2026", "Money"],
   ["DisputeCase to answer", "tomtom · $4.99 · Swamp Pass", "Refunds and disputes"], ["HeldPlays a game", "Plays behind Cloud Jump's share", "Held payouts"],
   ["HeldPlays pick a game", "Pick a studio, a month and a game", "Held payouts"], ["HeldPlays no month is final", "Pick a studio, a month and a game", "Held payouts"], ["HeldPlays creator pay", "Creator pay from Pixel Fern", "Held payouts"]] as const;
