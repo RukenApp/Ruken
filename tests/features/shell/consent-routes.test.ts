@@ -17,7 +17,7 @@ it("classifies every page and endpoint, including server-only routes", () => {
   expect(consentRoute("/p/[token]")).toBe("machine");
   for (const id of ["/staff", "/staff/games", "/staff/games/[slug]", "/staff/reports", "/staff/reports/[slug]",
     "/studio", "/studio/money", "/studio/money/statements/[statement=id]", "/make", "/make/new", "/make/[game]/[question=question]", "/make/[game]/agreement", "/make/[game]", "/make/[game]/play", "/make/[game]/try", "/make/[game]/report",
-    "/make/[game]/check", "/make/[game]/page", "/make/[game]/page/post", "/make/[game]/clips", "/make/[game]/numbers", "/make/[game]/store", "/make/[game]/store/new", "/make/[game]/store/[extra=id]", "/make/[game]/store/[extra=id]/[step=extrastep]",
+    "/make/[game]/check", "/make/[game]/page", "/make/[game]/page/post", "/make/[game]/clips", "/make/[game]/numbers", "/make/[game]/numbers/file", "/make/[game]/store", "/make/[game]/store/new", "/make/[game]/store/[extra=id]", "/make/[game]/store/[extra=id]/[step=extrastep]",
     "/make/[game]/achievements", "/make/[game]/achievements/new", "/make/[game]/achievements/[award=id]", "/make/[game]/achievements/[award=id]/[step=awardstep]", "/make/[game]/kit", "/make/[game]/versions", "/make/[game]/versions/new", "/legal/maker-agreement",
     "/make/page", "/make/page/[room]", "/make/page/links", "/make/page/links/[link]",
     "/make/page/links/[link]/where", "/make/page/take-down"]) {

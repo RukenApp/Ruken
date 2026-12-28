@@ -250,7 +250,7 @@ it("counts eligible players, attentive time, wishlists and return days and masks
     const db = database.prisma;
     // Drift starts with no plays. Orbit already has the social preview sessions.
     const { id: gameId, slug, makerUserId, pullId } = GAMES[3];
-    expect(await numbers(slug, makerUserId, "7d", clock)).toMatchObject({ state: "empty" });
+    expect(await numbers(slug, makerUserId, "7d", { clock })).toMatchObject({ state: "empty" });
     const ids = Array.from({ length: 13 }, (_, i) => "test-player-" + i);
     await db.user.createMany({ data: ids.map(id => ({ id, email: id + "@test.invalid", name: id })) });
     const now = clock.epochMs();
@@ -267,12 +267,12 @@ it("counts eligible players, attentive time, wishlists and return days and masks
       sessionId: id, receivedAt: new Date(+startedAt + s * 1000), attentive: s !== 60,
     }))) });
     await db.wishlist.createMany({ data: ids.slice(0, 10).map(userId => ({ gameId, userId, addedAt: new Date(now - 1000) })) });
-    for (const period of ["12m", "all"] as const) expect(await numbers(slug, makerUserId, period, clock)).toMatchObject({
+    for (const period of ["12m", "all"] as const) expect(await numbers(slug, makerUserId, period, { clock })).toMatchObject({
       peoplePlayed: 10, newPlayers: 10, cameBack: "Fewer than 10", newWishlists: 10, timePerPlayerMs: 300000,
       retention: { nextDay: 100, afterWeek: 100, afterMonth: 100 },
     });
-    for (const period of ["7d", "28d"] as const) expect(await numbers(slug, makerUserId, period, clock)).toMatchObject({
-      peoplePlayed: 10, newPlayers: "Fewer than 10", cameBack: 10, timePerPlayerMs: period === "7d" ? 75000 : 150000,
+    for (const period of ["7d", "28d"] as const) expect(await numbers(slug, makerUserId, period, { clock })).toMatchObject({
+      peoplePlayed: 10, newPlayers: "Fewer than 10", cameBack: 10, timePerPlayerMs: period === "7d" ? 60_000 : 180_000,
     });
     for (const value of [true, false]) {
       await setShowsPlayerCount(slug, makerUserId, value);

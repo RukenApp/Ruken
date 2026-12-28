@@ -44,6 +44,8 @@ Each time you press Play, we keep which game, when, and your account if you're s
 While you play, your browser tells us every 30 seconds if you're still playing: the tab is showing, the game is on screen, and the game has your keys and taps.
 This is how we measure play time. Members' play time decides how their money is shared between makers, and which games come first in the feed.
 Games run on their own address, apart from Ruken, and never see your sign-in. A game can talk to other websites its maker named, and those websites see your internet address, as any website does.
+Where you came from. When you press Play while signed in, we keep what brought you to the game (the feed, a maker's page, Search or a friend) and whether you're on a phone, tablet or computer. We delete this when you delete your account.
+What makers see. A game's maker sees totals: how many people played, whether they came back, what brought them, what they played on, and the country they picked when they joined. Never who, and never a group under 10 people.
 How the feed works
 Your feed
 If you're 18 or older, or a parent said yes, and signed in, you can tell your feed what you want more of and less of: from a game in the feed, from Your feed in your account, or by answering "Good pick?". We keep what you chose, and when.
@@ -56,6 +58,7 @@ Games you like, save or repost. When you press Like, Save or Repost on a game, w
 More or less like this. We keep which game, what you chose and when, to change your feed.
 Games you report. If you report a game, we keep which game, what you said was wrong, any words you wrote, and when. Only Ruken's staff read it. The game's maker never sees who reported it. It's gone when you take it back, or when you delete your account.
 When you tap, your device sends a short id with it so a tap sent twice counts once. We keep the id for a day.
+Clips you see. We count how often each clip is shown, watched for 3 seconds, and played from. We keep the counts, not who.
 Following, friends, and sends
 Makers and games you follow. We keep who and what you follow and when. On a public adult page, anyone can open the lists of followers and people followed. If you are under 18, only friends can open yours. Only you can see which games you follow. We remove the follow when you unfollow, or when you or the maker delete your account.
 Friends are people you follow who follow you back.

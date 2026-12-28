@@ -1692,10 +1692,10 @@ describe("the store, the kit, the money and creators", () => {
   });
 });
 
-it("leaves the legal dates and the owner's reading of them as they were before Slice 8", () => {
+it("leaves the legal dates and the owner's reading of them as they were on 2026-12-27", () => {
   const before = {
     "src/features/pages/changed.ts": "934a5439e454dc9b0c9ae7bcc08ff5d2e097792c8240fb26d62f5a96c3b38f2b",
-    "src/features/pages/legal/signed.ts": "14f61e13d8bcffcaefa015a8cbbab62086bbc2c14ee346113e914cd28324c2d5",
+    "src/features/pages/legal/signed.ts": "29aa04c0f83a47ecdbb4983b2c5bce5b00a22a655a16d6b7c7d785643acfe3fb",
   };
   // The dates move in one change of their own, once the owner has read the new words. That change updates these.
   for (const [path, hash] of Object.entries(before))

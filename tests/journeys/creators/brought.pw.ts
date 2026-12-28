@@ -23,19 +23,19 @@ async function cameFrom(page: Page, info: TestInfo, area: string, slug: string) 
   return {
     ...fixture, id, play,
     /** Joins for $0 from here, and opens the game with the Play that stands there then. */
-    async joinsAndPlays() {
-      const query = "?next=" + encodeURIComponent(play);
+    async joinsAndPlays(address = play) {
+      const query = "?next=" + encodeURIComponent(address);
       await waitForState(screen, "pick");
       await expect(page).toHaveURL("/join" + query);
       await screen.getByRole("button", { name: words.join.free, exact: true }).click();
       await waitForState(screen, "done");
       await expect(page).toHaveURL("/join/done" + query);
       const go = screen.getByRole("link", { name: words.join.play(game.name) });
-      await expect(go).toHaveAttribute("href", play);
+      await expect(go).toHaveAttribute("href", address);
       // It is kept once the game opens, and not before.
       expect(await db.playerBrought.count({ where: { playerUserId: id } })).toBe(0);
       await go.click();
-      await expect(page).toHaveURL(play);
+      await expect(page).toHaveURL(address);
       await playing(page);
       await expect.poll(() => db.playerBrought.findMany({ where: { playerUserId: id }, select: { gameId: true, postId: true } }))
         .toEqual([{ gameId: game.id, postId: clip }]);
@@ -65,7 +65,7 @@ test("someone signed out opens a game from a clip, signs in, joins and plays, an
 
 test("Play in the feed, signed out, keeps the clip through sign-in", async ({ page }, info) => {
   const { db, play, button, state, phone, joinsAndPlays, cleanup } = await cameFrom(page, info, "607", "test-orbit-hop");
-  const post = play.split("?from=")[1]!;
+  const post = play.split("?from=")[1]!, fromFeed = play + "&by=feed";
   try {
     await page.route("**/media/fan/**/*.mp4*", route => route.fulfill({ path: "tests/support/maker-clip.mp4", contentType: "video/mp4" }));
     await openApp(page, "/c/" + post);
@@ -73,11 +73,11 @@ test("Play in the feed, signed out, keeps the clip through sign-in", async ({ pa
     await page.keyboard.press("Enter");
     await button(words.common.signIn).click();
     await state("signin", "blank");
-    await expect(page).toHaveURL("/sign-in?next=" + encodeURIComponent(play));
+    await expect(page).toHaveURL("/sign-in?next=" + encodeURIComponent(fromFeed));
     await page.getByLabel(words.field.phone, { exact: true }).fill(phone);
     await page.getByLabel(words.gettingIn.password).and(page.locator("input")).fill(password);
     await button(words.gettingIn.signIn).click();
-    await joinsAndPlays();
+    await joinsAndPlays(fromFeed);
     expect((await db.postDay.aggregate({ where: { postId: post }, _sum: { played: true } }))._sum.played).toBe(1);
   } finally { await cleanup(); }
 });

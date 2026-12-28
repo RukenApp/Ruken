@@ -21,15 +21,18 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import GoodToKnow from "./GoodToKnow.svelte";
   import type { GameScreen, Gate } from "./page.ts";
+  import { playAddress } from "../../lib/play-address.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  let { game, initialReport, editing = false, notes, badge, soon, picked, inner, onback, visit, result, ondismiss,
+  let { game, initialReport, editing = false, notes, badge, soon, picked, inner, onback, visit, by, result, ondismiss,
     sendCard, help, reviews, store, talks, fansSlot, feedback, onshare, asking, ...controls }: GameControls & {
     fansSlot?: Snippet;
     help?: Snippet; sendCard?: Snippet<[() => void, () => void]>; reviews?: Snippet; store?: Snippet; talks?: Snippet; feedback?: Snippet; asking?: boolean;
     initialReport?: ReportPreview; editing?: boolean; notes?: Snippet<[() => void]>; badge?: boolean; soon?: boolean; picked?: boolean;
     game: GameScreen; inner?: "updates" | "achievements" | "store"; onback?: () => void;
     visit?: (path: string) => void;
+    /** What brought them to this page, which goes on to Play. */
+    by?: string | null;
     result?: Gate; ondismiss?: () => void;
   } = $props();
   const words = getWords(), w = words.gamePage;
@@ -50,7 +53,7 @@
   let top: GameTop | undefined = $state();
   async function play(verified = false) {
     if (game.state !== "ready") return;
-    if (!game.signedIn) ask = "/play/" + game.slug;
+    if (!game.signedIn) ask = playAddress(game.slug, { by });
     else if (game.needsCheck && !verified) gate = "start";
     else {
       if (moving) return;
@@ -59,7 +62,7 @@
       await tick();
       await top?.grow();
       moving = false;
-      visit?.("/play/" + game.slug);
+      visit?.(playAddress(game.slug, { by }));
     }
   }
   function shouldRestoreFocus() {

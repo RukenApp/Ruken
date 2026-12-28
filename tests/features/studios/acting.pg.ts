@@ -119,8 +119,8 @@ it("never gives what a game earned to someone who sees numbers", async () => {
   await db.ledgerPeriod.createMany({ data: [{ period }], skipDuplicates: true });
   await db.moneyIn.create({ data: { kind: "extra", sourceId: sale, paymentId: "in-" + sale, gameId: id, makerUserId: "fern", period, cents: 499, taxCents: 0, feeCents: 44, makersCents: 319, rukenCents: 136, rules: 1, at } });
   const load = numbersPage as never, owner = await visit("mia", "/make/[game]/numbers", { game: id, load }), looker = await visit("leo", "/make/[game]/numbers", { game: id, load });
-  expect(owner.data).toMatchObject({ looks: false, earned: { cents: 319 } });
-  expect(looker.data).toMatchObject({ looks: true, earned: null });
+  expect(owner.data).toMatchObject({ looks: false, earned: { cents: 319 }, made: { extras: [{ cents: 319 }] } });
+  expect(looker.data).toMatchObject({ looks: true, earned: null, made: null });
 });
 
 it("shows a computer's key the team, and lets it change that as far as the site does, but for making an Owner", async () => {
