@@ -98,7 +98,7 @@ The checks below cover the merged implementation and preview flows (spec PR 111)
 
 - [x] V1 text code, "What should friends call you?" and About you with birthday, country and state (PR 118), name, phone and password changes (PR 120), and screenshot and video labels on thumbnails (owner, 2026-12-05 07:47 UTC, PR 117). A deleted maker's live games stay up under Ruken (owner, 2026-12-06 19:29 UTC, PR 115, PR 120). Slice 4 will prefer the studio when another owner remains.
 - [x] Sign up and sign in by phone and password, including existing accounts. Sign-up asks for a birth date and refuses under-13s (PR 113, PR 115, PR 118).
-- [x] One list opens sign-up only where Coinflow takes payments and Twilio Verify texts arrive. The US and Canada are open. Elsewhere, show "Ruken isn't open in your country yet" and "Tell me when" (owner, 2026-12-05 17:24 UTC, PR 115, PR 118).
+- [x] One list opens sign-up only where Coinflow takes payments and Twilio Verify texts arrive. The US and Canada are open. Australia and New Zealand are open to people 18 and up, with an email (owner, 2026-12-27). Elsewhere, show "Ruken isn't open in your country yet" and "Tell me when" (owner, 2026-12-05 17:24 UTC, PR 115, PR 118).
 - [x] The 18+ check uses a Didit workflow for face age estimation, banned-face search and full ID fallback for borderline results. Live checks need the configured workflow and credentials (PR 115, PR 117). The owner chose the free plan first and kept Twilio Verify for sign-in codes (2026-12-11 19:19–19:23 UTC).
 - [x] The cookie notice saves choices and gates telemetry (PR 116).
 - [x] The clip grows into a sandboxed game from the games Worker. The R tab drags along either edge and opens the Play card (PR 114, PR 121).
@@ -124,6 +124,20 @@ The checks below cover the merged implementation and preview flows (spec PR 111)
 - [x] You page: My games for makers
 - [x] Make it yours: the maker's own colours, title font and banner on their game page
 - [x] Playtests, as V1 (spec section 3, 00:10 UTC): Ask to playtest, the maker's Playtesters page with invite link, Let them play and Stop; playtesters play free until Ruken opens
+
+**Slice 4b: Studios, versions, and the rest of Studio** (the drawn Studio pages Slice 4 put off, [section 14.2 of its spec](specs/2026-12-19-slice-4-makers-design.md#142-scope-rulings-planmd-rows-tagged-slice-4-that-lines-112123-do-not-name); this list was missing until 2026-12-27, when the owner said "Do the 4b skipped actions". It runs beside Slice 11.5)
+
+Four pieces can be built side by side now. The other four wait for the piece named on their line. The picture of record is `studio.html`.
+- [x] **A. Studios with several people**: its team (`#team`), the invite and saying yes to it (`#joinstudio`), Owner and Can see numbers, switching and starting another studio (`#games.switchp`), leaving and handing over (`.leavep`), and a deleted maker's studio going to someone else on its team first. Then who is on the team on the studio's public page, and `studios`, `team` and `invites` in the terminal. A studio is an account of its own that nobody signs in to, and a person's own page stays theirs. The rooms on the studio's own page (`#studiohome`) come with G, which gives it more than the team. The owner said yes to its Privacy lines on 2026-12-27, and it is open from that day (`STUDIOS_SINCE`). A studio Ruken paused tells its Owners why and lets them ask for another look, and what a page saves names the studio it was opened for. Someone is made an Owner only on the site, never from the terminal. Left for later: moving a game someone already has into a studio, saying who shares a studio's money before money opens, and the staff money rooms asking about the presser's studios too, as every other staff room does
+- [ ] **B. Files and versions** (now): a .zip from your computer (`#q-files.zip`, `#r-version`), then every version you sent with go back and go forward (`#versions`). `files ./game.zip` and `versions`
+- [x] **C. Try it first, and the guides** (PR 337): the try link for the team and playtesters with its bar (`#preview`, game page `#soon.trylink`), the short guide, and the engine guides for custom web, Godot, Unity, Unreal, GameMaker and Bevy. A studio's Owners open it too
+- [ ] **D. Deeper numbers** (now): from the feed to playing, each clip, coming back, where players came from, what they played on, countries, and the spreadsheet (`#r-numbers`). A group under 10 is never shown. New things Ruken keeps wait for the owner's yes to their Privacy lines before production keeps them
+- [ ] **E. Languages** (after B's .zip part, so five builds don't run at once; it needs nothing from the others): the game page in other languages, drafted by AI and looked over by the maker (`#langs`, `#langcheck`). The AI stays off in production until the owner's Gate 3 yes
+- [ ] **F. An Owner's OK** (after A): the Can edit role, a change waiting for an Owner, saying yes or sending it back (`#okchange`). `changes` in the terminal
+- [ ] **G. History, keys and notices** (after F): every change with See it and Undo (`#history`), AI helpers and keys with a role, and sending from GitHub by itself (`#agent`, which also needs B), and What we tell you about (`#notify`). `history`, `keys` and `notices`
+- [ ] **H. Versions players pick from** (after B): the Uncensored version and any other, each with its own files, name and age answers (`#q-files.edition`, `#versions.editions`, game page `#ruken.editions`)
+
+Not part of it: bundles, sales, prices by country, engine packages and saves on every device, which Slice 9 ruled out; the verified tick, which is Gate 3.
 
 **Slice 5: Actions, Followed, sends, Your turn**
 - [x] As V1: follow a game; Your games (Continue, recently played, hours, what you own, your wishlist); Your feed (`/me/feed`); Report on reviews, replies and talks
@@ -251,11 +265,11 @@ Setup, in six pieces. A, B, D and E can run beside each other now. C waits for t
 - [ ] **E. Checks and a word list.** A short list of Ruken's own words (clip, feed, maker, Your turn) and the tone, for each language. A test fails when a translation leaves out a name, number or link its English has, or is left in English. A sheet for each language shows English beside the translation, for the person who checks it
 - [ ] **F. What the server answers.** Many answers are fixed to English with `pick…Words("en")`, often once when the file loads: the games, checks, game files, kit and profiles features. On screens they come in the person's language. `/api/v1` and the command line stay in English
 
-Then the languages, once Slice 4b, the audit fixes and A, B, D and E are in `main` (C and F before the first one goes live). One pull request each, side by side, since each only adds its own files: `fr` and `es` first (the languages of the two open countries), then `pt-BR`, `ja`, `ko`, `zh-Hans` and `ru`. About 25,000 words each.
-- [ ] French
+Then the languages, once Slice 4b, the audit fixes and A, B, D and E are in `main` (C and F before the first one goes live). All seven together, in one go, before public launch (owner, 2026-12-27 21:51 UTC). One pull request each, side by side, since each only adds its own files. If one runs into trouble, Spanish, Brazilian Portuguese and Japanese are the ones launch can't go without. About 25,000 words each. A language doesn't wait for a country to open: anyone who can use Ruken can pick it.
 - [ ] Spanish
 - [ ] Brazilian Portuguese
 - [ ] Japanese
+- [ ] French
 - [ ] Korean
 - [ ] Simplified Chinese
 - [ ] Russian
@@ -266,7 +280,7 @@ Rules for this slice:
 - Once a language is in, a new English word needs its translation in the same pull request, because a missing word fails the type check.
 - Moderation AI hides a post only in a language that passed its test ([AI moderation spec](specs/2026-12-23-ai-moderation-design.md)). In any other it lists the post for a person.
 
-Still to ask the owner, before the first language goes live: who checks each language (we suggest a fluent speaker), and whether Quebec law needs the Terms in French, which is a question for a lawyer there. Sign-up is already open in Quebec.
+Still to ask the owner, before the first language goes live: who checks each language (we suggest a fluent speaker). No language waits for a lawyer (owner, 2026-12-27 21:47 UTC).
 
 **Slice 12: Apps and public launch** (the website first; the carriers and the app stores come after, once there are users: owner, 2026-12-25 20:14 UTC)
 - [ ] Phone apps (Capacitor) and computer apps (Tauri) from the same screens; App Store, Google Play and Ruken's own download; buying through each store, 10% higher where a store takes a cut; restore purchases; push; links that open in the app; feature switches
@@ -294,6 +308,7 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 3 end: end-to-end walk, design round, screens page and retrospective | 1 | slice 3 merged | All nine units merged on `main` at `626458e`. [Lessons recorded](history.md#slice-3-accounts-and-play). The [standing instruction](owner-rules.md) keeps internal reviews and lets Slice 4 start without waiting for the owner's walk or Gate 5. |
 | Slice 4: Makers (submission port, review, /api/v1 games, Make it yours, playtests, game page data) | 3 | slice 3 merged | A–N merged |
 | Slice 4 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 4 merged | waiting |
+| Slice 4b: Studios, versions, and the rest of Studio (pieces A to H, section 1) | 3 | A to D: nothing. E: B's .zip part. F: A. G: F and B. H: B | A building |
 | Slice 5: Actions, Followed, sends, Your turn, wishlist, reviews, talks | 3 | slice 4 merged | A–L merged (PRs #139, #140, #142–#160) |
 | Slice 5 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 5 merged | waiting |
 | Slice 5b: Inbox and notices | 3 | slice 5 merged | Merged. The [spec](specs/2026-12-20-slice-5b-inbox-and-notices-design.md) landed in #170 and Units A–K in #171, #173–#174, #176–#179, #181–#184. Unit L closes the slice with Privacy, seed verification and the feature map. Shipped Inbox, menu bell, What pings you, `Tell my followers`, talks shared with friends, wishlist out-now notices and inbox footer, `Get help from <maker>` in the Studio inbox |

@@ -15,16 +15,16 @@ const github = { appId: "test", clientId: "client", appSlug: "sample", clientSec
 
 it("binds the account, timestamp and optional game to a distinct HMAC domain for one hour", () => {
   const state = sealState("user", now, auth.secret, "my-game");
-  expect(openState(state, "user", now + 3_600_000, auth.secret)).toEqual({ game: "my-game" });
-  for (const time of [now - 1, now + 3_600_001]) expect(openState(state, "user", time, auth.secret)).toBeUndefined();
-  expect(openState(state, "other", now, auth.secret)).toBeUndefined();
-  expect(openState(state, "user", now, "wrong")).toBeUndefined();
+  expect(openState(state, ["user"], now + 3_600_000, auth.secret)).toEqual({ userId: "user", game: "my-game" });
+  for (const time of [now - 1, now + 3_600_001]) expect(openState(state, ["user"], time, auth.secret)).toBeUndefined();
+  expect(openState(state, ["other"], now, auth.secret)).toBeUndefined();
+  expect(openState(state, ["user"], now, "wrong")).toBeUndefined();
   const payload = state.split(".")[0]!;
   const otherMac = createHmac("sha256", auth.secret).update(payload).digest("base64url");
   for (const value of [null, "", state + ".x", "x" + state, state.slice(1), payload + "." + otherMac])
-    expect(openState(value, "user", now, auth.secret)).toBeUndefined();
+    expect(openState(value, ["user"], now, auth.secret)).toBeUndefined();
   for (const game of [null, "../other", "github"])
-    expect(openState(sealState("user", now, auth.secret, game), "user", now, auth.secret)).toEqual({ game: null });
+    expect(openState(sealState("user", now, auth.secret, game), ["user"], now, auth.secret)).toEqual({ userId: "user", game: null });
 });
 
 it("requires sign-in on both redirects and never forwards callback credentials to sign-in", async () => {
@@ -60,7 +60,7 @@ it("exchanges a code as the person and follows repository pagination on the API 
 });
 
 it("uses a signed app JWT, read-only repository token and a credential-free tarball redirect", async () => {
-  const sha = "a".repeat(40);
+  const sha = "a".repeat(40), at = "2026-12-20T10:00:00Z";
   const client = await githubOf({ auth, github }, clock, async (url, init) => {
     const { pathname, hostname } = new URL(String(url));
     const bearer = new Headers(init?.headers).get("authorization");
@@ -80,11 +80,11 @@ it("uses a signed app JWT, read-only repository token and a credential-free tarb
     }
     expect(bearer).toBe("Bearer read-only");
     if (pathname.endsWith("/branches")) return Response.json([{ name: "main" }]);
-    if (pathname.endsWith("/commits/HEAD")) return new Response(sha);
+    if (pathname.endsWith("/commits")) return Response.json([{ sha, commit: { message: "Faster loading\n\nThe rest", committer: { date: at } } }]);
     expect(pathname).toEndWith("/tarball/" + sha);
     return Response.redirect("https://codeload.github.com/files");
   });
-  expect(await client.commitOf("maker/game", null, 1n)).toBe(sha);
+  expect(await client.commitOf("maker/game", null, 1n)).toEqual({ sha, title: "Faster loading", at });
   expect(await client.branchesOf("maker/game", 1n)).toEqual(["main"]);
   expect(await new Response(await client.tarball("maker/game", sha, 1n)).text()).toBe("archive");
   await expect(client.commitOf("maker/game", null, 2n)).rejects.toMatchObject({ status: 403 });
@@ -129,13 +129,14 @@ it("keeps slash-separated branch segments and rejects empty or relative segments
     calls.push(url);
     if (url.endsWith("/installation")) return Response.json({ id: 1 });
     if (url.endsWith("/access_tokens")) return Response.json({ token: "read-only" });
-    return new Response("a".repeat(40));
+    return Response.json([{ sha: "a".repeat(40), commit: { message: "", committer: { date: "2026-12-20T10:00:00Z" } } }]);
   });
   for (const branch of ["", ".", "..", "/v1", "release/", "release//v1", "release/./v1", "release/../v1"])
     await expect(client.commitOf("maker/game", branch)).rejects.toMatchObject({ status: 400 });
   expect(calls).toHaveLength(0);
-  await client.commitOf("maker/game", "release/v1");
-  expect(calls.at(-1)).toEndWith("/commits/release/v1");
+  // A commit nobody wrote anything about has no title.
+  expect((await client.commitOf("maker/game", "release/v1")).title).toBeNull();
+  expect(calls.at(-1)).toEndWith("/commits?per_page=1&sha=release%2Fv1");
   await client.commitOf("maker/game", "release/v1#2");
-  expect(calls.at(-1)).toEndWith("/commits/release/v1%232");
+  expect(calls.at(-1)).toEndWith("&sha=release%2Fv1%232");
 });

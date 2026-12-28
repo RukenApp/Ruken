@@ -1,6 +1,7 @@
 <!-- Xbox Game Pass activity list, studio.html#s-inbox -->
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import { page as shown } from "$app/state";
   import type { PathnameWithSearchOrHash } from "$app/types";
   import Button from "../../lib/ui/Button.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
@@ -10,6 +11,7 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
   import type { Show, StudioPage } from "../gethelp/gethelp.browser.ts";
+  import { kept } from "../profiles/profiles.browser.ts";
   import type { MoneyNotice } from "./money/notices.ts";
   import "./studio.css";
 
@@ -35,7 +37,7 @@
     loading = true;
     failed = false;
     try {
-      const response = await fetch("/api/inbox/studio?" + new URLSearchParams({ show, before: next }), { signal });
+      const response = await fetch("/api/inbox/studio?" + new URLSearchParams({ show, before: next, as: String(shown.data.as ?? "me") }), { signal });
       if (!response.ok) throw new Error();
       const page: StudioPage = await response.json();
       if (signal.aborted) return;
@@ -78,7 +80,7 @@
         {#each rows as row (row.id)}
           {@const needs = row.quote !== null}
           {@const time = ago(Date.parse(inbox.asOf) - Date.parse(row.at))}
-          <a href={resolve("/make/inbox/help/[id=id]", { id: row.id })}>
+          <a href={resolve(kept(`/make/inbox/help/${row.id}`))}>
             <Row title={needs ? w.needs(row.player, row.game) : w.fixed(row.player)}
               line={w.line(row.quote === null ? row.game : w.quote(row.quote), time)} value={needs ? w.answer : undefined} fresh={needs}>
               {#snippet picture()}<Face name={row.player} size="small" />{/snippet}
@@ -110,8 +112,8 @@
           {:else if one.kind === "money"}
             <Row href={resolve(one.href as PathnameWithSearchOrHash)} title={one.title} line={one.line ? w.line(one.line, time) : time} {fresh} icon={one.icon} />
           {:else}
-            <Row title={Object.hasOwn(w.told, one.kind) ? w.told[one.kind] : w.toldOther} line={time} {fresh}
-              icon={one.kind.startsWith("message") ? "flag" : one.kind === "appeal_changed" ? "check" : "info"} />
+            <Row title={one.title ?? (Object.hasOwn(w.told, one.kind) ? w.told[one.kind as keyof typeof w.told] : w.toldOther)} line={time} {fresh}
+              icon={one.kind.startsWith("message") ? "flag" : ["appeal_changed", "joined"].includes(one.kind) || one.kind.endsWith("_back") ? "check" : "info"} />
           {/if}
         </div>
       {/each}

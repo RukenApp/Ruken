@@ -142,7 +142,7 @@ test("offers a bank only when there is a page for it, and never while nobody can
   }
   // Shares can be asked for before anyone can be paid.
   await expect(page.locator("[data-asks] a")).toHaveCount(1);
-  await expect(page.getByRole("button")).toHaveText(["Change shares"]);
+  await expect(money(page).getByRole("button")).toHaveText(["Change shares"]);
   for (const [name, go] of [["nothing yet, with a way to add a bank", "Add a bank"], ["no-way", "Add a bank"], ["bank-no", "Fix it"], ["confirm", "Look at it"], ["check-no", "Try again"], ["check-no, never checked", "Open the form"], ["tax", "Fill it in"]] as const) {
     await open(page, name);
     await expect(page.getByRole("button", { name: go, exact: true }), name).toHaveCount(1);

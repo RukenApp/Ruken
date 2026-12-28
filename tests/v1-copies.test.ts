@@ -65,7 +65,7 @@ const FROM_V1: [string, string][] = [
   ["prisma/schema/moderation.prisma", "b67a48d202d8072e5d88caf218e98510888ff276792e66da7f9ee900da7a7d8c"],
   // Slice 10 adds its tables to money.prisma. The migration diff covers it, and V1's migrations above hold V1's tables.
   // Slice 4 adds social to PageLinkKind in pages.prisma. The migration diff covers it.
-  ["prisma/schema/play.prisma", "6788c62cdc6cc533d488a237650ea647b6a1a1897d249148c4cf59b9783095cb"],
+  // Slice 4b adds what brought a play to PlaySession in play.prisma. The migration diff covers it.
   ["prisma/schema/playtest.prisma", "a1edfa70943ea57b3cff9a79b963f78fa8b4c4e9d361d9b6763d12c40ffe037f"],
   ["prisma/schema/sends.prisma", "612121ac761d68b64170a42fa0b2101affee34a397fd1de03f99485d7f875607"],
   ["src/lib/server/colours-LICENSE.txt", "4609449ccba0183743521db542c67a16e112e7f0043ee2d6ed2040c339e5dd72"],

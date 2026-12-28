@@ -1,3 +1,4 @@
+import type { Team } from "./teams.ts";
 import type { SaidReason } from "./standing.ts";
 
 export type RunInBackground = (task: () => Promise<void>) => void;
@@ -11,6 +12,8 @@ export interface Viewer {
   ageVerified: boolean;
   isMember: boolean;
   isStaff: boolean;
+  /** The studios they are on the team of. */
+  teams?: readonly Team[];
 }
 
 /** A suspended person's session. They read as signed out, and see one page. */

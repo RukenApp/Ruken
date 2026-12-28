@@ -1,15 +1,21 @@
-// Coverage reviewed 2026-12-18. Opening a country requires both vendors and owner approval.
+// Coverage reviewed 2026-12-18. The owner opens a country (2026-12-27: only the ones that won't be a
+// headache, so Australia and New Zealand). One opened with `byEmail` takes email only, from 18, until somebody has looked at its texts and its rules for teens.
+// A country that opens needs its help line in src/lib/words/inbox/en.ts and its name in the Terms; tests say when one is missing.
 // https://docs.coinflow.cash/guides/checkout/payment-methods/supported-countries
 // https://www.twilio.com/docs/verify/verify-countries-and-regions-deliverability
 // A region may ask for an older age than MIN_AGE to make an account (Quebec, owner 2026-12-23).
 // Dialing and language data from mledoze/countries, ISO codes and subdivisions from pycountry.
-import { MIN_AGE, MIN_AGE_QUEBEC } from "../../lib/account-rules.ts";
+import { ADULT_AGE, MIN_AGE, MIN_AGE_QUEBEC } from "../../lib/account-rules.ts";
 
 export interface CountryEntry {
   code: string;
   name: string;
   dialing: string;
   open: boolean;
+  /** We send no texts there, so people join with an email. */
+  emailOnly?: true;
+  /** The youngest age for the whole country, where it is older than MIN_AGE. */
+  minAge?: number;
   subdivisionKind: "state" | "province" | "region" | null;
   subdivisions?: readonly { code: string; name: string; minAge?: number }[];
   languages: readonly string[];
@@ -17,6 +23,11 @@ export interface CountryEntry {
 
 function closed(code: string, dialing: string, languages: string[]): CountryEntry {
   return { code, name: names.of(code) ?? code, dialing, languages, open: false, subdivisionKind: null };
+}
+
+/** Open to adults, with an email. */
+function byEmail(code: string, dialing: string, languages: string[]): CountryEntry {
+  return { ...closed(code, dialing, languages), open: true, emailOnly: true, minAge: ADULT_AGE };
 }
 
 const names = new Intl.DisplayNames(["en"], { type: "region" });
@@ -101,7 +112,7 @@ export const COUNTRIES: readonly CountryEntry[] = [
   closed("AR", "+54", ["gn", "es"]),
   closed("AS", "+1684", ["en", "sm"]),
   closed("AT", "+43", ["bar"]),
-  closed("AU", "+61", ["en"]),
+  byEmail("AU", "+61", ["en"]),
   closed("AW", "+297", ["nl", "pap"]),
   closed("AX", "+35818", ["sv"]),
   closed("AZ", "+994", ["az", "ru"]),
@@ -258,7 +269,7 @@ export const COUNTRIES: readonly CountryEntry[] = [
   closed("NP", "+977", ["ne"]),
   closed("NR", "+674", ["en", "na"]),
   closed("NU", "+683", ["en", "niu"]),
-  closed("NZ", "+64", ["en", "mi", "nzs"]),
+  byEmail("NZ", "+64", ["en", "mi", "nzs"]),
   closed("OM", "+968", ["ar"]),
   closed("PA", "+507", ["es"]),
   closed("PE", "+51", ["ay", "qu", "es"]),
@@ -345,6 +356,9 @@ export function countryOf(code: string): CountryEntry | null {
   return OPEN_COUNTRIES.find(country => country.code === code) ?? null;
 }
 
+/** Whether we text people there. Only then can a phone number from there be somebody's. */
+export const textsReach = (country: CountryEntry): boolean => country.open && !country.emailOnly;
+
 /** The countries by their names in `locale`, ours being in English: the open ones first, then the rest in that language's order. */
 export function countriesIn(locale: string) {
   if (locale === "en") return COUNTRIES;
@@ -355,7 +369,7 @@ export function countriesIn(locale: string) {
 /** How old someone who lives there must be to make an account. */
 export function minAgeIn(countryCode: string | null, regionCode: string | null): number {
   const country = COUNTRIES.find(({ code }) => code === countryCode);
-  return country?.subdivisions?.find(({ code }) => code === regionCode)?.minAge ?? MIN_AGE;
+  return country?.subdivisions?.find(({ code }) => code === regionCode)?.minAge ?? country?.minAge ?? MIN_AGE;
 }
 
 /** Where someone lives, as in "Ontario, Canada", as far as their account says. */
@@ -364,12 +378,15 @@ export function livesIn(countryCode: string | null, regionCode: string | null): 
   return country ? [country.subdivisions?.find(({ code }) => code === regionCode)?.name, country.name].filter(Boolean).join(", ") : null;
 }
 
-/** As `minAgeIn`, but for someone whose country or region isn't known, it is the highest that it could be. */
+/**
+ * As `minAgeIn`, but for someone whose region isn't known, it is the highest that it could be. Someone whose country isn't known
+ * is taken to live where under-18s can join: nobody younger could have joined from anywhere else.
+ */
 export function strictestAgeIn(countryCode: string | null, regionCode: string | null): number {
   const country = COUNTRIES.find(({ code }) => code === countryCode);
   const regions = (country ? [country] : COUNTRIES).flatMap(({ subdivisions }) => subdivisions ?? []);
   if (country && regions.some(({ code }) => code === regionCode)) return minAgeIn(countryCode, regionCode);
-  return Math.max(MIN_AGE, ...regions.map(({ minAge }) => minAge ?? MIN_AGE));
+  return Math.max(country?.minAge ?? MIN_AGE, ...regions.map(({ minAge }) => minAge ?? MIN_AGE));
 }
 
 /** Whether the youngest age depends on the region, so sign-up asks for it before it keeps or texts anything. */

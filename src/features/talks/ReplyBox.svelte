@@ -57,7 +57,7 @@
   {/if}
 </section>
 <style>
-  section { position: sticky; bottom: var(--space-3); z-index: calc(var(--layer-top) - 1); display: grid; gap: var(--space-2); padding: var(--space-3); background: var(--pg-card); color: var(--pg-text); border-radius: var(--radius-tile); }
+  section { --field-bg: var(--pg-bg); position: sticky; bottom: var(--space-3); z-index: calc(var(--layer-top) - 1); display: grid; gap: var(--space-2); padding: var(--space-3); background: var(--pg-card); color: var(--pg-text); border-radius: var(--radius-tile); }
   strong, .replyto, .actions { display: flex; align-items: center; gap: var(--space-2); }
   .replyto { color: var(--pg-soft); }
   .replyto :global(button) { margin-inline-start: auto; }

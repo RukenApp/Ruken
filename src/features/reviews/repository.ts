@@ -5,14 +5,14 @@ import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { whole } from "../../lib/whole.ts";
-import { isAdultOn } from "../accounts/accounts.ts";
+import { isTheirs, isAdultOn, selvesOf } from "../accounts/accounts.ts";
 import { decided, fingerprint, hiddenAs, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { wordsLocked } from "../childsafety/childsafety.ts";
 import { visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
 import { appendRecord, closeFlag, tell, wantLook } from "../record/record.ts";
-import type { PostKind, ReportReason, ReviewChange, ReviewPage, ReviewRepository } from "./ports.ts";
+import type { PostKind, ReportReason, ReviewChange, ReviewPage, ReviewRepository, ScoreSince } from "./ports.ts";
 import { reportLimit } from "./reports.ts";
 import { minimumSeconds } from "./rules.ts";
 import { reviewScore } from "./score.ts";
@@ -53,7 +53,7 @@ export function reviewRepository(clock = systemClock, looker: Pick<Looker, "name
         const { gameId, input } = change;
         const game = await tx.game.findFirst({ where: { id: gameId, ...visible(viewer) }, select: { makerUserId: true } });
         if (!game) return 404;
-        if (game.makerUserId === userId) return 403;
+        if (isTheirs(viewer, game.makerUserId)) return 403;
         // Serialize even two first writes, when there is no review row to lock yet.
         await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
         await tx.$queryRaw`SELECT id FROM "PlayerReview" WHERE "gameId" = ${gameId} AND "userId" = ${userId} FOR UPDATE`;
@@ -332,6 +332,20 @@ export async function makerReviews(viewer: Player, game: string, cursor: string 
   return row ? reviewPage(viewer, row.slug, { sort: "newest", cursor }, clock, true) : null;
 }
 
+/**
+ * A game's score as its page says it, how many reviews came since `start`, and what the score was before. That is null when an older review
+ * was changed or hidden since, because nobody kept what it said.
+ */
+export async function scoreSince(gameId: string, start: Date | null): Promise<ScoreSince> {
+  const db = prisma(), by = (since?: Prisma.DateTimeFilter) => db.playerReview.groupBy({ by: ["stars", "tellAFriend", "fromPlaytest"], where: { gameId, ...up, madeAt: since }, _count: true });
+  const now = reviewScore(await by());
+  if (!start) return { score: now.mean, before: null, fresh: null, all: now.count };
+  const [earlier, moved] = await Promise.all([by({ lt: start }),
+    db.playerReview.count({ where: { gameId, madeAt: { lt: start }, OR: [{ changedAt: { gte: start } }, { hiddenAt: { gte: start } }] } })]);
+  const before = reviewScore(earlier);
+  return { score: now.mean, before: moved ? null : before.mean, fresh: now.count - before.count, all: now.count };
+}
+
 const snippet = (words: string) => [...words].slice(0, 100).join("");
 
 export async function reportedReviews(userId: string) {
@@ -342,15 +356,16 @@ export async function reportedReviews(userId: string) {
       answer: { select: { words: true, hiddenAt: true, userId: true, changedAt: true, user: { select: { status: true } } } },
       reports: { where: active, select: { onAnswer: true, userId: true, madeAt: true } } },
   });
+  const selves = await selvesOf(userId);
   return rows.flatMap(({ id, game: { makerUserId, ...game }, words, stars, answer, reports, ...review }) => {
     const by = (rows: typeof reports) => ({ reporters: rows.map(report => report.userId), maker: makerUserId });
     const answers = reports.filter(r => r.onAnswer), reviews = reports.filter(r => !r.onAnswer);
     return [
       ...(reviews.length ? [{ kind: "review" as const, id, game, stars, words: words === null ? null : snippet(words),
-        ...waitingSince(reviews), version: review.changedAt.toISOString(), own: ownOf({ writer: review.userId, ...by(reports) }, userId) }] : []),
+        ...waitingSince(reviews), version: review.changedAt.toISOString(), own: ownOf({ writer: review.userId, ...by(reports) }, selves) }] : []),
       ...(answers.length && whole(answer, "user") && !answer.hiddenAt && answer.user.status === "active"
         ? [{ kind: "answer" as const, id, game, stars: null, words: snippet(answer.words),
-          ...waitingSince(answers), version: answer.changedAt.toISOString(), own: ownOf({ writer: answer.userId, ...by(answers) }, userId) }] : []),
+          ...waitingSince(answers), version: answer.changedAt.toISOString(), own: ownOf({ writer: answer.userId, ...by(answers) }, selves) }] : []),
     ];
   });
 }

@@ -1,12 +1,13 @@
 import { pickHelpChatWords } from "../../lib/words/helpchat/index.ts";
 import { pickCreatorsWords, type CreatorsWords } from "../../lib/words/creators/index.ts";
-import { careLines, type InboxWordsShape } from "../../lib/words/inbox/index.ts";
+import { careLines, helpIn, type InboxWordsShape } from "../../lib/words/inbox/index.ts";
+import { pickStudiosWords } from "../../lib/words/studios/index.ts";
 import type { ProfileWords } from "../../lib/words/profiles/index.ts";
 import type { IconName } from "../../lib/ui/icons.ts";
 
 export type InboxFilter = "everything" | "answers" | "games";
 const kinds = ["help_answer", "ruken_answer", "talk_shared", "talk_reply", "review_answer", "review_liked", "talk_liked", "follower",
-  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome", "moderation", "refund", "care", "creator"] as const;
+  "playtest", "wishlist_out", "game_update", "parent_answer", "report_outcome", "moderation", "refund", "care", "creator", "studio_invite", "studio_owner"] as const;
 export type NoticeKind = typeof kinds[number];
 /** What Ruken decided about them, by the database's own names. The Studio inbox shows the rest. */
 type Told = keyof InboxWordsShape["told"];
@@ -54,8 +55,10 @@ export interface InboxRow {
     cents?: number;
     /** The strike it is about, to ask us to look again. */
     strike?: string;
-    /** They live in Canada, which has one more help line. */
-    canada?: boolean;
+    /** Where they live, which says whose help line to show. */
+    country?: string | null;
+    /** The studio someone asks them onto, that they were made an Owner of, or that Ruken decided something about. */
+    studio?: string;
   };
 }
 
@@ -104,8 +107,8 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
   const base = "/g/" + row.slug;
   const talk = base + "/talks/" + row.targetId;
   const time = ago(Date.parse(asOf) - Date.parse(row.at));
-  function item(title: string, line: string | undefined, link: string | null, icon?: IconName, quote?: string, strike?: string, care?: string[]) {
-    return { title, line, href: link, icon, quote, time, name, strike, care,
+  function item(title: string, line: string | undefined, link: string | null, icon?: IconName, quote?: string, strike?: string, care?: string[], help?: ReturnType<typeof helpIn>) {
+    return { title, line, href: link, icon, quote, time, name, strike, care, help,
       photo: row.photoKey ? "/media/" + row.photoKey : undefined };
   }
   switch (row.kind) {
@@ -130,9 +133,10 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
       const about = extra.told!;
       // One this page has no words for yet says so plainly, and leaves the rest of the inbox alone.
       if (!Object.hasOwn(told, about)) return item(w.toldOther, undefined, null, "info");
-      const [icon, link] = told[about], more = w.toldMore[about as keyof typeof w.toldMore];
-      return item((extra.banner ? w.toldBanner[about as keyof typeof w.toldBanner] : undefined) ?? w.told[about],
-        [about === "appeal_changed" ? extra.reason && w.pickAgain : extra.reason && whyOf(about, extra.reason, w, own), more].filter(Boolean).join(" ") || undefined, link, icon, undefined, extra.strike);
+      const [icon, link] = told[about], { studio } = extra, { notice: of } = pickStudiosWords(w.locale);
+      const team = studio && { hold: of.held(studio), hold_lifted: of.back(studio), strike: of.warned(studio) }[about as string], more = w.toldMore[about as keyof typeof w.toldMore];
+      return item((team || (extra.banner ? w.toldBanner[about as keyof typeof w.toldBanner] : undefined)) ?? w.told[about],
+        [!team && studio && studio + ".", about === "appeal_changed" ? extra.reason && w.pickAgain : extra.reason && whyOf(about, extra.reason, w, own), more].filter(Boolean).join(" ") || undefined, !studio ? link : link ? link + "?as=" + row.targetId! : about === "hold" || about === "hold_lifted" || about.startsWith("appeal") ? "/studio/team/" + row.targetId! : null, icon, undefined, extra.strike);
     }
     case "creator": {
       const { notice, broke, why } = pickCreatorsWords(w.locale);
@@ -148,7 +152,12 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
       return item(notice[event], game ? notice.of(game) : undefined, row.targetId ? "/studio/creator/clip/" + row.targetId : null,
         event === "shown" ? "check" : "info", line);
     }
-    case "care": return item(w.care.title, undefined, null, "heart", undefined, undefined, careLines(w, !!extra.canada));
+    case "care": return item(w.care.title, undefined, null, "heart", undefined, undefined, careLines(w, extra.country ?? null), helpIn(w, extra.country ?? null));
+    case "studio_invite": case "studio_owner": {
+      const { notice: said } = pickStudiosWords(w.locale), studio = extra.studio ?? "";
+      return row.kind === "studio_invite" ? item(said.asked(name, studio), said.askedLine, "/studio/join/" + row.targetId)
+        : item(said.handed(studio), said.handedLine, "/studio/team/" + row.targetId, "check");
+    }
     case "parent_answer": return extra.answer === "yes"
       ? item(w.parentAgreed, w.learns, "/me/feed", "check")
       : item(w.parentDeclined, w.same, "/me/feed", "bell");

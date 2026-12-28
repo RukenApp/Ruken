@@ -14,7 +14,7 @@ async function layout(viewer: typeof member | null, more: object = {}, productio
   const url = new URL("https://example.test/feed");
   const root = { opensAt, placeOf: () => ({}), services: { sentryDsn: "", posthogKey: "" }, auth: { production } };
   const data = await load({
-    depends, url, request: new Request(url), locals: { viewer, choiceOf: viewer?.userId ?? null, root, ...more }, cookies: { get: () => undefined },
+    depends, url, request: new Request(url), locals: { viewer, person: viewer, choiceOf: viewer?.userId ?? null, root, ...more }, cookies: { get: () => undefined },
   } as never);
   expect(depends).toHaveBeenCalledWith("inbox:new");
   return data;

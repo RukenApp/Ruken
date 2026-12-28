@@ -48,6 +48,7 @@ const LAYERS = [
   "src/features/texts",
   "src/features/helpchat",
   "src/features/you",
+  "src/features/studios",
   "src/features/studio",
   "src/features/looks",
   "src/features/staff",
@@ -56,7 +57,7 @@ const LAYERS = [
 ] as const;
 
 const BARRELS = [
-  "record", "accounts", "membership", "people", "games", "play", "actions", "sends", "creators", "feed", "gamefiles",
+  "record", "accounts", "membership", "people", "studios", "games", "play", "actions", "sends", "creators", "feed", "gamefiles",
   "kit", "store", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "texts", "helpchat", "you", "studio", "looks", "staff",
 ];
 
@@ -622,10 +623,11 @@ it("stores a picture a person sends only from the places that clean it", () => {
   const using = (call: RegExp) => files("src").filter(path => call.test(readFileSync(path, "utf8"))).sort();
   expect(using(/\bcleanPicture\(/)).toEqual(["src/features/games/pictures.ts", "src/features/looks/repository.ts", "src/features/profiles/editor.ts", "src/lib/files/picture.ts"]);
   expect(using(/\bstoreUpload\(/)).toEqual(["src/features/games/clips.ts", "src/features/games/pictures.ts"]);
-  // The rest store a game's own files, a fan clip, a clip's versions, a short-lived note, or an exact copy of a locked file. A new
+  // The rest store a game's own files or the .zip they come in, a fan clip, a clip's versions, a short-lived note, or an exact copy of a locked file. A new
   // place that stores what a person sends as a picture cleans it first.
   expect(using(/\bfiles\.put(?:Stream)?\(/)).toEqual([
-    "src/features/childsafety/move.ts", "src/features/creators/files.ts", "src/features/gamefiles/pull.ts", "src/features/games/fake-encoder.ts",
+    "src/features/childsafety/move.ts", "src/features/creators/files.ts", "src/features/gamefiles/pull.ts",
+    "src/features/gamefiles/uploads.ts", "src/features/gamefiles/zip-game.ts", "src/features/games/fake-encoder.ts",
     "src/features/games/ladders.ts", "src/features/games/media.ts", "src/features/games/undo.ts", "src/features/profiles/editor.ts",
     "src/features/record/repository.ts",
   ]);
@@ -805,6 +807,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     record: "Staff-only lines",
     staff: "Staff views are unfiltered, as section 2.2 of Slice 7 rules",
     store: "Own purchases; prices are public",
+    studios: "A team's own people; asking someone keeps the rule itself",
   };
   const stores = new Set(files("src/features").flatMap(path => /^src\/features\/[^/]+\/store(?=\/)/.exec(path) ?? []));
   const found = [...files("src/features", /repository\.ts$/), ...stores], classified = [
@@ -1689,10 +1692,10 @@ describe("the store, the kit, the money and creators", () => {
   });
 });
 
-it("leaves the legal dates and the owner's reading of them as they were before Slice 8", () => {
+it("leaves the legal dates and the owner's reading of them as they were on 2026-12-28", () => {
   const before = {
-    "src/features/pages/changed.ts": "67f5dcffab3506fe338f3188f5e8814cbd9e1df179325c3fc4ae07cabad3d090",
-    "src/features/pages/legal/signed.ts": "f8f969a261a73e543d78e33827404e8974f0bdc456be92bfc3b4169c97d3cfbe",
+    "src/features/pages/changed.ts": "3e8d4466af5e2e33ec1b853d430e43fa2fdffcfc6fd84f07a6220f7405ff8746",
+    "src/features/pages/legal/signed.ts": "e986a9909649636403863f880c1a895bef5362c748a74b3a64f75bc1eb42956a",
   };
   // The dates move in one change of their own, once the owner has read the new words. That change updates these.
   for (const [path, hash] of Object.entries(before))

@@ -78,6 +78,22 @@ it("checks the address, the birthday and the country before it sends or keeps an
   expect([mailer.last("young@example.com"), mailer.last("far@example.com"), await database.prisma.verification.count()]).toEqual([null, null, before]);
 });
 
+it("keeps Australia and New Zealand from the code on, and nothing for a place that still needs a state", async () => {
+  for (const [country, kept] of [["AU", "AU"], ["NZ", "NZ"], ["US", null]] as const) {
+    const email = `lives-${country.toLowerCase()}@example.com`, input = { ...form(), country, email };
+    expect(await service.beginSignUp(input), country).toBe("sent");
+    expect(await service.checkSignUp(email, input.browser, await codeFor(email), address, country), country).toMatchObject({ adult: true });
+    expect(await database.prisma.user.findFirstOrThrow({ where: { email }, select: { countryCode: true, regionCode: true } }), country).toEqual({ countryCode: kept, regionCode: null });
+  }
+});
+
+it("never keeps Australia for someone under 18 who changes the country beside the code", async () => {
+  const email = "bay.teen@example.com", input = { ...form(), email, birthDate: { year: new Date(clock.epochMs()).getUTCFullYear() - 16, month: 1, day: 1 } };
+  expect(await service.beginSignUp(input)).toBe("sent");
+  expect(await service.checkSignUp(email, input.browser, await codeFor(email), address, "AU")).toMatchObject({ adult: false });
+  expect(await database.prisma.user.findFirstOrThrow({ where: { email }, select: { countryCode: true } })).toEqual({ countryCode: null });
+});
+
 it("says when an address is taken, and tells its inbox instead of sending a code", async () => {
   const { email } = await join();
   clock.advance(31_000);
@@ -141,6 +157,7 @@ it("adds an email to a phone account and a phone to an email account, and tells 
   let proof = proofOf(await run("current", { password }));
   expect((await run("phone", { proof, email: "nope" })).outcome).toBe("shortph");
   expect((await run("phone", { proof, email })).outcome).toBe("usedph");
+  for (const [country, abroad] of [["AU", "0412 345 678"], ["NZ", "021 234 5678"]] as const) expect((await run("phone", { proof, country, phone: abroad })).outcome).toBe("shutph");
   expect((await run("phone", { proof, country: "US", phone })).outcome).toBe("sent");
   expect((await run("confirm", { proof, country: "US", phone, code: await codeFor(phone) })).outcome).toBe("saved");
   await settled();

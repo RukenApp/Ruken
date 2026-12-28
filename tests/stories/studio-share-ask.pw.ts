@@ -175,8 +175,7 @@ test("goes back to Money only for whoever it opens for", async ({ page }) => {
   for (const [name, path, words] of [["yours to answer", "/studio/money", "Back to Money"], ["everyone said yes long ago", "/studio/money", "Back to Money"], ["you took it back", "/studio/money", "Back to Money"],
     ["newer shares took their place", "/studio", "Back to Studio"], ["taken back", "/studio", "Back to Studio"]] as const) {
     await open(page, name);
-    await expect(studio(page).getByRole("link"), name).toHaveText(words);
-    await expect(studio(page).getByRole("link"), name).toHaveAttribute("href", path);
+    await expect(page.locator("[data-room-top]").getByRole("link", { name: words, exact: true }), name).toHaveAttribute("href", path);
   }
 });
 

@@ -1,7 +1,13 @@
 <!-- Instagram Reels feed, with the Game Pass menu. -->
+<script lang="ts" module>
+  // Counted across screens, because one tab's page can take the place of another while a newer press is on its way.
+  let moves = 0;
+  let landing = 0;
+</script>
+
 <script lang="ts">
   import { feedEvents } from "./feed-events.ts";
-  import { getContext, onDestroy, tick, untrack } from "svelte";
+  import { getContext, onDestroy, onMount, tick, untrack } from "svelte";
   import { goto, invalidate, invalidateAll, preloadData } from "$app/navigation";
   import { match, resolve } from "$app/paths";
   import { page } from "$app/state";
@@ -27,7 +33,7 @@
   import SoundCue from "./SoundCue.svelte";
   import { sound } from "./sound.ts";
   import { append, emptyList, type FirstPage } from "./item-list.ts";
-  import { destination, rememberPress, fromPost, takePress } from "./share.ts";
+  import { destination, playPath, rememberPress, takePress } from "./share.ts";
   import { TABS, stepOfWheel, stepOfSwipe, tabFrom, onBrowserEdge, WHEEL_STILL, type TabKey } from "./tabs.ts";
   import type { FeedClip, FeedPage } from "./service.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
@@ -79,6 +85,8 @@
     if (data.first?.posts?.length && !extra) void posts();
   });
   const received = $derived(finite && data.first ? append(emptyList<FeedClip>(), extra?.together(data.first) ?? data.first) : null);
+  // Only once the feed is on screen, so counting never holds up a clip. A game page has a feed under it too.
+  onMount(() => { if (page.data.counts) void import("./clip-count.ts").then(all => all.countClips(), () => {}); });
   let tabIndex = $state(0);
   let removed = $state<string[]>(untrack(() => preview?.removed ?? []));
   let phase = $state<"shown" | "removing" | "removed" | "remove-failed" | "undoing">(untrack(() => preview?.phase ?? "shown"));
@@ -148,6 +156,14 @@
   const empty = $derived(turn ? !items.length : !data.following);
   const tabState = $derived(finite ? item ? "ready" : empty ? "empty" : "end" : "signed-out");
   const offline = $derived(frame.now !== "on");
+  // The browser can say the network is back a moment before anything answers, so the feed asks a few more times by itself.
+  let asks = 0;
+  $effect(() => {
+    if (frame.now !== "still" || !asks) return;
+    asks--;
+    const again = setTimeout(() => frame.retry(), 1000);
+    return () => clearTimeout(again);
+  });
   const link = $derived(page.url.origin + "/g/" + item?.slug);
   const feedState = $derived(
     offline ? "offline"
@@ -182,7 +198,6 @@
   // The last thing someone does wins. Kit gives a press its turn only when the server has said which page it is for, so
   // an early press could take the screen from a later one. So a page loads to one side, and the account sheet gets its
   // answer, and each goes ahead only if nothing else has moved since.
-  let moves = 0;
   let picked = $derived(tab);
   function stay() {
     picked = tab;
@@ -203,8 +218,10 @@
     }
     if (mine !== moves) return;
     if (item) sound.leave();
+    if (path.startsWith("/feed")) landing = mine;
     // eslint-disable-next-line svelte/no-navigation-without-resolve -- every caller resolves its path
-    void goto(path, options);
+    await goto(path, options);
+    if (landing === mine) landing = 0;
   }
   function openGame() {
     if (item) void go(resolve("/g/[slug]", { slug: item.slug }), { state: { fromClip: true } });
@@ -283,7 +300,7 @@
       if (signedIn) {
         const box = document.querySelector("[data-current=true] video")?.getBoundingClientRect();
         const playFrom = box && { left: box.left, top: box.top, width: box.width, height: box.height };
-        void go(resolve("/play/[slug]", { slug: item.slug }) + fromPost(item.post?.id), { state: { playFrom } });
+        void go(playPath(item.slug, item.post?.id, page.data.counts && !page.route.id?.startsWith("/feed")), { state: { playFrom } });
         return;
       }
     }
@@ -305,7 +322,7 @@
   async function account(path: "/sign-in" | "/sign-up") {
     const mine = stay();
     const address = page.url.pathname + page.url.search;
-    const next = sendingAfterSignIn ? address : destination(address);
+    const next = sendingAfterSignIn ? address : destination(address, !!page.data.counts);
     close(true);
     await match(path).catch(() => {});
     if (mine !== moves) return;
@@ -495,7 +512,8 @@
     failed = bad;
   }
   onDestroy(() => {
-    moves++;
+    // Leaving drops what is on its way, but not a press newer than the tab that is taking this one's place.
+    if (!landing || landing === moves) moves++;
     actions.leave();
     request?.abort();
     request = undefined;
@@ -504,7 +522,8 @@
 </script>
 
 <svelte:window
-  ononline={() => { if (offline && item) frame.retry(); }}
+  onoffline={() => asks = 0}
+  ononline={() => { if (offline && item) { asks = 3; frame.retry(); } }}
   onclickcapture={(event) => { rememberOpener(event); pressLit(event); }}
   onkeydowncapture={(event) => { if (event.key === "Enter" || event.key === " ") pressLit(event); }}
   onpopstate={stay}

@@ -2,7 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import upright from "./clips/ladder/tall/poster.jpg";
   import wide from "./clips/ladder/wide/poster.jpg";
-  import { CheckList, MachineReport, FixList, AcceptedScreen, GameHome, ReviewsRoom, TalksRoom, GamePageRoom, UpdatePost, ClipsRoom, NumbersRoom,
+  import { CheckList, MachineReport, FixList, AcceptedScreen, GameHome, GameLooks, ReviewsRoom, TalksRoom, GamePageRoom, UpdatePost, ClipsRoom, NumbersRoom,
     MakerDeal, QuestionScreen, StudioInbox, StudioHome, YourGames } from "../features/studio/studio.browser.ts";
 
   const { Story } = defineMeta({ title: "Studio/Adding a game" });
@@ -41,11 +41,19 @@
   ];
   const few = "Fewer than 10";
   const figures = {
-    state: "ready" as const, period: "7d", showsPlayerCount: true, peoplePlayed: 1240, newPlayers: 812, cameBack: 428,
-    timePerPlayerMs: 900000, newWishlists: 86, retention: { nextDay: 38, afterWeek: 21, afterMonth: 9 },
+    state: "ready" as const, period: "7d" as const, showsPlayerCount: true, peoplePlayed: 1240, newPlayers: 810, cameBack: 430,
+    timePerPlayerMs: 900000, newWishlists: 90, retention: { nextDay: 38, afterWeek: 21, afterMonth: 9 },
     change: { peoplePlayed: 18, newPlayers: 22, cameBack: null, timePerPlayerMs: 120000, newWishlists: 4 },
-    daily: [110, 140, 165, 145, 180, 251, 195].map((people, i) => ({ day: "2027-02-0" + (i + 1), people })),
+    daily: [110, 140, 170, 150, 180, 250, 200].map((people, i) => ({ day: "2027-02-0" + (i + 1), people })),
   };
+  const deeper = { ...figures, alike: 30, deeper: {
+    since: null, feed: { shown: 18_400, watched: 9_900, played: 1_610, stayed: 1_050, ofWatched: 16, ofPlayed: 65 },
+    clips: [{ shape: "upright" as const, n: 1, poster: upright, shown: 8200, tapped: 12, best: true }, { shape: "upright" as const, n: 2, poster: upright, shown: 6100, tapped: 8, best: false },
+      { shape: "wide" as const, n: 1, poster: wide, shown: 4100, tapped: 5, best: false }],
+    sources: [{ key: "feed", share: 71 }, { key: "maker_page", share: 14 }, { key: "friend", share: 11 }, { key: "search", share: 4 }],
+    devices: [{ key: "phone", share: 64 }, { key: "computer", share: 27 }, { key: "tablet", share: 9 }],
+    places: [{ key: "US", share: 41 }, { key: "MX", share: 14 }, { key: "GB", share: 9 }, { key: "BR", share: 7 }, { key: "other", share: 29 }],
+  } };
   const socialPost = { id: "abc", name: "Sam", madeAt: date, changedAt: date, hidden: false as const, mine: false };
   const review = { ...socialPost, stars: 4, words: "I love the windy cliffs. Could you add an easy mode?", photo: null,
     yes: 0, no: 0, voted: null, showsPlayed: true, playedSeconds: 900, fromPlaytest: false, tellAFriend: true };
@@ -70,11 +78,18 @@
   { name: "Frog Inn", slug: "frog-inn", mark: "waiting", next: null },
   { name: "Night Lap", slug: "night-lap", mark: "draft", next: "about" },
 ]} /></Story>
+<Story asChild name="YourGames in their own studio"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }]} studio={{ id: null, role: null }} /></Story>
+<Story asChild name="YourGames in a studio they own"><YourGames {visit} {...maker} rows={[]} studio={{ id: "a".repeat(24), role: "owner" }} /></Story>
+<Story asChild name="YourGames where they see numbers"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }]} studio={{ id: "a".repeat(24), role: "numbers" }} /></Story>
+<Story asChild name="YourGames where they see numbers and no game is"><YourGames {visit} {...maker} rows={[]} studio={{ id: "a".repeat(24), role: "numbers" }} /></Story>
+<Story asChild name="StudioHome in a studio"><StudioHome {visit} count={0} name="Pixel Fern" studios="Your studios" /></Story>
+<Story asChild name="StudioHome where they see numbers"><StudioHome {visit} count={3} name="Pixel Fern" studios="Your studios" looks /></Story>
 <Story asChild name="q-maker"><YourGames {visit} {...maker} rows={[]} first /></Story>
 <Story asChild name="MakerDeal"><MakerDeal slug={initial.slug} /></Story>
 <Story asChild name="q-name"><QuestionScreen {visit} question="name" {initial} /></Story>
 <Story asChild name="q-line"><QuestionScreen {visit} question="line" {initial} /></Story>
 <Story asChild name="q-files"><QuestionScreen {visit} question="files" {initial} /></Story>
+<Story asChild name="q-files something else"><QuestionScreen {visit} question="files" initial={{ ...initial, madeWith: "other" }} {projects} /></Story>
 <Story asChild name="q-files connected"><QuestionScreen {visit} question="files" initial={{ ...initial, madeWith: "godot" }} {projects} /></Story>
 <Story asChild name="q-clips"><QuestionScreen {visit} question="clips" initial={{ name: initial.name }} /></Story>
 <Story asChild name="q-about"><QuestionScreen {visit} question="about" {initial} /></Story>
@@ -102,6 +117,9 @@
 <Story asChild name="down kept"><GameHome game={{ ...game, state: "taken_down" }} reason="It copies another game's art." look="kept" /></Story>
 <Story asChild name="golive"><AcceptedScreen {game} count={8} sample /></Story>
 <Story asChild name="live"><GameHome {game} store={{ selling: 3, waiting: 1, closed: null }} awards={{ live: 12, waiting: 2 }} /></Story>
+<Story asChild name="live with files to try"><GameHome {game} trying /></Story>
+<Story asChild name="live for someone who sees numbers"><GameLooks {game} /></Story>
+<Story asChild name="waiting for someone who sees numbers"><GameLooks game={{ ...game, state: "waiting" }} /></Story>
 <Story asChild name="live after its playtest"><GameHome {game} testing={false} /></Story>
 <Story asChild name="live playing now off"><GameHome {game} pulse="off" /></Story>
 <Story asChild name="live fans"><GameHome {game} fans={{ kind: "both", on: true, count: 12 }} pulse="off" /></Story>
@@ -116,14 +134,31 @@
 <Story asChild name="r-post telling followers"><UpdatePost {game} studio={maker.name} {post} pictures={[{ key: "moss", src: wide }, { key: "hill", src: upright }]} /></Story>
 <Story asChild name="clips"><ClipsRoom {game} hint sample={{ upright, wide, pictures: wide }} /></Story>
 <Story asChild name="r-numbers"><NumbersRoom {game} {figures} /></Story>
+<Story asChild name="r-numbers deeper"><NumbersRoom {game} figures={deeper} earned={{ cents: 20_588, change: 31 }} /></Story>
+<Story asChild name="r-numbers deeper with few"><NumbersRoom {game} figures={{ ...deeper, alike: null, deeper: { since: "2026-12-20",
+  feed: { shown: 41, watched: 22, played: few, stayed: few, ofWatched: null, ofPlayed: null },
+  clips: [{ shape: "upright", n: 1, poster: upright, shown: 41, tapped: null, best: false }, { shape: "wide", n: 1, poster: wide, shown: few, tapped: null, best: false }],
+  sources: [{ key: "feed", share: 100 }, { key: "search", share: few }], devices: [{ key: "phone", share: few }], places: [{ key: "other", share: few }] } }} /></Story>
+<Story asChild name="r-numbers deeper with nothing yet"><NumbersRoom {game} figures={{ ...deeper, deeper: { since: null,
+  feed: { shown: few, watched: few, played: few, stayed: few, ofWatched: null, ofPlayed: null }, clips: [], sources: [], devices: [], places: [] } }} /></Story>
+<Story asChild name="r-numbers 12 months"><NumbersRoom {game} figures={{ ...deeper, period: "12m", daily: Array.from({ length: 366 }, (_, i) => (
+  { day: new Date(Date.UTC(2025, 11, 21 + i)).toISOString().slice(0, 10), people: i % 9 ? 60 + i * 37 % 191 : few })) }} /></Story>
+<Story asChild name="r-numbers no numbers yet"><NumbersRoom {game} figures={{ state: "empty", period: "7d", showsPlayerCount: false }} /></Story>
+<Story asChild name="r-numbers spreadsheet ready"><NumbersRoom {game} figures={deeper} sample="saved" /></Story>
+<Story asChild name="r-numbers spreadsheet failed"><NumbersRoom {game} figures={deeper} sample="failed" /></Story>
 <Story asChild name="r-numbers with what they earned"><NumbersRoom {game} {figures} earned={{ cents: 20_588, change: 31 }} /></Story>
 <Story asChild name="r-numbers with more given back than earned"><NumbersRoom {game} {figures} earned={{ cents: -1_234_567, change: null }} /></Story>
 <Story asChild name="r-numbers what they earned didn't load"><NumbersRoom {game} {figures} earned="failed" /></Story>
+<Story asChild name="r-numbers with money and reviews"><NumbersRoom {game} figures={deeper} earned={{ cents: 15_458, change: 31 }} scored={{ score: 4.6, before: 4.5, fresh: 14, all: 128 }}
+  made={{ pool: 5130, extras: [{ id: "a", name: "Moss Pass", cents: 9858, sold: 31 }, { id: "b", name: "Frog Island", cents: 4004, sold: 22 }, { id: "c", name: "Night Mode", cents: 1596, sold: 14 }] }} /></Story>
+<Story asChild name="r-numbers with little money and few reviews"><NumbersRoom {game} {figures} earned={{ cents: -319, change: null }} scored={{ score: null, before: null, fresh: 2, all: 2 }}
+  made={{ pool: null, extras: [{ id: "a", name: "Thelongestnameanextracanhaveisfortyletter", cents: -319, sold: 0 }] }} /></Story>
+<Story asChild name="r-numbers money and reviews didn't load"><NumbersRoom {game} {figures} earned="failed" made="failed" scored="failed" /></Story>
 <Story asChild name="r-numbers with what the game reported"><NumbersRoom {game} {figures} reported={{
   most: { name: "Coin Keeper", percent: 64 }, rarest: { name: "Moon Jump", percent: 2 },
-  stats: [{ id: "time", name: "Best time", lowerIsBetter: true, stopped: false, people: 1104, middle: 2155 },
+  stats: [{ id: "time", name: "Best time", lowerIsBetter: true, stopped: false, people: 1100, middle: 2155 },
     { id: "score", name: "Coins", lowerIsBetter: false, stopped: true, people: 640, middle: 48 }],
-  events: [{ id: "done", name: "Level 3 done", stopped: false, people: 512, times: 1890 }, { id: "boat", name: "Took the boat", stopped: true, people: 31, times: 44 }],
+  events: [{ id: "done", name: "Level 3 done", stopped: false, people: 512, times: 1890 }, { id: "boat", name: "Took the boat", stopped: true, people: 30, times: 40 }],
 }} /></Story>
 <Story asChild name="r-numbers small groups"><NumbersRoom {game} {figures} reported={{
   most: { name: "The Keeper of Every Single Coin There Is", percent: null }, rarest: few,
@@ -152,6 +187,7 @@
 <Story asChild name="StudioInbox what Ruken decided"><StudioInbox inbox={{ ...inbox, notices }} show="everything" /></Story>
 <Story asChild name="StudioInbox only what Ruken decided"><StudioInbox inbox={{ ...inbox, notices, rows: [] }} show="news" /></Story>
 <Story asChild name="StudioInbox an extra passed and an achievement came back"><StudioInbox inbox={{ ...inbox, notices: [...listings, notices[2]!] }} show="everything" /></Story>
+<Story asChild name="StudioInbox someone joined the team"><StudioInbox inbox={{ ...inbox, notices: [{ ...notices[0]!, id: "leo", kind: "joined", title: "Leo joined the team" }] }} show="everything" /></Story>
 <Story asChild name="StudioInbox news it has no words for"><StudioInbox inbox={{ ...inbox, notices: [...["new_kind", "constructor"].map(kind => ({ ...notices[0]!, id: kind, kind: kind as "appeal_kept" })), notices[2]!] }} show="everything" /></Story>
 <Story asChild name="StudioInbox creator money"><StudioInbox inbox={{ ...inbox, rows: [] }} money={creatorMoney} show="everything" /></Story>
 <Story asChild name="StudioInbox money"><StudioInbox inbox={{ ...inbox, notices: [notices[2]!] }} {money} show="everything" /></Story>

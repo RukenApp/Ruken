@@ -4,7 +4,7 @@ import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { chicagoDayOf, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
-import { staffRolesOf } from "../accounts/accounts.ts";
+import { selvesOf, staffRolesOf } from "../accounts/accounts.ts";
 import { applyDecision, createReports, GameError, gamesRepository, hasPlayable, ownGameOr404, reportRepository, sendAsIs, type Decision, type MakerGame, type StillOpen } from "../games/games.ts";
 import { actionLimit, appealLimit, decided, keepAppeal, ownOf, waitingSince, recordOutcomes, type AppealState, type Decider, type Whose } from "../actions/actions.ts";
 import { acceptAchievement } from "../kit/kit.ts";
@@ -72,9 +72,10 @@ async function reportCases(db: Tx, userId: string) {
   const where = { reports: { some: {} } };
   const about = await db.game.findMany({ where, select: { id: true, makerUserId: true, reports: { select: { userId: true, madeAt: true } } } });
   const games = await db.game.findMany({ where: { ...where, id: { in: about.map(({ id }) => id) } }, select: reportedSelect });
+  const selves = await selvesOf(userId, db);
   return games.map(game => {
     const { makerUserId, reports } = about.find(({ id }) => id === game.id)!;
-    return { game, own: ownOf({ writer: makerUserId, reporters: reports.map(report => report.userId) }, userId), ...waitingSince(reports) };
+    return { game, own: ownOf({ writer: makerUserId, reporters: reports.map(report => report.userId) }, selves), ...waitingSince(reports) };
   });
 }
 

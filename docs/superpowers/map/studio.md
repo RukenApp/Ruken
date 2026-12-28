@@ -16,7 +16,7 @@ Only here:
 | **QuestionScreen** | one question, Back and Next, with "Finish later" and "Throw this draft away" | `.scr.q` |
 | **StateMark** | the mark on a row: Live, Comes out <day>, Waiting for a check, Sent back, Not finished, Retired, Hidden, In the feed | row tags |
 | **GameRow** | a game with its state and one line of news | `#games` rows |
-| **StudioSwitcher** | "Your studios": each with your role, and Start a new studio | `#games.switchp` |
+| **StudioSwitcher** | "Your studios": each with your role, and Start a new studio | `#games.switchp` (`features/studio/team`) |
 | **GameHome** | one game: what is still needed before it comes out, good ideas, then its rooms | `#live` (`.prelaunch`) |
 | **CheckList** | "Check it, then send": every answer with Change, Try it first, the machine's report, Send for a check | `#check` |
 | **MachineReport** | "Our machine checked it": what it found, with the websites the game uses | `#autocheck` |
@@ -25,15 +25,18 @@ Only here:
 | **ClipSlots** | upright clips, wide clips, pictures, each with a count and a most | `#q-clips`, `#clips` |
 | **ContentQuestions** | "What's in <game>?": eight topics, each a choice, which sets the age mark | `#q-age` |
 | **VersionList** | versions with Go back to this, Go forward to this, Send to everyone; the versions players pick from | `#versions` |
-| **PreviewLink** | "Try it first": a link to try the game on a phone before it is checked | `#preview` |
+| **TryFirst** | "Try it first": a link to try the game on a phone before it is checked. It works for 7 days, for the maker and the playtesters | `#preview` |
 | **PlaytesterLists** | Asking, Invited, Playing; Let <name> play, No, Stop, Take back | `#testers` |
 | **StoreList**, **ExtraPage**, **BundleMaker**, **SaleMaker** | the game's store: extras and the pass with what sold, a bundle, a sale with days and percent off | `#r-store`, `#x-one`, `#bundle`, `#sale` |
 | **AchievementList** and **AchievementPage** | each with how many players have it, the name the game uses (Copy), Retire | `#r-ach`, `#a-one` |
-| **NumbersPage** | charts for one game by 7 days, 28 days, 12 months, since it came out; Get a spreadsheet | `#r-numbers` |
+| **NumbersPage** | charts for one game by 7 days, 28 days, 12 months, since it came out: each day, from the feed to playing, each clip, who comes back beside games like it, where players came from, what they played on where they live, what made the money and how the review score moved; every count of players to the nearest 10; Get a spreadsheet; Share while nobody has played | `#r-numbers` |
 | **ReviewAnswers** | the game's reviews with Answer, Change my answer, Report | `#r-reviews` |
 | **TalkTools** | the game's talks with Pin it, Close it, Open it again, Answer | `#r-talks` |
 | **LanguageCheck** | look over the words Ruken's AI wrote in another language, line by line | `#langs`, `#langcheck` |
-| **TeamPage** | people, who can do what, invites, Show me on the page, Leave | `#team` |
+| **TeamPage** | people, who can do what, invites, Show me on the page, Leave | `#team` (`features/studio/team`) |
+| **HeldStudio** | a studio Ruken paused: until when, why (for its Owners) and asking for another look | (`features/studio/team`) |
+| **JoinStudio** | an invite, and saying yes or no to it | `#joinstudio` (`features/studio/team`) |
+| **GameLooks** | one game for someone who sees its numbers and changes nothing | `#live` (`features/studio`) |
 | **StudioPage** | the studio's own rooms: Team, Help from Ruken, Verified tick, Money, AI helpers and keys, What we tell you about, History | `#studiohome` |
 | **StudioInbox** | Everything, Needs you, News; money rows for whoever shares a studio's money | `#inbox` |
 | **HistoryList** | every change, by who, with Undo on the ones that can be undone | `#history` |
@@ -68,6 +71,18 @@ The Studio lives at `/make`, not at the proposed `/studio`.
 A change to an extra or an achievement that is out waits beside it, and players keep the old one until a person at Ruken says yes. One that was sent back shows why, in the room, on its page and in the Studio inbox. The terminal, its AI tools and the API do all of it too.
 
 **Drawn, not built:** **BundleMaker**, **SaleMaker**, prices in other countries (`.ctryp`), the Godot package and every other engine's, and `Saves on every device`. What the maker earned came with Slice 10. [Section 14.2 of the Slice 9 spec](../specs/2026-12-22-slice-9-store-design.md#142-scope-rulings-drawn-or-planned-and-not-built-here) says where each goes.
+
+## Files and versions (Slice 4b)
+
+| Drawn | Address | Built as |
+|---|---|---|
+| **FileSource** (`#q-files.zip`) | `/make/<game>/files` | `FilesQuestion`: On GitHub or On my computer. `ZipUpload` sends the .zip in parts of 10 MB, so a lost connection costs one part, and it is checked as soon as it is here |
+| New version (`#r-version`) | `/make/<game>/versions/new` | `NewVersion`: what players have, what is newest on GitHub or a .zip, and the news that goes out with it |
+| **VersionList** (`#versions`) | `/make/<game>/versions` | `VersionsRoom`: every version that was sent, with Go back to this and Go forward to this |
+
+Players get an older version again right away, as a person checked it before. Three kinds can't come back without a new check: one that no player ever had, one that was let in for older players than the game is for now, and one from before Slice 4b, as nobody wrote down who it was for. A version that waits for a check goes on waiting.
+
+**Drawn, not built here:** the versions players pick from (`.vs`), and `Only playtesters have this` with Send to everyone.
 
 ## What Slice 10 built
 
@@ -172,7 +187,7 @@ Each room under the game's home is a Loader with an empty state, plus Commands w
 | Versions | `#versions`, `#r-version` | send a new version, go back to an older one after its question (`.rollq`), versions players pick from |
 | Playtesters | `#testers` | invite friends or by link, let in, say no, stop one after its question |
 | Languages | `#langs`, `#langcheck` | add a language, look over the AI's words, take one off |
-| Numbers | `#r-numbers` | charts; no numbers yet; spreadsheet being made, ready, failed |
+| Numbers | `#r-numbers` | charts; no numbers yet, with Share; money or reviews that didn't load; spreadsheet being made, ready, failed |
 | Reviews | `#r-reviews` | answer, change the answer, report |
 | Talks | `#r-talks` | pin (one moves the other down), close and open, answer, report |
 | Kit | `#kit` | how the game tells Ruken about buys and achievements |

@@ -359,7 +359,7 @@ const wranglerUpload: Upload = async (bucket, key, file, contentType) => {
 export class RealAccountsFound extends Error {}
 
 const VISITORS = "@preview.ruken.invalid";
-const TEST_DOMAINS = [`@${TEST_EMAIL_DOMAIN}`, VISITORS, "@example.com", "@deleted.invalid"];
+const TEST_DOMAINS = [`@${TEST_EMAIL_DOMAIN}`, VISITORS, "@example.com", "@deleted.invalid", "@studio.invalid"];
 const CUSTODIAN = {
   id: "ruken-custodian", name: "Ruken", email: `custodian@${TEST_EMAIL_DOMAIN}`,
   adultOn: "2000-01-01", phoneNumber: null, handle: "ruken", listed: false, photoKey: null,
@@ -660,6 +660,10 @@ async function seedGame(db: PrismaClient, game: typeof games[number]) {
     where: { pullId }, update: {},
     create: { pullId, scannedAt: START, ...scan },
   });
+  // Sent once, and players have it when the game is live.
+  if (!draft) await db.gameVersion.upsert({ where: { pullId }, update: {}, create: { pullId, gameId: id, number: 0, sentAt: START } });
+  if (state === "live" && !await db.gameVersionLive.findFirst({ where: { pullId } }))
+    await db.gameVersionLive.create({ data: { gameId: id, pullId, at: START, ageRating: adult ? "age_18" : "age_3" } });
   const answers = {
     state, oneLine, playsOn: "phone_and_computer", repoFullName, madeWith: "custom_web",
     livePullId: state === "live" ? pullId : null,

@@ -17,6 +17,7 @@
   import { LookAgainRoom } from "../../actions/actions.browser.ts";
   import { shareVia } from "../../feed/feed.browser.ts";
   import { brokeBy, hiddenLine, PILL, reasonOf, takeBack } from "./lines.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   let { clip, asOf, origin, onleave, sample }: {
@@ -45,8 +46,8 @@
   }
 </script>
 
+<RoomTop href="/studio/creator" label={words.home.clips} say={w.back} />
 <section class="studio rooms rk-solid" data-plain data-creator="clip" data-post={clip.state} data-state="ready">
-  <a href={resolve("/studio/creator")}><Icon name="back" />{w.back}</a>
   <div class="two" class:wide={clip.wide}>
     <div class="frame" bind:this={frame}>
       {#if playing && clip.video}

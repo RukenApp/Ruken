@@ -5,7 +5,7 @@ import { readReport, readWords } from "./rules.ts";
 export { studioQuery, readCursor, studioCursor } from "./rules.ts";
 export { forGame, threadForMaker, answer, report };
 export { forMaker, studioInboxCount, ask, openThreadId, threadForAsker, write, setState } from "./repository.ts";
-export { readWords, offered, type MessageChecks } from "./rules.ts";
+export { readWords, offered, type MessageChecks, type StudioNotice } from "./rules.ts";
 
 export const noStore = { "cache-control": "private, no-store" };
 export const empty = (status: number) => new Response(null, { status, headers: noStore });

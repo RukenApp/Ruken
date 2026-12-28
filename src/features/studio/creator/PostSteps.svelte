@@ -14,6 +14,7 @@
   import { pickCreatorsWords } from "../../../lib/words/creators/index.ts";
   import { isSampleSize, type ClipGame } from "../../creators/creators.browser.ts";
   import { endpoint, explain, measure, Refused, upload, write, type Start } from "./upload.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   type Step = "pick" | "file" | "say" | "sent";
@@ -49,6 +50,9 @@
     progress = 0;
     phase = "empty";
   }
+  // The top row's Back and the one at the foot go one step back, or leave the page on the first step.
+  const stepBack = $derived(step === "say" ? () => void show("file")
+    : step === "file" && !direct ? () => { clear(); post = null; void show("pick"); } : undefined);
   onDestroy(() => { clearTimeout(timer); search?.abort(); clear(); });
 
   function find(text: string) {
@@ -137,7 +141,8 @@
   }
 </script>
 
-<section class="studio rk-solid" data-plain data-posting={step} data-state={step === "pick" ? looking ? "looking" : "ready" : step === "sent" ? "sent" : phase}>
+<RoomTop href={stepBack ? undefined : "/studio/creator"} label={step === "sent" ? words.home.title : w.title} say={!stepBack ? words.home.back : step === "say" ? w.toClip : w.toGame} inert={sending} onback={stepBack} />
+<section class="studio rk-solid" class:question={step !== "sent"} data-plain data-posting={step} data-state={step === "pick" ? looking ? "looking" : "ready" : step === "sent" ? "sent" : phase}>
   {#if step === "sent"}
     <Icon name="check" size="big" />
     <h1 bind:this={heading} tabindex="-1">{w.sent.title}</h1>
@@ -146,7 +151,7 @@
     <Button variant="plain" onclick={() => { direct = false; post = null; says = query = ""; find(""); void show("pick"); }}>{w.sent.another}</Button>
   {:else}
     <ProgressBar value={number / total} label={w.at(number, total)} />
-    <div class="split"><b>{w.title}</b><span class="hint">{w.at(number, total)}</span></div>
+    <strong class="hint">{w.at(number, total)}</strong>
     {#if step === "pick"}
       <h1 bind:this={heading} tabindex="-1">{w.game.title}</h1>
       <SearchField label={w.game.search} placeholder={w.game.search} maxlength={100} bind:value={query} search={looking ? "looking" : "idle"} oninput={find} />
@@ -217,9 +222,9 @@
     {/if}
     <div class="split foot">
       {#if step === "say"}
-        <Button variant="plain" state={sending ? "disabled" : "rest"} onclick={() => show("file")}>{w.back}</Button>
+        <Button variant="plain" state={sending ? "disabled" : "rest"} onclick={stepBack}>{w.back}</Button>
       {:else if step === "file" && !direct}
-        <Button variant="plain" onclick={() => { clear(); post = null; void show("pick"); }}>{w.back}</Button>
+        <Button variant="plain" onclick={stepBack}>{w.back}</Button>
       {:else}
         <a href={step !== "pick" && start.post ? resolve("/studio/creator/clip/[post=id]", { post: start.post }) :
           step !== "pick" && start.picked ? resolve("/g/[slug]", { slug: start.picked.slug }) : resolve("/studio/creator")}>{w.back}</a>

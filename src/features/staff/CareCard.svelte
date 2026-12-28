@@ -7,7 +7,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
-  import { careLines, pickInboxWords } from "../../lib/words/inbox/index.ts";
+  import { careLines, helpIn, pickInboxWords } from "../../lib/words/inbox/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { send } from "../actions/actions.browser.ts";
   import BlurredPicture from "./BlurredPicture.svelte";
@@ -27,6 +27,8 @@
   } = $props();
   const stop = $props.id();
   const { locale } = getWords(), staff = pickStaffWords(locale), inbox = pickInboxWords(locale), { held, shell } = staff, w = held.care;
+  /** 911 can't send help everywhere we have people. */
+  const callFor = $derived(helpIn(inbox, card.country) === inbox.care.help.US ? w : w.abroad);
   let phase = $state<Phase>(untrack(() => sample?.phase ?? "rest")), going = $state<CareAction | "take-down" | "lock">("care-write");
   let details = $state.raw<CareDetails | undefined>(untrack(() => sample?.details));
   const isAfter = (to?: Phase): to is After => to === "took" || to === "locked" || to === "waits" || to === "stale";
@@ -114,14 +116,14 @@
       {#if card.own}<p>{staff.own[card.own]}</p>
       {:else}
         <div class="danger">
-          <b>{w.danger}</b>
+          <b>{callFor.danger}</b>
           {#if details}
             <dl tabindex="-1" bind:this={facts}><div><dt>{w.phone}</dt><dd>{details.phone ?? w.noPhone}</dd></div>{#if details.email}<div><dt>{w.email}</dt><dd>{details.email}</dd></div>{/if}<div><dt>{w.place}</dt><dd>{details.place ?? w.noPlace}</dd></div></dl>
-            <p>{w.after}</p>
-          {:else}<Button wide variant="quiet" state={stateOf("care-details")} busyWord={w.showing} onclick={event => { opener = event.currentTarget as HTMLElement; show(); }}>{w.show}</Button>{/if}
+            <p>{callFor.after}</p>
+          {:else}<Button wide variant="quiet" state={stateOf("care-details")} busyWord={w.showing} onclick={event => { opener = event.currentTarget as HTMLElement; show(); }}>{callFor.show}</Button>{/if}
         </div>
         {#if phase === "failed" || phase === "limited"}<PressError text={phase === "limited" ? shell.limited : staff.failed} />{/if}
-        <Button wide state={stateOf("care-write")} busyWord={shell.saving} onclick={event => ask(event, { message: careLines(inbox, card.canada) }, () => answer("care-write"))}>{w.send}</Button>
+        <Button wide state={stateOf("care-write")} busyWord={shell.saving} onclick={event => ask(event, { message: careLines(inbox, card.country) }, () => answer("care-write"))}>{w.send}</Button>
         <Button wide variant="quiet" state={stateOf("care-leave")} busyWord={shell.saving} onclick={event => { opener = event.currentTarget as HTMLElement; answer("care-leave"); }}>{post?.up && !after ? staff.leave : w.close}</Button>
         {#if post && !after}
           {#if warned}<HarmLine id={warned} {owner} beside={postKind && post.up ? "post" : "other"} address={at} />{/if}

@@ -41,7 +41,7 @@ function glassElements(page: Page, selector: string): Promise<string[]> {
 for (const story of stories) {
   async function settled(page: Page) {
     // Lazy cards can arrive after the screen behind them has already drawn a state.
-    if (story.name.startsWith("FeedScreen TasteCard") || story.name === "Sent back ask to look again")
+    if (story.name.startsWith("FeedScreen TasteCard") || story.name.startsWith("TryCard") || story.name === "Sent back ask to look again")
       await expect(page.getByRole("dialog")).toBeVisible();
     if (story.name.startsWith("LookAgain, ")) {
       await expect(page.locator("[data-look-again]")).toBeVisible();
@@ -266,7 +266,7 @@ for (const story of stories) {
               return box.width < 48 || box.height < 48;
             }).map(el => el.getAttribute("aria-label") ?? el.textContent));
           expect(small, layout.name).toEqual([]);
-          if (["check", "autocheck", "sentback", "golive", "live", "r-page", "r-post", "r-post telling followers", "clips", "r-numbers", "r-numbers with what the game reported", "takeoffp", "throwq"].includes(story.name)) {
+          if (["check", "autocheck", "sentback", "golive", "live", "r-page", "r-post", "r-post telling followers", "clips", "r-numbers", "r-numbers deeper", "r-numbers with what the game reported", "takeoffp", "throwq"].includes(story.name)) {
             const colours = await page.locator(":is(.studio, dialog[open]) *:visible").evaluateAll(elements => {
               const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.slice(0, 3).map(n => Number(n).toString(16).padStart(2, "0")).join("");
               return elements.flatMap(el => {

@@ -17,7 +17,7 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
     const saved = await games.answers(slug, userId, input);
     if (input.question === "files") {
       const game = await ownGameOr404(games, slug, userId);
-      await gameFilesOf(locals.root).pull(game, newGamesOpen);
+      await gameFilesOf(locals.root).refresh(game, newGamesOpen);
     }
     return saved;
   });

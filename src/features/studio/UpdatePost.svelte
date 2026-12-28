@@ -1,6 +1,5 @@
 <!-- Xbox Game Pass, studio.html#r-post -->
 <script lang="ts">
-  import { resolve } from "$app/paths";
   import { untrack } from "svelte";
   import Switch from "../../lib/ui/Switch.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
@@ -13,6 +12,7 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { post as request } from "./answers.ts";
   import type { Game, Update } from "./rooms.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { game, post, pictures, studio }: { studio: string; game: Game; post: Update | null; pictures: { key: string; src: string }[] } = $props();
@@ -42,9 +42,9 @@
   }
 </script>
 
+<RoomTop href={base} before={game.name} label={r.page} inert={asking} />
 <form id="r-post" class="studio rk-solid" inert={asking} data-state={saving ? "saving" : problem ? "failed" : "ready"}
   onsubmit={event => { event.preventDefault(); void save(); }}>
-  <a href={resolve(base)}><Icon name="back" />{game.name} · {r.page}</a>
   <h1>{post ? r.changePost : r.post}</h1>
   <TextField label={r.title} bind:value={title} hint={w.letters([...title].length, 60)} />
   <TextArea label={r.news} bind:value={body} hint={r.body + " " + w.letters([...body].length, 500)} />

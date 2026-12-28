@@ -6,7 +6,7 @@ import { actionLimit, fingerprint, receipted } from "../actions/actions.ts";
 import { friendOf } from "../sends/sends.ts";
 import { eligible } from "./eligible.ts";
 import { visibleAges } from "../games/games.ts";
-import type { PlaytestStore } from "./ports.ts";
+import type { PlaytestStore, TryStore } from "./ports.ts";
 
 const fields = {
   id: true, slug: true, name: true, makerUserId: true, state: true, releasedAt: true,
@@ -17,7 +17,7 @@ const fields = {
 export const untilSql = (now: Date, opensAt: Date | null) => Prisma.sql`CASE WHEN g."releasedAt" IS NULL THEN ${opensAt === null || now < opensAt} ELSE g."releasedAt" > ${now} END`;
 
 export async function inviteFriend(userId: string, id: string, slug: string, to: string, opensAt: Date | null,
-  clock = systemClock) {
+  clock = systemClock, personId = userId) {
   const kind = "playtest-invite";
   let friend: { userId: string } | null = null;
   return receipted({
@@ -25,7 +25,7 @@ export async function inviteFriend(userId: string, id: string, slug: string, to:
     // Finish request-connection reads before the receipt transaction takes the connection.
     limit: async () => {
       const check = await actionLimit(createRateLimiter(prisma(), clock), userId);
-      if (check.allowed) friend = await friendOf(userId, to);
+      if (check.allowed) friend = await friendOf(personId, to);
       return check;
     },
   }, async (tx, now) => {
@@ -56,7 +56,7 @@ export function playtestRepository(withHandles = false): PlaytestStore {
         where: {
           id: { in: ids }, state: "live", playtestAsking: true, ageRating: { in: visibleAges(viewer) },
           OR: [{ releasedAt: { gt: now } }, ...undated ? [{ releasedAt: null }] : []],
-          ...(viewer && { makerUserId: { not: viewer.userId },
+          ...(viewer && { makerUserId: { notIn: [viewer.userId, ...(viewer.teams ?? []).map(team => team.id)] },
             playtesters: { none: { userId: viewer.userId, state: { in: ["in", "removed"] } } } }),
         },
         select: { id: true },
@@ -143,3 +143,16 @@ export const readPlaytests: import("./ports.ts").ReadPlaytests = async viewer =>
   });
   return rows.map(({ state, game }) => ({ state: state === "in" ? "in" : "asked", game }));
 };
+
+export function tryRepository(): TryStore {
+  const links = prisma().tryLink;
+  return {
+    linkOf: gameId => links.findUnique({ where: { gameId } }),
+    async make(gameId, link, old) {
+      if (old) await links.updateMany({ where: { gameId, token: old }, data: link });
+      else await links.createMany({ data: { gameId, ...link }, skipDuplicates: true });
+      return links.findUniqueOrThrow({ where: { gameId } });
+    },
+    find: token => links.findUnique({ where: { token }, select: { madeAt: true, game: { select: { slug: true, makerUserId: true, state: true, releasedAt: true, ageRating: true, contentMarks: true, heldContentMarks: true } } } }),
+  };
+}

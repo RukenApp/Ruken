@@ -1,15 +1,17 @@
+import { createHmac } from "node:crypto";
 import { gameLook, offeredSets, readLook } from "./look.ts";
 import { original, type Editor } from "./game-theme.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { Prisma as values } from "../../lib/server/generated/prisma/browser.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { GameError, languages, freeSlug, slugProblem } from "./fields.ts";
+import { GameError, hasFiles, languages, freeSlug, slugProblem } from "./fields.ts";
 import type { GameStore, GamesRepository, MakerGame } from "./ports.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { ReportInput } from "./reports.ts";
+import { tens } from "../../lib/tens.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
-import { isAdultOn, type Viewer } from "../accounts/accounts.ts";
+import { ownsAs, isAdultOn, type Viewer } from "../accounts/accounts.ts";
 import { deleteLadderOf, isClipKey, ladderFolderOf, type LadderRepository } from "./ladders.ts";
 import { CLIPS_MOST, PICTURES_MOST } from "./media.ts";
 import { fileIdOf } from "../../lib/files/file-id.ts";
@@ -26,9 +28,9 @@ const clip = {
 } satisfies Prisma.Game$clipsArgs;
 const folder = (key: string) => "/media/" + ladderFolderOf(key);
 
-export async function themeEditor(slug: string, makerUserId: string): Promise<Editor | null> {
+export async function themeEditor(slug: string, makers: readonly string[]): Promise<Editor | null> {
   const game = await prisma().game.findFirst({
-    where: { slug, makerUserId, state: "live" },
+    where: { slug, makerUserId: { in: [...makers] }, state: "live" },
     select: { look: true, heldBannerKey: true, toFix: true },
   });
   if (!game) return null;
@@ -60,7 +62,7 @@ export async function pictureAccess(key: string, viewer: Viewer | null): Promise
   if (published) return "public";
   if (!viewer) return null;
   const preview = await prisma().game.findFirst({
-    where: { publicId, ...(viewer.isStaff ? {} : { makerUserId: viewer.userId }), OR: [...shows(key), ...holds(key)] },
+    where: { publicId, ...(viewer.isStaff ? {} : { makerUserId: { in: ownsAs(viewer) } }), OR: [...shows(key), ...holds(key)] },
     select: { id: true },
   });
   return preview ? "private" : null;
@@ -133,7 +135,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
     languages: game.languages.map(code => languages[code as keyof typeof languages] ?? code),
     tags: [...new Set([...game.genres, ...game.moods])], released: game.releasedAt,
     bytes: Number(game.livePull?.totalBytes ?? 0),
-    week: !game.showsPlayerCount ? null : counts.week < 10 ? words.numbers.few : counts.week,
+    week: !game.showsPlayerCount ? null : tens(counts.week) ?? words.numbers.few,
     media, updates: game.updates.map(({ title, body, publishedAt, pictureKey }) => ({
       title, body, date: publishedAt, picture: pictureKey && "/media/" + pictureKey,
     })),
@@ -209,7 +211,7 @@ function gameStore(db: Prisma.TransactionClient): GameStore {
       const encoded = clips.filter(c => c.encodedAt && c.ladder.length);
       return {
         ...game, adultOn: maker.adultOn, newestPullId, contentAnswers, heldAnswers: heldAnswers as MakerGame["heldAnswers"],
-        hasFiles: !!(game.repoFullName && game.madeWith && newestPullId && !game.pullProblem),
+        hasFiles: hasFiles(game, !!newestPullId),
         everLive: !!game.livePullId || _count.reviews > 0,
         clipCount: clips.length, encodedClips: encoded.length,
         poster: encoded[0] ? folder(encoded[0].key) + "poster.jpg" : undefined,
@@ -244,6 +246,31 @@ function gameStore(db: Prisma.TransactionClient): GameStore {
       return pulls.map(pull => pull.id);
     },
     async ownsPull(gameId, id) { return !!await db.gamePull.count({ where: { gameId, id } }); },
+    async versionSent(gameId, pullId, sentAt) {
+      if (await db.gameVersion.count({ where: { pullId } })) return;
+      const { _max } = await db.gameVersion.aggregate({ where: { gameId }, _max: { number: true } });
+      await db.gameVersion.create({ data: { gameId, pullId, sentAt, number: (_max.number ?? -1) + 1 } });
+    },
+    async versionLive(gameId, pullId, at, { ageRating, contentMarks }) {
+      // The Worker before versions could have sent it, with no number.
+      await this.versionSent(gameId, pullId, at);
+      await db.gameVersionLive.create({ data: { gameId, pullId, at, ageRating, contentMarks } });
+    },
+    async versionNamed(gameId, pullId, name) { await db.gameVersion.updateMany({ where: { gameId, pullId }, data: { name } }); },
+    async versionsGone(gameId, goneAt) { await db.gameVersion.updateMany({ where: { gameId, goneAt: null }, data: { goneAt } }); },
+    async versions(gameId) {
+      const rows = await db.gameVersion.findMany({ where: { gameId }, orderBy: { number: "desc" }, select: {
+        pullId: true, number: true, name: true, sentAt: true, goneAt: true,
+        pull: { select: { title: true, totalBytes: true, reviews: {
+          where: { OR: [{ goesOutOn: null }, { outcome: { result: "applied" } }] },
+          orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }], take: 1,
+          select: { decision: true, decidedAt: true, parts: { select: { part: true, reason: true, note: true } } },
+        } } },
+      } });
+      const live = await db.gameVersionLive.findMany({ where: { gameId }, orderBy: { id: "desc" }, select: { pullId: true, at: true, ageRating: true, contentMarks: true } });
+      return { live, sent: rows.map(({ pull: { title, totalBytes, reviews }, ...row }) =>
+        ({ ...row, name: row.name ?? title, bytes: Number(totalBytes), review: reviews[0] ?? null })) };
+    },
     async promoteMedia(gameId, publishedAt) {
       const removed: string[] = [];
       for (const { id } of await db.gameHeldClip.findMany({ where: { gameId }, select: { id: true } })) {
@@ -610,7 +637,7 @@ export function v1MakerGames(makerUserId: string, slug?: string) {
       languages: true, playsOffline: true, goodToKnow: true, contentAnswers: true, contentNote: true,
       releasedAt: true, madeWith: true, heldAnswers: true,
       _count: { select: { pictures: true, clips: { where: clip.where } } },
-      heldAgeRating: true, heldContentMarks: true, showsPlayerCount: true, repoFullName: true, repoBranch: true,
+      heldAgeRating: true, heldContentMarks: true, showsPlayerCount: true, repoFullName: true, zipName: true, repoBranch: true,
       repoFolder: true, connectHosts: true, pullProblem: true, pendingSince: true, toFix: true,
       clips: first, heldClips: first, pulls: { take: 1, select: { id: true } },
       reviews: {
@@ -633,7 +660,7 @@ export async function makerGames(makerUserId: string) {
     select: {
       slug: true, name: true, state: true, releasedAt: true, pendingSince: true, toFix: true,
       oneLine: true, about: true, genres: true, moods: true, playerModes: true, playsOffline: true,
-      contentAnswers: true, repoFullName: true, madeWith: true, pullProblem: true,
+      contentAnswers: true, repoFullName: true, zipName: true, madeWith: true, pullProblem: true,
       _count: { select: { pictures: true, pulls: true, clips: { where: clip.where } } },
     },
   });
@@ -642,7 +669,7 @@ export async function makerGames(makerUserId: string) {
     return {
       ...game, contentAnswers: Object.keys(answers).length ? answers : null,
       releaseAnswered: !!game.releasedAt || rightAway === true,
-      hasFiles: !!(game.repoFullName && game.madeWith && _count.pulls && !game.pullProblem),
+      hasFiles: hasFiles(game, _count.pulls > 0),
       encodedClips: _count.clips, pictures: _count.pictures,
     };
   });
@@ -660,3 +687,94 @@ export const gameCards: import("./ports.ts").ReadGameCards = async (viewer, ids,
     poster: state === "live" && livePullId && clips[0] ? folder(clips[0].key) + "poster.jpg" : null,
   }]));
 };
+
+export interface ClipSeen { publicId: string; name: string; shown: boolean; watched: boolean; played: boolean }
+/** Its own bucket, so that watching the feed can't spend anything else someone may do. The address is kept scrambled. */
+export function clipCountLimit(userId: string | undefined, address: () => string, secret: string, clock: Clock = systemClock) {
+  const key = userId ? "user:" + userId : "address:" + createHmac("sha256", secret).update(address()).digest("hex");
+  return createRateLimiter(prisma(), clock).hit("api:clip-counts:" + key, { max: 60, windowMs: 60_000 });
+}
+/** Only a clip that is a live game's now has a count, and never by its own maker, or anyone on its studio's team. Rows are taken in one order, so two feeds never wait for each other. */
+export async function addClipDays(seen: ClipSeen[], viewerId: string | null, day: string) {
+  const sorted = [...seen].sort((a, b) => a.publicId.localeCompare(b.publicId, "en") || a.name.localeCompare(b.name, "en"));
+  const list = <K extends keyof ClipSeen>(key: K) => sorted.map(one => one[key]);
+  await prisma().$executeRaw`
+    INSERT INTO "ClipDay" ("gameId", clip, day, shown, watched, played)
+    SELECT g.id, s.name, ${day}::date, s.shown::int, s.watched::int, s.played::int
+    FROM unnest(${list("publicId")}::text[], ${list("name")}::text[], ${list("shown")}::boolean[], ${list("watched")}::boolean[], ${list("played")}::boolean[])
+      WITH ORDINALITY AS s(game, name, shown, watched, played, n)
+    JOIN "Game" g ON g."publicId" = s.game AND g.state = 'live' AND g."makerUserId" IS DISTINCT FROM ${viewerId}
+      AND NOT EXISTS (SELECT FROM "StudioMember" m WHERE m."studioId" = g."makerUserId" AND m."userId" = ${viewerId})
+    WHERE EXISTS (SELECT FROM "GameClip" c WHERE c."gameId" = g.id AND c."encodedAt" IS NOT NULL
+      AND c.key IN ('clips/' || s.game || '/' || s.name || '.mp4', 'clips/' || s.game || '/' || s.name || '.webm', 'clips/' || s.game || '/' || s.name || '.mov'))
+    ORDER BY s.n
+    ON CONFLICT ("gameId", clip, day) DO UPDATE SET shown = "ClipDay".shown + EXCLUDED.shown,
+      watched = "ClipDay".watched + EXCLUDED.watched, played = "ClipDay".played + EXCLUDED.played`;
+}
+/** Every count of the game's days after `after`, or of all its days, also of clips that are gone, and of each clip it has now. */
+export async function clipsWithDays(gameId: string, after: string | null) {
+  const [days, clips] = await Promise.all([
+    prisma().$queryRaw<{ clip: string; shown: number; watched: number; played: number }[]>`
+      SELECT clip, sum(shown)::float8 AS shown, sum(watched)::float8 AS watched, sum(played)::float8 AS played
+      FROM "ClipDay" WHERE "gameId" = ${gameId} AND (${after}::date IS NULL OR day > ${after}::date) GROUP BY clip`,
+    prisma().gameClip.findMany({ where: { ...clip.where, gameId }, orderBy: clip.orderBy, select: { key: true, shape: true, position: true } }),
+  ]);
+  const none = { shown: 0, watched: 0, played: 0 }, total = days.reduce((sum, day) =>
+    ({ shown: sum.shown + day.shown, watched: sum.watched + day.watched, played: sum.played + day.played }), none);
+  return { total, clips: clips.map(({ key, shape, position }) => ({ shape, n: position + 1, poster: folder(key) + "poster.jpg",
+    ...days.find(day => ladderFolderOf(key).endsWith(`/${day.clip}/`)) ?? none })) };
+}
+
+/** Kept once for a play, and only for one that Numbers counts. */
+export const keepCame = (sessionId: string, source: string, device: string) => prisma().$executeRaw`
+  INSERT INTO "PlayCame" ("sessionId", source, device) SELECT id, ${source}::"CameFrom", ${device}::"PlayedOn"
+  FROM "PlaySession" WHERE id = ${sessionId} AND "userId" IS NOT NULL AND basis IN ('member','free_game') ON CONFLICT DO NOTHING`;
+
+export const cameOnTablet = (sessionId: string) =>
+  prisma().playCame.updateMany({ where: { sessionId, device: "computer" }, data: { device: "tablet" } });
+
+/** How many plays that began on a clip in the feed lasted 5 minutes, as Time per player counts them. */
+export async function longFeedPlays(gameId: string, start: Date, end: Date): Promise<number> {
+  const [row] = await prisma().$queryRaw<{ plays: number }[]>`
+    WITH beats AS (
+      SELECT s.id, b.attentive, b."receivedAt" - lag(b."receivedAt", 1, s."startedAt") OVER (PARTITION BY s.id ORDER BY b."receivedAt", b.id) AS gap
+      FROM "PlaySession" s JOIN "PlayCame" c ON c."sessionId" = s.id JOIN "PlayBeat" b ON b."sessionId" = s.id
+      WHERE s."gameId" = ${gameId} AND s."startedAt" >= ${start} AND s."startedAt" <= ${end} AND c.source = 'feed' AND s.basis IN ('member','free_game')
+    )
+    SELECT count(*)::int AS plays FROM (SELECT id FROM beats WHERE attentive GROUP BY id
+      HAVING sum(least(45, greatest(0, extract(epoch FROM gap)))) >= 300) long`;
+  return row!.plays;
+}
+
+/** Each player once, by the first of their plays in these days that says what brought them. */
+export const cameGroups = (gameId: string, start: Date, end: Date) => prisma().$queryRaw<{ what: string; key: string; people: number }[]>`
+  WITH first AS (
+    SELECT DISTINCT ON (s."userId") CASE c.source WHEN 'feed_page' THEN 'feed' ELSE c.source::text END AS source, c.device::text AS device, u."countryCode" AS country
+    FROM "PlaySession" s JOIN "PlayCame" c ON c."sessionId" = s.id JOIN "User" u ON u.id = s."userId"
+    WHERE s."gameId" = ${gameId} AND s."startedAt" >= ${start} AND s."startedAt" <= ${end} AND s.basis IN ('member','free_game')
+    ORDER BY s."userId", s."startedAt", s.id
+  )
+  SELECT what, key, count(*)::int AS people FROM first
+    CROSS JOIN LATERAL (VALUES ('source', source), ('device', device), ('country', country)) AS facts(what, key)
+  WHERE key IS NOT NULL GROUP BY what, key
+  ORDER BY what, CASE WHEN count(*) < 10 THEN 0 ELSE round(count(*) / 10.0) END DESC, key`;
+
+/** Of the people who first played a game like this one between two times, how many came back the day after. Its maker's other games don't count. */
+export async function nextDayOfGamesLike(gameId: string, start: Date, end: Date) {
+  const [row] = await prisma().$queryRaw<{ games: number; eligible: number; returned: number }[]>`
+    WITH alike AS (
+      SELECT o.id FROM "Game" g JOIN "Game" o ON o.genres && g.genres AND o.state = 'live' AND o."makerUserId" <> g."makerUserId" WHERE g.id = ${gameId}
+    ), days AS (
+      SELECT s."gameId", s."userId", (s."startedAt" AT TIME ZONE ${CALENDAR_ZONE})::date AS day
+      FROM "PlaySession" s JOIN alike a ON a.id = s."gameId"
+      WHERE s."userId" IS NOT NULL AND s.basis IN ('member','free_game') AND s."startedAt" >= ${start} AND s."startedAt" <= ${end}
+      GROUP BY 1, 2, 3
+    ), joined AS (
+      SELECT "gameId", "userId", min(day) AS day FROM days d WHERE NOT EXISTS (SELECT FROM "PlaySession" p
+        WHERE p."gameId" = d."gameId" AND p."userId" = d."userId" AND p.basis IN ('member','free_game') AND p."startedAt" < ${start})
+      GROUP BY 1, 2 HAVING min(day) < (${end}::timestamptz AT TIME ZONE ${CALENDAR_ZONE})::date
+    )
+    SELECT count(DISTINCT j."gameId")::int AS games, count(*)::int AS eligible, count(d.day)::int AS returned
+    FROM joined j LEFT JOIN days d ON d."gameId" = j."gameId" AND d."userId" = j."userId" AND d.day = j.day + 1`;
+  return row!;
+}

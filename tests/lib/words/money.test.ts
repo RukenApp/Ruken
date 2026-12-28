@@ -149,7 +149,7 @@ it("leaves out what the owner cut, what isn't approved, and any amount or time w
 
 it("names creators only in the pool, its statements and questions, the split, inbox, payday and creator holds", () => {
   expect([...makers, ...staff].filter(({ text }) => /\bcreators?\b/i.test(text)).map(({ at }) => at)).toEqual([
-    "money.held.creator", "money.earned.home", "money.earned.line", "money.statement.lines.creators", "money.statement.lines.creators-back",
+    "money.held.creator", "money.earned.home", "money.earned.homeName", "money.earned.line", "money.statement.lines.creators", "money.statement.lines.creators-back",
     "money.statement.more.creators", "money.statement.more.creators-back",
     ...["line", "change", "paid", "payout", "who", "limited", "title", "wants", "before", "stops"].map(key => "money.pool." + key),
     "money.shares.wrong.pool", "money.split.pool", "money.inbox.pool", "money.inbox.earned",

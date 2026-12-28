@@ -38,7 +38,7 @@ describe("countriesIn", () => {
 
   it("names the countries in the language, the open ones first", () => {
     const names = countriesIn("fr").map(({ name }) => name);
-    expect(names.slice(0, 2)).toEqual(["Canada", "États-Unis"]);
+    expect(names.slice(0, 4)).toEqual(["Australie", "Canada", "États-Unis", "Nouvelle-Zélande"]);
     expect(names.indexOf("Allemagne")).toBeLessThan(names.indexOf("Suisse"));
     expect(names).toHaveLength(COUNTRIES.length);
   });

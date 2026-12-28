@@ -144,20 +144,36 @@ async function noticeRows(viewer: Player, { opensAt, clock = systemClock, produc
       UNION ALL
       -- A notice says "picture" for both. The banner's own check, decided in that moment, says which it was while it is kept.
       -- The strike given in that moment is what the person can ask us to look at again.
-      SELECT 'moderation', id, at, NULL, NULL, NULL, jsonb_strip_nulls(jsonb_build_object('told', kind, 'reason', reason, 'banner',
+      -- What it decided about a studio goes to its Owners, from the day each became one.
+      SELECT 'moderation', id, at, NULL, NULL, of, jsonb_strip_nulls(jsonb_build_object('told', kind, 'reason', reason, 'studio', (SELECT p.name FROM "MakerPage" p WHERE p."userId" = n.of), 'banner',
         CASE WHEN kind IN ('picture_refused', 'picture_back') AND EXISTS (SELECT 1 FROM "MediaCheck" c
-          WHERE c."ownerId" = ${me} AND c.kind = 'banner' AND c."decidedAt" = n.at) THEN true END,
-        'strike', CASE WHEN kind IN ('strike', 'hold') THEN (SELECT k.id FROM "AccountStrike" k WHERE k."userId" = ${me} AND k."givenAt" = n.at LIMIT 1) END)), 1
-      FROM "ModerationNotice" n WHERE "userId" = ${me} AND NOT studio
+          WHERE c."ownerId" = n."userId" AND c.kind = 'banner' AND c."decidedAt" = n.at) THEN true END,
+        'strike', CASE WHEN kind IN ('strike', 'hold') THEN (SELECT k.id FROM "AccountStrike" k WHERE k."userId" = n."userId" AND k."givenAt" = n.at LIMIT 1) END)), 1
+      FROM (SELECT m.*, NULL AS of FROM "ModerationNotice" m WHERE m."userId" = ${me} UNION ALL
+        SELECT m.*, o."studioId" FROM "StudioMember" o JOIN "ModerationNotice" m ON m."userId" = o."studioId" AND m.at >= coalesce(o."handedAt", o."joinedAt")
+        WHERE o."userId" = ${me} AND o.role = 'owner') n WHERE NOT studio
       UNION ALL
       -- The card that a person on staff answered with our message. The words it was about aren't said again.
-      SELECT 'care', f.id, f."decidedAt", NULL, NULL, NULL, jsonb_build_object('canada', coalesce(u."countryCode" = 'CA', false)), 1
+      SELECT 'care', f.id, f."decidedAt", NULL, NULL, NULL, jsonb_build_object('country', u."countryCode"), 1
       FROM "AiFlag" f JOIN "User" u ON u.id = f."personId"
       WHERE f."personId" = ${me} AND f.kind = 'care' AND f.decision = 'wrote'
       UNION ALL
       (SELECT 'parent_answer', id, "answeredAt", NULL, NULL, NULL, jsonb_build_object('answer', answer), 1
        FROM "ParentAsk" WHERE "teenUserId" = ${me} AND "answeredAt" IS NOT NULL AND "revokedAt" IS NULL
        ORDER BY "answeredAt" DESC, id DESC LIMIT 1)
+      UNION ALL
+      SELECT 'studio_invite', i.id, i.at, i."byId", NULL, i."studioId", jsonb_build_object('studio', p.name), 1
+      FROM "StudioInvite" i JOIN "User" s ON s.id = i."studioId" AND s.status = 'active' JOIN "MakerPage" p ON p."userId" = s.id
+      -- The studio isn't on hold. Who asked must still be an Owner there, here and not on hold, and still a friend of someone under 18 (as in features/studios).
+      JOIN "StudioMember" b ON b."studioId" = i."studioId" AND b."userId" = i."byId" AND b.role = 'owner'
+      JOIN "User" a ON a.id = i."byId" AND a.status = 'active' JOIN "User" y ON y.id = i."userId"
+      WHERE i."userId" = ${me} AND NOT EXISTS (SELECT 1 FROM "AccountHold" h WHERE h."userId" IN (i."byId", i."studioId") AND h."liftedAt" IS NULL AND (h.until IS NULL OR h.until > ${now}))
+        AND (y."adultOn" <= ${chicagoDayOf(now.getTime())}::date OR 2 = (SELECT count(*) FROM "MakerFollow" f
+          WHERE (f."followerId" = i."byId" AND f."makerId" = i."userId") OR (f."followerId" = i."userId" AND f."makerId" = i."byId")))
+      UNION ALL
+      SELECT 'studio_owner', o."studioId", o."handedAt", NULL, NULL, o."studioId", jsonb_build_object('studio', p.name), 1
+      FROM "StudioMember" o JOIN "User" s ON s.id = o."studioId" AND s.status = 'active' JOIN "MakerPage" p ON p."userId" = s.id
+      WHERE o."userId" = ${me} AND o.role = 'owner' AND o."handedAt" IS NOT NULL
     ), notices AS (
       SELECT kind || ':' || s.id AS key, kind, date_trunc('milliseconds', at) AS at,
         s.actor, u.name AS member, g."makerUserId" AS maker, g.name AS game, g.slug,
@@ -184,7 +200,7 @@ export async function inboxPage(viewer: Player, options: Options,
   type RecordRow = Omit<InboxRow, "at"> & { at: Date | null; seenAt: Date };
   const records = await prisma().$queryRaw<RecordRow[]>(sql`${body}
     SELECT "seenAt", key, kind, at, game, slug, "targetId", extra, n,
-      CASE WHEN n = 1 THEN CASE WHEN actor = maker THEN coalesce(p.name, member) ELSE member END END AS name,
+      CASE WHEN n = 1 THEN CASE WHEN actor = maker OR kind = 'studio_invite' THEN coalesce(p.name, member) ELSE member END END AS name,
       CASE WHEN n = 1 AND p.listed AND "adultOn" <= ${chicagoDayOf(now.getTime())}::date THEN p."photoKey" END AS "photoKey",
       CASE WHEN kind = 'follower' THEN '/@' || p.handle END AS href
     FROM settings LEFT JOIN (
@@ -207,7 +223,7 @@ export async function inboxNew(viewer: Player, options: Options) {
         WHEN kind = 'playtest' THEN playtests
         WHEN kind = 'wishlist_out' THEN wishlist
         WHEN kind = 'game_update' THEN updates
-        WHEN kind IN ('parent_answer', 'report_outcome', 'talk_shared', 'moderation', 'refund', 'care', 'creator') THEN true
+        WHEN kind IN ('parent_answer', 'report_outcome', 'talk_shared', 'moderation', 'refund', 'care', 'creator', 'studio_invite', 'studio_owner') THEN true
         ELSE likes END LIMIT 100
     ) pinging`);
   return Math.min(99, row!.n);

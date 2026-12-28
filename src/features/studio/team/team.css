@@ -1,0 +1,8 @@
+/* What the pages about a studio's team add to the Studio's own frame. */
+.studios ul { margin: 0; padding: 0; list-style: none; }
+.studios ul.panel { padding-block: var(--space-2); }
+/* A row with a face: the face, the words, and the arrow when it opens something. */
+.studio.studios .row { display: flex; gap: var(--space-3); padding-inline: 0; border-top: 0; }
+.studios li + li { border-top: var(--thin-line) solid var(--wash); }
+.studio.studios .panel .button.quiet { background: var(--felt); }
+.studios .button { height: auto; min-height: var(--target); padding-block: var(--space-2); }

@@ -373,3 +373,65 @@ it("lists, adds and stops stats and events through the CLI and MCP with the same
     expect(requests).toEqual(expected);
   } finally { server.stop(true); }
 });
+
+it("prints what brought players and how each clip did, and nothing of it where Ruken doesn't count it", async () => {
+  const few = "Fewer than 10", row = { state: "ready", peoplePlayed: 24, change: { peoplePlayed: 4 }, retention: { nextDay: 38 }, daily: [{ day: "2027-01-02", people: few }], alike: 30 };
+  const reviews = { score: 4.6, before: 4.5, fresh: 14, all: 128 };
+  const deeper = { since: "2027-01-01", feed: { shown: 400, watched: 90, played: 12, stayed: few, ofWatched: 13, ofPlayed: null },
+    clips: [{ shape: "upright", n: 1, shown: 300, tapped: 4, best: true }, { shape: "wide", n: 1, shown: 100, tapped: null, best: false }, { shape: "wide", n: 2, shown: few, tapped: null, best: false }],
+    sources: [{ key: "maker_page", share: 100 }, { key: "friend", share: few }], devices: [{ key: "tablet", share: 100 }], places: [{ key: "MX", share: 60 }, { key: "other", share: 40 }] };
+  const answers: object[] = [{ ...row, deeper, reviews }, row, { ...row, reviews: { score: null, before: null, fresh: 2, all: 2 } }, { ...row, reviews: { score: 4.6, before: null, fresh: null, all: 128 } }, { ...row, reviews: "failed" }];
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => Response.json(answers.shift()) });
+  try {
+    const before = "Players: 24 (+4%)\nBack next day: 38%\nGames like it: about 30% back next day\n", after = "2027-01-02 · Fewer than 10\n";
+    expect(await cli(server.port!, "numbers pond")).toBe(before + `Counted since 2027-01-01:
+Clips shown: 400
+Clips watched for 3 seconds: 90
+Play tapped on a clip: 12
+Played 5 minutes from a clip: Fewer than 10
+Upright clip 1: shown 300 times, 4% tapped Play (best)
+Wide clip 1: shown 100 times, fewer than 10 tapped Play
+Wide clip 2: shown fewer than 10 times
+Came from: your page 100%
+Came from: a friend Fewer than 10
+Played on: tablet 100%
+Lives in: MX 60%
+Lives in: other places 40%
+Reviews: 4.6 stars, was 4.5 · 14 new · 128 in all
+` + after);
+    expect(await cli(server.port!, "numbers pond")).toBe(before + after);
+    expect(await cli(server.port!, "numbers pond")).toBe(before + "Reviews: 2 new · 2 in all\n" + after);
+    expect(await cli(server.port!, "numbers pond")).toBe(before + "Reviews: 4.6 stars · 128 in all\n" + after);
+    expect(await cli(server.port!, "numbers pond")).toBe(before + "Reviews: they didn't load. Try again in a minute.\n" + after);
+  } finally { server.stop(true); }
+});
+
+it("sees studios, a team and invites through the CLI and MCP, and changes them with the same requests", async () => {
+  const requests: string[] = [], base = "/api/v1/studios", fern = { handle: "pixelfern", name: "Pixel Fern", role: "owner", games: 1, now: true, paused: false };
+  const studios = { studios: [{ handle: "mia", name: "Mia", role: null, games: 2, now: false, paused: false }, fern, { ...fern, handle: "frogs", name: "Frogs", role: "numbers", now: false, paused: true }] };
+  const team = { studio: "Pixel Fern", people: [{ handle: "mia", name: "Mia", role: "owner" }], asked: [{ handle: "leo", name: "Leo", role: "numbers" }] };
+  const answers: Record<string, object> = { [base]: studios, [base + "/team"]: team, [base + "/invites"]: { invites: [{ handle: "moss", studio: "Moss", by: "Jo", role: "numbers" }] } };
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    const { pathname } = new URL(request.url);
+    requests.push([request.method, pathname, request.method === "GET" ? "" : await request.text()].join(" ").trim());
+    return Response.json(answers[pathname]);
+  } });
+  const list = "  me · Mia · Just you · 2 games\n* @pixelfern · Pixel Fern · Owner · 1 game\n  @frogs · Frogs · Can see numbers · paused by Ruken\n* is where you work now. Your games and page commands are about that studio.";
+  const people = "The team of Pixel Fern\n@mia · Mia · Owner\nWaiting for a yes\n@leo · Leo · Can see numbers", asked = "@moss · Jo asked you to join Moss · Can see numbers";
+  const cases = [
+    ["studios", "list_studios", {}, `GET ${base}`, list], ["studios use me", "use_studio", { studio: "me" }, `PUT ${base} {"studio":"me"}`, list],
+    ["team", "list_team", {}, `GET ${base}/team`, people], ["team invite leo", "invite_to_team", { handle: "leo" }, `POST ${base}/team {"do":"invite","who":"leo"}`, people],
+    ["team take-back leo", "take_back_team_invite", { handle: "leo" }, `POST ${base}/team {"do":"take-back","who":"leo"}`, people],
+    ["team remove leo", "remove_from_team", { handle: "leo" }, `POST ${base}/team {"do":"remove","who":"leo"}`, people],
+    ["invites", "list_studio_invites", {}, `GET ${base}/invites`, asked], ["invites yes moss", "join_studio", { studio: "moss" }, `POST ${base}/invites {"studio":"moss","yes":true}`, asked],
+    ["invites no moss", "decline_studio_invite", { studio: "moss" }, `POST ${base}/invites {"studio":"moss","yes":false}`, asked],
+  ] as const;
+  try {
+    for (const [command, name, args, request, text] of cases) {
+      expect(await cli(server.port!, command)).toBe(text + "\n");
+      const reply = JSON.parse(await cli(server.port!, "mcp", JSON.stringify({ id: 1, method: "tools/call", params: { name, arguments: args } }) + "\n")).result;
+      expect(reply).toEqual({ content: [{ type: "text", text }], isError: false });
+      expect(requests.splice(0), command).toEqual([request, request]);
+    }
+  } finally { server.stop(true); }
+});

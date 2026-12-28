@@ -34,7 +34,8 @@ test("tapping Play signed out signs in, joins for $0 without a payment method, a
     await selectClip(page, "test-orbit-hop");
     const slug = await item.getAttribute("data-slug");
     const name = await page.locator(".info h1").innerText();
-    const play = "/play/" + slug;
+    // Sign-in and joining stand in between, so the address says that the feed brought them.
+    const play = "/play/" + slug + "?by=feed";
     const query = "?next=" + encodeURIComponent(play);
     await page.getByRole("button", { name: words.play.play, exact: true }).click();
     await button(words.common.signIn).click();

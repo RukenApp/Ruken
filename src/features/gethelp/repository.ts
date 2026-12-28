@@ -6,7 +6,7 @@ import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { whole } from "../../lib/whole.ts";
 import { actionLimit, decided, hiddenAs, holdTold, ownOf, recordOutcomes, reportedSince, waitingSince, fingerprint, receipted, type Decider, type HiddenResult, type Whose, type Player, type Answer, type Result } from "../actions/actions.ts";
-import { staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
+import { isTheirs, selvesOf, staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { readDecision, readReport, type AnswerCase, type HelpReportReason, studioCursor, type Show, type ListingNews, type StudioNotice, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
 import { listingWhy, mayReadReports, type ListingKind } from "../checks/checks.ts";
@@ -47,7 +47,7 @@ export async function ask(viewer: Player, id: string, slug: string, topic: Offer
   const query = { where: { slug, ...visible(viewer), maker: { status: "active" as const, ...notApart(userId) } }, select: { id: true, makerUserId: true } };
   const game = await prisma().game.findFirst(query);
   if (!game) return 404;
-  if (game.makerUserId === userId) return 403;
+  if (isTheirs(viewer, game.makerUserId)) return 403;
   const gameId = game.id;
   const kind = "help-ask";
   const limiter = createRateLimiter(prisma(), clock);
@@ -62,7 +62,7 @@ export async function ask(viewer: Player, id: string, slug: string, topic: Offer
       await lockMember(tx, userId);
       const current = await tx.game.findFirst(query);
       if (current?.id !== gameId) return 404;
-      if (current.makerUserId === userId) return 403;
+      if (isTheirs(viewer, current.makerUserId)) return 403;
       const key = "h" + crypto.randomUUID().replaceAll("-", "").slice(0, 23);
       const [created] = await tx.$queryRaw<{ id: string }[]>`
         INSERT INTO "HelpThread" (id, "gameId", "userId", topic, state, "madeAt", "lastAt")
@@ -182,9 +182,16 @@ const newsSince = (now: Date) => new Date(now.getTime() - 90 * 24 * hour);
 /** What Ruken told this maker, new or not. The hourly sweep deletes what is older. */
 function studioNotices(userId: string, now: Date) {
   return sql`
-    SELECT n.id, n.kind, n.at, n.at > coalesce(s."studioSeenAt", 'epoch') AS fresh
-    FROM "ModerationNotice" n LEFT JOIN "InboxState" s ON s."userId" = n."userId"
-    WHERE n."userId" = ${userId} AND n.studio AND n.at BETWEEN ${newsSince(now)} AND ${now}
+    SELECT n.id, n.kind, n.at, n.at > coalesce(s."studioSeenAt", 'epoch') AS fresh, n.name FROM (
+      SELECT id, kind::text, at, NULL AS name FROM "ModerationNotice"
+      WHERE "userId" = ${userId} AND (studio OR EXISTS (SELECT 1 FROM "Studio" WHERE "userId" = ${userId}))
+      UNION ALL
+      -- Whoever started the studio didn't join it.
+      SELECT md5(m."studioId" || ':' || m."userId"), 'joined', m."joinedAt", coalesce(p.name, u.name) FROM "StudioMember" m JOIN "Studio" t ON t."userId" = m."studioId"
+      JOIN "User" u ON u.id = m."userId" AND u.status = 'active' LEFT JOIN "MakerPage" p ON p."userId" = u.id
+      WHERE m."studioId" = ${userId} AND m."joinedAt" > t."startedAt"
+    ) n LEFT JOIN "InboxState" s ON s."userId" = ${userId}
+    WHERE n.at BETWEEN ${newsSince(now)} AND ${now}
     ORDER BY n.at DESC, n.id DESC LIMIT 100`;
 }
 
@@ -239,7 +246,8 @@ export async function forMaker(userId: string, { show = "everything", cursor, cl
   ]);
   const rows = records.slice(0, 20).map(row => ({ ...row, at: row.at.toISOString() }));
   const answered = checked.map(({ about, reasons, note, ...one }) => ({ ...one, why: one.accepted ? null : listingWhy(about, reasons, note, one.game) }));
-  const notices = [...told, ...answered].sort((a, b) => +b.at - +a.at).map(one => ({ ...one, at: one.at.toISOString() }));
+  const news = told.map(({ name, ...one }) => name ? { ...one, name } : one);
+  const notices = [...news, ...answered].sort((a, b) => +b.at - +a.at).map(one => ({ ...one, at: one.at.toISOString() }));
   return { notices, rows, next: records.length > 20 ? studioCursor(rows[19]!) : null,
     asOf: now.toISOString(), studio: maker.makerPage?.name ?? maker.name };
 }
@@ -352,9 +360,10 @@ export async function reported(userId: string) {
   const rows = await prisma().helpMessage.findMany({ where: pending, orderBy: latest,
     select: { id: true, words: true, userId: true, fromMaker: true, thread: { select: { game: { select: { name: true } } } },
       reports: { where: active, select: { userId: true, madeAt: true } } } });
+  const selves = await selvesOf(userId);
   return rows.filter(row => whole(row, "thread")).map(({ id, words, userId: writer, fromMaker, thread, reports }) =>
     ({ id, from: from(fromMaker), words: [...words].slice(0, 140).join(""), game: thread.game.name, ...waitingSince(reports),
-      own: ownOf(whose({ userId: writer, reports }), userId) }));
+      own: ownOf(whose({ userId: writer, reports }), selves) }));
 }
 
 const people = { userId: true, reports: { select: { userId: true } } } as const;

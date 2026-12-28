@@ -1,0 +1,10 @@
+import { systemClock } from "../../lib/clock.ts";
+
+/**
+ * The UTC day the live Privacy page first said who is on a studio's team, with the owner's yes to that line. While it is null nobody in
+ * production can start a studio, so nobody can be asked onto one. `PRIVACY_CHANGED` is that day or later: a test holds them together.
+ */
+export const STUDIOS_SINCE: string | null = "2026-12-27";
+/** Whether people can start studios: from the start of that UTC day on. A preview is always open, because nobody real is there. */
+export const studiosOpen = (root: { auth: { production: boolean } }, since: string | null = STUDIOS_SINCE, clock = systemClock) =>
+  !root.auth.production || since !== null && since <= new Date(clock.epochMs()).toISOString().slice(0, 10);

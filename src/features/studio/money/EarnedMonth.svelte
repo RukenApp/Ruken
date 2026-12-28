@@ -13,6 +13,7 @@
   import Asking from "./Asking.svelte";
   import { downloadStatement } from "./download.ts";
   import { earnedTitle, moneyFormat } from "./written.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   let { page, onretry, onasked = async () => {} }: { page: EarnedMonth | null; onretry?: () => void; onasked?: () => Promise<void> } = $props();
@@ -41,8 +42,8 @@
   </div>
 {/snippet}
 
+<RoomTop href="/studio/creator/earned" label={e.title} say={e.back} />
 <section class="studio rk-solid" data-earned="month" data-state={!page || failed ? "failed" : saving ? "busy" : "ready"}>
-  <a href={resolve("/studio/creator/earned")}><Icon name="back" />{e.back}</a>
   {#if !page}
     <h1>{e.title}</h1><FailedState title={w.failed} line={w.connection} {onretry} />
   {:else}

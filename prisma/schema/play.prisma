@@ -58,6 +58,7 @@ model PlaySession {
   pass  PlayPass    @relation(fields: [passId], references: [id], onDelete: Restrict)
   user  User?       @relation(fields: [userId], references: [id], onDelete: Restrict)
   beats PlayBeat[]
+  came  PlayCame?
 
   @@index([userId, startedAt])
   @@index([gameId, startedAt])

@@ -24,7 +24,7 @@
 
 <div class="help" data-state="ready">
   <h1>{w.title}</h1>
-  <div bind:this={field} data-state={resultState}><SearchField bind:value={query} label={w.search} placeholder={w.search} /></div>
+  <div bind:this={field} class="rk-light-fields" data-state={resultState}><SearchField bind:value={query} label={w.search} placeholder={w.search} /></div>
   {#if resultState === "idle"}
     <!-- Chips are destinations here. Keep native links so they work before hydration and in a new tab. -->
     <div class="topics rk-chips">

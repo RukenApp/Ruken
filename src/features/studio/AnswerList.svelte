@@ -15,7 +15,7 @@
   const rows = $derived<[Part, string, string][]>([
     ["name", checks.parts.name[0], a.name],
     ["one_line", checks.parts.one_line[0], a.oneLine],
-    ["files", checks.parts.files[0], a.repoFullName],
+    ["files", checks.parts.files[0], a.repoFullName || (a.zip?.name ?? "")],
     ["pictures", r.clips, r.clipCount(a.clips, a.pictures)],
     ["about", checks.parts.about[0], a.about],
     ["kind", checks.parts.kind[0], labels(a.kind, q.kinds)],

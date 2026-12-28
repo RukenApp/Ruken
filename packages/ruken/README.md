@@ -50,6 +50,10 @@ sending with `set moon-run address new-address`. For online play choose
 
 ## Manage a game
 
+- No GitHub? Send your game from this computer with `files moon-run moon.zip`. It needs an index.html at the top, and can
+  be up to 500 MB. For a live game, `update moon-run` then sends it for review.
+- `versions moon-run` lists every version you sent. `versions use moon-run 1.3` gives players that one again, or a newer
+  one they had, right away.
 - Run `clips moon-run upright` or `pictures moon-run` to see positions, starting
   at 0. Use `clips remove moon-run upright 1` or `pictures remove moon-run 2`.
   The original `video moon-run wide movie.mp4` replaces the first wide clip.
@@ -60,6 +64,9 @@ sending with `set moon-run address new-address`. For online play choose
 - Run `look moon-run` for colour sets. Try `look set moon-run 0 old` or
   `look banner moon-run banner.png`. Replace the filename with `remove` to clear it.
 - Run `numbers moon-run 28` for the last 28 days. Other choices are 7, 365 and all.
+  It says who came back, and where Ruken counts it, what brought players, what they played on and how each clip did.
+- Run `try moon-run` for a link that opens your newest files on a phone. It works for
+  7 days. Only you can open it, and your playtesters while your game isn't out.
 - Run `playtesters moon-run` for the list. Use `playtesters on moon-run` or
   `playtesters off moon-run`, then `playtesters invite moon-run` to copy a link.
   Add `--new` to replace it. Use `playtesters yes moon-run handle`, `no` or `remove`.
@@ -101,6 +108,14 @@ sending with `set moon-run address new-address`. For online play choose
 
 - If we send a game back or take it down and you think we got it wrong, run
   `look-again moon-run "Why you think so"`. We'll look at it again. You can ask once for each decision.
+
+## Work in a studio with others
+
+- Run `studios` to see the studios you can work in. `studios use pixelfern` works in that one from now on, here and on
+  ruken.io, and `studios use me` goes back to your own. Your games and page commands are about the studio you work in.
+- Run `team` to see who is on its team. An Owner can run `team invite leo` so Leo sees its numbers and reviews,
+  `team take-back leo` before Leo says yes, and `team remove leo`. Start a studio, make someone an Owner or leave on ruken.io.
+- Run `invites` to see which studios asked you onto their team. Answer with `invites yes pixelfern` or `invites no pixelfern`.
 
 ## See your money
 

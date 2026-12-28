@@ -5,11 +5,12 @@ import { randomKey, uploadBytes } from "./media.ts";
 import { recordClips } from "./clips.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickVersionWords } from "../../lib/words/versions/index.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
 import { hasAgreed, recordAgreement } from "./agreement.ts";
 import { contentFrom } from "./content.ts";
 import {
-  aboutProblem, factFields, factsFrom, MADE_WITH, filesFrom, freeSlug, GameError, nameProblem, oneLineProblem,
+  aboutProblem, factFields, factsFrom, hasFiles, MADE_WITH, filesFrom, freeSlug, GameError, nameProblem, oneLineProblem,
   playsOnFromControls, slugOf, text, websites,
 } from "./fields.ts";
 import { clearedHeld, mergedAnswers, withoutHeld, type HeldAnswers } from "./held.ts";
@@ -21,6 +22,7 @@ import { firstUnanswered, type Part } from "./questions.ts";
 import { releaseAt } from "./release.ts";
 import { gamesRepository, ladderRepository, type StillOpen } from "./repository.ts";
 import { deleteRemoved } from "./undo.ts";
+import { sameRating, versionsOf } from "./versions.ts";
 
 const words = pickMakerWords("en");
 
@@ -75,10 +77,11 @@ async function answer(store: GameStore, game: MakerGame, body: Record<string, un
       check(oneLineProblem(held.one_line));
       break;
     case "files": {
-      const { connectHosts, ...files } = filesFrom(body);
+      const current = live && game.heldAnswers?.files ? game.heldAnswers.files : game;
+      if (body.zip === true && !current.zipName) throw new GameError(w.noPull);
+      const { connectHosts, ...files } = filesFrom(body, body.zip === true ? current.zipName : null);
       held.files = files;
       held.other_websites = connectHosts;
-      const current = live && game.heldAnswers?.files ? game.heldAnswers.files : game;
       if (files.repoFullName !== current.repoFullName || files.repoBranch !== current.repoBranch ||
           files.repoFolder !== current.repoFolder) {
         data.pullProblem = w.noPull;
@@ -144,7 +147,7 @@ async function send(store: GameStore, game: MakerGame, clock: Clock, live: boole
   if (live ? game.state !== "live" : !["draft", "sent_back", "taken_off"].includes(game.state)) throw new GameError(w.locked);
   if (live && !hasChanges(game)) throw new GameError(w.noChanges);
   const preview = { ...game, ...mergedAnswers(game) };
-  preview.hasFiles = !!(preview.repoFullName && preview.madeWith && preview.newestPullId && !preview.pullProblem);
+  preview.hasFiles = hasFiles(preview, !!preview.newestPullId);
   const missing = firstUnanswered(preview);
   if (missing === "files") checkFiles(game);
   if (missing === "clips") checkClips(game);
@@ -153,7 +156,7 @@ async function send(store: GameStore, game: MakerGame, clock: Clock, live: boole
   if (!live || game.heldAnswers?.one_line !== undefined) check(oneLineProblem(preview.oneLine!));
   check(aboutProblem(preview.about!));
   kindsFrom([...preview.genres, ...preview.moods]);
-  filesFrom({ ...preview, repoBranch: preview.repoBranch ?? "main" });
+  filesFrom({ ...preview, repoBranch: preview.repoBranch ?? "main" }, preview.zipName);
   const facts = factsFrom(preview);
   const content = contentFrom(preview.contentAnswers, preview.contentNote ?? "");
   if (game.heldAgeRating && (game.heldAgeRating !== content.ageRating ||
@@ -163,12 +166,14 @@ async function send(store: GameStore, game: MakerGame, clock: Clock, live: boole
   if (content.ageRating === "age_18" && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
   if (game.toFix.length) throw new GameError(w.fix);
   if (!await hasAgreed(store, game.makerUserId)) throw new GameError(w.agreement);
-  const pendingPullId = game.pendingPullId ?? (live ? game.livePullId : game.newestPullId);
+  // The files players had come back, unless newer ones landed since: those are the pending ones.
+  const pendingPullId = game.pendingPullId ?? game.livePullId ?? game.newestPullId;
   if (!pendingPullId || !await store.ownsPull(game.id, pendingPullId)) throw new GameError(w.noPull);
   await store.save(game.id, {
     pendingPullId, pendingSince: now(clock), changedAt: changed(game, clock), toFix: [],
     ...(!live && { state: "waiting", ...content, ...facts }),
   });
+  await store.versionSent(game.id, pendingPullId, now(clock));
 }
 
 /** Sends a game that was sent back again as it is, with nothing fixed, for a person to look at. */
@@ -208,9 +213,9 @@ async function changeField(store: GameStore, game: MakerGame, key: SingleField, 
   if (key === "madeWith") {
     const madeWith = text(value);
     if (!MADE_WITH.includes(madeWith)) throw new GameError(w.engine);
-    if (game.state === "draft" && !current.repoFullName)
+    if (game.state === "draft" && !current.repoFullName && !current.zipName)
       return store.save(game.id, { madeWith, changedAt: changed(game, clock) });
-    return answer(store, game, { ...current, question: "files", madeWith }, clock);
+    return answer(store, game, { ...current, question: "files", madeWith, zip: !!current.zipName }, clock);
   }
   if (key === "offline" ? typeof value !== "boolean" : !Array.isArray(value)) throw new GameError(w.invalid);
   const input = { ...current, [factKeys[key]]: value };
@@ -230,6 +235,24 @@ async function changeField(store: GameStore, game: MakerGame, key: SingleField, 
       ? { heldAnswers: { ...game.heldAnswers, facts } } : facts) });
   }
   return answer(store, game, { ...input, question: "facts" }, clock);
+}
+
+/**
+ * What is written down of a game's versions, with the one players have now. The Worker before versions writes nothing down, so
+ * whatever it let in is added here. A live game keeps new answers apart, so its own say who those files were let in for.
+ */
+async function versionsWritten(store: GameStore, game: MakerGame, clock: Clock) {
+  const sent = await store.versions(game.id), [last] = sent.live, isLive = game.state === "live";
+  if (!game.livePullId) return sent;
+  if (last?.pullId === game.livePullId) {
+    const unknown = !last.ageRating || last.ageRating === "age_18" && !last.contentMarks.length;
+    // That Worker can let the same files in for another age, which only the review of them says.
+    const review = sent.sent.find(one => one.pullId === last.pullId)?.review;
+    const missed = review?.decision === "accepted" && review.decidedAt > last.at && !sameRating(last, game);
+    if (!isLive || !unknown && !missed) return sent;
+  }
+  await store.versionLive(game.id, game.livePullId, now(clock), isLive ? game : { ageRating: null, contentMarks: [] });
+  return store.versions(game.id);
 }
 
 export function createGames(repository: GamesRepository = gamesRepository(), clock: Clock = systemClock,
@@ -332,12 +355,41 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       if (game.state !== "live") throw new GameError(w.live);
       return leaveLive(store, game, "taken_off", null, clock);
     }),
+    versions: async (slug: string, userId: string) => {
+      const game = await ownGameOr404(repository, slug, userId);
+      const sent = await repository.versions(game.id);
+      if (!game.livePullId || sent.live[0]?.pullId === game.livePullId) return versionsOf(game, sent);
+      return own(slug, userId, async (store, game) => versionsOf(game, await versionsWritten(store, game, clock)));
+    },
+    /** Names the version that was sent last after what its maker said is new in it. */
+    nameVersion: (slug: string, userId: string, name: string) => own(slug, userId, async (store, game) => {
+      if (game.pendingPullId) await store.versionNamed(game.id, game.pendingPullId, name);
+    }),
+    /**
+     * Gives players an older version again, or a newer one they had before. A person checked it then, so it doesn't wait for another
+     * (owner, 2026-12-05). What waits for a check goes on waiting.
+     */
+    useVersion: (slug: string, userId: string, number: unknown) => own(slug, userId, async (store, game) => {
+      if (game.state !== "live") throw new GameError(w.live);
+      const sent = await versionsWritten(store, game, clock), all = versionsOf(game, sent);
+      const version = all.find(one => one.number === number);
+      if (!version) throw new GameError(w.missing, 404);
+      if (version.state === "live") return all;
+      if (!version.ready) throw new GameError(pickVersionWords("en").notReady, 409);
+      const { pullId } = sent.sent.find(one => one.number === number)!;
+      // Words that wait for a check alone go out with the version players have, which is this one from here on.
+      const waits = game.pendingPullId !== null && game.pendingPullId === game.livePullId;
+      await store.save(game.id, { livePullId: pullId, ...(waits && { pendingPullId: pullId, changedAt: changed(game, clock) }) });
+      await store.versionLive(game.id, pullId, now(clock), sent.live.find(one => one.pullId === pullId)!);
+      return versionsOf({ ...game, livePullId: pullId, ...(waits && { pendingPullId: pullId }) }, await store.versions(game.id));
+    }),
     deleteLeftFiles: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
       if (game.state !== "taken_off") throw new GameError(w.off);
       const pulls = await store.pullIds(game.id);
       await store.save(game.id, {
         livePullId: null, pendingPullId: null, pullProblem: w.noPull, changedAt: changed(game, clock),
       });
+      await store.versionsGone(game.id, now(clock));
       return pulls.map(id => `files/${game.publicId}/${id}/`);
     }),
     putBack: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
@@ -353,7 +405,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
         state: "thrown_away", slug: "x-" + game.publicId, livePullId: null, pendingPullId: null,
         pendingSince: null, changedAt: changed(game, clock), toFix: [], ...clearedHeld,
       });
-      return ["files", "clips", "pictures"].map(folder => folder + "/" + game.publicId + "/");
+      return ["files", "clips", "pictures", "uploads"].map(folder => folder + "/" + game.publicId + "/");
     }),
     takeBackHeld: (slug: string, userId: string, part?: string) => own(slug, userId, async (store, game) => {
       if (game.state !== "live") throw new GameError(w.live);
@@ -419,6 +471,10 @@ export function applyDecision(id: string, decision: Decision, clock: Clock = sys
       throw new GameError(words.content.adult);
     const release = changes.releasedAt === undefined ? game.releasedAt : changes.releasedAt;
     const at = now(clock);
+    // Held against what was written down, not against the game: one that isn't live has its new age on it already.
+    const rated = { ageRating: changes.ageRating ?? game.ageRating, contentMarks: changes.contentMarks ?? game.contentMarks };
+    const [last] = (await versionsWritten(store, game, clock)).live;
+    if (last?.pullId !== decision.pullId || !sameRating(last, rated)) await store.versionLive(id, decision.pullId, at, rated);
     await store.save(id, {
       ...changes, ...clearedHeld, ...reset, state: "live", livePullId: decision.pullId,
       releasedAt: live && changes.releasedAt === undefined ? release : release && release > at ? release : at,
@@ -449,6 +505,17 @@ export function pullLanded(id: string, pullId: string, clock: Clock = systemCloc
     await store.save(id, { pullProblem: null, pendingPullId: game.state === "draft" ? null : pullId,
       changedAt: changed(game, clock),
       toFix: game.toFix.filter(part => part !== "files") });
+    // It takes the place of the one that waited, so it is sent too.
+    if (game.pendingSince) await store.versionSent(id, pullId, now(clock));
+  });
+}
+
+/** Says that a game's files come from this .zip from here on. A live game says so once a person let them in. */
+export function zipLanded(id: string, zipName: string, repository = gamesRepository()) {
+  return repository.byId(id, async (store, game) => {
+    const files = { repoFullName: null, repoBranch: null, repoFolder: "", zipName };
+    const madeWith = game.heldAnswers?.files?.madeWith ?? game.madeWith ?? "other";
+    await store.save(id, game.state === "live" ? { heldAnswers: { ...game.heldAnswers, files: { ...files, madeWith } } } : files);
   });
 }
 

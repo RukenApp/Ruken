@@ -314,7 +314,7 @@ export const words = {
     hints: {
       custom_web: "Custom web, like Three.js or PixiJS: your game is already a web page. Send the folder your build makes, with index.html in it.",
       godot: "Godot: pick Export, then Web, and leave thread support off so it plays in every browser. Games written in C# can't make a web version yet.",
-      unreal: "Unreal: when you package, pick the Web platform, then send us the folder it makes.",
+      unreal: "Unreal: a game made with Unreal 5 can't start on Ruken yet. The short guide says why, and what may work.",
       unity: "Unity: in Build Settings pick Web, build, then send us the folder it makes.",
       gamemaker: "GameMaker: pick the HTML5 target, build, then send us the folder it makes.",
       bevy: "Bevy: build it for the web, then send us the folder with index.html in it.",

@@ -5,6 +5,7 @@
   import Icon from "../../lib/ui/Icon.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { slug }: { slug?: string } = $props();
@@ -12,8 +13,9 @@
   let saving = $state(false);
 </script>
 
-<article class="studio rk-solid" id="agree" data-state={saving ? "saving" : "ready"}>
-  {#if slug}<div class="split"><span class="hint">{w.once}</span><a href={resolve("/make")}>{w.later}</a></div>{/if}
+{#if slug}<RoomTop>{#snippet buttons()}<a href={resolve("/make")}>{w.later}</a>{/snippet}</RoomTop>{/if}
+<article class="studio rk-solid" class:question={slug} id="agree" data-state={saving ? "saving" : "ready"}>
+  {#if slug}<strong class="hint">{w.once}</strong>{/if}
   <h1>{w.deal}</h1>
   {#each w.points as point (point)}
     <p><Icon name="check" /><span>{point}</span></p>

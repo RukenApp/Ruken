@@ -64,7 +64,7 @@ export const words = {
     changed: "This changed while you were here. Load the page again.",
   },
   achievements: {
-    title: "Achievements", add: "Add an achievement", line: "Your game tells Ruken when a player earns one. Copy its code into your game.",
+    title: "Achievements", add: "Add an achievement", starting: "New achievement", line: "Your game tells Ruken when a player earns one. Copy its code into your game.",
     empty: "No achievements yet", emptyLine: "Give players something to aim for, like \"Grab 100 coins\". Your game tells Ruken when they get it.",
     closed: "You can't send achievements for a check yet. What you made is saved.",
     gameOff: "Your game is off Ruken, so nobody can check this. Put the game back first.",

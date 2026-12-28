@@ -16,9 +16,10 @@ export const load: LayoutServerLoad = async ({ depends, request, locals, cookies
   const { country, regionCode } = locals.root.placeOf(request);
   depends("inbox:new");
   let count = 0;
-  if (locals.viewer) {
+  // Whoever is signed in, also while they work in a studio.
+  if (locals.person) {
     try {
-      count = await inboxNew(locals.viewer, { opensAt: locals.root.opensAt, production: locals.root.auth.production });
+      count = await inboxNew(locals.person, { opensAt: locals.root.opensAt, production: locals.root.auth.production });
     } catch (error) {
       console.error("inbox:new", error instanceof Error ? error.name : typeof error);
     }
