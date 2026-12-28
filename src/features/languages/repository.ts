@@ -70,7 +70,8 @@ function languageStore(tx: Prisma.TransactionClient, gameId: string, shown: Show
     },
     /** What was changed is not finished until it is sent again, so staff can't let it in meanwhile. */
     async save(id: string, lines: Lines) { await tx.languageDraft.update({ where: { id }, data: { lines: json(lines), state: "draft" } }); },
-    async asking(id: string, askedAiAt: Date) { await tx.languageDraft.update({ where: { id }, data: { askedAiAt, aiFailed: false } }); },
+    /** Our AI writes in it now, so one that waited for staff isn't finished any more, as with a line its maker writes. */
+    async asking(id: string, askedAiAt: Date) { await tx.languageDraft.update({ where: { id }, data: { askedAiAt, aiFailed: false, state: "draft" } }); },
     /** Now it waits for staff, under a number of its own, so an answer is about these very words. */
     async send(id: string, lines: Lines, sentAt: Date) {
       await tx.languageDraft.update({ where: { id }, data: { lines: json(lines), state: "waiting", version: { increment: 1 }, sentAt, askedAiAt: null, aiFailed: false } });

@@ -91,17 +91,18 @@ export function makingLanguages(owner: MakerGame, root: Pick<AppRoot, "auth" | "
     await kept.asking(id, askedAt);
     return () => ask(id, code, askedAt, lines);
   }
-  /** Whether there is something to ask our AI about this language now. Only then does an ask count. */
-  async function hasWork(code: string) {
+  /** Whether there is something to ask our AI about this language now, so a press that will be refused doesn't count as an ask. */
+  async function hasWork(code: string, added: boolean) {
+    if (owner.state === "taken_off" || owner.state === "taken_down") return false;
     const { rows, text: says } = await languagesFor(owner.id, shown), row = rows.find(one => one.code === code);
-    return !busy(row?.draft?.askedAiAt) && linesOf(sourcesOf(says), row?.live ?? [], row?.draft?.lines ?? null).some(({ to }) => to === null);
+    return added === !row && !busy(row?.draft?.askedAiAt) && linesOf(sourcesOf(says), row?.live ?? [], row?.draft?.lines ?? null).some(({ to }) => to === null);
   }
   /**
    * Runs a change and then asks our AI, so it never answers before the change is kept. Once it was asked as often as it may be today, a
    * language that is being `added` still comes, for the maker to write.
    */
   async function andAsk(work: (kept: LanguageStore) => Promise<void>, code: string, added: boolean) {
-    const wants = ai && await hasWork(code), may = wants && await mayAskAi(owner.id, clock);
+    const wants = ai && await hasWork(code, added), may = wants && await mayAskAi(owner.id, clock);
     if (wants && !may && !added) throw new GameError(w.often, 429);
     const { go, view: after } = await change(async kept => {
       await work(kept);

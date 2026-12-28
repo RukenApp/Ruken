@@ -192,6 +192,20 @@ it("lets our AI write what nobody wrote, for the maker to look at", () => inside
   expect(await db.languageDraft.count({ where: { gameId: id, code: "de" } })).toBe(0);
 }));
 
+it("takes a language that waits back from staff when our AI writes what is new in it", () => inside(async () => {
+  const { making, later, id } = await studio(createFakeTranslator());
+  await making.add("fr");
+  await later();
+  await write(making);
+  const { id: draft } = await making.send("fr");
+  await db.gameUpdate.create({ data: { gameId: id, title: "Snow", body: "It snows now.", publishedAt: at, waiting: false } });
+  expect(await making.translate("fr")).toMatchObject({ state: "draft", translating: true });
+  await later();
+  expect((await making.list())[0]).toMatchObject({ aiFailed: false, state: "draft" });
+  expect((await making.list())[0]!.lines.filter(({ seen }) => !seen).map(({ to }) => to)).toEqual(["French: Snow", "French: It snows now."]);
+  await expect(decide(draft, yes())).rejects.toMatchObject({ status: 409 });
+}));
+
 it("asks our AI about one game 20 times a day, and then leaves a new language to its maker", () => inside(async () => {
   const { making, later } = await studio({ name: "fake", translate: async () => ({ got: "down", costMicros: 0 }) });
   await making.add("fr");
@@ -201,6 +215,11 @@ it("asks our AI about one game 20 times a day, and then leaves a new language to
   await later();
   await write(making, "de");
   for (let n = 0; n < 25; n++) await making.translate("de");
+  // Nor is a press that is refused.
+  for (let n = 0; n < 5; n++) {
+    await expect(making.add("fr")).rejects.toMatchObject({ status: 409 });
+    await expect(making.translate("es")).rejects.toMatchObject({ status: 404 });
+  }
   for (let n = 0; n < 18; n++) { expect(await making.translate("fr")).toMatchObject({ translating: true }); await later(); }
   await expect(making.translate("fr")).rejects.toMatchObject({ status: 429 });
   expect(await making.add("it")).toMatchObject({ code: "it", translating: false, lines: [{ to: null }, { to: null }, { to: null }] });
