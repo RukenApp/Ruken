@@ -44,7 +44,7 @@
 <Story asChild name="MediaStrip, with more"><Stage column><MediaStrip {items} shown={3} {still} onmore={() => {}} /></Stage></Story>
 <Story asChild name="MediaViewer, a picture"><Stage><MediaViewer open {items} at={1} {still} onshare={() => {}} /></Stage></Story>
 <Story asChild name="MediaViewer, a video"><Stage><MediaViewer open {items} at={0} now="paused" {still} onshare={() => {}} /></Stage></Story>
-<Story asChild name="MediaViewer, an upright video"><Stage><MediaViewer open items={[{ kind: "video", label: "Moss Runner trailer", src: tall, poster: tallPoster, length: "0:12" }, ...items]} at={0} now="paused" {still} onshare={() => {}} /></Stage></Story>
+<Story asChild name="MediaViewer, an upright video"><Stage><MediaViewer open items={[{ kind: "video", label: "Moss Runner trailer", src: tall, poster: tallPoster, length: "0:12" }, ...items.slice(1)]} at={0} now="paused" {still} onshare={() => {}} /></Stage></Story>
 <Story asChild name="Banner, a picture" tags={["display"]}><Stage column><Banner label="Pixel Fern's banner">{#snippet picture()}<Scene tone="dusk" />{/snippet}</Banner></Stage></Story>
 <Story asChild name="SongChip, rest"><Stage><SongChip song="Lily Pads" artist="The Moss Band" ontoggle={() => {}} /></Stage></Story>
 <Story asChild name="SongChip, playing"><Stage><SongChip song="Lily Pads" artist="The Moss Band" now="playing" ontoggle={() => {}} /></Stage></Story>

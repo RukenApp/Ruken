@@ -237,7 +237,7 @@
     dialog[open] { padding: var(--space-3) var(--space-5); width: min(var(--play-sideways), 100% - 2 * var(--gap)); gap: var(--space-2); }
     header, .controls, footer { display: flex; align-items: center; gap: var(--space-3); }
     header strong { flex: none; }
-    h2 { min-width: 0; }
+    header h2 { flex: 1; min-width: 0; overflow-wrap: anywhere; }
     .controls { flex-wrap: wrap; }
     .controls { align-items: stretch; gap: var(--space-2); }
     .maker { flex: 0 0 100%; }

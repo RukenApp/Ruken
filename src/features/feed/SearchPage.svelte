@@ -167,6 +167,7 @@
   .people :global(.person) { padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-tile); background: var(--felt-raised); }
   .people :global(.person + .person) { margin-top: var(--space-2); }
   .people :global(.who) { flex: 1 1 min-content; }
+  .people :global(.words) { display: flex; flex: 1; flex-direction: column; }
   .people :global(.words b), .people :global(.words span) { overflow-wrap: break-word; }
   .people :global(.follow) { flex: none; padding-inline: var(--space-3); background: var(--pay); box-shadow: none; }
   .people :global(.follow.on) { background: var(--felt); }

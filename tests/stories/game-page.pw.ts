@@ -114,6 +114,14 @@ test("the review form keeps Post in view, and Play's menu gives its buttons one 
   const boxes = await buttons.evaluateAll(all => all.map(el => el.getBoundingClientRect()).map(({ y, width }) => [Math.round(y), Math.round(width)]));
   expect(boxes.length).toBeGreaterThan(1);
   for (const box of boxes) expect(box).toEqual(boxes[0]!);
+  // A long name wraps beside "Game paused", and the menu doesn't scroll sideways.
+  const card = page.locator("[data-play-card]");
+  await card.locator("h2").evaluate(el => { el.textContent = "The Extraordinary Adventures of Moss and Orbit Hop!"; });
+  for (const size of [{ width: 844, height: 390 }, { width: 667, height: 375 }, { width: 568, height: 320 }]) {
+    await page.setViewportSize(size);
+    expect(await card.evaluate(el => el.scrollWidth - el.clientWidth), size.width + " wide").toBeLessThanOrEqual(0);
+    await expect(card.locator("header strong")).toHaveCSS("flex-shrink", "0");
+  }
 });
 
 test("the taste card keeps Report under its rows, from the left", async ({ page }) => {
@@ -175,6 +183,17 @@ test("a name in Search keeps its words whole beside Following on the narrowest p
       });
     }, name);
     expect(lines, name).toEqual([1, 1]);
+  }
+  // One word too long for the row breaks inside its card.
+  await page.locator(".person .words").first().evaluate(el => {
+    el.children[0]!.textContent = "M".repeat(40);
+    el.children[1]!.textContent = "@" + "m".repeat(30);
+  });
+  const card = (await page.locator(".person").first().boundingBox())!;
+  for (const words of await page.locator(".person").first().locator(".words > *").all()) {
+    const box = (await words.boundingBox())!;
+    expect(box.x + box.width).toBeLessThanOrEqual(card.x + card.width);
+    expect(await words.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
   }
 });
 
