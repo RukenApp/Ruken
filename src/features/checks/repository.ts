@@ -333,14 +333,14 @@ export function checksRepository(clock: Clock, db = prisma()) {
      * A pass to play the game with what waits in it, made with its line, on the version its checker looks at. The line is about
      * what waits. It is about the game when its own waiting version is played, so the AI's call on that sees a person opened it.
      */
-    lookListing: (by: Decider, id: string, version: number, play: Parameters<typeof reviewLook>[0]) => db.$transaction(async tx => {
+    lookListing: (by: Decider, id: string, version: number, play: Parameters<typeof reviewLook>[0], runs?: boolean) => db.$transaction(async tx => {
       const { kind, gameId, press } = await answering(tx, by, id, version), at = now();
       const game = await tx.game.findUniqueOrThrow({ where: { id: gameId }, select: playable }), pull = versionToPlay(game);
       if (!pull) throw new GameError(pickSellingWords("en").check.noGame, 409);
-      const url = await reviewLook(play, by.actorId, { id: gameId, publicId: game.publicId }, pull, +at, playRepository(tx as PrismaClient));
-      if (url) await appendRecord(tx, { actor: "person", ...press, at, room: "games", ...game.livePull ? { action: "listing.look", subjectKind: kind, subjectId: id }
+      const made = await reviewLook(play, by.actorId, { id: gameId, publicId: game.publicId }, pull, +at, playRepository(tx as PrismaClient), runs);
+      if (made?.url) await appendRecord(tx, { actor: "person", ...press, at, room: "games", ...game.livePull ? { action: "listing.look", subjectKind: kind, subjectId: id }
         : { action: "game.look", subjectKind: "game", subjectId: gameId, detail: { listing: id } } });
-      return url;
+      return made;
     }),
     /**
      * One answer about an extra or an achievement, on the version its checker looked at. The answer, what it changes and its line
@@ -373,12 +373,12 @@ export function checksRepository(clock: Clock, db = prisma()) {
     }, { timeout: DECISION_MS }),
     whoseGame: (slug: string) => whoseGame(db, { slug }),
     /** A pass to play what waits, made with its line. It holds the game, so the AI's own call on it sees that a person opened it. */
-    look: (by: Decider | null, lineFor: (press: Press | null) => NewLine, ...[play, userId, game, pull, at]: Parameters<typeof reviewLook>) => db.$transaction(async tx => {
+    look: (by: Decider | null, lineFor: (press: Press | null) => NewLine, runs: boolean, ...[play, userId, game, pull, at]: Parameters<typeof reviewLook>) => db.$transaction(async tx => {
       await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${game.id} FOR UPDATE`;
       const line = lineFor(by && await pressOn(tx, by, game.id, "check"));
-      const url = await reviewLook(play, userId, game, pull, at, playRepository(tx as PrismaClient));
-      if (url) await appendRecord(tx, line);
-      return url;
+      const made = await reviewLook(play, userId, game, pull, at, playRepository(tx as PrismaClient), runs);
+      if (made?.url) await appendRecord(tx, line);
+      return made;
     }),
     limit: (userId: string) => actionLimit(createRateLimiter(db, clock), userId),
     sentDays: () => db.decisionDay.findMany({ select: { day: true } }),

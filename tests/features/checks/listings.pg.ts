@@ -125,6 +125,11 @@ it("opens the version players have, or the one that waits while there is none, a
     const looks = () => db.staffRecord.findMany({ where: { actorId: { in: players } } }), all = () => db.staffRecord.count(), kept = await all();
     expect((await looks()).toSorted((a, b) => players.indexOf(a.actorId!) - players.indexOf(b.actorId!))).toMatchObject([{ ...about, actorId: players[0] }, { ...about, actorId: players[1] },
       { ...line, actorId: players[2], action: "game.look", subjectKind: "game", subjectId: gameId, detail: { listing: sky.id } }]);
+    // An Unreal game their browser can't run isn't opened: no pass, and no line that they played it.
+    const file = await db.gameFile.create({ data: { pullId: next, path: "Frog/Binaries/Wasm/Frog.wasm", bytes: 1, contentType: "application/wasm" } }), wrote = await all(), passes = await db.playPass.count();
+    expect(await checks.lookListing(pressBy(staff), sky.id, 1, false)).toEqual({ look: undefined, threads: true });
+    expect([await all(), await db.playPass.count()]).toEqual([wrote, passes]);
+    await db.gameFile.delete({ where: { id: file.id } });
     await expect(look(staff, 2)).rejects.toMatchObject(OLD);
     await db.staffAssignment.create({ data: { userId: maker, role: "curator" } });
     await expect(look(maker)).rejects.toMatchObject(GONE);

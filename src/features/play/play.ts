@@ -36,13 +36,15 @@ export function reportLoadFailure(viewer: Pick<PlayViewer, "userId" | "ageBand">
   return playRepository().reportBroken(viewer, gameId, new Date(systemClock.epochMs()));
 }
 
-/** Staff get a pass for the waiting pull, without starting a counted play session. `rows` can be in the caller's transaction. */
+/** Staff get a pass for the waiting pull, without starting a counted play session. `rows` can be in the caller's transaction.
+ * With `runs` false their browser can't run an Unreal game. They get no address for one then, so it never counts as played. */
 export async function reviewLook(play: AppRoot["play"], userId: string, game: { id: string; publicId: string },
-  pull: { id: string; connectHosts: string[] }, now: number, rows = playRepository()) {
+  pull: { id: string; connectHosts: string[] }, now: number, rows = playRepository(), runs = true) {
   const url = gameAddress({ ...play, address: name => play.gameAddressPattern.replace("{name}", name) }, game.publicId);
   if (!url) return null;
+  if (!runs && await rows.usesThreads(pull.id)) return { url: null, threads: true };
   const owner = { userId, gameId: game.id, pullId: pull.id };
-  const { pass } = await passFor(rows, owner, game.publicId, pull.connectHosts, play.passSecret, now);
+  const { pass, threads } = await passFor(rows, owner, game.publicId, pull.connectHosts, play.passSecret, now);
   url.pathname = url.pathname.replace(/\/$/, "") + `/${pass}/`;
-  return url.href;
+  return { url: url.href, threads };
 }

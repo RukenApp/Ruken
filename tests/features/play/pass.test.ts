@@ -42,6 +42,14 @@ describe("a play pass", () => {
     expect(Object.keys(payload).sort()).toEqual(["c", "exp", "g", "i", "p"]);
   });
 
+  it("says that a game runs on threads, and says nothing of it for any other game", () => {
+    const pass = makePass({ ...claims, threads: true }, "s");
+    expect(checkPass(pass, "s", 0)).toEqual({ ...claims, threads: true });
+    expect(makePass({ ...claims, threads: undefined } as unknown as PassClaims, "s")).toBe(makePass(claims, "s"));
+    expect(checkPass(signed({ ...GOOD, t: 1 }), "s", 0)?.threads).toBe(true);
+    expect(checkPass(signed({ ...GOOD, t: "yes" }), "s", 0)).toBeNull();
+  });
+
   it("makes the same pass from the same claims", () => {
     expect(makePass(claims, "s")).toBe(makePass({ ...claims }, "s"));
   });
