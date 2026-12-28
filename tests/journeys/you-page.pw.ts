@@ -189,8 +189,9 @@ test("Your feed shows what it learned, takes a chip off, turns learning off, and
     await db.user.update({ where: { id }, data: { adultOn: new Date("2029-01-01") } });
     await openApp(page, "/me/feed");
     await waitForState(feed, "waiting-for-parent");
-    const locked = feed.locator('[inert] [role="switch"]');
-    await expect(locked).toBeVisible();
+    // It can't be pressed, and a screen reader still reads what it waits for.
+    const locked = feed.getByRole("switch", { name: "A parent says yes first" });
+    await expect(locked).toBeDisabled();
     await expect(locked).toHaveAttribute("aria-checked", "false");
     await expect(chip("Cute")).toHaveCount(0);
   } finally { await finish(); }

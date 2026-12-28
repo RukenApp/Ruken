@@ -180,7 +180,9 @@
   @media (orientation: landscape) and (max-height: 31.25rem) {
     .rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
     .rows :global(.row) { min-height: var(--target-small); padding: var(--space-1) var(--space-3); border-top: 0; font-size: var(--text-sm); }
-    .rows :global(.value) { display: none; }
+    /* No room for the values. A screen reader still reads them. */
+    .rows :global(.row) { position: relative; }
+    .rows :global(.value) { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
     .pair:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>
