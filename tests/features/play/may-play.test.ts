@@ -111,6 +111,8 @@ describe("mayPlay", () => {
     // What they play never counts for pay either.
     for (const looker of [{ ...adult, ...on("numbers") }, { ...teen, ...on("numbers") }]) {
       expect(mayPlay(update, looker)).toMatchObject({ basis: "own_game", pullId: "p1" });
+      // Not by a playtester's try either.
+      expect(mayPlay(update, { ...looker, isPlaytester: true, tries: true })).toMatchObject({ basis: "own_game", pullId: "p1" });
       for (const state of ["draft", "sent_back", "checking"]) expect(mayPlay({ ...update, state, livePullId: null }, looker)).toEqual({ refused: "missing" });
       expect(mayPlay({ ...update, releasedAt: new Date(1000) }, looker, new Date(999))).toEqual({ refused: "not-out" });
     }

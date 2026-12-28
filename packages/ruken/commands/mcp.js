@@ -45,7 +45,7 @@ const inputs = {
   "post list": "game", post: "game title body --picture --tellFollowers", "post change": "game id title body --picture --tellFollowers", "post delete": "game id",
   look: "game", "look set": "game set font order?", "look banner": "game file",
   money: "", "money statement": "statement", "money shares": "", "money ask": "statement line words",
-  numbers: "game days?", playtesters: "game", "playtesters on": "game", "playtesters off": "game",
+  numbers: "game days?", try: "game", playtesters: "game", "playtesters on": "game", "playtesters off": "game",
   "playtesters invite": "game --new", "playtesters yes": "game handle", "playtesters no": "game handle",
   "playtesters remove": "game handle", page: "", "page banner": "game? file", "page set": "field? value? --sections", "page photo": "file",
   "page colours": "", "page put-back": "", links: "", "links add": "title url kind?", "links set": "id title url kind?",

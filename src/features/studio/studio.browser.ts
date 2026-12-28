@@ -3,6 +3,7 @@ export { default as YourGames } from "./YourGames.svelte";
 export { default as QuestionScreen } from "./QuestionScreen.svelte";
 export { default as MakerDeal } from "./MakerDeal.svelte";
 export { default as CheckList } from "./CheckList.svelte";
+export { default as TryFirst } from "./TryFirst.svelte";
 export { default as MachineReport } from "./MachineReport.svelte";
 export { default as FixList } from "./FixList.svelte";
 export { default as AcceptedScreen } from "./AcceptedScreen.svelte";
