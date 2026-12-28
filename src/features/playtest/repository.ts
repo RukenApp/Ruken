@@ -6,7 +6,7 @@ import { actionLimit, fingerprint, receipted } from "../actions/actions.ts";
 import { friendOf } from "../sends/sends.ts";
 import { eligible } from "./eligible.ts";
 import { visibleAges } from "../games/games.ts";
-import type { PlaytestStore } from "./ports.ts";
+import type { PlaytestStore, TryStore } from "./ports.ts";
 
 const fields = {
   id: true, slug: true, name: true, makerUserId: true, state: true, releasedAt: true,
@@ -143,3 +143,16 @@ export const readPlaytests: import("./ports.ts").ReadPlaytests = async viewer =>
   });
   return rows.map(({ state, game }) => ({ state: state === "in" ? "in" : "asked", game }));
 };
+
+export function tryRepository(): TryStore {
+  const links = prisma().tryLink;
+  return {
+    linkOf: gameId => links.findUnique({ where: { gameId } }),
+    async make(gameId, link, old) {
+      if (old) await links.updateMany({ where: { gameId, token: old }, data: link });
+      else await links.createMany({ data: { gameId, ...link }, skipDuplicates: true });
+      return links.findUniqueOrThrow({ where: { gameId } });
+    },
+    find: token => links.findUnique({ where: { token }, select: { madeAt: true, game: { select: { slug: true, state: true, releasedAt: true, ageRating: true, contentMarks: true, heldContentMarks: true } } } }),
+  };
+}

@@ -256,6 +256,12 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - On that same moment the game is in its wishlisters' inbox, and in a text to those who asked: `tests/features/texts/texts.pg.ts`.
 - A game that comes off Ruken before it is out: `tests/journeys/studio/playtest-off.pw.ts` › `a playtest stops while its game is off Ruken, and goes on when the game is back`
 
+## Try it first (slice 4b)
+
+- The maker's link, Copy, playing with the bar, the link once it has stopped, a new one, and a draft's link for a stranger: `tests/journeys/tries.pw.ts` › `a maker tries a game before it is sent, on this screen or by its link, and makes a new link when the old one stops`
+- A playtester plays the newest files, nothing they earn is sent, and anyone else sees who can play and can ask to: `tests/journeys/tries.pw.ts` › `a playtester plays the newest files by the link, and anyone else can ask to`
+- Who a link opens for, the seven days, the stricter age, and files that were sent back: `tests/features/playtest/tries.pg.ts`.
+
 ## Studio and adding a game (slice 4)
 
 The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission and live game flow from a computer. The [parity test](../../tests/packages/ruken-parity.test.ts) checks maker actions against the command list.
@@ -266,6 +272,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - Default answers and exact release times: `tests/journeys/studio-questions.pw.ts` › `Next accepts the default content answers and a saved release minute stays selected`
 - GitHub connect, the copy, and its refusals: `tests/journeys/studio-files.pw.ts` › `a maker connects GitHub, picks a project, copies the game, and sees each refusal`
 - A .zip from a computer, its refusals, Stop, and a lost connection: `tests/journeys/studio/versions.pw.ts` › `a maker with no GitHub sends a .zip, sees why one can't be used, stops one, tries a lost one again, and plays the game`
+- The Short guide for each engine beside Made with: `tests/journeys/studio-files.pw.ts` › `each engine's Short guide opens beside the question, and what was typed there stays`
 - Clips and pictures go up, are measured, and are counted: `tests/journeys/studio-clips.pw.ts` › `clips of 15 to 60 seconds and three pictures go up, a long clip is refused, and the fifth is the most`
 - Stop, a lost connection and Remove: `tests/journeys/studio/uploads.pw.ts` › `a clip is stopped on its way, sent again after a lost connection, and removed`
 - The maker deal, the check, and Send for a check: `tests/journeys/studio-send.pw.ts` › `a maker agrees to the deal, tries the game, reads the machine's report, and sends it for a check`
@@ -382,6 +389,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/help.pw.ts` › `a word with no answer says so and leads back to the topics`
 - `tests/journeys/help.pw.ts` › `every guide is listed on the help page and opens`
 - `tests/journeys/help.pw.ts` › `the guide needs no account, and its how-tos come back to it`
+- `tests/journeys/help.pw.ts` › `the guide for each game engine says how to export, and leads back to the guide`
 - `tests/journeys/help.pw.ts` › `How the feed works opens at its old address and says what Ruken never does`
 - `tests/journeys/help.pw.ts` › `an answer that does not exist shows the way back to Help`
 - `tests/journeys/help.pw.ts` › `every link on Help goes somewhere`

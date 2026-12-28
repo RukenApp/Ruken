@@ -12,15 +12,20 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickVersionWords } from "../../lib/words/versions/index.ts";
   import ZipUpload from "./versions/ZipUpload.svelte";
+  import { pickTryWords } from "../../lib/words/tries/index.ts";
+  import { guides } from "../../lib/guides.ts";
+  import Icon from "../../lib/ui/Icon.svelte";
   import { chips, post, type Form, type Project } from "./answers.ts";
 
   let { form = $bindable(), projects, saving, copied, problem, sending = $bindable(false) }: {
     form: Form; /** A .zip is on its way. */ sending?: boolean; projects: Project[]; saving: boolean; copied: boolean; problem: string;
   } = $props();
-  const { studio: w, gameFiles: g, questions: q } = pickMakerWords(getWords().locale);
+  const { studio: w, gameFiles: g, questions: q } = pickMakerWords(getWords().locale), t = pickTryWords(getWords().locale);
   const { zip } = pickVersionWords(getWords().locale);
   let branches = $state<string[]>([]);
   let issue = $state("");
+  const guide = $derived(form.madeWith in guides ? guides[form.madeWith as keyof typeof guides] : undefined);
+  const help = $derived("/help/" + (guide ?? "topic/making"));
   const status = $derived(form.source === "zip" ? "zip" : saving ? "copying" : issue ? "failed" : problem ? "refused" : copied ? "copied" :
     !projects.length ? "not-linked" : form.repoFullName ? "pick-branch" : "pick-project");
   function select(repo: string) {
@@ -79,7 +84,11 @@
   <div class="group">
     <h2>{q.madeWith}</h2>
     <Chips label={q.madeWith} chips={chips(q.tools)} value={[form.madeWith]} onpick={id => form.madeWith = id} />
-    {#if form.madeWith}<p class="hint">{q.hints[form.madeWith as keyof typeof q.hints]}</p>{/if}
+    {#if form.madeWith}
+      <p class="hint">{q.hints[form.madeWith as keyof typeof q.hints]}</p>
+      <!-- In a tab of its own, so nothing they typed here is lost. -->
+      <a target="_blank" rel="noopener" href={resolve(help)}>{guide ? t.guide : t.askUs}<Icon name="next" /></a>
+    {/if}
   </div>
   <TextArea label={w.sites(form.name)} bind:value={form.hosts} hint={w.hosts} rows={2} />
   {#if form.source === "zip"}<!-- The .zip says itself how it went. -->

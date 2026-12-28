@@ -25,7 +25,7 @@ Only here:
 | **ClipSlots** | upright clips, wide clips, pictures, each with a count and a most | `#q-clips`, `#clips` |
 | **ContentQuestions** | "What's in <game>?": eight topics, each a choice, which sets the age mark | `#q-age` |
 | **VersionList** | versions with Go back to this, Go forward to this, Send to everyone; the versions players pick from | `#versions` |
-| **PreviewLink** | "Try it first": a link to try the game on a phone before it is checked | `#preview` |
+| **TryFirst** | "Try it first": a link to try the game on a phone before it is checked. It works for 7 days, for the maker and the playtesters | `#preview` |
 | **PlaytesterLists** | Asking, Invited, Playing; Let <name> play, No, Stop, Take back | `#testers` |
 | **StoreList**, **ExtraPage**, **BundleMaker**, **SaleMaker** | the game's store: extras and the pass with what sold, a bundle, a sale with days and percent off | `#r-store`, `#x-one`, `#bundle`, `#sale` |
 | **AchievementList** and **AchievementPage** | each with how many players have it, the name the game uses (Copy), Retire | `#r-ach`, `#a-one` |
