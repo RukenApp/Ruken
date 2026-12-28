@@ -993,7 +993,6 @@ export async function noteLines(db: Db, { id: gameId, makerUserId }: Whose, hand
   }
 }
 
-const waits = (gameId: string) => ({ gameId, outAt: null, undoneAt: null });
 /** What makes two lines about the same thing: an extra's place in the store stands apart from what it says. */
 const aboutLine = (row: { gameId: string; what: string; subjectId: string | null; after: unknown }) =>
   [row.gameId, row.what, row.subjectId, !!row.after && typeof row.after === "object" && "off" in row.after].join();
@@ -1014,11 +1013,14 @@ async function waitingNow(db: Db, gameId: string, which: Prisma.GameChangeWhereI
 async function noteTakenBack(db: Db, gameId: string, which: Prisma.GameChangeWhereInput, undoneAt: Date) {
   if (!keepsHistory()) return;
   // What was written over before the last that players got was over by then.
-  const got = await db.gameChange.groupBy({ by: ["what", "subjectId"], where: { AND: [{ gameId, outAt: { not: null } }, which] }, _max: { id: true } });
-  if (got.length) which = { AND: [which, { NOT: { OR: got.map(({ what, subjectId, _max }) => ({ what, subjectId, id: { lt: _max.id! } })) } }] };
-  const undos = { AND: [waits(gameId), which], isUndo: true }, kept = (await db.gameChange.findMany({ where: undos, select: { undoesId: true } })).flatMap(({ undoesId }) => undoesId ?? []);
-  await db.gameChange.deleteMany({ where: undos });
-  await db.gameChange.updateMany({ where: { AND: [waits(gameId), which] }, data: { undoneAt } });
+  const got = new Set<string>(), over: { id: number; isUndo: boolean; undoesId: number | null }[] = [];
+  for (const line of await db.gameChange.findMany({ where: { AND: [{ gameId }, which] }, orderBy: { id: "desc" }, select: { id: true, gameId: true, what: true, subjectId: true, after: true, outAt: true, undoneAt: true, isUndo: true, undoesId: true } })) {
+    if (line.outAt) got.add(aboutLine(line));
+    else if (!line.undoneAt && !got.has(aboutLine(line))) over.push(line);
+  }
+  const undos = over.filter(({ isUndo }) => isUndo), kept = undos.flatMap(({ undoesId }) => undoesId ?? []);
+  await db.gameChange.deleteMany({ where: { id: { in: undos.map(({ id }) => id) } } });
+  await db.gameChange.updateMany({ where: { id: { in: over.filter(({ isUndo }) => !isUndo).map(({ id }) => id) } }, data: { undoneAt } });
   // Players go on having what such an undo was to take away, so it can be undone again.
   await db.gameChange.updateMany({ where: { id: { in: kept }, outAt: { not: null } }, data: { undoneAt: null } });
 }

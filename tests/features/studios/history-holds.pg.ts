@@ -6,6 +6,8 @@ import { fakeGitHub, previewConnection, sampleRepo } from "../../../src/features
 import * as githubAdapter from "../../../src/features/gamefiles/github.ts";
 import { gameFilesRepository, sendFromGitHub, setGitHubSend } from "../../../src/features/gamefiles/gamefiles.ts";
 import { applyDecision, createGames, gamesRepository, HISTORY_DAYS, historyOf, ownGameOr404, sweepHistory, undoTakeDown, updatesOf } from "../../../src/features/games/games.ts";
+import { acceptExtra } from "../../../src/features/store/selling-repository.ts";
+import { makingExtras } from "../../../src/features/store/store.ts";
 import { undoLine } from "../../../src/features/studio/studio.ts";
 import { answerInvite, handOf, invite, leaveStudio, startStudio } from "../../../src/features/studios/studios.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
@@ -203,6 +205,39 @@ it("refuses to undo to an 18+ rating that its maker's age wouldn't let them send
   expect((await row()).heldAgeRating).toBeNull();
 }));
 
+/** An extra that players have, and its lines. */
+async function hat(name: string) {
+  const extras = async () => makingExtras(files, await ofMia(), clock), { id: extra } = await (await extras()).add({ name, says: "A hat.", kind: "keep", priceCents: 299 });
+  const accept = async () => {
+    const draft = await db.extraDraft.findFirstOrThrow({ where: { OR: [{ id: extra }, { extraId: extra }] } });
+    await db.extraDraft.update({ where: { id: draft.id }, data: { version: { increment: 1 } } });
+    await db.$transaction(tx => acceptExtra(tx as never, draft.id, new Date(clock.epochMs())));
+  };
+  await accept();
+  return { accept, change: async (priceCents: number) => (await extras()).change({ id: extra }, { priceCents }), takeOut: async () => (await extras()).setOff({ id: extra }, true), takeBack: async () => (await extras()).remove({ id: extra }),
+    lines: async () => (await list()).filter(({ subjectId }) => subjectId === extra) };
+}
+it("takes back a price that waits, also when the extra was taken out of the store after it", inside(async () => {
+  const one = await hat("Green hat");
+  await one.change(499);
+  await one.takeOut();
+  await one.takeBack();
+  expect((await one.lines()).map(({ waits, undone }) => [waits, undone])).toEqual([[false, false], [false, true], [false, false]]);
+}));
+it("can undo a price again once its undo was taken back, also when the extra was taken out of the store after it", inside(async () => {
+  const one = await hat("Red hat");
+  await one.change(499);
+  await one.change(399);
+  await one.accept();
+  const line = (await one.lines())[0]!;
+  // As when somebody else had written over a price that players never had, so going back to it waits.
+  await db.gameChange.update({ where: { id: line.id }, data: { wasOut: false } });
+  await undo(line.id);
+  await one.takeOut();
+  await one.takeBack();
+  expect((await one.lines()).find(({ id }) => id === line.id)).toMatchObject({ undone: false });
+}));
+
 it("writes down files that came without being sent: a new .zip, and newer ones from the same place", inside(async () => {
   const { slug: made } = await mias().createGame(fern, "Zip game"), land = async (pull: string, zip: string, sha = "a") => gameFilesRepository().withPull({ ...await ownGameOr404(mias(), made, fern), send: false }, clock, store =>
     store.land({ id: pull, commitSha: sha.repeat(40), title: "t", fileCount: 1, totalBytes: 5 }, [{ path: "index.html", bytes: 5, contentType: "text/html" }], { outsideHosts: [], unlistedHosts: [], flags: [], saidOffline: false }, zip));
@@ -251,6 +286,16 @@ it("tries fixed files again when GitHub was down for them, whatever was wrong wi
   answers();
   expect(await run()).toBe(1);
   expect((await row()).pendingSince).not.toBeNull();
+}));
+
+it("takes nothing along that someone changed while it asked GitHub", inside(async () => {
+  await newFiles("7");
+  answers({ commitOf: async () => {
+    if (!(await row()).heldAnswers) await save(leos(), "about", { about: "Leo's unread words." });
+    return { ...said, title: "New" };
+  } });
+  await run();
+  expect(await row()).toMatchObject({ pendingSince: null, heldAnswers: { about: "Leo's unread words." } });
 }));
 
 it("sends nothing once it is turned off, also while it is at work", inside(async () => {

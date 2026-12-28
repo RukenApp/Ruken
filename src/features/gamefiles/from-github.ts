@@ -43,7 +43,8 @@ export async function sendFromGitHub(root: Pick<AppRoot, "auth" | "github" | "fi
       if (!ready || !isWhole(ready, clock)) continue;
       sent++;
       try {
-        await files.pull(ready, async tx => {
+        // As it was before anybody was asked, so what someone changed since stops it.
+        await files.pull(game, async tx => {
           await stillOpen(tx);
           if (!await holdsGitHubSend(tx, makerId, byId)) throw new GameError("GitHub was turned off", 409);
         }, true);
