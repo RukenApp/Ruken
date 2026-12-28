@@ -1,7 +1,7 @@
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { settingsFixture } from "../../support/settings.ts";
 import { openApp } from "../../support/phone.ts";
-import { waitForState } from "../../support/wait.ts";
+import { pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 type Person = Awaited<ReturnType<typeof someone>>;
@@ -15,7 +15,11 @@ async function someone(page: Page, info: TestInfo, area: string, name: string) {
 const other = async (page: Page, info: TestInfo, area: string, name: string) =>
   someone(await (await page.context().browser()!.newContext({ baseURL: info.project.use.baseURL, viewport: page.viewportSize() })).newPage(), info, area, name);
 /** Where nothing is left to scroll under the menu, which is along the bottom of an upright phone and the top of one on its side. */
-const clearOfMenu = (page: Page) => page.evaluate(() => scrollTo({ top: innerHeight > innerWidth ? document.documentElement.scrollHeight : 0, behavior: "instant" }));
+const clearOfMenu = async (page: Page) => {
+  // A page that just opened can still grow, and what was its end is then under the menu again.
+  await pageHasSettled(page);
+  await page.evaluate(() => scrollTo({ top: innerHeight > innerWidth ? document.documentElement.scrollHeight : 0, behavior: "instant" }));
+};
 /** A studio of theirs, as starting one leaves it. */
 async function studioOf({ db, id }: Person, name: string) {
   const at = new Date(Date.now() - 60_000);
