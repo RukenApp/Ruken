@@ -76,7 +76,7 @@ Claude is also called with plain `fetch`, behind the existing `Writer` port in `
 | Staff: Help list, one chat, switches | `staff.html#helpq`, `#chat1`, `#switches` | A switch row for each app feature, copied from the rows there |
 | Get the apps, store pages, alerts, open in the app, no connection | `site.html#apps`, `#listing`, `#push`, `#openapp`, `#offapp` | — |
 | Buying and joining through a store, Restore purchases | `site.html#storebuy`, `join.html#join.app`, `profile.html#player.mine.smem.restored` | — |
-| Computer app | The screens are the website's. "A new version is ready" and "This version is too old" are drawn, not approved yet: `site.html#newver` (`.getting` `.updfail` `.byhand` `.updated`) and `#oldver` (`.getting` `.updfail` `.byhand`) | The owner's yes to the two drawings |
+| Computer app | The screens are the website's. "A new version is ready" and "This version is too old" were approved 2026-12-28: `site.html#newver` (`.getting` `.updfail` `.byhand` `.updated`) and `#oldver` (`.getting` `.updfail` `.byhand`) | — |
 
 A renewal reminder is in the plan but isn't among the mockup's four switches. Membership is $0 and never renews, so it waits for the paid launch.
 
@@ -179,7 +179,7 @@ The website launches first, and the owner says when this starts.
 | 11b | Help chat and the staff Help room | A Claude key before its gate opens |
 | 11c | A game comes out: wishlisters told, playtests end | Nothing |
 | 12a | Phone app, after the trial | A Firebase account; a Mac for iPhone builds |
-| 12b | Computer app | A yes to its two new drawings |
+| 12b | Computer app | Nothing |
 | 12c | Store purchases and switches | Nothing |
 | 12d | The free testing round | The owner's own phone and computer |
 | Paid step | Carriers, stores, signing, second round | The owner's word, once there are users |
