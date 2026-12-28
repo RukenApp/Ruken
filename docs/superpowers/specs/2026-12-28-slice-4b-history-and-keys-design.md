@@ -32,7 +32,7 @@ Pictures of record: `docs/mockups/player/studio.html` (`#studiohome`, `#history`
 
 ## Privacy
 
-The owner has not read these lines yet. `HISTORY_SINCE` is null until they say yes, and until then nothing is written down on ruken.io and the pages, addresses, keys and jobs aren't there. They are `privacy.history` in `src/lib/words/legal/en.ts`:
+The owner approved these lines on 2026-12-28, and `HISTORY_SINCE` opens it in production from that day. What was changed before it went live has no lines.
 
 > When you or your team change a game, we keep what changed, when, and who did it. If it was done with a key made for a helper or a script, we keep the key's name too. If we sent new files from GitHub for them, we keep that. For words, answers, prices, colors and where the files came from, we also keep what was there before. We keep who sent it for a check, when players got it, if we checked it, and if it was undone, when and by whom. Each change stays for up to a year. In a studio, its Owners and the people who can edit can see the changes and who made them. When you leave a team, your name and your keys' names come off the changes there.
 

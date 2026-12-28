@@ -19,8 +19,8 @@ export const editorsOpen = (root: { auth: { production: boolean } }, since: stri
 
 /**
  * The UTC day the live Privacy page first said that Ruken keeps a game's history, and keys for helpers, with the owner's yes to those lines.
- * While it is null nothing is written down in production, and its pages, addresses and keys aren't there.
+ * While it is null nothing is written down in production, and its pages, addresses and keys aren't there. A test holds it to `PRIVACY_CHANGED`.
  */
-export const HISTORY_SINCE: string | null = null;
+export const HISTORY_SINCE: string | null = "2026-12-28";
 /** Whether a game's history is kept and shown, and helpers can have a key with a role. A preview is always open. */
 export const historyOpen = (root: { auth: { production: boolean } }, since: string | null = HISTORY_SINCE, clock = systemClock) => studiosOpen(root, since, clock);

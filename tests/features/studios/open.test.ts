@@ -11,6 +11,11 @@ const production = { auth: { production: true } }, preview = { auth: { productio
 const keep = (team: boolean, editors = false, history = false) => privacyParts(pickLegalWords("en"), { team, editors, history }).find(({ id }) => id === "keep")!.bullets!;
 /** As the owner approved it on 2026-12-28, the same way. */
 const EDITS = "If you change a studio's game, we keep what you changed and when, and the team can see it was you. If an Owner sends a change back, we keep what they wrote until you send it again. When you leave the team, your name comes off what you changed.";
+/** As the owner approved them later that day. */
+const HISTORY = [
+  "When you or your team change a game, we keep what changed, when, and who did it. If it was done with a key made for a helper or a script, we keep the key's name too. If we sent new files from GitHub for them, we keep that. For words, answers, prices, colors and where the files came from, we also keep what was there before. We keep who sent it for a check, when players got it, if we checked it, and if it was undone, when and by whom. Each change stays for up to a year. In a studio, its Owners and the people who can edit can see the changes and who made them. When you leave a team, your name and your keys' names come off the changes there.",
+  "If you make a key for an AI helper or a script, we keep its name, a scrambled copy of the key, which games it is for, what it can do, and when it was made and last used. We delete that when you remove the key, change your password, leave that team or delete your account. The key's name stays on the changes it made for up to a year, or until you leave that team. If you ask us to send new versions from GitHub, we keep who turned that on and when, the newest version we saw, and when we looked. We delete that when it's turned off.",
+];
 /** As the owner approved it on 2026-12-27. A changed letter needs their new yes. */
 const LINE = "If you join a studio's team, we keep that you're on it, what you can do there and when you joined. The team can see your name, photo and what you can do, and so can visitors to the studio's page unless you hide yourself there. An invite is kept until you answer it or it's taken back. When you leave, we delete your place on the team.";
 
@@ -48,9 +53,11 @@ it("lets nobody edit before the day the live Privacy page says what the team see
 it("keeps no history and gives no helper a key before the day the live Privacy page says so", async () => {
   const before = new TestClock("2027-01-30T23:59:59Z"), first = new TestClock("2027-01-31T00:00:00Z"), since = "2027-01-31";
   expect([historyOpen(production, null, first), historyOpen(production, since, before), historyOpen(production, since, first), historyOpen(preview, null, before)]).toEqual([false, false, true, true]);
-  expect(keep(true, true, true).filter(line => !keep(true, true).includes(line))).toEqual([...pickLegalWords("en").privacy.history]);
+  expect(keep(true, true, true).filter(line => !keep(true, true).includes(line))).toEqual(HISTORY);
   const says = async (root: object) => (await load({ locals: { root } } as never) as { history: boolean }).history;
   expect([await says(production), await says(preview)]).toEqual([historyOpen(production), true]);
-  // It gets a day with the owner's yes to those lines, and this then asks for when that was.
-  expect(HISTORY_SINCE).toBeNull();
+  if (HISTORY_SINCE === null) return;
+  expect(HISTORY_SINCE >= EDITORS_SINCE!).toBe(true);
+  expect(PRIVACY_CHANGED.toISOString().slice(0, 10) >= HISTORY_SINCE).toBe(true);
+  expect(OWNER_READ! >= "2026-12-28T21:42:56Z").toBe(true);
 });

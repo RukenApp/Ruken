@@ -7,7 +7,9 @@ import { fakeGitHub, previewConnection, sampleRepo } from "../../../src/features
 import * as githubAdapter from "../../../src/features/gamefiles/github.ts";
 import { gameFilesRepository, githubSendOf, sendFromGitHub, setGitHubSend } from "../../../src/features/gamefiles/gamefiles.ts";
 import { applyDecision, createGames, gamesRepository } from "../../../src/features/games/games.ts";
+import { HISTORY_SINCE } from "../../../src/features/studios/gate.ts";
 import { answerInvite, handOf, invite, leaveStudio, setRole, startStudio } from "../../../src/features/studios/studios.ts";
+import { systemClock } from "../../../src/lib/clock.ts";
 import { databasePerRequest, type PrismaClient } from "../../../src/lib/server/db.ts";
 import { POST as keysOnSite } from "../../../src/routes/api/keys/+server.ts";
 import { GET as history, POST as undo } from "../../../src/routes/api/v1/history/+server.ts";
@@ -135,11 +137,14 @@ it("shows a computer that may do everything its keys, and makes none there that 
   expect((await call(said.key, K, keys)).status).toBe(403);
   expect((await call(computer, K, changeKeys, { method: "POST", body: { do: "remove", name: "build" } })).status).toBe(200);
   expect((await call(computer, K, changeKeys, { method: "POST", body: { do: "remove", name: "build" } })).status).toBe(404);
-  // Until its day there is none of this on ruken.io, and a key from a preview's time opens nothing.
-  const key = await make("mia", fern, "owner", "Early");
+  // Before its day there is none of this on ruken.io, and a key from a preview's time opens nothing.
+  const key = await make("mia", fern, "owner", "Early"), dayBefore = spyOn(systemClock, "epochMs").mockReturnValue(Date.parse(HISTORY_SINCE!) - 1);
   expect((await call(computer, K, keys, { production: true })).status).toBe(404);
   expect((await call(computer, "/api/v1/history", history, { production: true })).status).toBe(404);
   expect((await call(key, "/api/v1/games", list, { production: true })).status).toBe(403);
+  dayBefore.mockRestore();
+  expect((await call(computer, K, keys, { production: true })).status).toBe(200);
+  expect((await call(key, "/api/v1/games", list, { production: true })).status).toBe(200);
 });
 
 it("signs a key out by itself, stops one that lay unused, and keeps at most 20", inside(async () => {
