@@ -6,7 +6,7 @@ import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
 import { isHeld, nextPosition, PICTURES_MOST, randomKey, storeUpload, uploadBytes } from "./media.ts";
 import type { MakerGame } from "./ports.ts";
-import { mediaRepository } from "./repository.ts";
+import { mayTakeOut, mediaRepository } from "./repository.ts";
 
 const w = pickMakerWords("en").media;
 export const PICTURE_MAX_BYTES = 5_000_000;
@@ -83,6 +83,7 @@ export function picturesOf(files: FileStore, owner: MakerGame, clock: Clock = sy
       const { game, item, held, unused } = await repo.edit(owner, "pictures", clock, async (store, game) => {
         const rows = await store.pictures();
         const held = isHeld(rows, key);
+        mayTakeOut(game, !held);
         if (!held && (game.state === "live" || game.state === "waiting") && rows.public.length <= 3) throw new GameError(w.keepPictures);
         const item = (held ? rows.held : rows.public).find(row => row.key === key)!;
         const unused = await store.removePicture(held, key);

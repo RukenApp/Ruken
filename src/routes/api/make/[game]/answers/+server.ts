@@ -10,7 +10,7 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
   if (!viewer) return new Response(null, { status: 401 });
   const { userId } = viewer;
   const slug = params.game;
-  return makerRequest(slug, userId, async (games, was) => {
+  return makerRequest(slug, locals, async (games, was) => {
     const input = await bodyOf(request);
     // New files for a game that waits go to a person as they are.
     if (input.question === "files" && was.pendingSince) await newGamesOpen();

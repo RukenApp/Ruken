@@ -25,6 +25,7 @@ Questions to a maker. When you ask a maker for help, the maker's team can read y
 You can report anyone's page. We keep which page, your reason, any words you wrote and when. Only staff read the report. You can choose to mute the person once the report goes through.
 Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.
 If you join a studio's team, we keep that you're on it, what you can do there and when you joined. The team can see your name, photo and what you can do, and so can visitors to the studio's page unless you hide yourself there. An invite is kept until you answer it or it's taken back. When you leave, we delete your place on the team.
+If you change a studio's game, we keep what you changed and when, and the team can see it was you. If an Owner sends a change back, we keep what they wrote until you send it again. When you leave the team, your name comes off what you changed.
 Keeping your account safe
 We count tries from each internet address for a short time, to slow down people who guess passwords.
 If someone types the wrong password for a number too many times, we pause sign-in for that number for an hour. We keep the number scrambled for this.

@@ -20,6 +20,7 @@
   ];
   const invitation = { id: fern.id, studio: "Pixel Fern", by: "Mia", role: "numbers" as const, young: false, people: [{ name: "Mia", photo: null }, { name: "Leo", photo: null }] };
   const paused: HeldTeam = { id: fern.id, name: "Pixel Fern", until: new Date("2027-01-31T18:00:00Z"), reason: "copied", last: false };
+  const editors: TeamView = { ...fern, people: [...fern.people.slice(0, 1), person("leo", "Leo", "edit"), fern.people[2]!] };
   const teen: TeamView = { ...looks, people: [person("leo", "Leo", "numbers", { you: true, shown: false, young: true }), person("mia", "Mia", "owner")] };
 </script>
 
@@ -46,6 +47,10 @@
 <Story asChild name="an invite to nobody"><TeamPage {...team} team={fern} sample={{ open: "invite", problem: "person" }} /></Story>
 <Story asChild name="what someone can do"><TeamPage {...team} team={fern} sample={{ open: "role", who: "leo" }} /></Story>
 <Story asChild name="what someone under 18 can do"><TeamPage {...team} team={fern} sample={{ open: "role", who: "sam" }} /></Story>
+<Story asChild name="the team, where someone can edit"><TeamPage {...team} team={editors} edits /></Story>
+<Story asChild name="an invite to edit"><TeamPage {...team} team={editors} edits sample={{ open: "invite" }} /></Story>
+<Story asChild name="what someone who can edit can do"><TeamPage {...team} team={editors} edits sample={{ open: "role", who: "leo" }} /></Story>
+<Story asChild name="what someone under 18 can do, beside editing"><TeamPage {...team} team={editors} edits sample={{ open: "role", who: "sam" }} /></Story>
 <Story asChild name="making someone an Owner"><TeamPage {...team} team={fern} sample={{ open: "owner", who: "leo" }} /></Story>
 <Story asChild name="removing someone"><TeamPage {...team} team={fern} sample={{ open: "remove", who: "leo" }} /></Story>
 <Story asChild name="removing someone who just left"><TeamPage {...team} team={fern} sample={{ open: "remove", who: "leo", problem: "gone" }} /></Story>
@@ -54,6 +59,7 @@
 <Story asChild name="who takes over, with nobody else"><TeamPage {...team} team={alone} sample={{ open: "who" }} /></Story>
 <Story asChild name="closing the studio"><TeamPage {...team} team={alone} sample={{ open: "close" }} /></Story>
 <Story asChild name="asked to join"><JoinStudio {...page} {invitation} /></Story>
+<Story asChild name="asked to edit"><JoinStudio {...page} invitation={{ ...invitation, role: "edit" }} /></Story>
 <Story asChild name="asked to join, under 18"><JoinStudio {...page} invitation={{ ...invitation, young: true }} /></Story>
 <Story asChild name="asked to be an Owner"><JoinStudio {...page} invitation={{ ...invitation, role: "owner", studio: long, by: long, people: [] }} /></Story>
 <Story asChild name="an invite that was taken back"><JoinStudio {...page} invitation={null} /></Story>

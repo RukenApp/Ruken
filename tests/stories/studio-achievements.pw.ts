@@ -14,6 +14,9 @@ const MAIN: Record<string, string> = {
   "achievement sent back": SEND, "achievement changed after it was sent": SEND, "achievement failed": SEND, "achievement with a change": SEND,
   "achievement with a change sent back, long": SEND, "question name": "Next", "question name, going on": "Next", "question name with no code in it": "Next",
   "question how": "Next", "question secret": SEND, "question how, changing it": "Save", "home of a game that is off": "Put it back on Ruken",
+  "room with ones for an Owner": "Add an achievement", "achievement for an Owner to say yes to": "Yes, send it for a check",
+  "achievement for someone who can edit": "Ask an Owner to OK it", "achievement sent back by an Owner": "Ask again",
+  "achievement being checked, for someone who can edit": "Back to Achievements",
 };
 
 for (const story of stories)

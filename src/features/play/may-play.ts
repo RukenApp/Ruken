@@ -1,5 +1,5 @@
 import { systemClock } from "../../lib/clock.ts";
-import { isTheirs, ownsAs, type Viewer } from "../accounts/accounts.browser.ts";
+import { editsAs, isTheirs, type Viewer } from "../accounts/accounts.browser.ts";
 
 export interface PlayViewer {
   userId: string;
@@ -57,9 +57,9 @@ export type PlayDecision =
 export function mayPlay(game: PlayGame | null, viewer: PlayViewer | null, now = new Date(systemClock.epochMs())): PlayDecision {
   if (!game) return { refused: "missing" };
   const reason = playBasis({ game, viewer });
-  // Nobody checked the newest files yet, so they are for who acts for the maker. Someone who only sees a studio's numbers
+  // Nobody checked the newest files yet, so they are for who acts for the maker, and who can edit is one. Someone who only sees a studio's numbers
   // plays the ones that passed, before the day it comes out too, as the feed's button says.
-  const own = !!viewer && ownsAs(viewer).includes(game.makerUserId), tries = reason !== "own_game" && !!viewer?.tries && !!viewer.isPlaytester;
+  const own = !!viewer && editsAs(viewer).includes(game.makerUserId), tries = reason !== "own_game" && !!viewer?.tries && !!viewer.isPlaytester;
   // A try is a playtest whoever makes it, staff and members too, so it never counts for pay.
   const basis = tries ? "playtest" : reason;
   const live = game.state === "live" && game.ageRating ? game.livePullId : null;

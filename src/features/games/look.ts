@@ -46,3 +46,9 @@ export function gameLook(input: unknown) {
     throw error;
   }
 }
+
+/** The colours and the letters of a look, for someone who compares two. One that can't be read any more is Ruken's own. */
+export function lookIn(input: unknown) {
+  const look = gameLook(input) ? readLook(input) : original, { bg, card, text, accent } = preview(look, offeredSets)!;
+  return { colours: [bg, card, text, accent], font: look.font };
+}

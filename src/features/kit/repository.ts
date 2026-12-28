@@ -91,7 +91,10 @@ export interface AchievementAnswers { code: string; title: string; description: 
 /** The API and the terminal say an achievement's code, and Studio says its id. */
 export type WhichAchievement = { code: string } | { id: string };
 const answers = { id: true, code: true, title: true, description: true, hidden: true } as const;
-const drafted = { ...answers, state: true, version: true } as const;
+const who = { select: { name: true, makerPage: { select: { name: true } } } } as const;
+/** What an Owner was asked about it, by whom, and what one wrote when they sent it back. */
+const asked = { select: { at: true, words: true, backAt: true, by: who, back: who } } as const;
+const drafted = { ...answers, state: true, version: true, ownerAsk: asked } as const;
 
 /** Every achievement a person at Ruken accepted for a game, retired ones too, each with the change its maker is working on, and the new ones. */
 async function achievementsIn(tx: Prisma.TransactionClient, gameId: string) {
@@ -129,7 +132,16 @@ function achievementStore(tx: Prisma.TransactionClient, gameId: string) {
     /** Now it waits for staff, under a number of its own, so an answer is about these very words. */
     async sendDraft(id: string, sentAt: Date) {
       await tx.achievementDraft.update({ where: { id }, data: { state: "waiting", version: { increment: 1 }, sentAt } });
+      await tx.ownerAsk.deleteMany({ where: { awardId: id } });
     },
+    /** Someone who can edit asks an Owner to say yes to it. The newest ask stands. */
+    async askOwner(awardId: string, byId: string, at: Date) {
+      await tx.ownerAsk.deleteMany({ where: { awardId } });
+      await tx.ownerAsk.create({ data: { gameId, awardId, byId, at } });
+    },
+    /** An Owner sends it back with why. False when nobody asks about it now. */
+    sendBackAsk: async (awardId: string, words: string, backBy: string | undefined, backAt: Date) =>
+      (await tx.ownerAsk.updateMany({ where: { awardId, words: null }, data: { words, backBy, backAt } })).count > 0,
     async dropDraft(id: string) {
       await tx.achievementDraft.delete({ where: { id } });
     },
@@ -165,7 +177,7 @@ function signalStore(tx: Prisma.TransactionClient, gameId: string) {
  */
 async function changing<T>(owner: MakerGame, work: (tx: Prisma.TransactionClient, gameId: string) => Promise<T>): Promise<T> {
   if (owner.makerUserId === "ruken-custodian") throw new GameError(w.missing, 404);
-  return gamesRepository().locked(owner.slug, owner.makerUserId, async (_, tx) => {
+  return gamesRepository(undefined, undefined, owner.hand).locked(owner.slug, owner.makerUserId, async (_, tx) => {
     const { id, state } = await tx.game.findUniqueOrThrow({ where: { slug: owner.slug }, select: { id: true, state: true } });
     if (id !== owner.id) throw new GameError(w.missing, 404);
     if (state === "taken_down") throw new GameError(w.locked);

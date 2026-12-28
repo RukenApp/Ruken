@@ -6,9 +6,10 @@ const of = (name: string) => name + (/s$/i.test(name) ? "'" : "'s");
 
 export const words = {
   locale: "en",
-  role: { owner: "Owner", numbers: "Can see numbers" },
+  role: { owner: "Owner", edit: "Can edit", numbers: "Can see numbers" },
   roleLine: {
     owner: "Everything, including the team, prices and taking a game off Ruken.",
+    edit: "Game pages, clips, updates, achievements and talks. An Owner says yes to each change before we check it. Not the team, prices or taking a game off.",
     numbers: "Numbers and reviews only. Can't change anything.",
   },
   /** The way to the team, on Your games. */
@@ -53,8 +54,8 @@ export const words = {
     owner: (name: string) => `Make ${name} an Owner?`, ownerLine: (name: string) => `${name} can then change prices and the team, and take games off Ruken. You can change it back any time.`,
     ownerYes: "Make Owner", keep: "Keep it as it is",
     removeAsk: (name: string) => `Remove ${name} from the team?`, removeLine: (name: string) => `${name} can't open the studio's games any more. What ${name} made stays.`, removeYes: "Remove",
-    saved: { owner: (name: string) => `${name} is an Owner now`, numbers: (name: string) => `${name} can now see numbers only` }, removed: (name: string) => `${name} is off the team`,
-    notOwner: "They can't be an Owner right now.",
+    saved: { owner: (name: string) => `${name} is an Owner now`, edit: (name: string) => `${name} can edit now`, numbers: (name: string) => `${name} can now see numbers only` }, removed: (name: string) => `${name} is off the team`,
+    notOwner: "They can't be an Owner right now.", notEditor: "They can only see numbers right now.",
   },
   leave: {
     ask: (studio: string) => `Leave ${studio}?`, line: "You can't open its games any more. An Owner can ask you back.", yes: "Leave", stay: "Stay on the team",
@@ -68,6 +69,7 @@ export const words = {
   join: {
     title: (by: string, studio: string) => `${by} asked you to join ${studio}`,
     as: { owner: "You'd be an Owner. You can change everything, including the team, prices and taking a game off Ruken.",
+      edit: "You'd be able to edit: you change game pages, clips, updates, achievements and talks, and an Owner says yes to each change before Ruken checks it.",
       numbers: "You'd see the studio's numbers and reviews. You can't change anything." },
     seen: "Your name and photo show on the studio's page. You can turn that off any time.", seenYoung: "The team can see your name. You aren't on the studio's page while you're under 18.",
     yes: (studio: string) => `Join ${studio}`, no: "No thanks", busy: "Joining",
@@ -82,7 +84,7 @@ export const words = {
   wrong: {
     name: "Give it a name of 1 to 40 letters.", handle: "Use 3 to 30 small letters or numbers.", taken: "That address is taken. Try another one.",
     most: "You own as many studios as one person can.", young: "You have to be 18 or over for this.",
-    person: "You can't ask anyone by that name. Check the spelling, or ask them for their ruken.io link.", notOwner: "They can't be an Owner right now.",
+    person: "You can't ask anyone by that name. Check the spelling, or ask them for their ruken.io link.", notOwner: "They can't be an Owner right now.", notEditor: "They can only see numbers right now.",
     member: "They're already on the team.", asked: "They have an invite already. It waits for their yes.", full: "The team is full.",
     last: "Say who takes over first.", gone: "That changed while you were looking. Load the page again.", many: "That's a lot at once. Wait a while and try again.",
     failed: "That didn't go through. Check your Wi-Fi or data, then try again.", signedOut: "You're signed out. Sign in and try again.",
@@ -90,6 +92,7 @@ export const words = {
   cli: {
     ownStudio: "You're working in your own studio, which has no team. Run npx ruken studios to see the others.", noStudio: "You can't work in a studio by that name. Run npx ruken studios to see yours.",
     noInvite: "There's no invite from that studio. Run npx ruken invites to see yours.", noMember: "There's nobody by that name on the team, or you can't change them here.",
-    numbersOnly: "You can only see numbers in this studio. Ask an Owner to change something.",
+    badRole: "Someone you ask can see numbers, or edit. Make someone an Owner on ruken.io.",
+    numbersOnly: "You can only see numbers in this studio. Ask an Owner to change something.", ownerOnly: "You can't do that in this studio. Ask an Owner.",
   },
 } as const;

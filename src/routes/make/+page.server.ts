@@ -1,10 +1,10 @@
 import { error, fail, redirect } from "@sveltejs/kit";
 import { createChecks } from "../../features/checks/checks.ts";
-import { createGames, makerGames } from "../../features/games/games.ts";
+import { asksFor, createGames, makerGames } from "../../features/games/games.ts";
 import { lookSoon } from "../../features/looks/looks.ts";
 import { pageEditor } from "../../features/profiles/profiles.ts";
-import { gameRows } from "../../features/studio/studio.ts";
-import { studiosOpen } from "../../features/studios/studios.ts";
+import { askRow, gameRows } from "../../features/studio/studio.ts";
+import { handOf, studiosOpen } from "../../features/studios/studios.ts";
 import { keepAs } from "./page/editor.server.ts";
 import { maker } from "./studio.server.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -12,14 +12,17 @@ import type { Actions, PageServerLoad } from "./$types";
 export const load: PageServerLoad = async event => {
   const { userId, handle, name } = maker(event);
   const { person, studio } = event.locals;
-  const [games, agreed, acceptance] = await Promise.all([
+  const hand = handOf(person?.userId, studio);
+  const [games, agreed, acceptance, asks] = await Promise.all([
     makerGames(userId), createGames().hasAgreed(userId), createChecks(event.locals.root).acceptance(),
+    hand && studio?.role !== "numbers" ? asksFor(userId, hand) : [],
   ]);
   const rows = gameRows(games);
-  const profile = handle && !rows.length && studio?.role !== "numbers" ? await pageEditor(userId, event.locals.root.files, event.locals.root).read() : null;
+  const profile = handle && !rows.length && (!studio || studio.role === "owner") ? await pageEditor(userId, event.locals.root.files, event.locals.root).read() : null;
   // Their own photo counts while it waits for its check. One we couldn't use does not.
   return { keep: keepAs(event), rows, handle, name: profile?.name ?? name, pageDone: !!(profile?.own.photo || profile?.oneLine),
-    agreed, acceptance, saved: event.url.searchParams.has("saved"),
+    agreed, acceptance, saved: event.url.searchParams.has("saved"), sent: event.url.searchParams.has("sent"),
+    asks: asks.map(askRow),
     studio: studiosOpen(event.locals.root) && (person?.ageBand === "adult" || person?.teams?.length) ? { id: studio?.id ?? null, role: studio?.role ?? null } : null,
     first: !!profile && event.url.searchParams.has("maker") };
 };

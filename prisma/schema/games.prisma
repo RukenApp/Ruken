@@ -220,6 +220,9 @@ model Game {
   // What a clip's days counted, for its maker's Numbers; the table is in numbers.prisma.
   clipDays          ClipDay[]
 
+  // Who on a studio's team changed what, and what waits for an Owner; the tables are in studios.prisma.
+  edits     GameEdit[]
+  ownerAsks OwnerAsk[]
   // Every version that was sent, and when players had it; the tables are in versions.prisma.
   versions     GameVersion[]
   versionsLive GameVersionLive[]

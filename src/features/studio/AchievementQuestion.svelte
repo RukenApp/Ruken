@@ -10,6 +10,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
+  import { pickChangesWords } from "../../lib/words/changes/index.ts";
   import { codeFrom } from "../games/games.browser.ts";
   import { post } from "./answers.ts";
   import { STEPS, workOn, type MyAward, type Step } from "./awards.ts";
@@ -17,10 +18,10 @@
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
-  let { visit = (path: string, instead = false) => instead ? location.replace(path) : location.assign(path), slug, step, award, onechange = false, inbox = false }: {
+  let { visit = (path: string, instead = false) => instead ? location.replace(path) : location.assign(path), slug, step, award, onechange = false, inbox = false, edits = false }: {
     /** `instead` leaves this page out of the way back. */ visit?: (path: string, instead?: boolean) => void;
     slug: string; step: Step; /** Null before its first answer, which makes it. */ award: MyAward | null;
-    /** One part is changed on its own, and then they are back on the achievement. */ onechange?: boolean; /** They came to it from the Studio inbox. */ inbox?: boolean;
+    /** One part is changed on its own, and then they are back on the achievement. */ onechange?: boolean; /** They came to it from the Studio inbox. */ inbox?: boolean; /** They can edit, so the last question asks an Owner. */ edits?: boolean;
   } = $props();
   const { locale } = getWords(), all = pickSellingWords(locale), w = all.achievements, { studio } = pickMakerWords(locale);
   // What they are working on goes before what players see.
@@ -95,7 +96,7 @@
   <div class="split foot">
     {#if problem}<FieldError text={problem} />{/if}
     <Button variant="quiet" state={busy ? "disabled" : "rest"} onclick={back}>{onechange ? studio.cancel : all.back}</Button>
-    <Button type="submit" state={busy === "save" ? "busy" : busy ? "disabled" : "rest"} busyWord={sends ? undefined : studio.saving}>{onechange ? studio.save : sends ? all.send : all.next}</Button>
+    <Button type="submit" state={busy === "save" ? "busy" : busy ? "disabled" : "rest"} busyWord={sends ? undefined : studio.saving}>{onechange ? studio.save : sends ? edits ? pickChangesWords(locale).mine.ask : all.send : all.next}</Button>
   </div>
   {#if award && !onechange}<DeleteExtra {slug} id={award.id} what="achievements" off={!!busy} ongone={() => visit(room)} />{/if}
 </form>
