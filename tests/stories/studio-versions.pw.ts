@@ -38,8 +38,7 @@ for (const story of stories)
     if (main) await expect((await card.count() ? card : page.locator(".studio")).locator(".button.main:visible").last()).toHaveText(main);
     for (const { viewport } of Object.values(LAYOUTS)) {
       await page.setViewportSize(viewport);
-      // A toast floats over the page until it goes.
-      if (!/(went|go) back$/.test(story.name)) expect(await layoutProblems(page)).toEqual([]);
+      expect(await layoutProblems(page)).toEqual([]);
       expect(await page.locator(".studio :is(h1, b, .hint, .why, .says)").evaluateAll(all => all.filter(one =>
         one.scrollWidth > one.clientWidth + 1 && getComputedStyle(one).display !== "inline").map(one => one.textContent))).toEqual([]);
       await checkAxe(page);
