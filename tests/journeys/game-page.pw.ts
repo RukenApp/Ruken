@@ -78,6 +78,15 @@ test("media thumbnails mark screenshots and videos and the viewer navigates with
   await page.keyboard.press("Enter");
   const viewer = page.getByRole("dialog", { name: "Pictures and videos" });
   await waitForState(viewer, "picture");
+  // The strip jumps between them. It gives way to dots sideways.
+  const strip = viewer.locator(".strip .thumb");
+  if (await strip.first().isVisible()) {
+    await strip.first().press("Enter");
+    await waitForState(viewer, "video");
+    await expect(strip.first()).toHaveAttribute("aria-pressed", "true");
+    await strip.nth(2).press("Enter");
+    await waitForState(viewer, "picture");
+  }
   await page.keyboard.press(tabKey(page));
   await expect(viewer.locator(":focus")).toHaveCount(1);
   const share = viewer.getByRole("button", { name: "Share" });
@@ -99,10 +108,17 @@ test("media thumbnails mark screenshots and videos and the viewer navigates with
   await expect(opener).toBeFocused();
 });
 
+test("the top row signs a visitor in and brings them back to the game", async ({ page }) => {
+  await openApp(page, "/g/test-orbit-hop");
+  await expect(game(page).locator(".own")).toHaveCount(0);
+  await page.locator("header").getByRole("button", { name: "Sign in", exact: true }).click();
+  await expect(page).toHaveURL("/sign-in?next=%2Fg%2Ftest-orbit-hop");
+});
+
 test("sign-in keeps the interrupted Play or Share destination", async ({ page }) => {
   await openApp(page, "/g/test-orbit-hop");
   await button(page, "Play").click();
-  await button(page, "Sign in").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL("/sign-in?next=%2Fplay%2Ftest-orbit-hop");
   await openApp(page, "/g/test-orbit-hop");
   await button(page, "Share").click();
@@ -134,7 +150,7 @@ async function leaveDirectGame(page: Page, destination: "Sign in" | "All reviews
     if (destination === "Sign in") {
       await button(page, "Report this game").click();
       await waitForState(page.locator("[data-game-report]"), "signedOut");
-      await button(page, "Sign in").click();
+      await page.locator("[data-game-report]").getByRole("button", { name: "Sign in", exact: true }).click();
     } else {
       await page.getByRole("button", { name: /^All (?:\d+ )?reviews$/ }).click();
     }
@@ -253,7 +269,7 @@ test("a player reports a game, changes the reason and takes back the report", as
   await open();
   await waitForState(report, "signedOut");
   await expect(report).toContainText("Sign in to report a game.");
-  await button(page, "Sign in").click();
+  await report.getByRole("button", { name: "Sign in", exact: true }).click();
   await expect(page).toHaveURL("/sign-in?next=%2Fg%2Ftest-orbit-hop");
   const member = await player(page);
   try {

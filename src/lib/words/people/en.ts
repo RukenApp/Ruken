@@ -67,5 +67,5 @@ export const words = {
     noReviews: "No reviews yet", reviewsHint: "Reviews show up here.", showAgain: "Show again",
     failed: "That didn't load. " + connection, retry, back: "Back to the feed", more: "Show more",
   },
-  search: { signIn: "Sign in to find people." },
+  search: { signIn: "Sign in to find people.", games: (n: number) => n === 1 ? "1 game" : `${n} games` },
 };

@@ -16,6 +16,7 @@ export { default as ChatThread } from "./ChatThread.svelte";
 export { default as Chips } from "./Chips.svelte";
 export { default as ChoiceList } from "./ChoiceList.svelte";
 export { default as ClipPlayer } from "./ClipPlayer.svelte";
+export { default as ClipLine } from "./ClipLine.svelte";
 export { default as ClipThumb } from "./ClipThumb.svelte";
 export { default as CodeBoxes } from "./CodeBoxes.svelte";
 export { default as ConfirmCard } from "./ConfirmCard.svelte";

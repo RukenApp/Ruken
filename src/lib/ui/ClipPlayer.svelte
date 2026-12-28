@@ -34,6 +34,7 @@
     now,
     still,
     onstate,
+    video = $bindable(),
   }: {
     tall?: string;
     wide?: string;
@@ -58,6 +59,8 @@
     /** What shows before the first frame, or in place of a clip that has no file yet. */
     still?: Snippet;
     onstate?: (state: PlayerState) => void;
+    /** The video itself, for a page that draws how far along it is (ClipLine). */
+    video?: HTMLVideoElement;
   } = $props();
 
   const machine = player.create();
@@ -67,7 +70,6 @@
     onstate?.(next);
   });
   const shown = $derived(now ?? live);
-  let video: HTMLVideoElement | undefined = $state();
   let upright = $state(false);
 
   $effect(() => {

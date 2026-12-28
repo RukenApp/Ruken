@@ -22,6 +22,8 @@
   --sage: #b4cdc2;
   --pay: #006eb8;
   --pay-light: #a7d4e4;
+  /* A main button that waits for something to be filled in first. */
+  --pay-off: #0b4a72;
   --pip: #cb2f43;
   --lilac: #b984af;
   --done: #1f6b4f;
@@ -55,6 +57,9 @@
   --text-xl: 1.6rem;
   --title-sm: 1.4rem;
   --title-md: 1.9rem;
+  --search-title: 2rem;
+  --search-again: 260px;
+  --search-width: 944px;
   --title-lg: 2.5rem;
   /* The studio's headings: a room, a question and the Studio itself. */
   --title-room: 2.8rem;
@@ -86,6 +91,11 @@
   --icon: 30px;
   --icon-small: 22px;
   --face: 48px;
+  --star-tile: 60px;
+  --clip-line: 6px;
+  --viewer-row: 22rem;
+  --viewer-thumb: 92px;
+  --viewer-radius: 14px;
   --face-small: 40px;
   --line: 2px;
   --ring-width: 3px;
@@ -225,8 +235,8 @@
 }
 
 @media (min-width: 37.5625rem) and (orientation: portrait) { :root { --title-studio: 3.4rem; } }
-@media (max-width: 37.5rem) and (orientation: portrait) { :root { --title-room: 2.1rem; --title-question: 2.3rem; --title-studio: 3rem; --title-accepted: 2.4rem; } }
-@media (max-height: 31.25rem) and (orientation: landscape) { :root { --title-room: 2rem; --title-question: 2.1rem; --title-studio: 1.9rem; --title-accepted: 2.4rem; --room-width: 820px; } }
+@media (max-width: 37.5rem) and (orientation: portrait) { :root { --viewer-thumb: 72px; --viewer-radius: 0; --search-title: 1.6rem; --star-tile: 52px; --title-room: 2.1rem; --title-question: 2.3rem; --title-studio: 3rem; --title-accepted: 2.4rem; } }
+@media (max-height: 31.25rem) and (orientation: landscape) { :root { --search-title: 1.4rem; --title-room: 2rem; --title-question: 2.1rem; --title-studio: 1.9rem; --title-accepted: 2.4rem; --room-width: 820px; } }
 @media (max-width: 37.5rem) and (orientation: portrait) { :root { --site-row: 64px; --site-edge: 16px; --site-gap: 44px; } }
 @media (max-height: 31.25rem) and (orientation: landscape) { :root { --site-row: 56px; --site-edge: 24px; --site-gap: 40px; } }
 @media (min-width: 62.5rem) { :root { --site-row: 0px; } }

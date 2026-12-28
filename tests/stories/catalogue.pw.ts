@@ -140,8 +140,7 @@ for (const story of stories) {
           if (story.id === "feed-searchpage--members-ready") {
             const stacked = await page.locator(".person").evaluateAll(rows => rows.map(row =>
               row.querySelector(".follow")!.getBoundingClientRect().top >= row.querySelector(".who")!.getBoundingClientRect().bottom));
-            const narrow = layout.width === 360 || layout.width === 844;
-            expect(stacked, layout.name).toEqual([narrow, narrow, narrow]);
+            expect(stacked, layout.name).toEqual([false, false, false]);
           }
         }
         if (story.name === "HelpCard failed") await checkRetryAlert(page);
