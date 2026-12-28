@@ -1,5 +1,5 @@
 import { makerWords, partTitle } from "../../../../features/checks/checks.ts";
-import { counterOf, firstUnanswered, GameError, v1MakerGames, liveSendOf, slugProblem, type HeldAnswers } from "../../../../features/games/games.ts";
+import { counterOf, firstUnanswered, GameError, hasFiles, v1MakerGames, liveSendOf, slugProblem, type HeldAnswers } from "../../../../features/games/games.ts";
 
 type Game = Awaited<ReturnType<typeof v1MakerGames>>[number];
 
@@ -13,7 +13,7 @@ function answers(game: Game) {
   return {
     contentAnswers: Object.keys(content).length ? content : null,
     releaseAnswered: !!rightAway || !!game.releasedAt || game.state !== "draft",
-    hasFiles: !!(game.repoFullName && game.madeWith && game.pulls.length && !game.pullProblem),
+    hasFiles: hasFiles(game, game.pulls.length > 0),
     encodedClips: game._count.clips, pictures: game._count.pictures,
   };
 }
@@ -95,7 +95,7 @@ export function gameView(game: Game) {
     reason, oneLine: game.oneLine, ageRating: game.ageRating, rating: rating(game.ageRating, game.contentMarks),
     heldRating: rating(game.heldAgeRating, game.heldContentMarks), contentMarks: game.contentMarks,
     heldAgeRating: game.heldAgeRating, heldContentMarks: game.heldContentMarks, playerCount: game.showsPlayerCount,
-    files: { repo: game.repoFullName, branch: game.repoBranch, folder: game.repoFolder },
+    files: { repo: game.repoFullName, zip: game.zipName, branch: game.repoBranch, folder: game.repoFolder },
     websites: game.connectHosts, pullProblem: game.pullProblem, videos: { upright: video("upright"), wide: video("wide") },
     waitsForReview, next: firstUnanswered({ ...game, ...saved }), toFix,
   };

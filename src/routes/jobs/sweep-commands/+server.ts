@@ -2,6 +2,7 @@ import type { RequestHandler } from "@sveltejs/kit";
 import { forgetOldSignInTries } from "../../../features/accounts/accounts.ts";
 import { empty, noStore, sweepCommands } from "../../../features/actions/actions.ts";
 import { clearCases, mendReturns, settleCases } from "../../../features/childsafety/childsafety.ts";
+import { dropOldUploads } from "../../../features/gamefiles/gamefiles.ts";
 import { finishRefunds, refundsOf } from "../../../features/membership/membership.ts";
 import { forgetAsks } from "../../../features/money/money.ts";
 import { hasJobSecret } from "../../../lib/server/job-secret.ts";
@@ -13,6 +14,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   await settleCases(locals.root.files);
   await mendReturns(locals.root.files);
   await clearCases(locals.root.files);
+  // The parts of a .zip that nobody finished sending. The next hour tries again.
+  await dropOldUploads(locals.root.files).catch(error => console.error("uploads:drop", error instanceof Error ? error.name : typeof error));
   const removed = await sweepCommands();
   await forgetOldSignInTries();
   // Who was asked for shares, and said no, in an ask that was taken back, once that counts for nothing any more. The next hour tries again.

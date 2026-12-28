@@ -81,7 +81,11 @@ export async function completeGame(page: Page, fixture: Awaited<ReturnType<typeo
   await pictures();
   const pull = await db.gamePull.findFirstOrThrow({ where: { game: { slug } } });
   const now = new Date();
-  if (live) await db.makerAgreement.create({ data: { userId: id, version: "4", acceptedAt: now } });
+  if (live) {
+    await db.makerAgreement.create({ data: { userId: id, version: "4", acceptedAt: now } });
+    await db.gameVersion.create({ data: { pullId: pull.id, gameId: pull.gameId, number: 0, sentAt: now } });
+    await db.gameVersionLive.create({ data: { pullId: pull.id, gameId: pull.gameId, at: now, ageRating: "age_3" } });
+  }
   await db.game.update({ where: { slug }, data: {
     oneLine: "Collect every coin.", about: "Jump over the pond.", genres: ["jumping"], languages: ["en"],
     playsOn: "computer_only", playerModes: ["alone"], controls: ["gamepad"], playsOffline: true,

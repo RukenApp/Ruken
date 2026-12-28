@@ -660,6 +660,10 @@ async function seedGame(db: PrismaClient, game: typeof games[number]) {
     where: { pullId }, update: {},
     create: { pullId, scannedAt: START, ...scan },
   });
+  // Sent once, and players have it when the game is live.
+  if (!draft) await db.gameVersion.upsert({ where: { pullId }, update: {}, create: { pullId, gameId: id, number: 0, sentAt: START } });
+  if (state === "live" && !await db.gameVersionLive.findFirst({ where: { pullId } }))
+    await db.gameVersionLive.create({ data: { gameId: id, pullId, at: START, ageRating: adult ? "age_18" : "age_3" } });
   const answers = {
     state, oneLine, playsOn: "phone_and_computer", repoFullName, madeWith: "custom_web",
     livePullId: state === "live" ? pullId : null,

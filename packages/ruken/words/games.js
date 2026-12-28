@@ -35,6 +35,30 @@ export const games = {
   /** @param {string} repo @param {string | null} branch @param {string} folder */
   filesLine: (repo, branch, folder) =>
     `Files: ${repo}${branch === null ? "" : `, branch ${branch}`}${folder === "" ? "" : `, folder ${folder}`}`,
+  /** @param {string} name */
+  zipLine: (name) => `Files: ${name}`,
+  /** @param {string} size @param {string} most */
+  zipTooBig: (size, most) => `That .zip is ${size}. Games can be up to ${most}. Make it smaller, then try again.`,
+  /** @param {string} name @param {string} game */
+  zipIn: (name, game) => `Sent. It starts. See ${name} with: ${PREFIX} game ${game}`,
+  /** @param {string} game */
+  zipNext: (game) => `Players keep the version they have until you send this one for review: ${PREFIX} update ${game}`,
+  versionsUsage: `${PREFIX} versions <game>, or ${PREFIX} versions use <game> <version, like 1.3>`,
+  noVersions: "You haven't sent a version yet.",
+  /** @param {{ label: string, name: string | null, size: string, days: number, state: string, ready: boolean }} row */
+  version: ({ label, name, size, days, state, ready }) => {
+    const said = /** @type {Record<string, string>} */ ({
+      live: "players have this",
+      waiting: "waiting for review",
+      sentBack: "sent back",
+      unused: "players never had it",
+      before: ready ? "you can go back to it" : "players had it",
+    });
+    const ago = days === 0 ? "today" : days === 1 ? "1 day ago" : `${days} days ago`;
+    return [label, ...(name ? [name] : []), said[state], ago, size].join(" · ");
+  },
+  /** @param {string} label */
+  playersHave: (label) => `Players have ${label} again.`,
   /** @param {string[]} hosts */
   websitesLine: (hosts) => `Other websites: ${hosts.length === 0 ? "none" : hosts.join(", ")}`,
   /** @param {boolean} on */
@@ -66,7 +90,7 @@ export const games = {
   keptOld: (name) => `Kept the old one. Players of ${name} still see what they saw.`,
   newUsage: `${PREFIX} new "<name>"`,
   setUsage: `${PREFIX} set <game> name|line|age|marks|websites|about|kind|plays|players|servers|languages|offline|alsoTrue|content|release|madeWith|address <value> [--note <words>]`,
-  filesUsage: `${PREFIX} files <game> <owner/repo> [--branch <branch>] [--folder <folder>]`,
+  filesUsage: `${PREFIX} files <game> <owner/repo> [--branch <branch>] [--folder <folder>], or ${PREFIX} files <game> <game.zip>`,
   agreeUsage: `${PREFIX} agree <game>`,
   sendUsage: `${PREFIX} send <game>`,
   updateUsage: `${PREFIX} update <game>`,
@@ -108,7 +132,7 @@ export const games = {
   openQuestion: (problem, game, question) => {
     const how =
       question === "files"
-        ? `${PREFIX} files ${game} <owner/repo>`
+        ? `${PREFIX} files ${game} <owner/repo or game.zip>`
         : question === "upright" || question === "wide"
           ? `${PREFIX} video ${game} ${question} <file>`
           : `${PREFIX} set ${game} ${question} <value>`;

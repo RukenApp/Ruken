@@ -9,12 +9,15 @@ export interface GameRow {
   soon?: Date | null;
   update?: boolean;
 }
+/** A .zip that is here and passed our checks. How big it is isn't known of one from before. */
+export type Zip = { name: string; bytes?: number };
 export type Project = { fullName: string; defaultBranch: string };
 
 export function blank() {
   return {
     slug: "", name: "", draft: true, oneLine: "", about: "", kind: [] as string[],
-    repoFullName: "", repoBranch: "", repoFolder: "", hosts: "", madeWith: "", copied: false, refusal: null as string | null,
+    repoFullName: "", repoBranch: "", repoFolder: "", hosts: "", madeWith: "", copied: false,
+    source: "git" as "git" | "zip", zip: null as Zip | null, refusal: null as string | null,
     playerModes: [] as string[], controls: ["gamepad"], languages: ["en"], serverAreas: [] as string[],
     goodToKnow: [] as string[], playsOffline: null as boolean | null,
     contentAnswers: {
@@ -38,7 +41,8 @@ export function answers(initial: Initial): Form {
 }
 
 export function fileAnswer(form: Form) {
-  const { repoFullName, repoBranch, repoFolder, madeWith, hosts } = form;
+  const { repoFullName, repoBranch, repoFolder, madeWith, hosts, source } = form;
+  if (source === "zip") return { question: "files", zip: true, madeWith, connectHosts: hosts.split("\n") };
   return { question: "files", repoFullName, repoBranch, repoFolder, madeWith, connectHosts: hosts.split("\n") };
 }
 

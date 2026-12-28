@@ -1,5 +1,6 @@
-import { extname } from "node:path";
+import { basename, extname } from "node:path";
 import { ask, askOrTell } from "../lib/ask.js";
+import { readPart } from "../lib/part.js";
 import { spinner } from "../lib/say.js";
 import { Told } from "../lib/told.js";
 import { agreement } from "../words/agreement.js";
@@ -10,6 +11,8 @@ import { general } from "../words/general.js";
 
 /** The most a video may be, as Ruken counts it. Checked here first so a big file is never read, let alone sent. */
 export const VIDEO_MAX_BYTES = 30_000_000;
+/** The most a .zip may be, checked here for the same reason. */
+export const ZIP_MAX_BYTES = 500_000_000;
 /** @type {Record<string, string>} */
 const TYPES = { ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime" };
 const SHAPES = ["upright", "wide"];
@@ -48,6 +51,7 @@ async function show([name], ctx) {
   if (game.reason) ctx.out(words.reasonLine(game.reason));
   if (game.oneLine) ctx.out(words.lineLine(game.oneLine));
   if (game.rating) ctx.out(words.ratingLine(game.rating, game.heldRating));
+  if (game.files.zip) ctx.out(words.zipLine(game.files.zip));
   if (game.files.repo) ctx.out(words.filesLine(game.files.repo, game.files.branch, game.files.folder));
   ctx.out(words.websitesLine(game.websites));
   if (game.state === "live") ctx.out(words.playerCountLine(game.playerCount));
@@ -204,6 +208,57 @@ async function set(args, ctx) {
   throw new Told(typeof body?.problem === "string" ? body.problem : general.strangeAnswer);
 }
 
+/** @param {Ctx} ctx @param {string} file */
+const isHere = (ctx, file) =>
+  ctx.sizeOf(file).then(
+    () => true,
+    () => false,
+  );
+
+/**
+ * Sends a .zip in parts, so a lost connection costs one of them, and makes it the game's files.
+ * @param {Ctx} ctx @param {string} game @param {string} file
+ */
+async function zip(ctx, game, file) {
+  let size;
+  try {
+    size = await ctx.sizeOf(file);
+  } catch {
+    throw new Told(words.cantFind(file));
+  }
+  if (size > ZIP_MAX_BYTES) throw new Told(words.zipTooBig(megabytes(size), megabytes(ZIP_MAX_BYTES)));
+  const base = `/api/v1/games/${game}/zip`;
+  const { id, part } = await askOrTell(ctx, "POST", base, { json: { name: basename(file), size } });
+  const line = words.sending(file, megabytes(size));
+  const bar = spinner(ctx, line);
+  try {
+    for (let n = 0; n * part < size; n += 1) {
+      let bytes;
+      try {
+        bytes = await readPart(file, n * part, Math.min(part, size - n * part));
+      } catch {
+        throw new Told(words.cantRead(file));
+      }
+      for (let tries = 1; ; tries += 1) {
+        try {
+          await askOrTell(ctx, "PUT", `${base}/${id}/${n}`, {
+            bytes,
+            type: "application/zip",
+            onProgress: (sent) => bar.update(`${line}: ${Math.floor(((n * part + sent) / size) * 100)}%`),
+          });
+          break;
+        } catch (error) {
+          if (tries === 3 || !(error instanceof Told) || error.message !== general.cantReach) throw error;
+          await ctx.sleep(tries * 1000);
+        }
+      }
+    }
+    return await askOrTell(ctx, "POST", `${base}/${id}`);
+  } finally {
+    bar.stop();
+  }
+}
+
 /** @param {string[]} args @param {Ctx} ctx */
 async function files(args, ctx) {
   const { rest, flags } = flagged(args);
@@ -218,6 +273,14 @@ async function files(args, ctx) {
   }
   const game = needGame(name);
   if (!repo) throw new Told(words.filesUsage);
+  // A project on GitHub may have a name that ends in .zip too, so a file that isn't here is said to be missing only when it can't be one.
+  if (/\.zip$/i.test(repo) && (!/^[\w.-]+\/[\w.-]+$/.test(repo) || (await isHere(ctx, repo)))) {
+    const sent = await zip(ctx, game, repo);
+    ctx.out(words.zipIn(sent.name, sent.game));
+    if (sent.waitsForReview) ctx.out(words.waitsForReview);
+    else if (sent.state === "live") ctx.out(words.zipNext(sent.game));
+    return;
+  }
   const saved = await askOrTell(ctx, "PATCH", `/api/v1/games/${game}`, {
     json: { files: { repo, branch: flags.branch ?? null, folder: flags.folder ?? "" } },
   });
@@ -269,6 +332,27 @@ async function update([name], ctx) {
   }
   const problem = typeof body?.problem === "string" ? body.problem : general.strangeAnswer;
   throw new Told(body?.next === "send" ? words.sendAgainInstead(problem, decodeURIComponent(game)) : problem);
+}
+
+/** @param {string[]} args @param {Ctx} ctx */
+async function versions([first, second, third], ctx) {
+  const using = first === "use" && second !== undefined;
+  const game = needGame(using ? second : first);
+  const path = `/api/v1/games/${game}/versions`;
+  const { versions: rows } = await askOrTell(ctx, "GET", path);
+  if (using) {
+    /** @type {{ number: number, label: string } | undefined} */
+    const row = rows.find((/** @type {{ label: string }} */ { label }) => label === third);
+    if (row === undefined) throw new Told(words.versionsUsage);
+    await askOrTell(ctx, "POST", path, { json: { number: row.number } });
+    ctx.out(words.playersHave(row.label));
+    return;
+  }
+  for (const row of rows) {
+    ctx.out(words.version(row));
+    for (const why of row.why) ctx.out(`  ${why}`);
+  }
+  if (rows.length === 0) ctx.out(words.noVersions);
 }
 
 /** @param {string[]} args @param {Ctx} ctx */
@@ -377,7 +461,7 @@ export const games = [
   {
     name: "files",
     usage: words.filesUsage,
-    summary: "Choose a GitHub folder or list the stored files with files list <game>.",
+    summary: "Choose a GitHub folder, send a .zip, or list the stored files with files list <game>.",
     common: true,
     run: files,
   },
@@ -401,6 +485,13 @@ export const games = [
     summary: "Send a live game's newest files for review.",
     common: false,
     run: update,
+  },
+  {
+    name: "versions",
+    usage: words.versionsUsage,
+    summary: "List every version you sent, or give players an older one again.",
+    common: false,
+    run: versions,
   },
   {
     name: "player-count",

@@ -8,8 +8,9 @@ export const POST = onGame(async ({ service, game, userId, event }) => {
     // This one goes to a person again, so it is a game being sent.
     await newGamesOpen();
     await recordClips(event.locals.root.files, game.id);
-    await gameFilesOf(event.locals.root).pull(game, newGamesOpen, true);
-    return;
+    const files = gameFilesOf(event.locals.root);
+    if (game.repoFullName) return files.pull(game, newGamesOpen, true).then(() => {});
+    await files.settle(game, newGamesOpen);
   }
   await service.putBack(game.slug, userId);
 });
