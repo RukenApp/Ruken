@@ -52,6 +52,7 @@
 <Story asChild name="keys"><HelpersPage {...helpers} github={{ on: true, by: "Mia" }} /></Story>
 <Story asChild name="keys, with none yet"><HelpersPage {...helpers} keys={[]} /></Story>
 <Story asChild name="keys for someone's own games"><HelpersPage {...helpers} own as="me" name="Mia" keys={keys.slice(0, 1)} /></Story>
+<Story asChild name="keys while the agreement waits"><HelpersPage {...helpers} github={{ on: true, by: "Mia", agreed: false }} /></Story>
 <Story asChild name="keys, for someone who sees numbers"><HelpersPage {...helpers} role="numbers" keys={keys.slice(2)} github={{ on: true, by: "Mia" }} /></Story>
 <Story asChild name="keys with long names"><HelpersPage {...helpers} name={long} keys={keys.map(one => ({ ...one, name: long + long.slice(0, 20) }))} github={{ on: true, by: long }} /></Story>
 <Story asChild name="a new key"><HelpersPage {...helpers} sample={{ made: secret }} /></Story>

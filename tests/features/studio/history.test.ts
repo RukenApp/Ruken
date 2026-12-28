@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { GITHUB, type HistoryRow } from "../../../src/features/games/games.browser.ts";
-import { changeOf, inOrder, lineOf, seenOf, titleOf, typedLines } from "../../../src/features/studio/history/told.ts";
+import { changeOf, inOrder, lineOf, roomOf, seenOf, titleOf, typedLines } from "../../../src/features/studio/history/told.ts";
 import { pickHistoryWords } from "../../../src/lib/words/history/index.ts";
 import { pickWords } from "../../../src/lib/words/index.ts";
 import { pickMakerWords } from "../../../src/lib/words/maker/index.ts";
@@ -35,6 +35,9 @@ it("shows only what differs, as it was and as it became", () => {
   expect(seenOf(row({ what: "extra", before: hat, after: { ...hat, priceCents: 199 } }), w, words, maker)).toEqual([{ label: "Price", before: "$0.99", after: "$1.99" }]);
   expect(seenOf(row({ what: "updates", before: null, after: { title: "Fog", body: "New.", picture: null } }), w, words, maker)).toEqual([{ label: "Name", before: null, after: "Fog" }, { label: "Update", before: null, after: "New." }]);
   expect(seenOf(row({ what: "sent", before: null, after: { version: 4 } }), w, words, maker)).toEqual([]);
+  // New files from the same place have nothing to show here, and lead to the game's versions.
+  const files = row({ what: "files", before: null, after: null });
+  expect([seenOf(files, w, words, maker), roomOf(files)]).toEqual([[], "/make/moss/versions"]);
 });
 
 it("puts who joined at their own time, and gives a terminal the number of each line", () => {

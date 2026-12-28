@@ -19,7 +19,7 @@ const shown = (what: ChangeKind, value: unknown) => what === "page_look" ? lookI
 
 /** `me` is who reads it, and an Owner of `makerId` can undo. `game` keeps to one game, and `before` goes on after that line. */
 export async function historyOf(makerId: string, { personId: me, edits }: Pick<Hand, "personId" | "edits">, { game, before }: { game?: string; before?: number } = {}): Promise<HistoryList> {
-  const { rows, more, newest, joined } = await historyRows(makerId, HISTORY_PAGE, { game, before, undoes: !edits });
+  const { rows, more, newest, last, joined } = await historyRows(makerId, HISTORY_PAGE, { game, before, undoes: !edits });
   return { more,
     // Whoever started the studio was there from its first moment.
     joined: joined.filter(({ joinedAt, studio }) => +joinedAt > +studio.startedAt).map(({ joinedAt, role, edits, user }) => ({ at: joinedAt, by: actor(user, me)!, role: role === "owner" ? role : edits ? "edit" : "numbers" })),
@@ -28,7 +28,7 @@ export async function historyOf(makerId: string, { personId: me, edits }: Pick<H
       const put = ({ what, before, after }: { what: ChangeKind; before: unknown; after: unknown }) => ({ what, before: shown(what, before), after: shown(what, after) });
       return { id: row.id, at: row.at, helper: row.helper, subject: row.subject, subjectId: row.subjectId, checked: row.checked, undone: !!row.undoneAt, isUndo: row.isUndo, ...put(row),
         by: actor(row.by, me), okBy: row.okBy?.id === row.by?.id && !row.helper ? null : actor(row.okBy, me), game: { slug: row.game.slug, name: row.game.name, there: row.game.state !== "thrown_away" },
-        waits: row.what === "clips" || row.what === "pictures" ? null : !row.outAt && !row.undoneAt,
+        waits: row.what === "clips" || row.what === "pictures" ? null : !row.outAt && last.has(row.id),
         undid: row.undoes && { ...put(row.undoes), subject: row.undoes.subject, helper: row.undoes.helper, by: actor(row.undoes.by, me) },
         undo: !can ? null : !row.outAt && live ? "unsent" : undoneAtOnce(row, live) || row.what === "extra" && isOff(row.after) ? "now" : live ? "check" : "unsent" };
     }) };

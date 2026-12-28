@@ -24,7 +24,7 @@
   type Problem = keyof typeof w.wrong;
   let { reload, name, own, as, role, keys, github, now, sample = {} }: {
     /** Reads the page again after a change. */ reload: () => Promise<void>; name: string; /** It is about someone's own games. */ own: boolean; /** The studio, or `me`. */ as: string; /** What they are there, and so the most a key of theirs may be. */ role: TeamRole;
-    keys: Key[]; github: { on: boolean; by: string | null }; now: number;
+    keys: Key[]; github: { on: boolean; by: string | null; /** Their yes to the agreement for makers, without which nothing is sent. */ agreed?: boolean }; now: number;
     /** For the catalogue. */ sample?: { open?: "make" | "remove"; made?: string; problem?: Problem };
   } = $props();
   const w = pickHelperWords(getWords().locale), p = w.page, g = w.github;
@@ -117,7 +117,7 @@
     <p class="hint">{p.computers} <a href={resolve("/settings/[section]", { section: "devices" })}>{p.see}</a></p>
   </div>
   <div class="panel" data-github>
-    {#if role === "owner"}<Switch bind:checked={on} title={g.title} line={(on ? g.on : g.off) + (on && github.by ? " " + g.by(github.by) : "")} state={saving} onchange={turn} />
+    {#if role === "owner"}<Switch bind:checked={on} title={g.title} line={(!on ? g.off : github.agreed === false ? g.agree : g.on) + (on && github.by ? " " + g.by(github.by) : "")} state={saving} onchange={turn} />
     {:else}<b>{g.title}</b><p class="hint">{github.on ? g.on : g.off} {g.only}</p>{/if}
   </div>
 </section>

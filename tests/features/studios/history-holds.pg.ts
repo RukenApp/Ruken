@@ -88,6 +88,40 @@ it("counts words nobody can be named for as the studio's, not as whoever undid",
   await expect(mias().mustLook(await ofMia())).rejects.toMatchObject({ status: 409 });
 }));
 
+it("keeps everyone looking when an undo brings back a part that two people have answers in", inside(async () => {
+  await db.user.create({ data: { id: "zoe", name: "zoe", email: "zoe@example.test", adultOn: new Date("2020-01-01") } });
+  await db.studioMember.create({ data: { studioId: fern, userId: "zoe", role: "owner", joinedAt: new Date(), working: false } });
+  const change = (games: ReturnType<typeof by>, key: "languages" | "offline", value: unknown) => {
+    clock.advance(1000);
+    return games.changeField(slug, fern, key, value);
+  };
+  await change(leos(), "languages", ["es"]);
+  await change(mias(), "offline", !(await row()).playsOffline);
+  await change(by("zoe", "owner"), "languages", ["fr"]);
+  await undoLine(files, fern, handOf("zoe", { role: "owner" }), (await list()).find(({ what }) => what === "facts")!.id, clock);
+  expect((await row()).heldAnswers).toMatchObject({ facts: { languages: ["en", "es"] } });
+  for (const games of [mias(), by("zoe", "owner")]) await expect(games.mustLook(await ofMia())).rejects.toMatchObject({ status: 409 });
+}));
+
+it("calls only what was in a check checked, and what somebody wrote over neither sent nor out", inside(async () => {
+  await save(mias(), "about", { about: "Written over." });
+  await save(leos(), "about", { about: "What was sent." });
+  await leos().askOwner(slug, fern);
+  await send();
+  await letIn();
+  const [his, hers] = (await list()).filter(({ what }) => what === "about");
+  expect(his).toMatchObject({ after: "What was sent.", checked: true, waits: false, okBy: { name: "mia" } });
+  expect(hers).toMatchObject({ after: "Written over.", checked: false, waits: false, undone: false });
+  expect(await db.gameChange.findUnique({ where: { id: hers!.id } })).toMatchObject({ outAt: null, okById: null });
+  // Undone and let in, they are what players have.
+  await undo(his!.id);
+  expect((await list()).filter(({ waits }) => waits).map(({ isUndo }) => isUndo)).toEqual([true]);
+  await db.gameEdit.deleteMany();
+  await send();
+  await letIn();
+  expect((await list()).find(({ id }) => id === hers!.id)).toMatchObject({ checked: true, waits: false });
+}));
+
 it("leaves someone's name on a banner that waits when the colours are undone", inside(async () => {
   const key = `pictures/${(await row()).publicId}/${"a".repeat(16)}.png`, look = JSON.stringify({ set: 253, order: [1, 0, 2, 3], font: "bold" });
   await mias().saveLook(await ofMia(), new Request("https://ruken.test", { method: "POST", headers: { "content-length": String(look.length) }, body: look }), files);
@@ -170,10 +204,12 @@ it("refuses to undo to an 18+ rating that its maker's age wouldn't let them send
 }));
 
 it("writes down files that came without being sent: a new .zip, and newer ones from the same place", inside(async () => {
-  const { slug: made } = await mias().createGame(fern, "Zip game"), land = async (pull: string, zip: string) => gameFilesRepository().withPull({ ...await ownGameOr404(mias(), made, fern), send: false }, clock, store =>
-    store.land({ id: pull, commitSha: "a".repeat(40), title: "t", fileCount: 1, totalBytes: 5 }, [{ path: "index.html", bytes: 5, contentType: "text/html" }], { outsideHosts: [], unlistedHosts: [], flags: [], saidOffline: false }, zip));
+  const { slug: made } = await mias().createGame(fern, "Zip game"), land = async (pull: string, zip: string, sha = "a") => gameFilesRepository().withPull({ ...await ownGameOr404(mias(), made, fern), send: false }, clock, store =>
+    store.land({ id: pull, commitSha: sha.repeat(40), title: "t", fileCount: 1, totalBytes: 5 }, [{ path: "index.html", bytes: 5, contentType: "text/html" }], { outsideHosts: [], unlistedHosts: [], flags: [], saidOffline: false }, zip));
   await land("pz1", "moss.zip");
-  await land("pz2", "moss.zip");
+  await land("pz2", "moss.zip", "b");
+  // The same files again are no change.
+  await land("pz3", "moss.zip", "b");
   const lines = (await list()).filter(({ what }) => what === "files");
   expect(lines.map(({ after }) => (after as { zipName?: string } | null)?.zipName ?? null)).toEqual([null, "moss.zip"]);
 }));
@@ -183,8 +219,9 @@ const run = () => {
   clock.advance(3_600_000);
   return sendFromGitHub(root, (async () => {}) as never, clock);
 };
+const answers = (more: object = {}) => spyOn(githubAdapter, "githubOf").mockResolvedValue({ ...fakeGitHub(), commitOf: async () => ({ ...said, title: "New" }), ...more } as never);
 async function newFiles(sha: string, who = "mia") {
-  spyOn(githubAdapter, "githubOf").mockResolvedValue({ ...fakeGitHub(), commitOf: async () => ({ ...said, title: "New" }) } as never);
+  answers();
   await gameFilesRepository().remember(fern, [previewConnection]);
   await db.game.updateMany({ where: { makerUserId: fern, id: { not: id } }, data: { state: "draft" } });
   await db.game.update({ where: { id }, data: { repoFullName: sampleRepo, repoBranch: null, zipName: null } });
@@ -203,6 +240,28 @@ it("tries new files again when it was something else that stopped them", inside(
   await mias().recordAgreement(fern);
   await run();
   expect((await row()).pendingSince).not.toBeNull();
+}));
+
+it("tries fixed files again when GitHub was down for them, whatever was wrong with the ones before", inside(async () => {
+  await newFiles("5");
+  await db.game.update({ where: { id }, data: { pullProblem: "An older version had no index.html." } });
+  answers({ tarball: () => Promise.reject(new Error("503")) });
+  await run();
+  expect((await row()).pendingSince).toBeNull();
+  answers();
+  expect(await run()).toBe(1);
+  expect((await row()).pendingSince).not.toBeNull();
+}));
+
+it("sends nothing once it is turned off, also while it is at work", inside(async () => {
+  await newFiles("6");
+  answers({ commitOf: async () => {
+    await setGitHubSend(fern, null, new Date(clock.epochMs()));
+    return { ...said, title: "New" };
+  } });
+  await run();
+  expect((await row()).pendingSince).toBeNull();
+  expect(await kept()).toEqual([0, 0]);
 }));
 
 it("sends nothing for an Owner on hold, on their way out, or of a paused studio, and goes on after", inside(async () => {

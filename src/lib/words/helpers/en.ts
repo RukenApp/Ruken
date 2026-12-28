@@ -22,6 +22,7 @@ export const words = {
   remove: { ask: (name: string) => `Remove ${name}?`, line: "Whatever uses this key stops working right away. You can make a new key any time.", yes: "Remove", keep: "Keep it", busy: "Removing", done: "Key removed" },
   github: {
     title: "Send new versions from GitHub", on: "When you put new files on GitHub for a live game, we send them for a check within about an hour. Nothing is sent while something else in that game waits for you.",
+    agree: "Nothing is sent right now, because our agreement for makers has changed. Send a game yourself once and say yes to it.",
     off: "Off. New files on GitHub wait until you send them from Versions.", by: (name: string) => `Turned on by ${name}.`, only: "An Owner can change this.",
   },
   /** The page that lets a computer in, where someone picks what it may do. */

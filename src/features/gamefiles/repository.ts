@@ -69,13 +69,14 @@ export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameF
           },
           async land(pull, files, scan, zipName) {
             const pulledAt = new Date(clock.epochMs());
+            const last = await tx.gamePull.findFirst({ where: { gameId: id }, orderBy: { pulledAt: "desc" }, select: { commitSha: true } }), isNew = !pull.commitSha || pull.commitSha !== last?.commitSha;
             await tx.gamePull.create({ data: {
               ...pull, totalBytes: BigInt(pull.totalBytes), pulledAt, gameId: id, connectHosts,
               files: { createMany: { data: files } }, scan: { create: { ...scan, scannedAt: pulledAt } },
             } });
             if (zipName) await zipLanded(id, zipName, clock, games);
-            // A new .zip is a line of its own already, and so is a version that is sent.
-            await pullLanded(id, pull.id, clock, games, !target.send && (!zipName || zipName === (game.heldAnswers?.files ?? game).zipName));
+            // A new .zip is a line of its own already, and so is a version that is sent. The same files again are none.
+            await pullLanded(id, pull.id, clock, games, !target.send && isNew && (!zipName || zipName === (game.heldAnswers?.files ?? game).zipName));
             // New files for a game that waits go to a person as they are.
             if (target.send || game.pendingSince) await stillOpen?.(tx);
             if (target.send) {
@@ -102,6 +103,12 @@ export const setGitHubSend = (makerId: string, byId: string | null, now: Date) =
   await stopSends(tx, { makerId });
   if (byId) await tx.gitHubSend.create({ data: { makerId, byId, since: now } });
 });
+
+/** Turns it off when it is still this person's. */
+export const endGitHubSend = (makerId: string, byId: string) => prisma().$transaction(tx => stopSends(tx, { makerId, byId }));
+/** Holds the setting while new files are sent by it, so off means off. */
+export const holdsGitHubSend = async (tx: Parameters<StillOpen>[0], makerId: string, byId: string) =>
+  (await tx.$queryRaw<unknown[]>`SELECT 1 FROM "GitHubSend" WHERE "makerId" = ${makerId} AND "byId" = ${byId} FOR SHARE`).length > 0;
 
 /** The games whose files on GitHub are to be looked at, the ones that waited longest first. */
 export const githubGames = (most: number) => prisma().$queryRaw<{ id: string; slug: string; makerId: string; byId: string; since: Date; seen: string | null }[]>`

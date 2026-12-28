@@ -73,7 +73,7 @@ export function seenOf({ what, before, after }: Change, w: HistoryWords, words: 
     return Object.keys(labels).filter(key => has(before ?? after, key) && (before === null || after === null ? (before ?? after as Said) && ((before ?? after) as Said)[key] !== null : differs((before as Said)[key], (after as Said)[key])))
       .map(key => ({ label: labels[key]!, ...sides(before, after, side => key === "priceCents" ? priceOf(side[key], words.locale) : typeof side[key] === "boolean" ? side[key] ? s.yes : s.no : typeof side[key] === "string" ? side[key] : "") }));
   }
-  if (!(what in w.parts) || ["banner", "clips", "pictures"].includes(what)) return [];
+  if (!(what in w.parts) || ["banner", "clips", "pictures"].includes(what) || what === "files" && !before && !after) return [];
   const summary = (value: unknown): Summary => {
     const v = (value ?? {}) as never;
     switch (what) {
@@ -95,7 +95,7 @@ export function seenOf({ what, before, after }: Change, w: HistoryWords, words: 
 const sides = (before: unknown, after: unknown, say: (side: Said) => string) => ({ before: before === null ? null : say(before as Said), after: after === null ? null : say(after as Said) });
 
 /** Where a line leads when there is nothing to show beside each other. */
-export const roomOf = ({ what, game }: HistoryRow) => !game.there ? null : what === "clips" || what === "pictures" ? `/make/${game.slug}/clips` : what === "sent" || what === "used" ? `/make/${game.slug}/versions` : what === "banner" ? `/make/${game.slug}/page` : null;
+export const roomOf = ({ what, game }: HistoryRow) => !game.there ? null : what === "clips" || what === "pictures" ? `/make/${game.slug}/clips` : what === "sent" || what === "used" || what === "files" ? `/make/${game.slug}/versions` : what === "banner" ? `/make/${game.slug}/page` : null;
 /** "Leo · December 5, 2026 at 4:12 PM" */
 export const whenOf = (row: HistoryRow, w: HistoryWords, locale: string) => `${whoOf(row, w)} · ${release(row.at, locale)}`;
 

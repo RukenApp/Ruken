@@ -179,6 +179,14 @@ function whole(game: MakerGame, clock: Clock, live: boolean) {
   return { ...content, ...facts };
 }
 
+/** Whether a live game could go to a person once it has new files, whatever was wrong with the ones before. */
+export function isWhole(game: MakerGame, clock: Clock) {
+  try { return !!whole({ ...game, pullProblem: null }, clock, true); } catch (error) {
+    if (error instanceof GameError) return false;
+    throw error;
+  }
+}
+
 /** `seen` is when the game last changed as an Owner's page showed it: what was changed since isn't sent unread. */
 async function send(store: GameStore, game: MakerGame, clock: Clock, live: boolean, seen?: Date | null) {
   forOwner(game);
