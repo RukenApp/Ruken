@@ -132,7 +132,7 @@ sending with `set moon-run address new-address`. For online play choose
 - `notices` shows what Ruken emails you about, and `notices set reviews off` turns one off.
 - Run `invites` to see which studios asked you onto their team. Answer with `invites yes pixelfern` or `invites no pixelfern`.
 
-- Run `history` to see every change to your games and who made it, or `history moon-run` for one game. Lines that can be
+- Run `history` to see what changed in your games and who did it, or `history moon-run` for one game. Lines that can be
   undone start with a number: an Owner runs `history undo 12`. We keep each change for a year.
 
 ## Let an AI helper or a script act for you
