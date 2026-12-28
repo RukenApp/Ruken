@@ -16,8 +16,9 @@ Watching is free. Anyone can watch the feed without an account.
 Playing needs a membership. Some games are free for everyone, and they say so.
 Makers put their games on Ruken. Each maker has a page with their games and links.
 Who can join
-You must be 13 or older to make an account.
-Sign-up is open in the United States and Canada.
+You must be 13 or older to make an account. Outside the United States and Canada, you must be 18 or older.
+Sign-up is open in the United States, Canada, Australia and New Zealand.
+Outside the United States and Canada, you join with an email.
 One person, one account. Use a phone number or email that's yours.
 If you're under 18, you don't see games made for adults.
 Before your first 18+ game, Didit checks your age.
