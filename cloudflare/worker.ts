@@ -1,6 +1,6 @@
 // What Cloudflare runs in production. The SvelteKit adapter builds the app's `fetch` and no scheduled jobs, so this
 // wraps the built app, exports the encoder's class (every Durable Object class must be exported from the Worker), and
-// handles V1's two crons. A cron knocks on its jobs' addresses inside this same Worker; the hourly jobs check clips, send out decisions, sweep receipts, send payday's payouts, text the notices people asked for, ask the staff AI about what waits and look at new posts. A cron with no line here throws, so a trigger added to
+// handles V1's two crons. A cron knocks on its jobs' addresses inside this same Worker; the hourly jobs check clips, send out decisions, sweep receipts, send payday's payouts, text the notices people asked for, email makers their news, ask the staff AI about what waits and look at new posts. A cron with no line here throws, so a trigger added to
 // wrangler.jsonc without one shows as a failed run instead of doing nothing.
 import app from "../.svelte-kit/cloudflare/_worker.js";
 
@@ -24,8 +24,8 @@ const JOBS: Readonly<Record<string, readonly string[]>> = {
   // 09:17 UTC every day: the books (slice 10), then the account purge (slice 3). With no payment provider the first does nothing.
   "17 9 * * *": ["/jobs/money", "/jobs/purge-accounts"],
   // Every hour on the hour: record and retry clips, send out due decisions, sweep old receipts, send the payouts two people
-  // agreed to (slice 10), clean up creator posts, send the texts people asked for, send new files on GitHub for a check, look after the help chats and then run the two AI jobs. A slow look never holds up pay or cleanup.
-  "0 * * * *": ["/jobs/encode-clips", "/jobs/decision-day", "/jobs/sweep-commands", "/jobs/payouts", "/jobs/creators", "/jobs/texts", "/jobs/github", "/jobs/help-chats", "/jobs/staff-ai", "/jobs/look-posts"],
+  // agreed to (slice 10), clean up creator posts, send the texts people asked for, email makers their news, send new files on GitHub for a check, look after the help chats and then run the two AI jobs. A slow look never holds up pay or cleanup.
+  "0 * * * *": ["/jobs/encode-clips", "/jobs/decision-day", "/jobs/sweep-commands", "/jobs/payouts", "/jobs/creators", "/jobs/texts", "/jobs/notices", "/jobs/github", "/jobs/help-chats", "/jobs/staff-ai", "/jobs/look-posts"],
 };
 
 interface Env {

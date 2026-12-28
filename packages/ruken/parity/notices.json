@@ -1,0 +1,20 @@
+[
+  {
+    "id": "notices",
+    "browser": "See what Ruken emails you about",
+    "command": "notices",
+    "mcp": "list_notices",
+    "endpoint": "GET /api/v1/notices",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "notices-set",
+    "browser": "Turn an email about your games on or off",
+    "command": "notices set",
+    "mcp": "set_notice",
+    "endpoint": "PUT /api/v1/notices",
+    "actions": [],
+    "built": true
+  }
+]

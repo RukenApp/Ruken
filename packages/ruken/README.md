@@ -129,6 +129,7 @@ sending with `set moon-run address new-address`. For online play choose
   `team invite leo edit` so Leo can change your game pages too, `team take-back leo` before Leo says yes, and `team remove leo`. Start a studio, make someone an Owner or leave on ruken.io.
 - What someone who can edit changes waits for an Owner. They run `send moon-run` to ask. An Owner runs `changes` to see
   what waits, `changes moon-run` to read it, then `changes ok moon-run`, or `changes send-back moon-run "Say why"`.
+- `notices` shows what Ruken emails you about, and `notices set reviews off` turns one off.
 - Run `invites` to see which studios asked you onto their team. Answer with `invites yes pixelfern` or `invites no pixelfern`.
 
 - Run `history` to see every change to your games and who made it, or `history moon-run` for one game. Lines that can be
