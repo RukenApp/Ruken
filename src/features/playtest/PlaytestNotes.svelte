@@ -10,12 +10,15 @@
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { getWords } from "../../lib/ui/words.ts";
+  import { giveLostFocus } from "../../lib/ui/give-focus.ts";
   import { waitOrLeave } from "../../lib/machines/budget.ts";
   import type { PlaytestLook } from "./look.ts";
 
   let { look = $bindable(), game, soon, onplay, visit,
-    pending: initialPending = false, left: initialLeft = false, confirm: initialConfirm = false }: {
+    tried = false, onseen, pending: initialPending = false, left: initialLeft = false, confirm: initialConfirm = false }: {
     look: PlaytestLook; game: { slug: string; maker: string; name: string; signedIn: boolean };
+    /** They came by a try link they can't use yet. */
+    tried?: boolean; /** They have read the card that says so. */ onseen?: () => void;
     soon: boolean; onplay?: () => void; visit?: (path: string) => void;
     pending?: boolean; left?: boolean; confirm?: boolean;
   } = $props();
@@ -24,7 +27,9 @@
   const picked = $derived(look.action === "play");
   const address = $derived("/g/" + game.slug);
   const shown = $derived(pending ? "asking" : left ? "left" : picked ? "picked" : look.action === "ask" ? "can-ask" : look.action);
+  const told = $derived(tried && !picked && look.action !== "asked");
   let language = $state(false);
+  let notes = $state<HTMLElement>();
   let signin = $state(false), failed = $state(false);
   const life = new AbortController();
   onMount(() => {
@@ -41,6 +46,12 @@
     rememberPress(game.slug, "playtest", address);
     visit?.(path + "?next=" + encodeURIComponent(address));
   }
+  /** The card has done its work: they closed it, or did what it asks. */
+  function seen() {
+    failed = false;
+    onseen?.();
+    void giveLostFocus(() => notes?.querySelector("button") ?? notes);
+  }
   async function send(remove: boolean) {
     if (pending) return;
     if (!game.signedIn) { signin = true; return; }
@@ -55,12 +66,13 @@
       look = await response.json();
       left = leaving && look.action !== "play";
       confirm = false;
+      if (tried) seen();
     } catch { failed = true; }
     finally { pending = false; }
   }
 </script>
 
-<div class="notes" data-playtest inert={confirm || signin} data-state={shown}>
+<div class="notes" data-playtest tabindex="-1" bind:this={notes} inert={confirm || signin || told} data-state={shown}>
   {#if picked || look.action === "asked" || look.action === "declined"}
     <div class="note" class:asked={look.action === "asked"}>
       {#if picked}
@@ -79,8 +91,13 @@
   {:else if picked}
     <Button variant="plain" onclick={() => { failed = false; confirm = true; }}>{w.leave}</Button>
   {/if}
-  {#if failed && !confirm}<p role="alert">{words.common.didntSave}</p>{/if}
+  {#if failed && !confirm && !told}<p role="alert">{words.common.didntSave}</p>{/if}
 </div>
+{#if told}
+  {#await import("./TryCard.svelte") then { default: TryCard }}
+    <TryCard game={game.name} maker={game.maker} asks={look.action === "ask"} {pending} {failed} onask={() => send(false)} onclose={seen} />
+  {/await}
+{/if}
 {#if signin}
   <SignInAskCard bind:open={signin} onsignin={() => account("/sign-in")} onmake={() => account("/sign-up")} />
 {/if}

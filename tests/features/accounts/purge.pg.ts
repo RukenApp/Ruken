@@ -1111,7 +1111,7 @@ it.each(["reporter", "owner"])("purging the page %s deletes their report and lea
   expect(await db().pageReport.findUnique({ where: { id: kept.id } })).toEqual(kept);
 });
 
-it("purges a player's places and a removed game's roster, current link and replaced links", async () => {
+it("purges a player's places and a removed game's roster, current link, replaced links and try link", async () => {
   const maker = await seedPerson(), player = await seedPerson(), other = await seedPerson();
   const removed = await seedGame(maker.id, "taken_off"), live = await seedGame(other.id, "live");
   const gameId = removed.id;
@@ -1121,6 +1121,9 @@ it("purges a player's places and a removed game's roster, current link and repla
   ] });
   await db().playtestLink.create({ data: { gameId, madeAt: new Date(START), token: "a".repeat(22) } });
   await db().playtestOldLink.create({ data: { gameId, replacedAt: new Date(START), token: "b".repeat(22) } });
+  await db().tryLink.createMany({ data: [
+    { gameId, madeAt: new Date(START), token: "a".repeat(10) }, { gameId: live.id, madeAt: new Date(START), token: "b".repeat(10) },
+  ] });
   const clock = await askToBeDeleted(maker.id);
   await askToBeDeleted(player.id);
   clock.advance(15 * DAY_MS);
@@ -1129,4 +1132,5 @@ it("purges a player's places and a removed game's roster, current link and repla
   expect(await db().playtester.count({ where: { gameId } })).toBe(0);
   expect(await db().playtestLink.count({ where: { gameId } })).toBe(0);
   expect(await db().playtestOldLink.count({ where: { gameId } })).toBe(0);
+  expect(await db().tryLink.findMany({ where: { gameId: { in: [gameId, live.id] } }, select: { gameId: true } })).toEqual([{ gameId: live.id }]);
 });

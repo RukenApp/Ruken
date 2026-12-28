@@ -68,7 +68,7 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   "null",
   "undefined",
   "how-we-choose", "for-makers", "how-makers-are-paid", "makers", "news", "press", "decide", "how-we-decide",
-  "out", "studio", "errors-check", "health", "p",
+  "out", "studio", "errors-check", "health", "p", "try",
 ]);
 
 export function validHandle(handle: string): boolean {

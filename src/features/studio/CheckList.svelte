@@ -5,6 +5,7 @@
   import FieldError from "../../lib/ui/FieldError.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickTryWords } from "../../lib/words/tries/index.ts";
   import { counterOf } from "../games/games.browser.ts";
   import AnswerList from "./AnswerList.svelte";
   import SendButton from "./SendButton.svelte";
@@ -15,7 +16,7 @@
   let { game, answers, agreed, acceptance, report }: {
     game: Game; answers: Summary; agreed: boolean; acceptance: string; report: string | null;
   } = $props();
-  const { rooms: r, studio: w, questions: q } = pickMakerWords(getWords().locale);
+  const { rooms: r, studio: w, questions: q } = pickMakerWords(getWords().locale), t = pickTryWords(getWords().locale);
   const base = $derived("/make/" + game.slug);
   const missing = $derived(answers.missing === "whats-in" ? q.whatsIn : answers.missing && q[answers.missing]);
   let status = $state("rest");
@@ -27,7 +28,8 @@
     <div class="stack">
       <div class="group"><strong class="hint">{r.last}</strong><h1>{game.sent ? w.waiting : r.check}</h1><p>{acceptance}</p><a href={resolve("/(public)/help/[article=article]", { article: "why-we-check-games" })}>{r.whyCheck}</a></div>
       {#if answers.copied}
-        <div class="panel split"><h2>{r.try}</h2><a data-sveltekit-preload-data="off" href={resolve(base + "/play")}><Icon name="play" />{r.play}</a></div>
+        <div class="panel split"><h2>{r.try}</h2><a data-sveltekit-preload-data="off" href={resolve(base + "/play")}><Icon name="play" />{r.play}</a>
+          <a data-sveltekit-preload-data="off" href={resolve(base + "/try")}><Icon name="phone" />{t.phone}</a></div>
       {/if}
       {#if report}
         <div class="group"><p>{report === "found" ? r.found : r.machine}</p><a href={resolve(base + "/report")}>{r.report}</a></div>
