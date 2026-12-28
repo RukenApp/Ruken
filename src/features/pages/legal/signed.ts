@@ -1,3 +1,5 @@
+// The owner's latest yes to words on these pages. It covers the lines shown with it, listed in owner-rules.md, not every
+// line since 2026-12-20: the owner still has to read the Slice 7 and Slice 8 lines (plan.md, Gate 6, before Slice 12).
 export const OWNER_READ: string | null = "2026-12-28T10:24:41Z";
 export const LAWYER_READ = false;
 
