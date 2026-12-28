@@ -1,6 +1,7 @@
 import type { Age, Mark } from "./page.ts";
 import type { ContentAnswers } from "./content.ts";
 import type { factsFrom, filesFrom } from "./fields.ts";
+import type { Look } from "./game-theme.ts";
 import type { kindsFrom } from "./kinds.ts";
 
 export type HeldAnswers = {
@@ -13,6 +14,8 @@ export type HeldAnswers = {
   other_websites?: string[];
   age_rating?: { contentAnswers: ContentAnswers; contentNote: string };
   release?: string | null;
+  /** How the page looks. An Owner's pick shows at once, so only what someone who can edit picked waits. */
+  page_look?: Look;
 };
 
 export interface Held {
@@ -23,6 +26,11 @@ export interface Held {
 }
 
 export const clearedHeld: Held = { heldAnswers: null, heldAgeRating: null, heldContentMarks: [], heldBannerKey: null };
+
+/** Whether a live game has something that players don't have yet. */
+export const hasChanges = (game: Held & { hasHeldMedia: boolean; pendingPullId: string | null; livePullId: string | null }) =>
+  !!(game.heldAnswers || game.heldAgeRating || game.heldBannerKey || game.hasHeldMedia ||
+    (game.pendingPullId && game.pendingPullId !== game.livePullId));
 
 export function mergedAnswers(game: Held) {
   const held = game.heldAnswers ?? {};
@@ -35,6 +43,7 @@ export function mergedAnswers(game: Held) {
     ...held.age_rating,
     ...(game.heldAgeRating && { ageRating: game.heldAgeRating, contentMarks: game.heldContentMarks }),
     ...(held.release !== undefined && { releasedAt: held.release === null ? null : new Date(held.release) }),
+    ...(held.page_look && { look: held.page_look }),
     ...(game.heldBannerKey && { bannerKey: game.heldBannerKey }),
   };
 }

@@ -12,7 +12,7 @@ export async function shownNumbers(event: RequestEvent) {
   const { game, userId } = await owned(event, event.params.game!);
   const asked = event.url.searchParams.get("period");
   const period = asked === "28d" || asked === "12m" || asked === "all" ? asked : "7d";
-  const days = daysOf(period, null), looks = event.locals.studio?.role === "numbers";
+  const { studio } = event.locals, days = daysOf(period, null), looks = !!studio && studio.role !== "owner";
   // The other numbers still show when these can't be read.
   const failed = (cause: unknown) => {
     captureException(cause);

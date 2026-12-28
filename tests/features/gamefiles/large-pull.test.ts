@@ -6,12 +6,12 @@ import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { headerFor } from "../../support/tar.ts";
 
 // Generate a real, highly compressible archive without constructing a 500 MB test buffer.
-function largeArchive(count: number, size: number, mismatch = "") {
+function largeArchive(count: number, size: number, mismatch = "", first = "0.js") {
   const block = new Uint8Array(1_000_000);
   const padding = new Uint8Array((512 - size % 512) % 512);
   function* parts() {
     for (let i = 0; i < count; i++) {
-      yield headerFor("top/" + i + ".js", size, "0").slice();
+      yield headerFor("top/" + (i ? i + ".js" : first), size, "0").slice();
       for (let offset = 0; offset < size; offset += block.length) yield block.subarray(0, size - offset);
       yield padding;
     }
@@ -35,7 +35,7 @@ function largeArchive(count: number, size: number, mismatch = "") {
 const game = { id: "g", publicId: "testorbit2", repoFullName: sampleRepo, repoBranch: "main",
   repoFolder: "", makerUserId: "owner", connectHosts: [], playsOffline: true, changedAt: null, ...clearedHeld };
 
-function fixture(count: number, size: number) {
+function fixture(count: number, size: number, first?: string) {
   const events: string[] = [];
   let flags: string[] = [];
   let refused = "";
@@ -53,7 +53,7 @@ function fixture(count: number, size: number) {
   const commits = spyOn(github, "commitOf");
   const tarballs = spyOn(github, "tarball").mockImplementation(async () => {
     events.push("download");
-    return largeArchive(count, size);
+    return largeArchive(count, size, "", first);
   });
   const files = new MemoryFileStore();
   const puts = spyOn(files, "put").mockImplementation(async () => { events.push("put"); });
@@ -126,3 +126,16 @@ it("preserves the original GameError when bucket cleanup fails", async () => {
   await expect(test.run()).rejects.toBe(failure);
   expect(cleanup).toHaveBeenCalledTimes(1);
 });
+
+// Everything after the big file is left out of the check, so it must never pass by what came before it.
+it("refuses a file over 200 MB whatever game it is in", async () => {
+  const test = fixture(1, 200_000_001);
+  await expect(test.run()).rejects.toThrow("0.js is 201 MB. The biggest single file Ruken takes is 50 MB.");
+  expect(test.events).toEqual(["download", "transaction"]);
+}, 60_000);
+
+it("takes an Unreal engine of 140 MB, and every file after it", async () => {
+  const engine = "Moss/Binaries/Wasm/Moss.wasm", test = fixture(1, 140_000_000, engine);
+  expect(await test.run()).toMatchObject({ totalBytes: 140_000_001, fileCount: 2 });
+  expect(test.streams.mock.calls.map(([key]) => key.split("/").slice(3).join("/"))).toEqual([engine, "index.html"]);
+}, 60_000);

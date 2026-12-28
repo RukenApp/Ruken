@@ -2,6 +2,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock } from "../../lib/clock.ts";
+import { isUnrealEngine, UNREAL_FOLDER } from "../../lib/files/unreal.ts";
 import { ladderFolderOf, visibleAges, testPlayPullId } from "../games/games.ts";
 import type { PlayRepository } from "./ports.ts";
 
@@ -47,6 +48,10 @@ export function playRepository(db = prisma(), follow?: (at: Date) => Prisma.Sql)
     },
     async addPass(data) {
       await db.playPass.create({ data });
+    },
+    async usesThreads(pullId) {
+      const files = await db.gameFile.findMany({ where: { pullId, path: { contains: UNREAL_FOLDER, endsWith: ".wasm" } }, select: { path: true } });
+      return files.some(({ path }) => isUnrealEngine(path));
     },
     async addSession(data) {
       await db.playSession.create({ data });

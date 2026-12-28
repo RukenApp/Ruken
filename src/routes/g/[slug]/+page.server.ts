@@ -1,5 +1,5 @@
 import { openThreadId } from "../../../features/gethelp/gethelp.ts";
-import { ownsAs } from "../../../features/accounts/accounts.ts";
+import { editsAs, ownsAs } from "../../../features/accounts/accounts.ts";
 import { gate } from "../../../features/creators/creators.ts";
 import { checksMessages } from "../../../features/looks/looks.ts";
 import { pageActions } from "../../../features/actions/actions.ts";
@@ -20,7 +20,7 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, ur
   const adult = game.state === "ready" && game.age === "age_18";
   const result = adult && locals.viewer && url.searchParams.has("checked") ? await checkResult(locals.viewer) : undefined;
   const editor = game.state === "ready" && locals.viewer && url.searchParams.get("edit") === "1"
-    ? await themeEditor(params.slug, ownsAs(locals.viewer)) : null;
+    ? await themeEditor(params.slug, editsAs(locals.viewer), ownsAs(locals.viewer)) : null;
   const first = async () => withBadges(await feedOf(locals.root).pageForSlug(params.slug, ...await feedViewer(locals)), locals);
   const now = new Date(systemClock.epochMs());
   const soon = game.state === "ready" && !!game.released && game.released > now;

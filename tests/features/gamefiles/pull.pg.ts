@@ -74,7 +74,8 @@ it("records each refusal verbatim without a single R2 write, even when the bad f
     [() => archive([index, { path: "top/%2e%2e/file", content: "" }]), "a name Ruken can't use"],
     [() => archive([index, { path: "top/%69ndex.html", content: "" }]), "a name Ruken can't use"],
     [() => archive([index, ...Array.from({ length: 1500 }, (_, i) => ({ path: "top/" + i, content: "" }))]), "1,501 files"],
-    [async () => compressed([headerFor("top/large", 50_000_001, "0").slice()]), "large is 51 MB"],
+    // Reading stops at a file no game may have. A smaller one is read whole first, as an engine after it may allow it.
+    [async () => compressed([headerFor("top/large", 200_000_001, "0").slice()]), "large is 201 MB"],
     [() => archive([{ ...index, content: '<script src="/main.js">' }]), "index.html asks for /main.js"],
   ];
   for (const [tarball, reason] of cases) {

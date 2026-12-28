@@ -12,16 +12,20 @@
   import { kept } from "../profiles/profiles.browser.ts";
   import type { TeamRole } from "../accounts/accounts.browser.ts";
   import { pickStudiosWords } from "../../lib/words/studios/index.ts";
+  import Face from "../../lib/ui/Face.svelte";
   import Row from "../../lib/ui/Row.svelte";
+  import type { PathnameWithSearchOrHash } from "$app/types";
+  import { pickChangesWords } from "../../lib/words/changes/index.ts";
   import type { GameRow } from "./answers.ts";
+  import { askPath, askTitle, type AskRow } from "./rooms.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let {
     visit = (path: string) => location.assign(path), rows, handle, name, pageDone = false,
-    agreed = false, saved = false, first = false, acceptance, problem, studio = null,
+    agreed = false, saved = false, first = false, acceptance, problem, studio = null, asks = [], sent = false,
   }: {
-    visit?: (path: string) => void;
+    visit?: (path: string) => void; /** What waits for an Owner here, or came back to whoever asked. */ asks?: AskRow[]; /** Something was just sent for a check. */ sent?: boolean;
     rows: GameRow[]; handle: string | null; name: string; pageDone?: boolean;
     agreed?: boolean; saved?: boolean; first?: boolean; acceptance?: string; problem?: string;
     /** The studio they work in, and what they are there. Its id is null in their own. None while nobody can have a team. */
@@ -31,7 +35,7 @@
   const { studio: w, numbers } = pickMakerWords(locale);
   const s = pickStudiosWords(locale);
   /** They only see numbers here, so nothing leads to what they can't open. */
-  const looks = $derived(studio?.role === "numbers");
+  const looks = $derived(studio?.role === "numbers"), edits = $derived(studio?.role === "edit"), adds = $derived(!looks && !edits), c = pickChangesWords(locale);
   const date = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "America/Chicago" });
   const pills = { draft: "notFinished", off: "retired", refused: "retired", live: "live",
     held: "held", waiting: "waiting", sentBack: "sentBack" } as const;
@@ -47,7 +51,8 @@
   const add = () => visit("/make/new");
   function resume(row: GameRow) {
     if (looks) return "";
-    if (row.next) return "/" + row.next;
+    if (row.next) return edits && row.next === "files" ? "" : "/" + row.next;
+    if (edits) return "";
     if (row.mark === "draft" && !agreed) return "/agreement";
     return row.mark === "draft" ? "/check" : "";
   }
@@ -59,7 +64,15 @@
       {#if studio.id && studio.role}<Row href={resolve("/studio/team/[studio=id]", { studio: studio.id })} title={name} line={s.tile.team(s.role[studio.role])} icon="you" />{/if}
       <Row href={resolve("/studio/switch")} title={studio.id ? s.tile.switch : name} line={studio.id ? undefined : s.tile.own} icon="games" />
     </div>
-    {#if looks}<p>{rows.length ? s.numbersOnly : s.noGames}</p>{/if}
+    {#if looks}<p>{rows.length ? s.numbersOnly : s.noGames}</p>{:else if edits}<p class="hint">{c.yourGames}</p>{/if}
+    {#if asks.length}
+      <div class="panel stack" data-asks>
+        {#each asks as ask (ask.id)}
+          {#snippet picture()}<Face name={(ask.back ? ask.back.by : ask.by) ?? ""} size="small" />{/snippet}
+          <Row {picture} title={askTitle(ask, c)} line={ask.back ? ask.back.words : c.needs} value={c.look} href={resolve(askPath(ask) as PathnameWithSearchOrHash)} />
+        {/each}
+      </div>
+    {/if}
   {/if}
 {/snippet}
 
@@ -75,10 +88,10 @@
 {:else}
   <RoomTop href="/studio" label={w.title} />
   <section class="studio rk-solid" id={rows.length ? "games" : "gamesempty"} data-state={rows.length ? "ready" : "empty"}>
-    {#if saved}<p role="status">{w.saved}</p>{/if}
+    {#if saved || sent}<p role="status">{sent ? c.sent : w.saved}</p>{/if}
     <div class="split">
       <div class="group"><p class="hint">{acceptance ?? w.check}</p><h1>{w.games}</h1></div>
-      {#if rows.length && !looks}<Button onclick={add}>{w.add}</Button>{/if}
+      {#if rows.length && adds}<Button onclick={add}>{w.add}</Button>{/if}
     </div>
     {@render working()}
     {#if rows.length}
@@ -96,7 +109,7 @@
           </a>
         {/each}
       </div>
-    {:else if !looks}
+    {:else if adds}
       <p>{w.optional}</p>
       {#each w.steps as step, i (step)}
         {@const done = i === 0 ? !!handle : i === 1 && pageDone}
@@ -127,8 +140,16 @@
     #gamesempty .panel { grid-template-rows: auto 1fr; }
     #gamesempty .panel > :last-child { align-self: end; }
   }
-  [data-working] { gap: 0; }
-  [data-working] > :global(:first-child) { border-top: 0; }
+  [data-working], [data-asks] { gap: 0; }
+  :is([data-working], [data-asks]) > :global(:first-child) { border-top: 0; }
+  :is([data-working], [data-asks]) > :global(.row) { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--space-2) var(--space-3); }
+  [data-asks] > :global(.row) { grid-template-columns: auto minmax(0, 1fr) auto auto; }
+  [data-asks] :global(.value) { color: var(--pay-light); font-weight: var(--weight-strong); }
+  @media (max-width: 37.5rem) {
+    [data-asks] > :global(.row) { grid-template-columns: auto minmax(0, 1fr) auto; }
+    [data-asks] :global(.value) { grid-area: 2 / 2; }
+    [data-asks] :global(.arrow) { grid-area: 1 / 3; }
+  }
   .studio a.game { display: grid; grid-template-columns: 8.25rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3); color: var(--chalk); text-decoration: none; }
   .studio a.game:hover { box-shadow: inset 0 0 0 var(--line) var(--pay-light); }
   .picture { grid-row: 1 / span 3; display: grid; place-items: center; overflow: hidden; aspect-ratio: 16 / 10; border-radius: var(--radius-box); background: var(--felt); color: var(--sage); }

@@ -16,6 +16,7 @@
   const why = "Your words don't say how to earn it. Say what a player has to do. Say which level it is in.";
   const coin = own("live", "Coin Keeper", { percent: 64 }), windy = own("waiting", "Windy Cliffs", { how: "Finish level 7" });
   const leaf = own("draft", "Golden Leaf", { codeFixed: false, how: null }), bridge = own("retired", "Old Bridge", { percent: 9 });
+  const back = { by: "Mia", words: "Say which marsh." }, dry = own("draft", "Dry Feet", { codeFixed: false, ask: { by: "Leo", back: null } }), returned = { ...dry, ask: { by: "Leo", back } };
   // The longest name, words and code an achievement may have.
   const long = beside("sent_back", own("live", "Thunderstorm Lighthouse Adventures Boxes", { percent: 100, why,
     how: "Carry the lantern up all thirty stormy stairs of the lighthouse and never drop it".slice(0, 80) }));
@@ -31,6 +32,12 @@
 <Story asChild name="room empty"><AchievementsRoom {visit} {...game} awards={[]} /></Story>
 <Story asChild name="room failed"><AchievementsRoom {visit} {...game} awards={null} /></Story>
 <Story asChild name="room of a game that is off"><AchievementsRoom {visit} {...game} awards={[coin, leaf]} off /></Story>
+<Story asChild name="room with ones for an Owner"><AchievementsRoom {visit} {...game} awards={[coin, dry, { ...returned, id: "fog", name: "Fog" }]} /></Story>
+<Story asChild name="achievement for an Owner to say yes to"><AchievementScreen {...asked} award={dry} /></Story>
+<Story asChild name="achievement for someone who can edit"><AchievementScreen {...asked} award={own("draft", "Dry Feet", { codeFixed: false })} edits /></Story>
+<Story asChild name="achievement waiting for an Owner"><AchievementScreen {...asked} award={dry} edits /></Story>
+<Story asChild name="achievement sent back by an Owner"><AchievementScreen {...asked} award={returned} edits /></Story>
+<Story asChild name="achievement being checked, for someone who can edit"><AchievementScreen {...asked} award={windy} edits /></Story>
 <Story asChild name="achievement live"><AchievementScreen {...asked} award={coin} /></Story>
 <Story asChild name="achievement new to players"><AchievementScreen {...asked} award={own("live", "Coin Keeper", { secret: true })} /></Story>
 <Story asChild name="achievement few players have"><AchievementScreen {...asked} award={own("live", "Moon Jump", { percent: "few" })} /></Story>

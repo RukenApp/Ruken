@@ -5,6 +5,7 @@
   import Icon from "../../lib/ui/Icon.svelte";
   import StatePill from "../../lib/ui/StatePill.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickChangesWords } from "../../lib/words/changes/index.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { pickTryWords } from "../../lib/words/tries/index.ts";
@@ -12,22 +13,25 @@
   import AskAgain from "./AskAgain.svelte";
   import GameAction from "./GameAction.svelte";
   import HeldChanges from "./HeldChanges.svelte";
+  import OwnerSaid from "./OwnerSaid.svelte";
   import InFeed, { type Pulse } from "./InFeed.svelte";
   import type { FanSetting } from "../creators/creators.browser.ts";
   import type { Closed } from "./extras.ts";
   import { pickVersionWords } from "../../lib/words/versions/index.ts";
   import RoomTile from "./RoomTile.svelte";
-  import { release, type Game } from "./rooms.ts";
+  import { release, type Asked, type Game } from "./rooms.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
-  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true, trying = false, version, played, reviews, talks }: {
+  let { game, asked = null, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true, trying = false, version, played, reviews, talks }: {
     /** How many people played in the last 7 days. Null when that is under 10, and nothing when it wasn't counted. */ played?: number | null;
     /** `fresh` came in the last 7 days and waits for their answer. Null when they didn't load. */
     reviews?: { mean: number | null; count: number; fresh: number } | null; talks?: { count: number; fresh: number } | null;
     /** What the version players have is called. */
     version?: string | null;
     fans?: FanSetting;
+    /** What an Owner is asked about it, for a studio's team. */
+    asked?: Asked;
     /** Whether it can be playtested. Not once it is out. */
     testing?: boolean;
     /** Whether it has files that players can't play yet. */
@@ -58,22 +62,26 @@
   const earns = $derived(awards === undefined ? [] : [["star", achievements.title, !awards ? achievements.failed : view === "off" ? achievements.gameOff
     : achievements.tile(awards.live, awards.waiting), base + "/achievements"]] as const);
   const uses = $derived(["code", kit.title, awards === undefined ? kit.tileClosed : kit.tile, base + "/kit"] as const);
-  const tries = $derived(trying ? [["play", t.title, t.hint, base + "/try"] as const] : []);
+  /** Its store, its files and taking it off are an Owner's. */
+  const edits = $derived(!!asked?.edits);
+  /** Only an Owner answers a review, so nobody else is told how many wait. */
+  const unanswered = $derived(edits ? 0 : reviews?.fresh ?? 0);
+  const tries = $derived(trying && !edits ? [["play", t.title, t.hint, base + "/try"] as const] : []);
   /** While a new game waits, and while it is off, only its try link, its store, its achievements and the kit have something to open. */
-  const rooms = $derived(view === "waiting" || view === "off" ? [...tries, sells, ...earns, uses] : [
+  const rooms = $derived(view === "waiting" || view === "off" ? [...tries, ...edits ? [] : [sells], ...earns, uses] : [
     ...tries,
     ["edit", r.page, r.pageHint, base + "/page"],
     ["taste", r.yours, r.look, "/g/" + game.slug + "?edit=1"],
-    ...game.state === "live" ? [["restart", versions.title, version ? versions.tile(version) : versions.tileNone, base + "/versions"]] as const : [],
+    ...game.state === "live" && !edits ? [["restart", versions.title, version ? versions.tile(version) : versions.tileNone, base + "/versions"]] as const : [],
     ["bars", r.numbers, visits, base + "/numbers"],
     ...game.state === "live" ? [
-      ["reply", social.reviews, reviews?.count ? social.reviewsTile(reviews.mean === null ? null : score.format(reviews.mean), reviews.count, reviews.fresh) : social.reviewsHint, base + "/reviews", reviews?.fresh],
+      ["reply", social.reviews, reviews?.count ? social.reviewsTile(reviews.mean === null ? null : score.format(reviews.mean), reviews.count, unanswered) : social.reviewsHint, base + "/reviews", unanswered],
       ["share", social.talks, talks?.count ? social.talksTile(talks.count, talks.fresh) : social.talksHint, base + "/talks", talks?.fresh],
     ] as const : [],
-    sells,
+    ...edits ? [] : [sells],
     ...earns,
     uses,
-    ...testing ? [["pad", r.testers, r.invite, base + "/playtesters"]] as const : [],
+    ...testing && !edits ? [["pad", r.testers, r.invite, base + "/playtesters"]] as const : [],
   ] as const);
 </script>
 
@@ -96,7 +104,7 @@
     </div>
     {#if view === "down"}
       <p>{reason}</p>
-      {#if look}<AskAgain slug={game.slug} {look} />{/if}
+      {#if look && !edits}<AskAgain slug={game.slug} {look} />{/if}
     {:else}
       {#if waiting && view !== "off"}
         <div class="group" role="status">
@@ -105,10 +113,11 @@
         </div>
         {#if look === "asked"}<AskAgain slug={game.slug} {look} {byAi} />{/if}
       {/if}
+      {#if edits && view === "off"}<p class="hint">{pickChangesWords(locale).wrong.off}</p>{/if}
       {#if view === "waiting"}
         <a class="act" href={resolve(base + "/check")}>{r.edit}</a>
       {:else if view !== "off"}
-        <HeldChanges {game} />
+        <HeldChanges {game} {asked} />
       {/if}
       <nav class="tiles">
         {#each rooms as [icon, title, hint, path, fresh] (path)}
@@ -120,10 +129,11 @@
       {/if}
     {/if}
   </div>
-  {#if game.state === "live"}
+  {#if edits}<!-- An Owner's. -->
+  {:else if game.state === "live"}
     <GameAction {game} action="take-off" bind:open={off} />
   {:else if view === "off"}
-    <GameAction {game} action="put-back" bind:open={put} inactive={discard} />
+    {#if asked?.waits}<OwnerSaid {asked} /><a href={resolve(base + "/ok")}>{pickChangesWords(locale).look}</a>{:else}<GameAction {game} action="put-back" bind:open={put} inactive={discard} />{/if}
     <GameAction {game} action="throw-away" bind:open={discard} inactive={put} />
   {:else if view === "waiting" && !game.everLive}
     <GameAction {game} action="throw-away" bind:open={discard} />

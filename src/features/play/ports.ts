@@ -59,6 +59,8 @@ export interface PlayRepository {
   gameBySlug(slug: string): Promise<(PlayGame & { preview: GamePreview }) | null>;
   reusablePass(owner: PassOwner, through: Date): Promise<PassRow | null>;
   addPass(row: PassOwner & PassRow & { madeAt: Date }): Promise<void>;
+  /** Whether the files of this pull run on threads, as Unreal's do. */
+  usesThreads(pullId: string): Promise<boolean>;
   addSession(row: PassOwner & {
     id: string; passId: string; basis: PlayBasis; tokenHash: string; startedAt: Date;
   }): Promise<void>;

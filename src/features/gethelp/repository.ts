@@ -226,8 +226,8 @@ export async function studioInboxCount(userId: string, clock = systemClock) {
   return count?.n ?? 0;
 }
 
-type ListOptions = { show?: Show; cursor?: Pick<StudioRow, "at" | "id"> | null; clock?: Clock };
-export async function forMaker(userId: string, { show = "everything", cursor, clock = systemClock }: ListOptions = {}): Promise<StudioPage> {
+type ListOptions = { show?: Show; cursor?: Pick<StudioRow, "at" | "id"> | null; clock?: Clock; /** Only what someone who can edit is told: what Ruken answered about the achievements. */ edits?: boolean };
+export async function forMaker(userId: string, { show = "everything", cursor, clock = systemClock, edits = false }: ListOptions = {}): Promise<StudioPage> {
   const now = new Date(clock.epochMs());
   const before = cursor ? sql`AND (at, id) < (${new Date(cursor.at)}, ${cursor.id})` : Prisma.empty;
   type Row = Omit<StudioRow, "at"> & { at: Date };
@@ -237,15 +237,15 @@ export async function forMaker(userId: string, { show = "everything", cursor, cl
   const quiet = show === "needs" || !!cursor;
   const [maker, records, told, checked] = await Promise.all([
     prisma().user.findUniqueOrThrow({ where: { id: userId }, select: { name: true, makerPage: { select: { name: true } } } }),
-    prisma().$queryRaw<Row[]>(sql`
+    edits ? [] : prisma().$queryRaw<Row[]>(sql`
       SELECT id, at, player, game, quote FROM (${studioRows(userId, now)}) r
       WHERE (${show === "everything"} OR needs = ${show === "needs"}) ${before}
       ORDER BY at DESC, id DESC LIMIT 21`),
-    quiet ? [] : prisma().$queryRaw<News<StudioNotice>[]>(studioNotices(userId, now)),
+    quiet || edits ? [] : prisma().$queryRaw<News<StudioNotice>[]>(studioNotices(userId, now)),
     quiet ? [] : prisma().$queryRaw<Checked[]>(listingNews(userId, now)),
   ]);
   const rows = records.slice(0, 20).map(row => ({ ...row, at: row.at.toISOString() }));
-  const answered = checked.map(({ about, reasons, note, ...one }) => ({ ...one, why: one.accepted ? null : listingWhy(about, reasons, note, one.game) }));
+  const answered = checked.filter(({ about }) => !edits || about === "achievement").map(({ about, reasons, note, ...one }) => ({ ...one, why: one.accepted ? null : listingWhy(about, reasons, note, one.game) }));
   const news = told.map(({ name, ...one }) => name ? { ...one, name } : one);
   const notices = [...news, ...answered].sort((a, b) => +b.at - +a.at).map(one => ({ ...one, at: one.at.toISOString() }));
   return { notices, rows, next: records.length > 20 ? studioCursor(rows[19]!) : null,

@@ -22,3 +22,11 @@ for (const { viewport } of Object.values(LAYOUTS)) for (const [name, press] of [
     await expect(heading).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => scrollY)).toBe(before);
   });
+
+test("someone who can edit isn't told how many reviews wait, as only an Owner answers them", async ({ page }) => {
+  await page.goto(storyPath(idOf("live for someone who can edit")));
+  await storyHasSettled(page);
+  const tile = page.locator(".studio").getByRole("link", { name: /^Reviews/ });
+  await expect(tile).toContainText("4.6 from 48");
+  await expect(tile).not.toContainText("new");
+});

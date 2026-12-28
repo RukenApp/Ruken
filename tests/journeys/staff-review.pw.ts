@@ -2,6 +2,7 @@ import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
 import { accountFixture, secret } from "../support/accounts.ts";
 import { GAMES_PORT } from "../support/games-gate.ts";
+import { words as browser } from "../../src/lib/words/browser/en.ts";
 import { openApp } from "../support/phone.ts";
 import { cardGivesFocusBack, passStaffDoor } from "../support/staff.ts";
 import { waitForState } from "../support/wait.ts";
@@ -131,6 +132,18 @@ test("a curator sees held changes and plays a waiting game without a player sess
     await expect(session).toHaveCount(0);
     await expect(play).toBeFocused();
     await page.unroute(games);
+    // Nor does one that this browser can't run, which says what can.
+    const look = "**/api/staff/games/test-waiting";
+    await page.evaluate(() => Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true }));
+    const asked: unknown[] = [];
+    await page.route(look, route => { asked.push(route.request().postDataJSON().runs); return route.fulfill({ json: { threads: true } }); });
+    await play.click();
+    await expect(page.getByRole("alert")).toHaveText(browser.how);
+    await expect(session).toHaveCount(0);
+    await expect(play).toBeFocused();
+    // Ruken is told so, and doesn't count it as played.
+    expect(asked).toEqual([false]);
+    await page.unroute(look);
     await play.click();
     await waitForState(session, "ready");
     await expect(session).toContainText("Playing as staff · nothing you do counts");

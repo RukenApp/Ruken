@@ -1,8 +1,9 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { GameError, text } from "./fields.ts";
 import type { MakerGame } from "./ports.ts";
-import { mediaRepository } from "./repository.ts";
+import { mayTakeOut, mediaRepository } from "./repository.ts";
 
 const words = pickMakerWords("en");
 
@@ -33,6 +34,8 @@ export function updatesOf(owner: MakerGame, clock: Clock = systemClock) {
         const live = game.state === "live";
         if (!old) return store.createPost(post, live, now);
         const held = live && !old.waiting;
+        // Whether followers hear of it is no part of what an Owner is asked about, so it can't change on news that is out.
+        if (held && game.hand?.edits && post.tellFollowers !== old.tellFollowers) throw new GameError(pickChangesWords("en").wrong.owner, 403);
         if (held && old.heldTitle === null && old.heldBody === null && old.heldPictureKey === null &&
           title === old.title && body === old.body && pictureKey === old.pictureKey) {
           await store.saveTell(old.id, post.tellFollowers, now);
@@ -41,6 +44,9 @@ export function updatesOf(owner: MakerGame, clock: Clock = systemClock) {
         return store.editPost(old.id, post, held, now);
       });
     },
-    remove: (id: string) => repo.edit(owner, "updates", clock, store => store.deletePost(id)),
+    remove: (id: string) => repo.edit(owner, "updates", clock, async (store, game) => {
+      mayTakeOut(game, !(await store.updates()).find(post => post.id === id)?.waiting);
+      await store.deletePost(id);
+    }),
   };
 }

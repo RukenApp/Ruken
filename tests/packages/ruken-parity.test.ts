@@ -310,22 +310,24 @@ it("makes achievements and sends them for a check through the CLI and MCP with t
     return Response.json(method === "GET" ? { achievements: [{ ...row, change }] } : row);
   } });
   const shown = "dry-feet · Dry feet · Not a secret · Live\n  Touch no water\n  64% of players have it";
+  const drafted = "\n  Your change: Drier feet · Secret · Not finished\n  Doesn't say how to earn it yet";
   try {
     const cases = [
       ["achievements pond", "list_achievements", {}, "GET", base, null,
-        shown + "\n  Your change: Drier feet · Secret · Not finished\n  Doesn't say how to earn it yet"],
+        shown + drafted],
       ["achievements add pond Feet --how Jump --secret yes", "add_achievement", { name: "Feet", how: "Jump", secret: true }, "POST", base,
         { name: "Feet", how: "Jump", secret: true }, shown],
       ["achievements add pond Feet --code dry-feet", "add_achievement", { name: "Feet", code }, "POST", base, { name: "Feet", code }, shown],
       ["achievements change pond dry-feet --name Feet --code feet --secret no", "change_achievement", { code, name: "Feet", newCode: "feet", secret: false }, "PATCH", one,
         { name: "Feet", code: "feet", secret: false }, shown],
-      ["achievements send pond dry-feet", "send_achievement", { code }, "POST", one + "/state", { action: "send" }, shown + asked],
+      ["achievements send pond dry-feet", "send_achievement", { code }, "POST", one + "/state",
+        { action: "send", shown: { code, name: change.name, how: change.how, secret: change.secret } }, shown + drafted + "\nNow: Live" + asked],
       ["achievements retire pond dry-feet", "retire_achievement", { code, confirm: code }, "POST", one + "/state", { action: "retire" }, shown],
       ["achievements remove pond dry-feet", "remove_achievement", { code }, "DELETE", one, {}, "Deleted. What players can earn stays."],
     ] as const;
-    // Retiring reads first whether it is live.
+    // Retiring reads first whether it is live, and sending what it says, which goes along.
     const expected = cases.flatMap(([, name, , method, path, body]) =>
-      [...(name === "retire_achievement" ? [{ method: "GET", path: base, body: null }] : []), { method, path, body }]);
+      [...(name === "retire_achievement" || name === "send_achievement" ? [{ method: "GET", path: base, body: null }] : []), { method, path, body }]);
     for (const [command, , , , , , text] of cases) expect(await cli(server.port!, command, code + "\n")).toBe(text + "\n");
     expect(requests.splice(0)).toEqual(expected);
     const wrong = [["retire_achievement", { code }], ["retire_achievement", { code, confirm: "pond" }], ["add_achievement", {}],
@@ -421,6 +423,7 @@ it("sees studios, a team and invites through the CLI and MCP, and changes them w
   const cases = [
     ["studios", "list_studios", {}, `GET ${base}`, list], ["studios use me", "use_studio", { studio: "me" }, `PUT ${base} {"studio":"me"}`, list],
     ["team", "list_team", {}, `GET ${base}/team`, people], ["team invite leo", "invite_to_team", { handle: "leo" }, `POST ${base}/team {"do":"invite","who":"leo"}`, people],
+    ["team invite leo edit", "invite_to_team", { handle: "leo", role: "edit" }, `POST ${base}/team {"do":"invite","who":"leo","role":"edit"}`, people],
     ["team take-back leo", "take_back_team_invite", { handle: "leo" }, `POST ${base}/team {"do":"take-back","who":"leo"}`, people],
     ["team remove leo", "remove_from_team", { handle: "leo" }, `POST ${base}/team {"do":"remove","who":"leo"}`, people],
     ["invites", "list_studio_invites", {}, `GET ${base}/invites`, asked], ["invites yes moss", "join_studio", { studio: "moss" }, `POST ${base}/invites {"studio":"moss","yes":true}`, asked],
@@ -433,5 +436,34 @@ it("sees studios, a team and invites through the CLI and MCP, and changes them w
       expect(reply).toEqual({ content: [{ type: "text", text }], isError: false });
       expect(requests.splice(0), command).toEqual([request, request]);
     }
+  } finally { server.stop(true); }
+});
+
+it("reads what needs an Owner's OK through the CLI and MCP, and says yes only to what it just showed", async () => {
+  const requests: string[] = [], path = "/api/v1/studios/changes", seen = "2026-12-28T01:00:00.000Z", none = "Nothing in this studio needs an Owner's OK.";
+  const detail = { title: "Leo changed Moss Run's page", seen, lines: [{ label: "What it's about", before: "Moss.", after: "Windy moss." }, { label: "Pictures", before: null, after: "2 new pictures" }] };
+  let changes: object[] = [{ title: detail.title, game: "moss-run", achievement: null, back: null }, { title: 'Leo wrote "Dry feet" for Moss Run', game: "moss-run", achievement: "dry-feet", back: null }, { title: 'Mia sent back "Fog"', game: "moss-run", achievement: "fog", back: "Which fog?" }];
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    const { pathname, search } = new URL(request.url), body = request.method === "GET" ? "" : await request.text();
+    requests.push([request.method, pathname + search, body].join(" ").trim());
+    return Response.json(body ? { said: body.includes("send-back") ? "Sent back." : "Sent Moss Run for a check." } : search ? detail : { changes, none });
+  } });
+  const run = "npx ruken", shown = `${detail.title}\n  What it's about\n    before: Moss.\n    now:    Windy moss.\n  Pictures: 2 new pictures`;
+  const cases = [
+    ["changes", "list_changes", {}, [`GET ${path}`], `${detail.title} · see it with ${run} changes moss-run\nLeo wrote "Dry feet" for Moss Run · see it with ${run} achievements moss-run, then send it with ${run} achievements send moss-run dry-feet\nMia sent back "Fog" · Which fog?`],
+    ["changes moss-run", "list_changes", { game: "moss-run" }, [`GET ${path}?game=moss-run`], `${shown}\nSay yes with ${run} changes ok moss-run, or ${run} changes send-back moss-run "what to change".`],
+    ["changes ok moss-run", "ok_change", { game: "moss-run" }, [`GET ${path}?game=moss-run`, `POST ${path} {"do":"ok","game":"moss-run","seen":"${seen}"}`], `${shown}\nSent Moss Run for a check.`],
+    ["changes send-back moss-run Why?", "send_change_back", { game: "moss-run", words: "Why?" }, [`POST ${path} {"do":"send-back","game":"moss-run","words":"Why?"}`], "Sent back."],
+    ["changes send-back moss-run Why? --achievement dry-feet", "send_change_back", { game: "moss-run", words: "Why?", achievement: "dry-feet" }, [`POST ${path} {"do":"send-back","game":"moss-run","words":"Why?","achievement":"dry-feet"}`], "Sent back."],
+  ] as const;
+  try {
+    for (const [command, name, args, asked, text] of cases) {
+      expect(await cli(server.port!, command)).toBe(text + "\n");
+      const reply = JSON.parse(await cli(server.port!, "mcp", JSON.stringify({ id: 1, method: "tools/call", params: { name, arguments: args } }) + "\n")).result;
+      expect(reply).toEqual({ content: [{ type: "text", text }], isError: false });
+      expect(requests.splice(0), command).toEqual([...asked, ...asked]);
+    }
+    changes = [];
+    expect(await cli(server.port!, "changes")).toBe(none + "\n");
   } finally { server.stop(true); }
 });

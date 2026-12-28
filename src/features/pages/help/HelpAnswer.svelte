@@ -70,18 +70,18 @@
       <ul>{#each part.lines as line (line)}<li>{line}</li>{/each}</ul>
     {/each}
     <a href={resolve("/(public)/privacy")}>{w.privacy}</a>
-  {:else if article === "unreal"}
-    {#each answer.lines as line (line)}<p>{line}</p>{/each}
   {:else}
     {@render steps(answer.lines)}
     {#if article === "bevy"}
       <pre><code>{w.engines.command}</code></pre>
       <div><CopyButton text={w.engines.command} /></div>
       <a href={w.engines.install.href} rel="external">{w.engines.install.label}</a>
+    {:else if article === "unreal"}
+      <a href={w.engines.epic.href} rel="external">{w.engines.epic.label}</a>
     {/if}
     {#if isGuide(article)}
-      <h2>{w.engines.then}</h2>{@render steps(w.engines.ship)}
-      <small>{w.engines.size}</small>
+      <h2>{w.engines.then}</h2>{@render steps(article === "unreal" ? w.engines.zip : w.engines.ship)}
+      <small>{article === "unreal" ? w.engines.zipSize : w.engines.size}</small>
       <h2>{w.engines.fixes}</h2>
       <ul>{#each w.engines.fix[article] as line (line)}<li>{line}</li>{/each}</ul>
     {/if}

@@ -1,3 +1,4 @@
+import type { Hand } from "./asked.ts";
 import type { AgreementStore } from "./agreement.ts";
 import type { ContentAnswers } from "./content.ts";
 import type { Held, mergedAnswers } from "./held.ts";
@@ -5,9 +6,11 @@ import type { Age, Mark } from "./page.ts";
 import type { Answers, Part } from "./questions.ts";
 import type { StillOpen } from "./repository.ts";
 
+export type { Hand };
 export type State = "draft" | "waiting" | "live" | "sent_back" | "taken_off" | "taken_down" | "thrown_away";
 export interface MakerGame extends Answers, Held {
   bannerKey?: string | null;
+  look?: unknown;
   id: string;
   slug: string;
   publicId: string;
@@ -40,12 +43,13 @@ export interface MakerGame extends Answers, Held {
   hasHeldMedia: boolean;
   showsPlayerCount: boolean;
   clipCount: number;
+  /** Who opened it, when they act for a studio. */
+  hand?: Hand;
 }
 
 export type Changes = Omit<ReturnType<typeof mergedAnswers>, "contentAnswers" | "bannerKey"> & Partial<Held> & {
   bannerKey?: string | null;
   contentAnswers?: (ContentAnswers & { rightAway?: true }) | { rightAway: true } | null;
-  look?: import("./game-theme.ts").Look;
   slug?: string;
   state?: State;
   stateReason?: string | null;
@@ -66,7 +70,18 @@ export interface GameStore extends AgreementStore {
   create(data: { name: string; slug: string; publicId: string; makerUserId: string }): Promise<{ id: string; slug: string }>;
   save(id: string, changes: Changes): Promise<void>;
   promoteMedia(id: string, at: Date): Promise<string[]>;
-  discardHeld(id: string): Promise<string[]>;
+  discardHeld(id: string, keepWho?: boolean): Promise<string[]>;
+  /** Writes down who changed these parts of a live game, when a studio made it. */
+  credit(id: string, parts: readonly Part[], at: Date): Promise<void>;
+  /** Forgets who changed these parts, or all of them, as nothing in them waits any more. */
+  uncredit(id: string, parts?: readonly Part[]): Promise<void>;
+  /** Asks an Owner to say yes to what waits in a game. The newest ask stands. */
+  askOwner(id: string, at: Date): Promise<void>;
+  /** An Owner sends it back with why. False when nobody asks now. */
+  sendBackAsk(id: string, words: string, at: Date): Promise<boolean>;
+  dropAsk(id: string): Promise<void>;
+  /** Whether an Owner is asked about a game, or something waits in it that they didn't change themselves. Never for a maker's own game. */
+  othersWork(id: string): Promise<boolean>;
   pullIds(gameId: string): Promise<string[]>;
   ownsPull(id: string, pullId: string): Promise<boolean>;
   /** Gives files that are sent a number, once. */

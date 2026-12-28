@@ -283,7 +283,7 @@ it("counts eligible players, attentive time, wishlists and return days and masks
     expect(await makerPicture(makerUserId)).toContain("poster.jpg");
     expect(await makerPicture(ids[0]!)).toBeNull();
     for (const value of [true, false]) {
-      await setShowsPlayerCount(slug, makerUserId, value);
+      await setShowsPlayerCount({ slug, makerUserId }, value);
       expect(await gamePage(slug, null, clock)).toMatchObject({ week: value ? 10 : null });
     }
   });

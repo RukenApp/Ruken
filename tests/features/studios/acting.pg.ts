@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { sha256 } from "../../../src/features/accounts/computer-keys.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { load as numbersPage } from "../../../src/routes/make/[game]/numbers/+page.server.ts";
+import { Prisma } from "../../../src/lib/server/generated/prisma/client.ts";
 import { GET as list } from "../../../src/routes/api/v1/games/+server.ts";
 import { DELETE as throwAway, GET as read } from "../../../src/routes/api/v1/games/[game]/+server.ts";
 import { GET as numbers } from "../../../src/routes/api/v1/games/[game]/numbers/+server.ts";
@@ -11,6 +12,9 @@ import { GET as studios, PUT as use } from "../../../src/routes/api/v1/studios/+
 import { GET as team, POST as change } from "../../../src/routes/api/v1/studios/team/+server.ts";
 import { GET as invites, POST as answer } from "../../../src/routes/api/v1/studios/invites/+server.ts";
 import { GET as github } from "../../../src/routes/api/v1/github/+server.ts";
+import { POST as putBack } from "../../../src/routes/api/v1/games/[game]/put-back/+server.ts";
+import { GET as changes, POST as answerChange } from "../../../src/routes/api/v1/studios/changes/+server.ts";
+import { POST as send } from "../../../src/routes/api/v1/games/[game]/send/+server.ts";
 import { booksIn } from "../../support/books.ts";
 import { address } from "../../support/worker.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -113,7 +117,7 @@ it("leaves someone's own games to them while they work in a studio", async () =>
   expect(await visit("leo", "/make/github/callback")).toMatchObject({ status: 200, as: "leo", person: "leo" });
 });
 
-it("never gives what a game earned to someone who sees numbers", async () => {
+it("never gives what a game earned to someone who sees numbers or can edit", async () => {
   const books = booksIn(db), id = await books.game("fern"), at = new Date(Date.now() - 864e5), period = at.toISOString().slice(0, 7);
   const sale = await books.sale(id, "fern", at.toISOString());
   await db.ledgerPeriod.createMany({ data: [{ period }], skipDuplicates: true });
@@ -121,6 +125,10 @@ it("never gives what a game earned to someone who sees numbers", async () => {
   const load = numbersPage as never, owner = await visit("mia", "/make/[game]/numbers", { game: id, load }), looker = await visit("leo", "/make/[game]/numbers", { game: id, load });
   expect(owner.data).toMatchObject({ looks: false, earned: { cents: 319 }, made: { extras: [{ cents: 319 }] } });
   expect(looker.data).toMatchObject({ looks: true, earned: null, made: null });
+  const leo = { studioId_userId: { studioId: "fern", userId: "leo" } };
+  await db.studioMember.update({ where: leo, data: { edits: true } });
+  expect((await visit("leo", "/make/[game]/numbers", { game: id, load })).data).toMatchObject({ looks: true, earned: null, made: null });
+  await db.studioMember.update({ where: leo, data: { edits: false } });
 });
 
 it("shows a computer's key the team, and lets it change that as far as the site does, but for making an Owner", async () => {
@@ -139,7 +147,8 @@ it("shows a computer's key the team, and lets it change that as far as the site 
   // Whoever sees numbers sees the team too, and changes nothing.
   expect((await call("leo", T, team))[0]).toBe(200);
   expect((await call("leo", T, change, "POST", { do: "invite", who: "stranger" }))[0]).toBe(403);
-  const [status, said] = await call("mia", T, change, "POST", { do: "invite", who: "@stranger", role: "owner" });
+  expect((await call("mia", T, change, "POST", { do: "invite", who: "@stranger", role: "owner" }))[0]).toBe(400);
+  const [status, said] = await call("mia", T, change, "POST", { do: "invite", who: "@stranger" });
   expect([status, said.asked]).toEqual([200, [{ handle: "stranger", name: "stranger", role: "numbers" }]]);
   expect(await call("stranger", I, invites)).toEqual([200, { invites: [{ handle: "fern", studio: "Fern", by: "mia", role: "numbers" }] }]);
   expect((await call("stranger", I, answer, "POST", { studio: "nobody", yes: true }))[0]).toBe(404);
@@ -148,6 +157,47 @@ it("shows a computer's key the team, and lets it change that as far as the site 
   expect((await call("stranger", S, use, "PUT", { studio: "leo" }))[0]).toBe(404);
   expect(names((await call("mia", T, change, "POST", { do: "remove", who: "stranger" }))[1].people)).toEqual(["mia", "leo"]);
   for (const body of [{ do: "remove", who: "mia" }, { do: "owner", who: "leo" }, {}]) expect((await call("mia", T, change, "POST", body))[0]).toBe(409);
+});
+
+it("lets an Owner's key answer what someone who can edit changed, and never that person's own", async () => {
+  const at = new Date();
+  for (const id of ["ada", "eli"]) await db.user.create({ data: { id, name: id, email: id + "@example.test", adultOn: new Date("2020-01-01"), makerPage: { create: { handle: id, name: id, listed: true } }, computerKeys: { create: { name: "Laptop", keyHash: sha256(keyOf(id)) } } } });
+  await db.user.create({ data: { id: "reed", name: "Reed", email: "studio-reed@studio.invalid", makerPage: { create: { handle: "reed", name: "Reed", listed: true } }, studio: { create: { startedAt: at } } } });
+  await db.studioMember.createMany({ data: [{ userId: "ada", role: "owner" as const, edits: false }, { userId: "eli", role: "numbers" as const, edits: true }].map(row => ({ ...row, studioId: "reed", joinedAt: at, working: true })) });
+  const game = await db.game.create({ data: { publicId: "reedrunabc", slug: "reed-run", makerUserId: "reed", name: "Reed Run", oneLine: "Run.", playsOn: "phone_and_computer", repoFullName: "acme/game", ageRating: "age_3", about: "Reeds." } });
+  const pull = await db.gamePull.create({ data: { id: "reed-pull", gameId: game.id, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: at } });
+  await db.game.update({ where: { id: game.id }, data: { state: "live", livePullId: pull.id, changedAt: at, heldAnswers: { about: "Reeds in the wind." } } });
+  await db.gameEdit.create({ data: { gameId: game.id, part: "about", byId: "eli", at } });
+  await db.ownerAsk.create({ data: { gameId: game.id, byId: "eli", at } });
+  const root = { opensAt: null, auth: { production: false, secret, baseURL: origin }, files: {}, services: {} }, inside = databasePerRequest(() => db as never, () => {});
+  const call = async (who: string, id: string, run: unknown, body?: object, params = {}) => {
+    const sent = body && JSON.stringify(body), headers = { authorization: "Bearer " + keyOf(who), ...(sent && { "content-type": "application/json", "content-length": String(sent.length) }) };
+    const url = new URL(origin + id), request = new Request(url, { method: sent ? "POST" : "GET", headers, body: sent });
+    const response = await inside({ event: {} as never, resolve: async () => (run as (event: never) => Promise<Response>)({ url, request, route: { id: url.pathname.replace("reed-run", "[game]") }, params, locals: { root } } as never) });
+    return [response.status, await response.json()] as const;
+  };
+  const C = "/api/v1/studios/changes", one = C + "?game=reed-run";
+  expect(await call("ada", C, changes)).toMatchObject([200, { changes: [{ title: "eli changed Reed Run's page", game: "reed-run", achievement: null, back: null }] }]);
+  expect(await call("eli", C, changes)).toMatchObject([200, { changes: [] }]);
+  expect((await call("leo", C, changes))[0]).toBe(403);
+  expect((await call("mia", one, changes))[0]).toBe(404);
+  expect(await call("ada", one, changes)).toEqual([200, { title: "eli changed Reed Run's page", seen: at.toISOString(), lines: [{ label: expect.any(String), before: "Reeds.", after: "Reeds in the wind." }] }]);
+  // Their own yes is worth nothing, by either way there is to send it.
+  for (const body of [{ do: "ok", game: "reed-run", seen: at.toISOString() }, { do: "send-back", game: "reed-run", words: "No" }]) expect((await call("eli", C, answerChange, body))[0]).toBe(403);
+  await call("eli", "/api/v1/games/reed-run/send", send, {}, { game: "reed-run" });
+  expect((await db.game.findUniqueOrThrow({ where: { id: game.id } })).pendingSince).toBeNull();
+  // A yes is to what was read, and to nothing newer.
+  expect((await call("ada", C, answerChange, { do: "ok", game: "reed-run", seen: new Date(0).toISOString() }))[0]).toBe(409);
+  for (const body of [{ do: "ok", game: "reed-run" }, { do: "nod", game: "reed-run" }, { do: "send-back", game: "reed-run" }]) expect((await call("ada", C, answerChange, body))[0]).toBe(400);
+  expect((await call("ada", C, answerChange, { do: "send-back", game: "reed-run", words: "Say why it's windy." }))[0]).toBe(200);
+  // Nobody asks now, and what is new in it can still be read.
+  expect(await call("ada", one, changes)).toMatchObject([200, { title: "What's new in Reed Run", lines: [{ after: "Reeds in the wind." }] }]);
+  expect(await call("eli", C, changes)).toMatchObject([200, { changes: [{ back: "Say why it's windy." }] }]);
+  // Nor does putting it back after it was off, whose files come from GitHub, take unread words along.
+  await db.game.update({ where: { id: game.id }, data: { state: "taken_off", heldAnswers: Prisma.DbNull, about: "Reeds in the wind.", changedAt: at, repoFullName: "acme/reed" } });
+  await db.gameEdit.createMany({ data: [{ gameId: game.id, part: "about", byId: "eli", at }], skipDuplicates: true });
+  expect(await call("ada", "/api/v1/games/reed-run/put-back", putBack, {}, { game: "reed-run" })).toMatchObject([409, { problem: expect.stringContaining("Look at what's new on the game in Studio") }]);
+  expect((await db.game.findUniqueOrThrow({ where: { id: game.id } })).state).toBe("taken_off");
 });
 
 it("holds a computer's key to the same", async () => {

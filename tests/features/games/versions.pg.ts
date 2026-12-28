@@ -2,6 +2,7 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
 import { applyDecision, createGames, gamesRepository } from "../../../src/features/games/games.ts";
+import { playRepository } from "../../../src/features/play/play.ts";
 import type { VersionRow } from "../../../src/features/studio/versions/called.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { POST as answers } from "../../../src/routes/api/make/[game]/answers/+server.ts";
@@ -251,3 +252,14 @@ it("holds files from a .zip against the answers given after them, each time they
   expect(await read(slug)).toMatchObject({ state: "waiting", pendingPullId: livePullId });
   expect(await scan()).toEqual({ connectHosts: ["far.test"], scan: { flags: [], saidOffline: false } });
 }), 30_000);
+
+it("takes an Unreal game's engine, bigger than any other file may be, from a .zip of its Wasm folder", () => request(async () => {
+  const { slug } = await games.createGame(maker, "Moss Engine"), big = new Uint8Array(51_000_000);
+  const send = (path: string) => upload(slug, [{ path: "Wasm/index.html", content: "<p>One", deflate: true }, { path: "Wasm/" + path, content: big, deflate: true }], "Wasm.zip");
+  expect((await send("game.wasm")).answer).toMatchObject({ status: 400, said: expect.stringContaining("The biggest single file Ruken takes is 50 MB.") });
+  const engine = "Moss/Binaries/Wasm/Moss-Wasm-Shipping.wasm";
+  expect((await send(engine)).answer.status).toBe(200);
+  const { newestPullId } = await read(slug);
+  expect(await playRepository(database.prisma).usesThreads(newestPullId!)).toBe(true);
+  expect(files.keys().filter(key => key.endsWith("/" + engine))).toHaveLength(1);
+}), 60_000);
