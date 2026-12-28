@@ -366,6 +366,9 @@ export function countriesIn(locale: string) {
   return COUNTRIES.map(country => ({ ...country, name: names.of(country.code) ?? country.name })).sort((a, b) => Number(b.open) - Number(a.open) || a.name.localeCompare(b.name, locale));
 }
 
+/** One country's name in `locale`. */
+export const countryName = (code: string, locale: string) => countriesIn(locale).find(country => country.code === code)?.name ?? code;
+
 /** How old someone who lives there must be to make an account. */
 export function minAgeIn(countryCode: string | null, regionCode: string | null): number {
   const country = COUNTRIES.find(({ code }) => code === countryCode);

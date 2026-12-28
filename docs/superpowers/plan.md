@@ -329,7 +329,7 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 11: Texts and help (notices by text, help chat, wishlisters told, playtests end) | 3 | slice 10 merged; Texts mockups approved | building |
 | Slice 11 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 11 merged | waiting |
 | Slice 11.5: End-to-end suite, visual audit, then the refactor | 2 | slice 11 merged | waiting |
-| Slice 11.6 setup: A one language per page, B grammar, D room and letters, E checks and a word list | 3 | nothing | waiting |
+| Slice 11.6 setup: A one language per page, B grammar, D room and letters, E checks and a word list | 3 | nothing | A and B built; D and E waiting |
 | Slice 11.6 C: the picked language kept on the account | 3 | Slice 4b's team studios merged; the owner's yes to its Privacy line before it ships | waiting |
 | Slice 11.6 F: what the server answers, in the person's language | 3 | Slice 4b merged | waiting |
 | Slice 11.6 languages: `fr`, `es`, `pt-BR`, `ja`, `ko`, `zh-Hans`, `ru` | 3 | Slice 4b, the audit fixes, and 11.6 A, B, D and E merged | waiting |

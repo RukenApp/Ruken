@@ -16,7 +16,7 @@
   import { pickEmailWords } from "../../lib/words/email/index.ts";
   import { change, type Settings } from "./settings.ts";
   import { dialedNumber } from "./getting-in.ts";
-  import { COUNTRIES, countriesIn, textsReach } from "./countries.ts";
+  import { COUNTRIES, countriesIn, countryName, textsReach } from "./countries.ts";
   import { validHandle } from "./handle.ts";
 
   type Edit = "name" | "phone" | "email" | "password" | "feed";
@@ -56,7 +56,7 @@
   const title = $derived(!saved ? titles[step] : step === "name" ? w.savedName : step === "confirm" ? way === "email" ? adds ? e.settings.added : e.settings.changed : adds ? e.settings.addedPhone : w.savedPhone : w.savedPassword);
   const status = $derived(busy ? "saving" : reason ? "failed" : saved ? "saved" : checking ? "code" : "rest");
   const error = $derived(({ wrongpw: a.wrongpw, locked: a.locked, short: a.short, many: a.many, old: words.code.tooOld,
-    wrong: codeWords.wrong, shortph: badName, usedph: way === "email" ? e.settings.used : w.usedph, shutph: country.open ? e.noTexts(country.name) : w.shutph,
+    wrong: codeWords.wrong, shortph: badName, usedph: way === "email" ? e.settings.used : w.usedph, shutph: country.open ? e.noTexts(countryName(country.code, words.locale)) : w.shutph,
     own: by.own, invalid: w.invalid, badaddr: w.badaddr, expired: w.expired, noconn: a.noconn,
     "bad-phone": badName, "too-many": a.many, "not-sent": by.parentFailed } as Record<string, string>)[reason] ?? words.common.didntSave);
   const primary = $derived(checking ? words.code.check : step === "current" ? a.next : step === "phone" || step === "email" ? by.text : step === "forgot" ? phoneless ? e.gettingIn.text : a.text :

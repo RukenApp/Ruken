@@ -1,6 +1,6 @@
 // What the other languages need from the code (plan, Slice 11.6 B): the form a number takes, how long ago, and names of countries.
 import { describe, expect, it } from "bun:test";
-import { COUNTRIES, countriesIn } from "../../../src/features/accounts/countries.ts";
+import { COUNTRIES, countriesIn, countryName } from "../../../src/features/accounts/countries.ts";
 import { pickPeopleWords } from "../../../src/lib/words/people/index.ts";
 import { countsIn } from "../../../src/lib/words/counts.ts";
 import { agoIn } from "../../../src/lib/words/relative-time.ts";
@@ -34,6 +34,8 @@ describe("agoIn", () => {
 });
 
 describe("countriesIn", () => {
+  it("names one country", () => expect([countryName("AU", "en"), countryName("AU", "fr")]).toEqual(["Australia", "Australie"]));
+
   it("leaves the English list as it is", () => expect(countriesIn("en")).toEqual([...COUNTRIES]));
 
   it("names the countries in the language, the open ones first", () => {
