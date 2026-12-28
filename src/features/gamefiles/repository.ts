@@ -112,14 +112,14 @@ export const holdsGitHubSend = async (tx: Parameters<StillOpen>[0], makerId: str
 
 /** The games whose files on GitHub are to be looked at, the ones that waited longest first. */
 export const githubGames = (most: number) => prisma().$queryRaw<{ id: string; slug: string; makerId: string; byId: string; since: Date; seen: string | null }[]>`
-  SELECT g.id, g.slug, g."makerUserId" AS "makerId", s."byId", s.since, e."commitSha" AS seen
+  SELECT g.id, g.slug, g."makerUserId" AS "makerId", s."byId", greatest(s.since, e."movedAt") AS since, e."commitSha" AS seen
   FROM "GitHubSend" s JOIN "Game" g ON g."makerUserId" = s."makerId" LEFT JOIN "GitHubSeen" e ON e."gameId" = g.id
   WHERE g.state = 'live' AND g."repoFullName" IS NOT NULL AND g."pendingSince" IS NULL
   ORDER BY e.at ASC NULLS FIRST, g.id LIMIT ${most}`;
 
-/** Notes the newest commit that was looked at, while that is still turned on. An empty one says that GitHub didn't answer for it. */
-export const sawCommit = (gameId: string, commitSha: string, at: Date) => prisma().$executeRaw`
-  INSERT INTO "GitHubSeen" ("gameId", "commitSha", at) SELECT g.id, ${commitSha}, ${at} FROM "Game" g JOIN "GitHubSend" s ON s."makerId" = g."makerUserId" WHERE g.id = ${gameId} FOR SHARE OF s
+/** Notes the newest commit that was looked at for this maker, while the game is theirs and that is still turned on. An empty one says that GitHub didn't answer for it. */
+export const sawCommit = (gameId: string, makerId: string, commitSha: string, at: Date) => prisma().$executeRaw`
+  INSERT INTO "GitHubSeen" ("gameId", "commitSha", at) SELECT g.id, ${commitSha}, ${at} FROM "Game" g JOIN "GitHubSend" s ON s."makerId" = g."makerUserId" WHERE g.id = ${gameId} AND s."makerId" = ${makerId} FOR SHARE OF g FOR SHARE OF s
   ON CONFLICT ("gameId") DO UPDATE SET "commitSha" = excluded."commitSha", at = excluded.at`;
 
 /** Where a game's files are kept while they become those of a version beside the one for everyone. The game's own stay as they are. */

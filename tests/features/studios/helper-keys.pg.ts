@@ -6,9 +6,9 @@ import { accountsOf, type TeamRole } from "../../../src/features/accounts/accoun
 import { fakeGitHub, previewConnection, sampleRepo } from "../../../src/features/gamefiles/fake-github.ts";
 import * as githubAdapter from "../../../src/features/gamefiles/github.ts";
 import { gameFilesRepository, githubSendOf, sendFromGitHub, setGitHubSend } from "../../../src/features/gamefiles/gamefiles.ts";
-import { applyDecision, createGames, gamesRepository } from "../../../src/features/games/games.ts";
+import { applyDecision, createGames, gamesRepository, historyOf } from "../../../src/features/games/games.ts";
 import { HISTORY_SINCE } from "../../../src/features/studios/gate.ts";
-import { answerInvite, handOf, invite, leaveStudio, setRole, startStudio } from "../../../src/features/studios/studios.ts";
+import { answerInvite, handOf, invite, leaveStudio, moveGame, setRole, startStudio } from "../../../src/features/studios/studios.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
 import { databasePerRequest, type PrismaClient } from "../../../src/lib/server/db.ts";
 import { POST as keysOnSite } from "../../../src/routes/api/keys/+server.ts";
@@ -226,5 +226,39 @@ it("sends new files from GitHub once, only while nothing else waits, and only wh
   expect(await db.gitHubSend.count()).toBe(0);
   await db.studioMember.updateMany({ where: { userId: "mia" }, data: { role: "owner" } });
   expect(await run()).toBe(0);
+  adapter.mockRestore();
+}));
+
+it("moves a game to a studio with its history, away from the keys for its maker's own games, and sends only files from after the move", inside(async () => {
+  const said = { sha: "f".repeat(40), at: "" }, G = "/api/v1/games/[game]", day = () => new Date(clock.epochMs()).toISOString(), open = Object.assign(async () => {}, {});
+  const adapter = spyOn(githubAdapter, "githubOf").mockResolvedValue({ ...fakeGitHub(), commitOf: async () => ({ ...said, title: "New" }) });
+  const run = () => {
+    clock.advance(3_600_000);
+    return sendFromGitHub(root as never, open as never, clock);
+  };
+  await db.gameChange.deleteMany();
+  await db.game.update({ where: { id }, data: { makerUserId: "mia" } });
+  const own = await make("mia", "mia", "edit", "Night helper"), theirs = await make("mia", fern, "edit", "Fern helper");
+  const change = (key: string, about: string) => call(key, G, answer, { method: "PATCH", body: { about } });
+  expect([(await change(own, "Softer moss.")).status, (await change(theirs, "Not yet.")).status]).toEqual([200, 403]);
+  // Both send what is new by themselves, the studio for longer than its new game is there.
+  for (const maker of ["mia", fern]) await setGitHubSend(maker, "mia", new Date(clock.epochMs()));
+  await db.gitHubSeen.create({ data: { gameId: id, commitSha: "0".repeat(40), at: new Date(clock.epochMs()) } });
+  clock.advance(3_600_000);
+  said.at = day();
+  clock.advance(60_000);
+  expect(await moveGame("mia", fern, slug, false, clock)).toEqual({ done: true });
+  expect(await db.gitHubSeen.findMany()).toMatchObject([{ gameId: id, commitSha: "" }]);
+
+  expect([(await change(own, "Still mine?")).status, (await change(theirs, "Softest moss.")).status]).toEqual([403, 200]);
+  const { rows } = await historyOf(fern, { personId: "leo", edits: true });
+  expect(rows.map(({ helper, by }) => [helper, by?.name])).toEqual([["Fern helper", "mia"], ["Night helper", "mia"]]);
+  expect((await historyOf("mia", { personId: "mia", edits: false })).rows).toEqual([]);
+
+  await createGames(gamesRepository(undefined, undefined, handOf("mia", { role: "owner" })), clock).takeBackHeld(slug, fern);
+  // What was on GitHub before the move waits for somebody to send it.
+  expect([await run(), await run()]).toEqual([0, 0]);
+  Object.assign(said, { sha: "1".repeat(40), at: day() });
+  expect(await run()).toBe(1);
   adapter.mockRestore();
 }));

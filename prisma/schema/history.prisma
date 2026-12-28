@@ -112,6 +112,8 @@ model GitHubSeen {
   gameId    String   @id
   commitSha String
   at        DateTime @db.Timestamptz
+  /// When the game moved to a studio that has this on already. What was on GitHub before then waits for someone to send it.
+  movedAt   DateTime? @db.Timestamptz
 
   game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
 }

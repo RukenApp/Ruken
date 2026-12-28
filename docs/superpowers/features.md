@@ -311,6 +311,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - What is written down, what an undo does to what players have, what it leaves alone, and what stays of someone who left: `tests/features/studios/history.pg.ts`. How each line reads: `tests/features/studio/history.test.ts`. What an undo, a take-down and GitHub may not pass on or claim: `tests/features/studios/history-holds.pg.ts`.
 - What each key may do, what ends one, and what GitHub sends by itself: `tests/features/studios/helper-keys.pg.ts`.
 - Open in production from the day in `HISTORY_SINCE`, with the Privacy lines the owner approved, and shut before it: `tests/features/studios/open.test.ts`.
+- A game that moves to a studio takes its history along, its maker's own keys stop opening it, and only files from after the move are sent by themselves: `tests/features/studios/helper-keys.pg.ts` › `moves a game to a studio with its history, away from the keys for its maker's own games, and sends only files from after the move`.
 - The migration and its rollback: `tests/scripts/slice4b-history-keys.pg.ts`.
 
 ## A game's page in other languages (slice 4b)

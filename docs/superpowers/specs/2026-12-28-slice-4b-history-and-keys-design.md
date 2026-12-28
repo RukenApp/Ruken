@@ -41,6 +41,8 @@ The owner approved these lines on 2026-12-28, and `HISTORY_SINCE` opens it in pr
 ## Our readings, the owner's to overturn
 
 - History keeps a year.
+- What is changed in a game's languages (piece E) and in the versions players pick (piece H) isn't in History yet, and its page says so. Those pieces were built beside this one.
+- A game that moves to a studio takes its history along, so the studio's Owners and the people who can edit read who changed it before. The keys for its maker's own games stop opening it, and the studio's keys open it. Where the studio sends new files from GitHub by itself, files from before the move wait for someone to send them.
 - Someone who can edit reads History. Someone who only sees numbers doesn't.
 - "Everything you can do" stays the first choice when a computer is let in, because that is what the terminal's own guide promises.
 - A person has at most 20 keys.

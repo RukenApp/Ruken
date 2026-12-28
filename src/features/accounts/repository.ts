@@ -785,6 +785,11 @@ export async function stopSends(tx: Pick<AccountTx, "gitHubSend" | "gitHubSeen">
   await tx.gitHubSend.deleteMany({ where: { AND: [where, { makerId: { in: makers } }] } });
   await tx.gitHubSeen.deleteMany({ where: { game: { makerUserId: { in: makers } } } });
 }
+/** A game moves to a studio: what was seen for whoever had it is forgotten, and only files from after the move are sent for the studio by themselves. */
+export async function moveSends(tx: Pick<AccountTx, "gitHubSend" | "gitHubSeen">, gameId: string, studioId: string, at: Date) {
+  await tx.gitHubSeen.deleteMany({ where: { gameId } });
+  if (await tx.gitHubSend.count({ where: { makerId: studioId } })) await tx.gitHubSeen.create({ data: { gameId, commitSha: "", at, movedAt: at } });
+}
 /** Whether someone's say still sends new files for a maker: never once they are no Owner, and not now while either is on hold. */
 export async function maySendFor(clock: Clock, userId: string, makerId: string, db: Pick<AccountDatabase, "user" | "studioMember"> = prisma()): Promise<"yes" | "later" | "never"> {
   if (userId !== makerId && !await db.studioMember.count({ where: { studioId: makerId, userId, role: "owner" } })) return "never";

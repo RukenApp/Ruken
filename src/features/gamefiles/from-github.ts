@@ -57,7 +57,7 @@ export async function sendFromGitHub(root: Pick<AppRoot, "auth" | "github" | "fi
     } catch (error) {
       console.error("github:send", error instanceof GameError ? error.status : error instanceof Error ? error.name : typeof error);
     } finally {
-      await sawCommit(id, sha, now()).catch(() => {});
+      await sawCommit(id, makerId, sha, now()).catch(() => {});
     }
   }
   return sent;

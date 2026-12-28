@@ -40,5 +40,5 @@ async function history(args, ctx) {
 
 export const keys = [
   { name: "keys", usage: words.usage, common: false, summary: "See the keys that let an AI helper or a script act for you, make one with a role, or remove one.", run: list },
-  { name: "history", usage: words.historyUsage, common: false, summary: "See every change to your games and who made it, and undo one.", run: history },
+  { name: "history", usage: words.historyUsage, common: false, summary: "See what changed in your games and who did it, and undo a change.", run: history },
 ];

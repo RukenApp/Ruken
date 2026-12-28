@@ -4,7 +4,7 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma as values } from "../../lib/server/generated/prisma/browser.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
-import { closeStudio, heldAt, keptRole, mayOwn, notForGood, roleOf, saidReason, unsign, RESERVED_HANDLES, validHandle, type TeamRole } from "../accounts/accounts.ts";
+import { closeStudio, heldAt, keptRole, mayOwn, moveSends, notForGood, roleOf, saidReason, unsign, RESERVED_HANDLES, validHandle, type TeamRole } from "../accounts/accounts.ts";
 import { notApart } from "../people/people.ts";
 import { appendRecord, wantLabelLook } from "../record/record.ts";
 import { INVITES, STUDIOS_MOST, TEAM_CHANGES, TEAM_MOST, typedHandle, type HeldTeam, type Invitation, type MoveView, type Outcome, type Stays, type StudioRow, type TeamView } from "./rules.ts";
@@ -331,7 +331,7 @@ export async function movable(userId: string, pays: boolean, clock: Clock = syst
 
 /**
  * Moves one of someone's own games into a studio they are an Owner of, for good, and they work there from then on. Only who made it changes, so
- * its page, saves, reviews and versions stay. It holds the studio and then the game, as every change to a team and its games does.
+ * its page, saves, reviews, versions and history stay. A key goes by who has a game, so keys for their own games stop opening it. It holds the studio and then the game, as every change to a team and its games does.
  */
 export async function moveGame(userId: string, studioId: string, slug: string, pays: boolean, clock: Clock = systemClock): Promise<Outcome<object, Stays>> {
   const said = await onTeam(userId, studioId, "owner", clock, async (tx, _, now): Promise<Outcome<object, Stays>> => {
@@ -341,6 +341,7 @@ export async function moveGame(userId: string, studioId: string, slug: string, p
     const stays = staysFor(await tx.game.findUniqueOrThrow({ where: { id: row.id }, select: settled }), pays);
     if (stays) return { problem: stays };
     await tx.game.update({ where: { id: row.id }, data: { makerUserId: studioId } });
+    await moveSends(tx, row.id, studioId, now);
     // The game names only who has it now, so this is all that says who had it before, for a case about something from then.
     await appendRecord(tx, { actor: "system", at: now, action: "game.move", room: "games", subjectKind: "game", subjectId: row.id, detail: { from: userId, to: studioId } });
     return { done: true };

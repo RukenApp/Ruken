@@ -10,6 +10,7 @@ export const words = {
   changes: {
     owners: "The studio's Owners can change everything about it and read the questions players sent you. The rest of the team can see its numbers, and people who can edit can change its page.",
     page: "Its page says the studio made it. People who follow you stay with you, and what you wrote in its talks keeps your name. The people you blocked don't stay blocked from it.",
+    history: "Its history comes along, so Owners and people who can edit see what was changed and by whom. Keys for your own games stop opening it, and the studio's keys can.",
     github: "If its files come from GitHub, connect GitHub in the studio before you send new ones.",
   },
   go: "Move it", busy: "Moving",
