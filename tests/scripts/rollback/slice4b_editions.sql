@@ -20,9 +20,9 @@ END $$;
 ALTER TABLE "GamePull" DROP COLUMN "editionId";
 DROP TABLE "GameEdition";
 
--- Postgres can't take a value out of a type, so the type is made again without it.
+-- Postgres can't take a value out of a type, so the type is made again without it. A game's own languages came in first, so theirs stays.
 ALTER TYPE "ListingKind" RENAME TO "ListingKind_old";
-CREATE TYPE "ListingKind" AS ENUM ('extra', 'achievement');
+CREATE TYPE "ListingKind" AS ENUM ('extra', 'achievement', 'language');
 ALTER TABLE "ListingCheck" ALTER COLUMN "kind" TYPE "ListingKind" USING "kind"::text::"ListingKind";
 DROP TYPE "ListingKind_old";
 

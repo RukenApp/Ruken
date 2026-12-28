@@ -18,7 +18,7 @@ const pull = (id: string) => `INSERT INTO "GamePull" (id,"gameId","commitSha","f
 const check = (id: string, kind: string) => `INSERT INTO "ListingCheck" (id,"gameId",kind,"listingId",code,version,decision,reasons,"byId",at)
   VALUES ('${id}','g','${kind}','${id}','a-code',1,'accepted','{}','staff',now());`;
 const old = `INSERT INTO "User" (id,name,email,"updatedAt") VALUES ('maker','Dana','maker@example.com',now()),('staff','Sam','staff@example.com',now());
-  INSERT INTO "Game" (id,"publicId",slug,name,"updatedAt","makerUserId") VALUES ('g','testmoss22','moss','Moss',now(),'maker');` + pull("p1") + check("c1", "extra");
+  INSERT INTO "Game" (id,"publicId",slug,name,"updatedAt","makerUserId") VALUES ('g','testmoss22','moss','Moss',now(),'maker');` + pull("p1") + check("c1", "extra") + check("c0", "language");
 const edition = (set: Record<string, string> = {}) => {
   const all = { id: "'e'", '"gameId"': "'g'", code: "'classic'", name: "'Classic'", line: "'As it was.'", adults: "false", '"changedAt"': "now()", '"createdAt"': "now()", ...set };
   return `INSERT INTO "GameEdition" (${Object.keys(all).join()}) VALUES (${Object.values(all).join()});`;
