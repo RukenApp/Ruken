@@ -152,6 +152,8 @@ export const words = {
     },
     // The owner's own yes, word for word (2026-12-27). The page has it from the day of `STUDIOS_SINCE`.
     team: "If you join a studio's team, we keep that you're on it, what you can do there and when you joined. The team can see your name, photo and what you can do, and so can visitors to the studio's page unless you hide yourself there. An invite is kept until you answer it or it's taken back. When you leave, we delete your place on the team.",
+    // The owner's own yes, word for word (2026-12-28). The page has it wherever people can start studios.
+    moved: "If you move a game to a studio, we keep that you had it before and when you moved it.",
     // The owner's own yes, word for word (2026-12-28). The page has it from the day of `EDITORS_SINCE`.
     editors: "If you change a studio's game, we keep what you changed and when, and the team can see it was you. If an Owner sends a change back, we keep what they wrote until you send it again. When you leave the team, your name comes off what you changed.",
     /** As the owner approved them on 2026-12-28. They show from the day in `HISTORY_SINCE` in features/studios/gate.ts. */

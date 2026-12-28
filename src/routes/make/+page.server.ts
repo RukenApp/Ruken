@@ -22,6 +22,9 @@ export const load: PageServerLoad = async event => {
   // Their own photo counts while it waits for its check. One we couldn't use does not.
   return { keep: keepAs(event), rows, handle, name: profile?.name ?? name, pageDone: !!(profile?.own.photo || profile?.oneLine),
     agreed, acceptance, saved: event.url.searchParams.has("saved"), sent: event.url.searchParams.has("sent"),
+    moved: event.url.searchParams.has("moved"),
+    // Only someone who can own a studio can move a game into one.
+    moves: studiosOpen(event.locals.root) && person?.ageBand === "adult" && (studio ? studio.role === "owner" : rows.length > 0),
     asks: asks.map(askRow),
     studio: studiosOpen(event.locals.root) && (person?.ageBand === "adult" || person?.teams?.length) ? { id: studio?.id ?? null, role: studio?.role ?? null } : null,
     rooms: historyOpen(event.locals.root),

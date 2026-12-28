@@ -710,7 +710,7 @@ export const words = {
       chatHanded: (who: string, about: string) => `${who} handed the help chat of ${about} to Money`, chatClosed: (who: string, about: string) => `${who} closed the help chat of ${about} without an answer`, chatOpened: (who: string, about: string) => `${who} opened the help chat of ${about} again`,
       moneyAnswered: (who: string, about: string) => `${who} answered a money question of ${about}`,
       saidNo: (who: string, ask: string) => `${who} said no: ${ask}`, tookBack: (who: string, ask: string) => `${who} took back an ask: ${ask}`,
-      storeOff: (who: string, about: string) => `${who} turned off the store of ${about}`, storeOn: (who: string, about: string) => `${who} turned on the store of ${about}`,
+      storeOff: (who: string, about: string) => `${who} turned off the store of ${about}`, storeOn: (who: string, about: string) => `${who} turned on the store of ${about}`, gameMoved: (who: string, about: string) => `${who} moved ${about} to a studio, as its maker asked`,
       switchedOff: (who: string, about: string) => `${who} turned off: ${about}`, switchedOn: (who: string, about: string) => `${who} turned on: ${about}`,
       asksAi: (who: string) => `${who} asked our AI a question`, agreedAi: (who: string) => `${who} agreed with the AI`,
       disagreedAi: (who: string) => `${who} disagreed with the AI`, limit: (who: string, about: string) => `${who} set the AI limit to ${about}`,

@@ -25,7 +25,15 @@ export const handleFrom = (name: string) =>
  * the invite isn't there any more, or it isn't theirs to change.
  */
 export type TeamProblem = "name" | "handle" | "taken" | "most" | "young" | "notOwner" | "notEditor" | "person" | "member" | "asked" | "full" | "last" | "gone" | "many";
-export type Outcome<T = object> = ({ done: true } & T) | { problem: TeamProblem };
+export type Outcome<T = object, Why extends string = never> = ({ done: true } & T) | { problem: TeamProblem | Why };
+
+/** Why a game can't move into a studio now: Ruken is checking it, took it down, or it has made money. */
+export type Stays = "waiting" | "down" | "money";
+export interface MoveView {
+  games: { slug: string; name: string; stays: Stays | null }[];
+  /** Those they are an Owner of, and whether they work there now. */
+  studios: { id: string; name: string; now: boolean }[];
+}
 
 export interface TeamPerson {
   handle: string;

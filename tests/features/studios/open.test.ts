@@ -9,6 +9,8 @@ import { TestClock } from "../../support/test-clock.ts";
 
 const production = { auth: { production: true } }, preview = { auth: { production: false } };
 const keep = (team: boolean, editors = false, history = false) => privacyParts(pickLegalWords("en"), { team, editors, history }).find(({ id }) => id === "keep")!.bullets!;
+/** As the owner approved it on 2026-12-28, the same way. A move keeps this in the staff record, so it may not go without it. */
+const MOVED = "If you move a game to a studio, we keep that you had it before and when you moved it.";
 /** As the owner approved it on 2026-12-28, the same way. */
 const EDITS = "If you change a studio's game, we keep what you changed and when, and the team can see it was you. If an Owner sends a change back, we keep what they wrote until you send it again. When you leave the team, your name comes off what you changed.";
 /** As the owner approved them later that day. */
@@ -33,7 +35,7 @@ it("has a date only once the live Privacy page moved to it and the owner read it
 
 it("says who is on a team on Privacy, letter for letter, wherever someone can start a studio", async () => {
   expect(keep(false)).not.toContain(LINE);
-  expect(keep(true).filter(line => !keep(false).includes(line))).toEqual([LINE]);
+  expect(keep(true).filter(line => !keep(false).includes(line))).toEqual([LINE, MOVED]);
   const says = async (root: object) => (await load({ locals: { root } } as never) as { team: boolean }).team;
   expect([await says(production), await says(preview)]).toEqual([studiosOpen(production), true]);
 });

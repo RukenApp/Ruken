@@ -320,3 +320,43 @@ test("an Owner of a studio Ruken paused hears why and asks for another look, and
     await finish(mia, leo);
   }
 });
+
+test("a maker moves a game they already have into their studio, and players find the same game under the studio's name", async ({ page }, info) => {
+  const mia = await someone(page, info, "637", "Mia");
+  try {
+    const slug = await gameOf(mia, mia.id), fern = await studioOf(mia, "Pixel Fern");
+    // One Ruken is checking stays where it is, and says why.
+    const waiting = await gameOf(mia, mia.id);
+    await mia.db.game.update({ where: { slug: waiting }, data: { name: "Fog", state: "waiting" } });
+    await openApp(page, "/make");
+    await page.getByRole("link", { name: "Move one of your games here" }).click();
+    const move = page.locator("[data-move-game]");
+    await waitForState(move, "ready");
+    await expect(move).toContainText("We're checking it now.");
+    await expect(page.getByRole("radio", { name: /Fog/ })).toBeDisabled();
+    await checkPage(page);
+    await clearOfMenu(page);
+    await mia.button("Move it").press("Enter");
+    const asked = page.getByRole("dialog");
+    await expect(asked).toContainText("Move Moss Runner to Pixel Fern?");
+    await checkPage(page);
+    await asked.getByRole("button", { name: "Move it", exact: true }).press("Enter");
+    await expect(page.getByRole("status")).toHaveText("Moved. The game is here now.");
+    const games = page.locator("#games");
+    await waitForState(games, "ready");
+    await expect(games).toContainText("Moss Runner");
+    await expect(games).not.toContainText("Fog");
+    await expect(page.getByRole("link", { name: "Pixel Fern Owner · team and settings" })).toBeVisible();
+    await clearOfMenu(page);
+    await checkPage(page);
+    expect(await mia.db.game.findMany({ where: { slug: { in: [slug, waiting] } }, select: { slug: true, makerUserId: true, state: true }, orderBy: { name: "desc" } }))
+      .toEqual([{ slug, makerUserId: fern, state: "live" }, { slug: waiting, makerUserId: mia.id, state: "waiting" }]);
+    await openApp(page, "/g/" + slug);
+    await expect(page.getByText("Pixel Fern", { exact: true }).first()).toBeVisible();
+  } finally {
+    // What didn't move goes along too, or it would hold on to Mia's account.
+    const kept = await mia.db.studioMember.findFirst({ where: { userId: mia.id } });
+    if (kept) await mia.db.game.updateMany({ where: { makerUserId: mia.id }, data: { makerUserId: kept.studioId, state: "taken_down" } });
+    await finish(mia);
+  }
+});

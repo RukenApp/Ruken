@@ -35,7 +35,7 @@ export function privacyParts(words: LegalWordsShape, { pays = false, shares = fa
     "testing", "makers", "cookies", "share", "errors", "logs", "long", "choices", "under", "delete", "changes"] as const)
     .map((id): Part => {
       const part = { id, ...privacy[id], inContents: ["keep", "age", "share", "texts", "choices", "delete"].includes(id) };
-      if (id === "keep") return { ...part, bullets: [...privacy.keep.bullets, ...shares ? [privacy.shares] : [], ...fans ? [privacy.fans] : [], ...team ? [privacy.team] : [], ...editors ? [privacy.editors] : [], ...history ? privacy.history : [], ...pays ? privacy.paid : []] };
+      if (id === "keep") return { ...part, bullets: [...privacy.keep.bullets, ...shares ? [privacy.shares] : [], ...fans ? [privacy.fans] : [], ...team ? [privacy.team, privacy.moved] : [], ...editors ? [privacy.editors] : [], ...history ? privacy.history : [], ...pays ? privacy.paid : []] };
       if (id === "play") {
         const [start, ...rest] = privacy.play.bullets;
         return { ...part, bullets: [start, privacy.play.beat(BEAT_EVERY_MS / 1000), ...rest, ...deeper ? privacy.deeper.play : []],
