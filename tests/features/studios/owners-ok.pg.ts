@@ -224,14 +224,20 @@ it("knows what in a live game an Owner didn't change, also after they added to i
   expect(await look()).toBe("sends");
 }));
 
+const root = { files, github: null } as unknown as App.Locals["root"];
+/** An Owner's .zip, all the way to the game's newest files. `meanwhile` happens while its files are being written. */
+async function bring(text: string, games = mias(), meanwhile?: () => Promise<unknown>) {
+  const game = await ofGame(games), uploads = gameFilesOf(root).uploads(game), zip = await zipOf([{ path: "index.html", content: text }]);
+  const { id } = await uploads.start({ name: "moss.zip", size: zip.length });
+  await uploads.part(id, 0, new Request("https://ruken.test", { method: "PUT", body: zip, headers: { "content-length": String(zip.length) } }));
+  const slow = new Proxy(files, { get: (store, key) => key !== "put" || !meanwhile ? Reflect.get(store, key).bind(store) : async (...args: Parameters<typeof files.put>) => {
+    if (args[0].startsWith("files/")) await meanwhile();
+    return store.put(...args);
+  } });
+  return gameFilesOf({ ...root, files: slow }).land(game, id, async () => undefined);
+}
+
 it("sends an Owner's .zip with someone else's change only from where an Owner sees both", () => inside(async () => {
-  const root = { files, github: null } as unknown as App.Locals["root"], none = async () => undefined;
-  const bring = async (text: string) => {
-    const game = await ofGame(mias()), uploads = gameFilesOf(root).uploads(game), zip = await zipOf([{ path: "index.html", content: text }]);
-    const { id } = await uploads.start({ name: "moss.zip", size: zip.length });
-    await uploads.part(id, 0, new Request("https://ruken.test", { method: "PUT", body: zip, headers: { "content-length": String(zip.length) } }));
-    await gameFilesOf(root).land(game, id, none);
-  };
   await expect(leos().useVersion(slug, fern, 0)).rejects.toMatchObject({ status: 403 });
   await expect(leos().nameVersion(slug, fern, "Leo's")).rejects.toMatchObject({ status: 403 });
   await save(leos(), "about", { about: "Leo wrote of the wind." });
@@ -250,7 +256,16 @@ it("sends an Owner's .zip with someone else's change only from where an Owner se
   expect(sent).toMatchObject({ pendingSince: expect.any(Date), heldAnswers: { about: "Leo wrote of the wind." }, pendingPull: { connectHosts: ["far.test"] } });
   expect(sent.pendingPullId).not.toBe(game.pendingPullId);
   expect(await edit("mia", false)).toEqual([]);
+  // While Ruken checks that, newer files take their place, and there is nothing left for an Owner to look at.
+  await bring("<p>Newer still");
+  await sendVersion({ root } as App.Locals, await ofGame(mias()));
+  expect((await row()).pendingPullId).not.toBe(sent.pendingPullId);
   await accept();
+  // Files that another Owner brought in are someone else's work too.
+  await setRole("mia", fern, "joe", "owner", clock);
+  await bring("<p>Joe's", by("joe", "owner"));
+  await expect(sendVersion({ root } as App.Locals, await ofGame(mias()))).rejects.toMatchObject({ status: 409 });
+  await setRole("mia", fern, "joe", "edit", clock);
   // With nobody else's work there, an Owner's new version goes as any maker's does.
   await bring("<p>Newer");
   await sendVersion({ root } as App.Locals, await ofGame(mias()), { title: "Wind", body: "It blows." });
@@ -316,6 +331,14 @@ it("leaves a game that an Owner took off as it is", () => inside(async () => {
   const post = await db.gameUpdate.findFirstOrThrow({ where: { gameId: id, waiting: false } }), game = await ofGame(leos());
   for (const change of [() => save(leos(), "about", { about: "While it's off." }), () => updatesOf(game, clock).remove(post.id), () => updatesOf(game, clock).save({ title: "New", body: "News" })])
     await expect(change()).rejects.toMatchObject({ status: 409 });
+  // Putting it back is an Owner's, and pressing it does nothing to its files either.
+  const { changedAt, connectHosts } = await row(), pulls = () => db.gamePull.count({ where: { gameId: id } }), before = await pulls();
+  await save(mias(), "websites", { connectHosts: ["near.test"] });
+  const changed = await row(), url = new URL("https://ruken.test/");
+  expect((await state({ url, params: { game: slug }, locals: { root, viewer: { userId: fern }, person: { userId: "leo" }, studio: { id: fern, role: "edit" } },
+    request: new Request(url, { method: "POST", headers: { origin: url.origin }, body: JSON.stringify({ action: "put-back" }) }) } as never)).status).toBe(403);
+  expect([await row(), await pulls()]).toEqual([changed, before]);
+  await db.game.update({ where: { id }, data: { changedAt, connectHosts } });
   await mias().putBack(slug, fern);
   expect((await row()).state).toBe("live");
 }));
@@ -336,6 +359,17 @@ it("tells someone who can edit only of achievements in the inbox, and lets an as
   // Someone who was an Owner when they began, and isn't one now, does no Owner's work either.
   await setRole("mia", fern, "joe", "edit", clock);
   await expect(by("joe", "owner").takeOff(slug, fern)).rejects.toMatchObject({ status: 403 });
+  await setRole("mia", fern, "joe", "owner", clock);
+  const { pendingPullId } = await row();
+  await expect(bring("<p>Late", by("joe", "owner"), () => setRole("mia", fern, "joe", "edit", clock))).rejects.toMatchObject({ status: 403 });
+  // Nor does a copy that was being made to send the game with.
+  await setRole("mia", fern, "joe", "owner", clock);
+  await save(mias(), "websites", { connectHosts: ["late.test"] });
+  const joes = await ofGame(by("joe", "owner"));
+  await setRole("mia", fern, "joe", "edit", clock);
+  await expect(gameFilesOf(root).settle(joes, async () => undefined, true)).rejects.toMatchObject({ status: 403 });
+  expect(await row()).toMatchObject({ pendingPullId, pendingSince: null });
+  await mias().takeBackHeld(slug, fern, "other_websites");
   // The last Owner closes the studio and takes its games off, whatever waits in them.
   await removeMember("mia", fern, "joe", clock);
   expect((await row()).heldAnswers).not.toBeNull();

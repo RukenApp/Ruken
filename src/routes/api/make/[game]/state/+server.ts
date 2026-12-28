@@ -28,6 +28,7 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
         return setShowsPlayerCount(game, show);
       case "take-off": keys = await games.takeOff(slug, userId); break;
       case "put-back":
+        forOwner(game);
         // One that changed while it was off goes to a person again, so it is a game being sent.
         if (game.state === "taken_off" && !canPutBack(game)) {
           await newGamesOpen();

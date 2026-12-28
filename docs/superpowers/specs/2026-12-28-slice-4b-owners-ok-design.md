@@ -38,6 +38,7 @@ The owner approved these lines on 2026-12-28, and `EDITORS_SINCE` opens Can edit
 
 - Can edit is for people of 18 and over.
 - Someone who can edit answers players' talks at once, without an Owner. A reply is not part of the game.
+- An age that someone who can edit raised already holds for who opens a try link, before an Owner's yes. It can only keep people out.
 - The history of every change, with Undo, is piece G. This piece shows only what waits.
 
 ## Checks

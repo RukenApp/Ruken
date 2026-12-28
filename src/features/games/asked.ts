@@ -15,3 +15,6 @@ export interface MediaToOk {
   banner: { now: string | null; next: string } | null;
   look: { now: Colours; next: Colours } | null;
 }
+
+/** Who changes a studio's game: someone on its team. `edits` is for someone who can edit, whose changes wait for an Owner. */
+export interface Hand { personId: string; edits: boolean }

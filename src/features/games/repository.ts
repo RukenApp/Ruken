@@ -219,15 +219,17 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
     async dropAsk(gameId) { await db.ownerAsk.deleteMany({ where: theirs(gameId) }); },
     async othersWork(gameId) {
       if (!hand) return false;
+      // While Ruken checks a game, an Owner has said yes to what is in it, and only Owners change it.
+      if (await db.game.count({ where: { id: gameId, pendingSince: { not: null } } })) return false;
       if (await db.ownerAsk.count({ where: { ...theirs(gameId), words: null } })) return true;
       const game = await db.game.findUniqueOrThrow({ where: { id: gameId }, select: { state: true, heldAnswers: true, heldAgeRating: true, heldBannerKey: true, heldClips: { select: { shape: true } },
         heldPictures: { select: { id: true }, take: 1 }, updates: { where: WAITS, select: { id: true }, take: 1 } } });
       if (game.state !== "live") return false;
       const parts = [...Object.keys(game.heldAnswers ?? {}), ...game.heldAgeRating ? ["age_rating"] : [], ...game.heldBannerKey ? ["page_look"] : [], ...game.heldPictures.length ? ["pictures"] : [],
         ...game.updates.length ? ["updates"] : [], ...game.heldClips.map(({ shape }) => shape === "wide" ? "wide_video" : "upright_video")];
-      // Nobody's name stands beside what someone changed who left since, so that counts as theirs too. Files come from Owners only, and whoever sends them knows.
+      // Nobody's name stands beside what someone changed who left since, so that counts as theirs too.
       const own = new Set<string>((await db.gameEdit.findMany({ where: { gameId, byId: hand.personId }, select: { part: true } })).map(({ part }) => part));
-      return parts.some(part => part !== "files" && !own.has(part));
+      return parts.some(part => !own.has(part));
     },
     async gameForMaker(slug, makerUserId) {
       const row = await db.game.findFirst({
@@ -402,6 +404,7 @@ export function gamesRepository(client = prisma(), transaction?: Prisma.Transact
     byId: (id, action) => run(async tx => {
       const [row] = await tx.$queryRaw<{ slug: string; makerUserId: string }[]>`SELECT slug, "makerUserId" FROM "Game"
         WHERE id = ${id} FOR UPDATE`;
+      if (hand && row && !await stillMay(tx, row.makerUserId, hand)) throw new GameError(changesWords.wrong.left, 403);
       const store = gameStore(tx, hand);
       const game = row && await store.gameForMaker(row.slug, row.makerUserId);
       if (!game) throw new GameError(words.questions.missing, 404);

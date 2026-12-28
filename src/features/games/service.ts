@@ -607,11 +607,12 @@ export function pullLanded(id: string, pullId: string, clock: Clock = systemCloc
 }
 
 /** Says that a game's files come from this .zip from here on. A live game says so once a person let them in. */
-export function zipLanded(id: string, zipName: string, repository = gamesRepository()) {
+export function zipLanded(id: string, zipName: string, clock: Clock = systemClock, repository = gamesRepository()) {
   return repository.byId(id, async (store, game) => {
     const files = { repoFullName: null, repoBranch: null, repoFolder: "", zipName };
     const madeWith = game.heldAnswers?.files?.madeWith ?? game.madeWith ?? "other";
     await store.save(id, game.state === "live" ? { heldAnswers: { ...game.heldAnswers, files: { ...files, madeWith } } } : files);
+    await store.credit(id, ["files"], now(clock));
   });
 }
 
