@@ -13,6 +13,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { NOTE_LETTERS, asksForNote, reasonsFor, partsProblem, noteProblem } from "../checks/checks.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import { pressed } from "./rooms/waiting.browser.ts";
   import { dayOf, momentOf, visit, type Review, type Reported } from "./views.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
@@ -57,7 +58,7 @@
       });
       message = (await response.json()).says;
       phase = response.ok ? "decided" : response.status === 409 ? "conflict" : "failed";
-      if (phase !== "failed") action = undefined;
+      if (phase !== "failed") { action = undefined; pressed(); }
     } catch { phase = "failed"; message = w.failed; }
     await tick();
     giveFocus(said);

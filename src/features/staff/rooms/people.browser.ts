@@ -1,6 +1,6 @@
 import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
 import { match } from "../../../params/id.ts";
-import { send } from "../../actions/actions.browser.ts";
+import { send } from "../send.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StaffJob, Tick } from "../jobs.ts";
 

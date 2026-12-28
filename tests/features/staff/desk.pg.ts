@@ -7,6 +7,7 @@ import { rolesOf, type StaffJob, type Tick } from "../../../src/features/staff/j
 import { waitingCounts } from "../../../src/features/staff/repository.ts";
 import type { LooksWaiting } from "../../../src/features/staff/rooms/appeals.browser.ts";
 import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts";
+import type { RoomCounts } from "../../../src/features/staff/rooms/waiting.browser.ts";
 import { lookAtCases } from "../../../src/features/staff/staff.ts";
 import { createFakeDecisions, type Decisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter, SEEDED_QUESTIONS, type Writer, type Written } from "../../../src/lib/server/ai-writer.ts";
@@ -39,6 +40,15 @@ async function visit(job: StaffJob, address: string, { port = createOffWriter(),
   return databasePerRequest(() => client, () => {})({ event: {} as never, resolve: async () => body ? route[method](event) : Response.json(await route.load(event)) });
 }
 const desk = async (job: StaffJob, more = {}) => (await (await visit(job, "/staff/desk", more)).json() as { desk: DeskView }).desk;
+/** What the list of rooms has beside each room, as a press reads it again. */
+const waiting = async (job: StaffJob, { client = db }: { client?: typeof db } = {}) => {
+  const root = { auth: { production: false }, ai: { decisions: createFakeDecisions(), writer: createOffWriter() }, pictures: { name: "off" }, looker: { name: "off" }, looks: { postLockSince: null }, files: new MemoryFileStore(), play: {} }, userId = "job-" + job;
+  const event = { request: new Request(origin), url: new URL(origin), params: {}, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
+  const { GET } = await import("../../../src/routes/api/staff/rooms/+server.ts");
+  const answer = await databasePerRequest(() => client, () => {})({ event: {} as never, resolve: async () => GET(event as never) });
+  expect([answer.status, answer.headers.get("cache-control")]).toEqual([200, expect.stringContaining("no-store")]);
+  return await answer.json() as RoomCounts;
+};
 const row = async (id: DeskView["rows"][number]["id"], job: StaffJob = "owner") => (await desk(job)).rows.find(one => one.id === id);
 const ask = (job: StaffJob, question: unknown, more = {}) => visit(job, "/api/staff/ai/ask", { body: { question }, ...more });
 const kept = () => db.aiCall.findMany({ where: { port: "writer", askedById: { startsWith: "job-" } }, orderBy: { at: "desc" } });
@@ -182,6 +192,49 @@ it("shows each job only what waits in rooms it may open", async () => {
   expect(checker).toEqual(expect.arrayContaining(["games", "reports", "held", "ai"]));
   for (const id of ["asks", "lookOver", "lostPhones"]) expect(checker).not.toContain(id);
   for (const job of ["help", "money", "read_only"] as const) expect(await ids(job)).toEqual([]);
+});
+
+it("puts beside each room in the list what the Desk counts in it, for whoever may open it", async () => {
+  const roomOf: Partial<Record<DeskView["rows"][number]["id"], string>> = { care: "held", owner: "owner", asks: "safety", games: "games", reports: "reports", held: "held", appeals: "reports", chats: "help", lookOver: "people", lostPhones: "people", ai: "ai" };
+  const inRooms = async (job: StaffJob) => {
+    const sums: Record<string, number> = {};
+    for (const { id, n } of (await desk(job)).rows) sums[roomOf[id]!] = (sums[roomOf[id]!] ?? 0) + n;
+    return sums;
+  };
+  // What Money, Set up and Child safety have is no row of these on the Desk, so it is left out here.
+  for (const job of jobs) {
+    const counted = Object.entries(await waiting(job)).filter(([room]) => !["money", "money_held", "set_up", "child_safety"].includes(room));
+    expect(Object.fromEntries(counted), job).toEqual(await inRooms(job));
+  }
+  const checker = await waiting("checker");
+  for (const room of ["games", "reports", "held"] as const) expect(checker[room], room).toBeGreaterThan(0);
+  for (const job of ["help", "read_only"] as const) expect(await waiting(job), job).toEqual({});
+  // Child safety is the Owner's alone, and says so when nothing waits.
+  expect([(await waiting("owner")).child_safety, (await waiting("lead")).child_safety]).toEqual([0, undefined]);
+});
+
+it("counts an ask beside Money and Set up for those who can answer it, and not for whoever asked", async () => {
+  const jobsHere = ["owner", "lead", "checker", "help", "money", "read_only"] as const;
+  const of = async (room: "money" | "set_up") => Object.fromEntries(await Promise.all(jobsHere.map(async job => [job, (await waiting(job))[room] ?? 0] as const)));
+  const [money, setUp] = [await of("money"), await of("set_up")];
+  const ask = { why: "They asked.", askedById: "job-lead", askedAt: ago(1) };
+  await db.staffAsk.createMany({ data: [{ ...ask, id: "listrefund", kind: "refund", subjectKind: "account", subjectId: "seed-member-two", payload: { reason: "other", cents: 599 } }, { ...ask, id: "listswitch", kind: "sign_ups" }] });
+  try {
+    expect(await of("money")).toEqual({ ...money, owner: money.owner! + 1, money: money.money! + 1 });
+    expect(await of("set_up")).toEqual({ ...setUp, owner: setUp.owner! + 1 });
+  } finally { await db.staffAsk.deleteMany({ where: { id: { in: ["listrefund", "listswitch"] } } }); }
+});
+
+it("leaves out only the room that can't be counted, and answers nobody who isn't on staff", async () => {
+  const broken = new Proxy(db, { get: (from, key) => key === "helpReport" || key === "talkReport" ? new Proxy({}, { get: () => () => Promise.reject(new Error("no answer")) }) : Reflect.get(from, key) as unknown });
+  const { reports, ...rest } = await waiting("checker");
+  expect(reports).toBeGreaterThan(0);
+  // Asks to look again are in Reports too. They alone would say that less waits there than does.
+  expect(await waiting("checker", { client: broken })).toEqual(rest);
+  const { GET } = await import("../../../src/routes/api/staff/rooms/+server.ts");
+  const nobody = { request: new Request(origin), url: new URL(origin), params: {}, locals: { root: { auth: { production: false } }, viewer: { userId: "job-checker" }, staff: null } };
+  const asked = async () => databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => GET(nobody as never) });
+  await expect(asked()).rejects.toMatchObject({ status: 404 });
 });
 
 it("counts an ask to look again for those who can answer it, and one about harm to a child for the Owner alone", async () => {

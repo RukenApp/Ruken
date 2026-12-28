@@ -106,14 +106,14 @@
   }
 </script>
 
-<StaffPage {onback} title={game ? w.title(title) : desk.hold.title} room="money_held" back={game || creator ? list() : "/staff/money-held"} phase={saving ? "saving" : what || asking ? "asking" : month ? "ready" : "empty"} blocked={!!what}>
+<StaffPage {onback} title={game ? w.title(title) : creator ? desk.hold.source(creator.source ?? words.shell.left) : w.pick} over={desk.hold.title} tab={desk.hold.title} room="money_held" back={game || creator ? list() : "/staff/money-held"} phase={saving ? "saving" : what || asking ? "asking" : month ? "ready" : "empty"} blocked={!!what}>
   <!-- The card with the whys is in this column, so what is around it is kept from the keys one by one. -->
   <div class="plays" tabindex="-1" bind:this={top}>
     {#if !month}
       <EmptyState icon="lock" title={desk.hold.none} line={w.notFinal} />
     {:else if creator && studio}
       <Tile title={maker}>
-        <p>{desk.hold.source(creator.source ?? words.shell.left)} · {named(month)}</p>
+        <p>{named(month)}</p>
         <p>{desk.hold.players(creator.players.length)} · {desk.hold.most(money(comes.month))}</p>
       </Tile>
       <div class="list">
@@ -171,7 +171,6 @@
         <Button wide variant="quiet" data-hold="game" state={comes.game ? "rest" : "disabled"} onclick={() => open("game")}>{w.wholeGame}</Button>
       </div>
     {:else}
-      <p>{w.pick}</p>
       <Chips label={w.month} chips={view.months.map(one => ({ value: one, label: named(one) }))} value={[month]} onpick={one => { if (one !== month) void onvisit(playsQuery({ month: one, at: view.at })); }} />
       <form method="get" action="/staff/money-held/plays">
         <input type="hidden" name="month" value={month} />

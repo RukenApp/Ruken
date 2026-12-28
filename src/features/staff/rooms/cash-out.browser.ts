@@ -1,5 +1,5 @@
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
-import { send } from "../../actions/actions.browser.ts";
+import { send } from "../send.ts";
 import { MONEY_WAIT_MS, type CashOutAsk, type CodeProblem, type Place, type WayAsk } from "./asks.browser.ts";
 import type { LostPay } from "./lost-pay.browser.ts";
 

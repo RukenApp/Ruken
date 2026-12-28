@@ -28,10 +28,12 @@ test("the Desk says what needs a person", async ({ page }, info) => {
     await openApp(page, "/staff/desk");
     await waitForState(desk(page), "ready");
     // Other journeys share what waits, so only the row of the report made here is sure to be there.
-    await expect(desk(page).getByRole("heading", { level: 2 }).first()).toHaveText(/^Good (morning|afternoon|evening), /);
+    await expect(desk(page).getByRole("heading", { level: 1 })).toHaveText(/^Good (morning|afternoon|evening), /);
     await expect(desk(page)).toContainText(/\d+ things? needs? a person\./);
     const reports = page.locator("[data-morning]").getByRole("link", { name: /^Reports/ });
     await expect(reports).toContainText(/\d+ waiting · Oldest: /);
+    // The list of rooms, which stands beside the page on a wide window, has the number too.
+    if (page.viewportSize()!.width >= 1000) await expect(page.getByRole("navigation", { name: "Rooms" }).getByRole("link", { name: /^Reports, \d+ waiting$/ })).toBeVisible();
     await pageHasSettled(page);
     await checkPage(page);
     await reports.click();

@@ -31,3 +31,4 @@ export * from "./rooms/payments.browser.ts";
 export * from "./rooms/cash-out.browser.ts";
 export type * from "./views.ts";
 export * from "./rooms/chats.browser.ts";
+export * from "./rooms/waiting.browser.ts";

@@ -10,7 +10,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickCreatorDeskWords } from "../../lib/words/creatordesk/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { send } from "../actions/actions.browser.ts";
+  import { send } from "./send.ts";
   import ReviewClip from "./ReviewClip.svelte";
   import type { HeldClip } from "./rooms/held.browser.ts";
 

@@ -126,7 +126,7 @@
 {#snippet paid(one: PayRow)}<li><Row icon="coin" title="{nameOf(one.name)} · {money(one.cents)}" line={place(one) ?? ""} href="/staff/money/payday?{shown.owed || !run ? "" : `list=${run.id}&`}payout={one.paid}" /></li>{/snippet}
 {#snippet person(one: PayRow, line: string)}<li><span>{nameOf(one.name)} · {money(one.cents)}</span><small>{line}</small></li>{/snippet}
 
-<StaffPage {onback} {title} tab={w.name} room="money" back="/staff/money" phase={saving ? "saving" : asking || answering || lostOpen ? "asking" : "ready"} blocked={!!asking}>
+<StaffPage {onback} {title} tab={w.name} over={desk.title} room="money" back="/staff/money" phase={saving ? "saving" : asking || answering || lostOpen ? "asking" : "ready"} blocked={!!asking}>
   <div class="tiles" data-payday={stands} tabindex="-1" bind:this={top}>
     {#if shown.owed}<p>{[shown.finalOn && w.closed(named(shown.month), day(shown.finalOn)), next || shown.ask ? w.line(money(shown.owed.least), money(shown.owed.all)) : ""].filter(Boolean).join(" ")}</p>{/if}
     {#if shown.waitsFor}<p data-waits>{w.notYet(named(shown.waitsFor))}</p>{/if}

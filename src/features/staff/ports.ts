@@ -32,3 +32,4 @@ export type * from "./rooms/who-paid.ts";
 export type * from "./rooms/payments.ts";
 export type * from "./rooms/cash-out.ts";
 export type * from "./rooms/chats.ts";
+export type * from "./rooms/waiting.ts";

@@ -51,7 +51,7 @@
   }
 </script>
 
-<StaffPage {onback} title={w.title} tab={w.title} room="money" back="/staff/money" phase={saving ? "saving" : view.month ? "ready" : "empty"}>
+<StaffPage {onback} title={w.title} tab={w.title} over={desk.title} room="money" back="/staff/money" phase={saving ? "saving" : view.month ? "ready" : "empty"}>
   <div class="tiles" data-who={picked} tabindex="-1" bind:this={top}>
     <p>{view.month ? w.line(owed, named(view.month)) : desk.payday.notYet(named(view.next))}</p>
     {#if view.month || tabs.held.length}
