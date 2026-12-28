@@ -41,12 +41,15 @@
   },
   {
     "id": "files",
-    "browser": "Files: repository, branch, folder",
+    "browser": "Files: a GitHub repository with its branch and folder, or the path of a .zip on this computer",
     "command": "files",
     "mcp": "set_files",
     "endpoint": "PATCH /api/v1/games/<game>",
     "actions": [
       "api/make/[game]/branches#POST",
+      "api/make/[game]/zip#POST",
+      "api/make/[game]/zip/[upload]#POST",
+      "api/make/[game]/zip/[upload]/[piece=piece]#PUT",
       "api/make/[game]/answers#POST"
     ],
     "built": true
@@ -101,7 +104,28 @@
     "mcp": "send_new_version",
     "endpoint": "POST /api/v1/games/<game>/new-version",
     "actions": [
+      "api/make/[game]/versions/new#POST",
       "api/make/[game]/send#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "versions",
+    "browser": "Every version that was sent",
+    "command": "versions",
+    "mcp": "list_versions",
+    "endpoint": "GET /api/v1/games/<game>/versions",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "versions-use",
+    "browser": "Give players an older version again, or go forward to a newer one they had, named like 1.3",
+    "command": "versions use",
+    "mcp": "use_version",
+    "endpoint": "POST /api/v1/games/<game>/versions",
+    "actions": [
+      "api/make/[game]/versions#POST"
     ],
     "built": true
   },

@@ -5,13 +5,10 @@
   import type { PathnameWithSearchOrHash } from "$app/types";
   import Row from "../../lib/ui/Row.svelte";
   import Face from "../../lib/ui/Face.svelte";
-  import { getWords } from "../../lib/ui/words.ts";
-  import { pickInboxWords } from "../../lib/words/inbox/index.ts";
   import { loadLookAgain } from "../actions/actions.browser.ts";
   import type { notice } from "./rows.ts";
 
   let { item, fresh }: { item: ReturnType<typeof notice>; fresh: boolean } = $props();
-  const { care: help } = pickInboxWords(getWords().locale);
 </script>
 
 {#snippet face()}<Face name={item.name} src={item.photo} />{/snippet}
@@ -19,7 +16,7 @@
 {#snippet care()}
   <span class="care">
     {#each item.care! as line (line)}<span>{line}</span>{/each}
-    <span class="lines"><a href="tel:988">{help.call}</a><a href="sms:988">{help.text}</a></span>
+    <span class="lines"><a href="tel:{item.help!.callTo}">{item.help!.call}</a><a href="sms:{item.help!.textTo}">{item.help!.text}</a></span>
   </span>
 {/snippet}
 {#snippet content()}

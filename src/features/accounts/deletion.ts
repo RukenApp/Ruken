@@ -164,6 +164,7 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
   // `leaveGames` took these out of their games, so none is locked from here on. One that was before keeps its file until that has moved, and the hourly job deletes what is left of it.
   for (const publicId of removed) {
     await files.deleteAll(`files/${publicId}/`);
+    await files.deleteAll(`uploads/${publicId}/`);
     for (const mark of await files.list(`clips/${publicId}/hls/`)) {
       if (mark.endsWith("/ready")) await files.delete(mark);
     }

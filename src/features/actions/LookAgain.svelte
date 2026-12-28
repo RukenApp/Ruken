@@ -91,7 +91,7 @@
   :global([data-themed="true"]) div {
     --felt: var(--pg-bg); --felt-raised: var(--pg-card); --felt-deep: var(--pg-text);
     --chalk: var(--pg-text); --sage: var(--pg-text); --pay-light: var(--pg-card); --pay: var(--pg-text);
-    --field-bg: var(--pg-card); --field-ink: var(--pg-text); --wrong: var(--pg-text); --coral: var(--pg-text); --ring: var(--pg-text);
+    --wrong: var(--pg-text); --coral: var(--pg-text); --ring: var(--pg-text);
   }
   :global([data-themed="true"]) div :global(.button.main:not(.rk-glass-pay)) { color: var(--pg-card); opacity: 1; }
 </style>

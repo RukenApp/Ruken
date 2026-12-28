@@ -87,7 +87,7 @@
 <style>
   section, div { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }
   section { max-width: var(--card-width-upright); margin: auto; background: var(--felt); padding: var(--space-3); border-radius: var(--radius-card); }
-  .embedded { background: var(--pg-card); }
+  .embedded { --field-bg: var(--pg-bg); background: var(--pg-card); }
   h2 { margin: 0; font: var(--weight-text) var(--title-sm)/var(--line-tight) var(--font-display); }
   .choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   section :global(.stars) { justify-content: space-between; }

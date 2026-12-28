@@ -140,6 +140,8 @@ describe("a teen's ask", () => {
     expect(await parents.ask(id, { ...PARENT, name: "see https://x.test" }, ORIGIN)).toBe("bad-name");
     expect(await parents.ask(id, { ...PARENT, phone: "12" }, ORIGIN)).toBe("bad-number");
     expect(await parents.ask(id, { ...PARENT, country: "GB" }, ORIGIN)).toBe("bad-number");
+    // We send no texts there.
+    for (const [country, phone] of [["AU", "0412 345 678"], ["NZ", "021 234 5678"]] as const) expect(await parents.ask(id, { ...PARENT, country, phone }, ORIGIN)).toBe("bad-number");
     expect(await db().parentAsk.count({ where: { teenUserId: id } })).toBe(0);
     expect(nameOf("  Mary   Jo ")).toBe("Mary Jo");
     expect(nameOf("Zoë-Ann O'Neil")).toBe("Zoë-Ann O'Neil");

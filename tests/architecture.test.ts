@@ -623,10 +623,11 @@ it("stores a picture a person sends only from the places that clean it", () => {
   const using = (call: RegExp) => files("src").filter(path => call.test(readFileSync(path, "utf8"))).sort();
   expect(using(/\bcleanPicture\(/)).toEqual(["src/features/games/pictures.ts", "src/features/looks/repository.ts", "src/features/profiles/editor.ts", "src/lib/files/picture.ts"]);
   expect(using(/\bstoreUpload\(/)).toEqual(["src/features/games/clips.ts", "src/features/games/pictures.ts"]);
-  // The rest store a game's own files, a fan clip, a clip's versions, a short-lived note, or an exact copy of a locked file. A new
+  // The rest store a game's own files or the .zip they come in, a fan clip, a clip's versions, a short-lived note, or an exact copy of a locked file. A new
   // place that stores what a person sends as a picture cleans it first.
   expect(using(/\bfiles\.put(?:Stream)?\(/)).toEqual([
-    "src/features/childsafety/move.ts", "src/features/creators/files.ts", "src/features/gamefiles/pull.ts", "src/features/games/fake-encoder.ts",
+    "src/features/childsafety/move.ts", "src/features/creators/files.ts", "src/features/gamefiles/pull.ts",
+    "src/features/gamefiles/uploads.ts", "src/features/gamefiles/zip-game.ts", "src/features/games/fake-encoder.ts",
     "src/features/games/ladders.ts", "src/features/games/media.ts", "src/features/games/undo.ts", "src/features/profiles/editor.ts",
     "src/features/record/repository.ts",
   ]);

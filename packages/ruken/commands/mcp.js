@@ -37,7 +37,7 @@ const inputs = {
   invites: "", "invites yes": "studio", "invites no": "studio",
   whoami: "", games: "", new: "name", game: "game", set: "game question value --note --marks",
   files: "game repo --branch --folder", "files list": "game", video: "game shape file",
-  "keep-old": "game part", send: "game", update: "game", "player-count": "game on",
+  "keep-old": "game part", send: "game", update: "game", versions: "game", "versions use": "game version", "player-count": "game on",
   "take-off": "game confirm", "put-back": "game", "look-again": "game words", "delete-files": "game confirm",
   github: "", repos: "", branches: "repo",
   clips: "game shape", "clips add": "game shape file", "clips remove": "game shape position",

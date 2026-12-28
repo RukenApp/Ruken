@@ -14,7 +14,7 @@ Your phone number, your email, or both: whichever you sign in with. We send code
 Your password. We keep it scrambled, so nobody at Ruken can read it.
 Your name. The name you give when you join. People who follow you, your friends and anyone who sees your games see it.
 Your address. We make one from your name, so friends can find you and send you games.
-Your age. We ask for your date of birth to check you're 13 or older. We keep only the day you turn 18, so we know if you're under 18. If you're under 13, we keep nothing you typed.
+Your age. We ask for your date of birth to check you're old enough to join. We keep only the day you turn 18, so we know if you're under 18. If you're too young to join, we keep nothing you typed.
 While you sign up. Until you type the code we texted, we keep your number, your scrambled password and the day you turn 18, for up to 10 minutes.
 Where you're signed in. For each phone or computer you sign in on, we keep its internet address and the name of its browser. A sign-in lasts 30 days after you last used Ruken, or until you sign out.
 Your computers. If you let a computer use your Ruken (npx ruken sign-in), we keep its name, a scrambled copy of its key, and when it was let in and last used. A key stops working after 90 days unused, or when you remove it. Changing or resetting your password removes every computer.
@@ -35,7 +35,7 @@ Texts
 Twilio sends our texts. We only text codes, notes about your account, and a teen's ask to their parent.
 Reply STOP to stop texts, or HELP for help. Message and data rates may apply.
 We keep a note that a text went out and when. That note doesn't hold your number.
-Sign-up is open in the United States and Canada.
+Sign-up is open in the United States, Canada, Australia and New Zealand.
 Your membership
 Joining is free during the public beta. We don't take a card or payment method, and nothing is sent to a payment company.
 We keep your plan, whether your membership is running, and when you joined. Before paid plans start, we'll update this page and ask you to add a payment method before any charge.
@@ -117,7 +117,7 @@ Change your password: go to You, then "Change password".
 Remove a computer: go to You, then "Your computers", then "Remove".
 Stop texts: reply STOP.
 Under 18
-Ruken is for people 13 and up. If you're under 13, you can't make an account.
+Ruken is for people 13 and up. If you're under 13, you can't make an account. Outside the United States and Canada, it's for people 18 and up.
 If you're under 18, or we don't know your age, you don't see games made for adults.
 We keep the same details about you as about anyone else, and your asks for a parent's yes, and nothing more.
 If you're under 18, your page is for friends only. Others see just your name, address, counts and Follow. Nobody else, even a friend, sees your picture, banner or links. Only signed-in members can find you in Search, and only by your whole address.

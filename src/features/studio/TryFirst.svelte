@@ -9,6 +9,7 @@
   import QRBox from "../../lib/ui/QRBox.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickTryWords } from "../../lib/words/tries/index.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { slug, name, link, stopped, playtesters, studio = false }: {
@@ -24,8 +25,8 @@
   let busy = $state(false), failed = $state(false);
 </script>
 
+<RoomTop href={"/make/" + slug} label={name} say={w.back(name)} />
 <section id="preview" class="studio rooms rk-solid" data-state={stopped ? "stopped" : "ready"}>
-  <a href={resolve("/make/[game]", { game: slug })}><Icon name="back" />{w.back(name)}</a>
   <div class="two">
     <div class="stack">
       <h1>{w.title}</h1>

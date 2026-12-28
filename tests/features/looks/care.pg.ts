@@ -180,11 +180,11 @@ it("asks once about the same words, again about new ones, and about someone else
 
 it("sends our message once, to its writer alone, with nothing of what they wrote", async () => {
   const { writer, card } = await carded(NEEDS, { countryCode: "CA", regionCode: "ON" }), other = await person();
-  expect(await queue()).toMatchObject([{ id: card, name: "Pebble", canada: true, wroteAt: null, own: null }]);
+  expect(await queue()).toMatchObject([{ id: card, name: "Pebble", country: "CA", wroteAt: null, own: null }]);
   const both = await Promise.all([press(card, "care-write"), press(card, "care-write", "ava")]);
   expect(both.map(({ status }) => status).sort()).toEqual([204, 409]);
   const [row, ...more] = await inbox(writer);
-  expect([more, row, await inbox(other)]).toMatchObject([[], { key: "care:" + card, kind: "care", name: null, href: null, extra: { canada: true } }, []]);
+  expect([more, row, await inbox(other)]).toMatchObject([[], { key: "care:" + card, kind: "care", name: null, href: null, extra: { country: "CA" } }, []]);
   expect(JSON.stringify(row)).not.toContain("be here any more");
   expect([(await lines(writer)).map(([, ...line]) => line), await queue(), (await press(card, "care-leave")).status]).toEqual([[["held.care_write", "held", "account", null]], [], 409]);
   // The next card says when we last wrote.

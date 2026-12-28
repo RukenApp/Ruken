@@ -1,6 +1,6 @@
-import { gameFilesOf } from "../../../../../../features/gamefiles/gamefiles.ts";
-import { GameError, recordClips } from "../../../../../../features/games/games.ts";
+import { GameError } from "../../../../../../features/games/games.ts";
 import { newGamesOpen } from "../../../../new-games.server.ts";
+import { sendVersion } from "../../../../new-version.server.ts";
 import { gameProblem, problem } from "../../../api.server.ts";
 import { onGame } from "../../game-call.server.ts";
 import { liveSend, readGame } from "../../game-view.server.ts";
@@ -12,8 +12,7 @@ export const POST = onGame(async ({ game, userId, event }) => {
   const action = liveSend(await readGame(game.slug, userId));
   if (action !== "new_version") return gameProblem(new GameError(refused), action === "again" ? { next: "send" } : {});
   try {
-    await recordClips(event.locals.root.files, game.id);
-    await gameFilesOf(event.locals.root).pull(game, newGamesOpen, true);
+    await sendVersion(event.locals, game);
   } catch (error) {
     const repo = game.heldAnswers?.files?.repoFullName ?? game.repoFullName;
     if (error instanceof GameError && error.status === 403 && repo)

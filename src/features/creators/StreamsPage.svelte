@@ -3,7 +3,6 @@
   import { onDestroy, untrack } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
-  import IconButton from "../../lib/ui/IconButton.svelte";
   import Spinner from "../../lib/ui/Spinner.svelte";
   import { giveLostFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
@@ -21,7 +20,7 @@
     visit?: (path: string) => void;
   } = $props();
 
-  const { home, places, channel: w } = pickCreatorsWords(getWords().locale);
+  const { places, channel: w } = pickCreatorsWords(getWords().locale);
   const order = ["twitch", "kick"] as const;
   const api = "/api/creators/streams";
   let mine = $state(untrack(() => ({ ...channels })));
@@ -112,7 +111,6 @@
 </script>
 
 <section class="rk-solid" data-channel={channel} data-state={confirm ? "confirm" : waiting ? "waiting" : !adult ? "young" : message && wrong ? "failed" : "ready"}>
-  <header><IconButton icon="back" label={home.back} onclick={() => visit("/studio/creator")} />{home.title}</header>
   <h1 bind:this={heading} tabindex="-1">{w.title}</h1>
   {#if adult}
     <p>{w.line}</p>
@@ -160,11 +158,11 @@
 
 <style>
   section, .confirm { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); overflow-wrap: anywhere; }
-  section { width: min(100%, var(--card-width-sideways)); margin: auto; padding: var(--space-4) var(--space-4) var(--target); color: var(--chalk); font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); }
-  header, .note { display: flex; align-items: center; gap: var(--space-3); }
-  header { font-weight: var(--weight-strong); margin-bottom: var(--space-2); }
+  section { width: min(100%, var(--room-width) + 2 * var(--space-3)); margin: 0 auto; padding: var(--space-3) var(--space-3) var(--target); color: var(--chalk); font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); }
+  .note { display: flex; align-items: center; gap: var(--space-3); }
+  @media (min-width: 37.5625rem) and (max-width: 68.6875rem) and (orientation: portrait) { section { width: min(100%, var(--room-width-tablet) + 2 * var(--space-3)); } }
   h1, h2, p { margin: 0; }
-  h1 { font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
+  h1 { font: var(--weight-text) var(--title-room) / var(--line-tight) var(--font-display); text-wrap: balance; }
   .hint, small { color: var(--sage); }
   .note, .confirm { padding: var(--space-4); background: var(--wash); border-radius: var(--radius-tile); }
   .wrong { color: var(--coral-light); }

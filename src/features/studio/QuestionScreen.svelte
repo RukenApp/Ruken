@@ -2,7 +2,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
-  import IconButton from "../../lib/ui/IconButton.svelte";
   import Chips from "../../lib/ui/Chips.svelte";
   import ConfirmCard from "../../lib/ui/ConfirmCard.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
@@ -20,6 +19,7 @@
   import FactsQuestion from "./FactsQuestion.svelte";
   import ContentQuestion from "./ContentQuestion.svelte";
   import WhenQuestion from "./WhenQuestion.svelte";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let {
@@ -46,7 +46,10 @@
   let asking = $state(untrack(() => confirm));
   let copied = $state(original.copied ? JSON.stringify(fileAnswer(original)) : "");
   let copyProblem = $state(original.refusal ?? "");
-  const needsCopy = $derived(question === "files" && copied !== JSON.stringify(fileAnswer(form)));
+  /** A .zip is sent and checked as soon as it is picked, so there is nothing to copy. */
+  const zipped = $derived(question === "files" && form.source === "zip");
+  const needsZip = $derived(zipped && !form.zip);
+  const needsCopy = $derived(question === "files" && !zipped && copied !== JSON.stringify(fileAnswer(form)));
   const changed = $derived(JSON.stringify(form) !== JSON.stringify(original));
   const status = $derived(saving ? "saving" : saved ? "saved" : problem ? "failed" : checking || (changed || slug ? "typing" : "blank"));
   const later = "/make?saved";
@@ -65,8 +68,8 @@
   async function save(finish = false) {
     if (saving || saved || uploading) return;
     const untouched = !changed;
-    if (finish && (untouched || question === "clips" || refused)) return visit(slug ? later : "/make");
-    if (refused) return;
+    if (finish && (untouched || question === "clips" || refused || zipped && (!form.zip || !form.madeWith))) return visit(slug ? later : "/make");
+    if (refused || needsZip) return;
     problem = "";
     copyProblem = "";
     const at = document.activeElement as HTMLElement | null;
@@ -74,7 +77,7 @@
     try {
       const copy = needsCopy;
       const input = answerFor(question, form);
-      const result = question === "files" && !copy ? { slug }
+      const result = question === "files" && !copy && !zipped ? { slug }
         : await post<{ slug: string }>(slug ? path + "/answers" : "/api/make/new?as=" + as, input, w.failed);
       if (copy) {
         copied = JSON.stringify(input);
@@ -85,7 +88,7 @@
       visit(finish ? later : "/make/" + result.slug + (onechange ? returnTo : "/" + next));
     } catch (e) {
       const message = e instanceof Error ? e.message : w.failed;
-      if (question === "files") {
+      if (question === "files" && !zipped) {
         copied = "";
         copyProblem = message;
       } else problem = message;
@@ -109,16 +112,16 @@
   }
 </script>
 
-<form inert={asking} class="studio rk-solid" class:onechange id={"q-" + question} data-question={question} data-state={status}
+{#if onechange}
+  <RoomTop onback={back} say={w.back} inert={asking || saving || uploading} />
+{:else}
+  <RoomTop inert={asking || saving || uploading}>{#snippet buttons()}<Button variant="plain" onclick={() => save(true)}>{w.later}</Button>{/snippet}</RoomTop>
+{/if}
+<form inert={asking} class="studio question rk-solid" class:onechange id={"q-" + question} data-question={question} data-state={status}
   onsubmit={event => { event.preventDefault(); void save(); }}>
-  {#if onechange}
-    <IconButton icon="back" label={w.back} onclick={back} />
-  {:else}
-    <div class="split" inert={saving || uploading}>
-      <strong>{w.counter(step.n, step.of)}</strong>
-      <Button variant="plain" onclick={() => save(true)}>{w.later}</Button>
-    </div>
+  {#if !onechange}
     <ProgressBar value={step.n / step.of} label={w.counter(step.n, step.of)} />
+    <strong class="hint">{w.counter(step.n, step.of)}</strong>
   {/if}
   <h1 bind:this={heading} tabindex="-1">{typeof title === "string" ? title : title(form.name)}</h1>
   <div class="stack" inert={saving}>
@@ -127,7 +130,7 @@
     {:else if question === "line"}
       <TextField label={w.line} bind:value={form.oneLine} hint={w.under + " " + w.letters([...form.oneLine].length, 60)} />
     {:else if question === "files"}
-      <FilesQuestion bind:form {projects} {saving} copied={!needsCopy} problem={copyProblem} />
+      <FilesQuestion bind:form {projects} {saving} copied={!needsCopy} problem={copyProblem} bind:sending={uploading} />
     {:else if question === "clips"}
       <ClipsQuestion {slug} bind:busy={uploading} />
     {:else if question === "about"}
@@ -146,7 +149,7 @@
   {#if problem}<FieldError text={problem} />{/if}
   <div class="split">
     <Button variant="plain" state={saving || uploading ? "disabled" : "rest"} onclick={back}>{onechange ? w.cancel : w.back}</Button>
-    <Button type="submit" state={saving ? "busy" : refused || uploading ? "disabled" : "rest"} busyWord={w.saving}>
+    <Button type="submit" state={saving ? "busy" : refused || uploading || needsZip ? "disabled" : "rest"} busyWord={w.saving}>
       {needsCopy ? copyProblem ? gameFiles.retry : w.copy : onechange ? w.save : w.next}
     </Button>
   </div>

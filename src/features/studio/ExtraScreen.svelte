@@ -6,7 +6,6 @@
   import ConfirmCard from "../../lib/ui/ConfirmCard.svelte";
   import CopyButton from "../../lib/ui/CopyButton.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
-  import Icon from "../../lib/ui/Icon.svelte";
   import ProgressBar from "../../lib/ui/ProgressBar.svelte";
   import StatePill from "../../lib/ui/StatePill.svelte";
   import Toast from "../../lib/ui/Toast.svelte";
@@ -17,6 +16,7 @@
   import { post } from "./answers.ts";
   import DeleteExtra from "./DeleteExtra.svelte";
   import { LOOKS, partsOf, QUESTIONS, soldLine, unanswered, workOn, type Closed, type MyExtra } from "./extras.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { visit = (path: string) => location.assign(path), slug, extra, yours, closed = null, inbox = false, ask, takenOut = false, sample = "" }: {
@@ -77,16 +77,16 @@
   {/each}
 {/snippet}
 
+{#if asking}
+  <RoomTop label={w.store.add}>{#snippet buttons()}<Button variant="plain" onclick={() => visit(store)}>{w.later}</Button>{/snippet}</RoomTop>
+{:else}
+  <RoomTop href={inbox ? "/make/inbox" : store} label={inbox ? news.title : w.store.title} />
+{/if}
 <section class="studio rk-solid" data-extra-screen data-listing={LOOKS[row.state][0]} data-change={change ? LOOKS[change.state][0] : "none"}
   data-state={busy ? "saving" : problem ? "failed" : "ready"}>
   {#if asking}
-    <div class="split">
-      <strong>{w.step(QUESTIONS, QUESTIONS)}</strong>
-      <Button variant="plain" onclick={() => visit(store)}>{w.later}</Button>
-    </div>
     <ProgressBar value={1} label={w.step(QUESTIONS, QUESTIONS)} />
-  {:else}
-    <a href={resolve(inbox ? "/make/inbox" : store)}><Icon name="back" />{inbox ? news.title : w.store.title}</a>
+    <strong>{w.step(QUESTIONS, QUESTIONS)}</strong>
   {/if}
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{title}</h1>

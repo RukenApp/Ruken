@@ -15,6 +15,7 @@
   import { localeOf } from "../../../lib/words/format.ts";
   import type { CreatorStudio, LeftChannel } from "../../creators/creators.browser.ts";
   import { lineOf, PILL, takeBack } from "./lines.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   let { studio, deleted = false, stays = false }: {
@@ -44,8 +45,8 @@
     () => ({ ...left, channels: left.channels.filter(channel => channel.place !== place) }));
 </script>
 
+<RoomTop href="/studio" label={w.home.studioName} say={w.home.studio} />
 <section class="studio rk-solid" data-creator="home" data-state={!studio.clips ? "left" : studio.clips.length ? "ready" : "empty"}>
-  <a href={resolve("/studio")}><Icon name="back" />{w.home.studio}</a>
   <h1 bind:this={heading} tabindex="-1">{w.home.title}</h1>
   {#if studio.earnings}
     <a class="panel split" href={resolve("/studio/creator/earned")}><strong>{pickMoneyWords(locale).earned.title}</strong><Icon name="next" /></a>

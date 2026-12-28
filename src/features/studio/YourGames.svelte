@@ -14,6 +14,7 @@
   import { pickStudiosWords } from "../../lib/words/studios/index.ts";
   import Row from "../../lib/ui/Row.svelte";
   import type { GameRow } from "./answers.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let {
@@ -54,7 +55,8 @@
 {/snippet}
 
 {#if first && handle}
-  <form class="studio rk-solid" id="q-maker" method="post" action={"?maker&as=" + (studio?.id ?? "me")} data-state={problem ? "failed" : "ready"}>
+  <RoomTop href="/studio" label={w.add} say={w.back + " · " + w.add} />
+  <form class="studio question rk-solid" id="q-maker" method="post" action={"?maker&as=" + (studio?.id ?? "me")} data-state={problem ? "failed" : "ready"}>
     <h1>{w.first}</h1>
     <TextField label={w.called} name="name" value={name} hint={w.own} />
     <div class="split">{w.address(handle)} <a href={resolve(kept("/make/page/address"))}>{w.change}</a></div>
@@ -62,6 +64,7 @@
     <div class="split"><a href={resolve("/make")}>{w.back}</a><Button type="submit">{w.next}</Button></div>
   </form>
 {:else}
+  <RoomTop href="/studio" label={w.title} />
   <section class="studio rk-solid" id={rows.length ? "games" : "gamesempty"} data-state={rows.length ? "ready" : "empty"}>
     {#if saved}<p role="status">{w.saved}</p>{/if}
     <div class="split">

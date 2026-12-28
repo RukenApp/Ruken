@@ -14,6 +14,7 @@
   import Asked from "./Asked.svelte";
   import Asking from "./Asking.svelte";
   import { lineTitle, lineWords, moneyFormat, partGoes, statementLede } from "./written.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   type Saved = "saved" | "failed" | null;
@@ -54,11 +55,8 @@
   {/if}
 {/snippet}
 
+<RoomTop href="/studio/money" before={statement ? name(statement.studio) : ""} label={all.title} say={all.back} />
 <section class="studio rk-solid" data-statement={statement ? "ready" : "failed"} data-state={!statement ? "failed" : saving ? "busy" : "ready"}>
-  <div class="split">
-    <a href={resolve("/studio/money")}><Icon name="back" />{all.back}</a>
-    {#if statement}<span class="hint">{name(statement.studio)}</span>{/if}
-  </div>
   {#if !statement}
     <h1>{all.title}</h1>
     <FailedState title={w.failed} line={all.connection} {trying} {onretry} />

@@ -1,8 +1,10 @@
-import { ADULT_AGE, MIN_AGE, CODE_LIFETIME_MS, DELETION_WAIT_DAYS, KEY_UNUSED_DAYS, PENDING_MS, SESSION_SECONDS, STAFF_SESSION_SECONDS, WELCOME_BACK_MAX_AGE_SECONDS } from "../../account-rules.ts";
+import { ADULT_AGE, MIN_AGE, YOUNGER_PLACES, CODE_LIFETIME_MS, DELETION_WAIT_DAYS, KEY_UNUSED_DAYS, PENDING_MS, SESSION_SECONDS, STAFF_SESSION_SECONDS, WELCOME_BACK_MAX_AGE_SECONDS } from "../../account-rules.ts";
 import { words as common } from "../en.ts";
 
 const sessionDays = SESSION_SECONDS / 86400;
 const pendingMinutes = PENDING_MS / 60000;
+
+const openIn = "Sign-up is open in the United States, Canada, Australia and New Zealand.";
 
 export const words = {
   locale: "en",
@@ -31,8 +33,9 @@ export const words = {
     who: {
       title: "Who can join",
       bullets: [
-        `You must be ${MIN_AGE} or older to make an account.`,
-        "Sign-up is open in the United States and Canada.",
+        `You must be ${MIN_AGE} or older to make an account. Outside ${YOUNGER_PLACES}, you must be ${ADULT_AGE} or older.`,
+        openIn,
+        `Outside ${YOUNGER_PLACES}, you join with an email.`,
         "One person, one account. Use a phone number or email that's yours.",
         `If you're under ${ADULT_AGE}, you don't see games made for adults.`,
         `Before your first ${ADULT_AGE}+ game, Didit checks your age.`,
@@ -118,7 +121,7 @@ export const words = {
         "Your password. We keep it scrambled, so nobody at Ruken can read it.",
         "Your name. The name you give when you join. People who follow you, your friends and anyone who sees your games see it.",
         "Your address. We make one from your name, so friends can find you and send you games.",
-        `Your age. We ask for your date of birth to check you're ${MIN_AGE} or older. We keep only the day you turn ${ADULT_AGE}, so we know if you're under ${ADULT_AGE}. If you're under ${MIN_AGE}, we keep nothing you typed.`,
+        `Your age. We ask for your date of birth to check you're old enough to join. We keep only the day you turn ${ADULT_AGE}, so we know if you're under ${ADULT_AGE}. If you're too young to join, we keep nothing you typed.`,
         `While you sign up. Until you type the code we texted, we keep your number, your scrambled password and the day you turn ${ADULT_AGE}, for up to ${pendingMinutes} minutes.`,
         `Where you're signed in. For each phone or computer you sign in on, we keep its internet address and the name of its browser. A sign-in lasts ${sessionDays} days after you last used Ruken, or until you sign out.`,
         `Your computers. If you let a computer use your Ruken (npx ruken sign-in), we keep its name, a scrambled copy of its key, and when it was let in and last used. A key stops working after ${KEY_UNUSED_DAYS} days unused, or when you remove it. Changing or resetting your password removes every computer.`,
@@ -158,7 +161,7 @@ export const words = {
         "Twilio sends our texts. We only text codes, notes about your account, and a teen's ask to their parent.",
         "Reply STOP to stop texts, or HELP for help. Message and data rates may apply.",
         "We keep a note that a text went out and when. That note doesn't hold your number.",
-        "Sign-up is open in the United States and Canada.",
+        openIn,
       ],
     },
     membership: {
@@ -276,7 +279,7 @@ export const words = {
     under: {
       title: `Under ${ADULT_AGE}`,
       bullets: [
-        `Ruken is for people ${MIN_AGE} and up. If you're under ${MIN_AGE}, you can't make an account.`,
+        `Ruken is for people ${MIN_AGE} and up. If you're under ${MIN_AGE}, you can't make an account. Outside ${YOUNGER_PLACES}, it's for people ${ADULT_AGE} and up.`,
         `If you're under ${ADULT_AGE}, or we don't know your age, you don't see games made for adults.`,
         "We keep the same details about you as about anyone else, and your asks for a parent's yes, and nothing more.",
         `If you're under ${ADULT_AGE}, your page is for friends only. Others see just your name, address, counts and Follow. Nobody else, even a friend, sees your picture, banner or links. Only signed-in members can find you in Search, and only by your whole address.`,

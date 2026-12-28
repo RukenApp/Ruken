@@ -15,10 +15,14 @@
   import InFeed, { type Pulse } from "./InFeed.svelte";
   import type { FanSetting } from "../creators/creators.browser.ts";
   import type { Closed } from "./extras.ts";
+  import { pickVersionWords } from "../../lib/words/versions/index.ts";
   import { release, type Game } from "./rooms.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
-  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true, trying = false }: {
+  let { game, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true, trying = false, version }: {
+    /** What the version players have is called. */
+    version?: string | null;
     fans?: FanSetting;
     /** Whether it can be playtested. Not once it is out. */
     testing?: boolean;
@@ -39,6 +43,7 @@
   const { locale } = getWords();
   const { rooms: r, studio: w, social } = pickMakerWords(locale);
   const { store: selling, achievements, kit } = pickSellingWords(locale);
+  const { list: versions } = pickVersionWords(locale);
   const t = pickTryWords(locale);
   const base = $derived("/make/" + game.slug);
   const view = $derived(game.state === "taken_down" ? "down" : game.state === "taken_off" ? "off"
@@ -53,6 +58,7 @@
     ...tries,
     ["edit", r.page, r.pageHint, base + "/page"],
     ["image", r.yours, r.look, "/g/" + game.slug + "?edit=1"],
+    ...game.state === "live" ? [["restart", versions.title, version ? versions.tile(version) : versions.tileNone, base + "/versions"]] as const : [],
     ["bars", r.numbers, r.visits, base + "/numbers"],
     ...game.state === "live" ? [
       ["star", social.reviews, social.reviewsHint, base + "/reviews"],
@@ -65,9 +71,9 @@
   ] as const);
 </script>
 
+<RoomTop href="/make" label={w.games} inert={off || discard || put} />
 <section id="live" class="studio rooms rk-solid" data-state={view}>
   <div class="stack" inert={off || discard || put}>
-    <a href={resolve("/make")}><Icon name="back" />{w.games}</a>
     <div class="panel split">
       {#if game.poster}<img class="cover" src={game.poster} alt="" />{/if}
       <div class="group">

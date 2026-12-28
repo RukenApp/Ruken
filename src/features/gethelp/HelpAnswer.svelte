@@ -106,7 +106,7 @@
   section { max-width: var(--reading-width); margin: auto; padding: var(--space-4) var(--space-3) var(--target); overflow-wrap: anywhere; }
   h1, p { margin: 0; }
   h1 { font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
-  article { padding: var(--space-4); border-radius: var(--radius-card); background: var(--felt-raised); }
+  article { --field-bg: var(--felt); padding: var(--space-4); border-radius: var(--radius-card); background: var(--felt-raised); }
   article p { white-space: pre-wrap; }
   small, section > p, footer p { color: var(--sage); }
   footer :global(.toast) { position: static; transform: none; max-width: 100%; }

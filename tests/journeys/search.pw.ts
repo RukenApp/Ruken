@@ -3,6 +3,7 @@ import { words } from "../../src/lib/words/en.ts";
 import { player } from "../support/feed-actions.ts";
 import { layoutProblems } from "../support/layout.ts";
 import { PAD, plugInPad, pressPad } from "../support/pad.ts";
+import { clipLiesUnder } from "../support/game-page.ts";
 import { openApp, pageRoot, tabKey } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
@@ -156,6 +157,7 @@ test("a game found in Search opens, and Back brings the results back", async ({ 
   await expect(page).toHaveURL("/g/test-mossy-maze");
   await waitForState(page.locator("[data-game-page]"), "ready");
   // The game's clip lies under its page, at the same address, so the second Back leaves the game.
+  await clipLiesUnder(page);
   await page.goBack();
   await waitForState(page.locator("[data-current=true] .clip"), "playing");
   await page.goBack();

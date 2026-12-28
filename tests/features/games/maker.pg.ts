@@ -296,7 +296,7 @@ it("holds facts, words and rating together through send-back, and applies them u
     await save("files", { repoFullName: "test/new", repoBranch: "main", madeWith: "godot", connectHosts: ["new.test"] });
     await games.takeBackHeld(slug, maker, "other_websites");
     expect((await games.gameForMaker(slug, maker))!.heldAnswers).toEqual({
-      files: { repoFullName: "test/new", repoBranch: "main", repoFolder: "", madeWith: "godot" },
+      files: { repoFullName: "test/new", repoBranch: "main", repoFolder: "", madeWith: "godot", zipName: null },
     });
     await games.takeBackHeld(slug, maker, "files");
     expect(await games.gameForMaker(slug, maker)).toMatchObject({ heldAnswers: null, pullProblem: null });
@@ -365,7 +365,7 @@ it("discards held assets on take-off, restores unchanged files, and rechecks edi
     await expect(games.throwAway(slug, userId)).rejects.toThrow("thrown away");
     await applyDecision(id, { decision: "accepted", state: "waiting", pullId, seen: waiting!.changedAt }, clock);
     await games.takeOff(slug, userId);
-    expect(await games.throwAway(slug, userId)).toEqual(["files", "clips", "pictures"].map(s => s + "/" + publicId + "/"));
+    expect(await games.throwAway(slug, userId)).toEqual(["files", "clips", "pictures", "uploads"].map(s => s + "/" + publicId + "/"));
     expect(await games.gameForMaker(slug, userId)).toBeNull();
   });
 });

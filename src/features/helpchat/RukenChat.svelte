@@ -11,7 +11,7 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickHelpChatWords } from "../../lib/words/helpchat/index.ts";
-  import { pickInboxWords } from "../../lib/words/inbox/index.ts";
+  import { helpIn, pickInboxWords } from "../../lib/words/inbox/index.ts";
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
   import { destination, HelpReport, Refused, retryableSend } from "../gethelp/gethelp.browser.ts";
   import { WORDS_MOST, type Chat, type ChatMessage } from "./kinds.ts";
@@ -22,7 +22,7 @@
     chat: Chat | null; failed?: boolean; now: number; initial?: Sample; draft?: string;
     onback?: () => void; onnew?: () => void; onchat?: (id: string) => Promise<void>; onrefresh?: () => Promise<void>;
   } = $props();
-  const copy = getWords(), w = pickHelpChatWords(copy.locale), { care } = pickInboxWords(copy.locale), { ago } = pickTalkWords(copy.locale);
+  const copy = getWords(), w = pickHelpChatWords(copy.locale), inbox = pickInboxWords(copy.locale), { ago } = pickTalkWords(copy.locale);
   const start = untrack(() => initial), post = retryableSend();
   let writing = $state(start === "writing" || start === "sending" || start === "not-sent");
   let busy = $state(start === "sending"), failure = $state(start === "not-sent" ? w.notSent : "");
@@ -138,7 +138,8 @@
         <div class="box" role="alert"><h2>{w.failed}</h2><p>{w.check}</p></div>
       {/if}
       {#if chat?.danger && chat.state !== "done"}
-        <div class="box care"><p>{care.lines[1]}</p><p>{care.more[0]}</p><span><a href="tel:988">{care.call}</a><a href="sms:988">{care.text}</a></span></div>
+        {@const help = helpIn(inbox, chat.country)}
+        <div class="box care"><p>{help.line}</p><p>{inbox.care.more[0]}</p><span><a href="tel:{help.callTo}">{help.call}</a><a href="sms:{help.textTo}">{help.text}</a></span></div>
       {/if}
       {#if composing}
         <div class="box">
@@ -183,7 +184,7 @@
   h1 { font: var(--weight-text) var(--title-lg) / var(--line-tight) var(--font-display); }
   h2 { flex: 1; font-size: var(--title-sm); }
   .body { overflow: auto; padding: var(--space-3) var(--space-2) var(--space-6); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; scroll-padding: var(--space-3); }
-  article, .box { padding: var(--space-4); border-radius: var(--radius-card); background: var(--felt-raised); }
+  article, .box { --field-bg: var(--felt); padding: var(--space-4); border-radius: var(--radius-card); background: var(--felt-raised); }
   article { margin-right: var(--space-6); }
   .mine { margin: 0 0 0 var(--space-6); background: var(--felt); border: var(--line) solid var(--quiet-line); }
   article p { white-space: pre-wrap; margin-top: var(--space-2); }

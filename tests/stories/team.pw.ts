@@ -82,7 +82,7 @@ for (const [name, title] of [["LookOver of a long post", "Look over Rae's call"]
 
 // The hint row comes up with the gamepad and takes room from the text, so a name that wraps can leave it a few pixels short.
 for (const name of ["TeamAsk pause for a long name", "LookOver of a long post not agreed"])
-  for (const [width, height] of [[360, 640], [820, 560]] as const)
+  for (const [width, height] of [[360, 600], [820, 560]] as const)
     test(`the gamepad goes from the text of ${name} into the box in it and back at ${width}x${height}`, async ({ page }) => {
       await plugInPad(page);
       await open(page, name, width, height);

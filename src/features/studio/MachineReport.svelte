@@ -5,14 +5,15 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { editPath, type Game } from "./rooms.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
   let { game, report }: { game: Game; report: { fileCount: number; totalBytes: number; unlistedHosts: string[] } } = $props();
   const { rooms: r, checks, gameFiles: w } = pickMakerWords(getWords().locale);
   const found = $derived(report.unlistedHosts.length > 0);
 </script>
 
+<RoomTop href={"/make/" + game.slug + "/check"} label={game.name} />
 <section id="autocheck" class="studio rk-solid" data-state={found ? "found" : "clean"}>
-  <a href={resolve("/make/" + game.slug + "/check")}><Icon name="back" />{game.name}</a>
   <h1>{r.machine}</h1>
   <div class="panel sheet">
     <div class="row"><b>{checks.files(report.fileCount, Math.ceil(report.totalBytes / 10000) / 100)}</b><Icon name="check" /></div>

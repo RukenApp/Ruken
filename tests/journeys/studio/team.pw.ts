@@ -14,6 +14,8 @@ async function someone(page: Page, info: TestInfo, area: string, name: string) {
 }
 const other = async (page: Page, info: TestInfo, area: string, name: string) =>
   someone(await (await page.context().browser()!.newContext({ baseURL: info.project.use.baseURL, viewport: page.viewportSize() })).newPage(), info, area, name);
+/** Where nothing is left to scroll under the menu, which is along the bottom of an upright phone and the top of one on its side. */
+const clearOfMenu = (page: Page) => page.evaluate(() => scrollTo({ top: innerHeight > innerWidth ? document.documentElement.scrollHeight : 0, behavior: "instant" }));
 /** A studio of theirs, as starting one leaves it. */
 async function studioOf({ db, id }: Person, name: string) {
   const at = new Date(Date.now() - 60_000);
@@ -67,8 +69,7 @@ test("someone starts a studio and asks a friend on, who sees its numbers and not
     const games = page.locator("#gamesempty");
     await waitForState(games, "empty");
     await expect(games).toContainText("Owner · team and settings");
-    // At its end, where nothing is left to scroll under a phone's menu.
-    await page.evaluate(() => scrollTo({ top: document.documentElement.scrollHeight, behavior: "instant" }));
+    await clearOfMenu(page);
     await checkPage(page);
     const { studioId } = await mia.db.studioMember.findFirstOrThrow({ where: { userId: mia.id } });
     const slug = await gameOf(mia, studioId);
@@ -106,6 +107,7 @@ test("someone starts a studio and asks a friend on, who sees its numbers and not
     await jo.button("Join " + name).click();
     await expect(jo.page.locator("#games")).toContainText("You can see numbers here.");
     await expect(jo.button("Add a game")).toHaveCount(0);
+    await clearOfMenu(jo.page);
     await checkPage(jo.page);
     await jo.page.getByRole("link", { name: /Moss Runner/ }).click();
     await waitForState(jo.page.locator("#looks"), "ready");
