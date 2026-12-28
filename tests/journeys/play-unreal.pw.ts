@@ -1,3 +1,5 @@
+import { readdirSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { GAMES } from "../../scripts/seed-preview.ts";
@@ -9,6 +11,8 @@ import { player, playing, screen } from "../support/playing.ts";
 import { waitForState } from "../support/wait.ts";
 
 const game = GAMES.find(({ slug }) => slug === "test-drift")!;
+
+const BUILT = join(import.meta.dirname, "../../.svelte-kit/cloudflare/_app/immutable");
 
 /** A new player, and an Unreal engine in the game. No other journey plays this one, and each browser here has a file of its own. */
 async function withEngine(page: Page, run: () => Promise<void>) {
@@ -53,14 +57,14 @@ test("a card that didn't come is asked for again, and the game never starts in i
   await withEngine(page, async () => {
     // Without WebGPU no browser can run it.
     await page.addInitScript(() => Object.defineProperty(navigator, "gpu", { value: undefined }));
-    let lost = true;
-    await page.route("**/_app/immutable/**/*.js", async route => {
-      const response = await route.fetch();
-      await (lost && (await response.text()).includes("can't run here") ? route.abort() : route.fulfill({ response }));
-    });
+    // The card's words come in a file of their own, and only that one is lost.
+    const files = readdirSync(BUILT, { recursive: true, encoding: "utf8" }).filter(file => file.endsWith(".js") && readFileSync(join(BUILT, file), "utf8").includes("can't run here"));
+    expect(files).toHaveLength(1);
+    const lost = "**/" + basename(files[0]!);
+    await page.route(lost, route => route.abort());
     await openApp(page, "/play/" + game.slug);
     await waitForState(screen(page), "failed");
-    lost = false;
+    await page.unroute(lost);
     await page.getByRole("button", { name: words.common.tryAgain, exact: true }).click();
     // Another browser may remember that the file was lost. Then this card stays, with Go back on it.
     if (browserName === "chromium") await waitForState(screen(page), "needs-browser");
