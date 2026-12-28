@@ -87,6 +87,9 @@ import { POST as startZip } from "../../src/routes/api/v1/games/[game]/zip/+serv
 import * as zipUpload from "../../src/routes/api/v1/games/[game]/zip/[upload]/+server.ts";
 import { PUT as zipPart } from "../../src/routes/api/v1/games/[game]/zip/[upload]/[piece=piece]/+server.ts";
 import * as versions from "../../src/routes/api/v1/games/[game]/versions/+server.ts";
+import * as picks from "../../src/routes/api/v1/games/[game]/picks/+server.ts";
+import * as pick from "../../src/routes/api/v1/games/[game]/picks/[pick]/+server.ts";
+import { POST as sendPick } from "../../src/routes/api/v1/games/[game]/picks/[pick]/send/+server.ts";
 
 const tasks: (() => Promise<void>)[] = [];
 let db: TestDatabase;
@@ -108,6 +111,8 @@ const routes = Object.entries({
   "POST /api/v1/games/:game/zip": startZip, "PUT /api/v1/games/:game/zip/:upload/:piece": zipPart,
   "POST /api/v1/games/:game/zip/:upload": zipUpload.POST, "DELETE /api/v1/games/:game/zip/:upload": zipUpload.DELETE,
   "GET /api/v1/games/:game/versions": versions.GET, "POST /api/v1/games/:game/versions": versions.POST,
+  "GET /api/v1/games/:game/picks": picks.GET, "POST /api/v1/games/:game/picks": picks.POST, "PATCH /api/v1/games/:game/picks/:pick": pick.PATCH,
+  "DELETE /api/v1/games/:game/picks/:pick": pick.DELETE, "POST /api/v1/games/:game/picks/:pick/send": sendPick,
   "PUT /api/v1/games/:game/videos/:shape": video, "DELETE /api/v1/games/:game/waiting/:part": keep,
   "POST /api/v1/games/:game/send": send, "POST /api/v1/games/:game/new-version": update,
   "POST /api/v1/games/:game/take-off": off, "POST /api/v1/games/:game/put-back": back,
@@ -1231,6 +1236,50 @@ async function socialCommands(game: string, key: string, env: NodeJS.ProcessEnv,
   await call("answer_review", { game, review }, true);
   expect(await db.prisma.talk.findUnique({ where: { id: talk } })).toMatchObject({ closedAt: null, pinnedAt: null });
 }
+
+it("adds a version players pick from the terminal, with its own .zip and answers, and sends it for a check", async () => {
+  const owner = await createUser(db.prisma), authorization = await computer(owner);
+  await dispatch(jsonRequest(apiUrl + "games", "POST", { name: "Bat Cave" }, authorization));
+  const { id: gameId } = await db.prisma.game.findUniqueOrThrow({ where: { slug: "bat-cave" } }), dir = mkdtempSync(join(tmpdir(), "ruken-picks-")), zip = join(dir, "bats.zip");
+  writeFileSync(zip, await zipOf([{ path: "index.html", content: "<h1>Bats</h1>", deflate: true }]));
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
+  let typed = "";
+  async function cli(exit: number, ...command: string[]) {
+    const child = Bun.spawn(["node", "packages/ruken/bin.js", "picks", ...command], {
+      env: { PATH: process.env.PATH, RUKEN_URL: "http://localhost:" + server.port, RUKEN_KEY: authorization.slice("Bearer ".length) },
+      stdin: new TextEncoder().encode(typed), stdout: "pipe", stderr: "pipe", timeout: 12000,
+    });
+    const [code, out, err] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    expect(code, err).toBe(exit);
+    return exit ? err : out;
+  }
+  const mild = { fighting: "none", scary: "none", language: "none", drugs: "none", nudity: "none", gambling: "none", jokes: "none", lootBoxes: "none" };
+  const said = "classic-version · Classic version · For everyone · ";
+  try {
+    expect(await cli(0, "bat-cave")).toContain("Everyone plays the same version.");
+    expect(await cli(1, "add", "bat-cave", "Classic version", "--says", "The first levels")).toContain("Say who it's for.");
+    expect(await cli(0, "add", "bat-cave", "Classic version", "--says", "The first levels", "--grown-ups", "no"))
+      .toBe(said + "Not sent yet\n  The first levels\n  No files yet · Doesn't say what's in it yet\n  Add its files.\n  Say what's in it.\n  Get your game on Ruken first.\n");
+    expect(await cli(1, "files", "bat-cave", "no-such-one", zip)).toContain("We can't find that version.");
+    expect(await cli(0, "files", "bat-cave", "classic-version", zip)).toContain("  bats.zip · ");
+    expect(await cli(1, "content", "bat-cave", "classic-version", "none")).toContain("must be a JSON object");
+    expect(await cli(1, "content", "bat-cave", "classic-version", JSON.stringify({ ...mild, nudity: "sex_or_nudity" }))).toContain("this version is for everyone");
+    expect(await cli(0, "content", "bat-cave", "classic-version", JSON.stringify(mild), "--note", "Bats")).toContain("bats.zip · All Ages");
+    expect(await cli(1, "send", "bat-cave", "classic-version")).toBe("You can send it once your game is on Ruken.\n");
+    await sendGame(db.prisma, gameId, new Date(), whole);
+    const { pendingPullId } = await db.prisma.game.findUniqueOrThrow({ where: { id: gameId } });
+    await db.prisma.game.update({ where: { id: gameId }, data: { state: "live", livePullId: pendingPullId, pendingPullId: null, pendingSince: null } });
+    expect(await cli(0, "send", "bat-cave", "classic-version")).toBe(said + `Waiting for a check\n  The first levels\n  bats.zip · All Ages\n${asked}`);
+    expect(await cli(0, "change", "bat-cave", "classic-version", "--says", "The oldest levels")).toContain("Not sent yet\n  The oldest levels");
+    for (typed of ["", "yes\n"]) expect(await cli(1, "throw-away", "bat-cave", "classic-version")).toContain("nothing was changed");
+    typed = "classic-version\n";
+    expect(await cli(0, "throw-away", "bat-cave", "classic-version")).toBe("Thrown away. Nobody can play it any more.\n");
+    expect(await cli(0, "bat-cave")).toContain("Everyone plays the same version.");
+  } finally {
+    await server.stop(true);
+    rmSync(dir, { recursive: true });
+  }
+}, 60_000);
 
 it("scopes social reads and reports, checks age, and replays commands before counting limits", async () => {
   const makerUserId = await createUser(db.prisma), author = await createUser(db.prisma);

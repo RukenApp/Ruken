@@ -18,6 +18,8 @@ enum ExtraCheckoutState {
 enum ListingKind {
   extra
   achievement
+  /// A version players pick beside the one for everyone (`GameEdition`).
+  edition
 }
 
 enum ListingDecision {

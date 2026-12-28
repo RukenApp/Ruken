@@ -15,8 +15,8 @@
 
   type Going = { name: string; size: number; sent: number };
   type State = "none" | "going" | "opening" | "failed" | "refused";
-  let { slug, done = $bindable(null), busy = $bindable(false), sample }: {
-    slug: string; done?: Zip | null; /** A .zip is on its way. */ busy?: boolean;
+  let { slug, version, done = $bindable(null), busy = $bindable(false), sample }: {
+    slug: string; /** The version players pick that it is for, and not the one for everyone. */ version?: string; done?: Zip | null; /** A .zip is on its way. */ busy?: boolean;
     /** For the catalogue: how it stands with nothing sent. */ sample?: { state: State; going?: Going; title?: string; line?: string };
   } = $props();
   const { zip: w } = pickVersionWords(getWords().locale), { studio } = pickMakerWords(getWords().locale);
@@ -87,7 +87,7 @@
       }
       going.sent = file.size;
       now = "opening";
-      done = await post<Zip>(path + "/" + id, {}, w.failed, signal);
+      done = await post<Zip>(path + "/" + id + (version ? "?version=" + version : ""), {}, w.failed, signal);
       file = undefined;
       now = "none";
     } catch (error) {

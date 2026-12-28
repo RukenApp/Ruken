@@ -22,6 +22,8 @@ export * from "./test-play.ts";
 export * from "./agreement.ts";
 export * from "./service.ts";
 export * from "./versions.ts";
+export * from "./editions.ts";
+export { acceptEdition, editionLanded, editionRows, openEditions, type EditionRow } from "./repository.ts";
 export * from "./own-game.ts";
 export * from "./ruken-games.ts";
 export type * from "./ports.ts";

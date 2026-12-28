@@ -7,7 +7,7 @@ import { eligible, tries } from "../../../features/playtest/playtest.ts";
 import { pulseCard } from "../../../features/play/play.ts";
 import { fanSetting } from "../../../features/creators/creators.ts";
 import { makingExtras } from "../../../features/store/store.ts";
-import { awardTally, roomGame, tally } from "../../../features/studio/studio.ts";
+import { awardTally, myEditions, roomGame, tally } from "../../../features/studio/studio.ts";
 import { owned, storeClosed } from "../studio.server.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import type { PageServerLoad } from "./$types";
@@ -29,7 +29,7 @@ export const load: PageServerLoad = async event => {
     captureException(cause);
     return null;
   };
-  const [asked, store, awards, pulse, fans, versions] = await Promise.all([
+  const [asked, store, awards, pulse, fans, versions, editions] = await Promise.all([
     askedOf(game),
     edits ? undefined : Promise.all([makingExtras(event.locals.root.files, game).list(), storeClosed(event.locals, game)]).then(([extras, closed]) => ({ ...tally(extras), closed }), failed),
     reportsOpen(event.locals.root) ? makingAchievements(game).list().then(awardTally, failed) : undefined,
@@ -37,9 +37,10 @@ export const load: PageServerLoad = async event => {
     !edits && (game.state === "live" || game.state === "taken_off")
       ? fanSetting(event.locals.root, event.locals.viewer!, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
     game.state === "live" && !edits ? games.versions(game.slug, userId).catch(failed) : null,
+    game.state === "live" && !edits ? myEditions(game).catch(failed) : null,
   ]);
   // Its try link and its versions are an Owner's, as its files are.
   const testing = game.state === "live" && !edits && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt);
   const trying = !edits && tries(event.locals.root).has(game) && (!!game.pendingPullId || game.state !== "live" || testing);
-  return { menu: false, looks: false as const, trying, testing, game: roomGame(game), asked, accepted: edits ? null : accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, version: versions?.find(({ state }) => state === "live")?.label, ...(fans && { fans }) };
+  return { menu: false, looks: false as const, trying, testing, game: roomGame(game), asked, accepted: edits ? null : accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, version: versions?.find(({ state }) => state === "live")?.label, editions: editions ?? [], ...(fans && { fans }) };
 };

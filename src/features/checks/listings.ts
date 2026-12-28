@@ -3,9 +3,9 @@ import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import reasons from "./library/listing-reasons.json" with { type: "json" };
 import { noteProblem, SOMETHING_ELSE, type SendBackReason } from "./send-back.ts";
 
-// An extra or an achievement that a maker sent for a check (spec slice 9, section 6.3). Either answer works at once.
+// An extra, an achievement or a version players pick (an edition) that a maker sent for a check (spec slice 9, section 6.3). Either answer works at once.
 
-export type ListingKind = "extra" | "achievement";
+export type ListingKind = "extra" | "achievement" | "edition";
 /** What a person at Ruken answers. `version` is the one they looked at. */
 export type ListingCall = { version: number } & ({ decision: "accepted" } | { decision: "sent_back"; reasons: string[]; note?: string | null });
 
@@ -25,6 +25,10 @@ export interface WaitingListing {
 export interface ListedExtra { kind: "keep" | "pass"; name: string; says: string; priceCents: number; picture: string | null; lastDay: string | null }
 /** What players read of an achievement. */
 export interface ListedAchievement { name: string; how: string; secret: boolean }
+/** What players read of a version they can pick, and who it is for. */
+export interface ListedEdition { name: string; says: string; age: string }
+/** What a checker reads about the files of one: how big they are, what a machine found in them, and which are new. */
+export interface EditionFiles { from: string; bytes: number; flags: string[] | null; outside: string[]; unlisted: string[]; fresh: boolean; /** What its maker said is in it. */ content: string }
 /**
  * One that waits, with what its checker needs to answer. `out` is the one players have now, when this is a change to it, and `off`
  * says its maker took that one out of the store. `plays` is the version of the game its checker plays, and `stop` why it can't be
@@ -32,7 +36,8 @@ export interface ListedAchievement { name: string; how: string; secret: boolean 
  */
 export type ListingToCheck = {
   id: string; code: string; version: number; game: { slug: string; name: string }; maker: string; plays: "live" | "waiting" | null; stop: "over" | "no_game" | null;
-} & ({ kind: "extra"; asked: ListedExtra; out: ListedExtra | null; off: boolean } | { kind: "achievement"; asked: ListedAchievement; out: ListedAchievement | null; off: false });
+} & ({ kind: "extra"; asked: ListedExtra; out: ListedExtra | null; off: boolean } | { kind: "achievement"; asked: ListedAchievement; out: ListedAchievement | null; off: false }
+  | { kind: "edition"; asked: ListedEdition; out: ListedEdition | null; off: false; files: EditionFiles });
 
 /** The reasons to send one back, in the order staff see them, always ending with Something else, as a game's do. */
 export function listingReasons(kind: ListingKind): Omit<SendBackReason, "part">[] {

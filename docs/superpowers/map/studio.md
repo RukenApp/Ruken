@@ -82,7 +82,15 @@ A change to an extra or an achievement that is out waits beside it, and players 
 
 Players get an older version again right away, as a person checked it before. Three kinds can't come back without a new check: one that no player ever had, one that was let in for older players than the game is for now, and one from before Slice 4b, as nobody wrote down who it was for. A version that waits for a check goes on waiting.
 
-**Drawn, not built here:** the versions players pick from (`.vs`), and `Only playtesters have this` with Send to everyone.
+The versions players pick from ([design](../specs/2026-12-28-slice-4b-versions-players-pick-design.md)):
+
+| Drawn | Address | Built as |
+|---|---|---|
+| The list (`#versions.editions`, `#q-files.edition`) | `/make/<game>/versions` | `EditionList`, under the versions that were sent, with what each still needs. `GameHome` lists them too |
+| Add a version | `/make/<game>/versions/add` | `EditionQuestion`: its name, what's different and who it's for |
+| One version (`.adult`, `.classic`) | `/make/<game>/versions/<version>`, and `/words`, `/files` and `/ages` under it | `EditionScreen`: how it stands with a check, its answers, Try it, Send it for a check and Throw it away. `EditionQuestion` asks each part |
+
+**Drawn, not built here:** `Only playtesters have this` with Send to everyone.
 
 ## What Slice 10 built
 

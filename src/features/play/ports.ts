@@ -56,7 +56,8 @@ interface PassRow {
 }
 
 export interface PlayRepository {
-  gameBySlug(slug: string): Promise<(PlayGame & { preview: GamePreview }) | null>;
+  /** The game as `version` of it is played, when that is named: its own files and age. Null when there is none. */
+  gameBySlug(slug: string, version?: string | null): Promise<(PlayGame & { preview: GamePreview }) | null>;
   reusablePass(owner: PassOwner, through: Date): Promise<PassRow | null>;
   addPass(row: PassOwner & PassRow & { madeAt: Date }): Promise<void>;
   addSession(row: PassOwner & {

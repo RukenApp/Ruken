@@ -7,7 +7,7 @@ import { countsFor, reportsOpen, saidYesToEvents } from "../../../features/kit/k
 import { playtests } from "../../../features/playtest/playtest.ts";
 import { playerFor } from "../../../features/play/play.ts";
 import { ownedCodes, storeOf } from "../../../features/store/store.ts";
-import { playAddress } from "../../../lib/play-address.ts";
+import { playAddress, versionIn } from "../../../lib/play-address.ts";
 import { pickStoreWords } from "../../../lib/words/store/index.ts";
 import { buyingOf } from "../../api/buying.server.ts";
 import type { PageServerLoad } from "./$types";
@@ -28,9 +28,13 @@ export const load: PageServerLoad = async ({ locals, params, url, parent, setHea
   // The post they came from, which nobody reads before the day of its gate.
   const from = gate(root, "brings") ? url.searchParams.get("from") : null;
   const isPlaytester = !!viewer && (await playtests(root).viewOf(slug, viewer)).action === "play";
+  const version = versionIn(url.searchParams);
   const play = await playerFor(root).startPlay({
-    slug, viewer: viewer && { ...viewer, isPlaytester }, clientAddress: getClientAddress(),
+    slug, viewer: viewer && { ...viewer, isPlaytester }, clientAddress: getClientAddress(), version,
   });
+  // A version that is gone, or that isn't for them, opens the one for everyone. It says nothing of why, so nobody learns there is one for grown-ups.
+  const refused = "refused" in play && play.refused;
+  if (version && (refused === "missing" || refused === "age-check")) redirect(303, playAddress(slug, { from }));
   if (!("refused" in play)) {
     // It is kept beside the play, on a connection of its own, and nothing here waits for it.
     if (viewer && from) root.runInBackground(() => broughtBy(root, viewer, from, play.session.id).catch(() => { captureException(new Error("Who brought a player wasn't kept")); }));
@@ -57,7 +61,7 @@ export const load: PageServerLoad = async ({ locals, params, url, parent, setHea
   switch (play.refused) {
     case "sign-in":
     case "join":
-      return redirect(303, "/" + play.refused + "?next=" + encodeURIComponent(playAddress(slug, { from })));
+      return redirect(303, "/" + play.refused + "?next=" + encodeURIComponent(playAddress(slug, { from, version })));
     case "age-check": {
       const game = await gamePage(slug, viewer);
       if (game.state !== "ready" || !viewer) error(404);

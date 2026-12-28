@@ -1,6 +1,6 @@
 import { prisma } from "../../lib/server/db.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { createGames, GameError, gamesRepository, pullLanded, pullRefused, zipLanded, type StillOpen } from "../games/games.ts";
+import { createGames, editionLanded, editionRows, GameError, gamesRepository, pullLanded, pullRefused, zipLanded, type StillOpen } from "../games/games.ts";
 import type { GameFilesRepository } from "./ports.ts";
 
 const words = pickMakerWords("en");
@@ -84,4 +84,27 @@ export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameF
       });
     },
   };
+}
+
+/** Where a game's files are kept while they become those of a version beside the one for everyone. The game's own stay as they are. */
+export function editionFilesRepository(editionId: string): GameFilesRepository {
+  const db = prisma(), games = gameFilesRepository();
+  return { ...games, withPull: (target, clock, work) => db.$transaction(tx => gamesRepository(db, tx).byId(target.id, async (_, game) => {
+    // The game's row is held, so nobody throws the version away meanwhile.
+    if (game.state === "taken_down" || game.makerUserId !== target.makerUserId || !(await editionRows(game.id, tx)).some(({ id }) => id === editionId))
+      throw new GameError(words.questions.changed, 409);
+    return work({
+      // Whoever asked for them is told why they can't be used, and what was there stays.
+      refuse: async () => {},
+      async land(pull, files, scan, zipName = undefined) {
+        const at = new Date(clock.epochMs()), { repoFullName, repoBranch, repoFolder, connectHosts } = target;
+        await tx.gamePull.create({ data: {
+          ...pull, totalBytes: BigInt(pull.totalBytes), pulledAt: at, gameId: game.id, editionId, connectHosts,
+          files: { createMany: { data: files } }, scan: { create: { ...scan, scannedAt: at } },
+        } });
+        await editionLanded(tx, editionId, pull.id, zipName ? { repoFullName: null, repoBranch: null, repoFolder: "", zipName }
+          : { repoFullName, repoBranch, repoFolder, zipName: null }, at);
+      },
+    });
+  })) };
 }

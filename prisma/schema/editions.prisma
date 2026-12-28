@@ -1,0 +1,54 @@
+/// Another version of a game that players can pick: its own files, name and age answers, beside the one for everyone. People read
+/// "version"; the code says edition, as a `GameVersion` is one that was sent of the same files. What players have is in the `live`
+/// fields, and the rest is what its maker works on, so a change is never seen before a person at Ruken let it in.
+/// SQL: CHECKs GameEdition_code_check, GameEdition_words_check (40 and 60), GameEdition_from_check (GitHub or a .zip), GameEdition_age_check
+/// (one for grown-ups is 18+ and no other is), GameEdition_sent_check (one that was sent is whole), GameEdition_live_check (all of what
+/// players have, or nothing) and GameEdition_gone_check.
+model GameEdition {
+  id     String  @id @default(cuid(2))
+  gameId String
+  /// What its address and the terminal call it. A thrown-away one has its id there, so its old code is free again.
+  code   String
+  name   String
+  /// The one line under its name where players pick.
+  line   String
+  /// Only grown-ups who have shown their age see it.
+  adults Boolean
+
+  /// `owner/name` on GitHub.
+  repoFullName   String?
+  /// Null: the repository's own default branch.
+  repoBranch     String?
+  repoFolder     String        @default("")
+  zipName        String?
+  contentAnswers Json?
+  contentNote    String?
+  ageRating      AgeRating?
+  contentMarks   ContentMark[] @default([])
+
+  state       DraftState @default(draft)
+  /// Goes up each time what its checker looks at changes.
+  version     Int        @default(0)
+  sentAt      DateTime?  @db.Timestamptz
+  /// Files that players don't have yet. Null once they do.
+  newPullId   String?    @unique
+  /// Later than `liveAt` while its maker has something that players don't.
+  changedAt   DateTime   @db.Timestamptz
+
+  livePullId String?       @unique
+  liveName   String?
+  liveLine   String?
+  liveAge    AgeRating?
+  liveMarks  ContentMark[] @default([])
+  liveAt     DateTime?     @db.Timestamptz
+  /// When its maker threw it away.
+  goneAt     DateTime?     @db.Timestamptz
+  createdAt  DateTime      @db.Timestamptz
+
+  game     Game       @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  newPull  GamePull?  @relation("EditionNewPull", fields: [newPullId], references: [id], onDelete: Restrict)
+  livePull GamePull?  @relation("EditionLivePull", fields: [livePullId], references: [id], onDelete: Restrict)
+  pulls    GamePull[] @relation("EditionPulls")
+
+  @@unique([gameId, code])
+}

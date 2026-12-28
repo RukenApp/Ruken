@@ -1,4 +1,4 @@
-<!-- One extra or achievement that waits for a check, laid out as a game's case is (staff.html): what players will see, beside what
+<!-- One extra, achievement or version players pick that waits for a check, laid out as a game's case is (staff.html): what players will see, beside what
      they see now, then who made it, the game to try it in and the answer. -->
 <script lang="ts">
   import { tick } from "svelte";
@@ -13,7 +13,8 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { listingReasons, NOTE_LETTERS, sendBackProblem, type ListedAchievement, type ListedExtra, type ListingCall } from "../checks/checks.browser.ts";
+  import { listingReasons, NOTE_LETTERS, sendBackProblem, type ListedAchievement, type ListedEdition, type ListedExtra, type ListingCall } from "../checks/checks.browser.ts";
+  import { megabytes } from "../gamefiles/gamefiles.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import BlurredPicture from "./BlurredPicture.svelte";
   import LockCard from "./LockCard.svelte";
@@ -39,15 +40,17 @@
   ] });
   const award = ({ name, how, secret }: ListedAchievement, { rows, isSecret, isShown } = s.achievements): Shown =>
     ({ name, picture: null, lines: [{ title: rows.how, value: how }, { title: rows.secret, value: secret ? isSecret : isShown }] });
-  const asked = $derived(view.kind === "extra" ? extra(view.asked) : award(view.asked));
-  const out = $derived(view.kind === "extra" ? view.out && extra(view.out) : view.out && award(view.out));
+  const edition = ({ name, says, age }: ListedEdition, { editionRows: rows } = s.check): Shown => ({ name, picture: null, lines: [{ title: rows.says, value: says }, { title: rows.age, value: age }] });
+  const asked = $derived(view.kind === "extra" ? extra(view.asked) : view.kind === "edition" ? edition(view.asked) : award(view.asked));
+  const out = $derived(view.kind === "extra" ? view.out && extra(view.out) : view.kind === "edition" ? view.out && edition(view.out) : view.out && award(view.out));
 
   const valueOf = ({ lines }: Shown, title: string) => lines.find(line => line.title === title)?.value;
   /** What is new in a change, by the names its rows have. */
   const changes = $derived(!out ? [] : [...asked.name === out.name ? [] : [s.extra.rows.name], ...asked.picture === out.picture ? [] : [s.extra.rows.picture],
-    ...[...new Set([...asked.lines, ...out.lines].map(({ title }) => title))].filter(title => valueOf(asked, title) !== valueOf(out, title))]);
+    ...[...new Set([...asked.lines, ...out.lines].map(({ title }) => title))].filter(title => valueOf(asked, title) !== valueOf(out, title)),
+    ...view.kind === "edition" && view.files.fresh ? [s.check.newFiles] : []]);
   /** What to try in the game, and in which version of it. */
-  const how = $derived([...view.kind === "extra" ? [s.check.play] : [view.asked.how, s.check.earn], ...view.plays ? [s.check.plays[view.plays]] : []]);
+  const how = $derived(view.kind === "edition" ? [s.check.editionPlay, s.check.editionPlays[view.plays ?? "waiting"]] : [...view.kind === "extra" ? [s.check.play] : [view.asked.how, s.check.earn], ...view.plays ? [s.check.plays[view.plays]] : []]);
 
   const opened = () => { if (phase === "failed") phase = "ready"; };
   function close() {
@@ -92,7 +95,16 @@
       <div><small>{s.achievements.rows.code}</small><p><code>{view.code}</code></p></div>
       {#if view.pictures.length && view.lock && !view.locks}<p class="harm">{view.lock === "owner" ? harm.fileOwner : harm.file}</p>{/if}
     </Tile>
-    {#if out}<Tile title={view.kind === "achievement" ? w.live : view.off ? s.state.off : s.check.now}>{@render shown(out, out.picture === asked.picture)}</Tile>{/if}
+    {#if view.kind === "edition"}
+      <Tile title={s.check.editionRows.files}>
+        <b>{view.files.from}</b><p>{s.check.editionBytes(megabytes(view.files.bytes))}</p>
+        <div><small>{s.check.editionRows.content}</small><p>{view.files.content}</p></div>
+        <div><small>{s.check.editionRows.scan}</small>
+          {#each view.findings ?? [w.noScan] as finding (finding)}<p>{finding}</p>{:else}<p>{w.clean}</p>{/each}
+          {#if view.files.outside.length}<p>{w.outside(view.files.outside.join(", "))}</p>{/if}</div>
+      </Tile>
+    {/if}
+    {#if out}<Tile title={view.kind !== "extra" ? w.live : view.off ? s.state.off : s.check.now}>{@render shown(out, out.picture === asked.picture)}</Tile>{/if}
   </div>
   {#snippet side()}
     <div class="side" inert={!!locking}>
@@ -122,7 +134,7 @@
 <LockCard bind:ask={locking} lock={view.lock} />
 {#if asking === "accepted"}
   <Card open scrolls look="solid" title={shell.sure} onclose={close} onlanguage={() => language = true}>
-    <p>{s.check.letIn[out ? "change" : "new"](view.asked.name)}</p>
+    <p>{s.check[view.kind === "edition" ? "letInVersion" : "letIn"][out ? "change" : "new"](view.asked.name)}</p>
     {#snippet actions()}
       {#if phase === "failed"}<p role="alert">{message}</p>{/if}
       <Button wide state={busy ? "busy" : "rest"} onclick={() => decide("accepted")}>{w.accept}</Button>

@@ -23,6 +23,8 @@ export interface GamePage {
   week: number | string | null;
   signedIn: boolean;
   needsCheck: boolean;
+  /** The versions this person can pick beside the one for everyone. */
+  versions: { code: string; name: string; line: string }[];
   media: Media[];
   updates: { title: string; body: string; date: Date; picture: string | null }[];
   achievements: { title: string | null; description: string | null; earned: boolean; retired: boolean; percent: Rarity }[];

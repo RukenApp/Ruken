@@ -1,6 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { GameHome, NewVersion, QuestionScreen, VersionsRoom, ZipUpload, type VersionRow } from "../features/studio/studio.browser.ts";
+  import { EditionQuestion, EditionScreen, GameHome, type MyEdition, NewVersion, QuestionScreen, VersionsRoom, ZipUpload, type VersionRow } from "../features/studio/studio.browser.ts";
+  import { words as p } from "../lib/words/editions/en.ts";
   import { words as w } from "../lib/words/versions/en.ts";
 
   const { Story } = defineMeta({ title: "Studio/Versions" });
@@ -22,6 +23,15 @@
   const git = { title: "Fixed the water level", at };
   const asked = { slug: game.slug, name: game.name, draft: true };
   const zip = { slug: game.slug }, going = { name: "moss-runner.zip", size: 48_000_000, sent: 31_000_000 };
+  const calm = { fighting: "none", scary: "none", language: "none", drugs: "none", nudity: "none", gambling: "none", jokes: "none", lootBoxes: "none" } as const;
+  const classic: MyEdition = { code: "classic", name: "Classic version", line: "The first ten levels, as they were in 2024.", adults: false, state: "live", out: true, outDays: 12, sentDays: 14,
+    files: { repo: "pixel-fern/moss-runner", branch: "classic", folder: "", zip: null, size: "31 MB" }, age: "age_7", content: calm, note: "", needs: [], why: null };
+  const uncut: MyEdition = { ...classic, code: "uncensored", name: "Uncensored version", line: "More blood and scarier bosses.", adults: true, state: "waiting", out: false, outDays: null, sentDays: 1, age: "age_18",
+    files: { repo: null, branch: null, folder: "", zip: "uncensored.zip", size: "52 MB" } };
+  const draft: MyEdition = { ...uncut, state: "draft", sentDays: null, age: null, content: null, files: { ...uncut.files, zip: null, size: null }, needs: ["files", "ages"] };
+  const ready: MyEdition = { ...uncut, state: "draft", sentDays: null }, back2: MyEdition = { ...ready, state: "sent_back", why: "The game stops at the first boss. Fix it, then send it again." };
+  const picks = { visit, slug: game.slug, room: "/make/moss-runner/versions" }, ask = { ...picks, name: game.name, grown: true };
+  const projects = [{ fullName: "pixel-fern/moss-runner", defaultBranch: "main" }];
 </script>
 
 <Story asChild name="home"><GameHome game={home} version="1.4" /></Story>
@@ -52,3 +62,22 @@
 <Story asChild name="zip failed"><section class="studio rk-solid"><ZipUpload {...zip} sample={{ state: "failed", going }} /></section></Story>
 <Story asChild name="zip too big"><section class="studio rk-solid"><ZipUpload {...zip} sample={{ state: "refused", title: w.zip.big("812 MB"), line: w.zip.bigLine }} /></section></Story>
 <Story asChild name="zip without index.html"><section class="studio rk-solid"><ZipUpload {...zip} sample={{ state: "refused", title: w.zip.refused, line: w.zip.noIndex }} /></section></Story>
+<Story asChild name="home with versions to pick"><GameHome game={home} version="1.4" editions={[classic, uncut]} /></Story>
+<Story asChild name="picks"><VersionsRoom {...game} versions={kept} editions={[classic, uncut]} from={null} /></Story>
+<Story asChild name="picks none yet"><VersionsRoom {...game} versions={kept} editions={[]} /></Story>
+<Story asChild name="picks to finish"><VersionsRoom {...game} versions={kept} editions={[draft]} from="main" /></Story>
+<Story asChild name="picks didn't load"><VersionsRoom {...game} versions={kept} editions={null} /></Story>
+<Story asChild name="pick to finish"><EditionScreen {...picks} edition={draft} /></Story>
+<Story asChild name="pick ready"><EditionScreen {...picks} edition={ready} /></Story>
+<Story asChild name="pick waiting"><EditionScreen {...picks} edition={uncut} /></Story>
+<Story asChild name="pick sent back"><EditionScreen {...picks} edition={back2} /></Story>
+<Story asChild name="pick live"><EditionScreen {...picks} edition={classic} /></Story>
+<Story asChild name="pick live and changed"><EditionScreen {...picks} edition={{ ...classic, state: "draft" }} /></Story>
+<Story asChild name="pick didn't send"><EditionScreen {...picks} edition={ready} sample={p.wrong.sites} /></Story>
+<Story asChild name="pick throwing away"><EditionScreen {...picks} edition={classic} asking /></Story>
+<Story asChild name="pick add"><EditionQuestion {...ask} step="words" /></Story>
+<Story asChild name="pick add, maker under 18"><EditionQuestion {...ask} grown={false} step="words" /></Story>
+<Story asChild name="pick add failed"><EditionQuestion {...ask} step="words" sample={p.wrong.same} /></Story>
+<Story asChild name="pick words"><EditionQuestion {...ask} step="words" edition={uncut} /></Story>
+<Story asChild name="pick files"><EditionQuestion {...ask} step="files" edition={uncut} {projects} /></Story>
+<Story asChild name="pick ages too young"><EditionQuestion {...ask} step="ages" edition={{ ...uncut, content: calm }} /></Story>

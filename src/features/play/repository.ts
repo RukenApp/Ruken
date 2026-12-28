@@ -3,13 +3,16 @@ import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { ladderFolderOf, visibleAges, testPlayPullId } from "../games/games.ts";
+import { stricter } from "./may-play.ts";
 import type { PlayRepository } from "./ports.ts";
+
+const hosts = { select: { id: true, connectHosts: true } } as const;
 
 export const playLimiter = () => createRateLimiter(prisma(), systemClock);
 
 export function playRepository(db = prisma(), follow?: (at: Date) => Prisma.Sql): PlayRepository {
   return {
-    async gameBySlug(slug) {
+    async gameBySlug(slug, version) {
       const game = await db.game.findUnique({
         where: { slug },
         select: {
@@ -19,13 +22,16 @@ export function playRepository(db = prisma(), follow?: (at: Date) => Prisma.Sql)
           id: true, publicId: true, state: true, livePullId: true, ageRating: true, releasedAt: true,
           pendingPullId: true, heldAgeRating: true,
           pendingPull: { select: { gameId: true, connectHosts: true, reviews: { where: { decision: "sent_back" }, take: 1, select: { id: true } } } },
-          pulls: { orderBy: [{ pulledAt: "desc" }, { id: "desc" }], take: 1, select: { id: true, connectHosts: true } },
+          pulls: { where: { editionId: null }, orderBy: [{ pulledAt: "desc" }, { id: "desc" }], take: 1, select: { id: true, connectHosts: true } },
           freeToPlay: true, makerUserId: true, livePull: { select: { gameId: true, connectHosts: true } },
         },
       });
       if (!game || (game.livePull && game.livePull.gameId !== game.id) ||
           (game.pendingPull && game.pendingPull.gameId !== game.id)) return null;
       const { livePull, pendingPull, pendingPullId, pulls, name, maker, clips, ...details } = game;
+      const edition = version ? await db.gameEdition.findFirst({ where: { gameId: game.id, code: version, goneAt: null },
+        select: { adults: true, ageRating: true, liveAge: true, newPull: hosts, livePull: hosts } }) : null;
+      if (version && !edition) return null;
       const preview = {
         id: game.id, slug, name,
         maker: game.makerUserId === "ruken-custodian" ? "Ruken" : maker.makerPage?.name ?? maker.name,
@@ -34,6 +40,13 @@ export function playRepository(db = prisma(), follow?: (at: Date) => Prisma.Sql)
           return { shape, poster: folder + "poster.jpg", src: folder + String(ladder[0]) + ".mp4" };
         }),
       };
+      if (edition) {
+        const { adults, ageRating, liveAge, newPull, livePull } = edition;
+        // Its own files and age, on the game they are of. Someone the game itself isn't for can't play a version of it either, and a
+        // try link opens the game's own newest files, never a version nobody checked.
+        return { ...details, preview, livePullId: livePull?.id ?? null, ageRating: stricter(details.ageRating ?? "age_3", liveAge ?? (adults ? "age_18" : ageRating)),
+          heldAgeRating: null, testPullId: (newPull ?? livePull)?.id ?? null, testSentBack: true, connectHosts: livePull?.connectHosts ?? [], waitingHosts: newPull?.connectHosts };
+      }
       const testPullId = testPlayPullId({ state: game.state, livePullId: game.livePullId, pendingPullId, newestPullId: pulls[0]?.id ?? null });
       return { ...details, preview, testPullId, testSentBack: !!pendingPull?.reviews.length, connectHosts: livePull?.connectHosts ?? [],
         waitingHosts: pendingPull?.connectHosts ?? pulls[0]?.connectHosts };

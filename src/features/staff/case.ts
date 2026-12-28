@@ -54,6 +54,14 @@ export const shownOf = (game: Case) => ({
   maker: game.maker.name, oneLine: game.oneLine, about: game.about, href: game.state === "live" ? "/g/" + game.slug : null, ...upNow(game),
 });
 
+/** What a machine found in a game's files, in words. */
+export const findingsOf = ({ flags, outsideHosts, unlistedHosts }: { flags: string[]; outsideHosts: string[]; unlistedHosts: string[] }) => flags.map(flag => {
+  if (flag === "offline_mismatch") return gameFiles.mismatch(outsideHosts.join(", "));
+  if (flag === "unlisted_host") return gameCase.unlisted + " · " + unlistedHosts.join(", ");
+  if (flag === "service_worker") return staff.worker;
+  return staff.incomplete;
+});
+
 export function caseView(game: Case, files: { path: string; bytes: number }[]) {
   const { kind, day } = standing(game);
   const held = new Set(heldParts(game));
@@ -65,12 +73,7 @@ export function caseView(game: Case, files: { path: string; bytes: number }[]) {
   const pull = game.pendingPull?.gameId === game.id ? game.pendingPull : null;
   const open = !!(pull && game.pendingSince && !day);
   const scan = pull?.scan;
-  const findings = scan?.flags.map(flag => {
-    if (flag === "offline_mismatch") return gameFiles.mismatch(scan.outsideHosts.join(", "));
-    if (flag === "unlisted_host") return gameCase.unlisted + " · " + scan.unlistedHosts.join(", ");
-    if (flag === "service_worker") return staff.worker;
-    return staff.incomplete;
-  });
+  const findings = scan ? findingsOf(scan) : undefined;
   const changes = GAME_PARTS.filter(part => held.has(part)).map(part => checks.parts[part][0]);
   if (game.livePullId && pull && game.livePullId !== pull.id) changes.push(staff.newFiles);
   const waiting = mediaOf(game.heldClips, game.heldPictures, game.heldBannerKey, true), live = upNow(game);

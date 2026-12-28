@@ -89,6 +89,8 @@ export interface GameStore extends AgreementStore {
   versionLive(gameId: string, pullId: string, at: Date, rated: import("./versions.ts").Rated): Promise<void>;
   versionNamed(gameId: string, pullId: string, name: string): Promise<void>;
   versionsGone(gameId: string, at: Date): Promise<void>;
+  /** No version players pick from waits for a check any more, as the game is off Ruken. */
+  versionsUnsent(gameId: string): Promise<void>;
   versions(gameId: string): Promise<import("./versions.ts").Sent>;
 }
 

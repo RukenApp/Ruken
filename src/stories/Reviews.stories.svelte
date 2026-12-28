@@ -30,7 +30,7 @@
     state: "ready", name: "Orbit Hop", slug: scored.slug, maker: "Pixel Fern", signedIn: true, needsCheck: false,
     about: "Guide your flying saucer through the falling stars.", age: "age_7", marks: [], tags: ["Arcade"],
     controls: ["gamepad"], players: ["Single player"], languages: ["English"], released: date, bytes: 6250000, week: 528,
-    media: [{ kind: "picture", label: "First light", src: shot, poster: shot }], updates: [], achievements: [], more: [],
+    media: [{ kind: "picture", label: "First light", src: shot, poster: shot }], updates: [], achievements: [], versions: [], more: [],
   };
   const look = previewLook({ set: 263, order: [0, 1, 2, 3], font: "young" }, sets);
   const shell = { look, name: game.name, onback: noop, onkeep: noop };

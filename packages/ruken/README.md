@@ -54,6 +54,11 @@ sending with `set moon-run address new-address`. For online play choose
   be up to 500 MB. For a live game, `update moon-run` then sends it for review.
 - `versions moon-run` lists every version you sent. `versions use moon-run 1.3` gives players that one again, or a newer
   one they had, right away.
+- Run `picks moon-run` to see the versions players pick from, beside the one for everyone. Add one with
+  `picks add moon-run "Uncensored version" --says "More blood and scarier bosses" --grown-ups yes`. The code it answers
+  with names it from then on: give it files with `picks files moon-run uncensored-version maker/moon --branch uncensored`
+  or a .zip, say what's in it with `picks content`, then `picks send moon-run uncensored-version`. A person at Ruken looks at
+  each one before players get it, and again when you change it. `picks throw-away` asks for its code first.
 - Run `clips moon-run upright` or `pictures moon-run` to see positions, starting
   at 0. Use `clips remove moon-run upright 1` or `pictures remove moon-run 2`.
   The original `video moon-run wide movie.mp4` replaces the first wide clip.

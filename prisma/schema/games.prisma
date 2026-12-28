@@ -152,6 +152,8 @@ model Game {
   livePull    GamePull?    @relation("GameLivePull", fields: [livePullId], references: [id], onDelete: Restrict)
   pendingPull GamePull?    @relation("GamePendingPull", fields: [pendingPullId], references: [id], onDelete: Restrict)
   pulls       GamePull[]   @relation("GamePulls")
+  /// The versions players can pick beside this one (editions.prisma).
+  editions    GameEdition[]
   clips       GameClip[]
   pictures    GamePicture[]
   heldPictures GameHeldPicture[]
@@ -246,7 +248,13 @@ model GamePull {
   connectHosts String[]
   pulledAt     DateTime @db.Timestamptz
   createdAt    DateTime @default(now()) @db.Timestamptz
+  /// The version beside the one for everyone that these are files of (editions.prisma). Null for the game's own, and every
+  /// look for a game's newest files must ask for that.
+  editionId    String?
 
+  edition        GameEdition? @relation("EditionPulls", fields: [editionId], references: [id], onDelete: Restrict)
+  newForEdition  GameEdition? @relation("EditionNewPull")
+  liveForEdition GameEdition? @relation("EditionLivePull")
   game       Game         @relation("GamePulls", fields: [gameId], references: [id], onDelete: Restrict)
   liveFor    Game?        @relation("GameLivePull")
   pendingFor Game?        @relation("GamePendingPull")
@@ -259,6 +267,7 @@ model GamePull {
   playSessions PlaySession[]
 
   @@index([gameId])
+  @@index([editionId])
 }
 
 model GameFile {

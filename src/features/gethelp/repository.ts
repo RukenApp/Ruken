@@ -196,7 +196,7 @@ function studioNotices(userId: string, now: Date) {
 }
 
 /**
- * The answers about this maker's extras and achievements. Each is read from its check, which is kept with the decision, once and for
+ * The answers about this maker's extras, achievements and versions. Each is read from its check, which is kept with the decision, once and for
  * good, so no message can be lost or come twice, and no number of them is left out: a person at Ruken made each one. Its name is
  * the one it has now. A deleted one has only its code, also when the extra it would have changed, or a later one, has that code.
  */
@@ -204,11 +204,12 @@ function listingNews(userId: string, now: Date) {
   return sql`
     SELECT c.id, 'listing' AS kind, c.at, c.at > coalesce(s."studioSeenAt", 'epoch') AS fresh, c.kind::text AS about, g.name AS game, g.slug,
       CASE WHEN g.state NOT IN ('taken_down', 'thrown_away') THEN CASE c.kind WHEN 'extra' THEN 'store/' || coalesce(x.id, xd."extraId", xd.id)
+        WHEN 'edition' THEN 'versions' || CASE WHEN e."goneAt" IS NULL THEN '/' || e.code ELSE '' END
         ELSE 'achievements/' || coalesce(a.id, ad."achievementId", ad.id) END END AS opens,
       c.decision = 'accepted' AS accepted, c.reasons, c.note,
-      coalesce(xd.name, ad.title, CASE c.kind WHEN 'extra' THEN x.name ELSE a.title END, c.code) AS name
+      coalesce(xd.name, ad.title, e.name, CASE c.kind WHEN 'extra' THEN x.name ELSE a.title END, c.code) AS name
     FROM "ListingCheck" c JOIN "Game" g ON g.id = c."gameId" LEFT JOIN "InboxState" s ON s."userId" = g."makerUserId"
-    LEFT JOIN "ExtraDraft" xd ON xd.id = c."listingId" LEFT JOIN "AchievementDraft" ad ON ad.id = c."listingId"
+    LEFT JOIN "ExtraDraft" xd ON xd.id = c."listingId" LEFT JOIN "AchievementDraft" ad ON ad.id = c."listingId" LEFT JOIN "GameEdition" e ON e.id = c."listingId"
     LEFT JOIN "GameExtra" x ON x."gameId" = c."gameId" AND x.code = c.code AND (x.id = c."listingId" OR c.decision = 'accepted')
     LEFT JOIN "GameAchievement" a ON a."gameId" = c."gameId" AND a.code = c.code AND (a.id = c."listingId" OR c.decision = 'accepted')
     WHERE g."makerUserId" = ${userId} AND c.at BETWEEN ${newsSince(now)} AND ${now}

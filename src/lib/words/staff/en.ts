@@ -655,6 +655,7 @@ export const words = {
       handle: (name: string | null) => name === null ? "a page's address" : `the page address of ${name}`,
       extra: (game: string | null) => game === null ? "an extra" : `an extra of ${game}`,
       achievement: (game: string | null) => game === null ? "an achievement" : `an achievement of ${game}`,
+      edition: (game: string | null) => game === null ? "a version of a game" : `a version of ${game}`,
       how: (page: string | null) => page ?? "a page",
       month: (month: string | null) => month ?? "a month", payday: (day: string | null) => day === null ? "a payday" : `the payday of ${day}`, dispute: (name: string | null) => name ?? "a dispute",
       money_fix: (name: string | null) => name ?? "a fix of the books", maker_fix: (studio: string | null) => studio === null ? "a fix of a maker's statement" : `a fix of ${studio}'s statement`, money_odd: (name: string | null) => name ?? "a fix of something that doesn't fit the books", money: (name: string | null) => name ?? "something about money", hold: (name: string | null) => `money of ${name ?? "a studio"}`, payout: (name: string | null) => name ?? "a payout",
@@ -969,7 +970,7 @@ export const words = {
   lookOver: {
     title: (name: string) => `Look over ${name}'s call`, counts: "It already counts. They see your answer, so they learn from it.",
     yourCalls: "Your calls", lookedOver: "Looked over", agree: "I agree", disagree: "I don't agree", why: "What would you have done?", hint: sayWhy,
-    agreed: "You agreed.", disagreed: "Saved. If a different call is needed, make it from the case.", disagreedOnly: "Saved. They see what you would have done.", nothing: "What this was about can't be shown any more.", openPage: "See it on their page", kind: { message: "Help message", link: "Link", extra: "Extra", achievement: "Achievement" },
+    agreed: "You agreed.", disagreed: "Saved. If a different call is needed, make it from the case.", disagreedOnly: "Saved. They see what you would have done.", nothing: "What this was about can't be shown any more.", openPage: "See it on their page", kind: { message: "Help message", link: "Link", extra: "Extra", achievement: "Achievement", edition: "Version" },
     note: (note: string) => `We told the maker: "${note}"`, openCase: "Open the case", none: "No calls to look over.",
     saidYes: (name: string) => `${name} agreed`,
     saidNo: (name: string, why: string) => `${name} didn't agree: "${why}"`, waiting: "Waiting for someone to look it over",

@@ -4,8 +4,8 @@ export const loadThemeEditor = () => import("./ThemeEditor.svelte").then(module 
 export * from "./ladders.ts";
 export { default as GamePageScreen } from "./GamePageScreen.svelte";
 export { default as LazyGrownUpGate } from "./LazyGrownUpGate.svelte";
-export { loadGrownUpGate } from "./load-gate.ts";
-export type { GamePage, GameScreen, Gate } from "./page.ts";
+export { loadGrownUpGate, loadVersionPick } from "./load-gate.ts";
+export type { Age, GamePage, GameScreen, Gate } from "./page.ts";
 export * from "./questions.ts";
 export * from "./fields.ts";
 export * from "./codes.ts";

@@ -9,6 +9,7 @@ export { awardTally, isFresh, nextStep } from "./awards.ts";
 export { kitSetUp } from "./kit-lines.ts";
 export { askNotice, askRow } from "./asks.ts";
 export { askTitle } from "./rooms.ts";
+export { myEditions } from "./versions/editions.ts";
 export { newVersion, versionRows } from "./versions/rows.ts";
 export { moneyNotice, shownUnder, type MoneyNotice } from "./money/notices.ts";
 export { askProblem, earnedTitle, lineTitle, lineWords, moneyFormat } from "./money/written.ts";

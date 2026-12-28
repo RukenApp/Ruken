@@ -135,7 +135,7 @@ Four pieces can be built side by side now. The other four wait for the piece nam
 - [ ] **E. Languages** (after B's .zip part, so five builds don't run at once; it needs nothing from the others): the game page in other languages, drafted by AI and looked over by the maker (`#langs`, `#langcheck`). The AI stays off in production until the owner's Gate 3 yes
 - [x] **F. An Owner's OK** (after A): the Can edit role, a change waiting for an Owner, saying yes or sending it back (`#okchange`). `changes` in the terminal. [Its design](specs/2026-12-28-slice-4b-owners-ok-design.md). The owner said yes to its Privacy lines on 2026-12-28, and it is open from that day (`EDITORS_SINCE`)
 - [ ] **G. History, keys and notices** (after F): every change with See it and Undo (`#history`), AI helpers and keys with a role, and sending from GitHub by itself (`#agent`, which also needs B), and What we tell you about (`#notify`). `history`, `keys` and `notices`
-- [ ] **H. Versions players pick from** (after B): the Uncensored version and any other, each with its own files, name and age answers (`#q-files.edition`, `#versions.editions`, game page `#ruken.editions`)
+- [x] **H. Versions players pick from** (after B): the Uncensored version and any other, each with its own files, name and age answers (`#q-files.edition`, `#versions.editions`, game page `#ruken.editions`). `picks` in the terminal. [Its design](specs/2026-12-28-slice-4b-versions-players-pick-design.md). Left for later: going back to an older copy of one version, numbers for each version, and taking down one version alone
 
 Not part of it: bundles, sales, prices by country, engine packages and saves on every device, which Slice 9 ruled out; the verified tick, which is Gate 3.
 
@@ -767,7 +767,7 @@ Owner, 2026-12-05 16:58 UTC: everything in the Maker studio works from `npx ruke
 | AI helper keys: list, make, remove | `keys`, `keys make --role`, `keys remove` | 4 |
 | History: every change, and undoing one | `history`, `history undo` | 4 |
 | What we tell you about | `notices`, `notices set` | 4 |
-| More versions beside the one for everyone | `files --version <name>`, `versions` | 4 |
+| More versions beside the one for everyone (`versions` lists those that were sent) | `picks`, `picks add`, `change`, `files`, `content`, `send`, `throw-away` | 4 |
 
 Every command keeps V1's rules: it answers in the same words as the screen, and a parity test fails when a screen action has no command. That test is how the gap stays closed.
 

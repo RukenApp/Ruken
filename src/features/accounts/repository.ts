@@ -1119,6 +1119,27 @@ function removedGames(makerUserId: string) {
   return { makerUserId, state: { not: "live" as const } };
 }
 
+// What becomes of the versions players pick from (`GameEdition`) when their game, or whoever made it, leaves Ruken.
+
+export const notLive = { livePullId: null, liveName: null, liveLine: null, liveAge: null, liveMarks: [], liveAt: null };
+export const noFiles = { newPullId: null, state: "draft" as const, sentAt: null };
+
+/** The files of these games are gone, or are about to be: no version of them has any, and none waits for a check. */
+export const emptyEditions = (tx: Pick<Prisma.TransactionClient, "gameEdition">, game: Prisma.GameWhereInput) =>
+  tx.gameEdition.updateMany({ where: { game }, data: { ...notLive, ...noFiles } });
+/** Nothing waits for a check in these games any more. Players keep what they have. */
+export const unsendEditions = (tx: Pick<Prisma.TransactionClient, "gameEdition">, game: Prisma.GameWhereInput) =>
+  tx.gameEdition.updateMany({ where: { game, state: { not: "draft" } }, data: { state: "draft", sentAt: null } });
+
+/**
+ * What stays of the versions of someone's games once they are gone: those players have, as they have them. What their maker still
+ * worked on goes, and so does each version nobody ever had.
+ */
+export const settleEditions = (tx: Pick<Prisma.TransactionClient, "$executeRaw">, makerUserId: string, at: Date) => tx.$executeRaw`
+  UPDATE "GameEdition" e SET "newPullId" = NULL, state = 'draft', "sentAt" = NULL, name = coalesce(e."liveName", e.name), line = coalesce(e."liveLine", e.line),
+    "goneAt" = CASE WHEN e."livePullId" IS NULL THEN coalesce(e."goneAt", ${at}) END, code = CASE WHEN e."livePullId" IS NULL THEN e.id ELSE e.code END
+  FROM "Game" g WHERE g.id = e."gameId" AND g."makerUserId" = ${makerUserId}`;
+
 /**
  * Marks this person's games as leaving, under their locks and before any file is deleted, and answers the public id of each that is
  * off Ruken. One of those has no live files from now on, so taking back its take-down can't put it up again. Its clips and pictures are
@@ -1141,13 +1162,16 @@ export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
   const back = { where: { state: "waiting" as const, game: { makerUserId: userId } }, data: { state: "draft" as const } };
   await tx.extraDraft.updateMany(back);
   await tx.achievementDraft.updateMany(back);
+  await emptyEditions(tx, removed);
+  await unsendEditions(tx, { makerUserId: userId });
   const games = await tx.game.findMany({
-    where: { makerUserId: userId }, select: { state: true, publicId: true, livePullId: true, pendingPullId: true },
+    where: { makerUserId: userId }, select: { state: true, publicId: true, livePullId: true, pendingPullId: true, editions: { where: { newPullId: { not: null } }, select: { newPullId: true } } },
   });
   return {
     removed: games.filter(game => game.state !== "live").map(game => game.publicId),
-    waiting: games.filter(game => game.state === "live" && game.pendingPullId && game.pendingPullId !== game.livePullId)
-      .map(game => `files/${game.publicId}/${game.pendingPullId}/`),
+    waiting: games.filter(game => game.state === "live").flatMap(game => [
+      ...game.pendingPullId && game.pendingPullId !== game.livePullId ? [game.pendingPullId] : [], ...game.editions.map(one => one.newPullId!),
+    ].map(pull => `files/${game.publicId}/${pull}/`)),
   };
 }
 
@@ -1376,6 +1400,7 @@ export function finishDeletion(
     await tx.achievementDraft.deleteMany({ where: theirs });
     await stopSelling(tx, userId, now);
     await tx.gameSignal.updateMany({ where: theirs, data: { stopped: true } });
+    await settleEditions(tx, userId, now);
     await takeGamesOff(tx, userId);
     await forgetCodes(tx, { userId, email, phoneNumber }, secret);
     await tx.user.update({

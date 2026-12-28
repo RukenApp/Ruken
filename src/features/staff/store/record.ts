@@ -22,7 +22,7 @@ export async function gamesOf(lines: Subject[]): Promise<Map<string, string>> {
     db.talkReply.findMany({ where: about("reply"), select: { id: true, talk: { select } } }),
     db.helpMessage.findMany({ where: about("message"), select: { id: true, thread: { select } } }),
     // An accepted draft is deleted, and its check stays. One that was sent twice has two, of the same game.
-    db.listingCheck.findMany({ where: { listingId: about("extra", "achievement").id }, select: { listingId: true, game: { select: { name: true } } } }),
+    db.listingCheck.findMany({ where: { listingId: about("extra", "achievement", "edition").id }, select: { listingId: true, game: { select: { name: true } } } }),
   ]);
   return new Map([
     ...games.map(({ id, name }) => [id, name] as const),

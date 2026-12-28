@@ -17,13 +17,17 @@
   import type { FanSetting } from "../creators/creators.browser.ts";
   import type { Closed } from "./extras.ts";
   import { pickVersionWords } from "../../lib/words/versions/index.ts";
+  import { pickEditionWords } from "../../lib/words/editions/index.ts";
+  import { EDITION_LOOKS, type MyEdition } from "./versions/edition.ts";
   import { release, type Asked, type Game } from "./rooms.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
-  let { game, asked = null, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true, trying = false, version }: {
+  let { game, asked = null, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true, trying = false, version, editions = [] }: {
     /** What the version players have is called. */
     version?: string | null;
+    /** The versions players pick beside the one for everyone. */
+    editions?: MyEdition[];
     fans?: FanSetting;
     /** What an Owner is asked about it, for a studio's team. */
     asked?: Asked;
@@ -47,7 +51,7 @@
   const { rooms: r, studio: w, social } = pickMakerWords(locale);
   const { store: selling, achievements, kit } = pickSellingWords(locale);
   const { list: versions } = pickVersionWords(locale);
-  const t = pickTryWords(locale);
+  const t = pickTryWords(locale), picks = pickEditionWords(locale);
   const base = $derived("/make/" + game.slug);
   const view = $derived(game.state === "taken_down" ? "down" : game.state === "taken_off" ? "off"
     : game.state === "waiting" ? "waiting" : game.soon ? "soon" : "live");
@@ -87,6 +91,12 @@
             : game.soon ? w.soon(release(game.soon, locale)) : w.state.live} /></div>
         <h1>{game.name}</h1>
         {#if game.state === "live"}<p class="hint">{game.soon ? r.wishlist : r.find}</p>{/if}
+        {#if editions.length}
+          <ul class="picks" aria-label={picks.card.title} data-picks>
+            <li><b>{picks.card.everyone}</b><StatePill kind="live" word={picks.page.live} /></li>
+            {#each editions as one (one.code)}<li><b>{one.name}</b><StatePill kind={EDITION_LOOKS[one.state]} word={{ draft: picks.page.draft, waiting: picks.page.waiting, sent_back: picks.page.sentBack, live: picks.page.live }[one.state]} /></li>{/each}
+          </ul>
+        {/if}
       </div>
       {#if game.state === "live"}<a href={resolve("/g/[slug]", { slug: game.slug })}>{r.see}<Icon name="next" /></a>{/if}
     </div>
@@ -129,3 +139,8 @@
     <GameAction {game} action="throw-away" bind:open={discard} />
   {/if}
 </section>
+
+<style>
+  .picks { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; }
+  .picks li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
+</style>

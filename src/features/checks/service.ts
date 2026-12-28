@@ -153,7 +153,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
     return commit(by.actorId, by, before, call);
   }
 
-  /** The extras and achievements that wait for a check, for the queue after the games. */
+  /** The extras, achievements and versions that wait for a check, for the queue after the games. */
   async function listings(userId: string) {
     await requireStaff(userId);
     return rows.waitingListings();

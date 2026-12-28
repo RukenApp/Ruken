@@ -213,6 +213,7 @@ async function leaveLive(store: GameStore, game: MakerGame, state: "taken_off" |
     state, stateReason: reason, ...clearedHeld, changedAt: unchecked(game, clock), toFix: [], pendingPullId: null, pendingSince: null,
     pullProblem: null, playtestAsking: false,
   });
+  if (state === "taken_off") await store.versionsUnsent(game.id);
   return keys;
 }
 
@@ -494,6 +495,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
         state: "thrown_away", slug: "x-" + game.publicId, livePullId: null, pendingPullId: null,
         pendingSince: null, changedAt: changed(game, clock), toFix: [], ...clearedHeld,
       });
+      await store.versionsGone(game.id, now(clock));
       return ["files", "clips", "pictures", "uploads"].map(folder => folder + "/" + game.publicId + "/");
     }),
     takeBackHeld: (slug: string, userId: string, part?: string) => own(slug, userId, async (store, game) => {
