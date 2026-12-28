@@ -118,20 +118,21 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
     return rows.whoseGame(slug);
   }
 
-  async function look(by: Decider, game: Case) {
+  /** `runs` is whether their browser can run an Unreal game. Without an address nothing was played, and no line says so. */
+  async function look(by: Decider, game: Case, runs = true) {
     await requireStaff(by.actorId);
-    const { answer, threads } = await open(by.actorId, by, game);
-    return { look: answer.look, threads };
+    const { answer, threads } = await open(by.actorId, by, game, runs);
+    return { look: answer?.look, threads };
   }
 
-  async function open(userId: string, by: Decider | null, game: Case) {
+  async function open(userId: string, by: Decider | null, game: Case, runs = true) {
     const pull = game.pendingPull;
     if (!game.pendingSince || !pull || pull.gameId !== game.id) throw new GameError(words.noReview, 409);
     const line = (press: Press | null): NewLine =>
       ({ ...named(by, press), at: now(), action: "game.look", room: "games", subjectKind: "game", subjectId: game.id });
-    const made = await rows.look(by, line, root.play, userId, game, pull, clock.epochMs());
+    const made = await rows.look(by, line, runs, root.play, userId, game, pull, clock.epochMs());
     if (!made) throw new GameError(words.unavailable, 503);
-    return { answer: lookAnswer(game, made.url, await rows.playedSeconds(game.id), root.play.siteOrigin), threads: made.threads };
+    return { answer: made.url === null ? undefined : lookAnswer(game, made.url, await rows.playedSeconds(game.id), root.play.siteOrigin), threads: made.threads };
   }
 
   async function reported(userId: string, slug: string) {
@@ -169,11 +170,11 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
   }
 
   /** Where its checker plays the game with it. */
-  async function lookListing(by: Decider, id: string, version: number) {
+  async function lookListing(by: Decider, id: string, version: number, runs = true) {
     await requireStaff(by.actorId);
-    const made = await rows.lookListing(by, id, version, root.play);
+    const made = await rows.lookListing(by, id, version, root.play, runs);
     if (!made) throw new GameError(words.unavailable, 503);
-    return { look: made.url, threads: made.threads };
+    return { look: made.url ?? undefined, threads: made.threads };
   }
 
   /** Accepts an extra or an achievement, which is out at once, or sends it back. No achievement is let in where none can be earned. */
@@ -280,7 +281,8 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
       return { says: words.reports(reported.length), reported };
     }
     const game = await gameForReview(userId, order.game);
-    return order.do === "look" ? (await open(userId, null, game)).answer : commit(userId, null, game, order);
+    // No browser is asked about here, so there is always an address.
+    return order.do === "look" ? (await open(userId, null, game)).answer! : commit(userId, null, game, order);
   }
 
   async function sendOutDecisionDays() {

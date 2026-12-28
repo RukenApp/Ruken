@@ -191,6 +191,15 @@ it("takes a yes only from someone who played the game since it was sent in or la
   expect(await db.gameReview.count()).toBe(0);
   await checks.look(pressBy(staff), await read());
   expect((await yes()).says).toContain("Waves gets in on Friday");
+  // An Unreal game that their browser can't run was never opened, so it doesn't count.
+  const unreal = await waiting(), again = () => checks.gameForReview(staff, unreal.slug);
+  const { pendingPullId } = await db.game.findUniqueOrThrow({ where: { id: unreal.id } });
+  await db.gameFile.create({ data: { pullId: pendingPullId!, path: "Moss/Binaries/Wasm/Moss.wasm", bytes: 1, contentType: "application/wasm" } });
+  const lines = await db.staffRecord.count();
+  expect(await checks.look(pressBy(staff), await again(), false)).toEqual({ look: undefined, threads: true });
+  expect(await db.staffRecord.count()).toBe(lines);
+  await expect(checks.decide(pressBy(staff), await again(), { do: "accept", seen: (await again()).changedAt!.toISOString() })).rejects.toMatchObject(refused);
+  expect(await checks.look(pressBy(staff), await again())).toEqual({ look: expect.any(String), threads: true });
   // A no needs none.
   expect((await checks.decide(pressBy(staff), await waiting(), { do: "send-back", parts: [{ part: "files", reason: "breaks" }] })).says).toContain("goes back to its maker on Friday");
 });

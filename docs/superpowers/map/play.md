@@ -41,7 +41,8 @@ runs on threads, and a browser gives threads only to a page that is set apart fr
 | How Ruken knows | The files of the version being played hold `<Project>/Binaries/Wasm/<name>.wasm` (`src/lib/files/unreal.ts`). The play pass then says so, and the gate reads it there. It goes by the files, so it is right for an older version, a try and a maker's own test too |
 | Threads | The gate sends `Document-Isolation-Policy: isolate-and-credentialless` with that game's files. It sets the game's own page apart and nothing round it. The two older headers would have had to go on Ruken's page too, where they block payment forms and pictures from other sites |
 | Its big files | One file may be 200 MB in an Unreal game and 50 MB in any other. A whole game stays at 500 MB. Asked for whole, the engine goes out as the `.br` copy that Unreal puts beside it (140 MB as 26 MB). A part always comes from the file itself |
-| Which browsers | Chrome and Edge from 137, and Chrome on Android from 146. Safari and Firefox don't have the header, so **NeedsBrowser** says which browser to use, with Go back. The words are fetched only then. **PlayItYourself** says the same to staff |
+| Which browsers | Chrome and Edge from 137, and Chrome on Android from 146. Safari and Firefox don't have the header, so **NeedsBrowser** says which browser to use, with Go back. The words are fetched only then. **PlayItYourself** says the same to staff, and then it doesn't count as played |
+| What staff see | Unreal's own page asks for a background worker and names a website or two, so its files carry both of those notes. They are expected |
 
 Unreal's page also asks for a service worker, to keep its files for the next visit. The gate refuses those, as for every game, and
 Unreal goes on without one: the browser's own cache keeps the files for the day the pass lasts.

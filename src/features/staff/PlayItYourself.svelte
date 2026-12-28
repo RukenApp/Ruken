@@ -47,12 +47,12 @@
     kit = false;
     try {
       const result = await fetch(address, { method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ do: "look", version }), signal: AbortSignal.timeout(WAIT_BUDGET_MS) });
+        body: JSON.stringify({ do: "look", version, runs: runsUnreal() }), signal: AbortSignal.timeout(WAIT_BUDGET_MS) });
       // A missing page has no words.
       const said: { look?: string; threads?: boolean; says?: string } | null = await result.json().catch(() => null);
+      // An Unreal game this browser can't run isn't opened, so it doesn't count as played. Its own words would read as a broken game.
+      if (result.ok && said?.threads && !said.look) return failed(pickBrowserWords(locale).how);
       if (!result.ok || !said?.look) return failed(said?.says);
-      // Its own words here would read as a broken game.
-      if (said.threads && !runsUnreal()) return failed(pickBrowserWords(locale).how);
       frameUrl = said.look;
       onopened();
     } catch { failed(); }
