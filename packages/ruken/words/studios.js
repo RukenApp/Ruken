@@ -6,10 +6,10 @@ const roles = { owner: "Owner", edit: "Can edit", numbers: "Can see numbers" };
 export const studios = {
   usage: `${PREFIX} studios [use <studio|me>]`,
   teamUsage: `${PREFIX} team [invite|take-back|remove <handle>] [edit]`,
-  changesUsage: `${PREFIX} changes [<game> | ok <game> | send-back <game> "what to change" [--achievement <code>]]`,
-  /** @param {{ title: string, game: string, achievement: string | null, back: string | null }} change */
-  change: ({ title, game, achievement, back }) =>
-    `${title} · ${back ?? (achievement ? `see it with ${PREFIX} achievements ${game}, then send it with ${PREFIX} achievements send ${game} ${achievement}` : `see it with ${PREFIX} changes ${game}`)}`,
+  changesUsage: `${PREFIX} changes [<game> | ok <game> | send-back <game> "what to change" [--achievement <code> | --language <code>]]`,
+  /** @param {{ title: string, game: string, achievement: string | null, language?: string | null, back: string | null }} change */
+  change: ({ title, game, achievement, language, back }) =>
+    `${title} · ${back ?? (language ? `read it with ${PREFIX} languages show ${game} ${language}, then send it with ${PREFIX} languages send ${game} ${language}` : achievement ? `see it with ${PREFIX} achievements ${game}, then send it with ${PREFIX} achievements send ${game} ${achievement}` : `see it with ${PREFIX} changes ${game}`)}`,
   /** @param {{ label: string, before: string | null, after: string }} line */
   line: ({ label, before, after }) => {
     /** @param {string} said */

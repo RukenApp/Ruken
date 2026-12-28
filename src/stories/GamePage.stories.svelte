@@ -37,6 +37,10 @@
   import sets from "./game-sets.json";
   const look = { set: 263, order: [0, 1, 2, 3], font: "young" as const };
   const custom = { ...game, media: game.media.slice(1), look: previewLook(look, sets), banner };
+  /** Its maker added Arabic, which runs from the right, and hasn't written the second achievement in it. */
+  const arabic: GamePage = { ...game, about: "وجّه صحنك الطائر بين النجوم المتساقطة. هل تلتقط عشرًا متتالية؟", aboutIn: "ar",
+    updates: [{ ...game.updates[0]!, title: "سقوط أسرع", body: "كل نجمة تلتقطها تجعل التالية تسقط أسرع.", in: "ar" }],
+    achievements: game.achievements.map((award, at) => at ? award : { ...award, title: "أول ضوء", description: "التقط نجمة.", in: "ar" } as typeof award) };
   const release = new Date(2027, 0, 30, 12);
   const soonGame = { ...game, signedIn: true, released: new Date("2027-03-12T18:00Z") };
   const live = [{ name: "Rosa", post: "live".padEnd(24, "x"), watching: 1200, place: "twitch" as const }];
@@ -49,6 +53,7 @@
     {#snippet fansSlot()}<div class="fans"><FanTile {poster} fans={tile} visit={() => {}} /></div>{/snippet}
   </GamePageScreen>
 {/snippet}
+<Story asChild name="GamePageScreen in Arabic"><GamePageScreen game={arabic} /></Story>
 <Story asChild name="Fans live">{@render fanPage({ ...fans, live })}</Story>
 <Story asChild name="Fans live maker">{@render fanPage({ ...fans, live, mine: true })}</Story>
 <Story asChild name="Streams alone">{@render fanPage({ ...fans, live, kind: "streams", clips: [] })}</Story>

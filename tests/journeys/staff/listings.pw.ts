@@ -1,4 +1,4 @@
-// An extra and an achievement that wait for a check, played and answered by a checker (spec slice 9, section 6.3).
+// An extra, an achievement and a language that wait for a check, played or read, and answered by a checker (spec slice 9, section 6.3).
 import { readFileSync } from "node:fs";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
@@ -31,6 +31,8 @@ async function fixture(page: Page, info: TestInfo, body = GAME) {
   return { db, userId, gameId, name: (thing: string) => thing + " " + publicId, sent: { gameId, state: "waiting", version: 1, sentAt: at } as const, async close() {
     await db.extraDraft.deleteMany({ where: { gameId } });
     await db.achievementDraft.deleteMany({ where: { gameId } });
+    await db.languageDraft.deleteMany({ where: { gameId } });
+    await db.gameLanguage.deleteMany({ where: { gameId } });
     await db.game.update({ where: { id: gameId }, data: { state: "thrown_away", livePullId: null } });
     await takeOffStaff(db, userId);
     await db.session.deleteMany({ where: { token } });
@@ -133,6 +135,35 @@ test("a checker earns an achievement in the game and sends it back with why", as
     // The page it was answered on is gone for the next person.
     expect((await page.request.get("/staff/store/" + id)).status()).toBe(404);
   } finally { await close(); }
+});
+
+test("a checker reads a language beside its English and lets it in, and players who use it read it", async ({ page, browser }, info) => {
+  const { db, gameId, sent, close } = await fixture(page, info), from = "Hop over the clouds.", to = "Saute par-dessus les nuages.";
+  const { id } = await db.languageDraft.create({ data: { ...sent, code: "fr", lines: [{ from, to, by: "maker", seen: true }] } }), { slug } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
+  const french = await browser.newContext({ baseURL: info.project.use.baseURL, locale: "fr-FR", viewport: page.viewportSize() }), reader = await french.newPage();
+  try {
+    await openApp(reader, "/g/" + slug);
+    await expect(reader.getByText(from).first()).toBeVisible();
+    await openApp(page, "/staff/store/" + id);
+    await waitForState(staff(page), "ready");
+    await pageHasSettled(page);
+    await expect(staff(page)).toContainText("1 line to check");
+    await expect(staff(page)).toContainText(from);
+    await expect(staff(page).locator("[lang=fr]")).toHaveText(to);
+    // Nobody plays a language.
+    await expect(button(page, "Play it yourself")).toHaveCount(0);
+    await checkPage(page);
+    await letIn(page);
+    await waitForState(staff(page), "decided");
+    await expect(staff(page).getByRole("status")).toHaveText("Accepted.");
+    await openApp(reader, "/g/" + slug);
+    await expect(reader.locator("[lang=fr]").getByText(to).first()).toBeVisible();
+    await openApp(page, "/g/" + slug);
+    await expect(page.getByText(from).first()).toBeVisible();
+  } finally {
+    await french.close();
+    await close();
+  }
 });
 
 test("a checker is told that a game doesn't use the kit", async ({ page }, info) => {

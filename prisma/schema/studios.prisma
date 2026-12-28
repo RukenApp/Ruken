@@ -78,26 +78,29 @@ model GameEdit {
   @@index([byId])
 }
 
-/// Someone who can edit asks an Owner to say yes: to what waits in a game, or to one achievement. An Owner's yes deletes it.
+/// Someone who can edit asks an Owner to say yes: to what waits in a game, to one achievement or to one language. An Owner's
+/// yes deletes it.
 /// SQL: partial unique index "OwnerAsk_game_key" (one for a game itself), CHECK "OwnerAsk_back_check".
 model OwnerAsk {
-  id      String    @id @default(cuid(2))
-  gameId  String
-  /// The achievement it is about. Null for the game itself.
-  awardId String?   @unique
+  id         String    @id @default(cuid(2))
+  gameId     String
+  /// The achievement it is about. With no language either, it is about the game itself.
+  awardId    String?   @unique
+  languageId String?   @unique
   /// Null once they are off the team. What they asked still waits.
-  byId    String?
-  at      DateTime  @db.Timestamptz
+  byId       String?
+  at         DateTime  @db.Timestamptz
   /// What an Owner wrote when they sent it back. Null while it waits for one.
-  words   String?
+  words      String?
   /// That Owner, until they are off the team.
-  backBy  String?
-  backAt  DateTime? @db.Timestamptz
+  backBy     String?
+  backAt     DateTime? @db.Timestamptz
 
-  game  Game              @relation(fields: [gameId], references: [id], onDelete: Restrict)
-  award AchievementDraft? @relation(fields: [awardId], references: [id], onDelete: Cascade)
-  by    User?             @relation("OwnerAskBy", fields: [byId], references: [id], onDelete: Restrict)
-  back  User?             @relation("OwnerAskBack", fields: [backBy], references: [id], onDelete: Restrict)
+  game     Game              @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  award    AchievementDraft? @relation(fields: [awardId], references: [id], onDelete: Cascade)
+  language LanguageDraft?    @relation(fields: [languageId], references: [id], onDelete: Cascade)
+  by       User?             @relation("OwnerAskBy", fields: [byId], references: [id], onDelete: Restrict)
+  back     User?             @relation("OwnerAskBack", fields: [backBy], references: [id], onDelete: Restrict)
 
   @@index([gameId])
   @@index([byId])

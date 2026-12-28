@@ -62,3 +62,5 @@ export { default as MoveGame } from "./team/MoveGame.svelte";
 export { default as StartStudio } from "./team/StartStudio.svelte";
 export { default as StudioSwitch } from "./team/StudioSwitch.svelte";
 export { default as TeamPage } from "./team/TeamPage.svelte";
+export { default as LanguagesRoom } from "./languages/LanguagesRoom.svelte";
+export { default as LanguageLines } from "./languages/LanguageLines.svelte";

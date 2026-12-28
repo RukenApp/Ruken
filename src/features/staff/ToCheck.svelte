@@ -29,7 +29,7 @@
   {#if view.listings.length}
     <Tile title={selling.state.waiting}>
       {#each view.listings as item (item.id)}
-        <Row title={item.name} value={item.change ? selling.change : undefined} icon={item.kind === "extra" ? "bag" : "star"}
+        <Row title={item.name} value={item.change ? selling.change : undefined} icon={{ extra: "bag", achievement: "star", language: "globe" }[item.kind] as "bag"}
           line={[selling.check[item.kind], item.game.name, item.maker, waited(item.since, view.now, locale)].join(" · ")} onclick={() => visit("/staff/store/" + item.id)} />
       {/each}
     </Tile>

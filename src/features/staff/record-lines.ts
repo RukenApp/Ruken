@@ -104,7 +104,7 @@ function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords, ki
     const said = reasonsFor(part as Fix["part"]).find(reason => reason.code === code)?.staff, named = own(pickMakerWords(w.locale).checks.parts, part)?.[0];
     return said && named && r.onPart(bare(said), named);
   }
-  if (kind === "extra" || kind === "achievement") return listingReasons(kind).find(reason => reason.code === code)?.staff;
+  if (kind === "extra" || kind === "achievement" || kind === "language") return listingReasons(kind).find(reason => reason.code === code)?.staff;
   // A page has the reasons members pick from, and a strike a list of its own. The same code can say something else about another thing.
   const first = kind === "page" ? pageReasons(w.locale) : kind === "account" ? w.standing.reasons : kind === "hold" ? pickMoneyWords(w.locale).held.reasons : {};
   return own<string>(first, code) ?? own(w.reasons, code) ?? own(w.held.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);

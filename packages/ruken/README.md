@@ -99,6 +99,13 @@ sending with `set moon-run address new-address`. For online play choose
   have it keep it, nobody new can earn it, and you can't bring it back. If you have a
   change to it, that is deleted too.
 
+- Run `languages moon-run` to see which languages your game's page is in. `languages add moon-run fr` adds French. Where
+  our AI can, it writes a first try. `languages show moon-run fr` gives each line a number. Write one with
+  `languages say moon-run fr 3 "Attrape 100 pièces"`, and say that lines you read are right with
+  `languages looks-right moon-run fr 1 2`. Once every line was looked at, `languages send moon-run fr` sends it for a
+  check. When you write an update, an extra or an achievement, players read it in English until you add its line and
+  send the language again. `languages take-off moon-run fr` takes it off your page and keeps what you wrote.
+
 - Run `kit moon-run` to see the stats and events your game reports for Numbers in Studio. A stat is a player's best
   score or time: `kit add moon-run stat "Best time" --better lower`. Without `--better lower`, higher is better. An
   event is something that happens: `kit add moon-run event "Level 3 done"`. Its code works as an extra's does, but it

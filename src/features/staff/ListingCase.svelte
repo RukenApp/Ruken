@@ -1,4 +1,4 @@
-<!-- One extra or achievement that waits for a check, laid out as a game's case is (staff.html): what players will see, beside what
+<!-- One extra, achievement or language that waits for a check, laid out as a game's case is (staff.html): what players will see, beside what
      they see now, then who made it, the game to try it in and the answer. -->
 <script lang="ts">
   import { tick } from "svelte";
@@ -10,6 +10,7 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
+  import { pickLanguagesWords } from "../../lib/words/gamelanguages/index.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
@@ -22,7 +23,7 @@
   import StaffPage from "./StaffPage.svelte";
   import { dayOf, dollars, visit, type Listing, type LockAsk } from "./views.ts";
   let { onback, view, initial }: { onback?: () => void; view: Listing; /** The answer whose card is open. */ initial?: ListingCall["decision"] } = $props();
-  const { locale } = getWords(), { staff: w } = pickMakerWords(locale), { held: { harm }, own, notCall, shell } = pickStaffWords(locale), s = pickSellingWords(locale);
+  const { locale } = getWords(), { staff: w } = pickMakerWords(locale), { held: { harm }, own, notCall, shell } = pickStaffWords(locale), s = pickSellingWords(locale), spoken = pickLanguagesWords(locale).check;
   // svelte-ignore state_referenced_locally
   let asking = $state(initial);
   let phase = $state("ready"), message = $state(""), note = $state(""), language = $state(false), picked = $state<Record<string, boolean>>({});
@@ -39,15 +40,16 @@
   ] });
   const award = ({ name, how, secret }: ListedAchievement, { rows, isSecret, isShown } = s.achievements): Shown =>
     ({ name, picture: null, lines: [{ title: rows.how, value: how }, { title: rows.secret, value: secret ? isSecret : isShown }] });
-  const asked = $derived(view.kind === "extra" ? extra(view.asked) : award(view.asked));
-  const out = $derived(view.kind === "extra" ? view.out && extra(view.out) : view.out && award(view.out));
+  /** A language has no card of its own: each of its lines is read beside its English. */
+  const asked = $derived(view.kind === "language" ? { name: view.asked.name, picture: null, lines: [] } : view.kind === "extra" ? extra(view.asked) : award(view.asked));
+  const out = $derived(view.kind === "language" ? null : view.kind === "extra" ? view.out && extra(view.out) : view.out && award(view.out));
 
   const valueOf = ({ lines }: Shown, title: string) => lines.find(line => line.title === title)?.value;
   /** What is new in a change, by the names its rows have. */
   const changes = $derived(!out ? [] : [...asked.name === out.name ? [] : [s.extra.rows.name], ...asked.picture === out.picture ? [] : [s.extra.rows.picture],
     ...[...new Set([...asked.lines, ...out.lines].map(({ title }) => title))].filter(title => valueOf(asked, title) !== valueOf(out, title))]);
   /** What to try in the game, and in which version of it. */
-  const how = $derived([...view.kind === "extra" ? [s.check.play] : [view.asked.how, s.check.earn], ...view.plays ? [s.check.plays[view.plays]] : []]);
+  const how = $derived([...view.kind === "extra" ? [s.check.play] : view.kind === "achievement" ? [view.asked.how, s.check.earn] : [], ...view.plays ? [s.check.plays[view.plays]] : []]);
 
   const opened = () => { if (phase === "failed") phase = "ready"; };
   function close() {
@@ -86,14 +88,24 @@
 
 <StaffPage {onback} blocked={!!asking || !!locking} title={w.queue} room="games" back="/staff/games" {phase}>
   <h1>{view.asked.name}</h1>
-  <div class="listing" data-listing="waiting">
+  {#if view.kind === "language"}
+    <Tile title={spoken.count(view.asked.lines.length)}>
+      <p>{spoken.ask(view.asked.name)}</p>
+      <ul class="spoken">
+        {#each view.asked.lines as { from, to, was } (from)}
+          <li><small>{spoken.english}</small><p lang="en">{from}</p><small>{view.asked.name}</small><p lang={view.code} dir="auto"><b>{to}</b></p>
+            {#if was !== null}<small>{spoken.now}</small><p lang={view.code} dir="auto">{was}</p>{/if}</li>
+        {/each}
+      </ul>
+    </Tile>
+  {:else}<div class="listing" data-listing="waiting">
     <Tile title={s.check.waiting}>
       {@render shown(asked)}
       <div><small>{s.achievements.rows.code}</small><p><code>{view.code}</code></p></div>
       {#if view.pictures.length && view.lock && !view.locks}<p class="harm">{view.lock === "owner" ? harm.fileOwner : harm.file}</p>{/if}
     </Tile>
     {#if out}<Tile title={view.kind === "achievement" ? w.live : view.off ? s.state.off : s.check.now}>{@render shown(out, out.picture === asked.picture)}</Tile>{/if}
-  </div>
+  </div>{/if}
   {#snippet side()}
     <div class="side" inert={!!locking}>
       <Tile title={s.check[view.kind]}>
@@ -122,7 +134,7 @@
 <LockCard bind:ask={locking} lock={view.lock} />
 {#if asking === "accepted"}
   <Card open scrolls look="solid" title={shell.sure} onclose={close} onlanguage={() => language = true}>
-    <p>{s.check.letIn[out ? "change" : "new"](view.asked.name)}</p>
+    <p>{s.check.letIn[view.out ? "change" : "new"](view.asked.name)}</p>
     {#snippet actions()}
       {#if phase === "failed"}<p role="alert">{message}</p>{/if}
       <Button wide state={busy ? "busy" : "rest"} onclick={() => decide("accepted")}>{w.accept}</Button>
@@ -147,6 +159,10 @@
   .side, .listing { display: grid; gap: var(--space-4); min-width: 0; }
   .listing { grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr)); align-items: start; }
   .reasons { display: grid; gap: var(--space-2); }
+  .spoken { display: grid; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+  .spoken li { display: grid; gap: var(--space-1); }
+  .spoken li + li { padding-top: var(--space-4); border-top: var(--thin-line) solid var(--wash); }
+  .spoken p { margin: 0; white-space: pre-line; overflow-wrap: anywhere; }
   img { width: 100%; display: block; border-radius: var(--radius-field); }
   code { overflow-wrap: anywhere; }
   .harm { margin: 0; color: var(--coral-light); font-weight: var(--weight-strong); line-height: var(--line-tight); }

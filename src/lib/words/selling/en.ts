@@ -106,7 +106,7 @@ export const words = {
   },
   // The check by a person at Ruken, and one game's store turned off.
   check: {
-    extra: "Extra", achievement: "Achievement", locked: "Locked", unlocked: "Unlocked", now: "In the store now", waiting: "Waiting",
+    extra: "Extra", achievement: "Achievement", language: "Language", locked: "Locked", unlocked: "Unlocked", now: "In the store now", waiting: "Waiting",
     play: "Play it with the extra locked, then unlocked.", earn: "Earn it in the game. A note shows when the game sends the code.",
     plays: { live: "This is the version players have now.", waiting: "This is the version that waits for a check. The game isn't out yet." },
     // True of one that players can't see yet, too: its game may not be out, or its maker took it out of the store.

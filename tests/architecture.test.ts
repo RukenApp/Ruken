@@ -36,6 +36,7 @@ const LAYERS = [
   "src/features/gamefiles",
   "src/features/kit",
   "src/features/store",
+  "src/features/languages",
   "src/features/money",
   "src/features/checks",
   "src/features/childsafety",
@@ -58,7 +59,7 @@ const LAYERS = [
 
 const BARRELS = [
   "record", "accounts", "membership", "people", "studios", "games", "play", "actions", "sends", "creators", "feed", "gamefiles",
-  "kit", "store", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "texts", "helpchat", "you", "studio", "looks", "staff",
+  "kit", "store", "languages", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "texts", "helpchat", "you", "studio", "looks", "staff",
 ];
 
 /** What creators earn, and the pool a studio gives them. They are left out of `money.ts`, and whoever may use them imports them by their own path, so a rule can see which routes do. */
@@ -798,6 +799,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     games: "Maker credits remain visible",
     kit: "A person's own reports; makers' totals",
     helpchat: "A person's own chat; staff by power",
+    languages: "A game's own words in other languages, the same for everybody; drafts for its maker and staff",
     looks: "What the AI reads of a post, whoever limited whom",
     membership: "Own membership",
     money: "Own money by who shares it; staff by power; the split page has shares and no amounts",
@@ -981,13 +983,14 @@ describe("the store, the kit, the money and creators", () => {
     "src/features/accounts/repository.ts leaveGames", "src/features/accounts/repository.ts stopSelling", "src/features/accounts/repository.ts heldFiles", "src/features/accounts/repository.ts finishDeletion",
     ...["extrasIn", "extraBy", "inStore", "addDraft", "saveDraft", "sendDraft", "dropDraft", "pictureIsFree", "extraPicture", "acceptExtra"].map(name => `src/features/store/selling-repository.ts ${name}`),
     ...["achievementsIn", "achievementBy", "inUse", "addDraft", "saveDraft", "sendDraft", "dropDraft", "acceptAchievement"].map(name => `src/features/kit/repository.ts ${name}`),
-    ...["holdListing", "waitingListing", "waitingListings", "decideListing", "withReasons"].map(name => `src/features/checks/repository.ts ${name}`),
+    ...["holdListing", "waitingListing", "waitingListings", "decideListing", "withReasons", "waitingLanguage"].map(name => `src/features/checks/repository.ts ${name}`),
+    ...["languagesIn", "add", "save", "asking", "send", "drop", "takeOff", "fillLanguage", "acceptLanguage"].map(name => `src/features/languages/repository.ts ${name}`),
     "src/features/gethelp/repository.ts listingNews",
     // A picture that waits on one is looked at, locked and put back like any other in the game.
     "src/features/record/repository.ts takeFile", ...["sells", "fileById", "newFiles", "roomFor"].map(name => `src/features/games/repository.ts ${name}`),
     "src/features/staff/store/reads.ts waitingCounts", "src/features/staff/store/first-week.ts listingsIn",
   ];
-  const drafts = (readers: string[]) => (one: Source) => uses(one, ["extraDraft", "achievementDraft"])
+  const drafts = (readers: string[]) => (one: Source) => uses(one, ["extraDraft", "achievementDraft", "languageDraft"])
     .filter(({ home }) => one[0] === players || !readers.includes(`${one[0]} ${home}`)).map(({ text }) => `${one[0]} reads a draft: ${text}`);
 
   it("no read for a player names a draft", () => {

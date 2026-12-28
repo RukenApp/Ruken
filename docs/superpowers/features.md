@@ -292,6 +292,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - A studio Ruken paused, why, and asking for another look: `tests/journeys/studio/team.pw.ts` › `an Owner of a studio Ruken paused hears why and asks for another look, and works there again once it is back`
 - Someone who can edit changes a game's page and asks, and an Owner sends it back, looks again when it changed meanwhile, and says yes: `tests/journeys/studio/owners-ok.pw.ts` › `someone who can edit changes a game page, and nothing goes for a check until an Owner says yes to it`
 - The same for an achievement: `tests/journeys/studio/owners-ok.pw.ts` › `someone who can edit writes an achievement, which an Owner sends back and then for a check`
+- The same for a language: `tests/journeys/studio/owners-ok.pw.ts` › `someone who can edit writes a language, which an Owner reads and sends for a check`
 - What stays with an Owner, whose name stands beside a change, and what a yes covers: `tests/features/studios/owners-ok.pg.ts`. Its migration and rollback: `tests/scripts/slice4b-owners-ok.pg.ts`.
 - A maker moves a game they already have into their studio: `tests/journeys/studio/team.pw.ts` › `a maker moves a game they already have into their studio, and players find the same game under the studio's name`. Which games stay where they are, and who may move one: `tests/features/studios/move.pg.ts`.
 - Who can be asked and by whom, who may change what, what each may open, and what happens to a studio when its only Owner's account goes: `tests/features/studios/studios.pg.ts`.
@@ -308,6 +309,16 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - What each key may do, what ends one, and what GitHub sends by itself: `tests/features/studios/helper-keys.pg.ts`.
 - Open in production from the day in `HISTORY_SINCE`, with the Privacy lines the owner approved, and shut before it: `tests/features/studios/open.test.ts`.
 - The migration and its rollback: `tests/scripts/slice4b-history-keys.pg.ts`.
+
+## A game's page in other languages (slice 4b)
+
+- A maker adds one, our AI writes a first try, they look at each line, send it for a check, and take it off again: `tests/journeys/studio/languages.pw.ts` › `a maker adds a language, looks over what our AI wrote, sends it for a check, and takes one off their page`
+- A person at Ruken reads it beside the English, and then players whose browser asks for it read it: `tests/journeys/staff/listings.pw.ts` › `a checker reads a language beside its English and lets it in, and players who use it read it`
+- What a line may say, that a changed English line has no translation until its maker writes one, that nothing goes for a check before every line was looked at, what our AI may write and how often, the answer in the Studio inbox, and an Owner's OK: `tests/features/languages/making.pg.ts`. Which language someone reads, and that two lines that belong together are in one language: `names.test.ts` and `lines.test.ts` beside it.
+- What gets translated is what the game is about, its three newest updates, its achievements and what it sells. Its name, its one line in the feed and older updates stay in English, and so does what is said elsewhere, such as an achievement on a profile or in the note a game shows. The store over a running game says the same as the store's page: `tests/features/store/store.pg.ts` › `says what a game sells in the player's language, over the game too, and in English when that can't be read`.
+- Our AI is off in production until the owner's Gate 3 yes (`src/lib/server/translator.ts`), so makers write each line there. Previews have a made-up one that puts the language's name before the English.
+- Every state at the four layouts, with one main button at most: the stories of `Studio/Languages`, checked by `tests/stories/studio-languages.pw.ts`.
+- `languages` in the terminal and its AI tools, which send the same requests: `tests/packages/ruken-parity.test.ts`. The migration and its rollback: `tests/scripts/slice4b-languages.pg.ts`.
 
 ## A live game (slice 4)
 

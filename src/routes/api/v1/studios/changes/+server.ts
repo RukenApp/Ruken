@@ -1,6 +1,7 @@
 import type { RequestEvent } from "@sveltejs/kit";
 import { asksFor, askedOf, clearedHeld, gamesBy, mediaToOk, ownGameOr404, type Hand } from "../../../../../features/games/games.ts";
 import { makingAchievements } from "../../../../../features/kit/kit.ts";
+import { makingLanguages } from "../../../../../features/languages/languages.ts";
 import { askRow, askTitle, changesIn, changeTitle, roomGame, summary } from "../../../../../features/studio/studio.ts";
 import { handOf } from "../../../../../features/studios/studios.ts";
 import { pickChangesWords } from "../../../../../lib/words/changes/index.ts";
@@ -27,7 +28,7 @@ export const GET = api(async event => {
   const { studio, hand } = await hands(event), slug = event.url.searchParams.get("game");
   if (!hand) return problem(403, cli.numbersOnly);
   if (slug === null) return Response.json({ none: w.cli.none, changes: (await asksFor(studio, hand)).map(one => {
-    return { title: askTitle(askRow(one), w), game: one.game.slug, achievement: one.award?.code ?? null, back: one.back?.words ?? null };
+    return { title: askTitle(askRow(one), w), game: one.game.slug, achievement: one.award?.code ?? null, language: one.language, back: one.back?.words ?? null };
   }) });
   const { game } = await gameOf(hand, studio, slug), asked = await askedOf(game);
   if (!asked?.waits) return problem(409, w.wrong.gone);
@@ -52,13 +53,15 @@ export const GET = api(async event => {
 export const POST = api(async event => {
   const { userId, studio, hand } = await hands(event);
   if (!hand || hand.edits) return problem(403, w.wrong.owner);
-  const { do: what, game: slug, seen, words, achievement } = await pressBy(event, userId), { games, game } = await gameOf(hand, studio, slug), at = seenIn(seen);
+  const { do: what, game: slug, seen, words, achievement, language } = await pressBy(event, userId), { games, game } = await gameOf(hand, studio, slug), at = seenIn(seen);
   if (what === "ok" && at !== undefined) {
     await sendGame(event.locals.root, games, game, at, true);
     return Response.json({ said: w.cli.ok(game.name) });
   }
   if (what !== "send-back") return problem(400, pickMakerWords("en").questions.invalid);
-  if (achievement === undefined) await games.sendBackAsk(game.slug, game.makerUserId, words);
+  if (language !== undefined && typeof language !== "string") return problem(400, pickMakerWords("en").questions.invalid);
+  if (language !== undefined) await makingLanguages(game, event.locals.root).sendBackAsk(language, words);
+  else if (achievement === undefined) await games.sendBackAsk(game.slug, game.makerUserId, words);
   else if (typeof achievement === "string") await makingAchievements(game).sendBackAsk({ code: achievement }, words);
   else return problem(400, pickMakerWords("en").questions.invalid);
   return Response.json({ said: w.cli.back });

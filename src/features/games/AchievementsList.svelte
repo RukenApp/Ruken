@@ -20,7 +20,7 @@
   <div class="award" class:earned={row.earned}>
     <!-- "New" stands for the percent of a game too new for one, but not on what they already have. -->
     <b>{#if row.percent === null}{#if row.earned}<Icon name="star" filled />{:else}{w.fresh}{/if}{:else if row.percent === "few"}<small>{copy.few}</small>{:else}{percent.format(row.percent / 100)}<small>{w.have}</small>{/if}</b>
-    <span><strong>{row.title ?? w.hidden} {#if row.retired}<span class="retired">{copy.retired}</span>{/if}</strong>{#if row.description}<small>{row.description}</small>{/if}</span>
+    <span><strong><span lang={row.in} dir={row.in ? "auto" : undefined}>{row.title ?? w.hidden}</span> {#if row.retired}<span class="retired">{copy.retired}</span>{/if}</strong>{#if row.description}<small lang={row.in} dir={row.in ? "auto" : undefined}>{row.description}</small>{/if}</span>
     {#if row.earned}<strong class="got"><Icon name="check" size="small" />{w.earned}</strong>{/if}
   </div>
 {:else}

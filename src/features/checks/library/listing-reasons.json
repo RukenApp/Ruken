@@ -1,6 +1,6 @@
 [
   {
-    "kinds": ["extra", "achievement"],
+    "kinds": ["extra", "achievement", "language"],
     "code": "rude",
     "staff": "It's rude.",
     "maker": "We can't show this on Ruken. It's rude. Change it."
@@ -52,5 +52,23 @@
     "code": "not_how",
     "staff": "It doesn't say how to earn it.",
     "maker": "Your words don't say how to earn it. Say what a player has to do."
+  },
+  {
+    "kinds": ["language"],
+    "code": "says_other",
+    "staff": "It doesn't say the same as the English.",
+    "maker": "Some of it doesn't say the same as your English. Read each line again and fix it."
+  },
+  {
+    "kinds": ["language"],
+    "code": "hard_to_read",
+    "staff": "It's hard to read in that language.",
+    "maker": "Some of it is hard to read. Ask someone who speaks it to read it with you, then send it again."
+  },
+  {
+    "kinds": ["language"],
+    "code": "other_language",
+    "staff": "It's in another language.",
+    "maker": "Some of it is in another language. Write every line in the one you added."
   }
 ]

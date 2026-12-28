@@ -141,7 +141,7 @@ it("shows no achievement on a game's page in production until Privacy covers the
   await request(async () => {
     expect(await report(one, await play(one))).toMatchObject({ title: FIRST });
     const shown = async (production: boolean) => {
-      const { game } = await pageOfGame({ locals: { viewer: { userId: one, ageBand: "adult" }, root: { auth: { production } } }, params: { slug }, setHeaders() {},
+      const { game } = await pageOfGame({ locals: { viewer: { userId: one, ageBand: "adult" }, root: { auth: { production } } }, params: { slug }, setHeaders() {}, parent: async () => ({ languages: ["en"] }),
         url: new URL("https://app.test/g/" + slug) } as never) as { game: Awaited<ReturnType<typeof gamePage>> };
       if (game.state !== "ready") throw new Error("Missing game");
       return game.achievements.map(({ title, earned }) => ({ title, earned }));
