@@ -603,7 +603,7 @@ describe("where a request came from", () => {
 
   it("warns, in plain words, for a different city or a different country", () => {
     expect(placeWarning(LISBON, CHICAGO)).toBe(
-      "You're in Chicago, United States. If you didn't just type npx ruken sign-in, press No.",
+      "You're in Chicago, United States. If you didn't just type npx @ruken/cli sign-in, press No.",
     );
     expect(placeWarning({ city: "Austin", country: "United States" }, CHICAGO)).toContain("You're in Chicago");
   });
