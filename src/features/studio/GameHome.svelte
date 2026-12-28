@@ -6,6 +6,7 @@
   import StatePill from "../../lib/ui/StatePill.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickChangesWords } from "../../lib/words/changes/index.ts";
+  import { pickLanguagesWords } from "../../lib/words/gamelanguages/index.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { pickTryWords } from "../../lib/words/tries/index.ts";
@@ -21,7 +22,7 @@
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
-  let { game, asked = null, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true, trying = false, version }: {
+  let { game, asked = null, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, languages, pulse, fans, fanQuestion, testing = true, trying = false, version }: {
     /** What the version players have is called. */
     version?: string | null;
     fans?: FanSetting;
@@ -36,6 +37,8 @@
     store?: { selling: number; waiting: number; closed: Closed } | null;
     /** How many achievements players can earn, and how many wait for a check. Null when they didn't load, and nothing while no game may have one. */
     awards?: { live: number; waiting: number } | null;
+    /** How many languages its page is in, of all its maker added. Null when they didn't load. */
+    languages?: { on: number; all: number } | null;
     /** What the feed shows of how many are playing now. Nothing while the owner hasn't opened that, and when it didn't load. */
     pulse?: Pulse;
     game: Game; waiting?: string | null; reason?: string | null; /** A machine sent it back last, so no person has looked yet. */ byAi?: boolean; /** Where the ask to look again stands. */ look?: AppealState | null; confirm?: "take-off" | "throw-away";
@@ -47,19 +50,20 @@
   const { rooms: r, studio: w, social } = pickMakerWords(locale);
   const { store: selling, achievements, kit } = pickSellingWords(locale);
   const { list: versions } = pickVersionWords(locale);
-  const t = pickTryWords(locale);
+  const t = pickTryWords(locale), spoken = pickLanguagesWords(locale);
   const base = $derived("/make/" + game.slug);
   const view = $derived(game.state === "taken_down" ? "down" : game.state === "taken_off" ? "off"
     : game.state === "waiting" ? "waiting" : game.soon ? "soon" : "live");
   const sells = $derived(["bag", selling.title, !store ? selling.failed : store.closed ? selling[store.closed] : selling.tile(store.selling, store.waiting), base + "/store"] as const);
   const earns = $derived(awards === undefined ? [] : [["star", achievements.title, !awards ? achievements.failed : view === "off" ? achievements.gameOff
     : achievements.tile(awards.live, awards.waiting), base + "/achievements"]] as const);
+  const speaks = $derived(languages === undefined ? [] : [["globe", spoken.title, !languages ? spoken.failed : spoken.tile(languages.on, languages.all), base + "/languages"]] as const);
   const uses = $derived(["code", kit.title, awards === undefined ? kit.tileClosed : kit.tile, base + "/kit"] as const);
   /** Its store, its files and taking it off are an Owner's. */
   const edits = $derived(!!asked?.edits);
   const tries = $derived(trying && !edits ? [["play", t.title, t.hint, base + "/try"] as const] : []);
-  /** While a new game waits, and while it is off, only its try link, its store, its achievements and the kit have something to open. */
-  const rooms = $derived(view === "waiting" || view === "off" ? [...tries, ...edits ? [] : [sells], ...earns, uses] : [
+  /** While a new game waits, and while it is off, only its try link, its store, its achievements, its languages and the kit have something to open. */
+  const rooms = $derived(view === "waiting" || view === "off" ? [...tries, ...edits ? [] : [sells], ...earns, ...speaks, uses] : [
     ...tries,
     ["edit", r.page, r.pageHint, base + "/page"],
     ["image", r.yours, r.look, "/g/" + game.slug + "?edit=1"],
@@ -71,6 +75,7 @@
     ] as const : [],
     ...edits ? [] : [sells],
     ...earns,
+    ...speaks,
     uses,
     ...testing && !edits ? [["pad", r.testers, r.invite, base + "/playtesters"]] as const : [],
   ] as const);

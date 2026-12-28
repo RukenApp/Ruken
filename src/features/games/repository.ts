@@ -198,7 +198,7 @@ const SEVERAL: readonly Part[] = ["pictures", "updates", "wide_video", "upright_
 const WAITS = { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } }, { heldPictureKey: { not: null } }] };
 
 function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
-  const theirs = (gameId: string) => ({ gameId, awardId: null });
+  const theirs = (gameId: string) => ({ gameId, awardId: null, languageId: null });
   return {
     async credit(gameId, parts, at) {
       if (!hand) return;
@@ -776,7 +776,7 @@ const askIn = ({ at, words, by, back }: AskRow) => ({ by: askerName(by), at, bac
 export async function askedOf({ id, hand }: MakerGame): Promise<AskedOwner | null> {
   if (!hand) return null;
   const [row, edits] = await Promise.all([
-    prisma().ownerAsk.findFirst({ where: { gameId: id, awardId: null }, select: askSelect }),
+    prisma().ownerAsk.findFirst({ where: { gameId: id, awardId: null, languageId: null }, select: askSelect }),
     prisma().gameEdit.findMany({ where: { gameId: id }, select: { part: true, by: askerNamed } }),
   ]);
   return { edits: hand.edits, ask: row && askIn(row), who: Object.fromEntries(edits.map(({ part, by }) => [part, askerName(by)!])) as Partial<Record<Part, string>> };
@@ -815,13 +815,13 @@ export async function mediaToOk(game: MakerGame): Promise<MediaToOk> {
   };
 }
 
-/** Everything a studio's team asked an Owner about, or had sent back, the newest first. An achievement is asked about by itself. */
+/** Everything a studio's team asked an Owner about, or had sent back, the newest first. An achievement and a language are each asked about by themselves. */
 export async function asksIn(studioId: string) {
   const rows = await prisma().ownerAsk.findMany({ where: { game: { makerUserId: studioId, state: { in: ["draft", "sent_back", "live", "waiting", "taken_off"] } } }, orderBy: [{ at: "desc" }, { id: "desc" }],
-    select: { id: true, ...askSelect, byId: true, backAt: true, game: { select: { slug: true, name: true, state: true } }, award: { select: { id: true, code: true, title: true, achievementId: true } } } });
-  return rows.map(({ id, byId, backAt, game, award, ...row }) => ({ id, byId, backAt, game, ...askIn(row),
+    select: { id: true, ...askSelect, byId: true, backAt: true, game: { select: { slug: true, name: true, state: true } }, award: { select: { id: true, code: true, title: true, achievementId: true } }, language: { select: { code: true } } } });
+  return rows.map(({ id, byId, backAt, game, award, language, ...row }) => ({ id, byId, backAt, game, ...askIn(row),
     // The change to one that is out has that one's address.
-    award: award && { id: award.achievementId ?? award.id, code: award.code, name: award.title } }));
+    award: award && { id: award.achievementId ?? award.id, code: award.code, name: award.title }, language: language && language.code }));
 }
 export type AskIn = Awaited<ReturnType<typeof asksIn>>[number];
 

@@ -9,6 +9,7 @@ export const words = {
     page: (name: string | null, game: string) => `${who(name)} changed ${of(game)} page`,
     first: (name: string | null, game: string) => `${who(name)} wants to send ${game} for a check`,
     award: (name: string | null, award: string, game: string) => `${who(name)} wrote "${award}" for ${game}`,
+    language: (name: string | null, language: string, game: string) => `${who(name)} added ${language} to ${game}`,
   },
   needs: "It needs your OK before we check it.", needsLine: "Needs an Owner's OK before we check it", look: "Look at it",
   page: {
@@ -36,8 +37,8 @@ export const words = {
     unsent: "Saved. It waits with the other changes. Send them from the game's own screen in Studio.",
     saved: "Saved. Ask an Owner to OK it on the game's own screen in Studio.",
   },
-  inbox: { back: (name: string | null, what: string) => name === null ? `${what} was sent back` : `${name} sent back ${what}`, page: (game: string) => `${of(game)} page`, award: (award: string) => `"${award}"` },
-  yourGames: "You can edit here: you change game pages, clips, updates, achievements and talks, and an Owner OKs each change. Only an Owner adds a game.",
+  inbox: { back: (name: string | null, what: string) => name === null ? `${what} was sent back` : `${name} sent back ${what}`, page: (game: string) => `${of(game)} page`, award: (award: string) => `"${award}"`, language: (language: string, game: string) => `${language} for ${game}` },
+  yourGames: "You can edit here: you change game pages, clips, updates, achievements, languages and talks, and an Owner OKs each change. Only an Owner adds a game.",
   wrong: {
     owner: "Only an Owner can do that.", checking: "Ruken is checking it now. You can change it again after that.",
     up: "Players already see that. Ask an Owner to take it out.", changed: "It changed while you were looking. Look at it again.",

@@ -165,3 +165,25 @@ export async function seedRace(db: PrismaClient, players: readonly { id: string 
     } });
   }, { timeout: 60_000, maxWait: 10_000 });
 }
+
+/** What `seed-preview.ts` says the frog game is about. */
+const ABOUT_FROG = "Hop across the pond. In this preview, guide your saucer under falling stars and try to catch ten in a row.";
+/** The frog game's page in two languages: French that players read, and Spanish that our AI wrote and its maker looks over. */
+export const LANGUAGES = {
+  live: { id: storeId("langfr"), gameId: frog, code: "fr", words: [
+    { from: ABOUT_FROG, to: "Traverse la mare en sautant. Dans cet aperçu, guide ta soucoupe sous les étoiles filantes et essaie d'en attraper dix de suite." }, { from: "Season 2 pass", to: "Pass de la saison 2" },
+    { from: "Every level added this season, and a gold lily pad.", to: "Tous les niveaux ajoutés cette saison, et un nénuphar doré." },
+  ] },
+  draft: { id: storeId("langes"), gameId: frog, code: "es", lines: [
+    { from: ABOUT_FROG, to: "Cruza el estanque a saltos. En esta prueba, guía tu platillo bajo las estrellas fugaces e intenta atrapar diez seguidas.", by: "ai", seen: true }, { from: "Season 2 pass", to: "Pase de la temporada 2", by: "ai", seen: false },
+  ] },
+} as const;
+/** Written once. The French stays when a person who tries the preview takes it off, because what was written is a draft from then on. */
+export async function seedLanguages(db: PrismaClient) {
+  const { live, draft } = LANGUAGES, codes = { gameId: frog, code: { in: [live.code, draft.code] } };
+  await db.$transaction(async tx => {
+    if (await tx.gameLanguage.count({ where: codes }) || await tx.languageDraft.count({ where: codes })) return;
+    await tx.gameLanguage.create({ data: { ...live, words: [...live.words], acceptedAt: on(14) } });
+    await tx.languageDraft.create({ data: { ...draft, lines: [...draft.lines] } });
+  });
+}

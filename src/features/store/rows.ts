@@ -16,6 +16,8 @@ export interface Extra {
   lastDay: string | null;
   offAt: string | null;
   owned: boolean;
+  /** The language its name and words are in, when its maker added this person's. English says nothing. */
+  in?: string;
   /** This person started a payment for it that nobody has an answer to yet, for this version at this price. */
   paying: { version: number; priceCents: number } | null;
   /** When this person last pressed Pay for this version, if they haven't got it and nothing is being taken. */

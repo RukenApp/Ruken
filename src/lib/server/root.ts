@@ -23,6 +23,7 @@ import { createFakeLinkChecker, createLocalLinkChecker, type LinkChecker } from 
 import { createClaudeHelper } from "./claude.ts";
 import { createFakeHelper, createOffHelper, type Helper } from "./helper.ts";
 import { createFakeLooker, createOffLooker, type Looker } from "./looker.ts";
+import { createFakeTranslator, createOffTranslator, type Translator } from "./translator.ts";
 import { createOpenAiLooker } from "./openai.ts";
 import { POST_LOCK_SINCE } from "./post-lock.ts";
 
@@ -109,6 +110,8 @@ export interface AppRoot extends Root {
   looker: Looker;
   /** What answers in the help chat first. Production has none until its key is set, and then a person answers every chat. */
   helper: Helper;
+  /** What writes a maker's own words in another language first. `off` in production until the owner picks a vendor: there makers write them. */
+  translator: Translator;
   /** The key that seals staff code apps. Reading it throws when the Worker has no auth secret. */
   staff: { readonly sealKey: Uint8Array<ArrayBuffer> };
   /** The key banned phone numbers are hashed under. Reading it throws when the Worker has no auth secret. */
@@ -242,6 +245,7 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
       links: production ? createLocalLinkChecker() : createFakeLinkChecker(),
       looker: production ? env.OPENAI_API_KEY ? createOpenAiLooker({ key: env.OPENAI_API_KEY }) : createOffLooker() : createFakeLooker(),
       helper: production ? env.ANTHROPIC_API_KEY ? createClaudeHelper({ key: env.ANTHROPIC_API_KEY }) : createOffHelper() : createFakeHelper(),
+      translator: production ? createOffTranslator() : createFakeTranslator(),
       // Worked out only when read: few requests need any of them.
       staff: { get sealKey() { return staffSealKey(secret); } },
       bans: { get phoneKey() { return bannedPhoneKey(secret); } },

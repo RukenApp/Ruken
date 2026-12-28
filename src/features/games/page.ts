@@ -12,6 +12,8 @@ export interface GamePage {
   name: string;
   maker: string;
   about: string;
+  /** The language it is in, when its maker added this person's: "fr". English says nothing. */
+  aboutIn?: string;
   age: Age;
   marks: Mark[];
   tags: string[];
@@ -24,8 +26,8 @@ export interface GamePage {
   signedIn: boolean;
   needsCheck: boolean;
   media: Media[];
-  updates: { title: string; body: string; date: Date; picture: string | null }[];
-  achievements: { title: string | null; description: string | null; earned: boolean; retired: boolean; percent: Rarity }[];
+  updates: { title: string; body: string; date: Date; picture: string | null; in?: string }[];
+  achievements: { title: string | null; description: string | null; earned: boolean; retired: boolean; percent: Rarity; in?: string }[];
   more: { name: string; slug: string; poster: string | null }[];
 }
 

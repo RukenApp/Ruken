@@ -1,5 +1,6 @@
 import type { ChangesWords } from "../../lib/words/changes/index.ts";
 import { makeFormat } from "../../lib/words/format.ts";
+import { nativeName } from "../languages/languages.browser.ts";
 import type { AskedOwner, Part, GamePage, HeldAnswers, QuestionId } from "../games/games.browser.ts";
 
 export interface Game {
@@ -15,12 +16,12 @@ export interface Summary {
   playsOffline: boolean | null; goodToKnow: string[]; serverAreas: string[];
   contentAnswers?: unknown; contentNote: string; releasedAt: Date | null; clips: number; pictures: number; missing: QuestionId | null;
 }
-/** One ask on a list: a game's, or one achievement's, with what an Owner wrote when it came back. `first` is for a game that was never sent. */
-export interface AskRow { id: string; by: string | null; slug: string; game: string; first: boolean; award: { id: string; name: string } | null; back: { by: string | null; words: string } | null }
-export const askTitle = ({ by, game, first, award, back }: AskRow, w: ChangesWords) =>
-  back ? w.inbox.back(back.by, award ? w.inbox.award(award.name) : w.inbox.page(game)) : award ? w.title.award(by, award.name, game) : first ? w.title.first(by, game) : w.title.page(by, game);
+/** One ask on a list: a game's, one achievement's or one language's, with what an Owner wrote when it came back. `first` is for a game that was never sent. */
+export interface AskRow { id: string; by: string | null; slug: string; game: string; first: boolean; award: { id: string; name: string } | null; /** A language by its code. */ language?: string | null; back: { by: string | null; words: string } | null }
+export const askTitle = ({ by, game, first, award, language, back }: AskRow, w: ChangesWords) =>
+  language ? back ? w.inbox.back(back.by, w.inbox.language(nativeName(language), game)) : w.title.language(by, nativeName(language), game) : back ? w.inbox.back(back.by, award ? w.inbox.award(award.name) : w.inbox.page(game)) : award ? w.title.award(by, award.name, game) : first ? w.title.first(by, game) : w.title.page(by, game);
 /** Where it is answered, and where whoever got it back goes on. */
-export const askPath = ({ slug, award, back }: AskRow) => `/make/${slug}` + (award ? `/achievements/${award.id}` : back ? "" : "/ok");
+export const askPath = ({ slug, award, language, back }: AskRow) => `/make/${slug}` + (language ? `/languages/${language}` : award ? `/achievements/${award.id}` : back ? "" : "/ok");
 export type Fix = { part: Part; reason: string; fixed: boolean };
 export type Update = { id: string; title: string; body: string; pictureKey: string | null; tellFollowers: boolean; waiting: boolean };
 

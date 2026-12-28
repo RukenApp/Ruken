@@ -9,6 +9,7 @@ import { actionLimit, decided, hiddenAs, holdTold, ownOf, recordOutcomes, report
 import { isTheirs, selvesOf, staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { readDecision, readReport, type AnswerCase, type HelpReportReason, studioCursor, type Show, type ListingNews, type StudioNotice, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
+import { nativeName } from "../languages/languages.ts";
 import { listingWhy, mayReadReports, type ListingKind } from "../checks/checks.ts";
 import { lockedAmong, wordsLocked } from "../childsafety/childsafety.ts";
 import { appendRecord, closeFlag, tell, wantLook } from "../record/record.ts";
@@ -196,21 +197,24 @@ function studioNotices(userId: string, now: Date) {
 }
 
 /**
- * The answers about this maker's extras and achievements. Each is read from its check, which is kept with the decision, once and for
+ * The answers about this maker's extras, achievements and languages. Each is read from its check, which is kept with the decision, once and for
  * good, so no message can be lost or come twice, and no number of them is left out: a person at Ruken made each one. Its name is
  * the one it has now. A deleted one has only its code, also when the extra it would have changed, or a later one, has that code.
+ * A language has the same name whatever became of it.
  */
 function listingNews(userId: string, now: Date) {
   return sql`
     SELECT c.id, 'listing' AS kind, c.at, c.at > coalesce(s."studioSeenAt", 'epoch') AS fresh, c.kind::text AS about, g.name AS game, g.slug,
       CASE WHEN g.state NOT IN ('taken_down', 'thrown_away') THEN CASE c.kind WHEN 'extra' THEN 'store/' || coalesce(x.id, xd."extraId", xd.id)
-        ELSE 'achievements/' || coalesce(a.id, ad."achievementId", ad.id) END END AS opens,
+        WHEN 'language' THEN 'languages/' || coalesce(l.code, ld.code) ELSE 'achievements/' || coalesce(a.id, ad."achievementId", ad.id) END END AS opens,
       c.decision = 'accepted' AS accepted, c.reasons, c.note,
-      coalesce(xd.name, ad.title, CASE c.kind WHEN 'extra' THEN x.name ELSE a.title END, c.code) AS name
+      coalesce(xd.name, ad.title, CASE c.kind WHEN 'extra' THEN x.name WHEN 'achievement' THEN a.title END, c.code) AS name
     FROM "ListingCheck" c JOIN "Game" g ON g.id = c."gameId" LEFT JOIN "InboxState" s ON s."userId" = g."makerUserId"
     LEFT JOIN "ExtraDraft" xd ON xd.id = c."listingId" LEFT JOIN "AchievementDraft" ad ON ad.id = c."listingId"
-    LEFT JOIN "GameExtra" x ON x."gameId" = c."gameId" AND x.code = c.code AND (x.id = c."listingId" OR c.decision = 'accepted')
-    LEFT JOIN "GameAchievement" a ON a."gameId" = c."gameId" AND a.code = c.code AND (a.id = c."listingId" OR c.decision = 'accepted')
+    LEFT JOIN "GameExtra" x ON c.kind = 'extra' AND x."gameId" = c."gameId" AND x.code = c.code AND (x.id = c."listingId" OR c.decision = 'accepted')
+    LEFT JOIN "GameAchievement" a ON c.kind = 'achievement' AND a."gameId" = c."gameId" AND a.code = c.code AND (a.id = c."listingId" OR c.decision = 'accepted')
+    LEFT JOIN "GameLanguage" l ON c.kind = 'language' AND l."gameId" = c."gameId" AND l.code = c.code
+    LEFT JOIN "LanguageDraft" ld ON c.kind = 'language' AND ld."gameId" = c."gameId" AND ld.code = c.code
     WHERE g."makerUserId" = ${userId} AND c.at BETWEEN ${newsSince(now)} AND ${now}
     ORDER BY c.at DESC, c.id DESC`;
 }
@@ -226,7 +230,7 @@ export async function studioInboxCount(userId: string, clock = systemClock) {
   return count?.n ?? 0;
 }
 
-type ListOptions = { show?: Show; cursor?: Pick<StudioRow, "at" | "id"> | null; clock?: Clock; /** Only what someone who can edit is told: what Ruken answered about the achievements. */ edits?: boolean };
+type ListOptions = { show?: Show; cursor?: Pick<StudioRow, "at" | "id"> | null; clock?: Clock; /** Only what someone who can edit is told: what Ruken answered about the achievements and the languages. */ edits?: boolean };
 export async function forMaker(userId: string, { show = "everything", cursor, clock = systemClock, edits = false }: ListOptions = {}): Promise<StudioPage> {
   const now = new Date(clock.epochMs());
   const before = cursor ? sql`AND (at, id) < (${new Date(cursor.at)}, ${cursor.id})` : Prisma.empty;
@@ -245,7 +249,7 @@ export async function forMaker(userId: string, { show = "everything", cursor, cl
     quiet ? [] : prisma().$queryRaw<Checked[]>(listingNews(userId, now)),
   ]);
   const rows = records.slice(0, 20).map(row => ({ ...row, at: row.at.toISOString() }));
-  const answered = checked.filter(({ about }) => !edits || about === "achievement").map(({ about, reasons, note, ...one }) => ({ ...one, why: one.accepted ? null : listingWhy(about, reasons, note, one.game) }));
+  const answered = checked.filter(({ about }) => !edits || about !== "extra").map(({ about, reasons, note, ...one }) => ({ ...one, name: about === "language" ? nativeName(one.name) : one.name, why: one.accepted ? null : listingWhy(about, reasons, note, one.game) }));
   const news = told.map(({ name, ...one }) => name ? { ...one, name } : one);
   const notices = [...news, ...answered].sort((a, b) => +b.at - +a.at).map(one => ({ ...one, at: one.at.toISOString() }));
   return { notices, rows, next: records.length > 20 ? studioCursor(rows[19]!) : null,

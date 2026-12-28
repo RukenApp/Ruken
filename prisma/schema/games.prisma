@@ -210,6 +210,8 @@ model Game {
 
   // The kit's and the store's tables point at a game; they are declared in kit.prisma and store.prisma.
   achievementDrafts AchievementDraft[]
+  gameLanguages GameLanguage[]
+  languageDrafts LanguageDraft[]
   signals           GameSignal[]
   extras            GameExtra[]
   extraDrafts       ExtraDraft[]

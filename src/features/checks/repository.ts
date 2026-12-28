@@ -13,6 +13,7 @@ import { appendRecord, newestActor, openedSince, playedBy, sentBackByAi, tell, t
 import { acceptExtra } from "../store/store.ts";
 import { ACCEPTANCE_DAYS } from "./acceptance.ts";
 import { lapsed } from "./decision-day.ts";
+import { acceptLanguage, changedPairs, englishName, nativeName, type DraftLine, type Pair } from "../languages/languages.ts";
 import { listingWhy, sendBackProblem, type ListingCall, type ListingToCheck, type ListingKind, type WaitingListing } from "./listings.ts";
 import type { DayStore, ReviewSnapshot } from "./ports.ts";
 import { GAME_STAFF_ROLES } from "./staff.ts";
@@ -145,11 +146,12 @@ const unchecked = { state: "waiting" as const, game: { state: { notIn: [...OFF_R
 type HeldListing = { code: string; state: string; version: number; sentAt: Date };
 /** What a maker is working on, with its game held and then itself, or null when it is gone. A maker's change holds the game first too. */
 async function holdListing(tx: Tx, id: string) {
-  const find = { where: { id }, select: { gameId: true } } as const, extra = await tx.extraDraft.findUnique(find);
-  const kind: ListingKind = extra ? "extra" : "achievement", gameId = (extra ?? await tx.achievementDraft.findUnique(find))?.gameId;
+  const find = { where: { id }, select: { gameId: true } } as const, extra = await tx.extraDraft.findUnique(find), award = extra ? null : await tx.achievementDraft.findUnique(find);
+  const kind: ListingKind = extra ? "extra" : award ? "achievement" : "language", gameId = (extra ?? award ?? await tx.languageDraft.findUnique(find))?.gameId;
   if (!gameId) return null;
   const [game] = await tx.$queryRaw<{ state: string; makerUserId: string }[]>`SELECT state::text, "makerUserId" FROM "Game" WHERE id = ${gameId} FOR UPDATE`;
   const [draft] = extra ? await tx.$queryRaw<HeldListing[]>`SELECT code, state::text, version, "sentAt" FROM "ExtraDraft" WHERE id = ${id} FOR UPDATE`
+    : kind === "language" ? await tx.$queryRaw<HeldListing[]>`SELECT code, state::text, version, "sentAt" FROM "LanguageDraft" WHERE id = ${id} FOR UPDATE`
     : await tx.$queryRaw<HeldListing[]>`SELECT code, state::text, version, "sentAt" FROM "AchievementDraft" WHERE id = ${id} FOR UPDATE`;
   return game && draft ? { ...draft, kind, gameId, writer: game.makerUserId, waits: draft.state === "waiting" && !OFF_RUKEN.some(state => state === game.state) } : null;
 }
@@ -179,6 +181,16 @@ const versionToPlay = ({ pendingSince, pullProblem, pendingPull, livePull }: Pri
 const sold = { kind: true, name: true, says: true, priceCents: true, pictureKey: true, lastDay: true } as const;
 const listed = ({ kind, name, says, priceCents, pictureKey, lastDay }: Prisma.ExtraDraftGetPayload<{ select: typeof sold }>) =>
   ({ kind, name: name!, says: says!, priceCents: priceCents!, picture: pictureKey && "/media/" + pictureKey, lastDay: lastDay && lastDay.toISOString().slice(0, 10) });
+/** A language that waits, as its checker reads it. No version of the game has to be there, because nobody plays a language. */
+async function waitingLanguage(db: Tx, id: string): Promise<{ view: ListingToCheck; writer: string } | null> {
+  const draft = await db.languageDraft.findFirst({ where: { id, ...unchecked }, select: { code: true, version: true, lines: true, language: { select: { words: true } },
+    game: { select: { slug: true, name: true, makerUserId: true, maker: { select: { name: true } } } } } });
+  if (!draft) return null;
+  const { code, version, game: { slug, name, makerUserId: writer, maker } } = draft, title = `${englishName(code)} (${nativeName(code)})`;
+  const lines = changedPairs((draft.lines as unknown as DraftLine[]).flatMap(({ from, to }) => to === null ? [] : [{ from, to }]), (draft.language?.words ?? []) as unknown as Pair[]);
+  return { writer, view: { id, code, version, game: { slug, name }, maker: maker.name, plays: null, stop: null, kind: "language", asked: { name: title, lines }, out: draft.language && { name: title }, off: false } };
+}
+
 /** One that waits for a check, and who made it. Null once it doesn't. */
 async function waitingListing(db: Tx, id: string, today: string): Promise<{ view: ListingToCheck; writer: string } | null> {
   const where = { id, ...unchecked }, said = { title: true, description: true, hidden: true } as const;
@@ -186,7 +198,7 @@ async function waitingListing(db: Tx, id: string, today: string): Promise<{ view
   const extra = await db.extraDraft.findFirst({ where, select: { ...drafted, ...sold, extra: { select: { ...sold, offAt: true } } } });
   const award = extra ? null : await db.achievementDraft.findFirst({ where, select: { ...drafted, ...said, achievement: { select: said } } });
   const draft = extra ?? award;
-  if (!draft) return null;
+  if (!draft) return waitingLanguage(db, id);
   const { slug, name, makerUserId: writer, maker, livePull } = draft.game, stop = versionToPlay(draft.game) ? null : "no_game" as const;
   const about = { id, code: draft.code!, version: draft.version, game: { slug, name }, maker: maker.name, plays: stop ? null : livePull ? "live" as const : "waiting" as const };
   if (extra) {
@@ -197,20 +209,22 @@ async function waitingListing(db: Tx, id: string, today: string): Promise<{ view
   return { writer, view: { ...about, kind: "achievement", asked: read(award!), out: award!.achievement && read(award!.achievement), off: false, stop } };
 }
 
-/** Every extra and achievement that waits for a check, the oldest first. One that was sent is whole. */
+/** Every extra, achievement and language that waits for a check, the oldest first. One that was sent is whole. */
 async function waitingListings(db: Tx): Promise<WaitingListing[]> {
   const drafted = { id: true, version: true, sentAt: true, game: { select: { slug: true, name: true, maker: { select: { name: true } } } } } as const;
   const extras = await db.extraDraft.findMany({ where: unchecked, select: { ...drafted, name: true, extraId: true } });
   const awards = await db.achievementDraft.findMany({ where: unchecked, select: { ...drafted, title: true, achievementId: true } });
+  const spoken = await db.languageDraft.findMany({ where: unchecked, select: { ...drafted, code: true, languageId: true } });
   return [
     ...extras.map(({ name, extraId, ...draft }) => ({ ...draft, kind: "extra" as const, name: name!, change: !!extraId })),
     ...awards.map(({ title, achievementId, ...draft }) => ({ ...draft, kind: "achievement" as const, name: title, change: !!achievementId })),
+    ...spoken.map(({ code, languageId, ...draft }) => ({ ...draft, kind: "language" as const, name: `${englishName(code)} (${nativeName(code)})`, change: !!languageId })),
   ].map(({ sentAt, game: { maker, ...game }, ...draft }) => ({ ...draft, game, maker: maker.name, since: sentAt!.toISOString() }))
     .sort((a, b) => a.since.localeCompare(b.since) || a.id.localeCompare(b.id));
 }
 
 /**
- * A maker's extras or achievements, each with why a person at Ruken sent it back, or null. The reason stands while they work on it,
+ * A maker's extras, achievements or languages, each with why a person at Ruken sent it back, or null. The reason stands while they work on it,
  * until they send that one again. It is found by the id its maker sees: the one that is out, or the new one's own.
  */
 export async function withReasons<T extends { id: string }>(game: Pick<MakerGame, "id" | "name">, rows: T[]): Promise<(T & { why: string | null })[]> {
@@ -220,6 +234,9 @@ export async function withReasons<T extends { id: string }>(game: Pick<MakerGame
     WHERE c."gameId" = ${game.id} AND c.decision = 'sent_back'
     UNION ALL SELECT coalesce(d."achievementId", d.id), c.kind::text, c.reasons, c.note
     FROM "ListingCheck" c JOIN "AchievementDraft" d ON d.id = c."listingId" AND d.version = c.version
+    WHERE c."gameId" = ${game.id} AND c.decision = 'sent_back'
+    UNION ALL SELECT coalesce(d."languageId", d.id), c.kind::text, c.reasons, c.note
+    FROM "ListingCheck" c JOIN "LanguageDraft" d ON d.id = c."listingId" AND d.version = c.version
     WHERE c."gameId" = ${game.id} AND c.decision = 'sent_back'`;
   const whys = new Map(back.map(({ id, kind, reasons, note }) => [id, listingWhy(kind, reasons, note, game.name)]));
   return rows.map(row => ({ ...row, why: whys.get(row.id) ?? null }));
@@ -345,13 +362,13 @@ export function checksRepository(clock: Clock, db = prisma()) {
       return url;
     }),
     /**
-     * One answer about an extra or an achievement, on the version its checker looked at. The answer, what it changes and its line
+     * One answer about an extra, an achievement or a language, on the version its checker looked at. The answer, what it changes and its line
      * are kept together or not at all. Answers a picture whose file can go. `earns` is whether an achievement can be earned here.
      */
     decideListing: (by: Decider, id: string, call: ListingCall, earns: boolean) => db.$transaction(async tx => {
       const { kind, gameId, code, version, sentAt, press } = await answering(tx, by, id, call.version);
-      // A person plays everything that gets in.
-      if (call.decision === "accepted") {
+      // A person plays everything that gets in, and reads a language, which no game shows.
+      if (call.decision === "accepted" && kind !== "language") {
         if (kind === "achievement" && !earns) throw new GameError(pickSellingWords("en").check.closed);
         if (!await hasPlayable(tx, gameId)) throw new GameError(pickSellingWords("en").check.noGame);
         if (!await playedBy(tx, by.actorId, sentAt, gameId, id)) throw new GameError(pickMakerWords("en").checks.unplayed);
@@ -365,8 +382,9 @@ export function checksRepository(clock: Clock, db = prisma()) {
       let unused: string | null = null;
       if (call.decision === "sent_back") {
         const back = { where: { id }, data: { state: "sent_back" as const } };
-        await (kind === "extra" ? tx.extraDraft.update(back) : tx.achievementDraft.update(back));
+        await (kind === "extra" ? tx.extraDraft.update(back) : kind === "language" ? tx.languageDraft.update(back) : tx.achievementDraft.update(back));
       } else if (kind === "extra") unused = await acceptExtra(tx, id, at);
+      else if (kind === "language") await acceptLanguage(tx, id, at);
       else await acceptAchievement(tx, id);
       // Each reason is a code. Words staff wrote for the maker stay with the answer.
       await appendRecord(tx, { actor: "person", ...press, at, action: call.decision === "accepted" ? "listing.accept" : "listing.send_back", room: "games",

@@ -33,13 +33,14 @@ async function invites([answer, studio, ...more], ctx) {
 
 /** @param {string[]} args @param {Ctx} ctx */
 async function changes(args, ctx) {
-  const at = args.indexOf("--achievement"), achievement = at < 0 ? undefined : args[at + 1];
+  // What it is about when it isn't the game itself.
+  const at = args.findIndex(arg => arg === "--achievement" || arg === "--language"), about = at < 0 ? undefined : args[at + 1];
   const [first, second, third, ...more] = at < 0 ? args : args.filter((_, i) => i !== at && i !== at + 1);
   const says = first === "ok" || first === "send-back", game = says ? second : first;
-  const right = !says ? second === undefined && at < 0 : first === "ok" ? !!game && third === undefined && at < 0 : !!game && !!third && (at < 0 || !!achievement);
+  const right = !says ? second === undefined && at < 0 : first === "ok" ? !!game && third === undefined && at < 0 : !!game && !!third && (at < 0 || !!about);
   if (!right || more.length) throw new Told(words.changesUsage);
   if (first === "send-back") {
-    const { said } = await askOrTell(ctx, "POST", path + "/changes", { json: { do: "send-back", game, words: third, ...(achievement ? { achievement } : {}) } });
+    const { said } = await askOrTell(ctx, "POST", path + "/changes", { json: { do: "send-back", game, words: third, ...(about ? { [args[at] === "--language" ? "language" : "achievement"]: about } : {}) } });
     return ctx.out(said);
   }
   const answer = await askOrTell(ctx, "GET", path + "/changes" + (game ? "?game=" + encodeURIComponent(game) : ""));

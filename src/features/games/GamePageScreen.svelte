@@ -129,7 +129,7 @@
           onshare={openShare}
           ontag={tag => visit?.("/search?q=" + encodeURIComponent(tag))} />
         <div class="column">
-          <Tile title={w.about}><p>{game.about}</p></Tile>
+          <Tile title={w.about}><p lang={game.aboutIn} dir={game.aboutIn ? "auto" : undefined}>{game.about}</p></Tile>
           {@render reviews?.()}
           {#if !store}{@render news()}{/if}
         </div>

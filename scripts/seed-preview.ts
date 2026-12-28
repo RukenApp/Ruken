@@ -33,7 +33,7 @@ import { leavers } from "../src/features/money/store/leaving.ts";
 import { r2FileStore, type R2Bucket } from "../src/lib/files/r2-store.ts";
 import { servedTypeFor } from "../src/lib/files/content-types.ts";
 import { MONEY_GAME_LIST, MONEY_LOGINS, MONEY_NAMES, moneyGame, moneyId } from "./seed-money.ts";
-import { seedRace, seedStore, storeId } from "./seed-store.ts";
+import { seedLanguages, seedRace, seedStore, storeId } from "./seed-store.ts";
 import { CREATORS, FAN_CLIPS, seedCreatorMoney, seedCreators, unchangedClips, uploadCreatorSamples } from "./seed-creators.ts";
 
 export const TEST_EMAIL_DOMAIN = "test.ruken.invalid";
@@ -1376,6 +1376,7 @@ export async function seed(db: PrismaClient, remote = false, clock: Clock = syst
   await seedCases(db, now);
   await seedStore(db, STORE_PLAYERS);
   await seedRace(db, STORE_PLAYERS);
+  await seedLanguages(db);
   await seedCreators(db, moneyGame("lantern"), moneyGame("comet"));
   await books(db, MONEY_PLAYERS, now);
   const { gameId, shape, id, key, file, metadata } = HELD_CLIP;

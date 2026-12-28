@@ -1,4 +1,5 @@
 import achievements from "../parity/achievements.json" with { type: "json" };
+import languages from "../parity/languages.json" with { type: "json" };
 import extras from "../parity/extras.json" with { type: "json" };
 import inbox from "../parity/inbox.json" with { type: "json" };
 import kit from "../parity/kit.json" with { type: "json" };
@@ -28,13 +29,15 @@ const inputs = {
   "extras picture": "game code file", "extras send": "game code", "extras take-off": "game code", "extras put-back": "game code", "extras remove": "game code",
   achievements: "game", "achievements add": "game name --code --how --secret", "achievements change": "game code --name --newCode --how --secret",
   "achievements send": "game code", "achievements retire": "game code confirm", "achievements remove": "game code",
+  languages: "game", "languages show": "game language", "languages add": "game language", "languages translate": "game language", "languages say": "game language line words",
+  "languages looks-right": "game language line", "languages send": "game language", "languages take-off": "game language", "languages remove": "game language",
   kit: "game", "kit add": "game kind name --better --code", "kit stop": "game kind code confirm",
   inbox: "game", "inbox read": "game thread", "inbox answer": "game thread --words", "inbox report": "game thread message --reason --note",
   reviews: "game", "reviews answer": "game review words", "reviews report": "game review reason --note",
   talks: "game", "talks start": "game title --body", "talks pin": "game talk on?",
   "talks close": "game talk on?", "talks report": "game talk reason --note",
   studios: "", "studios use": "studio", team: "", "team invite": "handle role?", "team take-back": "handle", "team remove": "handle",
-  changes: "game?", "changes ok": "game", "changes send-back": "game words --achievement",
+  changes: "game?", "changes ok": "game", "changes send-back": "game words --achievement --language",
   invites: "", "invites yes": "studio", "invites no": "studio",
   whoami: "", games: "", new: "name", game: "game", set: "game question value --note --marks",
   files: "game repo --branch --folder", "files list": "game", video: "game shape file",
@@ -79,7 +82,7 @@ function tool(row) {
   return { command: row.command, fields, spec: { name: row.mcp, description: row.browser, inputSchema } };
 }
 
-const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...money, ...inbox, ...talks, ...reviews, ...extras, ...achievements, ...kit, ...studios]
+const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...money, ...inbox, ...talks, ...reviews, ...extras, ...achievements, ...languages, ...kit, ...studios]
   .filter(row => row.command !== "look banner" && row.mcp && !("browserOnly" in row && row.browserOnly)).map(tool);
 
 /** @param {string} text */

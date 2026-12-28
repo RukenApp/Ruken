@@ -41,6 +41,7 @@ async function finish(people: Person[]) {
       await db.ownerAsk.deleteMany({ where: games });
       await db.gameEdit.deleteMany({ where: games });
       await db.achievementDraft.deleteMany({ where: games });
+      await db.languageDraft.deleteMany({ where: games });
       await db.$executeRaw`UPDATE "Game" SET "state" = 'taken_down', "pendingSince" = NULL, "pendingPullId" = NULL, "heldAnswers" = NULL WHERE "makerUserId" = ${studio}`;
       await db.inboxState.deleteMany({ where: { userId: { in: [studio, ...people.map(({ id }) => id)] } } });
       await db.studio.deleteMany({ where: { userId: studio } });
@@ -161,6 +162,37 @@ test("someone who can edit writes an achievement, which an Owner sends back and 
     await expect(page).toHaveURL(/\/make\?back$/);
     await openApp(leo.page, at);
     await expect(leo.page.getByText("Which marsh?")).toBeVisible();
+    await leo.button("Ask again").click();
+    await expect(leo.page.getByText("It's waiting for an Owner's OK. You can still change it.")).toBeVisible();
+    await openApp(page, at);
+    await mia.button("Yes, send it for a check").click();
+    await expect.poll(state).toBe("waiting");
+  } finally { await finish([mia, leo]); }
+});
+
+test("someone who can edit writes a language, which an Owner reads and sends for a check", async ({ page }, info) => {
+  const mia = await someone(page, info, "240", "Mia"), leo = await other(page, info, "252", "Leo");
+  try {
+    const { slug, id } = await studioOf(mia, leo), { db } = mia, at = `/make/${slug}/languages/fr`;
+    await db.studioMember.updateMany({ where: { userId: leo.id }, data: { edits: true } });
+    await db.languageDraft.create({ data: { gameId: id, code: "fr", lines: [{ from: "Run through the mossy hills.", to: "Cours dans les collines moussues.", by: "maker", seen: true }] } });
+    const state = async () => (await db.languageDraft.findFirstOrThrow({ where: { gameId: id } })).state;
+    await openApp(leo.page, at);
+    await leo.button("Ask an Owner to OK it").click();
+    await expect(leo.page.getByText("It's waiting for an Owner's OK. You can still change it.")).toBeVisible();
+    await checkClear(leo.page);
+    expect(await state()).toBe("draft");
+
+    await openApp(page, "/make");
+    await page.locator("[data-asks]").getByRole("link", { name: /Français/ }).click();
+    await expect(page).toHaveURL(at);
+    await checkClear(page);
+    await mia.button("Send it back to Leo").click();
+    await page.getByLabel("What should change?").fill("Which hills?");
+    await mia.button("Send it back").click();
+    await expect(page).toHaveURL(/\/make\?back$/);
+    await openApp(leo.page, at);
+    await expect(leo.page.getByText("Which hills?")).toBeVisible();
     await leo.button("Ask again").click();
     await expect(leo.page.getByText("It's waiting for an Owner's OK. You can still change it.")).toBeVisible();
     await openApp(page, at);

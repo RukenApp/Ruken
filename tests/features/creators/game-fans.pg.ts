@@ -5,6 +5,7 @@ import { gate, postForAddress, unlinkChannel, type GameFans } from "../../../src
 import { gamePage } from "../../../src/features/games/games.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createOffLooker } from "../../../src/lib/server/looker.ts";
+import { createOffTranslator } from "../../../src/lib/server/translator.ts";
 import { GET } from "../../../src/routes/api/games/[slug]/fan-clips/+server.ts";
 import { PUT } from "../../../src/routes/api/make/[game]/fan-clips/+server.ts";
 import { load as gameLoad } from "../../../src/routes/g/[slug]/+page.server.ts";
@@ -35,7 +36,7 @@ async function inside<T>(work: () => Promise<T>) {
 }
 const root = (production = false) => ({
   auth: { production, baseURL: url.origin, secret: "test only" }, files: new MemoryFileStore(),
-  looker: createOffLooker(), runInBackground: () => {}, privateFeed: () => null,
+  looker: createOffLooker(), translator: createOffTranslator(), runInBackground: () => {}, privateFeed: () => null,
 });
 const event = (userId: string | null, on: unknown = true, production = false, origin = url.origin, address: string = slug) => ({
   url, params: { slug: address, game: slug }, cookies: { get: () => undefined }, setHeaders: () => {},

@@ -337,6 +337,39 @@ it("makes achievements and sends them for a check through the CLI and MCP with t
   } finally { server.stop(true); }
 });
 
+it("writes a game's languages and sends them for a check through the CLI and MCP with the same requests", async () => {
+  const requests: object[] = [], base = "/api/v1/games/pond/languages", one = base + "/fr";
+  const row = { code: "fr", name: "Fran\u001b[31mçais", live: true, state: "draft", translating: false, ask: null, why: null, lines: [{ from: "Hop.", to: "Saute.", by: "maker", seen: true }, { from: "Wet", to: "Mouillé", by: "ai", seen: false }, { from: "Hats", to: null, by: "maker", seen: false }] };
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    const path = new URL(request.url).pathname, { method } = request, body = await request.text();
+    requests.push({ method, path, body: body ? JSON.parse(body) : null });
+    return Response.json(method === "GET" ? { ai: true, languages: [row] } : path.endsWith("/send") ? { ...row, state: "waiting", live: false, lines: row.lines.slice(0, 1) } : row);
+  } });
+  const shown = "fr · Français · Not finished\n  1 line to write, 1 line to look at\n  Players still read the one from before.", read = { method: "GET", path: base, body: null };
+  try {
+    const cases = [
+      ["languages pond", "list_languages", {}, [read], shown],
+      ["languages show pond fr", "show_language", { language: "fr" }, [read], `${shown}\n1. Hop.\n   Saute.\n2. Wet\n   Mouillé (our AI wrote it, look at it)\n3. Hats\n   (nothing yet)`],
+      ["languages add pond fr", "add_language", { language: "fr" }, [{ method: "POST", path: base, body: { language: "fr" } }], shown],
+      ["languages translate pond fr", "translate_language", { language: "fr" }, [{ method: "POST", path: one + "/translate", body: {} }], shown],
+      ["languages say pond fr 3 Chapeaux", "write_language_line", { language: "fr", line: 3, words: "Chapeaux" }, [read, { method: "PATCH", path: one, body: { from: "Hats", to: "Chapeaux" } }], "Hats\n  Chapeaux\n" + shown],
+      ["languages looks-right pond fr 2", "approve_language_line", { language: "fr", line: 2 }, [read, { method: "PATCH", path: one, body: { from: "Wet" } }], shown],
+      ["languages send pond fr", "send_language", { language: "fr" }, [{ method: "POST", path: one + "/send", body: {} }], "fr · Français · Waiting for a check\n  1 line, all looked at" + asked],
+      ["languages take-off pond fr", "take_language_off", { language: "fr" }, [{ method: "POST", path: one + "/take-off", body: {} }], shown],
+      ["languages remove pond fr", "remove_language", { language: "fr" }, [{ method: "DELETE", path: one, body: {} }], "Deleted. What players read stays."],
+    ] as const;
+    for (const [command, , , wanted, text] of cases) {
+      expect(await cli(server.port!, command), command).toBe(text + "\n");
+      expect(requests.splice(0), command).toEqual([...wanted]);
+    }
+    const wrong = [["add_language", {}], ["show_language", { language: "de" }], ["write_language_line", { language: "fr", line: 4, words: "Non" }], ["approve_language_line", { language: "fr", line: 0 }]] as const;
+    const replies = await tools(server.port!, [...cases.map(([, name, args]) => [name, args] as const), ...wrong]);
+    expect(replies.splice(0, cases.length).map(reply => [reply.isError, reply.content[0].text])).toEqual(cases.map(one => [false, one[4]]));
+    expect(replies.map(reply => reply.isError)).toEqual(wrong.map(() => true));
+    expect(requests.filter(one => (one as { method: string }).method !== "GET")).toEqual(cases.flatMap(([, , , wanted]) => wanted.filter(({ method }) => method !== "GET")));
+  } finally { server.stop(true); }
+});
+
 it("lists, adds and stops stats and events through the CLI and MCP with the same requests, and asks before it stops one", async () => {
   const requests: object[] = [];
   const base = "/api/v1/games/pond/signals", code = "best-time";
@@ -408,7 +441,7 @@ it("sees studios, a team and invites through the CLI and MCP, and changes them w
 it("reads what needs an Owner's OK through the CLI and MCP, and says yes only to what it just showed", async () => {
   const requests: string[] = [], path = "/api/v1/studios/changes", seen = "2026-12-28T01:00:00.000Z", none = "Nothing in this studio needs an Owner's OK.";
   const detail = { title: "Leo changed Moss Run's page", seen, lines: [{ label: "What it's about", before: "Moss.", after: "Windy moss." }, { label: "Pictures", before: null, after: "2 new pictures" }] };
-  let changes: object[] = [{ title: detail.title, game: "moss-run", achievement: null, back: null }, { title: 'Leo wrote "Dry feet" for Moss Run', game: "moss-run", achievement: "dry-feet", back: null }, { title: 'Mia sent back "Fog"', game: "moss-run", achievement: "fog", back: "Which fog?" }];
+  let changes: object[] = [{ title: detail.title, game: "moss-run", achievement: null, back: null }, { title: 'Leo wrote "Dry feet" for Moss Run', game: "moss-run", achievement: "dry-feet", back: null }, { title: "Leo wrote Français for Moss Run", game: "moss-run", achievement: null, language: "fr", back: null }, { title: 'Mia sent back "Fog"', game: "moss-run", achievement: "fog", back: "Which fog?" }];
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
     const { pathname, search } = new URL(request.url), body = request.method === "GET" ? "" : await request.text();
     requests.push([request.method, pathname + search, body].join(" ").trim());
@@ -416,11 +449,12 @@ it("reads what needs an Owner's OK through the CLI and MCP, and says yes only to
   } });
   const run = "npx ruken", shown = `${detail.title}\n  What it's about\n    before: Moss.\n    now:    Windy moss.\n  Pictures: 2 new pictures`;
   const cases = [
-    ["changes", "list_changes", {}, [`GET ${path}`], `${detail.title} · see it with ${run} changes moss-run\nLeo wrote "Dry feet" for Moss Run · send it with ${run} achievements send moss-run dry-feet\nMia sent back "Fog" · Which fog?`],
+    ["changes", "list_changes", {}, [`GET ${path}`], `${detail.title} · see it with ${run} changes moss-run\nLeo wrote "Dry feet" for Moss Run · send it with ${run} achievements send moss-run dry-feet\nLeo wrote Français for Moss Run · read it with ${run} languages show moss-run fr, and send it from ruken.io\nMia sent back "Fog" · Which fog?`],
     ["changes moss-run", "list_changes", { game: "moss-run" }, [`GET ${path}?game=moss-run`], `${shown}\nSay yes with ${run} changes ok moss-run, or ${run} changes send-back moss-run "what to change".`],
     ["changes ok moss-run", "ok_change", { game: "moss-run" }, [`GET ${path}?game=moss-run`, `POST ${path} {"do":"ok","game":"moss-run","seen":"${seen}"}`], `${shown}\nSent Moss Run for a check.`],
     ["changes send-back moss-run Why?", "send_change_back", { game: "moss-run", words: "Why?" }, [`POST ${path} {"do":"send-back","game":"moss-run","words":"Why?"}`], "Sent back."],
     ["changes send-back moss-run Why? --achievement dry-feet", "send_change_back", { game: "moss-run", words: "Why?", achievement: "dry-feet" }, [`POST ${path} {"do":"send-back","game":"moss-run","words":"Why?","achievement":"dry-feet"}`], "Sent back."],
+    ["changes send-back moss-run Why? --language fr", "send_change_back", { game: "moss-run", words: "Why?", language: "fr" }, [`POST ${path} {"do":"send-back","game":"moss-run","words":"Why?","language":"fr"}`], "Sent back."],
   ] as const;
   try {
     for (const [command, name, args, asked, text] of cases) {

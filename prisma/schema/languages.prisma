@@ -1,0 +1,44 @@
+// The languages a maker adds for their own game (slice 4b): a game's page, updates, achievements and store in other words than its English
+// ones. Each line is kept beside the English it says, so English that changes since has no line here and shows as it is.
+
+/// A language as a person at Ruken accepted it. It is the only table a player's read touches. SQL: CHECK "GameLanguage_code_check".
+model GameLanguage {
+  id         String   @id @default(cuid(2))
+  gameId     String
+  /// As in languages.json, such as pt-BR. Never en: the maker's own words are the English ones.
+  code       String
+  /// [{ "from": the English, "to": what players read }]
+  words      Json
+  acceptedAt DateTime @db.Timestamptz
+
+  game  Game           @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  draft LanguageDraft?
+
+  @@unique([gameId, code])
+}
+
+/// A new language, or a change to one that players read (`languageId`). No player ever reads this table. `version` goes up with each send.
+/// SQL: CHECKs "LanguageDraft_code_check" and "LanguageDraft_sent_check" (one that was sent says when).
+model LanguageDraft {
+  id         String     @id @default(cuid(2))
+  gameId     String
+  languageId String?    @unique
+  code       String
+  /// [{ "from": the English, "to": null until it is written, "by": "ai" or "maker", "seen": whether the maker looked at it }]
+  lines      Json
+  /// When our AI was last asked for the lines nobody wrote yet, while it is at work. Null once it answered.
+  askedAiAt  DateTime?  @db.Timestamptz
+  /// It didn't answer, or not with every line.
+  aiFailed   Boolean    @default(false)
+  state      DraftState @default(draft)
+  version    Int        @default(0)
+  sentAt     DateTime?  @db.Timestamptz
+  createdAt  DateTime   @default(now()) @db.Timestamptz
+  updatedAt  DateTime   @updatedAt @db.Timestamptz
+
+  game     Game          @relation(fields: [gameId], references: [id], onDelete: Restrict)
+  language GameLanguage? @relation(fields: [languageId], references: [id], onDelete: Restrict)
+  ownerAsk OwnerAsk?
+
+  @@unique([gameId, code])
+}

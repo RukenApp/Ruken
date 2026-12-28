@@ -18,6 +18,7 @@ enum ExtraCheckoutState {
 enum ListingKind {
   extra
   achievement
+  language
 }
 
 enum ListingDecision {
@@ -104,8 +105,8 @@ model ExtraCheckout {
   openedAt          DateTime           @db.Timestamptz
   paidAt            DateTime?          @db.Timestamptz
 
-  user          User           @relation(fields: [userId], references: [id], onDelete: Restrict)
-  extra         GameExtra      @relation(fields: [extraId], references: [id], onDelete: Restrict)
+  user           User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  extra          GameExtra       @relation(fields: [extraId], references: [id], onDelete: Restrict)
   /// One at most: `checkoutId` is unique there. Prisma would want a second unique index to say so.
   extraPurchases ExtraPurchase[]
 
@@ -140,7 +141,7 @@ model ExtraPurchase {
   @@index([gameId, boughtAt])
 }
 
-/// A person at Ruken's answer about one version of an extra or an achievement. `listingId` is the draft's id, which has no foreign
+/// A person at Ruken's answer about one version of an extra, an achievement or a language. `listingId` is the draft's id, which has no foreign
 /// key because an accepted draft is deleted. Added, never changed or deleted, as ExtraPurchase is.
 /// SQL: CHECK "ListingCheck_note_check" (500).
 model ListingCheck {

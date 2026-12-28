@@ -1374,6 +1374,7 @@ export function finishDeletion(
     const theirs = { game: { makerUserId: userId } };
     await tx.extraDraft.deleteMany({ where: theirs });
     await tx.achievementDraft.deleteMany({ where: theirs });
+    await tx.languageDraft.deleteMany({ where: theirs });
     await stopSelling(tx, userId, now);
     await tx.gameSignal.updateMany({ where: theirs, data: { stopped: true } });
     await takeGamesOff(tx, userId);

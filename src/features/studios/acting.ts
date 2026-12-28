@@ -12,10 +12,10 @@ const WORK = /^\/(?:api\/)?make(?:\/|$)|^\/api\/inbox\/studio$|^\/api\/v1\/(?:ga
 /** All that someone who can see numbers may open, and only to read it. A new address is shut to them until it is named here. */
 const NUMBERS = /^\/make$|^\/make\/\[game\]$|^\/(?:api\/)?make\/\[game\]\/(?:numbers|reviews)(?:\/|$)|^\/api\/v1\/games$|^\/api\/v1\/games\/\[game\]\/(?:numbers|reviews)$/;
 /**
- * What someone who can edit may open and change besides: what players read and see of a game, its updates, achievements and talks, and asking an
+ * What someone who can edit may open and change besides: what players read and see of a game, its updates, achievements, languages and talks, and asking an
  * Owner. Not its files, prices, playtesters or signals, nor adding a game or taking one off. The features refuse what an address alone can't tell.
  */
-const EDIT = /^\/make\/\[game\]\/(?:\[question=question\]|achievements|check|clips|kit|page|play|report|talks)(?:\/|$)|^\/make\/inbox$|^\/api\/inbox\/studio$|^\/api\/make\/\[game\]\/(?:answers|clips|pictures|look|send|state|updates|achievements|talks)(?:\/|$)|^\/api\/v1\/games\/\[game\](?:$|\/(?:clips|pictures|look|banner|colours|updates|achievements|send|state|talks|videos|waiting)(?:\/|$))/;
+const EDIT = /^\/make\/\[game\]\/(?:\[question=question\]|achievements|check|clips|kit|languages|page|play|report|talks)(?:\/|$)|^\/make\/inbox$|^\/api\/inbox\/studio$|^\/api\/make\/\[game\]\/(?:answers|clips|pictures|look|send|state|updates|achievements|languages|talks)(?:\/|$)|^\/api\/v1\/games\/\[game\](?:$|\/(?:clips|pictures|look|banner|colours|updates|achievements|languages|send|state|talks|videos|waiting)(?:\/|$))/;
 
 /**
  * Which studio someone acts for at this address. At a game's own it is the studio that made it, whichever they work in now.
