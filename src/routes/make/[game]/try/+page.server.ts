@@ -20,5 +20,5 @@ export const load: PageServerLoad = async event => {
   const links = tries(event.locals.root);
   if (!links.has(game)) redirect(303, "/make/" + game.slug);
   const { token, until } = await links.linkOf(game);
-  return { menu: false, slug: game.slug, name: game.name, link: event.url.origin + tryPath(token), stopped: !until, playtesters: links.toPlaytesters(game) };
+  return { menu: false, slug: game.slug, name: game.name, link: event.url.origin + tryPath(token), stopped: !until, playtesters: links.toPlaytesters(game), studio: !!event.locals.studio };
 };

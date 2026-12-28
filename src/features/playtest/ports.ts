@@ -3,7 +3,7 @@ import type { GamePage } from "../games/games.browser.ts";
 import type { Friend } from "../sends/sends.browser.ts";
 import type { LookRow } from "./look.ts";
 
-export type Player = Pick<Viewer, "userId" | "ageBand">;
+export type Player = Pick<Viewer, "userId" | "ageBand" | "teams">;
 export type PlayerAction = "ask" | "leave" | "withdraw";
 export type Decision = "yes" | "no" | "stop";
 export type MakerAction = { asking: boolean } | { link: "get" | "new" } | { action: Decision; id: string };

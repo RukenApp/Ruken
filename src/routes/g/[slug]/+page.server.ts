@@ -1,4 +1,5 @@
 import { openThreadId } from "../../../features/gethelp/gethelp.ts";
+import { ownsAs } from "../../../features/accounts/accounts.ts";
 import { gate } from "../../../features/creators/creators.ts";
 import { checksMessages } from "../../../features/looks/looks.ts";
 import { pageActions } from "../../../features/actions/actions.ts";
@@ -19,7 +20,7 @@ export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
   const adult = game.state === "ready" && game.age === "age_18";
   const result = adult && locals.viewer && url.searchParams.has("checked") ? await checkResult(locals.viewer) : undefined;
   const editor = game.state === "ready" && locals.viewer && url.searchParams.get("edit") === "1"
-    ? await themeEditor(params.slug, locals.viewer.userId) : null;
+    ? await themeEditor(params.slug, ownsAs(locals.viewer)) : null;
   const first = async () => withBadges(await feedOf(locals.root).pageForSlug(params.slug, ...await feedViewer(locals)), locals);
   const now = new Date(systemClock.epochMs());
   const soon = game.state === "ready" && !!game.released && game.released > now;
@@ -28,7 +29,7 @@ export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
   const [look, behind, actions, reviews, talks, thread, aiChecks, store] = await Promise.all([
     game.state === "ready" ? playtests(locals.root).viewOf(params.slug, locals.viewer) : null,
     game.state === "ready" && !editor && !adult ? first() : null,
-    game.state === "ready" && !editor ? pageActions(params.slug, locals.viewer?.userId) : null,
+    game.state === "ready" && !editor ? pageActions(params.slug, locals.viewer) : null,
     game.state === "ready" && !editor ? reviewsSlot(params.slug, locals) : null,
     game.state === "ready" && !editor ? talksSlot(params.slug, locals) : null,
     game.state === "ready" && !editor && locals.viewer ? openThreadId(locals.viewer, params.slug) : null,

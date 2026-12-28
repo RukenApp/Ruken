@@ -22,7 +22,7 @@ const userId = "seed-maker-pixel";
 const game = GAMES[0];
 const root = { github: null, auth: { baseURL: "https://example.test", production: false, secret: "synthetic" },
   files: new MemoryFileStore() };
-const locals = { root, viewer: { userId } };
+const locals = { root, viewer: { userId }, person: { userId } };
 const request = async (work: () => Promise<void>) => databasePerRequest(() => database.prisma, () => {})({
   event: {} as never, resolve: async () => { await work(); return new Response(); },
 });

@@ -1,7 +1,10 @@
 import { systemClock } from "../../lib/clock.ts";
+import { isTheirs, type Viewer } from "../accounts/accounts.browser.ts";
 
 export interface PlayViewer {
   userId: string;
+  /** The studios they are on the team of. Playing a game of theirs is playing your own. */
+  teams?: Viewer["teams"];
   isStaff: boolean;
   isPlaytester?: boolean;
   /** They came by the game's try link, so a playtester gets its newest files. */
@@ -34,10 +37,10 @@ export type PlayBasis = "own_game" | "staff" | "free_game" | "playtest" | "membe
 // Only member plays count for pay. A member's own game, staff play and free play take precedence.
 export function playBasis({ game, viewer }: {
   game: Pick<PlayGame, "freeToPlay" | "makerUserId">;
-  viewer: Pick<PlayViewer, "userId" | "isStaff" | "isMember" | "isPlaytester"> | null;
+  viewer: Pick<PlayViewer, "userId" | "teams" | "isStaff" | "isMember" | "isPlaytester"> | null;
 }): PlayBasis | null {
   if (!viewer) return null;
-  if (viewer.userId === game.makerUserId) return "own_game";
+  if (isTheirs(viewer, game.makerUserId)) return "own_game";
   if (viewer.isStaff) return "staff";
   if (game.freeToPlay) return "free_game";
   if (viewer.isPlaytester) return "playtest";

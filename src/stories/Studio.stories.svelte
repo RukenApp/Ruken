@@ -2,7 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import upright from "./clips/ladder/tall/poster.jpg";
   import wide from "./clips/ladder/wide/poster.jpg";
-  import { CheckList, MachineReport, FixList, AcceptedScreen, GameHome, ReviewsRoom, TalksRoom, GamePageRoom, UpdatePost, ClipsRoom, NumbersRoom,
+  import { CheckList, MachineReport, FixList, AcceptedScreen, GameHome, GameLooks, ReviewsRoom, TalksRoom, GamePageRoom, UpdatePost, ClipsRoom, NumbersRoom,
     MakerDeal, QuestionScreen, StudioInbox, StudioHome, YourGames } from "../features/studio/studio.browser.ts";
 
   const { Story } = defineMeta({ title: "Studio/Adding a game" });
@@ -70,6 +70,12 @@
   { name: "Frog Inn", slug: "frog-inn", mark: "waiting", next: null },
   { name: "Night Lap", slug: "night-lap", mark: "draft", next: "about" },
 ]} /></Story>
+<Story asChild name="YourGames in their own studio"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }]} studio={{ id: null, role: null }} /></Story>
+<Story asChild name="YourGames in a studio they own"><YourGames {visit} {...maker} rows={[]} studio={{ id: "a".repeat(24), role: "owner" }} /></Story>
+<Story asChild name="YourGames where they see numbers"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }]} studio={{ id: "a".repeat(24), role: "numbers" }} /></Story>
+<Story asChild name="YourGames where they see numbers and no game is"><YourGames {visit} {...maker} rows={[]} studio={{ id: "a".repeat(24), role: "numbers" }} /></Story>
+<Story asChild name="StudioHome in a studio"><StudioHome {visit} count={0} name="Pixel Fern" studios="Your studios" /></Story>
+<Story asChild name="StudioHome where they see numbers"><StudioHome {visit} count={3} name="Pixel Fern" studios="Your studios" looks /></Story>
 <Story asChild name="q-maker"><YourGames {visit} {...maker} rows={[]} first /></Story>
 <Story asChild name="MakerDeal"><MakerDeal slug={initial.slug} /></Story>
 <Story asChild name="q-name"><QuestionScreen {visit} question="name" {initial} /></Story>
@@ -104,6 +110,8 @@
 <Story asChild name="golive"><AcceptedScreen {game} count={8} sample /></Story>
 <Story asChild name="live"><GameHome {game} store={{ selling: 3, waiting: 1, closed: null }} awards={{ live: 12, waiting: 2 }} /></Story>
 <Story asChild name="live with files to try"><GameHome {game} trying /></Story>
+<Story asChild name="live for someone who sees numbers"><GameLooks {game} /></Story>
+<Story asChild name="waiting for someone who sees numbers"><GameLooks game={{ ...game, state: "waiting" }} /></Story>
 <Story asChild name="live after its playtest"><GameHome {game} testing={false} /></Story>
 <Story asChild name="live playing now off"><GameHome {game} pulse="off" /></Story>
 <Story asChild name="live fans"><GameHome {game} fans={{ kind: "both", on: true, count: 12 }} pulse="off" /></Story>
@@ -154,6 +162,7 @@
 <Story asChild name="StudioInbox what Ruken decided"><StudioInbox inbox={{ ...inbox, notices }} show="everything" /></Story>
 <Story asChild name="StudioInbox only what Ruken decided"><StudioInbox inbox={{ ...inbox, notices, rows: [] }} show="news" /></Story>
 <Story asChild name="StudioInbox an extra passed and an achievement came back"><StudioInbox inbox={{ ...inbox, notices: [...listings, notices[2]!] }} show="everything" /></Story>
+<Story asChild name="StudioInbox someone joined the team"><StudioInbox inbox={{ ...inbox, notices: [{ ...notices[0]!, id: "leo", kind: "joined", title: "Leo joined the team" }] }} show="everything" /></Story>
 <Story asChild name="StudioInbox news it has no words for"><StudioInbox inbox={{ ...inbox, notices: [...["new_kind", "constructor"].map(kind => ({ ...notices[0]!, id: kind, kind: kind as "appeal_kept" })), notices[2]!] }} show="everything" /></Story>
 <Story asChild name="StudioInbox creator money"><StudioInbox inbox={{ ...inbox, rows: [] }} money={creatorMoney} show="everything" /></Story>
 <Story asChild name="StudioInbox money"><StudioInbox inbox={{ ...inbox, notices: [notices[2]!] }} {money} show="everything" /></Story>

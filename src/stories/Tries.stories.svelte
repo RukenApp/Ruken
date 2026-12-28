@@ -10,5 +10,6 @@
 
 <Story asChild name="preview"><TryFirst {...first} /></Story>
 <Story asChild name="preview for the maker alone"><TryFirst {...first} playtesters={false} /></Story>
+<Story asChild name="preview for a studio"><TryFirst {...first} studio /></Story>
 <Story asChild name="preview old"><TryFirst {...first} stopped /></Story>
 <Story asChild name="preview long"><TryFirst {...first} name={long} /></Story>

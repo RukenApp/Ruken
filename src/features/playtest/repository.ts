@@ -17,7 +17,7 @@ const fields = {
 export const untilSql = (now: Date, opensAt: Date | null) => Prisma.sql`CASE WHEN g."releasedAt" IS NULL THEN ${opensAt === null || now < opensAt} ELSE g."releasedAt" > ${now} END`;
 
 export async function inviteFriend(userId: string, id: string, slug: string, to: string, opensAt: Date | null,
-  clock = systemClock) {
+  clock = systemClock, personId = userId) {
   const kind = "playtest-invite";
   let friend: { userId: string } | null = null;
   return receipted({
@@ -25,7 +25,7 @@ export async function inviteFriend(userId: string, id: string, slug: string, to:
     // Finish request-connection reads before the receipt transaction takes the connection.
     limit: async () => {
       const check = await actionLimit(createRateLimiter(prisma(), clock), userId);
-      if (check.allowed) friend = await friendOf(userId, to);
+      if (check.allowed) friend = await friendOf(personId, to);
       return check;
     },
   }, async (tx, now) => {
@@ -56,7 +56,7 @@ export function playtestRepository(withHandles = false): PlaytestStore {
         where: {
           id: { in: ids }, state: "live", playtestAsking: true, ageRating: { in: visibleAges(viewer) },
           OR: [{ releasedAt: { gt: now } }, ...undated ? [{ releasedAt: null }] : []],
-          ...(viewer && { makerUserId: { not: viewer.userId },
+          ...(viewer && { makerUserId: { notIn: [viewer.userId, ...(viewer.teams ?? []).map(team => team.id)] },
             playtesters: { none: { userId: viewer.userId, state: { in: ["in", "removed"] } } } }),
         },
         select: { id: true },

@@ -34,7 +34,7 @@ A maker wants to play their game on a real phone, and let playtesters try the ne
 
 ### Not here
 
-The team (after piece A, through `gameForMaker`), and trying an older version (piece B).
+Trying an older version (piece B).
 
 ## The guides
 

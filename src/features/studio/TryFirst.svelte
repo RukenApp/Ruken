@@ -11,10 +11,11 @@
   import { pickTryWords } from "../../lib/words/tries/index.ts";
   import "./studio.css";
 
-  let { slug, name, link, stopped, playtesters }: {
+  let { slug, name, link, stopped, playtesters, studio = false }: {
     slug: string; name: string; link: string; /** Its 7 days are over. */ stopped: boolean;
     /** Whether its playtesters can open it too: only a game that passed its first check and isn't out has any. */
     playtesters: boolean;
+    /** Whether a studio made it, whose Owners can all open it. */ studio?: boolean;
   } = $props();
   const w = pickTryWords(getWords().locale);
   /** As someone would type it. */
@@ -28,7 +29,7 @@
   <div class="two">
     <div class="stack">
       <h1>{w.title}</h1>
-      <p>{w.lede(name)} {playtesters ? w.team : w.you} {w.days}</p>
+      <p>{w.lede(name)} {(studio ? w.owners : w)[playtesters ? "team" : "you"]} {w.days}</p>
       {#if stopped}
         <div class="panel group" role="status"><b>{w.stopped}</b><p>{w.renew}</p></div>
         <form method="post" action="?/new" use:enhance={() => {

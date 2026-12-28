@@ -58,7 +58,7 @@ export async function reportLocked(caseId: string, number: string, by: Decider, 
  * key, never through a page, and after the check, so one that lands meanwhile counts. Once a key was locked, its check is asked
  * again: the first answer can be from before a wrong call put the check back, when there was none and the picture looked public.
  */
-export async function mediaAccess(key: string, viewerId: string | null, isStaffSession: boolean): ReturnType<typeof accessByCheck> {
+export async function mediaAccess(key: string, viewerId: string | readonly string[] | null, isStaffSession: boolean): ReturnType<typeof accessByCheck> {
   const access = await accessByCheck(key, viewerId, isStaffSession);
   if (!access) return null;
   const ends = await lockEnds(key);

@@ -1,4 +1,5 @@
 import { systemClock } from "../../lib/clock.ts";
+import { ownsAs } from "../accounts/accounts.ts";
 import { createGames, GameError, ownGameOr404, testPlayPullId, type MakerGame } from "../games/games.ts";
 import { eligible } from "./eligible.ts";
 import { playtests } from "./service.ts";
@@ -37,6 +38,18 @@ export function tries({ opensAt }: { opensAt: Date | null }, now = new Date(syst
   const shown = ({ token, madeAt }: { token: string; madeAt: Date }): TryLink => ({ token, until: lasts(madeAt) });
   const make = async (gameId: string, old?: string) => shown(await store.make(gameId, { token: newToken(), madeAt: now }, old));
 
+  /** The game, for whoever made it: the person, or a studio they own. This address isn't in Studio, so nobody acts for one here yet. */
+  async function ownGame(slug: string, viewer: Player) {
+    for (const userId of ownsAs(viewer)) {
+      const game = await ownGameOr404(createGames(), slug, userId).catch((cause: unknown) => {
+        if (cause instanceof GameError && cause.status === 404) return null;
+        throw cause;
+      });
+      if (game) return game;
+    }
+    return null;
+  }
+
   return {
     /** Whether a game has files to try, and whether its playtesters may. */
     has: (game: MakerGame) => testPlayPullId(game) !== null,
@@ -55,10 +68,7 @@ export function tries({ opensAt }: { opensAt: Date | null }, now = new Date(syst
       const row = TOKEN.test(token) ? await store.find(token) : null;
       if (!row) return { to: "stopped" };
       const { slug, state } = row.game;
-      const own = await ownGameOr404(createGames(), slug, viewer.userId).catch((cause: unknown) => {
-        if (cause instanceof GameError && cause.status === 404) return null;
-        throw cause;
-      });
+      const own = await ownGame(slug, viewer);
       if (!lasts(row.madeAt)) return own ? { to: "renew", slug } : { to: "stopped" };
       if (own) return { to: testPlayPullId(own) ? "own" : "renew", slug };
       if (state !== "live") return { to: "missing" };

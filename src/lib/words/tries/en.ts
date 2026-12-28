@@ -6,6 +6,8 @@ export const words = {
   lede: (game: string) => `Play ${game} exactly as players will, on any phone or computer.`,
   team: "Only you and your playtesters can open this link.",
   you: "Only you can open this link.",
+  /** The same two for a studio's game. */
+  owners: { team: "Only you, the other Owners and your playtesters can open this link.", you: "Only you and the other Owners can open this link." },
   days: "It works for 7 days.",
   stopped: "This link stopped working",
   renew: "Try links work for 7 days. Make a new one to share.",

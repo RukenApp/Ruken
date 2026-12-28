@@ -1,4 +1,5 @@
 import type { RequestHandler } from "./$types";
+import { worksAs } from "../../../../features/accounts/accounts.ts";
 import { empty, inboxLimit, isoDate, markSeen, noStore } from "../../../../features/inbox/inbox.ts";
 
 async function readMoment(request: Request) {
@@ -38,6 +39,8 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
   if (!limit.allowed) return empty(429, limit.retryAfterSeconds);
   const asOf = await readMoment(request);
   if (!asOf) return empty(400);
-  await markSeen(locals.viewer, asOf.at, undefined, asOf.studio);
+  // The Studio inbox is the studio's they work in now.
+  const reader = asOf.studio ? { ...locals.viewer, userId: worksAs(locals.viewer) } : locals.viewer;
+  await markSeen(reader, asOf.at, undefined, asOf.studio);
   return empty(204);
 };

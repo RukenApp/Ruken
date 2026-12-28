@@ -54,7 +54,7 @@ async function expectPrivate(key: string) {
 
 it("checks ownership and length before consuming any bytes", async () => {
   await request(async () => {
-    expect(await themeEditor(slug, "other")).toBeNull();
+    expect(await themeEditor(slug, ["other"])).toBeNull();
     for (const body of ["{}", png]) {
       for (const [who, length, status] of [["other", 0, 404], [makerUserId, 0, 411], [makerUserId, 5000001, 413]] as const) {
         const sent = post(body, who, length);
@@ -85,13 +85,13 @@ it("hides unapproved banners, handles rejection, and returns the old public key 
     expect(first.heldBannerKey).toStartWith("pictures/" + publicId + "/");
     await expectPrivate(first.heldBannerKey!);
     expect(await gamePage(slug, null)).toMatchObject({ banner: "/media/" + old });
-    expect(await themeEditor(slug, makerUserId)).toMatchObject({ held: true });
+    expect(await themeEditor(slug, [makerUserId])).toMatchObject({ held: true });
     const removed = await applyDecision(id, { decision: "sent_back", state: "live", parts: ["page_look"], pullId, seen: first.changedAt });
     expect(removed).toEqual([first.heldBannerKey!]);
     expect((await row()).heldBannerKey).toBeNull();
     expect((await media(first.heldBannerKey!, { userId: makerUserId, isStaff: false })).status).toBe(404);
     for (const key of removed) await files.delete(key);
-    expect(await themeEditor(slug, makerUserId)).toMatchObject({ held: false, rejected: true });
+    expect(await themeEditor(slug, [makerUserId])).toMatchObject({ held: false, rejected: true });
     expect((await post(png).answer).status).toBe(204);
     const next = await row();
     expect(await files.head(first.heldBannerKey!)).toBeNull();
@@ -141,7 +141,7 @@ it("drops the held key on take-off and prevents further edits", async () => {
     await expectPrivate(picture.key);
     await files.put(before.bannerKey!, png);
     await expectPrivate(before.bannerKey!);
-    expect(await themeEditor(slug, makerUserId)).toBeNull();
+    expect(await themeEditor(slug, [makerUserId])).toBeNull();
     expect((await post(png).answer).status).toBe(404);
   });
 });

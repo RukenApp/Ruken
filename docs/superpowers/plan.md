@@ -125,6 +125,20 @@ The checks below cover the merged implementation and preview flows (spec PR 111)
 - [x] Make it yours: the maker's own colours, title font and banner on their game page
 - [x] Playtests, as V1 (spec section 3, 00:10 UTC): Ask to playtest, the maker's Playtesters page with invite link, Let them play and Stop; playtesters play free until Ruken opens
 
+**Slice 4b: Studios, versions, and the rest of Studio** (the drawn Studio pages Slice 4 put off, [section 14.2 of its spec](specs/2026-12-19-slice-4-makers-design.md#142-scope-rulings-planmd-rows-tagged-slice-4-that-lines-112123-do-not-name); this list was missing until 2026-12-27, when the owner said "Do the 4b skipped actions". It runs beside Slice 11.5)
+
+Four pieces can be built side by side now. The other four wait for the piece named on their line. The picture of record is `studio.html`.
+- [ ] **A. Studios with several people** (now): its team (`#team`), the invite and saying yes to it (`#joinstudio`), Owner and Can see numbers, switching and starting another studio (`#games.switchp`), leaving and handing over (`.leavep`), and a deleted maker's studio going to someone else on its team first. Then who is on the team on the studio's public page, and `studios`, `team` and `invites` in the terminal. A studio is an account of its own that nobody signs in to, and a person's own page stays theirs. The rooms on the studio's own page (`#studiohome`) come with G, which gives it more than the team. The owner said yes to its Privacy lines on 2026-12-27. It stays shut in production (`STUDIOS_SINCE`) until those lines are on the page, a studio on hold tells its Owners and lets them ask for another look, and what a page saves names the studio it was opened for (two tabs can work in two studios). Left for later: moving a game someone already has into a studio, and saying who shares a studio's money before money opens
+- [ ] **B. Files and versions** (now): a .zip from your computer (`#q-files.zip`, `#r-version`), then every version you sent with go back and go forward (`#versions`). `files ./game.zip` and `versions`
+- [x] **C. Try it first, and the guides** (PR 337): the try link for the team and playtesters with its bar (`#preview`, game page `#soon.trylink`), the short guide, and the engine guides for custom web, Godot, Unity, Unreal, GameMaker and Bevy. A studio's Owners open it too
+- [ ] **D. Deeper numbers** (now): from the feed to playing, each clip, coming back, where players came from, what they played on, countries, and the spreadsheet (`#r-numbers`). A group under 10 is never shown. New things Ruken keeps wait for the owner's yes to their Privacy lines before production keeps them
+- [ ] **E. Languages** (after B's .zip part, so five builds don't run at once; it needs nothing from the others): the game page in other languages, drafted by AI and looked over by the maker (`#langs`, `#langcheck`). The AI stays off in production until the owner's Gate 3 yes
+- [ ] **F. An Owner's OK** (after A): the Can edit role, a change waiting for an Owner, saying yes or sending it back (`#okchange`). `changes` in the terminal
+- [ ] **G. History, keys and notices** (after F): every change with See it and Undo (`#history`), AI helpers and keys with a role, and sending from GitHub by itself (`#agent`, which also needs B), and What we tell you about (`#notify`). `history`, `keys` and `notices`
+- [ ] **H. Versions players pick from** (after B): the Uncensored version and any other, each with its own files, name and age answers (`#q-files.edition`, `#versions.editions`, game page `#ruken.editions`)
+
+Not part of it: bundles, sales, prices by country, engine packages and saves on every device, which Slice 9 ruled out; the verified tick, which is Gate 3.
+
 **Slice 5: Actions, Followed, sends, Your turn**
 - [x] As V1: follow a game; Your games (Continue, recently played, hours, what you own, your wishlist); Your feed (`/me/feed`); Report on reviews, replies and talks
 - [x] Game page data V1's database lacks (section 5): player reviews (a new name, since V1's `GameReview` is the staff review); talks with replies; reports on reviews and replies
@@ -237,9 +251,41 @@ The ticks cover code on the joined branch. All production gates remain shut. Pay
 - [ ] A visual audit of every screen against its mockup. Each looks as identical as possible, unless it can't be made to
 - [ ] A whole-codebase refactor audit, then the refactors
 
+**Slice 11.6: Ruken in seven more languages** (owner, 2026-12-27 21:17 UTC; before public launch. It was in section 6 until then)
+
+Spanish (`es`), Brazilian Portuguese (`pt-BR`), Japanese (`ja`), Korean (`ko`), Simplified Chinese (`zh-Hans`), French (`fr`) and Russian (`ru`) beside English. Brazilian and Simplified are our reading; the owner may say otherwise. This is Ruken's own words. A maker's game page in other languages is Slice 4b's Languages piece.
+
+Slice 4b's pieces are listed in PR #340, and the audit fixes are the shared causes and the high findings of Slice 11.5's visual audit.
+
+Setup, in six pieces. A, B, D and E can run beside each other now. C waits for team studios (Slice 4b's piece A), which changes the same accounts files. F waits for Slice 4b, which changes the same games files.
+- [ ] **A. Load one language.** Today `import.meta.glob(..., { eager: true })` in `src/lib/words/index.ts` and each folder's `index.ts` puts every language in the page's script, and `src/lib/ui/words.ts` always brings English. A person downloads only their own language, on the first page and on every later one, and no size limit goes up. The Language card lists names without loading the files. The file name rule takes `zh-Hans.ts`. `pt` and `pt-PT` get `pt-BR`; `zh`, `zh-CN` and `zh-SG` get `zh-Hans`; `zh-TW`, `zh-HK` and `zh-Hant` go on to the person's next language (`languages.test.ts` expects `pt-PT` to get English today; that changes on purpose). The server can still pick any language at once. Owns every `index.ts` under `src/lib/words/`, and one line of `format.ts`: `release()` is handed its word for Central Time instead of calling `pickMakerWords()`
+- [ ] **B. Grammar.** Words that change with a number go through `Intl.PluralRules` in place of `=== 1`, in the words files and in the features (Russian has more than two forms). `relative-time.ts` speaks the person's language; its English is typed into the code. `localeOf()` stops adding a country to a language that has one: `pt-BR` with `US` makes `pt-BR-US`, which falls back to US English. A sentence is never glued from pieces whose order another language changes. Owns `format.ts` (but for A's line), `relative-time.ts` and the counted lines
+- [ ] **C. The language someone picked, kept on their account.** Picking one saves it, and a new device starts with it. Texts, emails and the account notices use the language of the person who gets them, and so does the code text where Twilio allows it. Today the notice for a changed phone or email calls `pickWords()` with no language, and the subjects are typed in English in `text-words.ts`. A text in Russian, Japanese, Korean or Chinese holds 70 letters instead of 160, so each is worded short or counted as two. An additive migration. Keeping it needs a Privacy line, which the owner approves first
+- [ ] **D. Room and letters.** `<html lang>` says the page's language (`src/app.html` is fixed to `en`). Our two fonts hold Latin letters only, so Russian, Japanese, Korean and Chinese use the device's own fonts, picked by language, with nothing more to download. Lines break properly in Japanese, Korean and Chinese. A made-up long language in the catalogue shows what spills or overlaps at each size, 360x640 first, and those are fixed
+- [ ] **E. Checks and a word list.** A short list of Ruken's own words (clip, feed, maker, Your turn) and the tone, for each language. A test fails when a translation leaves out a name, number or link its English has, or is left in English. A sheet for each language shows English beside the translation, for the person who checks it
+- [ ] **F. What the server answers.** Many answers are fixed to English with `pick…Words("en")`, often once when the file loads: the games, checks, game files, kit and profiles features. On screens they come in the person's language. `/api/v1` and the command line stay in English
+
+Then the languages, once Slice 4b, the audit fixes and A, B, D and E are in `main` (C and F before the first one goes live). All seven together, in one go, before public launch (owner, 2026-12-27 21:51 UTC). One pull request each, side by side, since each only adds its own files. If one runs into trouble, Spanish, Brazilian Portuguese and Japanese are the ones launch can't go without. About 25,000 words each. A language doesn't wait for a country to open: anyone who can use Ruken can pick it.
+- [ ] Spanish
+- [ ] Brazilian Portuguese
+- [ ] Japanese
+- [ ] French
+- [ ] Korean
+- [ ] Simplified Chinese
+- [ ] Russian
+
+Rules for this slice:
+- The staff rooms stay in English (`staff`, `moneydesk`, `creatordesk`, `helpdesk`): with no file for a language, a folder already falls back to English.
+- Terms, Privacy and Cookies (`legal`) stay in English until the owner approves how a translation is worded and which version counts. The cookie choices (`CookieChoices.svelte`) take their words from `legal` too, so they stay English with it.
+- Once a language is in, a new English word needs its translation in the same pull request, because a missing word fails the type check.
+- Moderation AI hides a post only in a language that passed its test ([AI moderation spec](specs/2026-12-23-ai-moderation-design.md)). In any other it lists the post for a person.
+
+Still to ask the owner, before the first language goes live: who checks each language (we suggest a fluent speaker). No language waits for a lawyer (owner, 2026-12-27 21:47 UTC).
+
 **Slice 12: Apps and public launch** (the website first; the carriers and the app stores come after, once there are users: owner, 2026-12-25 20:14 UTC)
 - [ ] Phone apps (Capacitor) and computer apps (Tauri) from the same screens; App Store, Google Play and Ruken's own download; buying through each store, 10% higher where a store takes a cut; restore purchases; push; links that open in the app; feature switches
 - [ ] Every V1 feature above live and checked
+- [ ] Slice 11.6's languages live
 
 
 After public launch, and what is not yet placed: section 6.
@@ -262,6 +308,7 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 3 end: end-to-end walk, design round, screens page and retrospective | 1 | slice 3 merged | All nine units merged on `main` at `626458e`. [Lessons recorded](history.md#slice-3-accounts-and-play). The [standing instruction](owner-rules.md) keeps internal reviews and lets Slice 4 start without waiting for the owner's walk or Gate 5. |
 | Slice 4: Makers (submission port, review, /api/v1 games, Make it yours, playtests, game page data) | 3 | slice 3 merged | A–N merged |
 | Slice 4 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 4 merged | waiting |
+| Slice 4b: Studios, versions, and the rest of Studio (pieces A to H, section 1) | 3 | A to D: nothing. E: B's .zip part. F: A. G: F and B. H: B | A building |
 | Slice 5: Actions, Followed, sends, Your turn, wishlist, reviews, talks | 3 | slice 4 merged | A–L merged (PRs #139, #140, #142–#160) |
 | Slice 5 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 5 merged | waiting |
 | Slice 5b: Inbox and notices | 3 | slice 5 merged | Merged. The [spec](specs/2026-12-20-slice-5b-inbox-and-notices-design.md) landed in #170 and Units A–K in #171, #173–#174, #176–#179, #181–#184. Unit L closes the slice with Privacy, seed verification and the feature map. Shipped Inbox, menu bell, What pings you, `Tell my followers`, talks shared with friends, wishlist out-now notices and inbox footer, `Get help from <maker>` in the Studio inbox |
@@ -282,6 +329,10 @@ The work list, in roadmap order. The coordinator reads it on every wake and star
 | Slice 11: Texts and help (notices by text, help chat, wishlisters told, playtests end) | 3 | slice 10 merged; Texts mockups approved | building |
 | Slice 11 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 11 merged | waiting |
 | Slice 11.5: End-to-end suite, visual audit, then the refactor | 2 | slice 11 merged | waiting |
+| Slice 11.6 setup: A one language per page, B grammar, D room and letters, E checks and a word list | 3 | nothing | waiting |
+| Slice 11.6 C: the picked language kept on the account | 3 | Slice 4b's team studios merged; the owner's yes to its Privacy line before it ships | waiting |
+| Slice 11.6 F: what the server answers, in the person's language | 3 | Slice 4b merged | waiting |
+| Slice 11.6 languages: `fr`, `es`, `pt-BR`, `ja`, `ko`, `zh-Hans`, `ru` | 3 | Slice 4b, the audit fixes, and 11.6 A, B, D and E merged | waiting |
 | Slice 12: Apps and public launch (phone and computer apps, store purchases, push, the website; carriers and app stores come after) | 3 | slice 11.5 merged; Apps mockups approved | waiting |
 | Slice 12 end: a fresh end-to-end walk, one design round, the screens page once, the owner's own walk, then the retrospective (kit v20, `staged-path` Slice end) | 1 | slice 12 merged | waiting |
 
@@ -306,7 +357,7 @@ Resolved from PR 80 in Slice 3. PR 116 keeps focus inside `CookiesNotice` when v
 | this-repo skill's CI lines are stale: name the journeys, postgres, deploy and uptime jobs, and "stories (webkit)" is now 6 pieces like Chromium | `.claude/skills/this-repo/SKILL.md` | PR 85, PR 88 |
 | verify skill still says there is nothing to start; fill it with this repo's run steps (Node 24, local Postgres, `build:app`, `wrangler dev`, seed with `CLOUDFLARE_API_TOKEN` unset); lane 1 alone | `.claude/skills/verify/SKILL.md` | PR 86, Slice 1 walk |
 | One preview database (the Neon preview branch) is shared by every PR, and the seed refuses any database holding a non-test account, so real accounts there will block it once slice 3 lets people sign in on previews; decide at slice 3: a branch per PR, or wipe or skip real accounts | seed, preview workflow | PR 85, unit D |
-| `format.ts` `release()` on a 24-hour clock drops the minutes of an on-the-hour release ("12 GMT-6"), and only US English gets "CST"; fix when slice 4 draws release times | `src/lib/words/format.ts` | PR 83 |
+| `format.ts` `release()`: only US English gets "CST" (its 24-hour minutes are fixed) | `src/lib/words/format.ts` | PR 83 |
 | `words/index.ts` silently skips language files named like `zh-Hant.ts` or `es-419.ts`; widen the name rule when such a language is added | `src/lib/words/index.ts` | PR 83 |
 | `typedWords` lets through a one-word lowercase prop (`label="save"`), and words set in a markup event handler; add a case for each | words tests | PR 83 recheck |
 | The offline screen is 4 px too tall | offline screen | PR 86 |
@@ -723,7 +774,7 @@ Every command keeps V1's rules: it answers in the same words as the screen, and 
 ## 6. After public launch, and not yet placed
 
 - After public launch (V1 roadmap): sign in with Google (and Apple with it), the Mac App Store, Microsoft Store and Linux stores, leaderboards, A/B tests. V2 also keeps here: gifting extras and passes to a friend (owner card 2026-12-05 17:38 UTC), offline play, a real membership price, free-play codes and bringing a member (membership stays $0, owner's 00:10 UTC card).
-- Languages (owner, 2026-12-05 17:29 UTC): every main language of every country where both Coinflow (cards or crypto) and Twilio Verify texts work; one country list in one place (slice 3) decides both sign-up and languages. Checked 17:30 UTC: Coinflow crypto pay-ins are worldwide and Twilio Verify covers its full messaging list plus China, so the overlap is nearly every country except those US law blocks (to confirm with Coinflow before slice 3).
+- More languages than Slice 11.6's eight (owner, 2026-12-05 17:29 UTC): every main language of every country where both Coinflow (cards or crypto) and Twilio Verify texts work; one country list in one place (slice 3) decides both sign-up and languages. Checked 17:30 UTC: Coinflow crypto pay-ins are worldwide and Twilio Verify covers its full messaging list plus China, so the overlap is nearly every country except those US law blocks (to confirm with Coinflow before slice 3).
 - Not yet placed, waiting on the owner (V1 roadmap): a person checking the AI wherever Ruken uses AI.
 - Not doing: NFTs of any kind, including the "Transfer ownership" package and on-chain maker records (owner, 2026-12-06 20:55 UTC). Crypto payments stay, with money converted into whatever Ruken and each maker pick (slice 10).
 
