@@ -1,3 +1,4 @@
+import { tens } from "../../lib/tens.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
@@ -75,7 +76,7 @@ export async function reportedNumbers(owner: MakerGame, period: NumbersPeriod, c
   return {
     most: awards[0] ?? null,
     rarest: awards.length > 1 ? awards.at(-1)! : null,
-    stats: stats.map(({ people, middle, ...stat }) => ({ ...stat, people: known(people, people) ?? few, middle: known(people, middle) })),
-    events: events.map(({ people, times, ...event }) => ({ ...event, people: known(people, people) ?? few, times: known(people, times) })),
+    stats: stats.map(({ people, middle, ...stat }) => ({ ...stat, people: tens(people) ?? few, middle: known(people, middle) })),
+    events: events.map(({ people, times, ...event }) => ({ ...event, people: tens(people) ?? few, times: known(people, tens(times)) })),
   };
 }

@@ -5,7 +5,7 @@ import { seed } from "../../../scripts/seed-preview.ts";
 import { daysOf, type NumbersPeriod } from "../../../src/features/games/games.ts";
 import { toMonth } from "../../../src/features/money/calendar.ts";
 import { statementOf, studioTotals } from "../../../src/features/money/month.ts";
-import { earnedByExtra, earnedIn } from "../../../src/features/money/store/earned.ts";
+import { earnedByExtra, earnedIn, madeIn } from "../../../src/features/money/store/earned.ts";
 import { load as numbers } from "../../../src/routes/make/[game]/numbers/+page.server.ts";
 import { load as room } from "../../../src/routes/make/[game]/store/+page.server.ts";
 import { load as onePage } from "../../../src/routes/make/[game]/store/[extra=id]/+page.server.ts";
@@ -103,6 +103,26 @@ it("shares a month once in Numbers, as its statement does, however many extras s
   expect(rows.toSorted()).toEqual([159, 160]);
 });
 
+it("says what made the money in these days: each extra with how many sold, and a month's play time on the day it was made final", async () => {
+  const { maker, friend, game, january } = await shop(), at = new Date("2026-12-20T18:00:00Z");
+  const made = (userId: string, period: NumbersPeriod, day: string) => asRequest(db, () => madeIn(game, userId, daysOf(period, null, new TestClock(day + "T18:00:00Z"))));
+  const extra = (cents: number, sold: number) => ({ id: game.id, name: expect.any(String), cents, sold });
+  expect(await made(maker, "7d", "2027-02-12")).toEqual({ extras: [extra(319, 1)], pool: null });
+  expect(await made(maker, "7d", "2027-03-20")).toBeNull();
+  expect(await made(friend, "all", "2027-03-20")).toBeNull();
+  // One given back later is money less, and still one sold in the month it sold.
+  await back(january, 1, "2027-02-25");
+  expect(await made(maker, "7d", "2027-02-28")).toEqual({ extras: [extra(-319, 0)], pool: null });
+  // February's play time is said when February is final, and each person has their own part.
+  await db.poolRun.create({ data: { period: "2027-02", poolCents: 1001n, carryCents: 0n, members: 2, inputsHash: "h", sharedAt: new Date("2027-03-10T18:00:00Z"),
+    shares: { create: { kind: "play", makerUserId: maker, gameId: game.id, weight: 1n, amountCents: 1001n, seconds: 60 } } } });
+  expect(await made(maker, "7d", "2027-03-12")).toEqual({ extras: [], pool: 1001 });
+  const ask = await db.shareAsk.create({ data: { studioUserId: maker, state: "agreed", askedAt: at, endedAt: at } });
+  await db.splitVersion.create({ data: { studioUserId: maker, fromPeriod: "2027-02", askId: ask.id, at, shares: { create: [{ userId: maker, percent: 60 }, { userId: friend, percent: 40 }] } } });
+  const parts = await Promise.all([maker, friend].map(async id => (await made(id, "7d", "2027-03-12"))!.pool!));
+  expect(parts).toEqual([601, 400]);
+});
+
 it("has nothing to say in Numbers of a game that never sold anything", async () => {
   const maker = await books.person(), game = { id: await books.game(maker), makerUserId: maker };
   for (const period of ["7d", "all"] as const) expect(await within(game, maker, period, "2027-03-05T18:00:00Z")).toBeNull();
@@ -143,7 +163,7 @@ it("puts them in both rooms, shut in production, and shows the rooms without the
   try {
     expect(await see()).toEqual({ sold: [9], store: {}, one: undefined, numbers: "failed" });
     // Only the kind of failure is told, never what the database said.
-    expect(heard.mock.calls.map(([cause]) => String(cause))).toEqual(Array(3).fill(expect.stringMatching(/^Error: What was earned didn't load: \w+$/)));
+    expect(heard.mock.calls.map(([cause]) => String(cause))).toEqual(Array(4).fill(expect.stringMatching(/^Error: What was earned didn't load: \w+$/)));
   } finally {
     await db.$executeRawUnsafe('ALTER TABLE "Away" RENAME TO "MoneyBack"');
     heard.mockRestore();

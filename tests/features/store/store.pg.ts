@@ -190,7 +190,7 @@ it("still shows an owner the one extra its maker took out, after what is on sale
 it("leaves the store out of a game page with nothing in it, but not for someone who owns an extra", () => inside(async () => {
   const event = async (person: Viewer | null) => {
     const game = await gamePage(slug, person);
-    return { url: new URL("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game, languages: ["en"] }),
+    return { url: new URL("https://ruken.test/g/" + slug), request: new Request("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game, languages: ["en"] }),
       locals: { viewer: person, consent: { analytics: false }, root: { auth: { production: false }, runInBackground: () => {}, privateFeed: () => null, looker: { name: "off" } } } } as never;
   };
   const offAt = new Date("2026-12-19T12:00:00Z"), extras = database.prisma.gameExtra;
@@ -205,7 +205,7 @@ it("leaves the store out of a game page with nothing in it, but not for someone 
 it("shows no trace of a store while buying is off, and a game is still told what its player owns", () => inside(async () => {
   const game = await gamePage(slug, viewer);
   const event = (production: boolean) => ({
-    url: new URL("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game, languages: ["en"] }),
+    url: new URL("https://ruken.test/g/" + slug), request: new Request("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game, languages: ["en"] }),
     locals: { viewer, consent: { analytics: false }, root: { auth: { production }, runInBackground: () => {}, privateFeed: () => null, looker: { name: "off" } } },
   }) as never;
   queries = [];
@@ -229,7 +229,7 @@ it("shows no trace of a store while buying is off, and a game is still told what
 
 it("says the store didn't load, and the rest of the game page is as it was", () => inside(async () => {
   const game = await gamePage(slug, viewer);
-  const event = { url: new URL("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game, languages: ["en"] }),
+  const event = { url: new URL("https://ruken.test/g/" + slug), request: new Request("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game, languages: ["en"] }),
     locals: { viewer, consent: { analytics: false }, root: { auth: { production: false }, runInBackground: () => {}, privateFeed: () => null, looker: { name: "off" } } } } as never;
   const broken = spyOn(buying, "buyingOf").mockImplementation(() => { throw new Error("no answer"); });
   try {
@@ -247,7 +247,7 @@ const playing = (person: Viewer, production = false, of = slug, consent = { anal
   return {
     url: new URL("https://example.test/play/" + of), params: { slug: of, game: of }, parent: async () => ({ languages: ["en"] }), setHeaders() {}, getClientAddress: () => "test",
     request: new Request("https://example.test/"), cookies: { get: () => undefined },
-    locals: { viewer: person, consent, root: { auth: { production }, play } },
+    locals: { viewer: person, consent, root: { auth: { production }, play, runInBackground() {} } },
   } as never;
 };
 type Told = { play: object; owned: string[] | null; extras?: { title: string; unread: boolean } };

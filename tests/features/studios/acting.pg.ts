@@ -117,14 +117,18 @@ it("leaves someone's own games to them while they work in a studio", async () =>
   expect(await visit("leo", "/make/github/callback")).toMatchObject({ status: 200, as: "leo", person: "leo" });
 });
 
-it("never gives what a game earned to someone who sees numbers", async () => {
+it("never gives what a game earned to someone who sees numbers or can edit", async () => {
   const books = booksIn(db), id = await books.game("fern"), at = new Date(Date.now() - 864e5), period = at.toISOString().slice(0, 7);
   const sale = await books.sale(id, "fern", at.toISOString());
   await db.ledgerPeriod.createMany({ data: [{ period }], skipDuplicates: true });
   await db.moneyIn.create({ data: { kind: "extra", sourceId: sale, paymentId: "in-" + sale, gameId: id, makerUserId: "fern", period, cents: 499, taxCents: 0, feeCents: 44, makersCents: 319, rukenCents: 136, rules: 1, at } });
   const load = numbersPage as never, owner = await visit("mia", "/make/[game]/numbers", { game: id, load }), looker = await visit("leo", "/make/[game]/numbers", { game: id, load });
-  expect(owner.data).toMatchObject({ looks: false, earned: { cents: 319 } });
-  expect(looker.data).toMatchObject({ looks: true, earned: null });
+  expect(owner.data).toMatchObject({ looks: false, earned: { cents: 319 }, made: { extras: [{ cents: 319 }] } });
+  expect(looker.data).toMatchObject({ looks: true, earned: null, made: null });
+  const leo = { studioId_userId: { studioId: "fern", userId: "leo" } };
+  await db.studioMember.update({ where: leo, data: { edits: true } });
+  expect((await visit("leo", "/make/[game]/numbers", { game: id, load })).data).toMatchObject({ looks: true, earned: null, made: null });
+  await db.studioMember.update({ where: leo, data: { edits: false } });
 });
 
 it("shows a computer's key the team, and lets it change that as far as the site does, but for making an Owner", async () => {

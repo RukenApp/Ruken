@@ -136,6 +136,14 @@ export const words = {
     // The owner's own yes to both, word for word (2026-12-22). The page has one from the day of `SHARES_SINCE`, and the other from the day of `FANS_SINCE`. Both days are theirs to set.
     shares: "Who shares your studio's money. We keep who shares it, each person's percent, and who said yes. Anyone can see your share on the studio's money page. We keep it after you delete your account, without your name.",
     fans: "Who brought you. If you join from a maker's link, we keep which maker it was, so we can pay them. They see how many people joined, never who.",
+    // The owner's own yes to all three, word for word (2026-12-27). The page has them from the day of `DEEPER_SINCE`.
+    deeper: {
+      play: [
+        "Where you came from. When you press Play while signed in, we keep what brought you to the game (the feed, a maker's page, Search or a friend) and whether you're on a phone, tablet or computer. We delete this when you delete your account.",
+        "What makers see. A game's maker sees totals: how many people played, whether they came back, what brought them, what they played on, and the country they picked when they joined. Never who, and never a group under 10 people.",
+      ],
+      clip: "Clips you see. We count how often each clip is shown, watched for 3 seconds, and played from. We keep the counts, not who.",
+    },
     // The owner's own yes, word for word (2026-12-27). The page has it from the day of `STUDIOS_SINCE`.
     team: "If you join a studio's team, we keep that you're on it, what you can do there and when you joined. The team can see your name, photo and what you can do, and so can visitors to the studio's page unless you hide yourself there. An invite is kept until you answer it or it's taken back. When you leave, we delete your place on the team.",
     // The owner's own yes, word for word (2026-12-28). The page has it from the day of `EDITORS_SINCE`.

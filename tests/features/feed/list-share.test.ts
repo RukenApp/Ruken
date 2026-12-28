@@ -92,6 +92,13 @@ test("a signed-out Play carries its clip once, and a Save returns to that post",
   expect(takePress()).toEqual({ game: "orbit", kind: "save", address: "/c/clip", post: "clip" });
 });
 
+test("a signed-out Play says that the feed brought them, where that is counted", () => {
+  for (const [post, address] of [[undefined, "/play/orbit?by=feed"], ["clip", "/play/orbit?from=clip&by=feed"]] as const) {
+    rememberPress("orbit", "play", "/feed", post);
+    expect(destination("/feed", true)).toBe(address);
+  }
+});
+
 test("You returns to /me once, only on the page where it was pressed", () => {
   rememberPress("", "you", "/feed?tab=fresh");
   expect(destination("/feed?tab=fresh")).toBe("/me");

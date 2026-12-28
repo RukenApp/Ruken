@@ -12,7 +12,7 @@ import { wordsLocked } from "../childsafety/childsafety.ts";
 import { visibleAges } from "../games/games.ts";
 import { playedSecondsOf } from "../play/play.ts";
 import { appendRecord, closeFlag, tell, wantLook } from "../record/record.ts";
-import type { PostKind, ReportReason, ReviewChange, ReviewPage, ReviewRepository } from "./ports.ts";
+import type { PostKind, ReportReason, ReviewChange, ReviewPage, ReviewRepository, ScoreSince } from "./ports.ts";
 import { reportLimit } from "./reports.ts";
 import { minimumSeconds } from "./rules.ts";
 import { reviewScore } from "./score.ts";
@@ -330,6 +330,20 @@ export async function makerReviews(viewer: Player, game: string, cursor: string 
   const row = await prisma().game.findFirst({ where: { slug: game, makerUserId: viewer.userId, ...visible(viewer) },
     select: { slug: true } });
   return row ? reviewPage(viewer, row.slug, { sort: "newest", cursor }, clock, true) : null;
+}
+
+/**
+ * A game's score as its page says it, how many reviews came since `start`, and what the score was before. That is null when an older review
+ * was changed or hidden since, because nobody kept what it said.
+ */
+export async function scoreSince(gameId: string, start: Date | null): Promise<ScoreSince> {
+  const db = prisma(), by = (since?: Prisma.DateTimeFilter) => db.playerReview.groupBy({ by: ["stars", "tellAFriend", "fromPlaytest"], where: { gameId, ...up, madeAt: since }, _count: true });
+  const now = reviewScore(await by());
+  if (!start) return { score: now.mean, before: null, fresh: null, all: now.count };
+  const [earlier, moved] = await Promise.all([by({ lt: start }),
+    db.playerReview.count({ where: { gameId, madeAt: { lt: start }, OR: [{ changedAt: { gte: start } }, { hiddenAt: { gte: start } }] } })]);
+  const before = reviewScore(earlier);
+  return { score: now.mean, before: moved ? null : before.mean, fresh: now.count - before.count, all: now.count };
 }
 
 const snippet = (words: string) => [...words].slice(0, 100).join("");

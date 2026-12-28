@@ -376,6 +376,38 @@ it("lists, adds and stops stats and events through the CLI and MCP with the same
   } finally { server.stop(true); }
 });
 
+it("prints what brought players and how each clip did, and nothing of it where Ruken doesn't count it", async () => {
+  const few = "Fewer than 10", row = { state: "ready", peoplePlayed: 24, change: { peoplePlayed: 4 }, retention: { nextDay: 38 }, daily: [{ day: "2027-01-02", people: few }], alike: 30 };
+  const reviews = { score: 4.6, before: 4.5, fresh: 14, all: 128 };
+  const deeper = { since: "2027-01-01", feed: { shown: 400, watched: 90, played: 12, stayed: few, ofWatched: 13, ofPlayed: null },
+    clips: [{ shape: "upright", n: 1, shown: 300, tapped: 4, best: true }, { shape: "wide", n: 1, shown: 100, tapped: null, best: false }, { shape: "wide", n: 2, shown: few, tapped: null, best: false }],
+    sources: [{ key: "maker_page", share: 100 }, { key: "friend", share: few }], devices: [{ key: "tablet", share: 100 }], places: [{ key: "MX", share: 60 }, { key: "other", share: 40 }] };
+  const answers: object[] = [{ ...row, deeper, reviews }, row, { ...row, reviews: { score: null, before: null, fresh: 2, all: 2 } }, { ...row, reviews: { score: 4.6, before: null, fresh: null, all: 128 } }, { ...row, reviews: "failed" }];
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => Response.json(answers.shift()) });
+  try {
+    const before = "Players: 24 (+4%)\nBack next day: 38%\nGames like it: about 30% back next day\n", after = "2027-01-02 · Fewer than 10\n";
+    expect(await cli(server.port!, "numbers pond")).toBe(before + `Counted since 2027-01-01:
+Clips shown: 400
+Clips watched for 3 seconds: 90
+Play tapped on a clip: 12
+Played 5 minutes from a clip: Fewer than 10
+Upright clip 1: shown 300 times, 4% tapped Play (best)
+Wide clip 1: shown 100 times, fewer than 10 tapped Play
+Wide clip 2: shown fewer than 10 times
+Came from: your page 100%
+Came from: a friend Fewer than 10
+Played on: tablet 100%
+Lives in: MX 60%
+Lives in: other places 40%
+Reviews: 4.6 stars, was 4.5 · 14 new · 128 in all
+` + after);
+    expect(await cli(server.port!, "numbers pond")).toBe(before + after);
+    expect(await cli(server.port!, "numbers pond")).toBe(before + "Reviews: 2 new · 2 in all\n" + after);
+    expect(await cli(server.port!, "numbers pond")).toBe(before + "Reviews: 4.6 stars · 128 in all\n" + after);
+    expect(await cli(server.port!, "numbers pond")).toBe(before + "Reviews: they didn't load. Try again in a minute.\n" + after);
+  } finally { server.stop(true); }
+});
+
 it("sees studios, a team and invites through the CLI and MCP, and changes them with the same requests", async () => {
   const requests: string[] = [], base = "/api/v1/studios", fern = { handle: "pixelfern", name: "Pixel Fern", role: "owner", games: 1, now: true, paused: false };
   const studios = { studios: [{ handle: "mia", name: "Mia", role: null, games: 2, now: false, paused: false }, fern, { ...fern, handle: "frogs", name: "Frogs", role: "numbers", now: false, paused: true }] };

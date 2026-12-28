@@ -1330,6 +1330,8 @@ export function finishDeletion(
     await tx.playerAchievement.deleteMany({ where: { userId } });
     await tx.playerStat.deleteMany({ where: { userId } });
     await tx.playerEvent.deleteMany({ where: { userId } });
+    // The play stays for the money records. What brought them to it and what they played on goes.
+    await tx.playCame.deleteMany({ where: { session: { userId } } });
     // A `paying` one stays, because its payment may still land, and a `paid` one is what its sale points at. Buying moves a
     // checkout on only while it holds the account, which this has held since the claim.
     await tx.extraCheckout.deleteMany({ where: { userId, state: { in: ["open", "closed"] } } });
