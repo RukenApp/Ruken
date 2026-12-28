@@ -100,7 +100,7 @@
               {#if one}<b><bdi>{one.name}</bdi></b><span class="hint">{one.gone ? c.gone(w.places[at]) : streams.stopped ? c.is.stopped : c.is.linked}</span>
               {:else}<b>{c.is.none}</b>{/if}
             </span>
-            <span class="does">
+            <span class="does" class:both={one?.gone && streams.adult}>
               {#if streams.adult && (!one || one.gone)}<a class="act" href={resolve("/studio/creator/streams")} aria-label={c.link(w.places[at])}>{w.home.link}</a>{/if}
               {#if one}<Button variant="quiet" aria-label={c.unlink.ask(w.places[at])} onclick={() => ask({ place: at, name: one.name })}>{c.unlink.go}</Button>{/if}
             </span>
@@ -164,6 +164,6 @@
   .does { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--space-2); }
   .does :global(.button) { min-height: var(--target-small); padding: 0 var(--space-4); border-radius: var(--radius-field); background: var(--felt); font-size: var(--text-md); line-height: var(--line-tight); }
   /* Two buttons would leave no room for the name. */
-  @media (max-width: 37.5rem) { .does:has(> :nth-child(2)) { grid-column: 1 / -1; } }
+  @media (max-width: 37.5rem) { .does.both { grid-column: 1 / -1; } }
   @media (max-width: 37.5rem) { a.clip { grid-template-columns: 4.5rem minmax(0, 1fr) auto; gap: var(--space-3); } }
 </style>

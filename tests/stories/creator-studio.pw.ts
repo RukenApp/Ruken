@@ -85,6 +85,16 @@ test("Your streams links where there is none, and Unlink asks first and keeps th
   await expect(page.getByRole("status")).toContainText("Twitch unlinked");
 });
 
+test("on a phone a channel to link again leaves room to read why", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, "your streams");
+  const kick = page.locator("[data-place=kick]"), why = kick.locator(".group");
+  await expect(why).toContainText("We can't find your Kick any more. Link it again.");
+  const [row, words, link] = await Promise.all([kick.boundingBox(), why.boundingBox(), kick.getByRole("link", { name: "Link Kick" }).boundingBox()]);
+  expect(words!.width).toBeGreaterThan(row!.width / 2);
+  expect(link!.y).toBeGreaterThanOrEqual(words!.y + words!.height);
+});
+
 test("somebody under 18 only finds what is left to unlink", async ({ page }) => {
   await open(page, "your streams under 18");
   await expect(page.locator("[data-streams]")).toContainText("You can link a stream when you're 18.");
