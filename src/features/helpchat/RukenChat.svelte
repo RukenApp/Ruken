@@ -11,7 +11,7 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickHelpChatWords } from "../../lib/words/helpchat/index.ts";
-  import { pickInboxWords } from "../../lib/words/inbox/index.ts";
+  import { helpIn, pickInboxWords } from "../../lib/words/inbox/index.ts";
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
   import { destination, HelpReport, Refused, retryableSend } from "../gethelp/gethelp.browser.ts";
   import { WORDS_MOST, type Chat, type ChatMessage } from "./kinds.ts";
@@ -22,7 +22,7 @@
     chat: Chat | null; failed?: boolean; now: number; initial?: Sample; draft?: string;
     onback?: () => void; onnew?: () => void; onchat?: (id: string) => Promise<void>; onrefresh?: () => Promise<void>;
   } = $props();
-  const copy = getWords(), w = pickHelpChatWords(copy.locale), { care } = pickInboxWords(copy.locale), { ago } = pickTalkWords(copy.locale);
+  const copy = getWords(), w = pickHelpChatWords(copy.locale), inbox = pickInboxWords(copy.locale), { ago } = pickTalkWords(copy.locale);
   const start = untrack(() => initial), post = retryableSend();
   let writing = $state(start === "writing" || start === "sending" || start === "not-sent");
   let busy = $state(start === "sending"), failure = $state(start === "not-sent" ? w.notSent : "");
@@ -138,7 +138,8 @@
         <div class="box" role="alert"><h2>{w.failed}</h2><p>{w.check}</p></div>
       {/if}
       {#if chat?.danger && chat.state !== "done"}
-        <div class="box care"><p>{care.lines[1]}</p><p>{care.more[0]}</p><span><a href="tel:988">{care.call}</a><a href="sms:988">{care.text}</a></span></div>
+        {@const help = helpIn(inbox, chat.country)}
+        <div class="box care"><p>{help.line}</p><p>{inbox.care.more[0]}</p><span><a href="tel:{help.callTo}">{help.call}</a><a href="sms:{help.textTo}">{help.text}</a></span></div>
       {/if}
       {#if composing}
         <div class="box">

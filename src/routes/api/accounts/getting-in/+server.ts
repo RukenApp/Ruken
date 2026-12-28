@@ -58,7 +58,7 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
   if (step === "forgot") return reply(await accounts.forgot(number, address));
   if ((step === "code" || step === "newpw") && !/^\d{6}$/.test(code)) return reply("wrong");
   if (step === "code") {
-    const result = await accounts.checkSignUp(number, cookies.get(browserKey) ?? "", code, address);
+    const result = await accounts.checkSignUp(number, cookies.get(browserKey) ?? "", code, address, country);
     if (typeof result === "string") return reply(result);
     copyAuthCookies(cookies, result.cookies);
     cookies.delete(browserKey, { path: "/" });

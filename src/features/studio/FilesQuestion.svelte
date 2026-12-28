@@ -10,20 +10,23 @@
   import FieldError from "../../lib/ui/FieldError.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickVersionWords } from "../../lib/words/versions/index.ts";
+  import ZipUpload from "./versions/ZipUpload.svelte";
   import { pickTryWords } from "../../lib/words/tries/index.ts";
   import { guides } from "../../lib/guides.ts";
   import Icon from "../../lib/ui/Icon.svelte";
   import { chips, post, type Form, type Project } from "./answers.ts";
 
-  let { form = $bindable(), projects, saving, copied, problem }: {
-    form: Form; projects: Project[]; saving: boolean; copied: boolean; problem: string;
+  let { form = $bindable(), projects, saving, copied, problem, sending = $bindable(false) }: {
+    form: Form; /** A .zip is on its way. */ sending?: boolean; projects: Project[]; saving: boolean; copied: boolean; problem: string;
   } = $props();
   const { studio: w, gameFiles: g, questions: q } = pickMakerWords(getWords().locale), t = pickTryWords(getWords().locale);
+  const { zip } = pickVersionWords(getWords().locale);
   let branches = $state<string[]>([]);
   let issue = $state("");
   const guide = $derived(form.madeWith in guides ? guides[form.madeWith as keyof typeof guides] : undefined);
   const help = $derived("/help/" + (guide ?? "topic/making"));
-  const status = $derived(saving ? "copying" : issue ? "failed" : problem ? "refused" : copied ? "copied" :
+  const status = $derived(form.source === "zip" ? "zip" : saving ? "copying" : issue ? "failed" : problem ? "refused" : copied ? "copied" :
     !projects.length ? "not-linked" : form.repoFullName ? "pick-branch" : "pick-project");
   function select(repo: string) {
     form.repoFullName = repo;
@@ -50,8 +53,14 @@
 </script>
 
 <div class="stack" data-files="" data-state={status}>
+  <div inert={sending}>
+    <ChoiceList label={q.files(form.name)} bind:value={form.source}
+      choices={[{ value: "git", title: w.git, line: w.latest }, { value: "zip", title: zip.computer, line: zip.hint }]} />
+  </div>
+  {#if form.source === "zip"}
+    <div class="group"><ZipUpload slug={form.slug} bind:done={form.zip} bind:busy={sending} /><p class="hint">{zip.limit}</p></div>
+  {:else}
   <div class="group">
-    <h2>{w.git}</h2><p class="hint">{w.latest}</p>
     {#if !projects.length}
       <a data-sveltekit-reload href={resolve(`/make/github?game=${form.slug}`)}>{g.connect}</a>
     {:else}
@@ -71,6 +80,7 @@
     <ListPick label={w.branch} choices={branches.map(value => ({ value, label: value }))} bind:value={form.repoBranch} />
     <TextField label={w.folder} bind:value={form.repoFolder} hint={w.root} />
   {/if}
+  {/if}
   <div class="group">
     <h2>{q.madeWith}</h2>
     <Chips label={q.madeWith} chips={chips(q.tools)} value={[form.madeWith]} onpick={id => form.madeWith = id} />
@@ -81,6 +91,7 @@
     {/if}
   </div>
   <TextArea label={w.sites(form.name)} bind:value={form.hosts} hint={w.hosts} rows={2} />
-  {#if saving || copied}<strong role="status">{saving ? g.copying : g.copied}</strong>
+  {#if form.source === "zip"}<!-- The .zip says itself how it went. -->
+  {:else if saving || copied}<strong role="status">{saving ? g.copying : g.copied}</strong>
   {:else if problem}<div class="group"><strong>{g.refused}</strong><FieldError text={problem} /></div>{/if}
 </div>
