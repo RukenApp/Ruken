@@ -1,5 +1,5 @@
 import type { EditorPage } from "../../../features/profiles/profiles.ts";
-import { owner } from "./editor.server.ts";
+import { keepAs, owner } from "./editor.server.ts";
 import type { LayoutServerLoad } from "./$types";
 
 export const load: LayoutServerLoad = async event => {
@@ -9,5 +9,8 @@ export const load: LayoutServerLoad = async event => {
     ...own, maker, sections, handle, name, oneLine, views, themeId, listed, takenDown, hid,
     links: links.map(({ id, title, url, kind, hidden, check }) => ({ id, title, url, kind, hidden, check })),
   };
-  return { profile, menu: false };
+  const as = event.locals.studio?.id ?? "me";
+  // Read again when they come here for another studio.
+  void event.url.searchParams.get("as");
+  return { profile, menu: false, topRow: true, as, keep: keepAs(event) };
 };

@@ -1,0 +1,83 @@
+[
+  {
+    "id": "studios",
+    "browser": "List studios",
+    "command": "studios",
+    "mcp": "list_studios",
+    "endpoint": "GET /api/v1/studios",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "studios-use",
+    "browser": "Work in a studio",
+    "command": "studios use",
+    "mcp": "use_studio",
+    "endpoint": "PUT /api/v1/studios",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "team",
+    "browser": "List the team",
+    "command": "team",
+    "mcp": "list_team",
+    "endpoint": "GET /api/v1/studios/team",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "team-invite",
+    "browser": "Invite someone to see the studio's numbers",
+    "command": "team invite",
+    "mcp": "invite_to_team",
+    "endpoint": "POST /api/v1/studios/team",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "team-take-back",
+    "browser": "Take back an invite to the team",
+    "command": "team take-back",
+    "mcp": "take_back_team_invite",
+    "endpoint": "POST /api/v1/studios/team",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "team-remove",
+    "browser": "Remove someone from the team",
+    "command": "team remove",
+    "mcp": "remove_from_team",
+    "endpoint": "POST /api/v1/studios/team",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "invites",
+    "browser": "List studio invites",
+    "command": "invites",
+    "mcp": "list_studio_invites",
+    "endpoint": "GET /api/v1/studios/invites",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "invites-yes",
+    "browser": "Join a studio",
+    "command": "invites yes",
+    "mcp": "join_studio",
+    "endpoint": "POST /api/v1/studios/invites",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "invites-no",
+    "browser": "Decline a studio invite",
+    "command": "invites no",
+    "mcp": "decline_studio_invite",
+    "endpoint": "POST /api/v1/studios/invites",
+    "actions": [],
+    "built": true
+  }
+]

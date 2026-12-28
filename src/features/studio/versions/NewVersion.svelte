@@ -1,10 +1,8 @@
 <!-- Xbox Game Pass, studio.html#r-version -->
 <script lang="ts">
-  import { resolve } from "$app/paths";
   import { untrack } from "svelte";
   import Button from "../../../lib/ui/Button.svelte";
   import FieldError from "../../../lib/ui/FieldError.svelte";
-  import Icon from "../../../lib/ui/Icon.svelte";
   import Switch from "../../../lib/ui/Switch.svelte";
   import TextArea from "../../../lib/ui/TextArea.svelte";
   import TextField from "../../../lib/ui/TextField.svelte";
@@ -14,6 +12,7 @@
   import { post, type Zip } from "../answers.ts";
   import ZipUpload from "./ZipUpload.svelte";
   import { called, type VersionRow } from "./called.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   let { visit = (path: string) => location.assign(path), slug, name, live, next, git, zip = null, now = Date.now(), status = "rest", words = false }: {
@@ -47,8 +46,8 @@
   }
 </script>
 
+<RoomTop href={base} label={name} />
 <form id="r-version" class="studio rk-solid" data-state={at === "rest" ? "ready" : at} onsubmit={event => { event.preventDefault(); void send(); }}>
-  <a href={resolve(base)}><Icon name="back" />{name}</a>
   <h1>{w.title}</h1>
   <p class="hint">{w.line}</p>
   <div class="stack" inert={at === "sending"}>

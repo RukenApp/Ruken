@@ -270,3 +270,25 @@ it("asks inside the decision's transaction, and only about a case of the person'
   expect(await run({})).toEqual(Array(11).fill("still inside"));
   expect(await run({ writer: me })).toEqual(Array(11).fill(["still inside", "alone inside"]).flat());
 });
+
+it("holds everyone on a studio's team to its cases as to their own, and lets one of them decide once nobody else could", async () => {
+  await hire("checker");
+  const fern = "fern", on = (userId: string) => ({ studioId: fern, userId, role: "numbers" as const, joinedAt: at() });
+  await db.user.create({ data: { id: fern, name: "Pixel Fern", email: "fern@studio.invalid", studio: { create: { startedAt: at() } } } });
+  await db.studioMember.create({ data: on(me) });
+  const about = (["writer", "maker"] as const).flatMap(role => [...drives, ...pages].filter(({ own, press }) => own?.includes(role) && press.startsWith("POST")).map(drive => ({ role, ...drive })));
+  expect(new Set(about.map(({ press }) => press.split(" ")[1])).size).toBe(6);
+  for (const { role, press, action, make, room } of about) {
+    if (room) continue;
+    // Someone on its team can't decide it while there is a Checker who isn't.
+    const said = role + " " + press + " " + action, { params, body } = await make(db, { [role]: fern });
+    expect((await asOwner(press, params, body)).status, said).toBe(404);
+    // With both on the team there is nobody else.
+    await db.studioMember.create({ data: on(other) });
+    expect((await asOwner(press, params, body)).status, said).toBe(200);
+    await db.studioMember.delete({ where: { studioId_userId: { studioId: fern, userId: other } } });
+  }
+  const { params } = await drive("/games/", "game.let_in").make(db, { writer: fern });
+  expect(await gamePage("games", params)).toMatchObject({ own: "yours" });
+  expect(await gamePage("games", params, checker)).toMatchObject({ own: null });
+});

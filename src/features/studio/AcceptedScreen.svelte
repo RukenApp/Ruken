@@ -8,6 +8,7 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { post } from "./answers.ts";
   import { release, type Game } from "./rooms.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { game, count, sample = false }: { game: Game; count: number; sample?: boolean } = $props();
@@ -24,6 +25,7 @@
   }
 </script>
 
+<RoomTop />
 <section id="golive" class="studio rk-solid" data-state="accepted">
   <Icon name="star" size="big" filled />
   <h1>{r.accepted}</h1>
@@ -35,5 +37,5 @@
 
 <style>
   #golive { justify-items: center; text-align: center; padding-block: var(--target-big); }
-  #golive h1 { font-size: var(--title-lg); }
+  #golive h1 { font-size: var(--title-accepted); }
 </style>

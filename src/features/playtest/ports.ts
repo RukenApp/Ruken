@@ -54,7 +54,7 @@ export interface TryStore {
   linkOf(gameId: string): Promise<TryRow | null>;
   /** The first link of a game, or the next one in place of `old`. Two asks at once end with one link, which both are given: the first to be kept. */
   make(gameId: string, link: TryRow, old?: string): Promise<TryRow>;
-  find(token: string): Promise<{ madeAt: Date; game: Pick<Game, "slug" | "state" | "releasedAt" | "ageRating"> & Record<"contentMarks" | "heldContentMarks", GamePage["marks"]> } | null>;
+  find(token: string): Promise<{ madeAt: Date; game: Pick<Game, "slug" | "makerUserId" | "state" | "releasedAt" | "ageRating"> & Record<"contentMarks" | "heldContentMarks", GamePage["marks"]> } | null>;
 }
 
 export type LibraryTest = {

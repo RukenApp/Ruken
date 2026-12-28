@@ -1,5 +1,5 @@
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
-import { standing, STEP_REASONS, STEPS, STRIKE_REASONS, SUSPEND_DAYS, type StandingRefusal } from "../../accounts/accounts.ts";
+import { selvesOf, standing, STEP_REASONS, STEPS, STRIKE_REASONS, SUSPEND_DAYS, type StandingRefusal } from "../../accounts/accounts.ts";
 import { commandId, empty } from "../../actions/actions.ts";
 import { safetyRows } from "../../childsafety/childsafety.ts";
 import { GameError } from "../../games/games.ts";
@@ -24,7 +24,7 @@ const refusals: Record<Exclude<StandingRefusal, "missing">, string> = {
 
 export async function standingOf(access: Pick<Access, "staff" | "userId">, id: string): Promise<Standing> {
   const { staff, userId } = access, { strikes, holds, hold, heldBy, ...rest } = await standing().of(id), [ask = null] = await banAsks(access, id);
-  const open = !ask && !rest.onStaff && (!hold || !!hold.until) && may(staff.job, staff.ticks, KINDS.ban.ask, { own: id === userId, job: null });
+  const open = !ask && !rest.onStaff && (!hold || !!hold.until) && may(staff.job, staff.ticks, KINDS.ban.ask, { own: (await selvesOf(userId)).includes(id), job: null });
   const seat = open && await seatOf(staff, { about: id, askedById: userId, payload: { first: heldBy } }, "ban");
   const row = ({ fromAt, until, ...one }: (typeof holds)[number]) => ({ ...one, at: fromAt.toISOString(), until: until?.toISOString() ?? null });
   return { ...rest, holds: holds.map(row), hold: hold && row(hold), ask, bans: !open ? null : seat === "alone" ? "alone" : "ask",
@@ -62,7 +62,7 @@ function readPress(fields: Record<string, unknown>) {
 
 /** Gives a strike, suspends, or lifts a suspension. */
 export const decideStanding: PressRun = async (access, fields, { request, params }) => {
-  const { userId, needs } = access, about = params.id ?? "", on = { own: about === userId, job: null };
+  const { userId, needs } = access, about = params.id ?? "", on = { own: (await selvesOf(userId)).includes(about), job: null };
   needs(fields.do === "lift" ? "lift" : "reports", on);
   const input = readPress(fields), id = request.headers.get("Idempotency-Key");
   if (!input || !id || !commandId.test(id)) return empty(400);
@@ -116,7 +116,7 @@ async function asked(access: Access, about: string | null, press: () => Promise<
  */
 export const askForGood: PressRun = async (access, fields) => {
   const { kind, account: about, reason: code, why: typed, case: from } = fields, { needs, userId, staff } = access;
-  needs("ban_ask", { own: about === userId, job: null });
+  needs("ban_ask", { own: typeof about === "string" && (await selvesOf(userId)).includes(about), job: null });
   if (from !== undefined) needs("owner");
   const reason = STRIKE_REASONS.find(one => one === code), why = typedIn(typed, ASK_WHY_LONGEST);
   if (!only(fields, "kind", "account", "reason", "why", ...from === undefined ? [] : ["case"]) || kind !== "ban" || typeof about !== "string" || !/^[\w-]{1,64}$/.test(about) || !reason || !why) return empty(400);

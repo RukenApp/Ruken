@@ -273,7 +273,7 @@
     const report = createBeatReporter(performance.now(), async attentive => {
       const response = await fetch("/api/play/beat", {
         method: "POST", keepalive: true, headers: { "content-type": "application/json" },
-        body: JSON.stringify({ session: session.id, token: session.token, attentive }),
+        body: JSON.stringify({ session: session.id, token: session.token, attentive, touch: navigator.maxTouchPoints > 1 }),
       }).catch(() => null);
       const result = beatResult(response);
       stopped = result.stopped;

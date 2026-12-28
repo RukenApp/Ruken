@@ -27,6 +27,8 @@ export * from "./ruken-games.ts";
 export type * from "./ports.ts";
 export { gamesRepository, hasPlayable, mayChange, v1MakerGames, type StillOpen } from "./repository.ts";
 export * from "./numbers.ts";
+export type { Deeper } from "./deeper-shape.ts";
+export { CLIPS_AT_ONCE, clipCountLimit, countClipDays, DEEPER_SINCE, deeperNumbers, deeperOpen, gamesLike, handedOn, keepWhatBrought, playedOnTablet, readClipCounts, sourceOfPlay } from "./deeper.ts";
 export { makerGameCount, makerGames } from "./repository.ts";
 export { deleteRemoved, finishRemovals, undoRemoval } from "./undo.ts";
 export { fileById, gameCards, gameOfFile, holdGame, holdGameOf, newFiles, roomFor } from "./repository.ts";

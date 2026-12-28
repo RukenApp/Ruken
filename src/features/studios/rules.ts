@@ -1,4 +1,4 @@
-import type { TeamRole } from "../accounts/accounts.browser.ts";
+import type { SaidReason, TeamRole } from "../accounts/accounts.browser.ts";
 
 /** People on one team, and those asked onto it. */
 export const TEAM_MOST = 30;
@@ -33,7 +33,10 @@ export interface TeamPerson {
   photo: string | null;
   role: TeamRole;
   you: boolean;
+  /** They are on the studio's page. */
   shown: boolean;
+  /** Who looks is under 18, so they are never on it. Only on their own row. */
+  young?: boolean;
   /** Whether they can be made an Owner: they are 18 or over, here, and not on hold. Only for an Owner to read. */
   mayOwn?: boolean;
 }
@@ -52,10 +55,23 @@ export interface TeamView {
 export interface StudioRow {
   /** Null for their own. */
   id: string | null;
+  handle: string | null;
   name: string;
   photo: string | null;
   role: TeamRole | null;
   games: number;
   now: boolean;
+  /** Ruken paused it, so nobody works in it now. */
+  paused: boolean;
 }
-export interface Invitation { id: string; studio: string; by: string; role: TeamRole; people: { name: string; photo: string | null }[] }
+export interface HeldTeam {
+  id: string;
+  name: string;
+  /** Null when it is closed for good. */
+  until: Date | null;
+  /** Null for someone who isn't an Owner. */
+  reason: SaidReason | null;
+  /** They are its only Owner, who can't leave it now. */
+  last: boolean;
+}
+export interface Invitation { id: string; studio: string; by: string; role: TeamRole; /** Who was asked is under 18. */ young: boolean; people: { name: string; photo: string | null }[] }

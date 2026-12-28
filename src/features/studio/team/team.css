@@ -1,6 +1,4 @@
 /* What the pages about a studio's team add to the Studio's own frame. */
-.studio.studios { width: min(100%, var(--reading-width)); }
-.studios > a { justify-self: start; }
 .studios ul { margin: 0; padding: 0; list-style: none; }
 .studios ul.panel { padding-block: var(--space-2); }
 /* A row with a face: the face, the words, and the arrow when it opens something. */

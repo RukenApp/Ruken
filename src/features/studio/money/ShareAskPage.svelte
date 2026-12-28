@@ -1,7 +1,6 @@
 <!-- Linktree, studio.html#sharesyes, and #shares.asked for whoever asked -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { resolve } from "$app/paths";
   import Button from "../../../lib/ui/Button.svelte";
   import FieldError from "../../../lib/ui/FieldError.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
@@ -10,6 +9,7 @@
   import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
   import type { AskedSharer, ShareAskView, ShareReply } from "../../money/money.browser.ts";
   import { ask as send, HOME, payday, signInTo } from "./ask.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   let { visit = (path: string) => location.assign(path), ask: loaded, pool, begun = false, paid = false, open = false, sample }: {
@@ -88,8 +88,8 @@
 
 {#snippet back()}<Button wide onclick={() => visit(onMoney ? HOME : "/studio")}>{onMoney ? w.back : w.studio}</Button>{/snippet}
 
+<RoomTop href={onMoney ? HOME : "/studio"} label={onMoney ? w.title : w.studioName} say={onMoney ? w.back : w.studio} />
 <section class="studio rk-solid" data-ask={at} data-state={busy ? "busy" : problem ? "failed" : "ready"}>
-  <a href={resolve(onMoney ? HOME : "/studio")}><Icon name="back" />{onMoney ? w.back : w.studio}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{at === "agreed" ? shares.title : ask.yours ? shares.edit.title : answer.title(asker)}</h1>
     {#if !ask.yours && ask.handle}<p class="hint">{"@" + ask.handle}</p>{/if}

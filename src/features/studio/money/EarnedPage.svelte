@@ -2,12 +2,12 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import FailedState from "../../../lib/ui/FailedState.svelte";
-  import Icon from "../../../lib/ui/Icon.svelte";
   import Row from "../../../lib/ui/Row.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyWords } from "../../../lib/words/money/index.ts";
   import type { EarnedPage } from "../../money/money.browser.ts";
   import { earnedTitle, moneyFormat } from "./written.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   let { page, on, onretry }: { page: EarnedPage | null; on: boolean; onretry?: () => void } = $props();
@@ -17,8 +17,8 @@
   const earned = $derived(page?.under18 ? "under-18" : page?.held.length ? "held" : !page || empty ? "none" : "so-far");
 </script>
 
+<RoomTop href="/studio/creator" label={e.homeName} say={e.home} />
 <section class="studio rk-solid" data-earned={earned} data-state={!page ? "failed" : empty ? "empty" : "ready"}>
-  <a href={resolve("/studio/creator")}><Icon name="back" />{e.home}</a>
   <div class="group"><h1>{e.title}</h1><p>{e.line}</p></div>
   {#if !page}
     <FailedState title={w.failed} line={w.connection} {onretry} />

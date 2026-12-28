@@ -2,7 +2,6 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import { invalidateAll } from "$app/navigation";
-  import { resolve } from "$app/paths";
   import Button from "../../../lib/ui/Button.svelte";
   import Chips from "../../../lib/ui/Chips.svelte";
   import EmptyState from "../../../lib/ui/EmptyState.svelte";
@@ -15,6 +14,7 @@
   import { ask, HOME, inTheWay, payday, reasonOf, signInTo, type Said, type Standing } from "./ask.ts";
   import FormFrame from "./FormFrame.svelte";
   import SureCard from "./SureCard.svelte";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   type Step = "pick" | "address" | "form" | "twice" | "checking" | "saved" | "down" | "failed";
@@ -135,8 +135,8 @@
   }
 </script>
 
+<RoomTop href={PAY} label={ways.title} />
 <section class="studio rk-solid" data-pay-way={asks ? "is-it-you" : step} data-state={step === "checking" ? "busy" : problem || wrong ? "failed" : "ready"}>
-  <a href={resolve(PAY)}><Icon name="back" />{ways.title}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{step === "saved" ? add.done : add.title}</h1>
     {#if step !== "saved"}<p class="hint">{isWallet ? add.walletLine : add.bankLine}</p>{/if}

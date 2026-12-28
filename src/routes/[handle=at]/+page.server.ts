@@ -4,6 +4,7 @@ import { reportsOpen } from "../../features/kit/kit.ts";
 import { gate } from "../../features/creators/creators.ts";
 import { fileReader } from "../feed/viewer.server.ts";
 import { makerPage, type FollowTab } from "../../features/profiles/profiles.ts";
+import { peopleOn } from "../../features/studios/studios.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, params, url, parent, setHeaders, cookies }) => {
@@ -15,8 +16,11 @@ export const load: PageServerLoad = async ({ locals, params, url, parent, setHea
   if (profile.noindex) setHeaders({ "x-robots-tag": "noindex" });
   const maker = locals.viewer && !profile.own && await actionRepository().maker(profile.handle);
   const following = !!(maker && locals.viewer && (await followedAmong(locals.viewer.userId, [maker.userId])).has(maker.userId));
+  const team = profile.privacy !== "friends" && profile.relation !== "blocked" ? await peopleOn(profile.handle, locals.viewer?.userId ?? null) : [];
   const list = url.searchParams.get("list");
   const initialList = profile.privacy !== "friends" && profile.relation !== "blocked" &&
     (list === "followers" || list === "following") ? list : null;
-  return { profile, following, initialList: initialList as FollowTab | null, viewerHandle: locals.viewer?.handle ?? null, fullBleed: true };
+  return { profile, team, following, initialList: initialList as FollowTab | null, viewerHandle: locals.viewer?.handle ?? null, fullBleed: true,
+    // Their own page is about themselves, whichever studio they work in.
+    keep: locals.viewer?.teams?.length ? "?as=me" : "" };
 };

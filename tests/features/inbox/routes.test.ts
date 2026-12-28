@@ -13,7 +13,7 @@ async function call(method: "GET" | "POST", status: number, input = "", signedIn
   const url = new URL("/api/inbox" + (method === "GET" ? input : "/seen"), origin);
   const request = new Request(url, { method, headers: { origin: from, "content-type": "application/json" },
     body: method === "POST" ? input : undefined });
-  const locals = { viewer: signedIn ? { userId: "one", ageBand: "adult" } : null, root: { opensAt: null, auth: { production: true } } };
+  const locals = { viewer: signedIn ? { userId: "one", ageBand: "adult", teams: [{ id: "fern", role: "owner", working: false }, { id: "frog", role: "numbers", working: true }] } : null, root: { opensAt: null, auth: { production: true } } };
   let writes = 0, reads = 0;
   const db = {
     $queryRaw(query: TemplateStringsArray | { text: string }, ...args: unknown[]) {
@@ -34,8 +34,9 @@ async function call(method: "GET" | "POST", status: number, input = "", signedIn
       writes++;
       const [user, date] = query.values;
       expect(query.text).toContain('INSERT INTO "InboxState"');
-      expect(query.text).toContain(JSON.parse(input).studio ? '"studioSeenAt"' : '"seenAt"');
-      expect(user).toBe("one");
+      const { studio } = JSON.parse(input);
+      expect(query.text).toContain(studio ? '"studioSeenAt"' : '"seenAt"');
+      expect(user).toBe(studio === "fern" ? "fern" : "one");
       expect(date.toISOString()).toBe(asOf);
     },
   };
@@ -121,8 +122,9 @@ it("guards alert commands, replays only the same choice and returns private resp
   expect(writes).toBe(1);
 });
 
-it("accepts only an explicit true Studio flag", async () => {
-  await call("POST", 204, JSON.stringify({ asOf, studio: true }));
-  for (const studio of [false, null, 1, "true"]) await call("POST", 400, JSON.stringify({ asOf, studio }));
-  await call("POST", 400, JSON.stringify({ asOf, studio: true, more: true }));
+it("marks the Studio inbox that was read: their own or a studio's they own, whichever they work in by now", async () => {
+  for (const studio of ["me", "fern"]) await call("POST", 204, JSON.stringify({ asOf, studio }));
+  for (const studio of ["frog", "moss", ""]) await call("POST", 403, JSON.stringify({ asOf, studio }));
+  for (const studio of [true, false, null, 1]) await call("POST", 400, JSON.stringify({ asOf, studio }));
+  await call("POST", 400, JSON.stringify({ asOf, studio: "me", more: true }));
 });

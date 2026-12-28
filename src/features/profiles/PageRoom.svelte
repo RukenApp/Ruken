@@ -13,6 +13,7 @@
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
   import { invalidateAll } from "$app/navigation";
   import { resolve } from "$app/paths";
+  import { page } from "$app/state";
   import FilePicker from "../../lib/ui/FilePicker.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
   import { loadLookAgain } from "../actions/actions.browser.ts";
@@ -96,7 +97,7 @@
   async function upload(button: HTMLElement | null, signal: AbortSignal) {
     const remove = button?.dataset.remove !== undefined;
     const body = remove ? undefined : await cropBanner(photo!, size, x, y);
-    const response = await fetch(resolve("/api/make/page/banner"), { method: remove ? "DELETE" : "PUT", body, signal });
+    const response = await fetch(resolve("/api/make/page/banner") + "?as=" + String(page.data.as ?? "me"), { method: remove ? "DELETE" : "PUT", body, signal });
     // Signed out or suspended since the page opened: its load sends them where they belong.
     if (response.status === 401) await invalidateAll();
     if (!response.ok) return { problem: response.status === 400 ? await response.text() : w.failed };

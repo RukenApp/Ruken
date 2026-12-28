@@ -41,6 +41,9 @@ export async function player(page: Page) {
     earns: (achievementId: string) => db.playerAchievement.create({ data: { userId: id, achievementId } }),
     reports: () => db.gameReport.findMany({ where: { userId: id }, select: { reason: true, note: true } }),
     bought: () => db.extraPurchase.findMany({ where: { userId: id }, select: { priceCents: true, extra: { select: { code: true } } } }),
+    /** What brought their plays, and how a clip did in the feed on its last day. */
+    brought: async () => (await db.playCame.findMany({ where: { session: { userId: id } }, select: { source: true } })).map(({ source }) => source),
+    clipDay: (clip: string) => db.clipDay.findFirstOrThrow({ where: { clip }, orderBy: { day: "desc" } }),
     async event() {
       const { id: signalId } = await db.gameSignal.findFirstOrThrow({ where: { kind: "event", code: "level-3-done", game: { slug: "test-store-frog" } } });
       await db.playerEvent.create({ data: { signalId, userId: id, day: new Date("2026-12-01"), times: 1 } });

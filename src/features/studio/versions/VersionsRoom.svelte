@@ -1,10 +1,8 @@
 <!-- Xbox Game Pass, studio.html#versions -->
 <script lang="ts">
-  import { resolve } from "$app/paths";
   import { untrack } from "svelte";
   import Button from "../../../lib/ui/Button.svelte";
   import ConfirmCard from "../../../lib/ui/ConfirmCard.svelte";
-  import Icon from "../../../lib/ui/Icon.svelte";
   import StatePill from "../../../lib/ui/StatePill.svelte";
   import Toast from "../../../lib/ui/Toast.svelte";
   import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
@@ -12,6 +10,7 @@
   import { pickVersionWords } from "../../../lib/words/versions/index.ts";
   import { post } from "../answers.ts";
   import { called, type VersionRow } from "./called.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   type Notice = { message: string; kind: "undo" | "failed" | "note"; again?: VersionRow };
@@ -54,8 +53,8 @@
     : row.state === "live" ? w.has(row.days, row.size) : row.state === "unused" ? w.unused(row.days, row.size) : w.before(row.days, row.size);
 </script>
 
+<RoomTop href={base} label={name} />
 <section id="versions" class="studio rk-solid" data-state={busy ? "changing" : "ready"}>
-  <a href={resolve(base)}><Icon name="back" />{name}</a>
   <div class="head">
     <h1 bind:this={heading} tabindex="-1">{w.title}</h1>
     <p class="hint">{w.line}</p>

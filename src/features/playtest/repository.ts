@@ -153,6 +153,6 @@ export function tryRepository(): TryStore {
       else await links.createMany({ data: { gameId, ...link }, skipDuplicates: true });
       return links.findUniqueOrThrow({ where: { gameId } });
     },
-    find: token => links.findUnique({ where: { token }, select: { madeAt: true, game: { select: { slug: true, state: true, releasedAt: true, ageRating: true, contentMarks: true, heldContentMarks: true } } } }),
+    find: token => links.findUnique({ where: { token }, select: { madeAt: true, game: { select: { slug: true, makerUserId: true, state: true, releasedAt: true, ageRating: true, contentMarks: true, heldContentMarks: true } } } }),
   };
 }

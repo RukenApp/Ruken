@@ -149,7 +149,7 @@
 </script>
 
 {#if picking}
-  <Card open look="solid" title={a.country} {onlanguage} onback={() => picking = false} onclose={() => picking = false}>
+  <Card open lightFields look="solid" title={a.country} {onlanguage} onback={() => picking = false} onclose={() => picking = false}>
     <PickerList label={a.country} {choices} pageSize={12} onpick={value => {
       country = COUNTRIES.find(c => c.code === value)!;
       reason = textsReach(country) ? "" : "shutph";
@@ -157,7 +157,7 @@
     }} />
   </Card>
 {:else}
-  <Card open look="solid" {title} onback={back} {onclose} {onlanguage}>
+  <Card open lightFields look="solid" {title} onback={back} {onclose} {onlanguage}>
     <form inert={busy} novalidate id={formId} data-state={status} data-settings={step} onsubmit={event => { event.preventDefault(); void submit(); }}>
       {#if saved}
         <p role="status">{step === "name" ? w.page(handle) : step !== "confirm" ? w.nextPassword : adds ? e.settings.addedLine[way === "email" ? "phone" : "email"](number) : way === "email" ? e.settings.changedLine(number) : w.changedPhone(number)}</p>

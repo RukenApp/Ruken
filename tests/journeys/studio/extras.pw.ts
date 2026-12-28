@@ -200,7 +200,7 @@ test("a maker takes an extra out and puts it back", async ({ page }, info) => {
     await button("Put it back in the store").click();
     await expect(one).toHaveAttribute("data-listing", "live");
     // Back goes to the room, which says the same.
-    await one.getByRole("link", { name: "Store", exact: true }).click();
+    await page.locator("[data-room-top]").getByRole("link", { name: "Store", exact: true }).click();
     await waitForState(room, "ready");
     await expect(room.locator("[data-listing]")).toHaveAttribute("data-listing", "live");
     expect((await db.gameExtra.findFirstOrThrow({ where: { gameId } })).offAt).toBeNull();

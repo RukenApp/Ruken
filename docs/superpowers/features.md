@@ -286,8 +286,14 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 - Someone starts a studio, asks a friend on, who sees its numbers and changes nothing, and hands over what they may do: `tests/journeys/studio/team.pw.ts` › `someone starts a studio and asks a friend on, who sees its numbers and nothing else until they are made an Owner`
 - Going, with someone who takes over or for good: `tests/journeys/studio/team.pw.ts` › `the only Owner of a studio says who takes over, or closes it for good`
+- What is saved goes to the studio the page was opened for: `tests/journeys/studio/team.pw.ts` › `what someone saves goes to the studio the page was opened for, whichever they work in by then`
+- A player's question to a studio stays with that studio: `tests/journeys/studio/team.pw.ts` › `a player's question to a studio opens and leads back in that studio, whichever they work in by then`
+- Asking for another look at a studio's page goes from the studio whose editor is open: `tests/journeys/studio/team.pw.ts` › `an Owner asks for another look at their studio's page from its own editor, and never about their own page`
+- A studio Ruken paused, why, and asking for another look: `tests/journeys/studio/team.pw.ts` › `an Owner of a studio Ruken paused hears why and asks for another look, and works there again once it is back`
 - Who can be asked and by whom, who may change what, what each may open, and what happens to a studio when its only Owner's account goes: `tests/features/studios/studios.pg.ts`.
-- Shut in production until the owner's day: `tests/features/studios/rules.test.ts` and `tests/routes/studios-gate.test.ts`. The migration and its rollback: `tests/scripts/slice4b-studios.pg.ts`.
+- Open in production from the day in `STUDIOS_SINCE`, the owner's day, and shut before it: `tests/routes/studios-gate.test.ts`.
+- Nobody on staff decides about a studio they are on the team of, while someone else could: `tests/features/staff/own-case.pg.ts`, `look-again.pg.ts` and `standing.pg.ts` beside it.
+- The migration and its rollback: `tests/scripts/slice4b-studios.pg.ts`.
 
 ## A live game (slice 4)
 
@@ -298,6 +304,12 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - New versions with their news, and an older one again: `tests/journeys/studio/versions.pw.ts` › `a maker sends new versions with their news, and gives players an older one again and back`. Its rules: `tests/features/games/versions.test.ts` and `tests/features/games/versions.pg.ts`
 - Take off, put back, and the off-Ruken page: `tests/journeys/studio-live.pw.ts` › `a maker takes a game off Ruken, players see it is off, and Put it back returns it`
 - Numbers and the played-this-week switch: `tests/journeys/studio-numbers.pw.ts` › `Numbers shows people played by period and the switch shows the week's count on the game page`
+- A clip watched and played from is counted, and what brought the play is kept: `tests/journeys/studio/deeper-numbers.pw.ts` › `a clip that is watched and played from is counted, and what brought the play is kept`
+- What brought players, what they played on, where they live, each clip, and all of it as a spreadsheet: `tests/journeys/studio/deeper-numbers.pw.ts` › `a maker reads where players came from, and saves the same numbers as a spreadsheet`
+- A clip under a game page that somebody opened by its link counts as the feed: `tests/journeys/studio/deeper-numbers.pw.ts` › `a clip under a shared game page counts as the feed`
+- A maker whose game nobody played yet shares it from Numbers: `tests/journeys/studio/deeper-numbers.pw.ts` › `a maker whose game nobody played yet shares it from Numbers`
+- Every count of players is to the nearest 10, so no small group is left after taking one number from another: `tests/features/games/deeper.pg.ts`. What made the money, an extra at a time and members' play time: `tests/features/money/earned.pg.ts`. The score and what it was: `tests/features/reviews/reviews.pg.ts`
+- What is counted once, a group under 10, games like it, and what goes with an account: `tests/features/games/deeper.pg.ts`. The day it all starts (`DEEPER_SINCE`), the owner's Privacy lines letter for letter, and what a feed may send: `tests/features/games/deeper.test.ts`. The spreadsheet's rows: `tests/features/studio/numbers.test.ts`. Each card at the four layouts: `tests/stories/studio-numbers.pw.ts`. The migration and its rollback: `tests/scripts/slice4b-deeper-numbers.pg.ts`
 - A game with a release day comes out at its moment: `tests/journeys/studio-live.pw.ts` › `a game let in with a future day shows Comes out and is playable once the day arrives`
 
 ## Make it yours (slice 4)
@@ -858,6 +870,11 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - `tests/journeys/studio/extras.pw.ts` › `a maker reads why no player sees their store, and only reads it while their game is off Ruken`
 - Each question at the four layouts, the days a season can end, and a code asked for when a name makes none: the stories of `Studio/Store`, checked by `tests/stories/studio-store.pw.ts` and the catalogue. The days and the counts on the game's home: `tests/features/studio/extras.test.ts`. The last day a season may end: `tests/features/store/season.test.ts`.
 - The store's tile on the game's home while a new game waits, while it is off and when its extras didn't load, the last row at the foot of a phone, a season pass kept without its day, and `Back` once a picture is saved: `tests/stories/studio-store.pw.ts`.
+
+### What many pages share
+
+- The studio's top row, headings and column, one row at the top of a card on a phone, and the colour of a box to type in: `tests/stories/drawn-shapes.pw.ts`.
+- That row clear of the menu, and the app's own row in its place with no connection: `tests/journeys/studio/top-row.pw.ts` › `a studio page's own top row stays clear of the menu, and the app's row takes its place with no connection`
 
 ### L2a. The Achievements room, its three questions and one achievement
 

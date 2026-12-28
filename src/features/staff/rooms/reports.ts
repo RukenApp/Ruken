@@ -1,6 +1,6 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
-import { validHandle } from "../../accounts/accounts.ts";
+import { selvesOf, validHandle } from "../../accounts/accounts.ts";
 import { empty, keyed, ownOf, waitingSince, type Whose } from "../../actions/actions.ts";
 import { NOTE_LETTERS } from "../../checks/checks.ts";
 import { GameError } from "../../games/games.ts";
@@ -31,12 +31,12 @@ type Open = Omit<ReportRow, "taken"> & { subject: string };
 /** Everything reported and not decided: the most reported first, then what waits longest. */
 async function open({ checks, userId }: Access): Promise<Open[]> {
   const games = await checks.reportQueue(userId);
-  const [pages, reviews, talks, help] = await Promise.all([reportedPages(), reportedReviews(userId), reportedTalks(userId), reported(userId)]);
+  const [pages, reviews, talks, help, selves] = await Promise.all([reportedPages(), reportedReviews(userId), reportedTalks(userId), reported(userId), selvesOf(userId)]);
   if (!reviews || !talks || !help) throw new GameError(words.missing, 404);
   const waiting = ({ count, since, version, own }: Pick<Open, "count" | "since" | "version" | "own">) => ({ count, since, version, own });
   const rows: Open[] = [
     ...games.map(game => ({ ...waiting(game), kind: "game" as const, id: game.slug, subject: game.id, title: game.name, about: null })),
-    ...pages.map(page => ({ ...waiting({ ...page, ...waitingSince(page.reports), own: ownOf({ writer: page.userId, reporters: page.reports.map(report => report.userId) }, userId) }),
+    ...pages.map(page => ({ ...waiting({ ...page, ...waitingSince(page.reports), own: ownOf({ writer: page.userId, reporters: page.reports.map(report => report.userId) }, selves) }),
       kind: "page" as const, id: page.handle, subject: page.userId, title: page.name, about: "@" + page.handle })),
     ...[...reviews, ...talks].map(post => ({ ...waiting(post), kind: post.kind, id: post.id, subject: post.id,
       title: post.words || ("stars" in post && post.stars ? { stars: post.stars } : ""), about: post.game.name })),
@@ -116,7 +116,7 @@ export async function reportedCreator(access: Access, locals: App.Locals, id: st
   const place = view.place === "kick" ? "kick" : "twitch";
   const provider = stream && streamsOf(locals.root, place);
   const channel = provider && provider.name !== "off" ? provider.pages(stream!, new URL(locals.root.auth.baseURL).host).channel.href : null;
-  const own = access.staff.job !== "owner" && whose.writer === access.userId ? "yours" as const : await ownFor(access, whose);
+  const own = access.staff.job !== "owner" && (await selvesOf(access.userId)).includes(whose.writer) ? "yours" as const : await ownFor(access, whose);
   return { ...safe, place: view.place ? place : null, channel, own, account: accountOf(access, whose), mayLock: access.staff.job === "owner" || mayLockPosts(locals.root.looks) };
 }
 
@@ -198,7 +198,7 @@ export const decideReportedPage: PressRun = async (access, { do: action, reason:
 async function takenDown(access: Access, kind: PostKind, id: string): Promise<ReportedPost | GonePost | null> {
   const owner = access.staff.job === "owner", locks = mayLockPosts(access.looks);
   if (!owner && !locks) return null;
-  const post = (await postsNow([{ kind, id }])).get(kind + " " + id), wroteIt = (writer: string) => !owner && writer === access.userId;
+  const selves = await selvesOf(access.userId), post = (await postsNow([{ kind, id }])).get(kind + " " + id), wroteIt = (writer: string) => !owner && selves.includes(writer);
   if (post && (!post.hiddenAt || wroteIt(post.whose.writer))) return null;
   if (locks) {
     const writer = await writerOfLocked({ kind, id }, post?.whose.writer);

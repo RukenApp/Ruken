@@ -39,14 +39,14 @@ export const chatRoom = async (access: Access, id: string, root: Pick<AppRoot, "
   // Only what a person has to answer is read here. What the helper answered by itself stays between it and them.
   if (!row || row.why === null || row.state === "helper") throw new GameError("", 404);
   const team = (await atWork())("chats"), { name, why, since, at, taker, state } = rowOf(row, userId, team);
-  const whose = whoseChat(row.userId, row.messages), mineOf = ownOf(whose, userId);
+  const whose = whoseChat(row.userId, row.messages), mineOf = ownOf(whose, [userId]);
   const own = mineOf && !await aloneWith(["chats"], whose) ? mineOf === "yours" ? "yours" : "answer" : null;
   const [mine, nobody, money] = await Promise.all([chatsFor("mine", userId, team), chatsFor("nobody", userId, team), moneyPeople()]);
   return {
     id, name, why, since, at, taker, state, now: systemClock.epochMs(), own, gist: row.gist, draft: row.draft, most: WORDS_MOST,
     account: name !== null && may(staff.job, staff.ticks, "look_up") ? accountAddress(row.userId) ?? null : null,
     messages: row.messages.map(({ id, writer, words, madeAt, by, report }) => ({ id, from: writer, words, at: madeAt.toISOString(), name: writer === "member" ? name : by && firstName(by.name), reported: report })),
-    money: money.filter(({ id }) => id !== userId && !ownOf(whose, id) && id !== row.takenById).map(({ id, name }) => ({ id, name: firstName(name) })),
+    money: money.filter(({ id }) => id !== userId && !ownOf(whose, [id]) && id !== row.takenById).map(({ id, name }) => ({ id, name: firstName(name) })),
     saved: savedAnswers(moneyOn(root)), next: [...mine.filter(({ state }) => state === "waiting"), ...nobody].find(other => other.id !== id)?.id ?? null,
   };
 };
