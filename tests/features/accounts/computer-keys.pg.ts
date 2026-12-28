@@ -619,3 +619,32 @@ describe("where a request came from", () => {
     expect(placeWords({ city: null, country: null })).toBe("somewhere we can't tell");
   });
 });
+
+describe("a computer let in for one maker with a role", () => {
+  async function answered(d: ComputerDeps, userId: string, as: { makerId: string; role: "owner" | "edit" | "numbers" }) {
+    const started = await startSignIn(d, { name: "Helper", startedFrom: CHICAGO, clientAddress: nextAddress() });
+    if (!started.ok) throw new Error("start refused");
+    return { started, answer: await answerSignIn(d, { code: started.code, userId, yes: true, as }) };
+  }
+  const collect = (d: ComputerDeps, { code, deviceSecret }: { code: string; deviceSecret: string }) => finishSignIn(d, { code, deviceSecret });
+
+  it("gets a key with that role once, and no computer", async () => {
+    const d = deps(), userId = await createUser(db()), { started, answer } = await answered(d, userId, { makerId: userId, role: "edit" });
+    expect(answer).toBe("yes");
+    const finished = await collect(d, started);
+    if (finished.status !== "yes") throw new Error(finished.status);
+    expect(await readKey(d, "Bearer " + finished.key)).toMatchObject({ userId, scope: { makerId: userId, role: "edit", name: "Helper" } });
+    d.clock.advance(60_000);
+    expect((await collect(d, started)).status).toBe("gone");
+    expect(await db().computerKey.count({ where: { userId } })).toBe(0);
+  });
+
+  it("gets none for a maker its person has nothing to do with, nor after their computers were removed", async () => {
+    const d = deps(), userId = await createUser(db()), other = await createUser(db());
+    expect((await answered(d, userId, { makerId: other, role: "numbers" })).answer).toBe("no_role");
+    const { started } = await answered(d, userId, { makerId: userId, role: "owner" });
+    await removeAllComputers(db(), userId);
+    expect((await collect(d, started)).status).toBe("gone");
+    expect(await db().helperKey.count({ where: { userId } })).toBe(0);
+  });
+});

@@ -228,8 +228,8 @@ describe("an account that isn't new", () => {
       JOIN pg_attribute a ON a.attrelid = c.conrelid AND a.attnum = ANY (c.conkey)
       WHERE c.contype = 'f' AND c.confrelid IN ('"User"'::regclass, '"MakerPage"'::regclass) AND c.confdeltype NOT IN ('r', 'a')`;
     expect(gone.map(({ name }) => name.replaceAll('"', "")).sort()).toEqual([
-      "Account.userId", "AgeCheckAttempt.userId", "ComputerKey.userId", "ComputerSignIn.userId", "FeedTaste.makerUserId", "FeedTaste.userId",
-      "GameMark.userId", "GoodPickAsked.userId", "HelpMessage.hiddenById", "PageExtra.pageId", "PageLink.pageId", "ParentAsk.teenUserId",
+      "Account.userId", "AgeCheckAttempt.userId", "ComputerKey.userId", "ComputerSignIn.helperOfId", "ComputerSignIn.makerId", "ComputerSignIn.userId", "FeedTaste.makerUserId", "FeedTaste.userId",
+      "GameChange.byId", "GameChange.okById", "GameMark.userId", "GitHubSend.byId", "GitHubSend.makerId", "GoodPickAsked.userId", "HelpMessage.hiddenById", "HelperKey.makerId", "HelperKey.userId", "PageExtra.pageId", "PageLink.pageId", "ParentAsk.teenUserId",
       "PlayerAchievement.userId", "PlayerReview.hiddenById", "ReviewAnswer.hiddenById", "RukenChat.closedById", "RukenChat.takenById", "RukenChatMessage.byId", "Session.userId", "Talk.hiddenById", "TalkReply.hiddenById",
     ]);
   });
@@ -252,9 +252,9 @@ describe("an account that isn't new", () => {
       "StaffNote.byId", "StaffRecord.actorId", "StaffSwitch.byId", "StaffTick.givenById", "StatementQuestion.answeredById",
       "MoneyHold.byId", "PayRun.createdById", "RukenReserve.byId", "RukenWay.byId", "CreatorPost.downById", "StreamsStopped.endedById", "CreatorQuestion.answeredById",
     ];
-    // These name something else: a game, a theme, a post, a maker's extra or achievement, a checkout, a payment, a session, a staff ask, a way to be paid, somebody's number at Twitch or Kick, or what someone's appeal is about, which names them by a key.
+    // These name something else: a game, a theme, a post, a maker's update, extra or achievement, a checkout, a payment, a session, a staff ask, a way to be paid, somebody's number at Twitch or Kick, or what someone's appeal is about, which names them by a key.
     // A look at someone's name, or a card about it, has their own id for the thing, and says whose it is in a column the database checks.
-    const others = ["AiFlag.thingId", "AiLook.thingId", "Appeal.subjectId", "ChildSafetyCase.subjectId", "Game.publicId", "GitHubInstallation.installationId", "HeldPost.postId",
+    const others = ["AiFlag.thingId", "AiLook.thingId", "Appeal.subjectId", "ChildSafetyCase.subjectId", "Game.publicId", "GameChange.subjectId", "GitHubInstallation.installationId", "HeldPost.postId",
       "ListingCheck.listingId", "MakerPage.themeId", "MembershipStart.checkoutIntentId", "MoneyBack.refId", "MoneyIn.paymentId", "MoneyIn.sourceId", "StaffLookOver.recordId",
       "StaffSession.memberSessionId", "StripeFeeRow.incurredBy", "StudioLine.refId", "MoneyHold.askId", "PayRun.askId", "Payout.wayId",
       "PlayerBrought.postId", "PlayerCounted.postId", "CreatorLine.refId", "ChannelAsk.sessionId", "CreatorChannel.placeUserId"];

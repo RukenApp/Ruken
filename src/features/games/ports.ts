@@ -80,6 +80,17 @@ export interface GameStore extends AgreementStore {
   /** An Owner sends it back with why. False when nobody asks now. */
   sendBackAsk(id: string, words: string, at: Date): Promise<boolean>;
   dropAsk(id: string): Promise<void>;
+  /** Writes down what differs in a game after one thing was done to it, for its history (`noteGame`). */
+  noted(was: MakerGame, now: MakerGame, at: Date, how?: { threw?: boolean; undoesId?: number }): Promise<void>;
+  /** Writes these lines down as they are. */
+  notedLines(game: Pick<MakerGame, "id" | "makerUserId">, lines: readonly import("./history.ts").Line[], at: Date): Promise<void>;
+  /** It was sent for a check, with these files when they are new. Whoever sent it said yes to what others changed. */
+  notedSent(game: Pick<MakerGame, "id" | "makerUserId">, newPullId: string | null, at: Date): Promise<void>;
+  /** Players got all that waited in it. */
+  notedOut(id: string, at: Date): Promise<void>;
+  /** A line of its history, and whether nothing has been changed there since. */
+  lineOf(gameId: string, id: number): Promise<{ line: import("./history.ts").Undoing; newest: boolean } | null>;
+  undid(id: number, at: Date): Promise<void>;
   /** Whether an Owner is asked about a game, or something waits in it that they didn't change themselves. Never for a maker's own game. */
   othersWork(id: string): Promise<boolean>;
   pullIds(gameId: string): Promise<string[]>;

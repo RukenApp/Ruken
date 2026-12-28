@@ -17,7 +17,9 @@ import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf, minAgeIn } from "./countries.ts";
 import { RESERVED_HANDLES, validHandle, suggestHandles } from "./handle.ts";
-import { keptRole, roleOf, type Team } from "./teams.ts";
+import { keptRole, roleOf, type Team, type TeamRole } from "./teams.ts";
+import { MAX_HELPER_KEYS, mayGive, type HelperKeyRow, type Scope } from "./helper-keys.ts";
+import { KEY_UNUSED_DAYS } from "../../lib/account-rules.ts";
 import { DAYS_OFF, daysAfter, fadesAfter, nextStep, saidReason, strikeState, type Step, type StrikeReason } from "./standing.ts";
 
 export type AccountDatabase = PrismaClient;
@@ -75,7 +77,7 @@ async function named(db: Pick<AccountDatabase, "user">, rows: Prisma.StudioMembe
   });
 }
 /** The same for someone whose session isn't read: the terminal's key names only them. */
-export async function teamsOf(userId: string, clock: Clock, db: AccountDatabase = prisma()): Promise<Team[]> {
+export async function teamsOf(userId: string, clock: Clock, db: Pick<AccountDatabase, "studioMember" | "user"> = prisma()): Promise<Team[]> {
   const { where, ...rows } = teamRows(new Date(clock.epochMs()));
   return named(db, await db.studioMember.findMany({ ...rows, where: { userId, ...where } }));
 }
@@ -183,6 +185,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
         await tx.session.deleteMany({ where: { userId, id: { not: sessionId } } });
         await tx.computerKey.deleteMany({ where: { userId } });
         await tx.computerSignIn.deleteMany({ where: { userId } });
+        await dropHelperKeys(tx, userId);
         return true;
       });
     },
@@ -580,7 +583,7 @@ export async function removeNewAccount(db: AccountDatabase, userId: string, secr
         id: userId, status: "active", countryCode: null, paperEmail: null, image: null,
         OR: [{ makerPage: null }, { makerPage: { oneLine: "", themeId: 0, photoKey: null, extra: null, links: none } }],
         accounts: { every: { providerId: "credential" } },
-        ageCheckAttempts: none, computerKeys: none, computerSignIns: none, parentAsks: none, playerAchievements: none, gameMarks: none,
+        ageCheckAttempts: none, computerKeys: none, computerSignIns: none, helperKeys: none, helperSignIns: none, githubSendsSet: none, parentAsks: none, playerAchievements: none, gameMarks: none,
         feedTastes: none, feedTastesOfMe: none, goodPicksAsked: none,
         hiddenPlayerReviews: none, hiddenReviewAnswers: none, hiddenTalks: none, hiddenTalkReplies: none, hiddenHelpMessages: none,
         rukenChatsTaken: none, rukenChatsClosed: none, rukenChatAnswers: none,
@@ -672,6 +675,28 @@ export function saveComputerRequest(db: AccountDatabase, data: {
   return db.computerSignIn.create({ data });
 }
 
+/** A Yes that lets a computer in for one maker with a role. Only the first answer to a code counts, as for the other Yes. */
+export function saveHelperAnswer(db: AccountDatabase, clock: Clock, id: string, { userId, makerId, role }: { userId: string; makerId: string; role: TeamRole }) {
+  return db.$transaction(async (tx): Promise<AnswerResult> => {
+    await lockComputers(tx, userId);
+    const now = new Date(clock.epochMs());
+    if (!await tx.user.count({ where: { id: userId, status: "active", holds: { none: heldAt(now) } } })) return "wrong";
+    if (!mayGive(await roleFor(tx, clock, userId, makerId), role)) return "no_role";
+    const coming = await tx.computerSignIn.count({ where: { helperOfId: userId, expiresAt: { gt: now } } });
+    if (coming + await tx.helperKey.count({ where: { userId } }) >= MAX_HELPER_KEYS) return "too_many_keys";
+    const { count } = await tx.computerSignIn.updateMany({ where: { id, answer: null, expiresAt: { gt: now } }, data: { answer: "role", helperOfId: userId, makerId, ...keptRole(role) } });
+    return count ? "yes" : "answered";
+  });
+}
+/** Collects the key of such a Yes, once. */
+export function exchangeHelperKey(db: AccountDatabase, clock: Clock, row: { id: string; name: string; helperOfId: string; makerId: string; role: "owner" | "numbers"; edits: boolean }, keyHash: string) {
+  return db.$transaction(async tx => {
+    await lockComputers(tx, row.helperOfId);
+    const { count } = await tx.computerSignIn.deleteMany({ where: { id: row.id, helperOfId: row.helperOfId, answer: "role", expiresAt: { gt: new Date(clock.epochMs()) } } });
+    return count ? saveHelperKey(tx, clock, { userId: row.helperOfId, makerId: row.makerId, role: roleOf(row), name: row.name, keyHash }) : "gone" as const;
+  });
+}
+
 export function exchangeComputerKey(db: AccountDatabase, id: string, userId: string, name: string,
   keyHash: string, clock: Clock, cap: number) {
   return db.$transaction(async tx => {
@@ -710,6 +735,49 @@ export function computersOf(deps: ComputerDeps, userId: string) {
   });
 }
 
+// ---- Keys with a role (helper-keys.ts) -----------------------------------------------------------------------------
+
+/** What someone is for a maker now, their own games included. Null when they can't act for it. */
+export async function roleFor(db: Parameters<typeof teamsOf>[2], clock: Clock, userId: string, makerId: string): Promise<TeamRole | null> {
+  return makerId === userId ? "owner" : (await teamsOf(userId, clock, db)).find(({ id }) => id === makerId)?.role ?? null;
+}
+
+/** Keeps one key, inside the lock of its person's computers. The studio's row is held too, so nobody is taken off its team in between. */
+export async function saveHelperKey(tx: AccountTx, clock: Clock, { userId, makerId, role, name, keyHash }: { userId: string; makerId: string; role: TeamRole; name: string; keyHash: string }): Promise<"saved" | "full" | "gone"> {
+  const now = new Date(clock.epochMs());
+  if (makerId !== userId) await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${makerId} FOR SHARE`;
+  if (!await tx.user.count({ where: { id: userId, status: "active", holds: { none: heldAt(now) } } })) return "gone";
+  if (!mayGive(await roleFor(tx, clock, userId, makerId), role)) return "gone";
+  if (await tx.helperKey.count({ where: { userId } }) >= MAX_HELPER_KEYS) return "full";
+  await tx.helperKey.create({ data: { userId, makerId, name, keyHash, ...keptRole(role), createdAt: now } });
+  return "saved";
+}
+
+const unusedSince = (clock: Clock) => clock.epochMs() - KEY_UNUSED_DAYS * 86_400_000;
+/** Someone's own keys for one maker, the newest first. Nobody sees another's, an Owner included. */
+export async function helperKeysOf(db: AccountDatabase, clock: Clock, userId: string, makerId: string): Promise<HelperKeyRow[]> {
+  const rows = await db.helperKey.findMany({ where: { userId, makerId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true, name: true, role: true, edits: true, createdAt: true, lastUsedAt: true } });
+  return rows.map(({ id, name, createdAt, lastUsedAt, ...role }) => ({ id, name, createdAt, lastUsedAt, role: roleOf(role), stopped: +(lastUsedAt ?? createdAt) < unusedSince(clock) }));
+}
+export const removeHelperKey = async (db: AccountDatabase, userId: string, id: string) => (await db.helperKey.deleteMany({ where: { id, userId } })).count > 0;
+
+/** The key with this hash, when it works: its person is here and not on hold, and it was used in the last 90 days. */
+export async function helperByHash(db: AccountDatabase, clock: Clock, keyHash: string) {
+  const now = new Date(clock.epochMs());
+  const row = await db.helperKey.findFirst({ where: { keyHash, user: { status: "active", holds: { none: heldAt(now) } } },
+    select: { id: true, userId: true, makerId: true, name: true, role: true, edits: true, createdAt: true, lastUsedAt: true } });
+  if (!row || +(row.lastUsedAt ?? row.createdAt) < unusedSince(clock)) return null;
+  // Written at most once an hour, as for a computer.
+  if (!row.lastUsedAt || +now - +row.lastUsedAt > 3_600_000) await db.helperKey.updateMany({ where: { id: row.id }, data: { lastUsedAt: now } });
+  return { userId: row.userId, keyId: row.id, letInAt: row.createdAt, scope: { makerId: row.makerId, role: roleOf(row), name: row.name } satisfies Scope };
+}
+
+/** All of someone's keys and the ones on their way, wherever their computers go too. */
+export async function dropHelperKeys(tx: Pick<AccountTx, "helperKey" | "computerSignIn">, userId: string, makerId?: string) {
+  await tx.helperKey.deleteMany({ where: { userId, makerId } });
+  await tx.computerSignIn.deleteMany({ where: { helperOfId: userId, makerId } });
+}
+
 /** Removes one of the maker's own computers. It stops working on its next request. */
 export async function removeComputer(deps: ComputerDeps, userId: string, id: string): Promise<boolean> {
   const done = await deps.prisma.computerKey.deleteMany({ where: { id, userId } });
@@ -726,6 +794,7 @@ export async function removeAllComputers(
     await tx.computerKey.deleteMany({ where: { userId } });
     // A Yes given before this is no way to collect a key after it.
     await tx.computerSignIn.deleteMany({ where: { userId } });
+    await dropHelperKeys(tx, userId);
   });
 }
 
@@ -794,6 +863,7 @@ export async function closeForGood(tx: StandingTx, userId: string, { reason, cal
   await tx.session.deleteMany({ where: { userId } });
   await tx.computerKey.deleteMany({ where: { userId } });
   await tx.computerSignIn.deleteMany({ where: { userId } });
+  await dropHelperKeys(tx, userId);
   await tell(tx, { userId, kind: "hold", reason: saidReason(reason), at });
   return null;
 }
@@ -1019,6 +1089,7 @@ export async function beginDeletion(prisma: AccountDatabase, userId: string, kee
       // And every computer's key: a key stops working with the sessions.
       await tx.computerKey.deleteMany({ where: { userId } });
       await tx.computerSignIn.deleteMany({ where: { userId } });
+      await dropHelperKeys(tx, userId);
       return { purgeAfter };
     });
   } catch (error) {
@@ -1051,6 +1122,14 @@ export async function closeStudio(tx: AccountTx, studioId: string, now: Date) {
 async function unsignAll(tx: AccountTx, studioId: string) {
   await tx.ownerAsk.deleteMany({ where: { game: { makerUserId: studioId } } });
   await tx.gameEdit.deleteMany({ where: { game: { makerUserId: studioId } } });
+  await dropHistory(tx, studioId);
+}
+/** Its history, the keys for it and its sends from GitHub go with a maker: nobody is left to read or use them. */
+async function dropHistory(tx: AccountTx, makerId: string) {
+  await tx.gameChange.deleteMany({ where: { game: { makerUserId: makerId } } });
+  await tx.helperKey.deleteMany({ where: { makerId } });
+  await tx.computerSignIn.deleteMany({ where: { makerId } });
+  await tx.gitHubSend.deleteMany({ where: { OR: [{ makerId }, { byId: makerId }] } });
 }
 /** Takes someone's name off what they changed in a studio's games, as they leave its team. What they changed, and asked an Owner about, stays. */
 export async function unsign(tx: AccountTx, studioId: string, userId: string) {
@@ -1059,6 +1138,10 @@ export async function unsign(tx: AccountTx, studioId: string, userId: string) {
   await tx.gameEdit.updateMany({ where: { game, byId: userId }, data: { byId: studioId } });
   await tx.ownerAsk.updateMany({ where: { game, byId: userId }, data: { byId: null } });
   await tx.ownerAsk.updateMany({ where: { game, backBy: userId }, data: { backBy: null } });
+  await tx.gameChange.updateMany({ where: { game, byId: userId }, data: { byId: null, helper: null } });
+  await tx.gameChange.updateMany({ where: { game, okById: userId }, data: { okById: null } });
+  await dropHelperKeys(tx, userId, studioId);
+  await tx.gitHubSend.deleteMany({ where: { makerId: studioId, byId: userId } });
 }
 
 /** Not on hold for good. An Owner on a hold that ends keeps their studio through it. */
@@ -1326,6 +1409,7 @@ export function finishDeletion(
     await tx.session.deleteMany({ where: { userId } });
     await tx.computerKey.deleteMany({ where: { userId } });
     await tx.computerSignIn.deleteMany({ where: { userId } });
+    await dropHelperKeys(tx, userId);
     await tx.ageCheckAttempt.deleteMany({ where: { userId } });
     await tx.playerAchievement.deleteMany({ where: { userId } });
     await tx.playerStat.deleteMany({ where: { userId } });

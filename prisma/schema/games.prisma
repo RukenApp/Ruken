@@ -223,6 +223,9 @@ model Game {
   // Who on a studio's team changed what, and what waits for an Owner; the tables are in studios.prisma.
   edits     GameEdit[]
   ownerAsks OwnerAsk[]
+  // Its history, and the newest commit that was looked at for it; the tables are in history.prisma.
+  changes    GameChange[]
+  githubSeen GitHubSeen?
   // Every version that was sent, and when players had it; the tables are in versions.prisma.
   versions     GameVersion[]
   versionsLive GameVersionLive[]

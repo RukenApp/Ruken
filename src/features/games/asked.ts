@@ -16,5 +16,10 @@ export interface MediaToOk {
   look: { now: Colours; next: Colours } | null;
 }
 
-/** Who changes a studio's game: someone on its team. `edits` is for someone who can edit, whose changes wait for an Owner. */
-export interface Hand { personId: string; edits: boolean }
+/**
+ * Who changes a game for its maker: someone on its studio's team. `edits` is for someone who can edit, whose changes wait for an Owner.
+ * `helper` is the name of the key that acts for them, and `own` says that the game is their own, where only a key has a hand.
+ */
+export interface Hand { personId: string; edits: boolean; helper?: string; own?: true }
+/** What did it when new files on GitHub were sent by themselves. */
+export const GITHUB = "GitHub";

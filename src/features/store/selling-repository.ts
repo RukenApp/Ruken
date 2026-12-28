@@ -1,10 +1,10 @@
 import { chicagoDayOf } from "../../lib/clock.ts";
-import { prisma } from "../../lib/server/db.ts";
+import { keepsHistory, prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { ownsAs, type Viewer } from "../accounts/accounts.ts";
-import { GameError, gamesRepository, hasPlayable, type MakerGame } from "../games/games.ts";
+import { GameError, gamesRepository, hasPlayable, noteOut, noteThings, type GameStore, type MakerGame, type Thing } from "../games/games.ts";
 
 const w = pickMakerWords("en").questions;
 
@@ -31,12 +31,20 @@ async function extrasIn(tx: Prisma.TransactionClient, gameId: string) {
   return { fresh, accepted: accepted.map(({ extraDraft: change, _count, ...extra }) => ({ ...extra, change, sold: _count.extraPurchases })) };
 }
 
+/** What a game's history says of an extra. */
+export const saidOf = ({ name, says, priceCents, kind, lastDay, pictureKey }: Omit<ExtraAnswers, "code" | "name" | "says" | "priceCents"> & { [K in "name" | "says" | "priceCents"]: ExtraAnswers[K] | null }) =>
+  ({ name, says, priceCents, kind, lastDay: lastDay && lastDay.toISOString().slice(0, 10), picture: pictureKey });
+const thingsIn = ({ accepted, fresh }: Awaited<ReturnType<typeof extrasIn>>): Thing[] => [
+  ...accepted.map(({ change, offAt, ...extra }) => ({ id: extra.id, name: change?.name ?? extra.name, said: { ...saidOf(change ?? extra), off: !!offAt }, out: { ...saidOf(extra), off: !!offAt } })),
+  ...fresh.map(draft => ({ id: draft.id, name: draft.name ?? "", said: { ...saidOf(draft), off: false }, out: null }))];
+
 /** The same, all as it was at one moment, so one that is accepted meanwhile is in it once. */
 export const extrasFor = (gameId: string) => prisma().$transaction(tx => extrasIn(tx, gameId), { isolationLevel: "RepeatableRead" });
 
 function extraStore(tx: Prisma.TransactionClient, gameId: string) {
   return {
     all: () => extrasIn(tx, gameId),
+    things: async () => thingsIn(await extrasIn(tx, gameId)),
     /** The accepted one and what is being worked on: the change beside it, or a new extra. A change always keeps its extra's code. */
     async extraBy(which: Which) {
       const extra = await tx.gameExtra.findFirst({ where: { gameId, ...which }, select: { ...answers, offAt: true } });
@@ -64,6 +72,10 @@ function extraStore(tx: Prisma.TransactionClient, gameId: string) {
     async dropDraft(id: string) {
       await tx.extraDraft.delete({ where: { id } });
     },
+    /** Puts words, a price or a last day back that a person had let in before. Its number goes up, so a page still open on the others can't sell by them. */
+    async putBack(id: string, data: Partial<ExtraAnswers>) {
+      await tx.gameExtra.update({ where: { id }, data: { ...data, version: { increment: 1 } } });
+    },
     async setOff(id: string, offAt: Date | null) {
       await tx.gameExtra.update({ where: { id }, data: { offAt } });
     },
@@ -87,13 +99,16 @@ export type ExtraStore = ReturnType<typeof extraStore>;
  * Runs one change to a maker's extras with their game's row held, so the codes, the count and the rows it looks at can't move
  * meanwhile. Only the game's own maker gets here. Ruken's own games sell nothing, so nobody makes an extra for one.
  */
-export async function changingExtras<T>(owner: MakerGame, work: (extras: ExtraStore) => Promise<T>): Promise<T> {
+export async function changingExtras<T>(owner: MakerGame, at: Date, work: (extras: ExtraStore, games: GameStore) => Promise<T>, undoesId?: number): Promise<T> {
   if (owner.makerUserId === "ruken-custodian") throw new GameError(w.missing, 404);
-  return gamesRepository().locked(owner.slug, owner.makerUserId, async (_, tx) => {
+  return gamesRepository(undefined, undefined, owner.hand).locked(owner.slug, owner.makerUserId, async (games, tx) => {
     const { id, state } = await tx.game.findUniqueOrThrow({ where: { slug: owner.slug }, select: { id: true, state: true } });
     if (id !== owner.id) throw new GameError(w.missing, 404);
     if (state === "taken_down") throw new GameError(w.locked);
-    return work(extraStore(tx, id));
+    const was = keepsHistory() ? thingsIn(await extrasIn(tx, id)) : [], done = await work(extraStore(tx, id), games);
+    if (undoesId) await games.undid(undoesId, at);
+    if (keepsHistory()) await noteThings(tx, owner, owner.hand, "extra", was, thingsIn(await extrasIn(tx, id)), at, undoesId);
+    return done;
   });
 }
 
@@ -109,6 +124,7 @@ export async function acceptExtra(tx: Prisma.TransactionClient, id: string, acce
   if (lastDay && lastDay.toISOString().slice(0, 10) < chicagoDayOf(+acceptedAt)) throw new GameError(pickSellingWords("en").check.over);
   const data = { kind, name, says, priceCents, pictureKey, lastDay, version, acceptedAt }, where = { gameId };
   await tx.extraDraft.delete({ where: { id } });
+  await noteOut(tx, gameId, acceptedAt, extraId ?? id);
   if (!extraId) {
     const { _max: { position } } = await tx.gameExtra.aggregate({ where, _max: { position: true } });
     await tx.gameExtra.create({ data: { ...data, id, gameId, code, position: (position ?? -1) + 1 } });

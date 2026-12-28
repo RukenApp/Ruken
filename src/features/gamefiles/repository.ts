@@ -1,4 +1,6 @@
 import { prisma } from "../../lib/server/db.ts";
+import { systemClock } from "../../lib/clock.ts";
+import { roleFor } from "../accounts/accounts.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { createGames, forOwner, GameError, gamesRepository, pullLanded, pullRefused, zipLanded, type StillOpen } from "../games/games.ts";
 import type { GameFilesRepository } from "./ports.ts";
@@ -85,4 +87,30 @@ export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameF
       });
     },
   };
+}
+
+/** Whether a maker's new files on GitHub are sent by themselves, and who turned that on. */
+export async function githubSendOf(makerId: string) {
+  const row = await prisma().gitHubSend.findUnique({ where: { makerId }, select: { byId: true, by: { select: { name: true, makerPage: { select: { name: true } } } } } });
+  // Whoever is no Owner any more doesn't send for it. The job takes that away when it runs.
+  return row && await roleFor(undefined, systemClock, row.byId, makerId) === "owner" ? { byId: row.byId, name: row.by.makerPage?.name ?? row.by.name } : null;
+}
+
+/** Turns that on for this Owner, from now on, or off with null. What was looked at before counts for nothing then. */
+export const setGitHubSend = (makerId: string, byId: string | null, now: Date) => prisma().$transaction(async tx => {
+  await tx.gitHubSend.deleteMany({ where: { makerId } });
+  await tx.gitHubSeen.deleteMany({ where: { game: { makerUserId: makerId } } });
+  if (byId) await tx.gitHubSend.create({ data: { makerId, byId, since: now } });
+});
+
+/** The games whose files on GitHub are to be looked at, the ones that waited longest first. */
+export const githubGames = (most: number) => prisma().$queryRaw<{ id: string; slug: string; makerId: string; byId: string; since: Date; seen: string | null }[]>`
+  SELECT g.id, g.slug, g."makerUserId" AS "makerId", s."byId", s.since, e."commitSha" AS seen
+  FROM "GitHubSend" s JOIN "Game" g ON g."makerUserId" = s."makerId" LEFT JOIN "GitHubSeen" e ON e."gameId" = g.id
+  WHERE g.state = 'live' AND g."repoFullName" IS NOT NULL AND g."pendingSince" IS NULL
+  ORDER BY e.at ASC NULLS FIRST, g.id LIMIT ${most}`;
+
+/** Notes the newest commit that was looked at. An empty one says that GitHub didn't answer for it. */
+export async function sawCommit(gameId: string, commitSha: string, at: Date) {
+  await prisma().gitHubSeen.upsert({ where: { gameId }, create: { gameId, commitSha, at }, update: { commitSha, at } });
 }

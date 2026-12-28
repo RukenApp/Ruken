@@ -2,6 +2,7 @@ import achievements from "../parity/achievements.json" with { type: "json" };
 import extras from "../parity/extras.json" with { type: "json" };
 import inbox from "../parity/inbox.json" with { type: "json" };
 import kit from "../parity/kit.json" with { type: "json" };
+import keys from "../parity/keys.json" with { type: "json" };
 import studios from "../parity/studios.json" with { type: "json" };
 import talks from "../parity/talks.json" with { type: "json" };
 import reviews from "../parity/reviews.json" with { type: "json" };
@@ -35,6 +36,7 @@ const inputs = {
   "talks close": "game talk on?", "talks report": "game talk reason --note",
   studios: "", "studios use": "studio", team: "", "team invite": "handle role?", "team take-back": "handle", "team remove": "handle",
   changes: "game?", "changes ok": "game", "changes send-back": "game words --achievement",
+  keys: "", "keys remove": "name", history: "game? --before", "history undo": "change",
   invites: "", "invites yes": "studio", "invites no": "studio",
   whoami: "", games: "", new: "name", game: "game", set: "game question value --note --marks",
   files: "game repo --branch --folder", "files list": "game", video: "game shape file",
@@ -79,7 +81,7 @@ function tool(row) {
   return { command: row.command, fields, spec: { name: row.mcp, description: row.browser, inputSchema } };
 }
 
-const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...money, ...inbox, ...talks, ...reviews, ...extras, ...achievements, ...kit, ...studios]
+const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...money, ...inbox, ...talks, ...reviews, ...extras, ...achievements, ...kit, ...studios, ...keys]
   .filter(row => row.command !== "look banner" && row.mcp && !("browserOnly" in row && row.browserOnly)).map(tool);
 
 /** @param {string} text */

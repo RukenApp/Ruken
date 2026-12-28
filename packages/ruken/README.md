@@ -119,6 +119,19 @@ sending with `set moon-run address new-address`. For online play choose
   what waits, `changes moon-run` to read it, then `changes ok moon-run`, or `changes send-back moon-run "Say why"`.
 - Run `invites` to see which studios asked you onto their team. Answer with `invites yes pixelfern` or `invites no pixelfern`.
 
+- Run `history` to see every change to your games and who made it, or `history moon-run` for one game. Lines that can be
+  undone start with a number: an Owner runs `history undo 12`. We keep each change for a year.
+
+## Let an AI helper or a script act for you
+
+- Run `npx ruken sign-in` on the computer it's on. On the page where you press Yes you pick what it can do: everything you
+  can, or one role for the studio you work in. Then paste `npx ruken mcp` where your AI helper adds tools.
+- Run `keys` to see your keys for the studio you work in. `keys make "Build computer" --role edit` makes one and shows it once.
+  The role is `edit` or `numbers`. Make a key that can do everything an Owner can on ruken.io/make/studio/keys.
+  Put the key in `RUKEN_KEY` where your script runs. `keys remove "Build computer"` ends it right away.
+- A key with a role works for one studio, or for your own games. In your own games a key that can edit changes them, and
+  you send the change for a check yourself.
+
 ## See your money
 
 - Run `money` to see what you earned, when it's paid and your statements. Read one with `money statement` and the

@@ -4,7 +4,7 @@ import { asksFor, createGames, makerGames } from "../../features/games/games.ts"
 import { lookSoon } from "../../features/looks/looks.ts";
 import { pageEditor } from "../../features/profiles/profiles.ts";
 import { askRow, gameRows } from "../../features/studio/studio.ts";
-import { handOf, studiosOpen } from "../../features/studios/studios.ts";
+import { handOf, historyOpen, studiosOpen } from "../../features/studios/studios.ts";
 import { keepAs } from "./page/editor.server.ts";
 import { maker } from "./studio.server.ts";
 import type { Actions, PageServerLoad } from "./$types";
@@ -24,6 +24,7 @@ export const load: PageServerLoad = async event => {
     agreed, acceptance, saved: event.url.searchParams.has("saved"), sent: event.url.searchParams.has("sent"),
     asks: asks.map(askRow),
     studio: studiosOpen(event.locals.root) && (person?.ageBand === "adult" || person?.teams?.length) ? { id: studio?.id ?? null, role: studio?.role ?? null } : null,
+    rooms: historyOpen(event.locals.root),
     first: !!profile && event.url.searchParams.has("maker") };
 };
 

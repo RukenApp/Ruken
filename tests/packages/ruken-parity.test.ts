@@ -439,6 +439,34 @@ it("sees studios, a team and invites through the CLI and MCP, and changes them w
   } finally { server.stop(true); }
 });
 
+it("shows a game's history and a helper's keys through the CLI and MCP, undoes a change, and makes a key only by hand", async () => {
+  const requests: string[] = [], keys = "/api/v1/keys", past = "/api/v1/history";
+  const changes = [{ id: 7, title: "Leo changed Moss Run's About", line: "Checked by Ruken · 2 hours ago", undo: true }, { id: null, title: "Leo joined the team", line: "Can edit · 3 days ago", undo: false }];
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    const { pathname, search } = new URL(request.url), body = request.method === "GET" ? "" : await request.text();
+    requests.push([request.method, pathname + search, body].join(" ").trim());
+    if (body) return Response.json(body.includes('"make"') ? { key: "rk_new", said: "Key made." } : { said: "Done." });
+    return Response.json(pathname === keys ? { keys: [{ name: "Build", role: "Can edit", used: "used 1 minute ago" }], none: "No keys yet." } : { changes, more: search ? null : 7, none: "No changes yet." });
+  } });
+  const list = "#7 Leo changed Moss Run's About\n    Checked by Ruken · 2 hours ago\nLeo joined the team\n    Can edit · 3 days ago\nUndo one with npx ruken history undo and its number.";
+  try {
+    for (const [command, name, args, request, text] of [
+      ["keys", "list_keys", {}, `GET ${keys}`, "Build · Can edit · used 1 minute ago"], ["keys remove Build", "remove_key", { name: "Build" }, `POST ${keys} {"do":"remove","name":"Build"}`, "Done."],
+      ["history", "list_history", {}, `GET ${past}`, list + "\nSee older ones with npx ruken history --before 7"], ["history moss-run --before 7", "list_history", { game: "moss-run", before: "7" }, `GET ${past}?game=moss-run&before=7`, list],
+      ["history undo #7", "undo_change", { change: "7" }, `POST ${past} {"undo":7}`, "Done."],
+    ] as const) {
+      expect(await cli(server.port!, command)).toBe(text + "\n");
+      const reply = JSON.parse(await cli(server.port!, "mcp", JSON.stringify({ id: 1, method: "tools/call", params: { name, arguments: args } }) + "\n")).result;
+      expect(reply, name).toEqual({ content: [{ type: "text", text }], isError: false });
+      expect(requests.splice(0), command).toEqual([request, request]);
+    }
+    expect(await cli(server.port!, "keys make Build --role edit")).toBe("rk_new\nKey made.\n");
+    expect(requests.splice(0)).toEqual([`POST ${keys} {"do":"make","name":"Build","role":"edit"}`]);
+    for (const wrong of ["keys make", "keys lend Build", "history undo", "history undo soon"]) await expect(cli(server.port!, wrong), wrong).rejects.toThrow("npx ruken");
+    expect(requests).toEqual([]);
+  } finally { server.stop(true); }
+});
+
 it("reads what needs an Owner's OK through the CLI and MCP, and says yes only to what it just showed", async () => {
   const requests: string[] = [], path = "/api/v1/studios/changes", seen = "2026-12-28T01:00:00.000Z", none = "Nothing in this studio needs an Owner's OK.";
   const detail = { title: "Leo changed Moss Run's page", seen, lines: [{ label: "What it's about", before: "Moss.", after: "Windy moss." }, { label: "Pictures", before: null, after: "2 new pictures" }] };

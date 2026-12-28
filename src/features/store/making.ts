@@ -2,10 +2,11 @@ import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { makeFormat } from "../../lib/words/format.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickHistoryWords } from "../../lib/words/history/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
-import { codeFrom, deleteRemoved, GameError, isCode, PICTURE_MAX_BYTES, storePicture, text, uploadBytes, type MakerGame } from "../games/games.ts";
+import { codeFrom, deleteRemoved, GameError, isCode, hasUndo, PICTURE_MAX_BYTES, same as sameSaid, storePicture, text, undoneAtOnce, uploadBytes, type MakerGame } from "../games/games.ts";
 import { lastSeasonDay } from "./season.ts";
-import { changingExtras, extrasFor, type ExtraAnswers, type ExtraStore, type Which } from "./selling-repository.ts";
+import { changingExtras, extrasFor, saidOf, type ExtraAnswers, type ExtraStore, type Which } from "./selling-repository.ts";
 import type { Store } from "./rows.ts";
 import { EXTRA_PRICES, takeHome } from "./take-home.ts";
 
@@ -151,8 +152,9 @@ export async function dropPicture(files: FileStore, key: string | null, clock: C
 
 /** Everything a maker does to their game's extras. `owner` is their own game, and every change looks again under its lock. */
 export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = systemClock, random = randomKey) {
+  const now = () => new Date(clock.epochMs());
   const read = async (extras: ExtraStore, id: string) => view(await extras.all(), clock).find(row => row.id === id)!;
-  const save = (which: Which, said: Partial<ExtraAnswers>) => changingExtras(owner, async extras => {
+  const save = (which: Which, said: Partial<ExtraAnswers>) => changingExtras(owner, now(), async extras => {
     const done = await change(extras, which, said);
     return { row: await read(extras, done.id), unused: done.unused };
   });
@@ -167,7 +169,7 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
     async add(input: Record<string, unknown>) {
       const said = answersIn(input, clock), { kind = "keep" } = said;
       dayNeedsPass(said, kind);
-      return changingExtras(owner, async extras => {
+      return changingExtras(owner, now(), async extras => {
         if (await extras.inStore() >= EXTRAS_MAX) throw new GameError(w.store.full);
         return read(extras, await extras.addDraft({ ...said, kind, ...((said.name ?? said.code) && { code: await codeFor(extras, said) }) }));
       });
@@ -179,7 +181,7 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
     },
     /** Deletes what the maker is working on: a new extra, or the change beside an accepted one, which stays as it is. */
     async remove(which: Which) {
-      await dropPicture(files, await changingExtras(owner, async extras => {
+      await dropPicture(files, await changingExtras(owner, now(), async extras => {
         const { extra, draft } = await extras.extraBy(which);
         if (!draft) throw extra ? new GameError(w.wrong.noChange, 409) : missing();
         await extras.dropDraft(draft.id);
@@ -191,7 +193,7 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
      * version to play. One that waits already stays as it is, with its place in the queue. `seen` is what Studio's page showed:
      * what was changed since, in the terminal or on another page, isn't sent unread.
      */
-    send: (which: Which, seen?: unknown) => changingExtras(owner, async extras => {
+    send: (which: Which, seen?: unknown) => changingExtras(owner, now(), async extras => {
       const { extra, draft } = await extras.extraBy(which);
       if (!draft) throw extra ? new GameError(w.wrong.nothingToSend, 409) : missing();
       if (seen !== undefined && Object.entries({ code: draft.code, ...shown(draft) }).some(([part, now]) => Object(seen)[part] !== now))
@@ -207,12 +209,48 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
       return read(extras, extra?.id ?? draft.id);
     }),
     /** Takes an accepted extra out of the store at once, or puts it back as it was accepted. Whoever bought it keeps it. */
-    setOff: async (which: Which, off: boolean) => changingExtras(owner, async extras => {
+    setOff: async (which: Which, off: boolean) => changingExtras(owner, now(), async extras => {
       const { extra } = await extras.extraBy(which);
       if (!extra) throw missing();
       if (!off && extra.offAt && await extras.inStore() >= EXTRAS_MAX) throw new GameError(w.store.full);
       if (off !== !!extra.offAt) await extras.setOff(extra.id, off ? new Date(clock.epochMs()) : null);
       return read(extras, extra.id);
     }),
+    /**
+     * Puts an extra back to what it was before a line of the game's history. What players had before is in the store again at once. While a
+     * change to it is being worked on or checked, that comes first.
+     */
+    undo: (id: number) => changingExtras(owner, now(), async (extras, games) => {
+      const newer = () => new GameError(pickHistoryWords("en").wrong.newer, 409), found = await games.lineOf(owner.id, id);
+      if (!found?.newest || !hasUndo(found.line)) throw newer();
+      const { line } = found, { extra, draft } = await extras.extraBy({ id: line.subjectId! }), row = (await extras.things()).find(thing => thing.id === line.subjectId);
+      if (!row) throw newer();
+      const { off, ...before } = line.before as { off?: boolean; lastDay?: string | null } & Partial<ExtraAnswers>, { off: isOff, ...said } = row.said;
+      if (off !== undefined) {
+        if (!extra || !sameSaid(line.after, { off: isOff })) throw newer();
+        if (!off && await extras.inStore() >= EXTRAS_MAX) throw new GameError(w.store.full);
+        await extras.setOff(extra.id, off ? now() : null);
+        return { atOnce: true };
+      }
+      if (!sameSaid(line.after, said)) throw newer();
+      const { name, says, priceCents, kind, lastDay = null } = before, back = { name, says, priceCents, kind, lastDay: lastDay ? new Date(lastDay) : null };
+      if (lastDay && lastDay < chicagoDayOf(clock.epochMs())) throw new GameError(w.wrong.lastDay);
+      if (!draft) {
+        // Words that never got past a person can't come back without one.
+        if (undoneAtOnce(line, true)) {
+          await extras.putBack(extra!.id, back);
+          return { atOnce: true };
+        }
+        const { id: extraId, code, pictureKey, version } = extra!;
+        await extras.addDraft({ extraId, version, code, pictureKey, ...back, kind: kind! });
+        return { atOnce: false };
+      }
+      if (extra && sameSaid(before, saidOf(extra))) {
+        await extras.dropDraft(draft.id);
+        return { atOnce: true };
+      }
+      await extras.saveDraft(draft.id, back);
+      return { atOnce: false };
+    }, id),
   };
 }

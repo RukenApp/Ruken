@@ -1,9 +1,10 @@
 import { match } from "../../../params/id.ts";
 import type { RequestEvent } from "@sveltejs/kit";
-import { accountsOf, COMPUTER_WORDS, teamsOf, validHandle } from "../../../features/accounts/accounts.ts";
+import { accountsOf, COMPUTER_WORDS, scopedTeams, teamsOf, validHandle } from "../../../features/accounts/accounts.ts";
 import { GameError, isCode, slugProblem, uploadBytes, checkedLength } from "../../../features/games/games.ts";
-import { actingAt, handOf } from "../../../features/studios/studios.ts";
+import { actingAt, handOf, historyOpen, keyMay } from "../../../features/studios/studios.ts";
 import { pickStudiosWords } from "../../../lib/words/studios/index.ts";
+import { pickHelperWords } from "../../../lib/words/helpers/index.ts";
 import { pickSellingWords } from "../../../lib/words/selling/index.ts";
 
 const JSON_MAX_BYTES = 20_000;
@@ -88,10 +89,16 @@ export async function maker(event: RequestEvent) {
       /^\/api\/v1\/games\/[^/]+\/(send|new-version|take-off|put-back|zip\/[^/]+)$/.test(url.pathname)))
     checkedLength(request, JSON_MAX_BYTES, () => "That answer is too long.");
   // At the addresses for games and pages they act for a studio, as on the site: the one that made the game, or the one they work in now.
-  const teams = await teamsOf(caller.userId, service.clock), { cli } = pickStudiosWords("en");
-  const team = await actingAt(teams, { route: event.route?.id ?? "", method: request.method, slug: event.params.game });
+  const all = await teamsOf(caller.userId, service.clock), { cli } = pickStudiosWords("en"), { scope } = caller, own = scope?.makerId === caller.userId;
+  // A key with a role acts for one maker alone, and never does more there than its person may now.
+  const teams = scope ? historyOpen(event.locals.root) ? scopedTeams(all, { id: caller.userId, name: "", handle: null }, scope) : [] : all;
+  const at = { route: event.route?.id ?? "", method: request.method, slug: event.params.game };
+  const team = await actingAt(teams, at);
   if (team === "refused") throw new Answered(problem(403, teams.some(one => one.role === "edit") ? cli.ownerOnly : cli.numbersOnly));
-  return { service, ...caller, userId: team?.id ?? caller.userId, personId: caller.userId, hand: handOf(caller.userId, team) };
+  // What a role doesn't reach isn't done as its person instead, which is how it goes without one.
+  if (scope && !team && !keyMay(at, teams[0], own)) throw new Answered(problem(403, pickHelperWords("en").cli.no));
+  return { service, ...caller, userId: team?.id ?? caller.userId, personId: caller.userId, hand: handOf(caller.userId, team, scope?.name),
+    /** The studios they may act for with this key. */ teams: teams.filter(one => one.id !== caller.userId) };
 }
 
 export async function upload(event: RequestEvent, caller: Awaited<ReturnType<typeof maker>>, limit: number) {

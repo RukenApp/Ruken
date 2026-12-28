@@ -14,8 +14,8 @@ const w = pickChangesWords("en");
 
 /** The studio they work in, and them in it. Null for someone who only sees its numbers. */
 async function hands(event: RequestEvent) {
-  const { userId, teams } = await person(event), team = working(teams);
-  return { userId, studio: team.id, hand: team.role === "numbers" ? null : handOf(userId, team)! };
+  const { userId, teams, scope } = await person(event), team = working(teams);
+  return { userId, studio: team.id, hand: team.role === "numbers" ? null : handOf(userId, team, scope?.name)! };
 }
 async function gameOf(hand: Hand, studio: string, slug: unknown) {
   const games = gamesBy(hand);

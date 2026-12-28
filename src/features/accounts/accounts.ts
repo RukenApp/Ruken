@@ -7,7 +7,7 @@ import type { AppRoot as Root } from "../../lib/server/root.ts";
 import { createRateLimiter, placeOf } from "../../lib/server/rate-limit.ts";
 import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import { isMadeUpNumber } from "../../lib/server/text.ts";
-import { birthdayOf, database, repository, standingRows } from "./repository.ts";
+import { birthdayOf, database, helperKeysOf, removeHelperKey, repository, standingRows } from "./repository.ts";
 import { DELETION_WAIT_DAYS, requestDeletion, restoreOnSignIn, purgeDueAccounts, type LeaverMoney, type PurgeDeps } from "./deletion.ts";
 import { createAuth, sessionInfo, CLIENT_IP_HEADER, SIGNED_IN_HEADER } from "./auth.ts";
 import type { CodeWent } from "./changed-hands.ts";
@@ -27,7 +27,7 @@ export * from "./accounts.browser.ts";
 export { textCountryOpenThenForget } from "./opening-text.ts";
 export { fitText } from "./text-words.ts";
 export { saidReason } from "./standing.ts";
-export { forgetOldSignInTries, closable, closeForGood, closeStudio, heldAt, lockComputers, mayOwn, notForGood, selvesOf, selvesOfAll, staffRolesOf, startPurge, stopSelling, teamsOf, undoHold, undoStrike, unsign, type StandingRefusal } from "./repository.ts";
+export { forgetOldSignInTries, roleFor, closable, closeForGood, closeStudio, heldAt, lockComputers, mayOwn, notForGood, selvesOf, selvesOfAll, staffRolesOf, startPurge, stopSelling, teamsOf, undoHold, undoStrike, unsign, type StandingRefusal } from "./repository.ts";
 export * from "./cookies.ts";
 export { editsAs, isTheirs, keptRole, ownsAs, roleOf, type Team, type TeamRole } from "./teams.ts";
 export * from "./forward.ts";
@@ -35,6 +35,7 @@ export { PUBLIC_AUTH_PATHS, CLIENT_IP_HEADER, PUBLIC_ROUTE_HEADER } from "./auth
 export { purgePreviewAccounts } from "./deletion.ts";
 export { outcomes, type AgeOutcome } from "./age-check.ts";
 export { placeWarning, placeWords, WORDS as COMPUTER_WORDS } from "./computer-keys.ts";
+export { MAX_HELPER_KEYS, scopedTeams, type HelperKeyRow, type Scope } from "./helper-keys.ts";
 export { newBrowserValue, PENDING_MS } from "./pending-sign-up.ts";
 export { ageBand, isAdultOn, isOldEnough } from "./age.ts";
 export { setBirthDate, isKnownAdult } from "./birthday.ts";
@@ -224,5 +225,8 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     computersOf: (id: string) => computers.computersOf(deps, id),
     renameComputer: (userId: string, id: string, name: string) => computers.renameComputer(deps, userId, id, name),
     removeComputer: (userId: string, id: string) => computers.removeComputer(deps, userId, id),
+    makeHelperKey: (input: Parameters<typeof computers.makeHelperKey>[1]) => computers.makeHelperKey(deps, input),
+    helperKeysOf: (userId: string, makerId: string) => helperKeysOf(db, clock, userId, makerId),
+    removeHelperKey: (userId: string, id: string) => removeHelperKey(db, userId, id),
   };
 }

@@ -148,6 +148,11 @@ export const words = {
     team: "If you join a studio's team, we keep that you're on it, what you can do there and when you joined. The team can see your name, photo and what you can do, and so can visitors to the studio's page unless you hide yourself there. An invite is kept until you answer it or it's taken back. When you leave, we delete your place on the team.",
     // The owner's own yes, word for word (2026-12-28). The page has it from the day of `EDITORS_SINCE`.
     editors: "If you change a studio's game, we keep what you changed and when, and the team can see it was you. If an Owner sends a change back, we keep what they wrote until you send it again. When you leave the team, your name comes off what you changed.",
+    /** Not read by the owner yet. `HISTORY_SINCE` in features/studios/gate.ts keeps these off the live site until then. */
+    history: [
+      "When you or your team change a game, we keep what changed, what it said before, when, and who did it, or which helper or key did it for them. We keep each change for a year. In a studio, its Owners and the people who can edit can see it. When you leave a team, your name comes off your changes there.",
+      "If you make a key for an AI helper or a script, we keep its name, which games it is for, what it can do, and when it was made and last used, until you remove it or leave that team. If you ask us to send new versions from GitHub, we keep who turned that on and when, and the newest version we saw, until it's turned off.",
+    ],
     // Not read by the owner yet. The page has these only where someone can be paid, which is nowhere real.
     paid: [
       "How you're paid. Coinflow keeps your bank details and checks who you are. We keep the last 4 numbers and your bank's country, or your wallet address, until you delete your account.",

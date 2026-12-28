@@ -9,6 +9,8 @@ import { copyFiles, landZip } from "./zip-game.ts";
 
 export { startGitHub, finishGitHub } from "./github-connect.ts";
 export { gameFilesRepository, pullGame };
+export { sendFromGitHub } from "./from-github.ts";
+export { githubSendOf, setGitHubSend } from "./repository.ts";
 export { dropOldUploads, uploadsOf } from "./uploads.ts";
 export { copyFiles, landZip } from "./zip-game.ts";
 export type * from "./ports.ts";

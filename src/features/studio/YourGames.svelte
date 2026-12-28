@@ -11,6 +11,7 @@
   import { counterOf } from "../games/games.browser.ts";
   import { kept } from "../profiles/profiles.browser.ts";
   import type { TeamRole } from "../accounts/accounts.browser.ts";
+  import { pickHistoryWords } from "../../lib/words/history/index.ts";
   import { pickStudiosWords } from "../../lib/words/studios/index.ts";
   import Face from "../../lib/ui/Face.svelte";
   import Row from "../../lib/ui/Row.svelte";
@@ -23,9 +24,9 @@
 
   let {
     visit = (path: string) => location.assign(path), rows, handle, name, pageDone = false,
-    agreed = false, saved = false, first = false, acceptance, problem, studio = null, asks = [], sent = false,
+    agreed = false, saved = false, first = false, acceptance, problem, studio = null, asks = [], sent = false, rooms = false,
   }: {
-    visit?: (path: string) => void; /** What waits for an Owner here, or came back to whoever asked. */ asks?: AskRow[]; /** Something was just sent for a check. */ sent?: boolean;
+    visit?: (path: string) => void; /** What waits for an Owner here, or came back to whoever asked. */ asks?: AskRow[]; /** Something was just sent for a check. */ sent?: boolean; /** The studio has its own page, with its keys and history. */ rooms?: boolean;
     rows: GameRow[]; handle: string | null; name: string; pageDone?: boolean;
     agreed?: boolean; saved?: boolean; first?: boolean; acceptance?: string; problem?: string;
     /** The studio they work in, and what they are there. Its id is null in their own. None while nobody can have a team. */
@@ -33,7 +34,7 @@
   } = $props();
   const { locale } = getWords();
   const { studio: w } = pickMakerWords(locale);
-  const s = pickStudiosWords(locale);
+  const s = pickStudiosWords(locale), { rooms: r } = pickHistoryWords(locale);
   /** They only see numbers here, so nothing leads to what they can't open. */
   const looks = $derived(studio?.role === "numbers"), edits = $derived(studio?.role === "edit"), adds = $derived(!looks && !edits), c = pickChangesWords(locale);
   const date = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "America/Chicago" });
@@ -50,10 +51,11 @@
 </script>
 
 {#snippet working()}
-  {#if studio}
+  {#if studio || rooms}
     <div class="panel stack" data-working>
-      {#if studio.id && studio.role}<Row href={resolve("/studio/team/[studio=id]", { studio: studio.id })} title={name} line={s.tile.team(s.role[studio.role])} icon="you" />{/if}
-      <Row href={resolve("/studio/switch")} title={studio.id ? s.tile.switch : name} line={studio.id ? undefined : s.tile.own} icon="games" />
+      {#if rooms}<Row href={resolve(kept("/make/studio") as PathnameWithSearchOrHash)} title={studio?.id ? name : r.tile} line={studio?.id && studio.role ? s.role[studio.role] + " · " + r.tileLine : r.tileOwn} icon="you" />
+      {:else if studio?.id && studio.role}<Row href={resolve("/studio/team/[studio=id]", { studio: studio.id })} title={name} line={s.tile.team(s.role[studio.role])} icon="you" />{/if}
+      {#if studio}<Row href={resolve("/studio/switch")} title={studio.id ? s.tile.switch : name} line={studio.id ? undefined : s.tile.own} icon="games" />{/if}
     </div>
     {#if looks}<p>{rows.length ? s.numbersOnly : s.noGames}</p>{:else if edits}<p class="hint">{c.yourGames}</p>{/if}
     {#if asks.length}

@@ -72,7 +72,7 @@ test("someone starts a studio and asks a friend on, who sees its numbers and not
     await mia.button("Start the studio").click();
     const games = page.locator("#gamesempty");
     await waitForState(games, "empty");
-    await expect(games).toContainText("Owner · team and settings");
+    await expect(games).toContainText("Owner · team, helpers and history");
     await clearOfMenu(page);
     await checkPage(page);
     const { studioId } = await mia.db.studioMember.findFirstOrThrow({ where: { userId: mia.id } });
@@ -80,6 +80,9 @@ test("someone starts a studio and asks a friend on, who sees its numbers and not
 
     // An invite, taken back, and sent again.
     await page.getByRole("link", { name: new RegExp(name) }).click();
+    await expect(page.locator("#studiohome")).toContainText("Your studio · just you · 1 game");
+    await checkPage(page);
+    await page.getByRole("link", { name: /^Team/ }).click();
     const team = page.locator("#team");
     await expect(team).toContainText("Just you");
     await checkPage(page);
@@ -188,7 +191,8 @@ test("the only Owner of a studio says who takes over, or closes it for good", as
 
     const closed = await studioOf(mia, "Frog Friends"), slug = await gameOf(mia, closed);
     await openApp(page, "/make");
-    await page.getByRole("link", { name: "Frog Friends Owner · team and settings" }).click();
+    await page.getByRole("link", { name: "Frog Friends Owner · team, helpers and history" }).click();
+    await page.getByRole("link", { name: /^Team/ }).click();
     await mia.button("Leave Frog Friends").click();
     await page.getByRole("radio", { name: /Take the games off Ruken/ }).click();
     await mia.button("Next").click();
@@ -307,7 +311,7 @@ test("an Owner of a studio Ruken paused hears why and asks for another look, and
     await checkPage(leo.page);
     await mia.db.accountHold.updateMany({ where: { userId: fern }, data: { liftedAt: new Date() } });
     await openApp(page, "/make");
-    await expect(page.getByRole("link", { name: "Pixel Fern Owner · team and settings" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Pixel Fern Owner · team, helpers and history" })).toBeVisible();
   } finally {
     // Staff would find these in their list, in other journeys.
     await mia.db.appeal.deleteMany({ where: { userId: fern } });

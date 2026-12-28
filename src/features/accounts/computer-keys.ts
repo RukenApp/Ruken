@@ -3,7 +3,9 @@ import { pickWords } from "../../lib/words/index.ts";
 import { createHash, randomBytes } from "node:crypto";
 import type { Clock } from "../../lib/clock.ts";
 import { type AccountDatabase, saveComputerRequest, deleteOldestExpired, computerRequest, dropComputerRequest,
-  saveComputerAnswer, exchangeComputerKey, computerByHash, touchComputer, setComputerName } from "./repository.ts";
+  saveComputerAnswer, exchangeComputerKey, computerByHash, touchComputer, setComputerName, saveHelperAnswer, exchangeHelperKey, helperByHash, saveHelperKey, lockComputers } from "./repository.ts";
+import { KEY_NAME_MAX, type Scope } from "./helper-keys.ts";
+import type { TeamRole } from "./teams.ts";
 import type { Place } from "../../lib/server/root.ts";
 import type { RateLimiter } from "../../lib/server/rate-limit.ts";
 
@@ -38,6 +40,7 @@ export const WORDS = {
   codeRanOut: "That code ran out. Run `npx ruken sign-in` again.",
   pressedNo: "You pressed No on Ruken. Run `npx ruken sign-in` again if you want to try again.",
   tooManyComputers: cli.problem.too_many_computers,
+  tooManyKeys: cli.problem.too_many_keys,
   tooManyYes: cli.problem.limited,
   signInAgain: "Sign in again: npx ruken sign-in",
   somewhere: cli.somewhere,
@@ -229,12 +232,13 @@ export async function lookAtSignIn(
   };
 }
 
-export type AnswerResult = "yes" | "no" | "wrong" | "ran_out" | "answered" | "too_many_computers" | "limited";
+export type AnswerResult = "yes" | "no" | "wrong" | "ran_out" | "answered" | "too_many_computers" | "limited" | "too_many_keys" | "no_role";
 
 /** The maker presses Yes or No on a code. Only the first answer counts. */
 export async function answerSignIn(
   deps: ComputerDeps,
-  input: { code: string; userId: string; yes: boolean },
+  /** With `as` the computer may only act for that maker with that role. Without it, it may do all they can. */
+  input: { code: string; userId: string; yes: boolean; as?: { makerId: string; role: TeamRole } | null },
 ): Promise<AnswerResult> {
   const { prisma, clock, limiter } = deps;
   if (!(await limiter.hit(`api:computer-yes:${input.userId}`, YES_PER_MAKER)).allowed) return "limited";
@@ -243,6 +247,7 @@ export async function answerSignIn(
   if (row === null) return "wrong";
   if (row.expiresAt.getTime() <= clock.epochMs()) return "ran_out";
   if (row.answer !== null) return "answered";
+  if (input.yes && input.as) return saveHelperAnswer(prisma, clock, row.id, { userId: input.userId, ...input.as });
   // Under the maker's lock, so the count and the Yes cannot be split by another Yes. A Yes that has not been
   // collected yet is a computer on its way, so it counts too.
   return saveComputerAnswer(prisma, clock, row.id, input, MAX_COMPUTERS);
@@ -276,6 +281,11 @@ export async function finishSignIn(
     return { status: "gone", problem: WORDS.codeRanOut };
   }
   if (row.answer === null) return { status: "waiting" };
+  if (row.answer === "role" && row.helperOfId && row.makerId && row.role) {
+    const { helperOfId, makerId, role } = row, key = makeKey();
+    const result = await exchangeHelperKey(prisma, clock, { ...row, helperOfId, makerId, role }, sha256(key));
+    return result === "saved" ? { status: "yes", key, userId: helperOfId } : result === "full" ? { status: "no", problem: WORDS.tooManyKeys } : { status: "gone", problem: WORDS.wrongCode };
+  }
   if (row.answer === "no" || row.userId === null) {
     await dropComputerRequest(prisma, row.id);
     return { status: "no", problem: WORDS.pressedNo };
@@ -293,16 +303,16 @@ export async function finishSignIn(
 
 // ---- Reading a key -----------------------------------------------------------------------------------------------
 
-/** Who a request with this `Authorization` header is: the maker, the key's id and when they let that computer in, or null. */
+/** Who a request with this `Authorization` header is: the person, the key's id, when it was made and what it is kept to, or null. No `scope` is a computer that may do all they can. */
 export async function readKey(
   deps: ComputerDeps,
   authorization: string | null,
-): Promise<{ userId: string; keyId: string; letInAt: Date } | null> {
+): Promise<{ userId: string; keyId: string; letInAt: Date; scope: Scope | null } | null> {
   const key = /^Bearer (rk_[a-z2-7]{52})$/.exec(authorization ?? "")?.[1];
   if (key === undefined) return null;
   const now = deps.clock.epochMs();
   const row = await computerByHash(deps.prisma, sha256(key), new Date(now));
-  if (row === null) return null;
+  if (row === null) return helperByHash(deps.prisma, deps.clock, sha256(key));
   // The same test a session gets (handle.ts): only an active account. Using a key never restores a deleted account.
   // A suspended one is refused too. Its key is kept, and works again once the suspension ends.
   if (row.user.status !== "active" || row.user.holds.length > 0) return null;
@@ -311,7 +321,23 @@ export async function readKey(
   if (row.lastUsedAt.getTime() < now - HOUR_MS) {
     await touchComputer(deps.prisma, row.id, new Date(now - HOUR_MS), new Date(now));
   }
-  return { userId: row.userId, keyId: row.id, letInAt: row.createdAt };
+  return { userId: row.userId, keyId: row.id, letInAt: row.createdAt, scope: null };
+}
+
+// ---- Keys with a role ------------------------------------------------------------------------------------------------
+
+/** Makes one key on the site, for a script or an AI helper on another computer. It is shown this once. */
+export async function makeHelperKey({ prisma, clock, limiter }: ComputerDeps, input: { userId: string; makerId: string; role: TeamRole; name: string }) {
+  const name = input.name.replace(/\s+/g, " ").trim();
+  if (!name) return { problem: "name" as const };
+  if (name.length > KEY_NAME_MAX) return { problem: "long" as const };
+  if (!(await limiter.hit(`api:computer-yes:${input.userId}`, YES_PER_MAKER)).allowed) return { problem: "many" as const };
+  const key = makeKey();
+  const saved = await prisma.$transaction(async tx => {
+    await lockComputers(tx, input.userId);
+    return saveHelperKey(tx, clock, { ...input, name, keyHash: sha256(key) });
+  });
+  return saved === "saved" ? { key } : { problem: saved };
 }
 
 // ---- Your computers ----------------------------------------------------------------------------------------------

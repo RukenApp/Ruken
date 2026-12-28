@@ -19,4 +19,6 @@ export * from "./test-play.ts";
 export * from "./agreement.ts";
 export { clipLength } from "./clip-length.ts";
 export { duration } from "./page.ts";
+export type { Actor, HistoryList, HistoryRow, Joined } from "./history-rows.ts";
+export { GITHUB } from "./asked.ts";
 export type { AskedOwner, Hand, MediaToOk, OwnerAsk } from "./asked.ts";
