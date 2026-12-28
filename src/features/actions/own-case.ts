@@ -1,3 +1,4 @@
+import { selvesOf } from "../accounts/accounts.ts";
 import type { Press } from "../record/record.ts";
 import type { Own, Waiting } from "./ports.ts";
 import type { Tx } from "./repository.ts";
@@ -20,9 +21,12 @@ export type Decider = Press & { still: (tx: Tx) => Promise<boolean>; alone: (who
 /** What a person's decision on a hidden post came to: who wrote it and why it was hidden, or why nothing changed. */
 export type HiddenResult = { writer: string; reason: string } | "own" | "gone";
 
-export const ownOf = ({ writer, reporters, maker, under, first }: Whose, userId: string): Own =>
-  writer === userId ? "yours" : reporters.includes(userId) ? "reported" : maker === userId ? "on_your_game"
-    : under?.includes(userId) ? "part_yours" : first === userId ? "first_call" : null;
+/** `selves` is what `selvesOf` answers: a studio's case is the own case of everyone on its team. */
+export function ownOf({ writer, reporters, maker, under, first }: Whose, selves: readonly string[]): Own {
+  const mine = (id?: string | null) => !!id && selves.includes(id);
+  return mine(writer) ? "yours" : reporters.some(mine) ? "reported" : mine(maker) ? "on_your_game"
+    : under?.some(mine) ? "part_yours" : mine(first) ? "first_call" : null;
+}
 
 /** How many reports wait, and since when. None wait on a thing somebody decided while it was being read. */
 export const waitingSince = (reports: { madeAt: Date }[]): Pick<Waiting, "count" | "since"> =>
@@ -35,6 +39,6 @@ export const waitingSince = (reports: { madeAt: Date }[]): Pick<Waiting, "count"
  */
 export async function decided(tx: Tx, { still, alone, ...press }: Decider, whose: Whose): Promise<Press | null> {
   if (!await still(tx)) return null;
-  if (!ownOf(whose, press.actorId)) return press;
+  if (!ownOf(whose, await selvesOf(press.actorId, tx))) return press;
   return await alone(whose, tx) ? { ...press, doneAlone: true } : null;
 }

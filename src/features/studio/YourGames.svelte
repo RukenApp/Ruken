@@ -9,6 +9,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { counterOf } from "../games/games.browser.ts";
+  import { kept } from "../profiles/profiles.browser.ts";
   import type { TeamRole } from "../accounts/accounts.browser.ts";
   import { pickStudiosWords } from "../../lib/words/studios/index.ts";
   import Row from "../../lib/ui/Row.svelte";
@@ -64,10 +65,10 @@
 
 {#if first && handle}
   <RoomTop href="/studio" label={w.add} say={w.back + " · " + w.add} />
-  <form class="studio question rk-solid" id="q-maker" method="post" data-state={problem ? "failed" : "ready"}>
+  <form class="studio question rk-solid" id="q-maker" method="post" action={"?maker&as=" + (studio?.id ?? "me")} data-state={problem ? "failed" : "ready"}>
     <h1>{w.first}</h1>
     <TextField label={w.called} name="name" value={name} hint={w.own} />
-    <div class="split">{w.address(handle)} <a href={resolve("/make/page/[room]", { room: "address" })}>{w.change}</a></div>
+    <div class="split">{w.address(handle)} <a href={resolve(kept("/make/page/address"))}>{w.change}</a></div>
     {#if problem}<FieldError text={problem} />{/if}
     <div class="split"><a href={resolve("/make")}>{w.back}</a><Button type="submit">{w.next}</Button></div>
   </form>
@@ -106,10 +107,10 @@
           {#if i === 0}
             <div class="split">
               {#if handle}<a href={resolve("/make?maker")}>{w.address(handle)}</a>{/if}
-              <a href={resolve("/make/page/[room]", { room: "address" })}>{w.change}</a>
+              <a href={resolve(kept("/make/page/address"))}>{w.change}</a>
             </div>
           {:else if i === 1}
-            <a href={resolve("/make/page")}>{pageDone ? name : w.page}</a>
+            <a href={resolve(kept("/make/page"))}>{pageDone ? name : w.page}</a>
           {:else}
             <Button wide onclick={add}>{w.add}</Button>
           {/if}

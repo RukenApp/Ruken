@@ -14,6 +14,7 @@
   import { post } from "./answers.ts";
   import { LOOKS, STEPS, workOn, type AwardParts, type MyAward, type Step } from "./awards.ts";
   import DeleteExtra from "./DeleteExtra.svelte";
+  import { kept } from "../profiles/profiles.browser.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
@@ -61,7 +62,7 @@
   {/each}
 {/snippet}
 
-<RoomTop href={inbox ? "/make/inbox" : room} label={inbox ? news.title : w.title} />
+<RoomTop href={inbox ? kept("/make/inbox") : room} label={inbox ? news.title : w.title} />
 <section class="studio rk-solid" data-achievement-screen data-listing={LOOKS[row.state][0]} data-change={change ? LOOKS[change.state][0] : "none"}
   data-state={busy ? "saving" : problem ? "failed" : "ready"}>
   <div class="group">

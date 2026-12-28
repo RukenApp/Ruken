@@ -26,7 +26,7 @@ export const pressChat = (staff: Presser, id: string, press: ChatPress, seen: st
   // One that the helper still has, or that never needed a person, is nobody's here.
   if (!chat || chat.why === null || chat.state === "helper") return "missing";
   const whose = whoseChat(chat.userId, await tx.rukenChatMessage.findMany({ where: { chatId: id, report: { isNot: null } }, select: { byId: true, report: { select: { messageId: true } } } }));
-  const own = ownOf(whose, staff.userId) !== null;
+  const own = ownOf(whose, [staff.userId]) !== null;
   if (own && !await aloneWith(["chats"], whose, tx)) return "own";
   const last = await tx.rukenChatMessage.findFirst({ where: { chatId: id }, orderBy: [{ madeAt: "desc" }, { id: "desc" }], select: { id: true } });
   if (last?.id !== seen) return "fresh";
@@ -44,7 +44,7 @@ export const pressChat = (staff: Presser, id: string, press: ChatPress, seen: st
       await giveChat(tx, id, staff.userId, at);
       break;
     case "hand":
-      if (ownOf(whose, press.to) || press.to === staff.userId || press.to === chat.takenById || !(await moneyPeople(tx)).some(one => one.id === press.to) || !(await atWork(tx))("chats").includes(press.to)) return "changed";
+      if (ownOf(whose, [press.to]) || press.to === staff.userId || press.to === chat.takenById || !(await moneyPeople(tx)).some(one => one.id === press.to) || !(await atWork(tx))("chats").includes(press.to)) return "changed";
       await giveChat(tx, id, press.to, at);
       break;
     case "answer": answer = await answerChat(tx, chat, press.words, staff.userId, at); break;

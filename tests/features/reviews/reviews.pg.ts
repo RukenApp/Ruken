@@ -16,6 +16,7 @@ import { pressBy } from "../../support/press.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { countsInView } from "../accounts/counts-in-view.pg.ts";
 import { createUser } from "../accounts/create-user.ts";
+import { scoreSince } from "../../../src/features/reviews/reviews.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 import { key } from "../actions/handlers.ts";
 
@@ -239,3 +240,30 @@ it("pages ten at a time and shares report and action counters while bounding rev
     await call(handler, userId, 429, body, target);
   }
 }), 30000);
+
+it("says a game's score, what it was before these days, and how many reviews are new, without one that is hidden", async () => {
+  await inside(async () => {
+    const game = await db().game.findFirstOrThrow({ where: { state: "live", playerReviews: { none: {} } }, select: { id: true } });
+    const add = async (stars: number, madeAt: string, hidden = false) => {
+      const userId = await createUser(db());
+      const at = new Date(madeAt);
+      await db().playerReview.create({ data: { gameId: game.id, userId, stars, playedSeconds: 900, madeAt: at, changedAt: at, ...hidden && { hiddenAt: at, hiddenReason: "other" } } });
+    };
+    const since = new Date("2027-01-10T00:00:00Z"), before = "2027-01-01T00:00:00Z", now = "2027-01-12T00:00:00Z";
+    expect(await scoreSince(game.id, since)).toEqual({ score: null, before: null, fresh: 0, all: 0 });
+    await add(5, before);
+    await add(3, before);
+    await add(4, now);
+    expect(await scoreSince(game.id, since)).toEqual({ score: 4, before: null, fresh: 1, all: 3 });
+    await add(4, before);
+    await add(5, now);
+    await add(1, now, true);
+    expect(await scoreSince(game.id, since)).toEqual({ score: 4.2, before: 4, fresh: 2, all: 5 });
+    // All time has nothing before it.
+    expect(await scoreSince(game.id, null)).toEqual({ score: 4.2, before: null, fresh: null, all: 5 });
+    // Nobody kept what a review said before it was changed, so then there is nothing to compare with.
+    const older = await db().playerReview.findFirstOrThrow({ where: { gameId: game.id, madeAt: { lt: since } } });
+    await db().playerReview.update({ where: { id: older.id }, data: { stars: 1, changedAt: new Date(now) } });
+    expect(await scoreSince(game.id, since)).toMatchObject({ before: null, fresh: 2, all: 5 });
+  });
+});

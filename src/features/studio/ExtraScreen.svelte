@@ -16,6 +16,7 @@
   import { post } from "./answers.ts";
   import DeleteExtra from "./DeleteExtra.svelte";
   import { LOOKS, partsOf, QUESTIONS, soldLine, unanswered, workOn, type Closed, type MyExtra } from "./extras.ts";
+  import { kept } from "../profiles/profiles.browser.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
@@ -80,7 +81,7 @@
 {#if asking}
   <RoomTop label={w.store.add}>{#snippet buttons()}<Button variant="plain" onclick={() => visit(store)}>{w.later}</Button>{/snippet}</RoomTop>
 {:else}
-  <RoomTop href={inbox ? "/make/inbox" : store} label={inbox ? news.title : w.store.title} />
+  <RoomTop href={inbox ? kept("/make/inbox") : store} label={inbox ? news.title : w.store.title} />
 {/if}
 <section class="studio rk-solid" data-extra-screen data-listing={LOOKS[row.state][0]} data-change={change ? LOOKS[change.state][0] : "none"}
   data-state={busy ? "saving" : problem ? "failed" : "ready"}>

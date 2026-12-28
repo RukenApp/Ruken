@@ -11,6 +11,7 @@ export { moneyNotice, shownUnder, type MoneyNotice } from "./money/notices.ts";
 export { askProblem, earnedTitle, lineTitle, lineWords, moneyFormat } from "./money/written.ts";
 export { moneyTold, sharesTold, statementTold } from "./money/told.ts";
 export { earnedFile, statementFile } from "./money/statement-file.ts";
+export { numbersFile } from "./numbers-file.ts";
 
 export function gameRows(games: Awaited<ReturnType<typeof makerGames>>, weeks: ReadonlyMap<string, Week> = new Map(), clock = systemClock): GameRow[] {
   return games.map(game => {

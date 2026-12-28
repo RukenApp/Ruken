@@ -6,6 +6,7 @@ import { lookSoon } from "../../features/looks/looks.ts";
 import { pageEditor } from "../../features/profiles/profiles.ts";
 import { gameRows } from "../../features/studio/studio.ts";
 import { studiosOpen } from "../../features/studios/studios.ts";
+import { keepAs } from "./page/editor.server.ts";
 import { maker } from "./studio.server.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -20,7 +21,7 @@ export const load: PageServerLoad = async event => {
   const rows = gameRows(games, weeks);
   const profile = handle && !rows.length && studio?.role !== "numbers" ? await pageEditor(userId, event.locals.root.files, event.locals.root).read() : null;
   // Their own photo counts while it waits for its check. One we couldn't use does not.
-  return { rows, handle, name: profile?.name ?? name, pageDone: !!(profile?.own.photo || profile?.oneLine),
+  return { keep: keepAs(event), rows, handle, name: profile?.name ?? name, pageDone: !!(profile?.own.photo || profile?.oneLine),
     agreed, acceptance, saved: event.url.searchParams.has("saved"),
     studio: studiosOpen(event.locals.root) && (person?.ageBand === "adult" || person?.teams?.length) ? { id: studio?.id ?? null, role: studio?.role ?? null } : null,
     first: !!profile && event.url.searchParams.has("maker") };

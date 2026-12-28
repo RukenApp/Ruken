@@ -92,9 +92,11 @@ const identify: Handle = async ({ event, resolve }) => {
   const staffAddress = staffRoute(event.route.id);
   locals.staff = await staffOf(locals.viewer, cookies, staffAddress !== null);
   locals.person = locals.viewer;
-  if (locals.viewer?.teams?.length) {
+  const as = url.searchParams.get("as");
+  // Someone just let go from their only team can still have a page of its open, so that is asked about too.
+  if (locals.viewer?.teams?.length || locals.viewer && as) {
     const { params } = event, slug = params.game ?? (event.route.id === "/make/github" ? url.searchParams.get("game") : null);
-    const team = await actingAt(locals.viewer.teams, { route: event.route.id ?? "", method: request.method, slug });
+    const team = await actingAt(locals.viewer.teams, { route: event.route.id ?? "", method: request.method, slug, as });
     // A page they may not open leads back to the ones they may.
     if (team === "refused") {
       if (page) redirect(303, params.game ? "/make/" + params.game : "/make");

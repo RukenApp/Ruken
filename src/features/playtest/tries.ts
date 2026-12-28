@@ -1,5 +1,5 @@
 import { systemClock } from "../../lib/clock.ts";
-import { ownsAs } from "../accounts/accounts.ts";
+import { isTheirs, ownsAs } from "../accounts/accounts.ts";
 import { createGames, GameError, ownGameOr404, testPlayPullId, type MakerGame } from "../games/games.ts";
 import { eligible } from "./eligible.ts";
 import { playtests } from "./service.ts";
@@ -78,7 +78,8 @@ export function tries({ opensAt }: { opensAt: Date | null }, now = new Date(syst
         const marks = [...new Set([...ageRating === "age_18" ? contentMarks : [], ...heldContentMarks])];
         return { to: "play", slug, marks: marks.length > 1 ? marks.filter(mark => mark !== "none") : marks };
       }
-      return { to: "page", slug, soon: eligible(row.game, now, opensAt) };
+      // Someone on the team who only sees its numbers isn't a playtester to be, so its page has nothing to tell them.
+      return { to: "page", slug, soon: eligible(row.game, now, opensAt) && !isTheirs(viewer, row.game.makerUserId) };
     },
   };
 }
