@@ -1,9 +1,12 @@
 import { GameError } from "../../../../../../features/games/games.ts";
+import { pickMakerWords } from "../../../../../../lib/words/maker/index.ts";
 import { newGamesOpen } from "../../../../new-games.server.ts";
 import { sendVersion } from "../../../../new-version.server.ts";
 import { gameProblem, problem } from "../../../api.server.ts";
 import { onGame } from "../../game-call.server.ts";
 import { liveSend, readGame } from "../../game-view.server.ts";
+
+const { notVisible } = pickMakerWords("en").gameFiles;
 
 export const POST = onGame(async ({ game, userId, event }) => {
   await newGamesOpen();
@@ -15,7 +18,7 @@ export const POST = onGame(async ({ game, userId, event }) => {
     await sendVersion(event.locals, game);
   } catch (error) {
     const repo = game.heldAnswers?.files?.repoFullName ?? game.repoFullName;
-    if (error instanceof GameError && error.status === 403 && repo)
+    if (error instanceof GameError && error.message === notVisible && repo)
       return problem(400, `Ruken can't see your game on GitHub any more. Press Change next to ${repo} to add it again.`);
     throw error;
   }

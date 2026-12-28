@@ -41,11 +41,19 @@
   ];
   const few = "Fewer than 10";
   const figures = {
-    state: "ready" as const, period: "7d", showsPlayerCount: true, peoplePlayed: 1240, newPlayers: 812, cameBack: 428,
-    timePerPlayerMs: 900000, newWishlists: 86, retention: { nextDay: 38, afterWeek: 21, afterMonth: 9 },
+    state: "ready" as const, period: "7d" as const, showsPlayerCount: true, peoplePlayed: 1240, newPlayers: 810, cameBack: 430,
+    timePerPlayerMs: 900000, newWishlists: 90, retention: { nextDay: 38, afterWeek: 21, afterMonth: 9 },
     change: { peoplePlayed: 18, newPlayers: 22, cameBack: null, timePerPlayerMs: 120000, newWishlists: 4 },
-    daily: [110, 140, 165, 145, 180, 251, 195].map((people, i) => ({ day: "2027-02-0" + (i + 1), people })),
+    daily: [110, 140, 170, 150, 180, 250, 200].map((people, i) => ({ day: "2027-02-0" + (i + 1), people })),
   };
+  const deeper = { ...figures, alike: 30, deeper: {
+    since: null, feed: { shown: 18_400, watched: 9_900, played: 1_610, stayed: 1_050, ofWatched: 16, ofPlayed: 65 },
+    clips: [{ shape: "upright" as const, n: 1, poster: upright, shown: 8200, tapped: 12, best: true }, { shape: "upright" as const, n: 2, poster: upright, shown: 6100, tapped: 8, best: false },
+      { shape: "wide" as const, n: 1, poster: wide, shown: 4100, tapped: 5, best: false }],
+    sources: [{ key: "feed", share: 71 }, { key: "maker_page", share: 14 }, { key: "friend", share: 11 }, { key: "search", share: 4 }],
+    devices: [{ key: "phone", share: 64 }, { key: "computer", share: 27 }, { key: "tablet", share: 9 }],
+    places: [{ key: "US", share: 41 }, { key: "MX", share: 14 }, { key: "GB", share: 9 }, { key: "BR", share: 7 }, { key: "other", share: 29 }],
+  } };
   const socialPost = { id: "abc", name: "Sam", madeAt: date, changedAt: date, hidden: false as const, mine: false };
   const review = { ...socialPost, stars: 4, words: "I love the windy cliffs. Could you add an easy mode?", photo: null,
     yes: 0, no: 0, voted: null, showsPlayed: true, playedSeconds: 900, fromPlaytest: false, tellAFriend: true };
@@ -59,7 +67,7 @@
     repoFullName: projects[0]!.fullName, languages: ["en", "es"], serverAreas: [], goodToKnow: [], clips: 3, pictures: 3, hosts: "", copied: true, missing: null };
   const studio = { id: "a".repeat(24), role: "edit" as const }, held = { ...game, parts: ["about" as const, "page_look" as const] }, who = { about: "Leo", page_look: "Leo" };
   const back = { by: "Mia", words: "Say what the wind does before you say how it feels. And use the new picture of the cliffs, not the old one." };
-  const ask = { by: "Leo", at: date, back: null }, edits = { edits: true, ask, who }, owner = { edits: false, ask, who }, returned = { ...edits, ask: { ...ask, back } };
+  const ask = { by: "Leo", at: date, back: null }, edits = { edits: true, waits: false, ask, who }, owner = { edits: false, waits: true, ask, who }, unasked = { ...owner, ask: null }, returned = { ...edits, ask: { ...ask, back } };
   const row = { id: "ask", by: "Leo", slug: game.slug, game: game.name, first: false, award: null, back: null };
   const unready = { ...game, state: "draft", everLive: false }, sentBack = { ...game, state: "sent_back", everLive: false };
   const nothing = { clips: [], pictures: [], posts: [], banner: null, look: null };
@@ -94,6 +102,8 @@
 <Story asChild name="okchange with everything there can be"><OkChange {...everything} asked={{ ...owner, ask: { ...ask, by: null }, who: {} }} agreed={false} /></Story>
 <Story asChild name="okchange for a game that was never out"><OkChange {...change} game={unready} media={{ ...nothing, pictures: change.media.pictures }} /></Story>
 <Story asChild name="okchange that changed since"><OkChange {...change} sample={{ problem: "It changed while you were looking. Look at it again." }} /></Story>
+<Story asChild name="okchange that nobody asked about"><OkChange {...change} asked={unasked} /></Story>
+<Story asChild name="okchange in a game that was sent back"><OkChange {...change} asked={unasked} unfixed look="open" /></Story>
 <Story asChild name="backp"><OkChange {...change} sample={{ back: back.words }} /></Story>
 <Story asChild name="backp for someone who left"><OkChange {...change} asked={{ ...owner, ask: { ...ask, by: null }, who: {} }} sample={{ back: "" }} /></Story>
 <Story asChild name="okchange sent back"><OkChange {...change} sample={{ sent: true }} /></Story>
@@ -101,6 +111,8 @@
 <Story asChild name="live waiting for an Owner"><GameHome game={held} asked={edits} /></Story>
 <Story asChild name="live sent back by an Owner"><GameHome game={held} asked={returned} /></Story>
 <Story asChild name="live with changes for an Owner to look at"><GameHome game={held} asked={owner} /></Story>
+<Story asChild name="live with changes nobody asked about"><GameHome game={held} asked={unasked} /></Story>
+<Story asChild name="off with changes for an Owner to look at"><GameHome game={{ ...game, state: "taken_off" }} asked={unasked} /></Story>
 <Story asChild name="live while Ruken checks what someone changed"><GameHome game={{ ...held, sent: true }} asked={{ ...edits, ask: null }} /></Story>
 <Story asChild name="r-page for someone who can edit"><GamePageRoom game={{ ...held, parts: ["about", "files"] }} asked={edits} {answers} posts={[post]} /></Story>
 <Story asChild name="check for someone who can edit"><CheckList game={unready} asked={{ ...edits, ask: null }} {answers} agreed={false} acceptance="12% of games get in." report="clean" /></Story>
@@ -108,6 +120,7 @@
 <Story asChild name="check that needs its files from an Owner"><CheckList game={unready} asked={returned} answers={{ ...answers, missing: "files" }} agreed acceptance="12% of games get in." report={null} /></Story>
 <Story asChild name="check for an Owner who was asked"><CheckList game={unready} asked={owner} {answers} agreed acceptance="12% of games get in." report="clean" /></Story>
 <Story asChild name="sentback for someone who can edit"><FixList game={sentBack} asked={{ ...edits, ask: null }} fixes={[{ part: "about", reason: "Tell us what players do in the game.", fixed: true }, { part: "files", reason: "The game stops after level 2.", fixed: true }]} /></Story>
+<Story asChild name="sentback with changes for an Owner to look at"><FixList game={sentBack} asked={unasked} look="open" fixes={[{ part: "about", reason: "Tell us what players do in the game.", fixed: false }]} /></Story>
 <Story asChild name="sentback for an Owner who was asked"><FixList game={sentBack} asked={owner} fixes={[{ part: "about", reason: "Tell us what players do in the game.", fixed: true }]} /></Story>
 <Story asChild name="StudioHome in a studio"><StudioHome {visit} count={0} name="Pixel Fern" studios="Your studios" /></Story>
 <Story asChild name="StudioHome where they see numbers"><StudioHome {visit} count={3} name="Pixel Fern" studios="Your studios" looks /></Story>
@@ -161,14 +174,31 @@
 <Story asChild name="r-post telling followers"><UpdatePost {game} studio={maker.name} {post} pictures={[{ key: "moss", src: wide }, { key: "hill", src: upright }]} /></Story>
 <Story asChild name="clips"><ClipsRoom {game} hint sample={{ upright, wide, pictures: wide }} /></Story>
 <Story asChild name="r-numbers"><NumbersRoom {game} {figures} /></Story>
+<Story asChild name="r-numbers deeper"><NumbersRoom {game} figures={deeper} earned={{ cents: 20_588, change: 31 }} /></Story>
+<Story asChild name="r-numbers deeper with few"><NumbersRoom {game} figures={{ ...deeper, alike: null, deeper: { since: "2026-12-20",
+  feed: { shown: 41, watched: 22, played: few, stayed: few, ofWatched: null, ofPlayed: null },
+  clips: [{ shape: "upright", n: 1, poster: upright, shown: 41, tapped: null, best: false }, { shape: "wide", n: 1, poster: wide, shown: few, tapped: null, best: false }],
+  sources: [{ key: "feed", share: 100 }, { key: "search", share: few }], devices: [{ key: "phone", share: few }], places: [{ key: "other", share: few }] } }} /></Story>
+<Story asChild name="r-numbers deeper with nothing yet"><NumbersRoom {game} figures={{ ...deeper, deeper: { since: null,
+  feed: { shown: few, watched: few, played: few, stayed: few, ofWatched: null, ofPlayed: null }, clips: [], sources: [], devices: [], places: [] } }} /></Story>
+<Story asChild name="r-numbers 12 months"><NumbersRoom {game} figures={{ ...deeper, period: "12m", daily: Array.from({ length: 366 }, (_, i) => (
+  { day: new Date(Date.UTC(2025, 11, 21 + i)).toISOString().slice(0, 10), people: i % 9 ? 60 + i * 37 % 191 : few })) }} /></Story>
+<Story asChild name="r-numbers no numbers yet"><NumbersRoom {game} figures={{ state: "empty", period: "7d", showsPlayerCount: false }} /></Story>
+<Story asChild name="r-numbers spreadsheet ready"><NumbersRoom {game} figures={deeper} sample="saved" /></Story>
+<Story asChild name="r-numbers spreadsheet failed"><NumbersRoom {game} figures={deeper} sample="failed" /></Story>
 <Story asChild name="r-numbers with what they earned"><NumbersRoom {game} {figures} earned={{ cents: 20_588, change: 31 }} /></Story>
 <Story asChild name="r-numbers with more given back than earned"><NumbersRoom {game} {figures} earned={{ cents: -1_234_567, change: null }} /></Story>
 <Story asChild name="r-numbers what they earned didn't load"><NumbersRoom {game} {figures} earned="failed" /></Story>
+<Story asChild name="r-numbers with money and reviews"><NumbersRoom {game} figures={deeper} earned={{ cents: 15_458, change: 31 }} scored={{ score: 4.6, before: 4.5, fresh: 14, all: 128 }}
+  made={{ pool: 5130, extras: [{ id: "a", name: "Moss Pass", cents: 9858, sold: 31 }, { id: "b", name: "Frog Island", cents: 4004, sold: 22 }, { id: "c", name: "Night Mode", cents: 1596, sold: 14 }] }} /></Story>
+<Story asChild name="r-numbers with little money and few reviews"><NumbersRoom {game} {figures} earned={{ cents: -319, change: null }} scored={{ score: null, before: null, fresh: 2, all: 2 }}
+  made={{ pool: null, extras: [{ id: "a", name: "Thelongestnameanextracanhaveisfortyletter", cents: -319, sold: 0 }] }} /></Story>
+<Story asChild name="r-numbers money and reviews didn't load"><NumbersRoom {game} {figures} earned="failed" made="failed" scored="failed" /></Story>
 <Story asChild name="r-numbers with what the game reported"><NumbersRoom {game} {figures} reported={{
   most: { name: "Coin Keeper", percent: 64 }, rarest: { name: "Moon Jump", percent: 2 },
-  stats: [{ id: "time", name: "Best time", lowerIsBetter: true, stopped: false, people: 1104, middle: 2155 },
+  stats: [{ id: "time", name: "Best time", lowerIsBetter: true, stopped: false, people: 1100, middle: 2155 },
     { id: "score", name: "Coins", lowerIsBetter: false, stopped: true, people: 640, middle: 48 }],
-  events: [{ id: "done", name: "Level 3 done", stopped: false, people: 512, times: 1890 }, { id: "boat", name: "Took the boat", stopped: true, people: 31, times: 44 }],
+  events: [{ id: "done", name: "Level 3 done", stopped: false, people: 512, times: 1890 }, { id: "boat", name: "Took the boat", stopped: true, people: 30, times: 40 }],
 }} /></Story>
 <Story asChild name="r-numbers small groups"><NumbersRoom {game} {figures} reported={{
   most: { name: "The Keeper of Every Single Coin There Is", percent: null }, rarest: few,

@@ -149,7 +149,7 @@ async function answer(store: GameStore, game: MakerGame, body: Record<string, un
   }
   data.toFix = game.toFix.filter(part => !fixed.includes(part) || part === "files");
   await store.save(game.id, data);
-  if (live) await store.credit(game.id, Object.keys(held) as Part[], now(clock));
+  await store.credit(game.id, Object.keys(held) as Part[], now(clock));
   return { slug: data.slug ?? game.slug };
 }
 
@@ -193,6 +193,8 @@ async function send(store: GameStore, game: MakerGame, clock: Clock, live: boole
     ...(!live && { state: "waiting", ...said }),
   });
   await store.dropAsk(game.id);
+  // An Owner said yes to all that is in it now, so only what is changed from here on is someone's to look at.
+  await store.uncredit(game.id);
   await store.versionSent(game.id, pendingPullId, now(clock));
 }
 
@@ -207,7 +209,8 @@ const unchecked = (game: MakerGame, clock: Clock) =>
   game.state === "live" ? null : game.changedAt ?? (game.state === "taken_off" ? null : now(clock));
 
 async function leaveLive(store: GameStore, game: MakerGame, state: "taken_off" | "taken_down", reason: string | null, clock: Clock) {
-  const keys = await store.discardHeld(game.id);
+  // What was changed in a game that isn't live goes nowhere, so an Owner still has it to look at once it is back.
+  const keys = await store.discardHeld(game.id, game.state !== "live");
   if (game.heldBannerKey) keys.push(game.heldBannerKey);
   await store.save(game.id, {
     state, stateReason: reason, ...clearedHeld, changedAt: unchecked(game, clock), toFix: [], pendingPullId: null, pendingSince: null,
@@ -247,6 +250,7 @@ async function changeField(store: GameStore, game: MakerGame, key: SingleField, 
   if (game.state === "draft") {
     await store.save(game.id, { ...fields, ...(typeof value === "boolean" && { playsOffline: value }),
       changedAt: changed(game, clock) });
+    await store.credit(game.id, ["facts"], now(clock));
     return;
   }
   // A maker switching a live game to online play can choose its servers first.
@@ -255,7 +259,7 @@ async function changeField(store: GameStore, game: MakerGame, key: SingleField, 
     const facts = { ...fields, playsOffline: current.playsOffline };
     await store.save(game.id, { changedAt: changed(game, clock), ...(game.state === "live"
       ? { heldAnswers: { ...game.heldAnswers, facts } } : facts) });
-    if (game.state === "live") await store.credit(game.id, ["facts"], now(clock));
+    await store.credit(game.id, ["facts"], now(clock));
     return;
   }
   return answer(store, game, { ...input, question: "facts" }, clock);
@@ -405,7 +409,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
             contentAnswers: game.releaseAnswered && !game.releasedAt ? { rightAway: true } : null,
           } : {}),
         });
-        if (!live) return;
+        if (!live) return store.credit(game.id, ["age_rating"], now(clock));
         if (same) await store.uncredit(game.id, ["age_rating"]);
         else await store.credit(game.id, ["age_rating"], now(clock));
         await settle(store, { ...game, ...held });
@@ -480,10 +484,14 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       await store.versionsGone(game.id, now(clock));
       return pulls.map(id => `files/${game.publicId}/${id}/`);
     }),
-    putBack: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
+    /** Puts a game back that its maker took off. With `seen` an Owner looked at what someone else changed in it, as it was then. */
+    putBack: (slug: string, userId: string, seen?: Date | null) => own(slug, userId, async (store, game) => {
       forOwner(game);
       if (game.state !== "taken_off") throw new GameError(w.off);
-      if (!canPutBack(game)) return send(store, game, clock, false);
+      if (!canPutBack(game)) {
+        if (seen === undefined) await mustLook(store, game);
+        return send(store, game, clock, false, seen);
+      }
       return store.save(game.id, { state: "live" });
     }),
     throwAway: (slug: string, userId: string) => own(slug, userId, async (store, game) => {
@@ -609,11 +617,12 @@ export function pullLanded(id: string, pullId: string, clock: Clock = systemCloc
 }
 
 /** Says that a game's files come from this .zip from here on. A live game says so once a person let them in. */
-export function zipLanded(id: string, zipName: string, repository = gamesRepository()) {
+export function zipLanded(id: string, zipName: string, clock: Clock = systemClock, repository = gamesRepository()) {
   return repository.byId(id, async (store, game) => {
     const files = { repoFullName: null, repoBranch: null, repoFolder: "", zipName };
     const madeWith = game.heldAnswers?.files?.madeWith ?? game.madeWith ?? "other";
     await store.save(id, game.state === "live" ? { heldAnswers: { ...game.heldAnswers, files: { ...files, madeWith } } } : files);
+    await store.credit(id, ["files"], now(clock));
   });
 }
 

@@ -32,8 +32,17 @@ async function run(args, ctx) {
   let saved;
   if (action === "add") saved = await askOrTell(ctx, "POST", path, { json: { ...answers(rest, flags, usage), name: target } });
   else if (action === "change" && rest.length) saved = await askOrTell(ctx, "PATCH", one, { json: answers(rest, flags, usage) });
-  else if (action === "send" && !rest.length) saved = await askOrTell(ctx, "POST", one + "/state", { json: { action } });
-  else if (action === "retire" && !rest.length) {
+  else if (action === "send" && !rest.length) {
+    // In a studio someone else may have written it, so what goes is what is shown here, and nothing that came after it.
+    const { achievements } = await askOrTell(ctx, "GET", path), award = achievements.find((/** @type {{ code: string }} */ { code }) => code === target);
+    if (!award) throw new Told(words.missing);
+    const { name, how, secret } = award.change ?? award;
+    ctx.out(plain(words.row(award)));
+    const sent = await askOrTell(ctx, "POST", one + "/state", { json: { action, shown: { code: target, name, how, secret } } });
+    ctx.out(plain(words.now(sent)));
+    ctx.out(making.asked);
+    return;
+  } else if (action === "retire" && !rest.length) {
     // Only one that is live is worth asking about. One that is retired already stays as it is.
     const { achievements } = await askOrTell(ctx, "GET", path);
     saved = achievements.find((/** @type {{ code: string }} */ { code }) => code === target);
@@ -49,7 +58,6 @@ async function run(args, ctx) {
     return;
   } else throw new Told(usage);
   ctx.out(plain(words.row(saved)));
-  if (action === "send") ctx.out(making.asked);
   if (action === "change" && saved.code !== target) ctx.out(plain(making.newCode(target, saved.code)));
 }
 

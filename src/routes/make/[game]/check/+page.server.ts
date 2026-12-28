@@ -4,6 +4,7 @@ import { gameFilesOf } from "../../../../features/gamefiles/gamefiles.ts";
 import { askedOf, GameError, recordClips, testPlayPullId } from "../../../../features/games/games.ts";
 import { roomGame, summary } from "../../../../features/studio/studio.ts";
 import { newGamesOpen } from "../../../api/new-games.server.ts";
+import { seenIn } from "../../../api/send-game.server.ts";
 import { owned } from "../../studio.server.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -14,7 +15,7 @@ export const actions: Actions = {
     const { userId, game } = await owned(event, event.params.game);
     const form = await event.request.formData();
     try {
-      await createChecks(event.locals.root).askAgain(userId, game.slug, form.get("words"), newGamesOpen, game.hand);
+      await createChecks(event.locals.root).askAgain(userId, game.slug, form.get("words"), newGamesOpen, game.hand, form.has("seen") ? seenIn(form.get("seen") || null) : undefined);
     } catch (e) {
       if (!(e instanceof GameError)) throw e;
       return fail(e.status, { problem: e.message });

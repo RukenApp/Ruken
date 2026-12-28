@@ -1165,7 +1165,7 @@ it("makes an achievement from the terminal and sends it until it is live, and re
       finally { Object.assign(root.auth, { production: false }); }
       expect(await drafts()).toEqual(before);
     }
-    expect(await cli(0, "send", "coin-cave", "coin-keeper")).toBe(`coin-keeper · Coin keeper · Not a secret · Waiting for a check\n  ${how}\n${asked}`);
+    expect(await cli(0, "send", "coin-cave", "coin-keeper")).toBe(`coin-keeper · Coin keeper · Not a secret · Not finished\n  ${how}\nNow: Waiting for a check\n${asked}`);
     const { id: waits } = await db.prisma.achievementDraft.findFirstOrThrow({ where: { gameId, state: "waiting" } });
     await sendBack(waits, 1, "Say which level it is in.");
     expect(await cli(0, "coin-cave")).toBe(`coin-keeper · Coin keeper · Not a secret · Sent back\n  ${how}\n  Why we sent it back: Say which level it is in.\n`);

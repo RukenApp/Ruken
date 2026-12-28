@@ -1,4 +1,5 @@
 // What a maker said about a game, written out part by part, for the lists in Studio and for an Owner who looks at what changed.
+import type { ChangesWords } from "../../lib/words/changes/index.ts";
 import type { MakerWordsShape } from "../../lib/words/maker/index.ts";
 import type { WordsShape } from "../../lib/words/shape.ts";
 import { languages, serverAreas, type Part } from "../games/games.browser.ts";
@@ -32,6 +33,10 @@ export function changesIn({ live, parts, before, after }: { live: boolean; parts
   return saidOf(after, words, maker).flatMap(([part, label, said]) =>
     part === "pictures" || live && !parts.includes(part) ? [] : [{ part, label, before: live ? old.get(part)! : null, after: said }]);
 }
+
+/** What an Owner is asked, or only what is new once nobody asks. */
+export const changeTitle = (ask: { by: string | null; back: unknown } | null, live: boolean, game: string, w: ChangesWords) =>
+  !ask || ask.back ? w.title.new(game) : (live ? w.title.page : w.title.first)(ask.by, game);
 
 /** Where words were put in: what comes before and after them, and whether any were taken out. Whole words only. */
 export function putIn(before: string, after: string) {

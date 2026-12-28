@@ -3,7 +3,7 @@ import { CALENDAR_ZONE, systemClock } from "../../lib/clock.ts";
 import { firstUnanswered, mergedAnswers, type MakerGame, type makerGames } from "../games/games.ts";
 import type { GameRow } from "./answers.ts";
 
-export { changesIn, type Change } from "./said.ts";
+export { changesIn, changeTitle, type Change } from "./said.ts";
 export { tally, unanswered } from "./extras.ts";
 export { awardTally, isFresh, nextStep } from "./awards.ts";
 export { kitSetUp } from "./kit-lines.ts";
@@ -15,6 +15,7 @@ export { moneyNotice, shownUnder, type MoneyNotice } from "./money/notices.ts";
 export { askProblem, earnedTitle, lineTitle, lineWords, moneyFormat } from "./money/written.ts";
 export { moneyTold, sharesTold, statementTold } from "./money/told.ts";
 export { earnedFile, statementFile } from "./money/statement-file.ts";
+export { numbersFile } from "./numbers-file.ts";
 
 export function gameRows(games: Awaited<ReturnType<typeof makerGames>>, clock = systemClock): GameRow[] {
   return games.map(game => {

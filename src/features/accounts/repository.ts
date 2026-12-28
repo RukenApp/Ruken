@@ -1055,7 +1055,8 @@ async function unsignAll(tx: AccountTx, studioId: string) {
 /** Takes someone's name off what they changed in a studio's games, as they leave its team. What they changed, and asked an Owner about, stays. */
 export async function unsign(tx: AccountTx, studioId: string, userId: string) {
   const game = { makerUserId: studioId };
-  await tx.gameEdit.deleteMany({ where: { game, byId: userId } });
+  // The studio stands in for them, so that someone else changed it is still known.
+  await tx.gameEdit.updateMany({ where: { game, byId: userId }, data: { byId: studioId } });
   await tx.ownerAsk.updateMany({ where: { game, byId: userId }, data: { byId: null } });
   await tx.ownerAsk.updateMany({ where: { game, backBy: userId }, data: { backBy: null } });
 }
@@ -1353,6 +1354,8 @@ export function finishDeletion(
     await tx.playerAchievement.deleteMany({ where: { userId } });
     await tx.playerStat.deleteMany({ where: { userId } });
     await tx.playerEvent.deleteMany({ where: { userId } });
+    // The play stays for the money records. What brought them to it and what they played on goes.
+    await tx.playCame.deleteMany({ where: { session: { userId } } });
     // A `paying` one stays, because its payment may still land, and a `paid` one is what its sale points at. Buying moves a
     // checkout on only while it holds the account, which this has held since the claim.
     await tx.extraCheckout.deleteMany({ where: { userId, state: { in: ["open", "closed"] } } });

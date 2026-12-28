@@ -1,6 +1,6 @@
 import { prisma } from "../../lib/server/db.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { createGames, editionLanded, editionRows, GameError, gamesRepository, pullLanded, pullRefused, zipLanded, type StillOpen } from "../games/games.ts";
+import { createGames, editionLanded, editionRows, forOwner, GameError, gamesRepository, pullLanded, pullRefused, zipLanded, type StillOpen } from "../games/games.ts";
 import type { GameFilesRepository } from "./ports.ts";
 
 const words = pickMakerWords("en");
@@ -53,9 +53,10 @@ export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameF
     }),
     withPull(target, clock, work) {
       return db.$transaction(async tx => {
-        const games = gamesRepository(db, tx);
+        const games = gamesRepository(db, tx, target.hand);
         const { id, makerUserId, changedAt, connectHosts } = target;
         const game = await games.byId(id, async (_, game) => {
+          forOwner(game);
           if (game.makerUserId !== makerUserId || game.changedAt?.getTime() !== changedAt?.getTime())
             throw new GameError(words.questions.changed, 409);
           return game;
@@ -70,7 +71,7 @@ export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameF
               ...pull, totalBytes: BigInt(pull.totalBytes), pulledAt, gameId: id, connectHosts,
               files: { createMany: { data: files } }, scan: { create: { ...scan, scannedAt: pulledAt } },
             } });
-            if (zipName) await zipLanded(id, zipName, games);
+            if (zipName) await zipLanded(id, zipName, clock, games);
             await pullLanded(id, pull.id, clock, games);
             // New files for a game that waits go to a person as they are.
             if (target.send || game.pendingSince) await stillOpen?.(tx);

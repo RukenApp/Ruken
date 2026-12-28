@@ -256,12 +256,12 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
   }
 
   /** A maker asks a different person to look at a game that was sent back or taken down. `stillOpen` is asked when the game has changed since. */
-  async function askAgain(userId: string, slug: string, said: unknown, stillOpen: StillOpen, hand?: Hand) {
+  async function askAgain(userId: string, slug: string, said: unknown, stillOpen: StillOpen, hand?: Hand, seen?: Date | null) {
     const why = typeof said === "string" ? said.trim() : "";
     if (!why || why.includes("\0")) throw new GameError(words.askWhy);
     if ([...why].length > NOTE_LETTERS) throw new GameError(words.long);
     if (!(await rows.askLimit(userId)).allowed) throw new GameError(words.askLater, 429);
-    await rows.askAgain(userId, slug, why, stillOpen, hand);
+    await rows.askAgain(userId, slug, why, stillOpen, hand, seen);
   }
 
   async function review(order: ReviewOrder) {

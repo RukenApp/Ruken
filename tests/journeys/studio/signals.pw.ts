@@ -37,17 +37,17 @@ test("a maker sees how many people finished a level", async ({ page }, info) => 
 
     await numbers();
     await expect(card("achievements").locator(".split")).toHaveText(["Most earnedCoin Keeper", "RarestFewer than 10"]);
-    await expect(card("stats").locator(".split")).toHaveText(["Best time12 people"]);
+    await expect(card("stats").locator(".split")).toHaveText(["Best time10 people"]);
     await expect(card("stats")).toContainText("The middle one is 45 · Lower is better");
     const level = card("events").locator(".group").filter({ hasText: "Level 3 done" });
-    await expect(level).toContainText("12 people");
-    await expect(level).toContainText("24 times");
+    await expect(level).toContainText("10 people");
+    await expect(level).toContainText("20 times");
     await expect(card("events").locator(".group").filter({ hasText: "Took the boat" }).locator("b")).toHaveText("Fewer than 10");
     await checkPage(page);
 
     // Another period counts other days of what happened. A best time and an achievement stay as they are.
     await page.getByRole("link", { name: "28 days", exact: true }).click();
-    await expect(level).toContainText("48 times");
+    await expect(level).toContainText("50 times");
     await expect(card("stats")).toContainText("The middle one is 45");
   } finally {
     const signals = { signal: { gameId } };

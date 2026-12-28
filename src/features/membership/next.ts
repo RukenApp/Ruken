@@ -4,11 +4,11 @@ export function gameSlugOfNext(next?: string | null): string | null {
   return /^\/(?:play|g)\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/store)?\/?(?:[?#].*)?$/.exec(next ?? "")?.[1] ?? null;
 }
 
-/** The address that opens the game they came to join from, with the version they picked and the post that brought them there. Null when they came from anywhere but a game to play. */
-export function playOfNext(next: string): string | null {
+/** The address that opens the game they came to join from, with the version they picked and as much of what brought them there as is kept. Null when they came from anywhere but a game to play. */
+export function playOfNext(next: string, kept: { from: boolean; by: boolean } = { from: true, by: true }): string | null {
   const [, slug, query] = /^\/play\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\?([^#]*))?(?:#.*)?$/.exec(next) ?? [];
-  const said = new URLSearchParams(query);
-  return slug ? playAddress(slug, { from: said.get("from"), version: versionIn(said) }) : null;
+  const says = new URLSearchParams(query);
+  return slug ? playAddress(slug, { from: kept.from ? says.get("from") : null, by: kept.by ? says.get("by") : null, version: versionIn(says) }) : null;
 }
 
 /** Someone who came from an extra goes back to its store. The extra's own address would only send them here again. */
