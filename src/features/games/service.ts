@@ -55,7 +55,6 @@ function checkFiles(game: MakerGame) {
   if (!game.newestPullId) throw new GameError(w.noPull, 400, "files");
 }
 
-/** What only an Owner does: it happens at once, or it brings in files. */
 /** The parts of a game that hold its files, which are an Owner's to change. */
 const OWNERS_PARTS: readonly string[] = ["files", "other_websites"];
 
@@ -286,7 +285,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
     gameForMaker: repository.gameForMaker,
     mustLook: (game: MakerGame) => mustLook(repository, game),
     /** Keeps how a game's page looks, and says whether a new picture waits to be sent with what else waits. With `stillOpen` the bytes are a new picture for it, which goes to a person once that has been asked. */
-    async saveLook(owner: MakerGame, request: Request, files: FileStore, stillOpen?: StillOpen, keyOf = randomKey) {
+    async saveLook(owner: MakerGame, request: Request, files: FileStore, stillOpen?: StillOpen, keyOf = randomKey): Promise<boolean | undefined> {
       const banner = !!stillOpen;
       if (owner.state !== "live") throw new GameError(w.missing, 404);
       const bytes = await uploadBytes(request, banner ? PICTURE_MAX_BYTES : 1024,

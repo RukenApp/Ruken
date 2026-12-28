@@ -2,6 +2,7 @@
 <script lang="ts">
   import { tick, untrack } from "svelte";
   import { resolve } from "$app/paths";
+  import { invalidateAll } from "$app/navigation";
   import Button from "../../lib/ui/Button.svelte";
   import ClipPlayer from "../../lib/ui/ClipPlayer.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
@@ -19,8 +20,8 @@
   import SendBack from "./SendBack.svelte";
   import "./studio.css";
 
-  let { visit = (path: string) => location.assign(path), game, asked, seen, before, after, media, newFiles = false, agreed = true, sample = {} }: {
-    visit?: (path: string) => void; game: Game; asked: NonNullable<Asked>; /** When the game last changed as this page shows it, so a yes is to this very version. */ seen: string | null;
+  let { visit = (path: string) => location.assign(path), refresh = invalidateAll, game, asked, seen, before, after, media, newFiles = false, agreed = true, sample = {} }: {
+    visit?: (path: string) => void; refresh?: () => Promise<void>; game: Game; asked: NonNullable<Asked>; /** When the game last changed as this page shows it, so a yes is to this very version. */ seen: string | null;
     before: Summary; after: Summary; media: MediaToOk; /** Its files are new too. */ newFiles?: boolean; /** An Owner said yes to the maker agreement. */ agreed?: boolean;
     /** For the catalogue. */ sample?: { problem?: string; back?: string; sent?: boolean };
   } = $props();
@@ -37,6 +38,8 @@
       await post(`/api/make/${game.slug}/ok`, { say: "yes", seen }, p.failed);
       visit("/make?sent");
     } catch (e) {
+      // What it changed to is on the page before they read that it did.
+      await refresh();
       problem = e instanceof Error ? e.message : p.failed;
       busy = false;
       await giveLostFocus(() => heading);
@@ -155,7 +158,7 @@
   /* On a phone the two buttons stay at the foot of the screen, as drawn. */
   @media (max-width: 37.5rem) and (orientation: portrait) {
     .two > .buttons { position: sticky; bottom: 0; z-index: 1; padding-block: var(--space-3); background: var(--felt); }
-    .wide { width: 100%; }
+    .wide, .old:not(.upright) { width: 100%; }
   }
   @media (min-width: 37.5625rem) and (orientation: portrait) { .two { width: min(42.5rem, 100%); margin-inline: auto; } }
   @media (min-width: 48rem) and (orientation: landscape) {

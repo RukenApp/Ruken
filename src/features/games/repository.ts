@@ -192,13 +192,22 @@ export function reportRepository(clock: Clock, db = prisma()) {
   };
 }
 
+/** The parts of a game that hold more than one thing. */
+const SEVERAL: readonly Part[] = ["pictures", "updates", "wide_video", "upright_video"];
+/** News, or a change to it, that players don't have yet. */
+const WAITS = { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } }, { heldPictureKey: { not: null } }] };
+
 function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
   const theirs = (gameId: string) => ({ gameId, awardId: null });
   return {
     async credit(gameId, parts, at) {
       if (!hand) return;
       const data = { byId: hand.personId, at };
-      for (const part of new Set(parts)) await db.gameEdit.upsert({ where: { gameId_part: { gameId, part } }, create: { gameId, part, ...data }, update: data });
+      for (const part of new Set(parts)) {
+        // These hold more than one thing, so what someone else changed there is still in it after an Owner added to it.
+        const update = !hand.edits && SEVERAL.includes(part) ? {} : data;
+        await db.gameEdit.upsert({ where: { gameId_part: { gameId, part } }, create: { gameId, part, ...data }, update });
+      }
     },
     async uncredit(gameId, parts) { await db.gameEdit.deleteMany({ where: { gameId, ...parts && { part: { in: [...parts] } } } }); },
     async askOwner(gameId, at) {
@@ -209,7 +218,16 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       (await db.ownerAsk.updateMany({ where: { ...theirs(gameId), words: null }, data: { words, backAt, backBy: hand?.personId } })).count > 0,
     async dropAsk(gameId) { await db.ownerAsk.deleteMany({ where: theirs(gameId) }); },
     async othersWork(gameId) {
-      return !!hand && !!(await db.ownerAsk.count({ where: { ...theirs(gameId), words: null } }) || await db.gameEdit.count({ where: { gameId, byId: { not: hand.personId } } }));
+      if (!hand) return false;
+      if (await db.ownerAsk.count({ where: { ...theirs(gameId), words: null } })) return true;
+      const game = await db.game.findUniqueOrThrow({ where: { id: gameId }, select: { state: true, heldAnswers: true, heldAgeRating: true, heldBannerKey: true, heldClips: { select: { shape: true } },
+        heldPictures: { select: { id: true }, take: 1 }, updates: { where: WAITS, select: { id: true }, take: 1 } } });
+      if (game.state !== "live") return false;
+      const parts = [...Object.keys(game.heldAnswers ?? {}), ...game.heldAgeRating ? ["age_rating"] : [], ...game.heldBannerKey ? ["page_look"] : [], ...game.heldPictures.length ? ["pictures"] : [],
+        ...game.updates.length ? ["updates"] : [], ...game.heldClips.map(({ shape }) => shape === "wide" ? "wide_video" : "upright_video")];
+      // Nobody's name stands beside what someone changed who left since, so that counts as theirs too.
+      const own = new Set<string>((await db.gameEdit.findMany({ where: { gameId, byId: hand.personId }, select: { part: true } })).map(({ part }) => part));
+      return parts.some(part => !own.has(part));
     },
     async gameForMaker(slug, makerUserId) {
       const row = await db.game.findFirst({
@@ -747,7 +765,7 @@ export async function mediaToOk(game: MakerGame): Promise<MediaToOk> {
   const still = { where: { gameId }, orderBy: byPlace, select: { key: true, position: true, alt: true } };
   const [clips, pictures, posts, outClips, outPictures] = await Promise.all([
     live ? db.gameHeldClip.findMany(clip) : db.gameClip.findMany(clip), live ? db.gameHeldPicture.findMany(still) : db.gamePicture.findMany(still),
-    db.gameUpdate.findMany({ where: { gameId, ...live && { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } }, { heldPictureKey: { not: null } }] } },
+    db.gameUpdate.findMany({ where: { gameId, ...live && WAITS },
       orderBy: { publishedAt: "desc" }, select: { id: true, title: true, body: true, pictureKey: true, heldTitle: true, heldBody: true, heldPictureKey: true, waiting: true, tell: { select: { updateId: true } } } }),
     live ? db.gameClip.findMany(clip) : [], live ? db.gamePicture.findMany(still) : [],
   ]);

@@ -1,6 +1,7 @@
 import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { prisma } from "../../lib/server/db.ts";
+import { Prisma as values } from "../../lib/server/generated/prisma/browser.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { closeStudio, heldAt, keptRole, mayOwn, notForGood, roleOf, saidReason, unsign, RESERVED_HANDLES, validHandle, type TeamRole } from "../accounts/accounts.ts";
@@ -213,7 +214,9 @@ export const leaveStudio = (userId: string, studioId: string, next: { to: string
       if (!next) return { problem: "last" };
       if (!await tx.studio.count({ where: { userId: studioId, ...up(now) } })) return gone;
       if (next === "keep" || next === "off") {
-        if (next === "off") await tx.game.updateMany({ where: { makerUserId: studioId, state: "live" }, data: { state: "taken_off", stateReason: null, playtestAsking: false } });
+        if (next === "off") await tx.game.updateMany({ where: { makerUserId: studioId, state: "live" }, data: { state: "taken_off", stateReason: null, playtestAsking: false,
+          // What waited for a check goes, as it does when an Owner takes one game off.
+          heldAnswers: values.DbNull, heldBannerKey: null, heldAgeRating: null, heldContentMarks: [], pendingSince: null, pendingPullId: null, toFix: [], changedAt: null } });
         await closeStudio(tx, studioId, now);
         return done;
       }

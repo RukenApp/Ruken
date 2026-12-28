@@ -6,7 +6,7 @@ import { applyDecision, askedOf, asksFor, createGames, gamePage, gamesRepository
 import { createChecks } from "../../../src/features/checks/checks.ts";
 import { forMaker } from "../../../src/features/gethelp/gethelp.ts";
 import { makingAchievements } from "../../../src/features/kit/kit.ts";
-import { actingAt, answerInvite, handOf, invite, removeMember, setRole, startStudio, teamView } from "../../../src/features/studios/studios.ts";
+import { actingAt, answerInvite, handOf, invite, leaveStudio, removeMember, setRole, startStudio, teamView } from "../../../src/features/studios/studios.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
 import { POST as state } from "../../../src/routes/api/make/[game]/state/+server.ts";
 import { sendGame } from "../../../src/routes/api/send-game.server.ts";
@@ -204,6 +204,22 @@ it("sends nothing of theirs with an Owner's picture, and leaves no ask behind a 
   await accept();
 }));
 
+it("knows what in a live game an Owner didn't change, also after they added to it or whoever changed it left", () => inside(async () => {
+  const look = async () => mias().mustLook(await ofGame(mias())).then(() => "sends", () => "looks"), post = async (games: ReturnType<typeof by>, title: string) => updatesOf(await ofGame(games), clock).save({ title, body: "News.", tellFollowers: false });
+  await save(mias(), "about", { about: "An Owner's own." });
+  await post(mias(), "Mia's");
+  expect(await look()).toBe("sends");
+  await post(leos(), "Leo's");
+  await post(mias(), "Mia's second");
+  expect(await look()).toBe("looks");
+  expect((await askedOf(await ofGame(mias())))?.who).toMatchObject({ updates: "leo" });
+  // Leo's name goes when Leo does, and the words don't.
+  await db.gameEdit.deleteMany({ where: { gameId: id, byId: "leo" } });
+  expect(await look()).toBe("looks");
+  await mias().takeBackHeld(slug, fern);
+  expect(await look()).toBe("sends");
+}));
+
 it("takes a yes only to an ask nobody answered yet", () => inside(async () => {
   await save(leos(), "about", { about: "Second thoughts." });
   const root = { files } as never, yes = async (seen: Date | null) => sendGame(root, mias(), await ofGame(mias()), seen, true);
@@ -282,4 +298,9 @@ it("tells someone who can edit only of achievements in the inbox, and lets an as
   // Someone who was an Owner when they began, and isn't one now, does no Owner's work either.
   await setRole("mia", fern, "joe", "edit", clock);
   await expect(by("joe", "owner").takeOff(slug, fern)).rejects.toMatchObject({ status: 403 });
+  // The last Owner closes the studio and takes its games off, whatever waits in them.
+  await removeMember("mia", fern, "joe", clock);
+  expect((await row()).heldAnswers).not.toBeNull();
+  expect(await leaveStudio("mia", fern, "off", clock)).toEqual({ done: true });
+  expect(await row()).toMatchObject({ state: "taken_off", heldAnswers: null, pendingSince: null });
 }));

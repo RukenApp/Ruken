@@ -1253,11 +1253,6 @@ export function finishDeletion(
     // This also has to come before the account's email and phone change. They are unique, so changing them locks the row as FOR UPDATE does.
     if (!await closeMoney(tx, userId)) throw new MoneyMoved();
     await leaveStudios(tx, userId, now);
-    // A studio that staff closed for good still has its team.
-    await tx.studioInvite.deleteMany({ where: { studioId: userId } });
-    await tx.studioMember.deleteMany({ where: { studioId: userId } });
-    await unsignAll(tx, userId);
-    await tx.studio.deleteMany({ where: { userId } });
     // Every change to a page's pictures and links locks the page before its checks. Keep that order here.
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
 
@@ -1270,6 +1265,11 @@ export function finishDeletion(
     // The last write below changes the account's unique columns, which waits for every row being added that names the person. So
     // whoever adds a row that names a game and its maker, as a sale does, locks the game first too.
     await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} ORDER BY id FOR UPDATE`;
+    // A studio that staff closed for good still has its team. Whoever changes its game holds the game and then their place on it.
+    await tx.studioInvite.deleteMany({ where: { studioId: userId } });
+    await tx.studioMember.deleteMany({ where: { studioId: userId } });
+    await unsignAll(tx, userId);
+    await tx.studio.deleteMany({ where: { userId } });
     // Staff can take a live game down after the games were marked, and then its files are still there. The next run deletes them.
     const off = await tx.game.findMany({ where: removed, select: { publicId: true } });
     if (off.some(({ publicId }) => !cleared.includes(publicId))) throw new Error("A game came off Ruken during its maker's purge");

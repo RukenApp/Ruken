@@ -1,5 +1,6 @@
 <!-- Xbox Game Pass, studio.html#check -->
 <script lang="ts">
+  import { invalidateAll } from "$app/navigation";
   import Button from "../../lib/ui/Button.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -19,6 +20,8 @@
       location.assign("/make/" + slug);
     } catch (e) {
       problem = e instanceof Error ? e.message : w.mediaFailed;
+      // A copy of its files that was refused is a change too, so the page shows the newest before they try again.
+      if (seen !== undefined) await invalidateAll();
       status = "failed";
     }
   }

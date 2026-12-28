@@ -5,7 +5,7 @@ import type { Hand } from "./ports.ts";
 
 const words = pickMakerWords("en"), changesWords = pickChangesWords("en").wrong;
 
-/** Refuses someone who can edit a studio's games what is for an Owner. */
+/** Refuses someone who can edit a studio's games what only an Owner does: it happens at once, or it brings in files. */
 export function forOwner({ hand }: { hand?: Hand }) {
   if (hand?.edits) throw new GameError(changesWords.owner, 403);
 }
