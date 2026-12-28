@@ -2,7 +2,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
-import { deleteRemoved, GameError, type Decision, type StillOpen } from "../games/games.ts";
+import { deleteRemoved, GameError, type Decision, type Hand, type StillOpen } from "../games/games.ts";
 import type { AppealState, Decider } from "../actions/actions.ts";
 import { blot, type NewLine, type Press } from "../record/record.ts";
 import { reportsOpen } from "../kit/kit.ts";
@@ -258,12 +258,12 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
   }
 
   /** A maker asks a different person to look at a game that was sent back or taken down. `stillOpen` is asked when the game has changed since. */
-  async function askAgain(userId: string, slug: string, said: unknown, stillOpen: StillOpen) {
+  async function askAgain(userId: string, slug: string, said: unknown, stillOpen: StillOpen, hand?: Hand, seen?: Date | null) {
     const why = typeof said === "string" ? said.trim() : "";
     if (!why || why.includes("\0")) throw new GameError(words.askWhy);
     if ([...why].length > NOTE_LETTERS) throw new GameError(words.long);
     if (!(await rows.askLimit(userId)).allowed) throw new GameError(words.askLater, 429);
-    await rows.askAgain(userId, slug, why, stillOpen);
+    await rows.askAgain(userId, slug, why, stillOpen, hand, seen);
   }
 
   async function review(order: ReviewOrder) {

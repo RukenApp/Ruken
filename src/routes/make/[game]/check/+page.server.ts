@@ -1,9 +1,10 @@
 import { error, fail, redirect } from "@sveltejs/kit";
 import { createChecks } from "../../../../features/checks/checks.ts";
 import { gameFilesOf } from "../../../../features/gamefiles/gamefiles.ts";
-import { GameError, recordClips, testPlayPullId } from "../../../../features/games/games.ts";
+import { askedOf, GameError, recordClips, testPlayPullId } from "../../../../features/games/games.ts";
 import { roomGame, summary } from "../../../../features/studio/studio.ts";
 import { newGamesOpen } from "../../../api/new-games.server.ts";
+import { seenIn } from "../../../api/send-game.server.ts";
 import { owned } from "../../studio.server.ts";
 import type { Actions, PageServerLoad } from "./$types";
 
@@ -14,7 +15,7 @@ export const actions: Actions = {
     const { userId, game } = await owned(event, event.params.game);
     const form = await event.request.formData();
     try {
-      await createChecks(event.locals.root).askAgain(userId, game.slug, form.get("words"), newGamesOpen);
+      await createChecks(event.locals.root).askAgain(userId, game.slug, form.get("words"), newGamesOpen, game.hand, form.has("seen") ? seenIn(form.get("seen") || null) : undefined);
     } catch (e) {
       if (!(e instanceof GameError)) throw e;
       return fail(e.status, { problem: e.message });
@@ -34,9 +35,9 @@ export const load: PageServerLoad = async event => {
     game = (await owned(event, game.slug)).game;
   }
   const pull = testPlayPullId(game);
-  const [agreed, acceptance, report] = await Promise.all([
-    games.hasAgreed(userId), createChecks(root).acceptance(), pull && gameFilesOf(root).makerReport(userId, pull),
+  const [asked, agreed, acceptance, report] = await Promise.all([
+    askedOf(game), games.hasAgreed(userId), createChecks(root).acceptance(), pull && gameFilesOf(root).makerReport(userId, pull),
   ]);
-  return { menu: false, game: roomGame(game), answers: summary(game), agreed, acceptance,
+  return { menu: false, game: roomGame(game), asked, answers: summary(game), agreed, acceptance,
     report: report ? report.unlistedHosts.length ? "found" : "clean" : null };
 };

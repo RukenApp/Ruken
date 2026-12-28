@@ -47,7 +47,7 @@ const used = { status: 409, message: "Your game already uses that code. Pick ano
 it("saves an achievement answer by answer, with a code from its name until it was sent", () => inside(async () => {
   const { owner, making } = await studio();
   const { id, ...first } = await making.add({ name: "  Coin   keeper " });
-  expect(first).toEqual({ code: "coin-keeper", codeFixed: false, name: "Coin keeper", how: null, secret: false, state: "draft", words: "Not finished", percent: null, change: null });
+  expect(first).toEqual({ code: "coin-keeper", codeFixed: false, name: "Coin keeper", how: null, secret: false, state: "draft", words: "Not finished", percent: null, change: null, ask: null });
   expect(await making.change({ code: "coin-keeper" }, { name: "Gold keeper", how: "Finish a level\nwith every coin.", secret: true }))
     .toMatchObject({ id, code: "gold-keeper", name: "Gold keeper", how: SHOWN.how, secret: true });
   // Sent once, its code is fixed. Changing what waits takes it back.
@@ -127,8 +127,8 @@ it("holds 100 at once: live, waiting and unfinished ones count, and retired ones
 it("changes one that is out beside it, and nothing players see", () => inside(async () => {
   const { owner, making } = await studio(), before = await accepted(owner, "coin-keeper"), where = { id: before.id };
   expect(await making.change({ code: "coin-keeper" }, { name: "Gold keeper", secret: true })).toEqual({
-    ...SHOWN, id: before.id, code: "coin-keeper", codeFixed: true, state: "live", words: "Live", percent: null,
-    change: { name: "Gold keeper", how: SHOWN.how, secret: true, state: "draft", words: "Not finished" },
+    ...SHOWN, id: before.id, code: "coin-keeper", codeFixed: true, state: "live", words: "Live", percent: null, ask: null,
+    change: { name: "Gold keeper", how: SHOWN.how, secret: true, state: "draft", words: "Not finished", ask: null },
   });
   await making.change(where, { how: "Finish two levels with every coin." });
   expect(await drafts(owner)).toMatchObject([{ achievementId: before.id, code: "coin-keeper", version: 0, title: "Gold keeper", description: "Finish two levels with every coin.", hidden: true }]);

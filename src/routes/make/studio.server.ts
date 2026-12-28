@@ -1,9 +1,10 @@
 import { captureException } from "@sentry/sveltekit";
 import { error, redirect, type RequestEvent } from "@sveltejs/kit";
 import { safeNext } from "../../features/accounts/accounts.ts";
-import { createGames, GameError, ownGameOr404, type MakerGame } from "../../features/games/games.ts";
+import { GameError, gamesBy, ownGameOr404, type MakerGame } from "../../features/games/games.ts";
 import { earnedByExtra, moneyOn } from "../../features/money/money.ts";
 import { storeIsOff, storePaymentsOf } from "../../features/store/store.ts";
+import { handOf } from "../../features/studios/studios.ts";
 import type { Closed } from "../../features/studio/studio.ts";
 
 // A failed form action runs the page load again on the same request. Kit accepts each header once.
@@ -21,7 +22,7 @@ export function maker(event: RequestEvent, cacheControl = "no-store") {
 
 export async function owned(event: RequestEvent, slug: string, cacheControl?: string) {
   const { userId } = maker(event, cacheControl);
-  const games = createGames();
+  const games = gamesBy(handOf(event.locals.person?.userId, event.locals.studio));
   try {
     return { games, userId, game: await ownGameOr404(games, slug, userId) };
   } catch (e) {

@@ -17,7 +17,7 @@ import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf, minAgeIn } from "./countries.ts";
 import { RESERVED_HANDLES, validHandle, suggestHandles } from "./handle.ts";
-import type { Team } from "./teams.ts";
+import { keptRole, roleOf, type Team } from "./teams.ts";
 import { DAYS_OFF, daysAfter, fadesAfter, nextStep, saidReason, strikeState, type Step, type StrikeReason } from "./standing.ts";
 
 export type AccountDatabase = PrismaClient;
@@ -64,14 +64,14 @@ const longestHold = (now: Date) => ({ ...running(now), take: 1 }) satisfies Pris
 /** The studios someone is on the team of that are up, the oldest first. Their names are read apart, by `named`: every signed-in page asks this, and few people are on a team. */
 const teamRows = (now: Date) => ({
   where: { studio: { user: { status: "active", holds: { none: heldAt(now) } } } }, orderBy: [{ joinedAt: "asc" }, { studioId: "asc" }],
-  select: { studioId: true, role: true, working: true },
+  select: { studioId: true, role: true, edits: true, working: true },
 }) satisfies Prisma.User$studiosArgs;
 async function named(db: Pick<AccountDatabase, "user">, rows: Prisma.StudioMemberGetPayload<ReturnType<typeof teamRows>>[]): Promise<Team[]> {
   if (!rows.length) return [];
   const studios = await db.user.findMany({ where: { id: { in: rows.map(row => row.studioId) } }, select: { id: true, name: true, makerPage: { select: { name: true, handle: true } } } });
-  return rows.flatMap(({ studioId, role, working }) => {
+  return rows.flatMap(({ studioId, role, edits, working }) => {
     const studio = studios.find(({ id }) => id === studioId);
-    return studio ? [{ id: studioId, name: studio.makerPage?.name ?? studio.name, handle: studio.makerPage?.handle ?? null, role, working }] : [];
+    return studio ? [{ id: studioId, name: studio.makerPage?.name ?? studio.name, handle: studio.makerPage?.handle ?? null, role: roleOf({ role, edits }), working }] : [];
   });
 }
 /** The same for someone whose session isn't read: the terminal's key names only them. */
@@ -1039,10 +1039,26 @@ export async function beginDeletion(prisma: AccountDatabase, userId: string, kee
 export async function closeStudio(tx: AccountTx, studioId: string, now: Date) {
   await tx.studioInvite.deleteMany({ where: { studioId } });
   await tx.studioMember.deleteMany({ where: { studioId } });
+  // After its team, so nobody who is still changing a game leaves their name in it.
+  await unsignAll(tx, studioId);
   if (!(await tx.user.updateMany({ where: { id: studioId, status: "active" }, data: { status: "pending_deletion" } })).count) return;
   // It has to be asked for before it is due (SQL: "DeletionRequest" checks).
   await tx.deletionRequest.create({ data: { userId: studioId, requestedAt: new Date(+now - 1), purgeAfter: now } });
   await recountPostsOf(tx, await lockPostsOf(tx, studioId));
+}
+
+/** Nobody is left on a studio's team to say yes. What was changed stays in its games, with nobody's name on it. */
+async function unsignAll(tx: AccountTx, studioId: string) {
+  await tx.ownerAsk.deleteMany({ where: { game: { makerUserId: studioId } } });
+  await tx.gameEdit.deleteMany({ where: { game: { makerUserId: studioId } } });
+}
+/** Takes someone's name off what they changed in a studio's games, as they leave its team. What they changed, and asked an Owner about, stays. */
+export async function unsign(tx: AccountTx, studioId: string, userId: string) {
+  const game = { makerUserId: studioId };
+  // The studio stands in for them, so that someone else changed it is still known.
+  await tx.gameEdit.updateMany({ where: { game, byId: userId }, data: { byId: studioId } });
+  await tx.ownerAsk.updateMany({ where: { game, byId: userId }, data: { byId: null } });
+  await tx.ownerAsk.updateMany({ where: { game, backBy: userId }, data: { backBy: null } });
 }
 
 /** Not on hold for good. An Owner on a hold that ends keeps their studio through it. */
@@ -1062,9 +1078,10 @@ export async function leaveStudios(tx: AccountTx, userId: string, now: Date) {
     // Every change to a team holds the studio's account first.
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${studioId} FOR NO KEY UPDATE`;
     const { count } = await tx.studioMember.deleteMany({ where: { studioId, userId } });
+    await unsign(tx, studioId, userId);
     if (!count || await tx.studioMember.count({ where: { studioId, role: "owner", user: { status: { in: ["active", "pending_deletion"] }, ...notForGood } } })) continue;
     const next = await tx.studioMember.findFirst({ where: { studioId, user: mayOwn(now) }, orderBy: [{ joinedAt: "asc" }, { userId: "asc" }], select: { userId: true } });
-    if (next) await tx.studioMember.update({ where: { studioId_userId: { studioId, userId: next.userId } }, data: { role: "owner", handedAt: now } });
+    if (next) await tx.studioMember.update({ where: { studioId_userId: { studioId, userId: next.userId } }, data: { ...keptRole("owner"), handedAt: now } });
     else await closeStudio(tx, studioId, now);
   }
 }
@@ -1237,10 +1254,6 @@ export function finishDeletion(
     // This also has to come before the account's email and phone change. They are unique, so changing them locks the row as FOR UPDATE does.
     if (!await closeMoney(tx, userId)) throw new MoneyMoved();
     await leaveStudios(tx, userId, now);
-    // A studio that staff closed for good still has its team.
-    await tx.studioInvite.deleteMany({ where: { studioId: userId } });
-    await tx.studioMember.deleteMany({ where: { studioId: userId } });
-    await tx.studio.deleteMany({ where: { userId } });
     // Every change to a page's pictures and links locks the page before its checks. Keep that order here.
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
 
@@ -1253,6 +1266,11 @@ export function finishDeletion(
     // The last write below changes the account's unique columns, which waits for every row being added that names the person. So
     // whoever adds a row that names a game and its maker, as a sale does, locks the game first too.
     await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} ORDER BY id FOR UPDATE`;
+    // A studio that staff closed for good still has its team. Whoever changes its game holds the game and then their place on it.
+    await tx.studioInvite.deleteMany({ where: { studioId: userId } });
+    await tx.studioMember.deleteMany({ where: { studioId: userId } });
+    await unsignAll(tx, userId);
+    await tx.studio.deleteMany({ where: { userId } });
     // Staff can take a live game down after the games were marked, and then its files are still there. The next run deletes them.
     const off = await tx.game.findMany({ where: removed, select: { publicId: true } });
     if (off.some(({ publicId }) => !cleared.includes(publicId))) throw new Error("A game came off Ruken during its maker's purge");

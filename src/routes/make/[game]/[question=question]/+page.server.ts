@@ -3,11 +3,14 @@ import { testPlayPullId } from "../../../../features/games/games.ts";
 import { editorValues } from "../../../../features/studio/studio.ts";
 import { chicagoDayOf, systemClock } from "../../../../lib/clock.ts";
 import { owned } from "../../studio.server.ts";
+import { redirect } from "@sveltejs/kit";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async event => {
   const { game, games, userId } = await owned(event, event.params.game);
-  const { question } = event.params;
+  const { question } = event.params, edits = !!game.hand?.edits;
+  // An Owner adds its files, so someone who can edit goes past that question.
+  if (question === "files" && edits) redirect(303, `/make/${game.slug}/${game.state === "draft" ? "clips" : "page"}`);
   const initial = editorValues(game);
   if (question === "files") {
     const host = event.url.searchParams.get("host");
@@ -21,7 +24,7 @@ export const load: PageServerLoad = async event => {
   }
   return { menu: false, question, initial, today: chicagoDayOf(systemClock.epochMs()),
     projects: question === "files" ? await gameFilesOf(event.locals.root).repositories(userId) : [],
-    agreed: question === "when" && await games.hasAgreed(userId),
+    edits, agreed: question === "when" && (edits || await games.hasAgreed(userId)),
     returnTo: event.url.searchParams.has("page") ? "/page" : event.url.searchParams.has("check") ? "/check" : "",
     onechange: event.url.searchParams.has("onechange") || game.state !== "draft" };
 };

@@ -24,11 +24,11 @@
 
   let {
     visit = (path: string) => location.assign(path), question, initial = {}, projects = [], today = "",
-    agreed = false, onechange = false, returnTo = "", confirm = false, as = "me",
+    agreed = false, onechange = false, returnTo = "", confirm = false, as = "me", edits = false,
   }: {
     visit?: (path: string) => void;
     question: QuestionId; initial?: Initial; projects?: Project[]; today?: string;
-    agreed?: boolean; onechange?: boolean; returnTo?: string; confirm?: boolean; /** Whose a new game is: a studio, or `me`. */ as?: string;
+    agreed?: boolean; onechange?: boolean; returnTo?: string; confirm?: boolean; /** Whose a new game is: a studio, or `me`. */ as?: string; /** They can edit a studio's game: its files and the agreement are an Owner's. */ edits?: boolean;
   } = $props();
   const { questions: q, studio: w, gameFiles } = pickMakerWords(getWords().locale);
   const original = untrack(() => answers(initial));
@@ -61,7 +61,7 @@
   });
 
   function back() {
-    const previous = questionBefore(question);
+    const before = questionBefore(question), previous = edits && before === "files" ? questionBefore(before) : before;
     visit(onechange ? "/make/" + slug + returnTo : previous ? "/make/" + slug + "/" + previous : "/make");
   }
 
@@ -84,7 +84,7 @@
         if (!finish) return;
       }
       saved = true;
-      const next = QUESTIONS[step.n] ?? (agreed ? "check" : "agreement");
+      const next = (edits && QUESTIONS[step.n] === "files" ? QUESTIONS[step.n + 1] : QUESTIONS[step.n]) ?? (agreed ? "check" : "agreement");
       visit(finish ? later : "/make/" + result.slug + (onechange ? returnTo : "/" + next));
     } catch (e) {
       const message = e instanceof Error ? e.message : w.failed;
@@ -153,7 +153,7 @@
       {needsCopy ? copyProblem ? gameFiles.retry : w.copy : onechange ? w.save : w.next}
     </Button>
   </div>
-  {#if form.draft && !onechange && slug}
+  {#if form.draft && !onechange && slug && !edits}
     <Button variant="remove" state={saving || uploading ? "disabled" : "rest"} onclick={() => asking = true}>{w.discard}</Button>
   {/if}
 </form>

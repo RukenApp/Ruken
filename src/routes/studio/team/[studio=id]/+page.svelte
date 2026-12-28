@@ -9,5 +9,5 @@
 </script>
 
 <svelte:head><title>{w.team.title((data.team ?? data.held.team).name)}</title></svelte:head>
-{#if data.team}<TeamPage team={data.team} reload={() => invalidate("studio:team")} />
+{#if data.team}<TeamPage team={data.team} edits={data.edits} reload={() => invalidate("studio:team")} />
 {:else}<HeldStudio {...data.held} />{/if}
