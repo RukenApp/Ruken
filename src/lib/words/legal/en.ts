@@ -1,4 +1,4 @@
-import { ADULT_AGE, MIN_AGE, YOUNGER_PLACES, CODE_LIFETIME_MS, DELETION_WAIT_DAYS, KEY_UNUSED_DAYS, PENDING_MS, SESSION_SECONDS, STAFF_SESSION_SECONDS, WELCOME_BACK_MAX_AGE_SECONDS } from "../../account-rules.ts";
+import { ADULT_AGE, MIN_AGE, MIN_AGE_QUEBEC, YOUNGER_PLACES, CODE_LIFETIME_MS, DELETION_WAIT_DAYS, KEY_UNUSED_DAYS, PENDING_MS, SESSION_SECONDS, STAFF_SESSION_SECONDS, WELCOME_BACK_MAX_AGE_SECONDS } from "../../account-rules.ts";
 import { words as common } from "../en.ts";
 
 const sessionDays = SESSION_SECONDS / 86400;
@@ -19,7 +19,7 @@ export const words = {
         `Free while Ruken is in public beta. ${common.join.price}`,
         "Reviews, talks, clips and your page are yours. You let Ruken show them on Ruken. We take down what breaks the rules.",
         "Makers own their games and agree to the maker deal in Studio. Every game is played by a person before it goes out.",
-        "Tell us with Report a problem. We can pause an account that breaks the rules, and we tell you why.",
+        "Tell us with Report a problem. We can pause an account that breaks the rules, and we tell you why. If it's about harm to a child, we may only say it was something we don't allow.",
       ],
     what: {
       title: "What Ruken is",
@@ -33,7 +33,7 @@ export const words = {
     who: {
       title: "Who can join",
       bullets: [
-        `You must be ${MIN_AGE} or older to make an account. Outside ${YOUNGER_PLACES}, you must be ${ADULT_AGE} or older.`,
+        `You must be ${MIN_AGE} or older to make an account, or ${MIN_AGE_QUEBEC} or older in Quebec. Outside ${YOUNGER_PLACES}, you must be ${ADULT_AGE} or older.`,
         openIn,
         `Outside ${YOUNGER_PLACES}, you join with an email.`,
         "One person, one account. Use a phone number or email that's yours.",
@@ -112,7 +112,7 @@ export const words = {
         "Membership is free during the public beta. We don't take a card or payment method.",
         "We count how long members play each game, so we can pay the people who made it.",
         "Ruken has no ads, and no game on Ruken may have ads. We don't sell what we know about you.",
-        `You can delete your account at any time. ${DELETION_WAIT_DAYS} days later, your details are gone.`,
+        `You can delete your account at any time. ${DELETION_WAIT_DAYS} days later, we remove your details, except the records listed under Deleting your account.`,
       ],
     keep: {
       title: "What we keep",
@@ -127,10 +127,16 @@ export const words = {
         `Your computers. If you let a computer use your Ruken (npx ruken sign-in), we keep its name, a scrambled copy of its key, and when it was let in and last used. A key stops working after ${KEY_UNUSED_DAYS} days unused, or when you remove it. Changing or resetting your password removes every computer.`,
         `While a computer asks to sign in. We keep the city and country it asked from, to show you before you say Yes. The code works for ${CODE_LIFETIME_MS / 60000} minutes, and old codes are cleared out as new ones come in.`,
         "Your member page. We keep your name and member address, one line about you, any picture, banner and links you add, and the order of your sections. If you put your page up, anyone can see your name and address. The counts are plain totals.",
+        "Pictures and banners. A new picture or banner shows at once. Nobody at Ruken looks at it first. Anyone can report a page, and then a person at Ruken looks. We send your pictures to no outside checker.",
+        "Links. We check the address of a new link against our own rules before anyone else sees it. We send it to nobody. If it doesn't pass, a person at Ruken looks at it.",
         "Your inbox. We work out your inbox from things already on Ruken: answers to you, likes, follows, and games you follow or wishlisted. We keep when you last looked and which kinds you asked us to flag.",
-        "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if an answer is reported. We delete it when you delete your account.",
+        "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker reports a message. Then they see that message and the ones before it. We delete it when you delete your account.",
         "You can report anyone's page. We keep which page, your reason, any words you wrote and when. Only staff read the report. You can choose to mute the person once the report goes through.",
         "Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.",
+        "When Ruken acts. If we send a game back, take something down, give a warning or pause an account, we keep what we did, when and why. Staff can also write notes about an account. We keep these after an account is deleted. They name the account by a code, and we hide phone numbers, emails and birth dates that staff type in notes about an account.",
+        "If we tell you about something we decided, the message stays in your inbox for 90 days. If you ask us to look again, we delete your words with your account. If you asked for a studio, they go when the studio is deleted.",
+        "If we close an account for good, we keep a scrambled copy of its phone number and email, so they can't be used to join again. We keep it after the account is deleted.",
+        `Harm to a child. If a picture or banner could harm a child, we lock it away and may report it to the CyberTipline, as the law asks. We keep the picture and who put it up, with their name, address on Ruken, phone number, the email they sign in with, the email they pay with if there is one, the day they turn ${ADULT_AGE}, country and region, when they joined, and up to 50 sign-ins with the internet address, the kind of device and roughly where. We keep this after the account is deleted. If we got it wrong and didn't report it, we delete what we copied about them after 7 days, unless another case about them is open or was reported.`,
       ],
     },
     // The owner's own yes to both, word for word (2026-12-22). The page has one from the day of `SHARES_SINCE`, and the other from the day of `FANS_SINCE`. Both days are theirs to set.
@@ -275,7 +281,7 @@ export const words = {
     },
     long: {
       title: "How long we keep it",
-      text: "While you have an account, we keep what this page lists.",
+      text: "While you have an account, we keep what this page lists. After you delete it, the records listed under Deleting your account stay.",
     },
     choices: {
       title: "Your choices",
@@ -289,7 +295,7 @@ export const words = {
     under: {
       title: `Under ${ADULT_AGE}`,
       bullets: [
-        `Ruken is for people ${MIN_AGE} and up. If you're under ${MIN_AGE}, you can't make an account. Outside ${YOUNGER_PLACES}, it's for people ${ADULT_AGE} and up.`,
+        `Ruken is for people ${MIN_AGE} and up, or ${MIN_AGE_QUEBEC} and up in Quebec. If you're younger than that, you can't make an account. Outside ${YOUNGER_PLACES}, it's for people ${ADULT_AGE} and up.`,
         `If you're under ${ADULT_AGE}, or we don't know your age, you don't see games made for adults.`,
         "We keep the same details about you as about anyone else, and your asks for a parent's yes, and nothing more.",
         `If you're under ${ADULT_AGE}, your page is for friends only. Others see just your name, address, counts and Follow. Nobody else, even a friend, sees your picture, banner or links. Only signed-in members can find you in Search, and only by your whole address.`,
@@ -300,9 +306,9 @@ export const words = {
       title: "Deleting your account",
       bullets: [
         `When you delete your account, your membership ends at once. You're signed out everywhere, and every computer you let in is removed. You have ${DELETION_WAIT_DAYS} days to change your mind: just sign in again.`,
-        `After ${DELETION_WAIT_DAYS} days, we remove your phone number, email, name and age, your page, photo and links, your GitHub connection and your list of games. Your games come off Ruken, with their files and clips.`,
+        `After ${DELETION_WAIT_DAYS} days, we remove your phone number, email, name and age, your page, photo and links, your GitHub connection and your list of games. Games that are up on Ruken stay up, with their files, clips and pictures, and Ruken looks after them. Your other games go, with their files, clips and pictures. If we closed your account for good, a scrambled copy of your phone number and email stays. If we locked something of yours because it could harm a child, what we copied for that stays too, unless we got it wrong.`,
         "At the same time, we remove your banner, section choices and What friends see switches. We clear blocks, mutes and restrictions in both directions.",
-        "Some records stay, with no phone number or email on them: payments, play time, which agreement a maker agreed to, and that texts went out. We need them to keep our money records right.",
+        "Some records stay, with no phone number or email on them: payments, play time, which agreement a maker agreed to, and that texts went out. We need them to keep our money records right. What staff decided about your account and why, and the notes staff wrote about it, stay too. They name the account by a code.",
         "If you made games, each game's name and line, the GitHub repository it came from, and staff notes about it stay too. A repository's name often holds your GitHub name.",
         "Twilio keeps its own records under its own rules.",
       ],

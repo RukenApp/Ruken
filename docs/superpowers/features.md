@@ -525,7 +525,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ### M. Privacy and closeout
 
 - `tests/journeys/legal.pw.ts` › `Privacy explains member pages, friend activity and limits`
-- Keyboard and gamepad journeys are listed with the controls they exercise in B, G and I. Gate 6 still needs the owner's reading of Cookies and Privacy before the dates change.
+- Keyboard and gamepad journeys are listed with the controls they exercise in B, G and I. The owner read the Cookies and Privacy lines that waited for Gate 6 on 2026-12-28.
 
 ## Staff (slice 8)
 
@@ -733,7 +733,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - Every press that changes something for staff has a row in the manifest, with no list of exceptions left: `tests/staff-rules.test.ts`, and `tests/features/staff/presses.pg.ts` for what each writes in the Record.
 - Each link in Child safety says what it opens: `tests/stories/child-safety.pw.ts`.
 - A preview has a refund that waits for Money, on Test Case Reported: `tests/scripts/seed.pg.ts`.
-- Privacy, Cookies and Terms keep their words. Gate 6 still needs the owner's reading of the lines Slices 7 and 8 propose, and of the live lines Slice 8 made untrue, before the dates change. Both lists are in the [Slice 8 spec](specs/2026-12-21-slice-8-staff-design.md#gate-6-hand-back-for-the-owner).
+- Privacy says what Ruken keeps when staff act, and Terms and Privacy give the age of 14 in Quebec. The owner read these lines, and the ones Slices 7 and 8 had put up, on 2026-12-28 (Gate 6).
 
 ## Store (slice 9)
 
