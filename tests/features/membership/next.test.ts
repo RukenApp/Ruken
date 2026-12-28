@@ -31,3 +31,9 @@ it("knows someone who came from an extra they were buying", () => {
   expect(isBuying("/g/orbit-hop/store?buy=red-hat")).toBe(true);
   for (const next of ["/g/orbit-hop/store", "/g/orbit-hop", "/play/orbit-hop", "/feed?next=/g/orbit-hop/store?buy=red-hat"]) expect(isBuying(next), next).toBe(false);
 });
+
+it("goes back to the version they picked, whatever else is kept", () => {
+  const next = "/play/orbit-hop?version=classic&from=" + "c".repeat(24) + "&by=feed";
+  expect(playOfNext(next)).toBe(next);
+  expect(playOfNext(next, { from: false, by: false })).toBe("/play/orbit-hop?version=classic");
+});
