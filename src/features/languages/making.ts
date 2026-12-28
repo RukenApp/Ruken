@@ -146,15 +146,15 @@ export function makingLanguages(owner: MakerGame, root: Pick<AppRoot, "auth" | "
       return (await one(kept, code))!;
     }),
     /**
-     * Sends it for a check once every line was looked at. `seen` is the version the page showed: what someone changed since isn't sent unread.
+     * Sends it for a check once every line was looked at. `seen` is the version the page or the terminal showed: what someone changed since isn't sent unread.
      * From someone who can edit it goes to an Owner first, who sends it.
      */
     send: (code: string, seen?: unknown) => change(async kept => {
       const { row: { draft }, sources, said } = await found(kept, code);
       if (!draft) throw new GameError(w.nothingToSend, 409);
       if (seen !== undefined && seen !== draft.updatedAt.toISOString()) throw new GameError(w.changed, 409);
-      const theirs = draft.ownerAsk && draft.ownerAsk.words === null && draft.ownerAsk.byId !== owner.hand?.personId;
-      if (seen === undefined && !edits && theirs) throw new GameError(changesWords.look, 409);
+      // Nothing says who on a studio's team wrote it, so an Owner's send always says what they read.
+      if (seen === undefined && owner.hand && !edits) throw new GameError(changesWords.award, 409);
       if (draft.state !== "waiting") {
         const left = linesOf(sources, [], draft.lines).filter(line => !line.seen || line.to === null).length;
         if (left) throw new GameError(w.left(left), 409);

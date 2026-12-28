@@ -1169,7 +1169,7 @@ it("makes an achievement from the terminal and sends it until it is live, and re
       finally { Object.assign(root.auth, { production: false }); }
       expect(await drafts()).toEqual(before);
     }
-    expect(await cli(0, "send", "coin-cave", "coin-keeper")).toBe(`coin-keeper · Coin keeper · Not a secret · Waiting for a check\n  ${how}\n${asked}`);
+    expect(await cli(0, "send", "coin-cave", "coin-keeper")).toBe(`coin-keeper · Coin keeper · Not a secret · Not finished\n  ${how}\nNow: Waiting for a check\n${asked}`);
     const { id: waits } = await db.prisma.achievementDraft.findFirstOrThrow({ where: { gameId, state: "waiting" } });
     await sendBack(waits, 1, "Say which level it is in.");
     expect(await cli(0, "coin-cave")).toBe(`coin-keeper · Coin keeper · Not a secret · Sent back\n  ${how}\n  Why we sent it back: Say which level it is in.\n`);
@@ -1227,7 +1227,7 @@ it("writes a language from the terminal, sends it, and takes it off once it is o
     expect(await cli(1, "send", "fog-cave", "fr")).toContain("1 line left to look at.");
     expect(await cli(1, "say", "fog-cave", "fr", "2", "Non")).toContain("no line with that number");
     expect(await cli(0, "say", "fog-cave", "fr", "1", "Trouve la lumière.")).toBe("Find the light.\n  Trouve la lumière.\n" + row("Not finished", "1 line, all looked at"));
-    expect(await cli(0, "send", "fog-cave", "fr")).toBe(row("Waiting for a check", "1 line, all looked at") + "We'll tell you in your Studio inbox when it's checked.\n");
+    expect(await cli(0, "send", "fog-cave", "fr")).toBe(row("Not finished", "1 line, all looked at") + "1. Find the light.\n   Trouve la lumière.\nNow: Waiting for a check\nWe'll tell you in your Studio inbox when it's checked.\n");
     const { id } = await db.prisma.languageDraft.findFirstOrThrow({ where: { gameId, state: "waiting" } });
     await accept(id, 1);
     expect(await cli(0, "fog-cave")).toBe(row("On your page", "1 line, all looked at"));

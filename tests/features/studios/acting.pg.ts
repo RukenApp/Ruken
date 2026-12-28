@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { sha256 } from "../../../src/features/accounts/computer-keys.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { load as numbersPage } from "../../../src/routes/make/[game]/numbers/+page.server.ts";
+import { Prisma } from "../../../src/lib/server/generated/prisma/client.ts";
 import { GET as list } from "../../../src/routes/api/v1/games/+server.ts";
 import { DELETE as throwAway, GET as read } from "../../../src/routes/api/v1/games/[game]/+server.ts";
 import { GET as numbers } from "../../../src/routes/api/v1/games/[game]/numbers/+server.ts";
@@ -11,6 +12,7 @@ import { GET as studios, PUT as use } from "../../../src/routes/api/v1/studios/+
 import { GET as team, POST as change } from "../../../src/routes/api/v1/studios/team/+server.ts";
 import { GET as invites, POST as answer } from "../../../src/routes/api/v1/studios/invites/+server.ts";
 import { GET as github } from "../../../src/routes/api/v1/github/+server.ts";
+import { POST as putBack } from "../../../src/routes/api/v1/games/[game]/put-back/+server.ts";
 import { GET as changes, POST as answerChange } from "../../../src/routes/api/v1/studios/changes/+server.ts";
 import { POST as send } from "../../../src/routes/api/v1/games/[game]/send/+server.ts";
 import { booksIn } from "../../support/books.ts";
@@ -115,14 +117,18 @@ it("leaves someone's own games to them while they work in a studio", async () =>
   expect(await visit("leo", "/make/github/callback")).toMatchObject({ status: 200, as: "leo", person: "leo" });
 });
 
-it("never gives what a game earned to someone who sees numbers", async () => {
+it("never gives what a game earned to someone who sees numbers or can edit", async () => {
   const books = booksIn(db), id = await books.game("fern"), at = new Date(Date.now() - 864e5), period = at.toISOString().slice(0, 7);
   const sale = await books.sale(id, "fern", at.toISOString());
   await db.ledgerPeriod.createMany({ data: [{ period }], skipDuplicates: true });
   await db.moneyIn.create({ data: { kind: "extra", sourceId: sale, paymentId: "in-" + sale, gameId: id, makerUserId: "fern", period, cents: 499, taxCents: 0, feeCents: 44, makersCents: 319, rukenCents: 136, rules: 1, at } });
   const load = numbersPage as never, owner = await visit("mia", "/make/[game]/numbers", { game: id, load }), looker = await visit("leo", "/make/[game]/numbers", { game: id, load });
-  expect(owner.data).toMatchObject({ looks: false, earned: { cents: 319 } });
-  expect(looker.data).toMatchObject({ looks: true, earned: null });
+  expect(owner.data).toMatchObject({ looks: false, earned: { cents: 319 }, made: { extras: [{ cents: 319 }] } });
+  expect(looker.data).toMatchObject({ looks: true, earned: null, made: null });
+  const leo = { studioId_userId: { studioId: "fern", userId: "leo" } };
+  await db.studioMember.update({ where: leo, data: { edits: true } });
+  expect((await visit("leo", "/make/[game]/numbers", { game: id, load })).data).toMatchObject({ looks: true, earned: null, made: null });
+  await db.studioMember.update({ where: leo, data: { edits: false } });
 });
 
 it("shows a computer's key the team, and lets it change that as far as the site does, but for making an Owner", async () => {
@@ -184,8 +190,14 @@ it("lets an Owner's key answer what someone who can edit changed, and never that
   expect((await call("ada", C, answerChange, { do: "ok", game: "reed-run", seen: new Date(0).toISOString() }))[0]).toBe(409);
   for (const body of [{ do: "ok", game: "reed-run" }, { do: "nod", game: "reed-run" }, { do: "send-back", game: "reed-run" }]) expect((await call("ada", C, answerChange, body))[0]).toBe(400);
   expect((await call("ada", C, answerChange, { do: "send-back", game: "reed-run", words: "Say why it's windy." }))[0]).toBe(200);
-  expect((await call("ada", one, changes))[0]).toBe(409);
+  // Nobody asks now, and what is new in it can still be read.
+  expect(await call("ada", one, changes)).toMatchObject([200, { title: "What's new in Reed Run", lines: [{ after: "Reeds in the wind." }] }]);
   expect(await call("eli", C, changes)).toMatchObject([200, { changes: [{ back: "Say why it's windy." }] }]);
+  // Nor does putting it back after it was off, whose files come from GitHub, take unread words along.
+  await db.game.update({ where: { id: game.id }, data: { state: "taken_off", heldAnswers: Prisma.DbNull, about: "Reeds in the wind.", changedAt: at, repoFullName: "acme/reed" } });
+  await db.gameEdit.createMany({ data: [{ gameId: game.id, part: "about", byId: "eli", at }], skipDuplicates: true });
+  expect(await call("ada", "/api/v1/games/reed-run/put-back", putBack, {}, { game: "reed-run" })).toMatchObject([409, { problem: expect.stringContaining("Look at what's new on the game in Studio") }]);
+  expect((await db.game.findUniqueOrThrow({ where: { id: game.id } })).state).toBe("taken_off");
 });
 
 it("holds a computer's key to the same", async () => {

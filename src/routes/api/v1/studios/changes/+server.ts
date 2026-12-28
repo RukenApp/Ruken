@@ -2,7 +2,7 @@ import type { RequestEvent } from "@sveltejs/kit";
 import { asksFor, askedOf, clearedHeld, gamesBy, mediaToOk, ownGameOr404, type Hand } from "../../../../../features/games/games.ts";
 import { makingAchievements } from "../../../../../features/kit/kit.ts";
 import { makingLanguages } from "../../../../../features/languages/languages.ts";
-import { askRow, askTitle, changesIn, roomGame, summary } from "../../../../../features/studio/studio.ts";
+import { askRow, askTitle, changesIn, changeTitle, roomGame, summary } from "../../../../../features/studio/studio.ts";
 import { handOf } from "../../../../../features/studios/studios.ts";
 import { pickChangesWords } from "../../../../../lib/words/changes/index.ts";
 import { pickMakerWords } from "../../../../../lib/words/maker/index.ts";
@@ -31,7 +31,7 @@ export const GET = api(async event => {
     return { title: askTitle(askRow(one), w), game: one.game.slug, achievement: one.award?.code ?? null, language: one.language, back: one.back?.words ?? null };
   }) });
   const { game } = await gameOf(hand, studio, slug), asked = await askedOf(game);
-  if (!asked?.ask || asked.ask.back) return problem(409, w.wrong.gone);
+  if (!asked?.waits) return problem(409, w.wrong.gone);
   const { parts } = roomGame(game), media = await mediaToOk(game), live = game.state === "live", p = w.page, maker = pickMakerWords("en");
   const rows = changesIn({ live, parts, before: summary({ ...game, ...clearedHeld }), after: summary(game) }, pickWords("en"), maker);
   const at = (path: string | null) => path && event.url.origin + path;
@@ -46,7 +46,7 @@ export const GET = api(async event => {
       before: was && [was.title, was.body, at(was.picture)].filter(Boolean).join("\n"),
       after: [body, at(picture) ?? (was?.picture ? p.noPicture : null), tells && p.tells].filter(Boolean).join("\n") })),
     ...game.pendingPullId && game.pendingPullId !== game.livePullId ? [added(p.files, "")] : []];
-  return Response.json({ title: (live ? w.title.page : w.title.first)(asked.ask.by, game.name), seen: game.changedAt?.toISOString() ?? null, lines });
+  return Response.json({ title: changeTitle(asked.ask, live, game.name, w), seen: game.changedAt?.toISOString() ?? null, lines });
 });
 
 /** An Owner's yes to the very version they read, or why it goes back. */

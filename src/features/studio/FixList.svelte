@@ -31,7 +31,7 @@
       {#if left}<p>{r.fixHelp}</p>{/if}
       <OwnerSaid {asked} />
       {#if open && edits}<p role="status">{c.mine.asked}</p>
-      {:else if open}<a href={resolve("/make/" + game.slug + "/ok")}>{c.look}</a>
+      {:else if asked?.waits && !left}<a href={resolve("/make/" + game.slug + "/ok")}>{c.look}</a>
       {:else}<SendButton slug={game.slug} seen={game.seen} label={edits ? asked?.ask ? c.mine.again : c.mine.ask : r.again} disabled={!!left} bind:status />{/if}
     </div>
     <!-- What was wrong comes first, and then how to say it wasn't. -->
@@ -48,7 +48,8 @@
         {/each}
       </div>
       {#if byAi}<p>{r.byAi}</p>{/if}
-      {#if look && !edits}<AskAgain slug={game.slug} {look} {byAi} />{/if}
+      {#if look === "open" && asked?.waits}{#if left}<a href={resolve("/make/" + game.slug + "/ok")}>{c.look}</a>{/if}
+      {:else if look && !edits}<AskAgain slug={game.slug} {look} {byAi} />{/if}
     </div>
   </div>
   {#if !game.everLive && !edits}<GameAction {game} action="throw-away" />{/if}

@@ -2,7 +2,7 @@ import { making } from "./making.js";
 import { PREFIX } from "./prefix.js";
 
 /** @typedef {{ from: string, to: string | null, by: "ai" | "maker", seen: boolean }} Line */
-/** @typedef {{ code: string, name: string, live: boolean, state: "draft" | "waiting" | "sent_back" | "live", translating: boolean, lines: Line[], ask: { back: { words: string } | null } | null, why?: string | null }} Language */
+/** @typedef {{ code: string, name: string, live: boolean, state: "draft" | "waiting" | "sent_back" | "live", translating: boolean, lines: Line[], seen?: string | null, ask: { back: { words: string } | null } | null, why?: string | null }} Language */
 
 /** @param {number} n */
 const lines = n => n === 1 ? "1 line" : `${n} lines`;
@@ -28,6 +28,8 @@ export const languages = {
   row: language => `${language.code} · ${language.name} · ${states[language.state]}\n  ${left(language)}` +
     (language.live && language.state !== "live" ? "\n  Players still read the one from before." : "") +
     (language.ask ? `\n  ${language.ask.back ? `An Owner sent it back: ${language.ask.back.words}` : "It's waiting for an Owner's OK."}` : "") + making.why(language.why),
+  /** @param {Language} language */
+  now: language => `Now: ${states[language.state]}`,
   /** @param {number} number @param {Line} line */
   line: (number, { from, to, by, seen }) => `${number}. ${from}\n   ${to === null ? "(nothing yet)" : to + (seen ? "" : by === "ai" ? " (our AI wrote it, look at it)" : " (look at it)")}`,
   /** @param {string} from @param {string} to */

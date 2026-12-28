@@ -98,11 +98,16 @@ export function makingAchievements(owner: MakerGame, { open = false, clock = sys
   const forOwner = () => { if (edits) throw new GameError(changesWords.owner, 403); };
   /** What Ruken checks is what an Owner said yes to, so someone who can edit leaves it alone until then. */
   const notWaiting = (draft: { state: string } | null) => { if (edits && draft?.state === "waiting") throw new GameError(changesWords.checking, 409); };
+  /** A game that is off is an Owner's alone. */
+  const changing = <T>(work: (kept: AchievementStore) => Promise<T>) => changingAchievements(owner, async kept => {
+    if (edits && await kept.gameIsOff()) throw new GameError(changesWords.off, 403);
+    return work(kept);
+  });
   const players = async () => (await playersOf(owner.id, new Date(clock.epochMs()))).total;
   /** Players are counted first, so nothing that can fail comes after what is saved. */
   async function save(work: (kept: AchievementStore) => Promise<string>) {
     const total = await players();
-    return changingAchievements(owner, async kept => {
+    return changing(async kept => {
       const id = await work(kept);
       return view(await kept.all(), total).find(row => row.id === id)!;
     });
@@ -127,7 +132,7 @@ export function makingAchievements(owner: MakerGame, { open = false, clock = sys
       });
     },
     /** Deletes what the maker is working on: a new achievement, or the change beside one that is out, which stays as it is. */
-    remove: (which: WhichAchievement) => changingAchievements(owner, async kept => {
+    remove: (which: WhichAchievement) => changing(async kept => {
       const { listed, draft } = await kept.achievementBy(which);
       if (!draft) throw listed ? new GameError(w.wrong.onlyRetire, 409) : missing();
       notWaiting(draft);
@@ -147,6 +152,8 @@ export function makingAchievements(owner: MakerGame, { open = false, clock = sys
         if (seen !== undefined && Object.entries({ code: draft.code, ...shown(draft) }).some(([part, now]) => Object(seen)[part] !== now))
           throw new GameError(w.wrong.changed, 409);
         if (draft.state !== "waiting") {
+          // Nothing says who on a studio's team wrote it, so an Owner's send always says what they read.
+          if (seen === undefined && owner.hand && !edits) throw new GameError(changesWords.award, 409);
           if (draft.description === null) throw new GameError(w.wrong.unfinished);
           if (await kept.gameIsOff()) throw new GameError(w.achievements.gameOff, 409);
           if (!await kept.canPlay()) throw new GameError(w.wrong.notSent, 409);

@@ -1,6 +1,7 @@
-import { gameLook, lookIn, offeredSets, readLook } from "./look.ts";
 import type { AskedOwner, MediaToOk } from "./asked.ts";
 import type { Part } from "./questions.ts";
+import { createHmac } from "node:crypto";
+import { gameLook, lookIn, offeredSets, readLook } from "./look.ts";
 import { original, type Editor } from "./game-theme.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { Prisma as values } from "../../lib/server/generated/prisma/browser.ts";
@@ -11,6 +12,7 @@ import type { GameStore, GamesRepository, Hand, MakerGame } from "./ports.ts";
 import { hasChanges } from "./held.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { ReportInput } from "./reports.ts";
+import { tens } from "../../lib/tens.ts";
 import { prisma } from "../../lib/server/db.ts";
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
 import { editsAs, isAdultOn, type Viewer } from "../accounts/accounts.ts";
@@ -141,7 +143,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
     languages: game.languages.map(code => languages[code as keyof typeof languages] ?? code),
     tags: [...new Set([...game.genres, ...game.moods])], released: game.releasedAt,
     bytes: Number(game.livePull?.totalBytes ?? 0),
-    week: !game.showsPlayerCount ? null : counts.week < 10 ? words.numbers.few : counts.week,
+    week: !game.showsPlayerCount ? null : tens(counts.week) ?? words.numbers.few,
     media, updates: game.updates.map(({ title, body, publishedAt, pictureKey }) => ({
       title, body, date: publishedAt, picture: pictureKey && "/media/" + pictureKey,
     })),
@@ -192,8 +194,8 @@ export function reportRepository(clock: Clock, db = prisma()) {
   };
 }
 
-/** The parts of a game that hold more than one thing. */
-const SEVERAL: readonly Part[] = ["pictures", "updates", "wide_video", "upright_video"];
+/** The parts of a game that an Owner's change writes anew. The others hold more than one answer, and a change can leave the rest as it was. */
+const WHOLE: readonly Part[] = ["one_line", "about", "kind", "release", "files", "other_websites"];
 /** News, or a change to it, that players don't have yet. */
 const WAITS = { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } }, { heldPictureKey: { not: null } }] };
 
@@ -204,8 +206,8 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       if (!hand) return;
       const data = { byId: hand.personId, at };
       for (const part of new Set(parts)) {
-        // These hold more than one thing, so what someone else changed there is still in it after an Owner added to it.
-        const update = !hand.edits && SEVERAL.includes(part) ? {} : data;
+        // What someone else changed in the others is still in there after an Owner's change, so it stays theirs until an Owner looked at it.
+        const update = hand.edits || WHOLE.includes(part) ? data : {};
         await db.gameEdit.upsert({ where: { gameId_part: { gameId, part } }, create: { gameId, part, ...data }, update });
       }
     },
@@ -219,15 +221,18 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
     async dropAsk(gameId) { await db.ownerAsk.deleteMany({ where: theirs(gameId) }); },
     async othersWork(gameId) {
       if (!hand) return false;
+      // While Ruken checks a game, an Owner has said yes to what is in it, and only Owners change it.
+      if (await db.game.count({ where: { id: gameId, pendingSince: { not: null } } })) return false;
       if (await db.ownerAsk.count({ where: { ...theirs(gameId), words: null } })) return true;
       const game = await db.game.findUniqueOrThrow({ where: { id: gameId }, select: { state: true, heldAnswers: true, heldAgeRating: true, heldBannerKey: true, heldClips: { select: { shape: true } },
         heldPictures: { select: { id: true }, take: 1 }, updates: { where: WAITS, select: { id: true }, take: 1 } } });
-      if (game.state !== "live") return false;
+      // In a game that isn't live nothing is held apart, so what was changed since it was last sent is all there is to go by.
+      if (game.state !== "live") return !!await db.gameEdit.count({ where: { gameId, byId: { not: hand.personId } } });
       const parts = [...Object.keys(game.heldAnswers ?? {}), ...game.heldAgeRating ? ["age_rating"] : [], ...game.heldBannerKey ? ["page_look"] : [], ...game.heldPictures.length ? ["pictures"] : [],
         ...game.updates.length ? ["updates"] : [], ...game.heldClips.map(({ shape }) => shape === "wide" ? "wide_video" : "upright_video")];
-      // Nobody's name stands beside what someone changed who left since, so that counts as theirs too. Files come from Owners only, and whoever sends them knows.
-      const own = new Set<string>((await db.gameEdit.findMany({ where: { gameId, byId: hand.personId }, select: { part: true } })).map(({ part }) => part));
-      return parts.some(part => part !== "files" && !own.has(part));
+      // The studio's name stands beside what someone changed who left since, so that counts as theirs too. What an Owner said yes to is nobody's.
+      const theirsIn = new Set<string>((await db.gameEdit.findMany({ where: { gameId, byId: { not: hand.personId } }, select: { part: true } })).map(({ part }) => part));
+      return parts.some(part => theirsIn.has(part));
     },
     async gameForMaker(slug, makerUserId) {
       const row = await db.game.findFirst({
@@ -340,9 +345,9 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       }
       return removed;
     },
-    async discardHeld(gameId) {
+    async discardHeld(gameId, keepWho = false) {
       await this.dropAsk(gameId);
-      await this.uncredit(gameId);
+      if (!keepWho) await this.uncredit(gameId);
       const clips = await db.gameHeldClip.findMany({ where: { gameId }, select: { key: true } });
       const pictures = await db.gameHeldPicture.findMany({ where: { gameId }, select: { key: true } });
       const updates = await db.gameUpdate.findMany({ where: { gameId }, select: {
@@ -402,6 +407,7 @@ export function gamesRepository(client = prisma(), transaction?: Prisma.Transact
     byId: (id, action) => run(async tx => {
       const [row] = await tx.$queryRaw<{ slug: string; makerUserId: string }[]>`SELECT slug, "makerUserId" FROM "Game"
         WHERE id = ${id} FOR UPDATE`;
+      if (hand && row && !await stillMay(tx, row.makerUserId, hand)) throw new GameError(changesWords.wrong.left, 403);
       const store = gameStore(tx, hand);
       const game = row && await store.gameForMaker(row.slug, row.makerUserId);
       if (!game) throw new GameError(words.questions.missing, 404);
@@ -635,8 +641,8 @@ export function mediaRepository(client = prisma()) {
           changedAt: new Date(Math.max(clock.epochMs(), Number(game.changedAt) + 1)),
           toFix: game.toFix.filter(p => p !== part),
         });
+        await store.credit(game.id, [part], at);
         if (game.state === "live") {
-          await store.credit(game.id, [part], at);
           // The last thing that waited can have been taken out just now.
           if (!hasChanges((await store.gameForMaker(owner.slug, owner.makerUserId))!)) {
             await store.dropAsk(game.id);
@@ -773,13 +779,14 @@ type AskRow = { at: Date; words: string | null; by: Parameters<typeof askerName>
 const askIn = ({ at, words, by, back }: AskRow) => ({ by: askerName(by), at, back: words === null ? null : { by: askerName(back), words } });
 
 /** What an Owner is asked about a game, and who changed which part. Null for a maker's own game, where nobody asks. */
-export async function askedOf({ id, hand }: MakerGame): Promise<AskedOwner | null> {
+export async function askedOf({ id, hand, makerUserId }: MakerGame): Promise<AskedOwner | null> {
   if (!hand) return null;
-  const [row, edits] = await Promise.all([
+  const [row, edits, waits] = await Promise.all([
     prisma().ownerAsk.findFirst({ where: { gameId: id, awardId: null, languageId: null }, select: askSelect }),
-    prisma().gameEdit.findMany({ where: { gameId: id }, select: { part: true, by: askerNamed } }),
+    prisma().gameEdit.findMany({ where: { gameId: id, byId: { not: makerUserId } }, select: { part: true, by: askerNamed } }),
+    !hand.edits && gameStore(prisma(), hand).othersWork(id),
   ]);
-  return { edits: hand.edits, ask: row && askIn(row), who: Object.fromEntries(edits.map(({ part, by }) => [part, askerName(by)!])) as Partial<Record<Part, string>> };
+  return { edits: hand.edits, waits, ask: row && askIn(row), who: Object.fromEntries(edits.map(({ part, by }) => [part, askerName(by)!])) as Partial<Record<Part, string>> };
 }
 
 const mediaAt = (key: string) => "/media/" + key;
@@ -828,3 +835,94 @@ export type AskIn = Awaited<ReturnType<typeof asksIn>>[number];
 /** What waits for this person: an Owner has each ask that nobody answered, and someone who can edit has theirs that came back. */
 export const asksFor = async (studioId: string, { personId, edits }: { personId: string; edits: boolean }) =>
   (await asksIn(studioId)).filter(one => edits ? one.back && one.byId === personId : !one.back);
+
+export interface ClipSeen { publicId: string; name: string; shown: boolean; watched: boolean; played: boolean }
+/** Its own bucket, so that watching the feed can't spend anything else someone may do. The address is kept scrambled. */
+export function clipCountLimit(userId: string | undefined, address: () => string, secret: string, clock: Clock = systemClock) {
+  const key = userId ? "user:" + userId : "address:" + createHmac("sha256", secret).update(address()).digest("hex");
+  return createRateLimiter(prisma(), clock).hit("api:clip-counts:" + key, { max: 60, windowMs: 60_000 });
+}
+/** Only a clip that is a live game's now has a count, and never by its own maker, or anyone on its studio's team. Rows are taken in one order, so two feeds never wait for each other. */
+export async function addClipDays(seen: ClipSeen[], viewerId: string | null, day: string) {
+  const sorted = [...seen].sort((a, b) => a.publicId.localeCompare(b.publicId, "en") || a.name.localeCompare(b.name, "en"));
+  const list = <K extends keyof ClipSeen>(key: K) => sorted.map(one => one[key]);
+  await prisma().$executeRaw`
+    INSERT INTO "ClipDay" ("gameId", clip, day, shown, watched, played)
+    SELECT g.id, s.name, ${day}::date, s.shown::int, s.watched::int, s.played::int
+    FROM unnest(${list("publicId")}::text[], ${list("name")}::text[], ${list("shown")}::boolean[], ${list("watched")}::boolean[], ${list("played")}::boolean[])
+      WITH ORDINALITY AS s(game, name, shown, watched, played, n)
+    JOIN "Game" g ON g."publicId" = s.game AND g.state = 'live' AND g."makerUserId" IS DISTINCT FROM ${viewerId}
+      AND NOT EXISTS (SELECT FROM "StudioMember" m WHERE m."studioId" = g."makerUserId" AND m."userId" = ${viewerId})
+    WHERE EXISTS (SELECT FROM "GameClip" c WHERE c."gameId" = g.id AND c."encodedAt" IS NOT NULL
+      AND c.key IN ('clips/' || s.game || '/' || s.name || '.mp4', 'clips/' || s.game || '/' || s.name || '.webm', 'clips/' || s.game || '/' || s.name || '.mov'))
+    ORDER BY s.n
+    ON CONFLICT ("gameId", clip, day) DO UPDATE SET shown = "ClipDay".shown + EXCLUDED.shown,
+      watched = "ClipDay".watched + EXCLUDED.watched, played = "ClipDay".played + EXCLUDED.played`;
+}
+/** Every count of the game's days after `after`, or of all its days, also of clips that are gone, and of each clip it has now. */
+export async function clipsWithDays(gameId: string, after: string | null) {
+  const [days, clips] = await Promise.all([
+    prisma().$queryRaw<{ clip: string; shown: number; watched: number; played: number }[]>`
+      SELECT clip, sum(shown)::float8 AS shown, sum(watched)::float8 AS watched, sum(played)::float8 AS played
+      FROM "ClipDay" WHERE "gameId" = ${gameId} AND (${after}::date IS NULL OR day > ${after}::date) GROUP BY clip`,
+    prisma().gameClip.findMany({ where: { ...clip.where, gameId }, orderBy: clip.orderBy, select: { key: true, shape: true, position: true } }),
+  ]);
+  const none = { shown: 0, watched: 0, played: 0 }, total = days.reduce((sum, day) =>
+    ({ shown: sum.shown + day.shown, watched: sum.watched + day.watched, played: sum.played + day.played }), none);
+  return { total, clips: clips.map(({ key, shape, position }) => ({ shape, n: position + 1, poster: folder(key) + "poster.jpg",
+    ...days.find(day => ladderFolderOf(key).endsWith(`/${day.clip}/`)) ?? none })) };
+}
+
+/** Kept once for a play, and only for one that Numbers counts. */
+export const keepCame = (sessionId: string, source: string, device: string) => prisma().$executeRaw`
+  INSERT INTO "PlayCame" ("sessionId", source, device) SELECT id, ${source}::"CameFrom", ${device}::"PlayedOn"
+  FROM "PlaySession" WHERE id = ${sessionId} AND "userId" IS NOT NULL AND basis IN ('member','free_game') ON CONFLICT DO NOTHING`;
+
+export const cameOnTablet = (sessionId: string) =>
+  prisma().playCame.updateMany({ where: { sessionId, device: "computer" }, data: { device: "tablet" } });
+
+/** How many plays that began on a clip in the feed lasted 5 minutes, as Time per player counts them. */
+export async function longFeedPlays(gameId: string, start: Date, end: Date): Promise<number> {
+  const [row] = await prisma().$queryRaw<{ plays: number }[]>`
+    WITH beats AS (
+      SELECT s.id, b.attentive, b."receivedAt" - lag(b."receivedAt", 1, s."startedAt") OVER (PARTITION BY s.id ORDER BY b."receivedAt", b.id) AS gap
+      FROM "PlaySession" s JOIN "PlayCame" c ON c."sessionId" = s.id JOIN "PlayBeat" b ON b."sessionId" = s.id
+      WHERE s."gameId" = ${gameId} AND s."startedAt" >= ${start} AND s."startedAt" <= ${end} AND c.source = 'feed' AND s.basis IN ('member','free_game')
+    )
+    SELECT count(*)::int AS plays FROM (SELECT id FROM beats WHERE attentive GROUP BY id
+      HAVING sum(least(45, greatest(0, extract(epoch FROM gap)))) >= 300) long`;
+  return row!.plays;
+}
+
+/** Each player once, by the first of their plays in these days that says what brought them. */
+export const cameGroups = (gameId: string, start: Date, end: Date) => prisma().$queryRaw<{ what: string; key: string; people: number }[]>`
+  WITH first AS (
+    SELECT DISTINCT ON (s."userId") CASE c.source WHEN 'feed_page' THEN 'feed' ELSE c.source::text END AS source, c.device::text AS device, u."countryCode" AS country
+    FROM "PlaySession" s JOIN "PlayCame" c ON c."sessionId" = s.id JOIN "User" u ON u.id = s."userId"
+    WHERE s."gameId" = ${gameId} AND s."startedAt" >= ${start} AND s."startedAt" <= ${end} AND s.basis IN ('member','free_game')
+    ORDER BY s."userId", s."startedAt", s.id
+  )
+  SELECT what, key, count(*)::int AS people FROM first
+    CROSS JOIN LATERAL (VALUES ('source', source), ('device', device), ('country', country)) AS facts(what, key)
+  WHERE key IS NOT NULL GROUP BY what, key
+  ORDER BY what, CASE WHEN count(*) < 10 THEN 0 ELSE round(count(*) / 10.0) END DESC, key`;
+
+/** Of the people who first played a game like this one between two times, how many came back the day after. Its maker's other games don't count. */
+export async function nextDayOfGamesLike(gameId: string, start: Date, end: Date) {
+  const [row] = await prisma().$queryRaw<{ games: number; eligible: number; returned: number }[]>`
+    WITH alike AS (
+      SELECT o.id FROM "Game" g JOIN "Game" o ON o.genres && g.genres AND o.state = 'live' AND o."makerUserId" <> g."makerUserId" WHERE g.id = ${gameId}
+    ), days AS (
+      SELECT s."gameId", s."userId", (s."startedAt" AT TIME ZONE ${CALENDAR_ZONE})::date AS day
+      FROM "PlaySession" s JOIN alike a ON a.id = s."gameId"
+      WHERE s."userId" IS NOT NULL AND s.basis IN ('member','free_game') AND s."startedAt" >= ${start} AND s."startedAt" <= ${end}
+      GROUP BY 1, 2, 3
+    ), joined AS (
+      SELECT "gameId", "userId", min(day) AS day FROM days d WHERE NOT EXISTS (SELECT FROM "PlaySession" p
+        WHERE p."gameId" = d."gameId" AND p."userId" = d."userId" AND p.basis IN ('member','free_game') AND p."startedAt" < ${start})
+      GROUP BY 1, 2 HAVING min(day) < (${end}::timestamptz AT TIME ZONE ${CALENDAR_ZONE})::date
+    )
+    SELECT count(DISTINCT j."gameId")::int AS games, count(*)::int AS eligible, count(d.day)::int AS returned
+    FROM joined j LEFT JOIN days d ON d."gameId" = j."gameId" AND d."userId" = j."userId" AND d.day = j.day + 1`;
+  return row!;
+}

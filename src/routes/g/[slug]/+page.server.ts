@@ -12,10 +12,10 @@ import { systemClock } from "../../../lib/clock.ts";
 import { eligible, playtests } from "../../../features/playtest/playtest.ts";
 import { feedViewer, withBadges } from "../../feed/viewer.server.ts";
 import { feedOf } from "../../../features/feed/feed.ts";
-import { checkResult, themeEditor } from "../../../features/games/games.ts";
+import { checkResult, deeperOpen, handedOn, themeEditor } from "../../../features/games/games.ts";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
+export const load: PageServerLoad = async ({ locals, params, parent, request, url }) => {
   const { game, languages } = await parent();
   const adult = game.state === "ready" && game.age === "age_18";
   const result = adult && locals.viewer && url.searchParams.has("checked") ? await checkResult(locals.viewer) : undefined;
@@ -39,5 +39,6 @@ export const load: PageServerLoad = async ({ locals, params, parent, url }) => {
   const unseenLabel = behind?.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined;
   const asks = !!actions && !actions.own;
   const fans = game.state === "ready" && !editor && !soon && gate(locals.root, "/api/games/[slug]/fan-clips");
-  return { ...(fans && { fans: params.slug }), openHelpThreadId: asks ? thread : null, aiChecksHelp: asks ? aiChecks : null, editor, first: behind, unseenLabel, result, look, tried, soon, now, actions, reviews, talks, storeTile: store, staff: !!locals.viewer?.isStaff };
+  const counts = deeperOpen(locals.root);
+  return { counts, by: counts ? handedOn(request.headers.get("referer"), url.origin) : null, ...(fans && { fans: params.slug }), openHelpThreadId: asks ? thread : null, aiChecksHelp: asks ? aiChecks : null, editor, first: behind, unseenLabel, result, look, tried, soon, now, actions, reviews, talks, storeTile: store, staff: !!locals.viewer?.isStaff };
 };

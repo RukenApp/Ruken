@@ -219,6 +219,8 @@ model Game {
   listingChecks     ListingCheck[]
   storeOff          GameStoreOff?
   pulse             GamePulse?
+  // What a clip's days counted, for its maker's Numbers; the table is in numbers.prisma.
+  clipDays          ClipDay[]
 
   // Who on a studio's team changed what, and what waits for an Owner; the tables are in studios.prisma.
   edits     GameEdit[]

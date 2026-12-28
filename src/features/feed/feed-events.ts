@@ -17,6 +17,8 @@ export function feedEvents(capture: FrameContext["capture"]) {
     },
     play(id: string) {
       capture("Play tapped", id);
+      // For clip-count.ts, which isn't loaded where nothing is counted.
+      globalThis.dispatchEvent(new Event("ruken:play"));
     },
   };
 }

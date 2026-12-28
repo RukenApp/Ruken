@@ -130,6 +130,8 @@ Done on `ruken-preview` (never production) from a cloud session with the scoped 
 
 The production rollback adds the GitHub runner's start and the `/health` check to those seconds.
 
+**A Worker from before `PlayCame` doesn't delete it with an account**, which the Privacy page promises. After such a rollback is over, delete what it left, with the owner's word for that write: `DELETE FROM "PlayCame" WHERE "sessionId" IN (SELECT s.id FROM "PlaySession" s JOIN "User" u ON u.id = s."userId" WHERE u.status = 'deleted')`.
+
 ## Data: the Neon database
 
 Neon point-in-time restore. The restore window is the Neon project's history retention: **21600 seconds (6 hours)**, read from `history_retention_seconds` with the owner's command below on 2026-12-12 at 22:26 UTC (one project, `ruken`). That was the limit then. A restore discards later writes from the active branch. Read it again before relying on it; the plan can change it:
