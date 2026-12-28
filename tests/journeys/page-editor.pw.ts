@@ -63,7 +63,7 @@ test("a maker changes the address, name, one line, photo, colours, and links one
     await button("Save").click();
     await state("failed");
     await field.fill("Fern Arcade");
-    await page.route(home + "/name", route => route.abort(), { times: 1 });
+    await page.route(home + "/name?as=me", route => route.abort(), { times: 1 });
     await button("Save").click();
     await expect(editor.getByRole("alert")).toContainText("Try again");
     await expect(field).toHaveValue("Fern Arcade");
@@ -182,7 +182,7 @@ test("a maker takes the page down so others get the missing page and puts it bac
     await button("Take down").click();
     await state("failed");
     const pending = Promise.withResolvers<void>();
-    await page.route(path, async route => {
+    await page.route(path + "?as=me", async route => {
       await pending.promise;
       await route.fulfill({ status: 503 });
     }, { times: 1 });

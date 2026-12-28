@@ -1,6 +1,6 @@
 import { systemClock } from "../../../lib/clock.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
-import { accountsOf, shownAs, standing, typedNumber, type Viewer } from "../../accounts/accounts.ts";
+import { accountsOf, selvesOf, shownAs, standing, typedNumber, type Viewer } from "../../accounts/accounts.ts";
 import { empty, keyed } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import type { Refunds } from "../../membership/membership.ts";
@@ -73,7 +73,7 @@ export async function accountRoom(access: Access, id: string, refunds: Refunds, 
   if (!account) throw new GameError("", 404);
   const everyones = can("record_all"), checks = can("to_check"), bought = (await ownedExtras(id)).length;
   return {
-    ...account, now: systemClock.epochMs(), own: id === userId, solo: staff.solo, law: lawful(access), everyones,
+    ...account, now: systemClock.epochMs(), own: (await selvesOf(userId)).includes(id), solo: staff.solo, law: lawful(access), everyones,
     games: account.games.map(({ id, name, slug, state }) => ({ id, name, state,
       // The case screen has no page for a game nobody has sent, or one that was taken down.
       href: checks && state !== "draft" && state !== "taken_down" ? `${roomAddress("games")}/${slug}` : state === "live" ? "/g/" + slug : null })),
@@ -110,8 +110,8 @@ export const addNote: PressRun = async (access, { account, words: typed, ...rest
   const said = typed.trim();
   if (!said) return empty(400);
   if (said.length > NOTE_LONGEST) throw new GameError(words.tooLong(NOTE_LONGEST), 400);
-  // Nobody writes about themselves.
-  if (account === access.userId) return empty(404);
+  // Nobody writes about themselves, or about a studio of theirs.
+  if ((await selvesOf(access.userId)).includes(account)) return empty(404);
   await look(access);
   return keyed(request, async id => {
     const kept = await keepNote(id, account, said, access.staff);

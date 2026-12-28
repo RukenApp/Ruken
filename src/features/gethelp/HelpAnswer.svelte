@@ -11,6 +11,7 @@
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
   import { readWords, type MessageChecks, type Thread } from "./rules.ts";
   import { send } from "./request.ts";
+  import { kept } from "../profiles/profiles.browser.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { loadLookAgain } from "../actions/actions.browser.ts";
 
@@ -86,7 +87,7 @@
   <footer bind:this={action}>
     {#if phase === "sent" || phase === "closed"}
       {#if phase === "sent"}<Toast message={a.sent(player)} stays /><p>{a.sentHint(player)}</p>{/if}
-      <a href={resolve("/make/inbox")}>{a.back}</a>
+      <a href={resolve(kept("/make/inbox"))}>{a.back}</a>
     {:else}
       {#if phase === "failed"}<p role="alert">{a.failed}</p>{/if}
       <Button wide state={phase === "sending" ? "busy" : words ? "rest" : "disabled"}

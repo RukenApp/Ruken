@@ -5,7 +5,7 @@ import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { whole } from "../../lib/whole.ts";
-import { isTheirs, isAdultOn, staffRolesOf } from "../accounts/accounts.ts";
+import { isTheirs, isAdultOn, selvesOf, staffRolesOf } from "../accounts/accounts.ts";
 import { actionLimit, decided, fingerprint, hiddenAs, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { wordsLocked } from "../childsafety/childsafety.ts";
@@ -507,10 +507,10 @@ export async function postCase(userId: string, post: Post) {
 export async function reportedTalks(userId: string) {
   if (!mayReadReports(await staffRolesOf(userId))) return null;
   const reported = { reports: { some: { user: active } } };
-  const game = { select: { name: true, slug: true, makerUserId: true } };
+  const game = { select: { name: true, slug: true, makerUserId: true } }, selves = await selvesOf(userId), mine = { in: [...selves] };
   // Taking a post down closes the reports on the replies under it, so theirs there make it their own too (`whosePost`).
-  const under = { where: { reports: { some: {} }, OR: [{ userId }, { reports: { some: { userId } } }] },
-    select: { userId: true, reports: { where: { userId }, select: { userId: true } } } };
+  const under = { where: { reports: { some: {} }, OR: [{ userId: mine }, { reports: { some: { userId: mine } } }] },
+    select: { userId: true, reports: { where: { userId: mine }, select: { userId: true } } } };
   const each = { id: true, userId: true, changedAt: true, reports: { where: { user: active }, select: { userId: true, madeAt: true } } };
   const talks = await prisma().talk.findMany({ where: { ...visible, ...reported }, select: { ...each, title: true, game, replies: under } });
   const replies = (await prisma().talkReply.findMany({ where: { ...replyInView, talk: visible, ...reported },
@@ -519,7 +519,7 @@ export async function reportedTalks(userId: string) {
     words: string, { makerUserId, ...game }: typeof talks[number]["game"], below: typeof talks[number]["replies"]) => ({
     kind, id, words, game, ...waitingSince(reports), version: changedAt.toISOString(),
     own: ownOf({ writer, reporters: [...reports, ...below.flatMap(reply => reply.reports)].map(report => report.userId),
-      maker: makerUserId, under: below.map(reply => reply.userId) }, userId) });
+      maker: makerUserId, under: below.map(reply => reply.userId) }, selves) });
   return [
     ...talks.map(talk => row("talk", talk, talk.title, talk.game, talk.replies)),
     ...replies.map(reply => row("reply", reply, [...reply.words].slice(0, 80).join(""), reply.talk.game, reply.children)),

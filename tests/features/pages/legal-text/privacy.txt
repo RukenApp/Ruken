@@ -1,5 +1,5 @@
 Privacy
-Changed on December 20, 2026
+Changed on December 27, 2026
 This is a draft. A lawyer has not checked it yet. It says what Ruken does today, and it will change before Ruken's public launch.
 The short version
 You can watch the feed without an account.
@@ -24,6 +24,7 @@ Your inbox. We work out your inbox from things already on Ruken: answers to you,
 Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if an answer is reported. We delete it when you delete your account.
 You can report anyone's page. We keep which page, your reason, any words you wrote and when. Only staff read the report. You can choose to mute the person once the report goes through.
 Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.
+If you join a studio's team, we keep that you're on it, what you can do there and when you joined. The team can see your name, photo and what you can do, and so can visitors to the studio's page unless you hide yourself there. An invite is kept until you answer it or it's taken back. When you leave, we delete your place on the team.
 Keeping your account safe
 We count tries from each internet address for a short time, to slow down people who guess passwords.
 If someone types the wrong password for a number too many times, we pause sign-in for that number for an hour. We keep the number scrambled for this.

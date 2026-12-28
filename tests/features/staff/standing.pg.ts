@@ -212,6 +212,18 @@ it("lets nobody decide about their own account, whatever their job", async () =>
   await db.accountHold.delete({ where: { id: "own-hold" } });
 });
 
+it("lets nobody decide about a studio whose team they are on, whatever their job", async () => {
+  const fern = await person({ studio: { create: { startedAt: new Date() } } });
+  await db.studioMember.create({ data: { studioId: fern, userId: staffer, role: "numbers", joinedAt: new Date() } });
+  await db.accountHold.create({ data: { id: "team-hold", userId: fern, kind: "days", reason: "other", fromAt: new Date(), until: new Date(Date.now() + DAY), madeById: "other" } });
+  const before = await kept(fern);
+  for (const job of ["owner", "lead", "checker"] as const) for (const body of [strike(), hold(), lift("team-hold")]) expect(await press(fern, body, { job })).toMatchObject({ status: 404, raw: "" });
+  expect((await open(fern)).own).toBe(true);
+  expect(await kept(fern)).toEqual(before);
+  await db.studioMember.deleteMany({ where: { studioId: fern } });
+  expect((await press(fern, lift("team-hold"))).status).toBe(200);
+});
+
 it("refuses an account on staff, paused or not set up yet included, until it is taken off", async () => {
   const at = new Date(), job = { job: "help" as const, addedAt: at, addedById: "owner" };
   const people = [await person({ staffMember: { create: job } }), await person({ staffMember: { create: { ...job, pausedAt: at } } }),

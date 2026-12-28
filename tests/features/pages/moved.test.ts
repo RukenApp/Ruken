@@ -54,7 +54,7 @@ function fitsTheFrame(html: string, name: string) {
 
 it.each([
   ["terms", "terms", {}],
-  ["privacy", "privacy", { data: { pays: false, shares: false } }],
+  ["privacy", "privacy", { data: { pays: false, shares: false, team: true } }],
   ["cookies", "cookies", { data: { consent: { errors: false, analytics: false, day: null } } }],
   ["maker-agreement", "legal/maker-agreement", {}],
 ] as const)("keeps every word of %s as it was before the move", async (name, path, props) => {

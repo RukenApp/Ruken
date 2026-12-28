@@ -108,6 +108,14 @@ sending with `set moon-run address new-address`. For online play choose
 - If we send a game back or take it down and you think we got it wrong, run
   `look-again moon-run "Why you think so"`. We'll look at it again. You can ask once for each decision.
 
+## Work in a studio with others
+
+- Run `studios` to see the studios you can work in. `studios use pixelfern` works in that one from now on, here and on
+  ruken.io, and `studios use me` goes back to your own. Your games and page commands are about the studio you work in.
+- Run `team` to see who is on its team. An Owner can run `team invite leo` so Leo sees its numbers and reviews,
+  `team take-back leo` before Leo says yes, and `team remove leo`. Start a studio, make someone an Owner or leave on ruken.io.
+- Run `invites` to see which studios asked you onto their team. Answer with `invites yes pixelfern` or `invites no pixelfern`.
+
 ## See your money
 
 - Run `money` to see what you earned, when it's paid and your statements. Read one with `money statement` and the

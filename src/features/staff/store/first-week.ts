@@ -2,7 +2,7 @@ import { systemClock } from "../../../lib/clock.ts";
 import { prisma } from "../../../lib/server/db.ts";
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { whole } from "../../../lib/whole.ts";
-import { heldAt } from "../../accounts/accounts.ts";
+import { heldAt, selvesOf } from "../../accounts/accounts.ts";
 import { asksForNote, type Fix } from "../../checks/checks.ts";
 import { lockedAmong } from "../../childsafety/childsafety.ts";
 import { appendRecord, blot, linesBy, recordLines, type Press, type RecordLine, type StaffJob } from "../../record/record.ts";
@@ -187,9 +187,9 @@ export async function thingsOf(lines: RecordLine[]): Promise<Map<string, { post:
 
 /** What was written, or a game as it was called on, for the cases that are still as the team left them and fit to show again. */
 async function asTheyWere(lines: RecordLine[], userId: string): Promise<PastCase[]> {
-  const now = new Date(systemClock.epochMs()), [games, written] = await Promise.all([
+  const now = new Date(systemClock.epochMs()), selves = await selvesOf(userId), [games, written] = await Promise.all([
     prisma().game.findMany({ where: { id: { in: lines.flatMap(({ subjectKind, subjectId }) => subjectKind === "game" ? [subjectId!] : []) },
-      state: { in: ["live", "sent_back"] }, pendingSince: null, changedAt: null, makerUserId: { not: userId }, maker: { status: "active", holds: { none: heldAt(now) } } }, select: { id: true, slug: true, state: true, makerUserId: true } }),
+      state: { in: ["live", "sent_back"] }, pendingSince: null, changedAt: null, makerUserId: { notIn: [...selves] }, maker: { status: "active", holds: { none: heldAt(now) } } }, select: { id: true, slug: true, state: true, makerUserId: true } }),
     writtenIn(lines),
   ]);
   // Nothing locked is taught, nor anything else by someone who put up what is.
@@ -204,8 +204,8 @@ async function asTheyWere(lines: RecordLine[], userId: string): Promise<PastCase
     }
     const found = written.get(id);
     // Hidden or put back by someone else since: the team's call was about something else.
-    return found && asItWas(found, line) && !!found.post.hiddenAt === (team === "take_down") && found.makerId !== userId
-      && [found.post, ...found.over].every(({ userId: writer, hiddenAt, hiddenReason, user }) => writer !== userId && !locked.has(writer) && !user.holds.length && (!hiddenAt || HARMLESS.includes(hiddenReason)))
+    return found && asItWas(found, line) && !!found.post.hiddenAt === (team === "take_down") && !selves.includes(found.makerId)
+      && [found.post, ...found.over].every(({ userId: writer, hiddenAt, hiddenReason, user }) => !selves.includes(writer) && !locked.has(writer) && !user.holds.length && (!hiddenAt || HARMLESS.includes(hiddenReason)))
       ? [{ id, team, line, about: found.about }] : [];
   });
 }
