@@ -88,6 +88,7 @@
   --target-small: 48px;
   --feed-round-compact: 44px;
   --target-big: 72px;
+  --row-dense: 62px;
   --icon: 30px;
   --icon-small: 22px;
   --face: 48px;
@@ -156,6 +157,7 @@
   --toast-bottom: 112px;
   --top-row-height: 80px;
   --talk-width: 760px;
+  --talk-actions: 420px;
   /* The studio's own pages (studio.html .col and .two): one column, a wider one for numbers and a game's home, and the widest for a check. */
   --room-width: 760px;
   --room-width-tablet: 680px;

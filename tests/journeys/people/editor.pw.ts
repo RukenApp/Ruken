@@ -29,7 +29,7 @@ test("a member adds a banner", async ({ page }, info) => {
       await img.decode();
       return img.naturalWidth / img.naturalHeight;
     })).toBe(3);
-    await expect(page.getByRole("tab")).toHaveCount(2);
+    await expect(page.getByRole("tab")).toHaveText(["Library", "Reposts", "Reviews", "Saved", "Liked"]);
     await openApp(page, "/make/page/banner");
     await editor.getByRole("button", { name: "Take the banner off" }).click();
     await waitForState(editor, "saved");
@@ -47,7 +47,7 @@ test("a member arranges and hides sections", async ({ page }, info) => {
     await editor.locator('[data-section="reviews"]').getByRole("button", { name: "Up" }).click();
     await expect(editor.locator("[data-section]").nth(2)).toHaveAttribute("data-section", "reviews");
     await openApp(page, path);
-    await expect(page.getByRole("tab").first()).toHaveText("Reviews");
+    await expect(page.getByRole("tab")).toHaveText(["Library", "Reviews", "Reposts", "Saved", "Liked"]);
     await openApp(page, "/make/page/sections");
     for (const name of ["Reviews", "Links", "What friends see", "Reposts"]) {
       const control = editor.getByRole("switch", { name });
@@ -58,6 +58,7 @@ test("a member arranges and hides sections", async ({ page }, info) => {
     await openApp(page, path);
     await waitForState(page.locator("[data-maker-page]"), "ready");
     await expect(page.getByRole("heading", { name: "Fern" })).toBeVisible();
-    await expect(page.getByRole("tab")).toHaveCount(0);
+    // Only your own lists are left, which nobody else sees.
+    await expect(page.getByRole("tab")).toHaveText(["Library", "Saved", "Liked"]);
   } finally { await finish(); }
 });

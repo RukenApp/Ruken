@@ -123,10 +123,6 @@ export function repository(db: AccountDatabase, clock: Clock) {
         maker: !!await db.game.count({ where: { makerUserId: id, state: "live" } }),
       };
     },
-    setLearning: (id: string, feedPersonal: boolean) => db.user.updateMany({
-      where: { id, status: "active", parentAsks: { some: { answer: "yes", revokedAt: null } } },
-      data: { feedPersonal },
-    }),
     async available(userId: string, handle: string) {
       const free = async (candidate: string) => !await db.makerPage.count({ where: { handle: candidate, userId: { not: userId } } });
       const open = RESERVED_HANDLES.has(handle)

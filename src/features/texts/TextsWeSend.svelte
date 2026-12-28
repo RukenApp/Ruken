@@ -5,6 +5,7 @@
   import FieldError from "../../lib/ui/FieldError.svelte";
   import HintRow from "../../lib/ui/HintRow.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
+  import SwitchList from "../../lib/ui/SwitchList.svelte";
   import { startCommand } from "../../lib/machines/command.ts";
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
@@ -47,20 +48,22 @@
   <div data-texts data-state={phase}>
     <p>{w.line}</p>
     {#if choices.stopped}<div class="stopped" role="status"><b>{w.stopped.title}</b><span>{w.stopped.line}</span>{#if choices.stopped === "account"}<span>{w.stopped.account}</span>{/if}</div>{/if}
-    {#each TEXT_KINDS as kind (kind)}
-      <Switch title={w.kinds[kind].title} line={w.kinds[kind].line || undefined} bind:checked={checked[kind]}
-        state={states[kind] === "saving" ? "saving" : "rest"} onchange={on => save(kind, on)} />
-    {/each}
+    <SwitchList pairs>
+      {#each TEXT_KINDS as kind (kind)}
+        <Switch title={w.kinds[kind].title} line={w.kinds[kind].line || undefined} bind:checked={checked[kind]}
+          state={states[kind] === "saving" ? "saving" : "rest"} onchange={on => save(kind, on)} />
+      {/each}
+    </SwitchList>
     {#if phase === "failed"}<FieldError text={w.failed} />{/if}
-    <p class="fine">{w.fine}</p>
+    <p>{w.fine}</p>
     <HintRow />
   </div>
 </Card>
 
 <style>
-  p { margin: 0 0 var(--space-3); color: var(--sage); font: var(--weight-text) var(--text-md) / var(--line-tight) var(--font-text); }
-  .fine { margin-top: var(--space-3); }
-  .stopped { display: grid; gap: var(--space-1); margin-bottom: var(--space-3); padding: var(--space-3); border-radius: var(--radius-box); background: var(--felt-raised); font: var(--weight-text) var(--text-md) / var(--line-tight) var(--font-text); }
+  [data-texts] { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  p { margin: 0; color: var(--sage); font: var(--weight-text) var(--text-md) / var(--line-tight) var(--font-text); }
+  .stopped { display: grid; gap: var(--space-1); padding: var(--space-3); border-radius: var(--radius-box); background: var(--felt-raised); font: var(--weight-text) var(--text-md) / var(--line-tight) var(--font-text); }
   .stopped b { font-weight: var(--weight-strong); }
   .stopped span { color: var(--sage); }
 </style>
