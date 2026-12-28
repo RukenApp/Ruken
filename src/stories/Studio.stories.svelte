@@ -84,6 +84,8 @@
 ]} /></Story>
 <Story asChild name="YourGames in their own studio"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }]} studio={{ id: null, role: null }} /></Story>
 <Story asChild name="YourGames in a studio they own"><YourGames {visit} {...maker} rows={[]} studio={{ id: "a".repeat(24), role: "owner" }} /></Story>
+<Story asChild name="YourGames with a game to move"><YourGames {visit} {...maker} moves rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }]} studio={{ id: null, role: null }} /></Story>
+<Story asChild name="YourGames with a game that just moved in"><YourGames {visit} {...maker} moves moved rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }]} studio={{ id: "a".repeat(24), role: "owner" }} /></Story>
 <Story asChild name="YourGames where they see numbers"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }]} studio={{ id: "a".repeat(24), role: "numbers" }} /></Story>
 <Story asChild name="YourGames where they see numbers and no game is"><YourGames {visit} {...maker} rows={[]} studio={{ id: "a".repeat(24), role: "numbers" }} /></Story>
 <Story asChild name="YourGames where they can edit"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }, { slug: "fog", name: "Fog", mark: "draft", next: "files" }]} {studio} asks={[{ ...row, back }]} /></Story>

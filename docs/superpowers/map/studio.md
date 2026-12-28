@@ -36,6 +36,7 @@ Only here:
 | **TeamPage** | people, who can do what, invites, Show me on the page, Leave | `#team` (`features/studio/team`) |
 | **HeldStudio** | a studio Ruken paused: until when, why (for its Owners) and asking for another look | (`features/studio/team`) |
 | **JoinStudio** | an invite, and saying yes or no to it | `#joinstudio` (`features/studio/team`) |
+| **MoveGame** | moving a game someone already has into a studio they are an Owner of: which game, which studio, what changes (`/studio/move`) | not drawn (`features/studio/team`) |
 | **GameLooks** | one game for someone who sees its numbers and changes nothing | `#live` (`features/studio`) |
 | **StudioPage** | the studio's own rooms: Team, Help from Ruken, Verified tick, Money, AI helpers and keys, What we tell you about, History | `#studiohome` |
 | **StudioInbox** | Everything, Needs you, News; money rows for whoever shares a studio's money | `#inbox` |

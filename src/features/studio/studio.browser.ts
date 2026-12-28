@@ -55,6 +55,7 @@ export { default as ClipPage } from "./creator/ClipPage.svelte";
 export { default as PostSteps } from "./creator/PostSteps.svelte";
 export { default as HeldStudio } from "./team/HeldStudio.svelte";
 export { default as JoinStudio } from "./team/JoinStudio.svelte";
+export { default as MoveGame } from "./team/MoveGame.svelte";
 export { default as StartStudio } from "./team/StartStudio.svelte";
 export { default as StudioSwitch } from "./team/StudioSwitch.svelte";
 export { default as TeamPage } from "./team/TeamPage.svelte";

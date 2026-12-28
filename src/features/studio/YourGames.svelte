@@ -15,6 +15,7 @@
   import Face from "../../lib/ui/Face.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import type { PathnameWithSearchOrHash } from "$app/types";
+  import { pickMovesWords } from "../../lib/words/moves/index.ts";
   import { pickChangesWords } from "../../lib/words/changes/index.ts";
   import type { GameRow } from "./answers.ts";
   import { askPath, askTitle, type AskRow } from "./rooms.ts";
@@ -23,9 +24,9 @@
 
   let {
     visit = (path: string) => location.assign(path), rows, handle, name, pageDone = false,
-    agreed = false, saved = false, first = false, acceptance, problem, studio = null, asks = [], sent = false,
+    agreed = false, saved = false, first = false, acceptance, problem, studio = null, asks = [], sent = false, moves = false, moved = false,
   }: {
-    visit?: (path: string) => void; /** What waits for an Owner here, or came back to whoever asked. */ asks?: AskRow[]; /** Something was just sent for a check. */ sent?: boolean;
+    visit?: (path: string) => void; /** What waits for an Owner here, or came back to whoever asked. */ asks?: AskRow[]; /** Something was just sent for a check. */ sent?: boolean; /** They can move a game of their own into a studio. */ moves?: boolean; /** One was just moved here. */ moved?: boolean;
     rows: GameRow[]; handle: string | null; name: string; pageDone?: boolean;
     agreed?: boolean; saved?: boolean; first?: boolean; acceptance?: string; problem?: string;
     /** The studio they work in, and what they are there. Its id is null in their own. None while nobody can have a team. */
@@ -33,7 +34,7 @@
   } = $props();
   const { locale } = getWords();
   const { studio: w } = pickMakerWords(locale);
-  const s = pickStudiosWords(locale);
+  const s = pickStudiosWords(locale), m = pickMovesWords(locale);
   /** They only see numbers here, so nothing leads to what they can't open. */
   const looks = $derived(studio?.role === "numbers"), edits = $derived(studio?.role === "edit"), adds = $derived(!looks && !edits), c = pickChangesWords(locale);
   const date = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "America/Chicago" });
@@ -54,6 +55,7 @@
     <div class="panel stack" data-working>
       {#if studio.id && studio.role}<Row href={resolve("/studio/team/[studio=id]", { studio: studio.id })} title={name} line={s.tile.team(s.role[studio.role])} icon="you" />{/if}
       <Row href={resolve("/studio/switch")} title={studio.id ? s.tile.switch : name} line={studio.id ? undefined : s.tile.own} icon="games" />
+      {#if moves}<Row href={resolve(studio.id ? `/studio/move?to=${studio.id}` : "/studio/move")} title={studio.id ? m.bring : m.row} icon="repost" />{/if}
     </div>
     {#if looks}<p>{rows.length ? s.numbersOnly : s.noGames}</p>{:else if edits}<p class="hint">{c.yourGames}</p>{/if}
     {#if asks.length}
@@ -79,7 +81,7 @@
 {:else}
   <RoomTop href="/studio" label={w.title} />
   <section class="studio rk-solid" id={rows.length ? "games" : "gamesempty"} data-state={rows.length ? "ready" : "empty"}>
-    {#if saved || sent}<p role="status">{sent ? c.sent : w.saved}</p>{/if}
+    {#if saved || sent || moved}<p role="status">{moved ? m.moved : sent ? c.sent : w.saved}</p>{/if}
     <div class="split">
       <div class="group"><p class="hint">{acceptance ?? w.check}</p><h1>{w.games}</h1></div>
       {#if rows.length && adds}<Button onclick={add}>{w.add}</Button>{/if}
