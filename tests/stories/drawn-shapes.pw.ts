@@ -16,11 +16,11 @@ const box = async (page: Page, selector: string) => (await page.locator(selector
 
 /** Each room's column and heading, at an upright phone, a tablet and a computer. */
 const ROOMS = [
-  ["Studio/Store", "room ready", 760, "33.6px", "44.8px"],
-  ["Studio/Adding a game", "r-numbers", 1000, "33.6px", "44.8px"],
-  ["Studio/Adding a game", "check", 1180, "33.6px", "44.8px"],
-  ["Studio/Adding a game", "q-name", 760, "36.8px", "51.2px"],
-  ["Studio/Bring a fan", "fans", 760, "33.6px", "44.8px"],
+  ["Studio/Store", "room ready", 760, 33.6, 44.8],
+  ["Studio/Adding a game", "r-numbers", 1000, 33.6, 44.8],
+  ["Studio/Adding a game", "check", 1180, 33.6, 44.8],
+  ["Studio/Adding a game", "q-name", 760, 36.8, 51.2],
+  ["Studio/Bring a fan", "fans", 760, 33.6, 44.8],
 ] as const;
 
 for (const [title, name, width, small, large] of ROOMS)
@@ -34,8 +34,9 @@ for (const [title, name, width, small, large] of ROOMS)
       const language = await box(page, "[data-room-top] .lang");
       expect(Math.round(language.x + language.width)).toBe(viewport.width - side);
       if (name !== "q-name") expect(Math.round((await box(page, "[data-room-top] a")).x)).toBe(side);
-      await expect(heading).toHaveCSS("font-size", size);
-      expect((await heading.boundingBox())!.y).toBeGreaterThanOrEqual(row.y + row.height);
+      // Safari's engine gives 33.599998 for 33.6.
+      expect(await heading.evaluate(el => parseFloat(getComputedStyle(el).fontSize))).toBeCloseTo(size, 2);
+      expect(Math.round((await heading.boundingBox())!.y)).toBeGreaterThanOrEqual(Math.round(row.y + row.height));
       const inner = await page.locator(".studio").evaluate(el => el.clientWidth - 2 * parseFloat(getComputedStyle(el).paddingLeft));
       expect(Math.round(inner)).toBe(column);
     }
