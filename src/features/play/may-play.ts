@@ -1,5 +1,5 @@
 import { systemClock } from "../../lib/clock.ts";
-import { isTheirs, ownsAs, type Viewer } from "../accounts/accounts.browser.ts";
+import { editsAs, isTheirs, type Viewer } from "../accounts/accounts.browser.ts";
 
 export interface PlayViewer {
   userId: string;
@@ -49,7 +49,7 @@ export function mayPlay(game: PlayGame | null, viewer: PlayViewer | null, now = 
   if (!game) return { refused: "missing" };
   const basis = playBasis({ game, viewer });
   // Nobody checked the newest files yet, so they are for who acts for the maker. Someone who only sees a studio's numbers plays what is out.
-  const own = !!viewer && ownsAs(viewer).includes(game.makerUserId);
+  const own = !!viewer && editsAs(viewer).includes(game.makerUserId);
   const live = game.state === "live" && game.ageRating ? game.livePullId : null;
   const pullId = own && game.testPullId !== undefined ? game.testPullId : live;
   if (!pullId) return { refused: "missing" };
