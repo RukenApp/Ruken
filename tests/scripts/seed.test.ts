@@ -291,6 +291,7 @@ describe("a database that is not the preview's", () => {
       { email: { endsWith: "@preview.ruken.invalid" } },
       { email: { endsWith: "@example.com" } },
       { email: { endsWith: "@deleted.invalid" } },
+      { email: { endsWith: "@studio.invalid" } },
     ] } } });
   });
 });

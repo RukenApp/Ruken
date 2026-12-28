@@ -86,6 +86,12 @@ model User {
   playPasses   PlayPass[]
   playSessions PlaySession[]
 
+  // The studios feature: that this account is a studio, and the teams a person is on; declared in studios.prisma.
+  studio        Studio?        @relation("StudioAccount")
+  studios       StudioMember[] @relation("StudioPerson")
+  studioInvites StudioInvite[] @relation("StudioInvited")
+  studioAsks    StudioInvite[] @relation("StudioInviter")
+
   // What GitHub said this person can reach; declared in games.prisma.
   githubInstallations GitHubInstallation[]
 

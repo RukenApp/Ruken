@@ -774,7 +774,7 @@ it("lets an upload end while its account is being deleted, and neither waits for
 it("counts the page as done in Studio once a first photo is sent, and not when it was refused", async () => {
   const done = async () => (await studio({ request: new Request("https://example.test/make"), url: new URL("https://example.test/make"),
     setHeaders: () => {}, locals: { viewer: { userId: "member", handle: "member", name: "Member" },
-      root: { files, pictures: holds, links: fake } } } as never) as { pageDone: boolean }).pageDone;
+      root: { files, pictures: holds, links: fake, auth: { production: true } } } } as never) as { pageDone: boolean }).pageDone;
   expect(await done()).toBe(false);
   await edit(holds).banner(jpeg);
   expect(await done()).toBe(false);

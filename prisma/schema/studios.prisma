@@ -1,0 +1,60 @@
+// A studio that several people run (slice 4b). It is an account of its own that nobody signs in to, so its games, page, followers
+// and money are kept as any maker's are, and `Game.makerUserId` names it. A person's own account is their own studio: it has no
+// row here and no team.
+
+/// `numbers` sees numbers and reviews, and changes nothing.
+enum StudioRole {
+  owner
+  numbers
+}
+
+/// Says that this account is a studio.
+model Studio {
+  userId    String   @id
+  startedAt DateTime @db.Timestamptz
+
+  user    User           @relation("StudioAccount", fields: [userId], references: [id], onDelete: Restrict)
+  members StudioMember[]
+  invites StudioInvite[]
+}
+
+/// Someone on a studio's team. It always has an Owner while its account is active: the code holds the studio's row for each change.
+/// SQL: CHECK "StudioMember_self_check".
+model StudioMember {
+  studioId String
+  userId   String
+  role     StudioRole
+  /// On the studio's own page, once that lists its team.
+  shown    Boolean    @default(true)
+  joinedAt DateTime   @db.Timestamptz
+  /// The studio they work in now, on every device and in the terminal. With none, it is their own.
+  /// SQL: partial unique index "StudioMember_working_key" (one for a person).
+  working  Boolean    @default(false)
+  /// When someone else's leaving made them Owner. Their inbox tells them.
+  handedAt DateTime?  @db.Timestamptz
+
+  studio Studio @relation(fields: [studioId], references: [userId], onDelete: Restrict)
+  user   User   @relation("StudioPerson", fields: [userId], references: [id], onDelete: Restrict)
+
+  @@id([studioId, userId])
+  @@index([userId])
+}
+
+/// An invite that waits for a yes. A yes, a no or taking it back deletes it.
+/// SQL: CHECK "StudioInvite_self_check".
+model StudioInvite {
+  id       String     @id @default(cuid(2))
+  studioId String
+  userId   String
+  role     StudioRole
+  byId     String
+  at       DateTime   @db.Timestamptz
+
+  studio Studio @relation(fields: [studioId], references: [userId], onDelete: Restrict)
+  user   User   @relation("StudioInvited", fields: [userId], references: [id], onDelete: Restrict)
+  by     User   @relation("StudioInviter", fields: [byId], references: [id], onDelete: Restrict)
+
+  @@unique([studioId, userId])
+  @@index([userId])
+  @@index([byId])
+}

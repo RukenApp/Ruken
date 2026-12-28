@@ -110,8 +110,8 @@
           {:else if one.kind === "money"}
             <Row href={resolve(one.href as PathnameWithSearchOrHash)} title={one.title} line={one.line ? w.line(one.line, time) : time} {fresh} icon={one.icon} />
           {:else}
-            <Row title={Object.hasOwn(w.told, one.kind) ? w.told[one.kind] : w.toldOther} line={time} {fresh}
-              icon={one.kind.startsWith("message") ? "flag" : one.kind === "appeal_changed" ? "check" : "info"} />
+            <Row title={one.title ?? (Object.hasOwn(w.told, one.kind) ? w.told[one.kind as keyof typeof w.told] : w.toldOther)} line={time} {fresh}
+              icon={one.kind.startsWith("message") ? "flag" : ["appeal_changed", "joined"].includes(one.kind) || one.kind.endsWith("_back") ? "check" : "info"} />
           {/if}
         </div>
       {/each}

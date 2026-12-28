@@ -11,5 +11,5 @@ export const load: PageServerLoad = async event => {
   if (!page) error(400);
   const result = await makerReviews(event.locals.viewer!, slug, page.cursor);
   if (!result) error(404);
-  return { menu: false, slug, name, reviews: result.reviews, next: result.cursor };
+  return { menu: false, slug, name, reviews: result.reviews, next: result.cursor, looks: event.locals.studio?.role === "numbers" };
 };

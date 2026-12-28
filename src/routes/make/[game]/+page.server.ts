@@ -14,6 +14,8 @@ import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async event => {
   const { game, games, userId } = await owned(event, event.params.game, "private, no-store");
+  // They open nothing but its numbers and reviews, so an unfinished game has nothing for them yet.
+  if (event.locals.studio?.role === "numbers") return { menu: false, looks: true as const, game: roomGame(game) };
   if (game.state === "draft") {
     const next = firstUnanswered(game) ?? (await games.hasAgreed(userId) ? "check" : "agreement");
     redirect(303, "/make/" + game.slug + "/" + next);
@@ -32,5 +34,5 @@ export const load: PageServerLoad = async event => {
     game.state === "live" || game.state === "taken_off"
       ? fanSetting(event.locals.root, event.locals.viewer!, game.id).catch(cause => { failed(cause); return undefined; }) : undefined,
   ]);
-  return { menu: false, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, testing: game.state === "live" && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt), ...(fans && { fans }) };
+  return { menu: false, looks: false as const, game: roomGame(game), accepted, reason, waiting, fixes, byAi, look, store, awards, pulse, testing: game.state === "live" && eligible(game, new Date(systemClock.epochMs()), event.locals.root.opensAt), ...(fans && { fans }) };
 };

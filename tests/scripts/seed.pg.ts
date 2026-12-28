@@ -1189,8 +1189,9 @@ describe("the preview seed, on Postgres", () => {
     await db.query(`INSERT INTO "User" (id, name, email, "phoneNumber", "createdAt", "updatedAt") VALUES
       ('review', 'Review', 'review@preview.ruken.invalid', '+13125550199', now(), now()),
       ('older', 'Older', 'older@preview.ruken.invalid', '+14155550100', now() - interval '8 days', now()),
-      ('gone', 'Deleted', 'gone@deleted.invalid', NULL, now(), now())`);
-    const kept = async () => (await db.query(`SELECT * FROM "User" WHERE id IN ('review','gone') ORDER BY id`)).rows;
+      ('gone', 'Deleted', 'gone@deleted.invalid', NULL, now(), now()),
+      ('team', 'Fern Nights', 'studio-team@studio.invalid', NULL, now(), now())`);
+    const kept = async () => (await db.query(`SELECT * FROM "User" WHERE id IN ('review','gone','team') ORDER BY id`)).rows;
     const before = await kept();
     run("pnpm", ["seed:preview"]);
     expect(await kept()).toEqual(before);
