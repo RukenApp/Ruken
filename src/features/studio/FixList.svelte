@@ -9,6 +9,7 @@
   import GameAction from "./GameAction.svelte";
   import SendButton from "./SendButton.svelte";
   import { editPath, type Fix, type Game } from "./rooms.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { game, fixes, byAi = false, look }: { game: Game; fixes: Fix[]; byAi?: boolean; /** Where the ask to look again stands. */ look?: AppealState | null } = $props();
@@ -17,8 +18,8 @@
   let status = $state("rest");
 </script>
 
+<RoomTop href="/make" label={game.name} />
 <section id="sentback" class="studio rooms rk-solid" data-state={status === "sending" ? status : left ? "to-fix" : "all-fixed"}>
-  <a href={resolve("/make")}><Icon name="back" />{game.name}</a>
   <div class="columns">
     <div class="stack">
       <strong class="hint">{game.state === "live" ? w.returned : w.state.sentBack}</strong>

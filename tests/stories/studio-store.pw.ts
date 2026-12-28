@@ -127,8 +127,8 @@ test("after Send the heading is clear of the top row, wherever the page was scro
   await page.setViewportSize({ width: 1280, height: 480 });
   await open(page, "extra check and send");
   const send = page.getByRole("button", { name: "Send for a check" }), heading = page.getByRole("heading", { level: 1 });
-  // The app's top row lies over the page's top.
-  const row = parseFloat(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--top-row-height")));
+  // The top row lies over the page's top.
+  const row = (await page.locator("[data-room-top]").boundingBox())!.height;
   await page.route("**/extras/*/state", route => route.fulfill({ json: { ...(route.request().postDataJSON() as { shown: object }).shown, state: "waiting", words: "Waiting for a check" } }));
   await send.evaluate(one => window.scrollTo(0, one.getBoundingClientRect().bottom));
   expect((await heading.boundingBox())!.y).toBeLessThan(row);

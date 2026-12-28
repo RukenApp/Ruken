@@ -9,6 +9,7 @@
   import { pickStudiosWords } from "../../../lib/words/studios/index.ts";
   import { press, wrongOf } from "./press.ts";
   import type { StudioRow } from "../../studios/studios.browser.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
   import "./team.css";
 
@@ -31,8 +32,8 @@
 
 <svelte:window onpageshow={({ persisted }) => { if (persisted) location.reload(); }} />
 
+<RoomTop href="/make" label={w.team.back} />
 <section class="studio studios rk-solid" data-studio-switch data-state={busy ? "busy" : problem ? "failed" : "ready"}>
-  <a href={resolve("/make")}><Icon name="back" />{w.team.back}</a>
   <div class="group"><h1>{s.title}</h1><p class="hint">{s.line}</p></div>
   {#if problem}<FieldError text={problem} />{/if}
   <ul class="panel">

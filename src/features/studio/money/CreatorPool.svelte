@@ -1,11 +1,9 @@
 <!-- Linktree, studio.html#cpool -->
 <script lang="ts">
-  import { resolve } from "$app/paths";
   import Button from "../../../lib/ui/Button.svelte";
   import Chips from "../../../lib/ui/Chips.svelte";
   import ChoiceList from "../../../lib/ui/ChoiceList.svelte";
   import FieldError from "../../../lib/ui/FieldError.svelte";
-  import Icon from "../../../lib/ui/Icon.svelte";
   import Row from "../../../lib/ui/Row.svelte";
   import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
@@ -14,6 +12,7 @@
   import type { PoolDeal } from "../../money/creators.ts";
   import { ask, HOME, reasonOf, signInTo, type Said } from "./ask.ts";
   import { moneyFormat } from "./written.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   let { page, percents, splits, paid = false, visit = (path: string) => location.assign(path) }: {
@@ -56,8 +55,8 @@
   }
 </script>
 
+<RoomTop href={HOME} label={w.title} say={w.back} />
 <section class="studio rk-solid" data-pool={at} data-state={busy ? "busy" : failed ? "failed" : "ready"}>
-  <a href={resolve(HOME)}><Icon name="back" />{w.back}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{p.title}</h1>
     <p>{p.line}</p>

@@ -3,13 +3,13 @@
   import { untrack } from "svelte";
   import { resolve } from "$app/paths";
   import Switch from "../../lib/ui/Switch.svelte";
-  import Icon from "../../lib/ui/Icon.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { post } from "./answers.ts";
   import { cash } from "./extras.ts";
   import type { Game } from "./rooms.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   const periods = ["7d", "28d", "12m", "all"] as const;
@@ -62,8 +62,8 @@
   </div>
 {/snippet}
 
+<RoomTop href={base} label={game.name} />
 <section id="r-numbers" class="studio rooms rk-solid" data-state={figures.state}>
-  <a href={resolve(base)}><Icon name="back" />{game.name}</a>
   <h1>{r.numbers}</h1>
   <nav class="periods">
     {#each periods as period, i (period)}

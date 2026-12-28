@@ -56,6 +56,11 @@
   --title-sm: 1.4rem;
   --title-md: 1.9rem;
   --title-lg: 2.5rem;
+  /* The studio's headings: a room, a question and the Studio itself. */
+  --title-room: 2.8rem;
+  --title-question: 3.2rem;
+  --title-studio: 3.6rem;
+  --title-accepted: 4rem;
   --weight-text: 400;
   --weight-strong: 600;
   --line-tight: 1.15;
@@ -117,10 +122,7 @@
   --help-lit: #bfe3ff;
   --hint-wash: rgb(0 0 0 / 0.22);
   --switch-off: rgb(255 255 255 / 0.2);
-  --field-bg: rgb(255 255 255 / 0.94);
-  --field-ink: var(--felt-deep);
-  --field-quiet: #55635f;
-  --field-line: #c9d3cf;
+  --field-edge: rgb(255 255 255 / 0.22);
   --wrong: #ffaa9b;
   --keys-bg: #0b2421;
   --key: #17433d;
@@ -143,6 +145,11 @@
   --toast-bottom: 112px;
   --top-row-height: 80px;
   --talk-width: 760px;
+  /* The studio's own pages (studio.html .col and .two): one column, a wider one for numbers and a game's home, and the widest for a check. */
+  --room-width: 760px;
+  --room-width-tablet: 680px;
+  --room-width-wide: 1000px;
+  --room-width-check: 1180px;
   --reading-width: 64.25rem;
   --menu-item: 64px;
   --menu-item-wide: 88px;
@@ -216,6 +223,9 @@
   :root { --move-quick: 0ms; --move-card: 0ms; --move-toast: 0ms; --move-press: 0ms; --press-scale: 1; --focus-scale: 1; }
 }
 
+@media (min-width: 37.5625rem) and (orientation: portrait) { :root { --title-studio: 3.4rem; } }
+@media (max-width: 37.5rem) and (orientation: portrait) { :root { --title-room: 2.1rem; --title-question: 2.3rem; --title-studio: 3rem; --title-accepted: 2.4rem; } }
+@media (max-height: 31.25rem) and (orientation: landscape) { :root { --title-room: 2rem; --title-question: 2.1rem; --title-studio: 1.9rem; --title-accepted: 2.4rem; --room-width: 820px; } }
 @media (max-width: 37.5rem) and (orientation: portrait) { :root { --site-row: 64px; --site-edge: 16px; --site-gap: 44px; } }
 @media (max-height: 31.25rem) and (orientation: landscape) { :root { --site-row: 56px; --site-edge: 24px; --site-gap: 40px; } }
 @media (min-width: 62.5rem) { :root { --site-row: 0px; } }
@@ -249,14 +259,22 @@ body { margin: 0; font-family: var(--font-text); color: var(--chalk); background
 /* A field's box (components.md section 5), named once so every field draws the same: while it holds the caret it shows
    the page's thin typing line (game.html body.typing .area); the white ring and its glow follow the box, never the bare
    input, and show only for keys and the pad, not for a press or a tap (src/lib/pad/input-way.ts). A wrong field keeps
-   its red line. */
+   its red line. The box is the card's green with light words (owner, 2026-12-27); inside a green panel the panel names
+   the page's own colour as `--field-bg`, so the box still stands out. A maker's page brings its own colours. */
+.rk-field { background: var(--field-bg, var(--pg-card)); color: var(--field-ink, var(--pg-text)); box-shadow: inset 0 0 0 var(--line) var(--field-edge); }
+.rk-field::placeholder, .rk-field ::placeholder, .rk-field .quiet { color: var(--field-quiet, var(--pg-soft)); opacity: 1; }
+/* The mockups draw these boxes white: signing in, the settings cards, a member's page editor, a card payment, and the
+   searches for a friend, a language and help. */
+/* A card starts again from its own felt, whatever it was opened from. */
+:where(dialog) { --field-bg: initial; --field-ink: initial; --field-quiet: initial; --field-edge: rgb(255 255 255 / 0.22); --field-divide: initial; --field-on: initial; }
+.rk-light-fields { --field-bg: rgb(255 255 255 / 0.94); --field-ink: var(--felt-deep); --field-quiet: #55635f; --field-edge: transparent; --field-divide: #c9d3cf; --field-on: var(--pg-main); }
 .rk-field :is(input, textarea):focus-visible, textarea.rk-field:focus-visible { outline: none; box-shadow: none; }
-.rk-field:is(:focus, :has(:is(input, textarea):focus)) { box-shadow: inset 0 0 0 var(--line) var(--pg-main); }
+.rk-field:is(:focus, :has(:is(input, textarea):focus)) { box-shadow: inset 0 0 0 var(--line) var(--field-on, var(--pg-accent)); }
 :root:is(:not([data-way="pointer"]), [data-pad="on"]) .rk-field:is(:focus-visible, :has(:is(input, textarea):focus-visible)) {
   outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap);
-  box-shadow: inset 0 0 0 var(--line) var(--pg-main), 0 0 0 calc(var(--ring-width) * 3) var(--ring-glow);
+  box-shadow: inset 0 0 0 var(--line) var(--field-on, var(--pg-accent)), 0 0 0 calc(var(--ring-width) * 3) var(--ring-glow);
 }
-:root:is(:not([data-way="pointer"]), [data-pad="on"]) .rk-solid .rk-field:is(:focus-visible, :has(:is(input, textarea):focus-visible)) { box-shadow: inset 0 0 0 var(--line) var(--pg-main); }
+:root:is(:not([data-way="pointer"]), [data-pad="on"]) .rk-solid .rk-field:is(:focus-visible, :has(:is(input, textarea):focus-visible)) { box-shadow: inset 0 0 0 var(--line) var(--field-on, var(--pg-accent)); }
 .rk-field.rk-field:is([aria-invalid="true"], :has([aria-invalid="true"])) { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
 
 /* While the gamepad keyboard is up (GamepadKeyboard), a page leaves room under its last field and scrolls a field into

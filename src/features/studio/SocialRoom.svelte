@@ -8,6 +8,7 @@
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { loadPostReport } from "../actions/actions.browser.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { slug, name, kind, next, state: phase, children }: {
@@ -22,11 +23,9 @@
   }
 </script>
 
+<RoomTop href={"/make/" + slug} label={name} />
 <section class="studio social rk-solid" data-social={kind} data-state={phase}>
-  <header class="group">
-    <a href={resolve("/make/[game]", { game: slug })}><Icon name="back" />{name}</a>
-    <h1>{kind === "review" ? w.reviews : w.talks}</h1>
-  </header>
+  <h1>{kind === "review" ? w.reviews : w.talks}</h1>
   {#if phase === "empty"}<p class="panel">{kind === "review" ? w.noReviews : w.noTalks}</p>{/if}
   {@render children(flag)}
   {#if next}<a href={resolve("/make/" + slug + "/" + kind + "s?cursor=" + encodeURIComponent(next))}>{w.more}<Icon name="next" /></a>{/if}

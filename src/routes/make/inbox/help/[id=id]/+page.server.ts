@@ -12,5 +12,5 @@ export const load: PageServerLoad = async event => {
   const [thread, aiChecks] = await Promise.all([threadForMaker(userId, event.params.id), checksMessages(event.locals.root.looker)]);
   if (!thread) error(404);
   const title = pickMakerWords((await event.parent()).languages).inbox.title;
-  return { thread, aiChecks, title, now: systemClock.epochMs(), menu: true, backTo: "/make/inbox" };
+  return { thread, aiChecks, title, now: systemClock.epochMs(), menu: true, topRow: true, backTo: "/make/inbox" };
 };

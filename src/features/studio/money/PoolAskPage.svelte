@@ -1,9 +1,7 @@
 <!-- Linktree, studio.html#cpool -->
 <script lang="ts">
-  import { resolve } from "$app/paths";
   import Button from "../../../lib/ui/Button.svelte";
   import FieldError from "../../../lib/ui/FieldError.svelte";
-  import Icon from "../../../lib/ui/Icon.svelte";
   import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickMoneyPageWords } from "../../../lib/words/moneypages/index.ts";
@@ -11,6 +9,7 @@
   import type { PoolDeal } from "../../money/creators.ts";
   import { ask as send, HOME, reasonOf, signInTo } from "./ask.ts";
   import { moneyFormat } from "./written.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
   let { page, opens = true, paid = false, visit = (path: string) => location.assign(path) }: {
@@ -43,8 +42,8 @@
   }
 </script>
 
+<RoomTop href={opens ? HOME : "/studio"} label={opens ? w.title : w.studioName} say={opens ? w.back : w.studio} />
 <section class="studio rk-solid" data-pool={ask.yours ? "asked" : "to-answer"} data-state={busy ? "busy" : problem && problem !== "missing" ? "failed" : "ready"}>
-  <a href={resolve(opens ? HOME : "/studio")}><Icon name="back" />{opens ? w.back : w.studio}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{open && !ask.yours ? pool.wants(maker) : pool.title}</h1>
     {#if open}<p>{pool.first}</p>{/if}

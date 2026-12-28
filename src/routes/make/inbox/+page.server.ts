@@ -25,7 +25,7 @@ export const load: PageServerLoad = async event => {
   const query = studioQuery(event.url.searchParams);
   if (!query) error(400);
   const { languages } = await event.parent(), title = pickMakerWords(languages).inbox.title;
-  const page = { title, show: query.show, menu: true, backTo: "/studio" };
+  const page = { title, show: query.show, menu: true, topRow: true, backTo: "/studio" };
   try {
     // Money is on the first page, as the news is.
     const [inbox, money] = await Promise.all([forMaker(userId, query), query.cursor ? { notices: [], failed: false, canPass: false } : moneyNotices(event.locals, userId, languages, pool)]);
