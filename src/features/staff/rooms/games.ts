@@ -103,7 +103,7 @@ export const decideGame: PressRun = async (access, body) => {
   const seen = game.changedAt?.toISOString();
   const reason = typeof body.reason === "string" ? body.reason : "";
   switch (body.do) {
-    case "look": return Response.json(await checks.look(press, game, body.runs !== false));
+    case "look": return Response.json(await checks.look(press, game, body.runs === true));
     case "accept": return Response.json(await checks.decide(press, game, { do: "accept", seen }));
     case "send-back": return Response.json(await checks.decide(press, game, { do: "send-back", parts: fixes(body.parts), seen }));
     case "take-down": return Response.json(await checks.decide(press, game, { do: "take-down", reason, seen }));
@@ -127,7 +127,7 @@ export const decideListing: PressRun = async (access, body, { params }) => {
   if (typeof version !== "number") throw new GameError(words.changed, 409);
   const limited = await tooMany(access);
   if (limited) return limited;
-  if (body.do === "look") return Response.json(await checks.lookListing(press, id, version, body.runs !== false));
+  if (body.do === "look") return Response.json(await checks.lookListing(press, id, version, body.runs === true));
   if (decision === "accepted") return Response.json(await checks.decideListing(press, id, { version, decision }));
   if (decision !== "sent_back") throw new GameError(words.action);
   if (!Array.isArray(reasons) || !reasons.every(reason => typeof reason === "string") || note !== null && typeof note !== "string")
