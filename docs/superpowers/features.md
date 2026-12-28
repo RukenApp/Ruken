@@ -521,7 +521,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ### M. Privacy and closeout
 
 - `tests/journeys/legal.pw.ts` › `Privacy explains member pages, friend activity and limits`
-- Keyboard and gamepad journeys are listed with the controls they exercise in B, G and I. The owner read Cookies and Privacy on 2026-12-28 (Gate 6).
+- Keyboard and gamepad journeys are listed with the controls they exercise in B, G and I. The owner read the Cookies and Privacy lines that waited for Gate 6 on 2026-12-28.
 
 ## Staff (slice 8)
 
