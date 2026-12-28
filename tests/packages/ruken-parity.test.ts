@@ -356,7 +356,7 @@ it("writes a game's languages and sends them for a check through the CLI and MCP
       ["languages add pond fr", "add_language", { language: "fr" }, [{ method: "POST", path: base, body: { language: "fr" } }], shown],
       ["languages translate pond fr", "translate_language", { language: "fr" }, [{ method: "POST", path: one + "/translate", body: {} }], shown],
       ["languages say pond fr 3 Chapeaux", "write_language_line", { language: "fr", line: 3, words: "Chapeaux" }, [read, { method: "PATCH", path: one, body: { from: "Hats", to: "Chapeaux" } }], "Hats\n  Chapeaux\n" + shown],
-      ["languages looks-right pond fr 2", "approve_language_line", { language: "fr", line: 2 }, [read, { method: "PATCH", path: one, body: { from: "Wet" } }], shown],
+      ["languages looks-right pond fr 2", "approve_language_line", { language: "fr", line: 2 }, [read, { method: "PATCH", path: one, body: { from: "Wet" } }], "Wet\n  Mouillé\n" + shown],
       ["languages send pond fr", "send_language", { language: "fr" }, [read, { method: "POST", path: one + "/send", body: { seen: row.seen } }], `${shown}\n${said}\nNow: Waiting for a check${asked}`],
       ["languages take-off pond fr", "take_language_off", { language: "fr" }, [{ method: "POST", path: one + "/take-off", body: {} }], shown],
       ["languages remove pond fr", "remove_language", { language: "fr" }, [{ method: "DELETE", path: one, body: {} }], "Deleted. What players read stays."],

@@ -10,6 +10,7 @@ import { forMaker } from "../../../src/features/gethelp/gethelp.ts";
 import { makingAchievements } from "../../../src/features/kit/kit.ts";
 import { actingAt, answerInvite, handOf, invite, leaveStudio, removeMember, setRole, startStudio, teamView } from "../../../src/features/studios/studios.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
+import { POST as ok } from "../../../src/routes/api/make/[game]/ok/+server.ts";
 import { POST as state } from "../../../src/routes/api/make/[game]/state/+server.ts";
 import { sendVersion } from "../../../src/routes/api/new-version.server.ts";
 import { sendGame } from "../../../src/routes/api/send-game.server.ts";
@@ -340,6 +341,11 @@ it("takes a yes only to someone else's work, as it was on the screen", () => ins
   await leos().askOwner(slug, fern);
   const { changedAt } = await ofGame(mias());
   clock.advance(1000);
+  // A language or an achievement nobody can name is refused, and isn't taken for the game's own page.
+  const url = new URL("https://ruken.test/api/make/" + slug + "/ok"), answer = (more: object) => ok({ url, params: { game: slug }, request: new Request(url, { method: "POST", headers: { origin: url.origin }, body: JSON.stringify({ say: "back", words: "No", ...more }) }),
+    locals: { root: { files }, person: { userId: "mia" }, viewer: { userId: fern }, studio: { id: fern, role: "owner" } } } as never);
+  for (const more of [{ language: 7 }, { language: null }, { award: 7 }]) expect((await answer(more)).status, JSON.stringify(more)).toBe(400);
+  expect(await askedOf(await ofGame(mias()))).toMatchObject({ ask: { back: null } });
   await mias().sendBackAsk(slug, fern, "Not yet.");
   // Another Owner had it open before it went back.
   await expect(yes(changedAt)).rejects.toMatchObject({ status: 409, message: "It changed while you were looking. Look at it again." });

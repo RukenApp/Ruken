@@ -1,6 +1,7 @@
 // What a maker writes about their game goes to our AI through the Translator, never straight to a vendor. It answers words for the maker to
 // look at: nothing it wrote reaches a player before the maker and then a person at Ruken said yes. No vendor is built: production hands out
-// `off`, and there makers write each line themselves.
+// `off`, and there makers write each line themselves. A game may ask 20 times a day, and nothing adds up `costMicros` yet: a vendor needs a
+// limit on what all games together cost first.
 import type { Service } from "./ai-cost.ts";
 
 export interface TranslationAsk {

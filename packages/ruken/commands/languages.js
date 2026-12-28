@@ -30,11 +30,14 @@ async function run(args, ctx) {
     language.lines.forEach((each, at) => ctx.out(plain(words.line(at + 1, each))));
   };
   const one = path + "/" + segment(code.trim(), usage);
-  /** A line by the number it has in `languages show`, which is how the English it stands for is found. @param {string} number */
-  const line = async number => {
-    const at = /^[1-9]\d{0,3}$/.test(number) && (await found()).lines[Number(number) - 1];
-    if (!at) throw new Told(words.noLine);
-    return at.from;
+  /** Lines by the numbers they have in `languages show`, all read at once, so one that moves meanwhile isn't another. @param {string[]} numbers */
+  const pick = async numbers => {
+    const { lines } = await found();
+    return numbers.map(number => {
+      const at = /^[1-9]\d{0,3}$/.test(number) && lines[Number(number) - 1];
+      if (!at) throw new Told(words.noLine);
+      return at;
+    });
   };
   /** @param {Language} saved */
   const told = saved => ctx.out(plain(words.row(saved)));
@@ -42,14 +45,18 @@ async function run(args, ctx) {
   if (action === "show" && !rest.length) read(await found());
   else if (action === "add" && !rest.length) told(await askOrTell(ctx, "POST", path, { json: { language: code } }));
   else if (action === "say" && rest.length === 2) {
-    const [number = "", to = ""] = rest, from = await line(number);
+    const [number = "", to = ""] = rest, from = (await pick([number]))[0]?.from ?? "";
     const saved = await askOrTell(ctx, "PATCH", one, { json: { from, to } });
     ctx.out(plain(words.said(from, to)));
     told(saved);
   } else if (action === "looks-right" && rest.length) {
     /** @type {Language | undefined} */
     let saved;
-    for (const number of rest) saved = await askOrTell(ctx, "PATCH", one, { json: { from: await line(number) } });
+    for (const { from, to } of await pick(rest)) {
+      saved = await askOrTell(ctx, "PATCH", one, { json: { from } });
+      // An update that came out since they looked moves the numbers, so it says which line this was.
+      ctx.out(plain(words.said(from, to ?? "")));
+    }
     if (saved) told(saved);
   } else if (action === "send" && !rest.length) {
     // In a studio someone else may have written it, so what goes is what is shown here, and nothing that came after it.

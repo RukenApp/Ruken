@@ -17,7 +17,8 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
     const { say, seen, words, award, language } = await bodyOf(request), at = seenIn(seen);
     if (say === "yes" && at !== undefined) return sendGame(locals.root, games, game, at, true);
     if (say !== "back") throw new GameError(pickMakerWords("en").questions.invalid);
-    if (typeof language === "string") return makingLanguages(game, locals.root).sendBackAsk(language, words);
+    if (language !== undefined && typeof language !== "string") throw new GameError(pickMakerWords("en").questions.invalid);
+    if (language !== undefined) return makingLanguages(game, locals.root).sendBackAsk(language, words);
     if (award === undefined) return games.sendBackAsk(game.slug, game.makerUserId, words);
     if (typeof award !== "string") throw new GameError(pickMakerWords("en").questions.invalid);
     return makingAchievements(game).sendBackAsk({ id: award }, words);

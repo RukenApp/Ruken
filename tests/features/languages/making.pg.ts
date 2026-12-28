@@ -190,9 +190,35 @@ it("lets our AI write what nobody wrote, for the maker to look at", () => inside
   await making.remove("de");
   await later();
   expect(await db.languageDraft.count({ where: { gameId: id, code: "de" } })).toBe(0);
-  // So often a day for one game.
-  for (let n = 0; n < 20; n++) await making.translate("fr").catch(() => undefined);
-  await expect(making.add("it")).rejects.toMatchObject({ status: 429 });
+}));
+
+it("asks our AI about one game 20 times a day, and then leaves a new language to its maker", () => inside(async () => {
+  const { making, later } = await studio({ name: "fake", translate: async () => ({ got: "down", costMicros: 0 }) });
+  await making.add("fr");
+  await later();
+  // One with nothing to translate isn't an ask.
+  await making.add("de");
+  await later();
+  await write(making, "de");
+  for (let n = 0; n < 25; n++) await making.translate("de");
+  for (let n = 0; n < 18; n++) { expect(await making.translate("fr")).toMatchObject({ translating: true }); await later(); }
+  await expect(making.translate("fr")).rejects.toMatchObject({ status: 429 });
+  expect(await making.add("it")).toMatchObject({ code: "it", translating: false, lines: [{ to: null }, { to: null }, { to: null }] });
+  expect((await making.say("it", { from: "Rain", to: "Pioggia" })).lines[1]).toMatchObject({ to: "Pioggia", seen: true });
+}));
+
+it("keeps what players still see of an achievement that was retired and an extra that is out of the store", () => inside(async () => {
+  const { making, id, slug } = await studio();
+  const words = [...Object.entries(FRENCH).map(([from, to]) => ({ from, to })), { from: "Win", to: "Gagner" }, { from: "Win once.", to: "Gagne une fois." }, { from: "Hat", to: "Chapeau" }, { from: "A hat.", to: "Un chapeau." }, { from: "Gone", to: "Parti" }];
+  await db.gameLanguage.create({ data: { gameId: id, code: "fr", words, acceptedAt: at } });
+  await db.gameAchievement.create({ data: { gameId: id, code: "win", title: "Win", description: "Win once.", position: 1, retired: true } });
+  await db.gameExtra.create({ data: { gameId: id, code: "hat", kind: "keep", name: "Hat", says: "A hat.", priceCents: 199, version: 1, position: 1, acceptedAt: at, offAt: at } });
+  expect((await making.list())[0]!.lines.map(({ from }) => from)).toEqual(Object.keys(FRENCH));
+  await making.say("fr", { from: "Rain", to: "Averse" });
+  await making.send("fr");
+  await decide((await db.languageDraft.findFirstOrThrow({ where: { gameId: id } })).id, yes());
+  const { words: now } = (await spokenFor(slug, ["fr"]))!;
+  expect(["Rain", "Win", "Win once.", "Hat", "A hat.", "Gone"].map(from => now.get(from))).toEqual(["Averse", "Gagner", "Gagne une fois.", "Chapeau", "Un chapeau.", undefined]);
 }));
 
 it("asks an Owner before a language of someone who can edit goes for a check", () => inside(async () => {

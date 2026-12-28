@@ -1,19 +1,9 @@
-import { captureException } from "@sentry/sveltekit";
 import { error } from "@sveltejs/kit";
 import { gamePage } from "../../../features/games/games.ts";
 import { reportsOpen } from "../../../features/kit/kit.ts";
-import { pageIn, spokenFor } from "../../../features/languages/languages.ts";
+import { pageIn } from "../../../features/languages/languages.ts";
+import { inTheirs } from "../../api/their-language.server.ts";
 import type { LayoutServerLoad } from "./$types";
-
-/** The game's words in this person's language. A page whose translation can't be read is still a page, in English. */
-async function inTheirs(slug: string, wanted: readonly string[]) {
-  try {
-    return await spokenFor(slug, wanted);
-  } catch (cause) {
-    captureException(cause);
-    return null;
-  }
-}
 
 export const load: LayoutServerLoad = async ({ locals, params, setHeaders, url, parent }) => {
   setHeaders({ "cache-control": "private, no-store" });

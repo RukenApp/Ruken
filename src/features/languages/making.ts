@@ -82,21 +82,30 @@ export function makingLanguages(owner: MakerGame, root: Pick<AppRoot, "auth" | "
   function usable(value: unknown, line: MyLine) {
     try { return written(value, line); } catch { return null; }
   }
+  const busy = (at: Date | null | undefined) => !!at && clock.epochMs() - +at < AI_LATE_MS;
   /** Says that our AI is at work on a language, unless it already is or has nothing to write. The answer is what to ask it. */
   async function start(kept: LanguageStore, code: string) {
     const { row, sources } = await found(kept, code), lines = linesOf(sources, row.live ?? [], row.draft?.lines ?? null);
-    const at = row.draft?.askedAiAt, busy = !!at && clock.epochMs() - +at < AI_LATE_MS;
-    if (!ai || busy || lines.every(({ to }) => to !== null)) return null;
+    if (busy(row.draft?.askedAiAt) || lines.every(({ to }) => to !== null)) return null;
     const id = row.draft?.id ?? await kept.add(code, startFrom(row.live!), row.id), askedAt = now();
     await kept.asking(id, askedAt);
     return () => ask(id, code, askedAt, lines);
   }
-  /** Runs a change and then asks our AI, so it never answers before the change is kept. */
-  async function andAsk(work: (kept: LanguageStore) => Promise<void>, code: string) {
-    if (ai && !await mayAskAi(owner.id, clock)) throw new GameError(w.often, 429);
+  /** Whether there is something to ask our AI about this language now. Only then does an ask count. */
+  async function hasWork(code: string) {
+    const { rows, text: says } = await languagesFor(owner.id, shown), row = rows.find(one => one.code === code);
+    return !busy(row?.draft?.askedAiAt) && linesOf(sourcesOf(says), row?.live ?? [], row?.draft?.lines ?? null).some(({ to }) => to === null);
+  }
+  /**
+   * Runs a change and then asks our AI, so it never answers before the change is kept. Once it was asked as often as it may be today, a
+   * language that is being `added` still comes, for the maker to write.
+   */
+  async function andAsk(work: (kept: LanguageStore) => Promise<void>, code: string, added: boolean) {
+    const wants = ai && await hasWork(code), may = wants && await mayAskAi(owner.id, clock);
+    if (wants && !may && !added) throw new GameError(w.often, 429);
     const { go, view: after } = await change(async kept => {
       await work(kept);
-      const go = await start(kept, code);
+      const go = may ? await start(kept, code) : null;
       return { go, view: await one(kept, code) };
     });
     go?.();
@@ -117,12 +126,12 @@ export function makingLanguages(owner: MakerGame, root: Pick<AppRoot, "auth" | "
         if (rows.some(row => row.code === code)) throw new GameError(w.twice(nativeName(code)), 409);
         if (!sourcesOf(says).length) throw new GameError(w.nothing, 409);
         await kept.add(code, []);
-      }, code);
+      }, code, true);
     },
     /** Our AI writes every line that has no words yet, in a language that is here already. */
     translate(code: string) {
       if (!ai) throw new GameError(w.noAi, 409);
-      return andAsk(async kept => { notWaiting((await found(kept, code)).row.draft); }, code);
+      return andAsk(async kept => { notWaiting((await found(kept, code)).row.draft); }, code, false);
     },
     /**
      * One line as the maker says it, or with no words of their own the one that is there, looked at and right. `from` is the English they

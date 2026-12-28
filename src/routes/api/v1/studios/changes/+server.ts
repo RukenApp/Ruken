@@ -59,7 +59,8 @@ export const POST = api(async event => {
     return Response.json({ said: w.cli.ok(game.name) });
   }
   if (what !== "send-back") return problem(400, pickMakerWords("en").questions.invalid);
-  if (typeof language === "string") await makingLanguages(game, event.locals.root).sendBackAsk(language, words);
+  if (language !== undefined && typeof language !== "string") return problem(400, pickMakerWords("en").questions.invalid);
+  if (language !== undefined) await makingLanguages(game, event.locals.root).sendBackAsk(language, words);
   else if (achievement === undefined) await games.sendBackAsk(game.slug, game.makerUserId, words);
   else if (typeof achievement === "string") await makingAchievements(game).sendBackAsk({ code: achievement }, words);
   else return problem(400, pickMakerWords("en").questions.invalid);

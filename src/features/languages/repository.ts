@@ -25,15 +25,16 @@ export async function languageOf(slug: string, codes: readonly string[]) {
 /** What a player can meet of a game's own now: `awards` where one can be earned, and `sells` where one can buy. */
 export interface Shown { awards: boolean; sells: boolean }
 
-/** What a game says now, and everything it ever said that a player can still find, so an older update keeps its translation. */
+/** What a game says now, and everything it ever said that a player can still find, so an older update keeps its translation, and so does what someone earned or bought before it was gone. */
 async function textIn(tx: Prisma.TransactionClient, gameId: string, { awards, sells }: Shown): Promise<{ text: GameText; said: Set<string> }> {
   const game = await tx.game.findUniqueOrThrow({ where: { id: gameId }, select: { about: true, oneLine: true,
     updates: { where: { waiting: false }, orderBy: [{ publishedAt: "desc" }, { id: "asc" }], select: { title: true, body: true } },
-    achievements: { where: { retired: false }, orderBy: [{ position: "asc" }, { id: "asc" }], select: { title: true, description: true } },
-    extras: { where: { offAt: null }, orderBy: [{ position: "asc" }, { id: "asc" }], select: { name: true, says: true } } } });
+    achievements: { orderBy: [{ position: "asc" }, { id: "asc" }], select: { title: true, description: true, retired: true } },
+    extras: { orderBy: [{ position: "asc" }, { id: "asc" }], select: { name: true, says: true, offAt: true } } } });
   const about = game.about ?? game.oneLine;
   return {
-    text: { about, updates: game.updates.slice(0, UPDATES), achievements: awards ? game.achievements : [], extras: sells ? game.extras : [] },
+    text: { about, updates: game.updates.slice(0, UPDATES), achievements: awards ? game.achievements.filter(award => !award.retired) : [],
+      extras: sells ? game.extras.filter(extra => !extra.offAt) : [] },
     said: new Set([about ?? "", ...game.updates.flatMap(post => [post.title, post.body]), ...game.achievements.flatMap(award => [award.title, award.description]),
       ...game.extras.flatMap(extra => [extra.name, extra.says])]),
   };
