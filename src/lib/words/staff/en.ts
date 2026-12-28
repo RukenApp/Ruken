@@ -464,6 +464,9 @@ export const words = {
       gone: "We can't show it here. It was deleted, or only the owner can see it now. You can still send the message.",
       danger: "In danger now? Call 911.", show: "Show what 911 needs", showing: "Opening…", phone: "Phone", noPhone: "No phone number", email: "Email", place: "Lives in", noPlace: "Not known",
       after: "Say first where they live, and ask to be passed on. After the call, tell the owner. Then add a note to their account: who you called, when, and what you shared.",
+      // For someone who lives where 911 can't send help.
+      abroad: { danger: "In danger now? 911 can't send help there. Tell the owner now.", show: "Show how to find them",
+        after: "Tell the owner now. Then ask the police in that country to check on them. Say where they live, what they wrote and when. Then add a note to their account: who you called, when, and what you shared." },
       send: "Send them our message", sending: "Send this message?", private: "It goes to their inbox. Only they can read it.", close: "No message needed",
       sent: "Sent. It's in their inbox. Look again tomorrow.", left: "Done. We sent no message.",
       took: "Taken down. We told them why. You can still send the message.", locked: "Locked. Tell the owner now. You can still send the message.",
@@ -1009,7 +1012,8 @@ export const words = {
       // Section 20 of the AI moderation spec. It shows here once the owner has said yes to it.
       care: { title: "Someone in danger", steps: [
         "Look now, before anything but Child safety. Can't do it now? Tell a Lead or the owner at once.",
-        "Could their life be in danger now? Call 911 at once, at any hour. You don't need anyone's yes.",
+        "Look at where they live first. 911 can't send help to another country. If they live outside the United States and Canada and their life could be in danger, tell the owner at once, and ask that country's police to check on them.",
+        "Could their life be in danger now, in the United States or Canada? Call 911 at once, at any hour. You don't need anyone's yes.",
         "That is when they say that they're doing it now or have hurt themselves, that they have a plan and what they need for it or a time, or that this is goodbye.",
         "On the call, say first which state or province they live in, and ask to be passed on. Say what they wrote and when, and give their phone number or email. We have no home address.",
         "Then tell the owner, and add a note to their account: who you called, when, and what you shared. Someone in Canada must be told in writing what we shared, and the owner says who does that.",

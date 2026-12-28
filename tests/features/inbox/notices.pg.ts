@@ -81,10 +81,10 @@ it("holds our message about help lines for its one reader, once staff sent it, w
     { ...card, id: "waits", thingId: "reply/three", decidedAt: null, decidedById: null }, { ...card, id: "scam", kind: "reply", thingId: "four", reason: "scam", decision: "taken_down" }] });
   await db.inboxState.create({ data: { userId: "moss", changedAt: now, pingAnswers: false, pingPlaytests: false, pingWishlist: false, pingUpdates: false, pingLikes: false } });
   const row = { key: "care:sent", at: now.toISOString(), kind: "care", name: null, photoKey: null, href: null, game: null, slug: null, targetId: null, n: 1 };
-  expect(await member()).toEqual([{ ...row, extra: { canada: false } } as never]);
+  expect(await member()).toEqual([{ ...row, extra: { country: null } } as never]);
   expect([await counts(), await studio(), await member(other), await counts(other)]).toEqual([[1, 0], [], [], [0, 0]]);
   await db.user.update({ where: { id: "moss" }, data: { countryCode: "CA", regionCode: "ON" } });
-  try { expect(await member()).toEqual([{ ...row, extra: { canada: true } } as never]); }
+  try { expect(await member()).toEqual([{ ...row, extra: { country: "CA" } } as never]); }
   finally { await db.user.update({ where: { id: "moss" }, data: { countryCode: null, regionCode: null } }); }
 }));
 
