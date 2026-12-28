@@ -6,7 +6,7 @@ import { mayPost, talkRepository, talksOf } from "../../../features/talks/talks.
 
 export async function access(slug: string, { viewer }: App.Locals): Promise<Access> {
   if (!viewer) return "signed-out";
-  if ((await pageActions(slug, viewer.userId))?.own) return "rest";
+  if ((await pageActions(slug, viewer))?.own) return "rest";
   const game = await talkRepository().game(viewer, slug);
   return game && mayPost(false, (await playedSecondsOf(viewer.userId, game.id)).seconds) ? "rest" : "cant-yet";
 }

@@ -220,7 +220,7 @@ it("runs the CLI from sign-in through review, live changes, removal and sign-out
         if (command === "github connect" && !approved && out.includes("/make/github")) {
           await databasePerRequest(() => db.prisma, () => {})({ event: {} as never, resolve: async () => {
             const link = await startGitHub(root, userId, new URLSearchParams());
-            expect(await finishGitHub(root, userId, new URL(link, origin).searchParams)).toBe("/make");
+            expect(await finishGitHub(root, [userId], new URL(link, origin).searchParams)).toBe("/make");
             return new Response();
           } });
           approved = true;
@@ -787,7 +787,7 @@ it("runs npx ruken mcp over stdio from draft to live, keeping personal actions i
     }
     await databasePerRequest(() => db.prisma, () => {})({ event: {} as never, resolve: async () => {
       const link = await startGitHub(root, owner, new URLSearchParams());
-      expect(await finishGitHub(root, owner, new URL(link, origin).searchParams)).toBe("/make");
+      expect(await finishGitHub(root, [owner], new URL(link, origin).searchParams)).toBe("/make");
       return new Response();
     } });
     expect(await call("github_status", {})).toContain("3 game folders");

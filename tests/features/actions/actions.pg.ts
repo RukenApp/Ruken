@@ -33,15 +33,15 @@ afterAll(async () => { await database?.stop(); });
 
 it("shows only an active listed maker’s handle and identifies the game owner", () => inside(async () => {
   const handle = MAKERS[0].handle;
-  expect(await pageActions(slug, pixel)).toMatchObject({ own: true, handle });
-  expect(await pageActions(slug, two)).toMatchObject({ own: false, handle });
+  expect(await pageActions(slug, { userId: pixel, ageBand: "adult" })).toMatchObject({ own: true, handle });
+  expect(await pageActions(slug, { userId: two, ageBand: "adult" })).toMatchObject({ own: false, handle });
   expect(await pageActions(slug, undefined)).toEqual({
     own: false, handle, following: false, updates: false, wishlisted: false, reposted: false,
   });
   const listed = (listed: boolean) => db().makerPage.update({ where: { userId: pixel }, data: { listed } });
   try {
     await listed(false);
-    expect(await pageActions(slug, two)).toMatchObject({ own: false, handle: null });
+    expect(await pageActions(slug, { userId: two, ageBand: "adult" })).toMatchObject({ own: false, handle: null });
     await listed(true);
     await db().user.update({ where: { id: pixel }, data: { status: "pending_deletion" } });
     expect(await pageActions(slug, undefined)).toMatchObject({ own: false, handle: null });

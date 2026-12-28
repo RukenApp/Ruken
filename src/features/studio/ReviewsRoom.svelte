@@ -11,7 +11,8 @@
   import { writer } from "../talks/talks.browser.ts";
   import SocialRoom from "./SocialRoom.svelte";
 
-  let { slug, name, reviews, next, initial, failed = false }: {
+  let { slug, name, reviews, next, initial, failed = false, looks = false }: {
+    /** They can't answer or report here. */ looks?: boolean;
     slug: string; name: string; reviews: Review[]; next?: string | null; initial?: Review; failed?: boolean;
   } = $props();
   const words = getWords(), w = pickMakerWords(words.locale).social;
@@ -51,7 +52,7 @@
             </Button>
             <Button variant="quiet" state={phase === "sending" ? "disabled" : "rest"} onclick={() => edit()}>{w.cancel}</Button>
           </div>
-        {:else}
+        {:else if !looks}
           <div class="split">
             {#if !answer?.hidden}
               <Button state={editing ? "disabled" : "rest"} onclick={() => edit(row)}>{answer ? w.change : w.answer}</Button>

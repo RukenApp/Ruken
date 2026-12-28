@@ -9,7 +9,8 @@
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
-  let { visit = (path: string) => location.assign(path), count, name, inboxCount = 0, money, creator }: {
+  let { visit = (path: string) => location.assign(path), count, name, inboxCount = 0, money, creator, looks = false, studios = null }: {
+    /** They only see numbers in the studio they work in. */ looks?: boolean; /** The way to their studios, already written. None for someone on no team. */ studios?: string | null;
     inboxCount?: number; visit?: (path: string) => void; count: number | null; name?: string;
     /** The way to Money and what is under it, already written. None for someone it doesn't open for. */
     money?: { title: string; line: string } | null;
@@ -27,11 +28,12 @@
   <div class="panel stack">
     <div class="group">
       <h2>{w.maker}</h2>
-      <p class="hint">{count ? name + " · " + w.count(count) : w.invite}</p>
+      <p class="hint">{count || studios ? name + " · " + w.count(count ?? 0) : w.invite}</p>
     </div>
     <div class="split">
-      <Button onclick={() => visit(count ? "/make/new" : "/make")}>{w.add}</Button>
+      {#if !looks}<Button onclick={() => visit(count ? "/make/new" : "/make")}>{w.add}</Button>{/if}
       <a href={resolve("/make")}>{w.games}</a>
+      {#if studios}<a href={resolve("/studio/switch")}>{studios}</a>{/if}
     </div>
   </div>
   {#if creator}

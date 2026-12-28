@@ -16,7 +16,7 @@ Only here:
 | **QuestionScreen** | one question, Back and Next, with "Finish later" and "Throw this draft away" | `.scr.q` |
 | **StateMark** | the mark on a row: Live, Comes out <day>, Waiting for a check, Sent back, Not finished, Retired, Hidden, In the feed | row tags |
 | **GameRow** | a game with its state and one line of news | `#games` rows |
-| **StudioSwitcher** | "Your studios": each with your role, and Start a new studio | `#games.switchp` |
+| **StudioSwitcher** | "Your studios": each with your role, and Start a new studio | `#games.switchp` (`features/studio/team`) |
 | **GameHome** | one game: what is still needed before it comes out, good ideas, then its rooms | `#live` (`.prelaunch`) |
 | **CheckList** | "Check it, then send": every answer with Change, Try it first, the machine's report, Send for a check | `#check` |
 | **MachineReport** | "Our machine checked it": what it found, with the websites the game uses | `#autocheck` |
@@ -33,7 +33,9 @@ Only here:
 | **ReviewAnswers** | the game's reviews with Answer, Change my answer, Report | `#r-reviews` |
 | **TalkTools** | the game's talks with Pin it, Close it, Open it again, Answer | `#r-talks` |
 | **LanguageCheck** | look over the words Ruken's AI wrote in another language, line by line | `#langs`, `#langcheck` |
-| **TeamPage** | people, who can do what, invites, Show me on the page, Leave | `#team` |
+| **TeamPage** | people, who can do what, invites, Show me on the page, Leave | `#team` (`features/studio/team`) |
+| **JoinStudio** | an invite, and saying yes or no to it | `#joinstudio` (`features/studio/team`) |
+| **GameLooks** | one game for someone who sees its numbers and changes nothing | `#live` (`features/studio`) |
 | **StudioPage** | the studio's own rooms: Team, Help from Ruken, Verified tick, Money, AI helpers and keys, What we tell you about, History | `#studiohome` |
 | **StudioInbox** | Everything, Needs you, News; money rows for whoever shares a studio's money | `#inbox` |
 | **HistoryList** | every change, by who, with Undo on the ones that can be undone | `#history` |

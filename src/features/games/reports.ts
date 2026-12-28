@@ -1,6 +1,6 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { pickWords } from "../../lib/words/index.ts";
-import type { Viewer } from "../accounts/accounts.ts";
+import { isTheirs, type Viewer } from "../accounts/accounts.ts";
 import { reportRepository } from "./repository.ts";
 
 export const REPORT_REASONS = ["sexual", "gambling", "ads", "violence", "hateful", "scam", "copied", "broken", "other"] as const;
@@ -40,8 +40,9 @@ export function createReports(repository: ReturnType<typeof reportRepository>, c
   return {
     mine: repository.mine,
     withdraw: repository.withdraw,
-    async save(userId: string, game: { id: string; makerUserId: string }, input: ReportInput) {
-      if (userId === game.makerUserId) return "own" as const;
+    async save(viewer: Parameters<typeof isTheirs>[0] & { userId: string }, game: { id: string; makerUserId: string }, input: ReportInput) {
+      const { userId } = viewer;
+      if (isTheirs(viewer, game.makerUserId)) return "own" as const;
       for (const { name, rule } of limits.rules) {
         const limit = await repository.limiter.hit(`api:report:${name}:${userId}`, rule);
         if (!limit.allowed) return { limited: limit.retryAfterSeconds };
@@ -76,7 +77,7 @@ export function createReports(repository: ReturnType<typeof reportRepository>, c
 export async function myGameReport(viewer: Viewer, slug: string, rows = reportRepository(systemClock)) {
   const game = await rows.visibleGame(slug, viewer);
   if (!game) return 404;
-  if (game.makerUserId === viewer.userId) return 403;
+  if (isTheirs(viewer, game.makerUserId)) return 403;
   return {
     mine: () => rows.mine(viewer.userId, game.id),
     withdraw: () => rows.withdraw(viewer.userId, game.id),
@@ -87,5 +88,5 @@ export async function saveReport(viewer: Viewer, slug: string, input: ReportInpu
   const repository = reportRepository(clock);
   const game = await repository.visibleGame(slug, viewer);
   if (!game) return "missing" as const;
-  return createReports(repository, clock).save(viewer.userId, game, input);
+  return createReports(repository, clock).save(viewer, game, input);
 }

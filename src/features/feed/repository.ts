@@ -1,3 +1,4 @@
+import { isTheirs, type Team } from "../accounts/accounts.ts";
 import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { escapeLike, type Candidate } from "./search.ts";
@@ -165,7 +166,8 @@ export function feedRepository(clock: Clock = systemClock, pulse: () => boolean 
 }
 
 // Read only the viewer's button state, in one batch for the page's unreleased games.
-export async function earlyButtons(ids: string[], userId: string) {
+export async function earlyButtons(ids: string[], viewer: { userId: string; teams?: readonly Team[] }) {
+  const { userId } = viewer;
   const rows = await prisma().game.findMany({
     where: { id: { in: ids } },
     select: {
@@ -175,6 +177,6 @@ export async function earlyButtons(ids: string[], userId: string) {
     },
   });
   return new Map(rows.map(row => [row.id, {
-    own: row.makerUserId === userId, testing: !!row.playtesters.length, wishlisted: !!row.wishlist.length,
+    own: isTheirs(viewer, row.makerUserId), testing: !!row.playtesters.length, wishlisted: !!row.wishlist.length,
   }]));
 }

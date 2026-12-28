@@ -1,5 +1,5 @@
 import type { PlayFrom } from "./features/play/play.browser.ts";
-import type { HeldSession, Viewer, WaitingSession } from "./features/accounts/accounts.ts";
+import type { HeldSession, Team, Viewer, WaitingSession } from "./features/accounts/accounts.ts";
 import type { Staff } from "./features/staff/staff.ts";
 import type { Consent } from "./features/shell/consent.ts";
 // The types SvelteKit gives every request. The Worker's bindings are read only by the composition root
@@ -26,7 +26,12 @@ declare global {
       root: Root;
       /** Fan address checked by the hook. Null for an unsigned or invalid request, absent outside that hook. */
       fanAddressUntil?: number | null;
+      /** Who the request acts for: whoever is signed in, or a studio they are on the team of where it opens that studio's work. */
       viewer: Viewer | null;
+      /** Whoever is signed in, always. */
+      person: Viewer | null;
+      /** The studio that `viewer` is, or null while it is the person. */
+      studio: Team | null;
       /** The live staff session, or null. A staff role without one opens nothing. */
       staff: Staff | null;
       pendingDeletion: WaitingSession | null;
