@@ -27,8 +27,8 @@ test("the You page shows Keep playing with hours and the library's Played, Wishl
     await openApp(page, "/feed");
     await page.getByRole("button", { name: "You", exact: true }).click();
     await waitForState(page.locator('[data-you="home"]'), "ready");
-    await expect(page.getByRole("link", { name: /Orbit Hop/ })).toContainText("Played 2 hours");
-    await expect(page.getByRole("link", { name: /Orbit Hop/ })).toHaveAttribute("href", "/play/test-orbit-hop");
+    await expect(page.locator('[data-you="home"]').getByRole("link", { name: /Orbit Hop/ })).toContainText("Played 2 hours");
+    await expect(page.locator('[data-you="home"]').getByRole("link", { name: /Orbit Hop/ })).toHaveAttribute("href", "/play/test-orbit-hop");
     await page.getByRole("button", { name: /Game library/ }).click();
     const library = page.locator('[data-you="library"]');
     await waitForState(library, "ready");

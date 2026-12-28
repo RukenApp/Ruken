@@ -8,7 +8,8 @@
   import { visit, words, type Marked } from "./controls.svelte.ts";
 
   const w = words();
-  let { load, tab, games }: { load?: "loading" | "failed"; tab: keyof typeof w.lists; games: Marked } = $props();
+  /** `tall` draws them as the other lists of a profile do. */
+  let { load, tab, games, tall = false }: { tall?: boolean; load?: "loading" | "failed"; tab: keyof typeof w.lists; games: Marked } = $props();
   let limit = $state(12);
 </script>
 
@@ -17,9 +18,9 @@
 {:else if load === "failed"}
   <FailedState onretry={() => { load = "loading"; location.reload(); }} />
 {:else if games.length}
-  <div class="grid">
+  <div class="grid" class:tall>
     {#each games.slice(0, limit) as game (game.post ? "/c/" + game.post : game.slug)}
-      <GameTile name={game.name} href={game.post ? "/c/" + game.post : "/g/" + game.slug} maker={game.creator ?? (game.friends ? w.friends(game.friends) : undefined)}>
+      <GameTile shape={tall ? "tall" : undefined} name={game.name} href={game.post ? "/c/" + game.post : "/g/" + game.slug} maker={game.creator ?? (game.friends ? w.friends(game.friends) : undefined)}>
         {#snippet picture()}{#if game.poster}<img src={game.poster} alt="" />{/if}{/snippet}
       </GameTile>
     {/each}
@@ -31,4 +32,7 @@
 
 <style>
   .grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); }
+  .tall { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); }
+  @media (max-width: 37.5rem) and (orientation: portrait) { .tall { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-height: 31.25rem) and (orientation: landscape) { .tall { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 </style>

@@ -17,6 +17,7 @@
   import GameTile from "../../lib/ui/GameTile.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
+  import Later from "../../lib/ui/Later.svelte";
   import MenuBar from "../../lib/ui/MenuBar.svelte";
   import MessagePage from "../../lib/ui/MessagePage.svelte";
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
@@ -79,11 +80,12 @@
     sheet = next;
   }
 
-  /** What this person is here, one part of the switch each. Nobody is less than a member. */
+  /** What this person is here, one part of the switch each. Nobody is less than a member, and a maker whose games can't be
+   *  shown, because they hid them or the visitor is too young, has no empty part. */
   const views = $derived.by((): View[] => {
     if (profile.state !== "ready" || profile.relation === "blocked") return ["member"];
     const shows = profile.privacy !== "friends" && (profile.fanClips || (profile.channels && profile.relation !== "muted"));
-    return ["member", ...profile.kinds.includes("maker") ? ["maker" as const] : [], ...shows ? ["creator" as const] : []];
+    return ["member", ...profile.kinds.includes("maker") && profile.games.length ? ["maker" as const] : [], ...shows ? ["creator" as const] : []];
   });
   let picked = $state(untrack(() => firstView ?? (tab ? "member" : undefined)));
   // A maker's games come first. Without any, your own page opens at your Library and a creator's at their clips.
@@ -97,7 +99,7 @@
   async function showReviews() {
     pick("member", "reviews");
     await tick();
-    giveFocus(content?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]'));
+    giveFocus(content?.querySelector<HTMLElement>('[role="tab"][data-value="reviews"]'));
   }
   function go(place: "feed" | "studio" | "inbox" | "you", button: HTMLButtonElement) {
     if (place === "you" && profile.state === "ready" && !profile.signedIn) return show("ask", button, "/me");
@@ -139,7 +141,12 @@
     immediate = undefined;
     sheet = null;
     await tick();
-    if (document.documentElement.dataset.way !== "pointer") giveFocus(opener?.isConnected ? opener : actions?.querySelector("[data-more]"));
+    const { pad, way } = document.documentElement.dataset;
+    if (pad !== "on" && way === "pointer") {
+      // Safari would leave a ring on what was tapped.
+      if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      opener?.blur();
+    } else giveFocus(opener?.isConnected ? opener : actions?.querySelector("[data-more]"));
   }
 </script>
 
@@ -169,13 +176,13 @@
     {@const sections = profile.sections.filter(section => section === "links" || (section === "games") === (view === "maker"))}
     {@const first = profile.games[0]}
     <div class="page" data-themed={!!profile.look}>
-    <main class="maker rk-solid" data-view={view} inert={!!sheet || !!list}>
+    <main class="maker rk-solid" data-view={view} inert={(!!sheet && sheet !== "share") || !!list}>
       <header bind:this={actions}>
         <IconButton icon="back" label={words.common.back} onclick={() => frame?.back()} />
         <span>
           <GamepadHelpButton />
           <span class="search"><IconButton icon="search" label={words.common.search} onclick={() => goto(resolve("/search"))} /></span>
-          {#if handle}<IconButton icon="share" label={m.share} aria-haspopup="dialog" onclick={event => show("share", event.currentTarget)} />{/if}
+          {#if handle && profile.privacy !== "hidden"}<IconButton icon="share" label={m.share} aria-haspopup="dialog" onclick={event => show("share", event.currentTarget)} />{/if}
           {#if profile.own}
             <IconButton icon="gear" label={words.feed.settings} onclick={() => location.assign("/settings")} />
           {:else}
@@ -272,10 +279,12 @@
           </div>
         {/if}
         {#if view === "creator" || (view === "member" && mine)}
+          {#key view}
           <!-- Your own lists and a creator's clips come before the rest, whatever order was saved. -->
           <PersonTabs {languages} {handle} name={profile.name} copy={people.page} bind:value={open} {read} own={profile.own}
             channels={view === "creator" ? channels : undefined} fanClips={view === "creator" ? fanClips : undefined}
             mine={view === "member" ? mine : undefined} tabs={view === "member" && reads ? sections.filter(isList) : []} />
+          {/key}
         {/if}
         {#each view === "creator" ? sections.filter(section => section === "links") : sections as section, index (section)}
           {#if section === "links"}
@@ -358,10 +367,8 @@
         onmake={() => location.assign("/sign-up?next=" + (after || "/@" + handle))} />
     {/if}
     {#if sheet === "share"}
-      {#await import("../../lib/ui/ShareCard.svelte") then share}
-        <share.default open name={profile.name} link={location.origin + "/@" + handle} linkAlone onclose={close}
-          onway={way => shareVia(way, profile.name, location.origin + "/@" + handle)} />
-      {/await}
+      <Later open load={() => import("../../lib/ui/ShareCard.svelte")} name={profile.name} link={location.origin + "/@" + handle} linkAlone onclose={close}
+          onway={(way: string) => shareVia(way, profile.name, location.origin + "/@" + handle)} />
     {/if}
     {#if language}<LanguagePicker bind:open={language} solid />{/if}
   {/if}
@@ -373,6 +380,8 @@
   header { position: sticky; top: 0; z-index: var(--layer-top); display: flex; align-items: center; justify-content: space-between; padding-block: var(--space-3); background: var(--pg-bg); }
   header span { display: flex; gap: var(--space-2); }
   .link { background: var(--pg-card); color: var(--pg-text); }
+  /* What a key reaches stops clear of the row at the top and the menu at the bottom. */
+  .maker :global(:is(button, a, input):not(header *)) { scroll-margin-block: calc(var(--target) + 2 * var(--space-3)) calc(var(--menu-item) + 2 * var(--space-2) + var(--menu-gap) + var(--space-3)); }
   .offline { display: grid; place-items: center; min-height: 60vh; }
   [data-themed="true"] :global(:focus-visible) { outline-color: var(--pg-text); }
   .maker :global(.toast) { top: var(--toast-top); bottom: auto; }

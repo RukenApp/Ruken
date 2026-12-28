@@ -67,8 +67,8 @@
   const loading = () => new Promise<PersonList>(() => {});
 </script>
 {#snippet library()}<OwnLibrary recent={profile.games.map(game => ({ ...game, seconds: 7200 }))} count={12} maker={false} owned={{ count: 2 }} />{/snippet}
-{#snippet saved()}<MarkGrid tab="saved" games={profile.games.map(game => ({ ...game, friends: 0 }))} />{/snippet}
-{#snippet liked()}<MarkGrid tab="liked" games={[]} />{/snippet}
+{#snippet saved()}<MarkGrid tall tab="saved" games={profile.games.map(game => ({ ...game, friends: 0 }))} />{/snippet}
+{#snippet liked()}<MarkGrid tall tab="liked" games={[]} />{/snippet}
 <Story asChild name="links top"><PageColours look={null}><MakerPageScreen read={empty} {profile} /></PageColours></Story>
 <Story asChild name="games top"><MakerPageScreen read={empty} profile={{ ...profile, details: { ...details, links: [], social: [] } }} /></Story>
 <Story asChild name="PageColours Wada"><PageColours {look}><MakerPageScreen read={empty} profile={{ ...profile, look }} /></PageColours></Story>
@@ -77,6 +77,9 @@
   mine={{ library: { label: "Library", list: library }, saved: { label: "Saved", list: saved }, liked: { label: "Liked", list: liked } }} /></Story>
 <Story asChild name="your own page, a maker"><MakerPageScreen read={ready} view="member" profile={{ ...profile, own: true, relation: "self" }}
   mine={{ library: { label: "Library", list: library }, saved: { label: "Saved", list: saved }, liked: { label: "Liked", list: liked } }} /></Story>
+<Story asChild name="your own page, a maker and creator"><MakerPageScreen read={ready} profile={{ ...profile, own: true, relation: "self", fanClips: mine.fanClips }}
+  mine={{ library: { label: "Library", list: library }, saved: { label: "Saved", list: saved }, liked: { label: "Liked", list: liked } }} /></Story>
+<Story asChild name="a maker without games to show"><MakerPageScreen read={ready} profile={{ ...profile, games: [] }} /></Story>
 <Story asChild name="own pictures being checked"><MakerPageScreen read={empty} profile={held} /></Story>
 <Story asChild name="own pictures being checked Wada"><PageColours {look}><MakerPageScreen read={empty} profile={{ ...held, look }} /></PageColours></Story>
 <Story asChild name="own pictures refused"><MakerPageScreen read={empty} profile={refused} /></Story>

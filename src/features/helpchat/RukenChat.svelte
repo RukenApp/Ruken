@@ -37,8 +37,8 @@
     void [chat?.messages.length, asks];
     if (body) body.scrollTop = body.scrollHeight;
   });
-  /** The newest answer they can report. Its button sits under the others; an older answer carries its own. */
-  const latest = $derived(chat?.messages.findLast(m => m.from !== "member" && !m.reported)?.id);
+  /** The newest answer, until it is reported. Its button sits under the others; an older answer carries its own. */
+  const answer = $derived(chat?.messages.findLast(m => m.from !== "member")), latest = $derived(answer?.reported ? undefined : answer?.id);
   const asks = $derived(!!chat?.asks), composing = $derived(!failed && (!chat || writing));
   const shown = $derived(start === "loading" ? "loading" : failed ? busy ? "loading" : "failed" : asks ? noAnswer ? "no-answer" : "thinking"
     : composing ? busy ? "sending" : "writing" : chat!.state);

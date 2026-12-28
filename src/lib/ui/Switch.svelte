@@ -13,7 +13,7 @@
     line,
     state = "rest",
     onchange,
-  }: { checked: boolean; title: string; line?: string; state?: "rest" | "saving" | "failed"; onchange?: (on: boolean) => void } = $props();
+  }: { checked: boolean; title: string; line?: string; state?: "rest" | "saving" | "failed" | "locked"; onchange?: (on: boolean) => void } = $props();
 
   function press() {
     // A page may hold the switch where it is until the person says yes, so `checked` can't be read back.
@@ -26,7 +26,7 @@
 <!-- The block's root says on, off, saving or failed; inside it the whole row is the one control: its title and line
      press it too, as the mockups draw it. -->
 <div class="rk-switch" data-state={state === "rest" ? (checked ? "on" : "off") : state}>
-<button type="button" role="switch" aria-checked={checked} disabled={state === "saving"} onclick={press}>
+<button type="button" role="switch" aria-checked={checked} disabled={state === "saving" || state === "locked"} onclick={press}>
   <span class="words">
     <b>{title}</b>
     {#if state === "failed"}<small class="bad">{words.common.didntSave}</small>{:else if line}<small>{line}</small>{/if}

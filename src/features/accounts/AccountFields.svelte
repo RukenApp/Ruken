@@ -193,7 +193,7 @@
       {:else}
         <p class="private"><Icon name="lock" size="small" />{feed.private}</p>
         <p>{feed.parent}</p>
-        <div class="locked" inert><SwitchList><Switch title={w.learn} checked={false} line={w.parent[parent]} /></SwitchList></div>
+        <div class="locked" aria-live="polite"><SwitchList><Switch state="locked" title={w.learn} checked={false} line={w.parent[parent]} /></SwitchList></div>
       {/if}
       {#if reason && reason !== "taken"}<FieldError text={error} />{/if}
     </form>

@@ -2,7 +2,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { LAYOUTS } from "../support/phone.ts";
-import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
+import { storyHasSettled, storyPath, tabKey, type StoryEntry } from "./support/story.ts";
 
 const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
 
@@ -129,6 +129,18 @@ test("your own page starts with what only you see, then the lists others see", a
   await expect(page.getByText("Nothing liked yet")).toBeVisible();
 });
 
+test("your lists load whichever part of your page was open first, and a maker without games to show opens at them", async ({ page }) => {
+  await open(page, PROFILE, "your own page, a maker and creator");
+  for (const kind of ["Creator", "Member"]) await page.getByRole("button", { name: kind, exact: true }).click();
+  for (const tab of ["Reposts", "Reviews"]) {
+    await page.getByRole("tab", { name: tab }).click();
+    await expect(page.locator(`[data-person-tab="${tab.toLowerCase()}"]`)).toHaveAttribute("data-state", "ready");
+  }
+  await open(page, PROFILE, "a maker without games to show");
+  await expect(page.getByRole("group", { name: "Show them as" })).toHaveCount(0);
+  await expect(page.locator('[data-person-tab="reposts"]')).toHaveAttribute("data-state", "ready");
+});
+
 test("Share on a profile opens its card, and closing it gives the focus back", async ({ page }) => {
   await open(page, PROFILE, "player open");
   const share = page.getByRole("button", { name: "Share this page" });
@@ -137,6 +149,31 @@ test("Share on a profile opens its card, and closing it gives the focus back", a
   await page.keyboard.press("Escape");
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(share).toBeFocused();
+});
+
+test("a Share card whose code doesn't come says so, and leaves the page usable", async ({ page }) => {
+  await open(page, PROFILE, "player open");
+  await page.route(/ShareCard/, route => route.abort());
+  await page.getByRole("button", { name: "Share this page" }).click();
+  await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  await page.getByRole("tab", { name: "Reviews" }).click();
+  await expect(page.getByRole("tab", { name: "Reviews" })).toHaveAttribute("aria-selected", "true");
+});
+
+test("Tab never stops under the menu or the row at the top of a profile", async ({ page }) => {
+  await page.setViewportSize(LAYOUTS.phone.viewport);
+  await open(page, PROFILE, "your own page");
+  for (let i = 0; i < 20; i++) {
+    await page.keyboard.press(tabKey(page));
+    const under = await page.evaluate(() => {
+      const at = document.activeElement!;
+      if (at === document.body || at.closest("header, nav.menu")) return "";
+      const { left, top, width, height } = at.getBoundingClientRect();
+      const hit = document.elementFromPoint(left + width / 2, top + height / 2);
+      return at.contains(hit) ? "" : at.textContent!.trim();
+    });
+    expect(under).toBe("");
+  }
 });
 
 test("a switch has a round thumb, and each switch of a list a box of its own", async ({ page }) => {

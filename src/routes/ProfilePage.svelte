@@ -23,8 +23,8 @@
 </script>
 
 {#snippet library()}{#if data.own}<OwnLibrary {...data.own.home} />{/if}{/snippet}
-{#snippet saved()}{#if data.own}<div class="list"><PrivateLine /><MarkGrid tab="saved" {...data.own.saved} /></div>{/if}{/snippet}
-{#snippet liked()}{#if data.own}<div class="list"><PrivateLine /><MarkGrid tab="liked" {...data.own.liked} /></div>{/if}{/snippet}
+{#snippet saved()}{#if data.own}<div class="list"><PrivateLine /><MarkGrid tall tab="saved" {...data.own.saved} /></div>{/if}{/snippet}
+{#snippet liked()}{#if data.own}<div class="list"><PrivateLine /><MarkGrid tall tab="liked" {...data.own.liked} /></div>{/if}{/snippet}
 
 <svelte:head><title>{data.profile.name} @{data.profile.handle}</title></svelte:head>
 {#key data.profile.handle + data.initialList}

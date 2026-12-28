@@ -15,7 +15,7 @@ test("a maker page shows the photo, game tiles, links, and social icons in its t
   const screen = page.locator("[data-maker-page]");
   await waitForState(screen, "ready");
   // Wada 2 on the seeded page. The live seed-game-soon has a future release date.
-  await expect(screen.locator("main")).toHaveCSS("background-color", "rgb(249, 157, 27)");
+  await expect(screen.locator(".page")).toHaveCSS("background-color", "rgb(249, 157, 27)");
   await expect(screen.locator('a[href="/g/test-soon"]')).toHaveCount(0);
   await expect(screen.getByRole("img", { name: "Test Maker Pixel" })).toHaveJSProperty("complete", true);
   await expect(screen.getByText("Small games for short breaks.")).toBeVisible();
@@ -52,7 +52,7 @@ test("a maker page shows the photo, game tiles, links, and social icons in its t
   try {
     await page.route("**/media/" + photoKey, route => route.fulfill({ path: "src/stories/clips/ladder/maker-photo.jpg" }));
     await openApp(page, "/@" + handle);
-    await expect(screen.locator("main")).toHaveCSS("background-color", "rgb(249, 157, 27)");
+    await expect(screen.locator(".page")).toHaveCSS("background-color", "rgb(249, 157, 27)");
     await expect(screen.getByRole("img", { name: "Fern" })).toBeVisible();
     const link = screen.getByRole("link", { name: "Star Quest A game on Steam" });
     const href = (await link.getAttribute("href"))!;

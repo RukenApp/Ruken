@@ -93,8 +93,8 @@
       <p>{w.again}</p>
     {:else if locked && parent}
       <p>{w.parent}</p>
-      <div class="locked" inert>
-        <SwitchList><Switch title={ui.settings.learn} checked={false} line={ui.settings.parent[parent]} /></SwitchList>
+      <div class="locked" aria-live="polite">
+        <SwitchList><Switch state="locked" title={ui.settings.learn} checked={false} line={ui.settings.parent[parent]} /></SwitchList>
       </div>
       <Button onclick={() => visit("/settings/feed")}>{parent === "waiting" ? ui.settings.cancel : parent === "no" ? ui.settings.again : ui.gettingIn.title.parent}</Button>
     {:else}
