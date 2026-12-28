@@ -1281,6 +1281,8 @@ Under the overnight directive of `2026-12-21T02:17:42Z` and the rule of 2026-12-
 
 ### Gate 6 hand-back for the owner
 
+**Parts 1 and 2 are done but for two lines.** The owner approved them on 2026-12-28, some in newer words than these, and they are on the pages. `Harm to a child` and the live line on questions to a maker wait for corrected words and a new yes. Part 4 still waits.
+
 Written by Unit M, 2026-12-23, from the code. **No legal page, date or `OWNER_READ` value was changed.** Read this with Slice 7's lines, which are in decision 16 of the [Slice 7 spec](2026-12-21-slice-7-people-design.md).
 
 **1. Privacy lines proposed for Slice 8.** Each is true of the live site today. None is on the page yet.

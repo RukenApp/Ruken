@@ -1,8 +1,8 @@
 /**
- * The time of the owner's latest yes. It covers only the lines they were shown with it, not the whole pages: older Privacy and
- * Cookies lines still wait for them to read (Gate 6 in docs/superpowers/plan.md).
+ * The time of the owner's latest yes. It covers the lines they were shown with it, which are listed in docs/superpowers/owner-rules.md.
+ * The lines on how someone is paid still wait for them to read. No page shows those yet.
  */
-export const OWNER_READ: string | null = "2026-12-28T10:24:41Z";
+export const OWNER_READ: string | null = "2026-12-28T14:28:08Z";
 export const LAWYER_READ = false;
 
 // Changes are stamped at noon. Approval at any hour on the same UTC day counts.
