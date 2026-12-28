@@ -237,6 +237,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/settings-edits.pw.ts` › `keys alone can change a name in Settings`
 - `tests/journeys/settings-edits.pw.ts` › `a gamepad alone can change a name in Settings`
 - A deletion whose files can't all be deleted, or that staff's take-down or its undoing meets, leaves no file and no empty game: `tests/features/accounts/purge-leftovers.pg.ts`.
+- Deleting an account keeps only the files players have of each live game that passes to Ruken. Older versions, unsent ones and half finished copies go: `tests/features/accounts/purge-leftovers.pg.ts`.
 - Deleting an account also deletes its number from "Tell me when" and its wrong password tries: `tests/features/accounts/purge.pg.ts`.
 - Changing your number deletes the old one from "Tell me when": `tests/features/accounts/accounts.pg.ts`.
 - Wrong password tries are forgotten a day after the last one, by the hourly sweep: `tests/features/accounts/sign-in-guards.pg.ts` › `forgets a number a day after its last wrong guess, and not a moment sooner`

@@ -141,11 +141,11 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
     await tx.mediaCheck.createMany({ skipDuplicates: true,
       data: up.flatMap(({ kind, key }) => key ? { ownerId: userId, kind, key, state: "refused" as const, at: now } : []) });
     await tx.mediaCheck.updateMany({ where: { ownerId: userId, kind: { in: ["photo", "banner"] } }, data: { state: "refused" } });
-    return { ...await leaveGames(tx, userId), folders };
+    return { ...await leaveGames(tx, userId, now), folders };
   }, { timeout: 60_000 });
   if (!games) return false;
   if (games === "waits") return games;
-  const { removed, waiting, folders } = games;
+  const { removed, live, folders } = games;
   for (const folder of folders) await files.deleteAll(folder);
   // Delete these files while the request is open. Until a file is gone its row still holds its key, so the next run finishes one that fails.
   // A retry can safely delete a missing file.
@@ -160,7 +160,12 @@ async function purgeOne(deps: PurgeDeps, id: string, userId: string, now: Date):
     if (one.key.startsWith("clips/"))
       for (const made of ["mp4", "hls"]) await files.deleteAll(one.key.replace(/\/([^/]+)\.\w+$/, `/${made}/$1/`));
   });
-  for (const folder of waiting) await files.deleteAll(folder);
+  // Every other version of a live game: older ones, one that waits, one never sent, and what is left of a copy that stopped halfway, which
+  // no row names. So the bucket is asked what is there.
+  for (const { folder, keep } of live) {
+    const versions = new Set((await files.list(folder)).map(key => key.slice(0, key.indexOf("/", folder.length) + 1)));
+    for (const version of versions) if (version !== keep) await files.deleteAll(version);
+  }
   // `leaveGames` took these out of their games, so none is locked from here on. One that was before keeps its file until that has moved, and the hourly job deletes what is left of it.
   for (const publicId of removed) {
     await files.deleteAll(`files/${publicId}/`);

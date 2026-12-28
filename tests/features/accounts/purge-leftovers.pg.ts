@@ -177,6 +177,38 @@ it.each(["banner", "clip", "its smaller sizes", "its old pieces", "picture", "po
     expect(await purge()).toBe(0);
   });
 
+it("keeps only the files players have of a live game: every older, unsent and half copied version goes", async () => {
+  const maker = await person(), other = await person(), mine = await game(maker, "live"), others = await game(other, "live");
+  // Staff let in the version that waits, so the one before it is an older one.
+  for (const one of [mine, others]) {
+    await applyDecision(one.id, { state: "live", pullId: one.pendingPullId, seen: null, decision: "accepted" }, clock, gamesRepository(db));
+    expect(files.keys()).toContain(`files/${one.publicId}/${one.livePullId}/index.html`);
+  }
+  // One that was copied and never sent, and one whose copy stopped halfway, which no row names.
+  const unsent = await db.gamePull.create({ data: { id: crypto.randomUUID(), gameId: mine.id, commitSha: "b".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: at } });
+  const halfway = crypto.randomUUID();
+  for (const id of [unsent.id, halfway, mine.pendingPullId]) await store(`files/${mine.publicId}/${id}/art/one.png`);
+  const theirs = files.keys().filter(key => key.includes(`/${others.publicId}/`));
+  await due(maker);
+
+  // The bucket fails at one of them, so the next run has to find what is left.
+  files.before = path => path === `files/${mine.publicId}/${mine.livePullId}/` ? Promise.reject(new Error("the bucket is down")) : Promise.resolve();
+  await expect(purge()).rejects.toThrow(FAILED);
+  expect(await statusOf(maker)).toBe("pending_deletion");
+  files.before = () => Promise.resolve();
+  expect(await purge()).toBe(1);
+
+  expect(files.keys().filter(key => key.startsWith(`files/${mine.publicId}/`)).toSorted())
+    .toEqual(["art/one.png", "index.html"].map(name => `files/${mine.publicId}/${mine.pendingPullId}/${name}`));
+  expect(await db.game.findUniqueOrThrow({ where: { id: mine.id } }))
+    .toMatchObject({ state: "live", makerUserId: "ruken-custodian", livePullId: mine.pendingPullId, pendingPullId: null });
+  // The versions say so too.
+  const gone = async (gameId: string) => Object.fromEntries((await db.gameVersion.findMany({ where: { gameId } })).map(row => [row.pullId, row.goneAt !== null]));
+  expect(await gone(mine.id)).toEqual({ [mine.livePullId]: true, [mine.pendingPullId]: false });
+  expect(await gone(others.id)).toEqual({ [others.livePullId]: false, [others.pendingPullId]: false });
+  expect(files.keys().filter(key => key.includes(`/${others.publicId}/`))).toEqual(theirs);
+});
+
 it("deletes the files of a game staff take down in the middle of its maker's purge", async () => {
   const maker = await person(), off = await game(maker, "taken_off"), live = await game(maker, "live");
   await holdAll(live);

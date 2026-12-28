@@ -1107,9 +1107,10 @@ function removedGames(makerUserId: string) {
  * Marks this person's games as leaving, under their locks and before any file is deleted, and answers the public id of each that is
  * off Ruken. One of those has no live files from now on, so taking back its take-down can't put it up again. Its clips and pictures are
  * out of it and of its store, so nobody can lock one as possible harm to a child while its folder is emptied. And nothing that waits for
- * staff, an extra or an achievement included, can be let in, so `waiting` answers the folder of each version that only waits on a live game.
+ * staff, an extra or an achievement included, can be let in, and nobody is left to go back to an older version. So of each live game's
+ * files only those players have stay: `live` answers its folder and the one in it to keep.
  */
-export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
+export async function leaveGames(tx: Prisma.TransactionClient, userId: string, now: Date) {
   // In the order a decision day takes them.
   await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} ORDER BY id FOR UPDATE`;
   const removed = removedGames(userId);
@@ -1125,13 +1126,13 @@ export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
   const back = { where: { state: "waiting" as const, game: { makerUserId: userId } }, data: { state: "draft" as const } };
   await tx.extraDraft.updateMany(back);
   await tx.achievementDraft.updateMany(back);
-  const games = await tx.game.findMany({
-    where: { makerUserId: userId }, select: { state: true, publicId: true, livePullId: true, pendingPullId: true },
-  });
+  await tx.gameVersion.updateMany({ where: { game: { makerUserId: userId }, goneAt: null, pull: { liveFor: null } }, data: { goneAt: now } });
+  const games = await tx.game.findMany({ where: { makerUserId: userId }, select: { state: true, publicId: true, livePullId: true } });
   return {
     removed: games.filter(game => game.state !== "live").map(game => game.publicId),
-    waiting: games.filter(game => game.state === "live" && game.pendingPullId && game.pendingPullId !== game.livePullId)
-      .map(game => `files/${game.publicId}/${game.pendingPullId}/`),
+    // Without files that players have, there is nothing to tell the rest from. SQL holds that a live game has them.
+    live: games.flatMap(({ state, publicId, livePullId }) => state === "live" && livePullId
+      ? [{ folder: `files/${publicId}/`, keep: `files/${publicId}/${livePullId}/` }] : []),
   };
 }
 
