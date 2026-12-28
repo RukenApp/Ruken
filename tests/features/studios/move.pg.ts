@@ -1,6 +1,6 @@
 // Moving a game someone already has into a studio, in a real database: whose may move and where to, what stays, and what goes along.
 import { afterAll, beforeAll, expect, it } from "bun:test";
-import { gamesBy } from "../../../src/features/games/games.ts";
+import { gamesBy, ownGameOr404 } from "../../../src/features/games/games.ts";
 import { answerReview, reviewRepository } from "../../../src/features/reviews/reviews.ts";
 import { actingAt, handOf, movable, moveGame, setRole, startStudio, studiosOf, workIn } from "../../../src/features/studios/studios.ts";
 import { teamsOf } from "../../../src/features/accounts/accounts.ts";
@@ -120,6 +120,23 @@ it("lets the studio change an answer its maker wrote before the move, and that m
   expect(await db.reviewAnswer.findUnique({ where: { reviewId } })).toMatchObject({ userId: mia, words: "Thanks!" });
   await answer(to, "Thanks from all of us!");
   expect(await db.reviewAnswer.findUnique({ where: { reviewId } })).toMatchObject({ userId: to, words: "Thanks from all of us!" });
+});
+
+it("keeps what its maker left waiting theirs, so another Owner looks at it before they send it", async () => {
+  const mia = await person("mia"), leo = await person("leo"), to = await studio(mia), live = await game(mia, "live"), still = await game(mia, "live"), draft = await game(mia);
+  await db.studioMember.create({ data: { studioId: to, userId: leo, role: "owner", joinedAt: now() } });
+  await db.game.update({ where: { id: live.id }, data: { heldAnswers: { about: "Nobody read this." } } });
+  for (const { slug } of [live, still, draft]) expect(await move(mia, to, slug)).toEqual({ done: true });
+  expect(await db.gameEdit.findMany({ where: { gameId: live.id }, select: { part: true, byId: true } })).toEqual([{ part: "about", byId: mia }]);
+  expect(await db.gameEdit.count({ where: { gameId: still.id } })).toBe(0);
+  const by = (who: string) => gamesBy(handOf(who, { role: "owner" }));
+  const mayPass = (who: string, slug: string) => inside(async () => by(who).mustLook(await ownGameOr404(by(who), slug, to)));
+  for (const { slug } of [live, draft]) {
+    await expect(mayPass(leo, slug)).rejects.toThrow();
+    await mayPass(mia, slug);
+  }
+  await expect(inside(() => by(leo).sendLiveChanges(live.slug, to))).rejects.toThrow();
+  await mayPass(leo, still.slug);
 });
 
 it("moves a game once when it is moved to two studios in the same moment", async () => {

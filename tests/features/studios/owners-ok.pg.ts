@@ -417,9 +417,15 @@ it("leaves a game that an Owner took off as it is", () => inside(async () => {
   expect((await row()).state).toBe("live");
 }));
 
-it("tells someone who can edit only of achievements in the inbox, and lets an ask go with whoever leaves", () => inside(async () => {
+it("tells someone who can edit only of achievements and languages in the inbox, and lets an ask go with whoever leaves", () => inside(async () => {
   expect((await forMaker(fern, { clock, edits: true })).notices).toEqual([]);
   expect((await forMaker(fern, { clock })).notices.length).toBeGreaterThan(0);
+  const at = new Date(clock.epochMs()), sentBack = { gameId: id, version: 1, decision: "sent_back", note: null, byId: "mia", at } as const;
+  await db.gameEdition.create({ data: { id: "e1", gameId: id, code: "uncensored", name: "Uncensored", line: "More of it.", adults: true, version: 1, changedAt: at, createdAt: at } });
+  await db.languageDraft.create({ data: { id: "l1", gameId: id, code: "fr", lines: [], version: 1, updatedAt: at } });
+  await db.listingCheck.createMany({ data: [{ ...sentBack, kind: "edition", listingId: "e1", code: "uncensored", reasons: ["wrong_age"] }, { ...sentBack, kind: "language", listingId: "l1", code: "fr", reasons: [] }] });
+  expect((await forMaker(fern, { clock, edits: true })).notices).toMatchObject([{ name: "Français" }]);
+  expect(JSON.stringify((await forMaker(fern, { clock })).notices)).toContain("Uncensored");
   await save(leos(), "about", { about: "The last of Leo." });
   await leos().askOwner(slug, fern);
   expect(await removeMember("mia", fern, "leo", clock)).toEqual({ done: true });

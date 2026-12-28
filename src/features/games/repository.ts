@@ -18,7 +18,7 @@ import type { ReportInput } from "./reports.ts";
 import { tens } from "../../lib/tens.ts";
 import { keepsHistory, prisma } from "../../lib/server/db.ts";
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
-import { editsAs, emptyEditions, isAdultOn, noFiles, notLive, unsendEditions, type Viewer } from "../accounts/accounts.ts";
+import { editsAs, emptyEditions, heldParts, isAdultOn, NEWS_WAITS, noFiles, notLive, unsendEditions, type Viewer } from "../accounts/accounts.ts";
 import { deleteLadderOf, isClipKey, ladderFolderOf, type LadderRepository } from "./ladders.ts";
 import { CLIPS_MOST, PICTURES_MOST } from "./media.ts";
 import { fileIdOf } from "../../lib/files/file-id.ts";
@@ -201,8 +201,6 @@ export function reportRepository(clock: Clock, db = prisma()) {
 
 /** The parts of a game that an Owner's change writes anew. The others hold more than one answer, and a change can leave the rest as it was. */
 const WHOLE: readonly Part[] = ["one_line", "about", "kind", "release", "files", "other_websites"];
-/** News, or a change to it, that players don't have yet. */
-const WAITS = { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } }, { heldPictureKey: { not: null } }] };
 
 function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
   const theirs = (gameId: string) => ({ gameId, awardId: null, languageId: null });
@@ -258,12 +256,9 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       // While Ruken checks a game, an Owner has said yes to what is in it, and only Owners change it.
       if (await db.game.count({ where: { id: gameId, pendingSince: { not: null } } })) return false;
       if (await db.ownerAsk.count({ where: { ...theirs(gameId), words: null } })) return true;
-      const game = await db.game.findUniqueOrThrow({ where: { id: gameId }, select: { state: true, heldAnswers: true, heldAgeRating: true, heldBannerKey: true, heldClips: { select: { shape: true } },
-        heldPictures: { select: { id: true }, take: 1 }, updates: { where: WAITS, select: { id: true }, take: 1 } } });
+      const parts = await heldParts(db, gameId);
       // In a game that isn't live nothing is held apart, so what was changed since it was last sent is all there is to go by.
-      if (game.state !== "live") return !!await db.gameEdit.count({ where: { gameId, byId: { not: hand.personId } } });
-      const parts = [...Object.keys(game.heldAnswers ?? {}), ...game.heldAgeRating ? ["age_rating"] : [], ...game.heldBannerKey ? ["page_look"] : [], ...game.heldPictures.length ? ["pictures"] : [],
-        ...game.updates.length ? ["updates"] : [], ...game.heldClips.map(({ shape }) => shape === "wide" ? "wide_video" : "upright_video")];
+      if (!parts) return !!await db.gameEdit.count({ where: { gameId, byId: { not: hand.personId } } });
       // The studio's name stands beside what someone changed who left since, so that counts as theirs too. What an Owner said yes to is nobody's.
       const theirsIn = new Set<string>((await db.gameEdit.findMany({ where: { gameId, byId: { not: hand.personId } }, select: { part: true } })).map(({ part }) => part));
       return parts.some(part => theirsIn.has(part));
@@ -850,7 +845,7 @@ export async function mediaToOk(game: MakerGame): Promise<MediaToOk> {
   const still = { where: { gameId }, orderBy: byPlace, select: { key: true, position: true, alt: true } };
   const [clips, pictures, posts, outClips, outPictures] = await Promise.all([
     live ? db.gameHeldClip.findMany(clip) : db.gameClip.findMany(clip), live ? db.gameHeldPicture.findMany(still) : db.gamePicture.findMany(still),
-    db.gameUpdate.findMany({ where: { gameId, ...live && WAITS },
+    db.gameUpdate.findMany({ where: { gameId, ...live && NEWS_WAITS },
       orderBy: { publishedAt: "desc" }, select: { id: true, title: true, body: true, pictureKey: true, heldTitle: true, heldBody: true, heldPictureKey: true, waiting: true, tell: { select: { updateId: true } } } }),
     live ? db.gameClip.findMany(clip) : [], live ? db.gamePicture.findMany(still) : [],
   ]);

@@ -10,6 +10,7 @@ import type { ParentPage, ParentChoice } from "./parent-asks.ts";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { GamePart } from "../../lib/server/generated/prisma/enums.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { aboutAccount, appendRecord, everNamed, staysHid, takeFile, tell, wakeLooks, wantLabelLook, type Press } from "../record/record.ts";
@@ -789,6 +790,20 @@ export async function stopSends(tx: Pick<AccountTx, "gitHubSend" | "gitHubSeen">
 export async function moveSends(tx: Pick<AccountTx, "gitHubSend" | "gitHubSeen">, gameId: string, studioId: string, at: Date) {
   await tx.gitHubSeen.deleteMany({ where: { gameId } });
   if (await tx.gitHubSend.count({ where: { makerId: studioId } })) await tx.gitHubSeen.create({ data: { gameId, commitSha: "", at, movedAt: at } });
+}
+/** News, or a change to it, that players don't have yet. */
+export const NEWS_WAITS = { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } }, { heldPictureKey: { not: null } }] };
+/** The parts of a live game that hold something players don't have yet. Null for one that isn't live, where nothing is held apart. */
+export async function heldParts(tx: Pick<AccountTx, "game">, gameId: string): Promise<GamePart[] | null> {
+  const game = await tx.game.findUniqueOrThrow({ where: { id: gameId }, select: { state: true, heldAnswers: true, heldAgeRating: true, heldBannerKey: true, heldClips: { select: { shape: true } },
+    heldPictures: { select: { id: true }, take: 1 }, updates: { where: NEWS_WAITS, select: { id: true }, take: 1 } } });
+  return game.state !== "live" ? null : [...new Set([...Object.keys(game.heldAnswers ?? {}) as GamePart[], ...game.heldAgeRating ? ["age_rating" as const] : [], ...game.heldBannerKey ? ["page_look" as const] : [], ...game.heldPictures.length ? ["pictures" as const] : [],
+    ...game.updates.length ? ["updates" as const] : [], ...game.heldClips.map(({ shape }) => shape === "wide" ? "wide_video" as const : "upright_video" as const)])];
+}
+/** A game moves to a studio: what waits in it is its maker's, so another Owner looks at it before they send it. Of one that isn't live, that is all of it. */
+export async function moveEdits(tx: Pick<AccountTx, "game" | "gameEdit">, gameId: string, byId: string, at: Date) {
+  const parts = await heldParts(tx, gameId) ?? Object.values(GamePart);
+  await tx.gameEdit.createMany({ data: parts.map(part => ({ gameId, part, byId, at })), skipDuplicates: true });
 }
 /** Whether someone's say still sends new files for a maker: never once they are no Owner, and not now while either is on hold. */
 export async function maySendFor(clock: Clock, userId: string, makerId: string, db: Pick<AccountDatabase, "user" | "studioMember"> = prisma()): Promise<"yes" | "later" | "never"> {

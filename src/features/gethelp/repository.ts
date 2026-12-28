@@ -250,7 +250,7 @@ export async function forMaker(userId: string, { show = "everything", cursor, cl
     quiet ? [] : prisma().$queryRaw<Checked[]>(listingNews(userId, now)),
   ]);
   const rows = records.slice(0, 20).map(row => ({ ...row, at: row.at.toISOString() }));
-  const answered = checked.filter(({ about }) => !edits || about !== "extra").map(({ about, reasons, note, ...one }) => ({ ...one, name: about === "language" ? nativeName(one.name) : one.name, why: one.accepted ? null : listingWhy(about, reasons, note, one.game) }));
+  const answered = checked.filter(({ about }) => !edits || about === "achievement" || about === "language").map(({ about, reasons, note, ...one }) => ({ ...one, name: about === "language" ? nativeName(one.name) : one.name, why: one.accepted ? null : listingWhy(about, reasons, note, one.game) }));
   const news = told.map(({ name, ...one }) => name ? { ...one, name } : one);
   const notices = [...news, ...answered].sort((a, b) => +b.at - +a.at).map(one => ({ ...one, at: one.at.toISOString() }));
   return { notices, rows, next: records.length > 20 ? studioCursor(rows[19]!) : null,
