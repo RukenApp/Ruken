@@ -25,7 +25,7 @@ export async function withBadges(page: FeedPage | null, { root, viewer }: App.Lo
   const ids = clips.flatMap(clip => clip.gameId ? [clip.gameId] : []);
   const soon = clips.flatMap(clip => clip.soon && clip.gameId ? [clip.gameId] : []);
   const [badges, buttons] = await Promise.all([
-    playtests(root).playtestBadgesForViewer(ids, viewer), viewer && soon.length ? earlyButtons(soon, viewer.userId) : null,
+    playtests(root).playtestBadgesForViewer(ids, viewer), viewer && soon.length ? earlyButtons(soon, viewer) : null,
   ]);
   for (const clip of clips) {
     clip.playtestBadge = !!clip.gameId && badges.has(clip.gameId);

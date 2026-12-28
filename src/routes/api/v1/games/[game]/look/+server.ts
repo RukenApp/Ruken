@@ -3,7 +3,7 @@ import { problem } from "../../../api.server.ts";
 import { onGame } from "../../../games/game-call.server.ts";
 
 export const GET = onGame(async ({ game, userId }) => {
-  const editor = await themeEditor(game.slug, userId);
+  const editor = await themeEditor(game.slug, [userId]);
   return editor ? Response.json({ ...editor, banner: !!game.bannerKey }) : problem(404, "We can't find that game.");
 });
 

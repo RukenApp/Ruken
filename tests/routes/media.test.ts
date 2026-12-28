@@ -19,9 +19,9 @@ function serve(files: MemoryFileStore, key: string, headers: Record<string, stri
   viewer: { userId: string; isStaff: boolean } | null = null, { postLockSince = POST_LOCK_SINCE, locked = [], reads = [] }: { postLockSince?: string | null; locked?: string[]; reads?: string[] } = {}) {
   const request = new Request("https://example.test/media/" + key, { method, headers });
   const handle = databasePerRequest(() => noting(reads, { game: {
-    async findFirst({ where }: { where: { state?: string; makerUserId?: string } }) {
+    async findFirst({ where }: { where: { state?: string; makerUserId?: { in: string[] } } }) {
       if (key !== preview) return { id: "live" };
-      return where.state || (where.makerUserId && where.makerUserId !== "maker") ? null : { id: "preview" };
+      return where.state || (where.makerUserId && !where.makerUserId.in.includes("maker")) ? null : { id: "preview" };
     },
   }, mediaCheck: { findUnique: async () => null }, pageTakedown: { findFirst: async () => null }, childSafetyCase: {
     findMany: async ({ where }: { where: { key: string | { in: string[] } } }) => locked.filter(one => typeof where.key === "object" && where.key.in.includes(one)).map(id => ({ id })),

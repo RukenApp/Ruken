@@ -50,11 +50,11 @@ describe("reports", () => {
     const game = await newGame();
     expect(await reports.mine(player, game.id)).toBeNull();
 
-    expect(await reports.save(player, game, { reason: "gambling", note: "Slots in it." })).toBe("made");
+    expect(await reports.save({ userId: player }, game, { reason: "gambling", note: "Slots in it." })).toBe("made");
     expect(await reports.mine(player, game.id)).toEqual({ reason: "gambling", note: "Slots in it." });
 
     clock.advance(60_000);
-    expect(await reports.save(player, game, { reason: "ads", note: null })).toBe("changed");
+    expect(await reports.save({ userId: player }, game, { reason: "ads", note: null })).toBe("changed");
     const rows = await db().gameReport.findMany({ where: { userId: player } });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ reason: "ads", note: null });
@@ -69,8 +69,8 @@ describe("reports", () => {
     const player = await createUser(db());
     const game = await newGame();
     const both = await Promise.all([
-      reports.save(player, game, { reason: "sexual", note: null }),
-      reports.save(player, game, { reason: "hateful", note: null }),
+      reports.save({ userId: player }, game, { reason: "sexual", note: null }),
+      reports.save({ userId: player }, game, { reason: "hateful", note: null }),
     ]);
     expect([...both].sort()).toEqual(["changed", "made"]);
     expect(await db().gameReport.count({ where: { userId: player, gameId: game.id } })).toBe(1);
@@ -78,7 +78,10 @@ describe("reports", () => {
 
   it("refuses the maker's own game and counts nothing for it", async () => {
     const game = await newGame();
-    expect(await reports.save(game.makerUserId, game, { reason: "broken", note: null })).toBe("own");
+    expect(await reports.save({ userId: game.makerUserId }, game, { reason: "broken", note: null })).toBe("own");
+    // Nor can someone on the team of the studio that made it.
+    const teams = [{ id: game.makerUserId, name: "Fern", handle: "fern", role: "numbers" as const, working: false }];
+    expect(await reports.save({ userId: await createUser(db()), teams }, game, { reason: "broken", note: null })).toBe("own");
     expect(await db().gameReport.count({ where: { gameId: game.id } })).toBe(0);
   });
 
@@ -86,18 +89,18 @@ describe("reports", () => {
     const player = await createUser(db());
     const games = [await newGame(), await newGame(), await newGame(), await newGame()];
     for (const game of games.slice(0, 3)) {
-      expect(await reports.save(player, game, { reason: "other", note: null })).toBe("made");
+      expect(await reports.save({ userId: player }, game, { reason: "other", note: null })).toBe("made");
       await reports.withdraw(player, game.id);
       await reports.withdraw(player, game.id);
     }
     const fourth = games[3];
     if (fourth === undefined) throw new Error("no fourth game");
-    const refused = await reports.save(player, fourth, { reason: "other", note: null });
+    const refused = await reports.save({ userId: player }, fourth, { reason: "other", note: null });
     expect(refused).toEqual({ limited: expect.any(Number) as number });
     expect(await db().gameReport.count({ where: { userId: player } })).toBe(0);
 
     clock.advance(60 * 60_000);
-    expect(await reports.save(player, fourth, { reason: "other", note: null })).toBe("made");
+    expect(await reports.save({ userId: player }, fourth, { reason: "other", note: null })).toBe("made");
   });
 
   it("lists reported games for review, most reported first, naming no reporter", async () => {
@@ -105,9 +108,9 @@ describe("reports", () => {
     const once = await newGame();
     const twice = await newGame();
     const [a, b, c] = await Promise.all([createUser(db()), createUser(db()), createUser(db())]);
-    await reports.save(a, once, { reason: "copied", note: "It's my game." });
-    await reports.save(b, twice, { reason: "gambling", note: null });
-    await reports.save(c, twice, { reason: "ads", note: "Ads every level." });
+    await reports.save({ userId: a }, once, { reason: "copied", note: "It's my game." });
+    await reports.save({ userId: b }, twice, { reason: "gambling", note: null });
+    await reports.save({ userId: c }, twice, { reason: "ads", note: "Ads every level." });
     const listed = await reports.forReview();
     expect(listed.map((one) => [one.game, one.count])).toEqual([
       [twice.slug, 2],
@@ -129,7 +132,7 @@ describe("reports", () => {
   it("answers each person only their own report", async () => {
     const [first, second] = [await createUser(db()), await createUser(db())];
     const game = await newGame();
-    await reports.save(first, game, { reason: "ads", note: "Mine." });
+    await reports.save({ userId: first }, game, { reason: "ads", note: "Mine." });
     expect(await reports.mine(second, game.id)).toBeNull();
   });
 
@@ -137,10 +140,10 @@ describe("reports", () => {
     await db().gameReport.deleteMany({});
     const player = await createUser(db());
     const game = await newGame();
-    expect(await reports.save(player, game, { reason: "violence", note: null })).toBe("made");
+    expect(await reports.save({ userId: player }, game, { reason: "violence", note: null })).toBe("made");
     expect(await reports.mine(player, game.id)).toEqual({ reason: "violence", note: null });
     expect((await reports.forReview())[0]?.reports).toMatchObject([{ reason: "Graphic violence" }]);
-    expect(await reports.save(player, game, { reason: "scam", note: "Asks for a card number." })).toBe(
+    expect(await reports.save({ userId: player }, game, { reason: "scam", note: "Asks for a card number." })).toBe(
       "changed",
     );
     expect(await reports.mine(player, game.id)).toEqual({ reason: "scam", note: "Asks for a card number." });
@@ -190,8 +193,8 @@ it("the report endpoint reads and withdraws only this player's report without sp
   await db().game.update({ where: { id: game.id }, data: { state: "live", livePullId: game.slug, ageRating: "age_7",
     oneLine: "Play a game.", repoFullName: "games/test", playsOn: "computer_only" } });
   const player = await createUser(db()), other = await createUser(db());
-  await reports.save(player, game, { reason: "ads", note: "Mine" });
-  await reports.save(other, game, { reason: "broken", note: "Theirs" });
+  await reports.save({ userId: player }, game, { reason: "ads", note: "Mine" });
+  await reports.save({ userId: other }, game, { reason: "broken", note: "Theirs" });
   const url = new URL("https://example.test");
   const request = new Request(url, { headers: { origin: url.origin } });
   const run = (handler: typeof GET, userId = player) => databasePerRequest(db, () => {})({
