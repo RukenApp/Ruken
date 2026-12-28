@@ -8,7 +8,6 @@ export { default as FixList } from "./FixList.svelte";
 export { default as AcceptedScreen } from "./AcceptedScreen.svelte";
 export { default as GameLooks } from "./GameLooks.svelte";
 export { default as OkChange } from "./OkChange.svelte";
-export { default as SendBack } from "./SendBack.svelte";
 export { default as GameHome } from "./GameHome.svelte";
 export { default as GamePageRoom } from "./GamePageRoom.svelte";
 export { default as UpdatePost } from "./UpdatePost.svelte";

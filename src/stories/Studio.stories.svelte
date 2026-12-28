@@ -3,7 +3,7 @@
   import upright from "./clips/ladder/tall/poster.jpg";
   import wide from "./clips/ladder/wide/poster.jpg";
   import { CheckList, MachineReport, FixList, AcceptedScreen, GameHome, GameLooks, ReviewsRoom, TalksRoom, GamePageRoom, UpdatePost, ClipsRoom, NumbersRoom,
-    MakerDeal, OkChange, QuestionScreen, SendBack, StudioInbox, StudioHome, YourGames } from "../features/studio/studio.browser.ts";
+    MakerDeal, OkChange, QuestionScreen, StudioInbox, StudioHome, YourGames } from "../features/studio/studio.browser.ts";
 
   const { Story } = defineMeta({ title: "Studio/Adding a game" });
   const visit = () => undefined;
@@ -95,7 +95,7 @@
 <Story asChild name="okchange for a game that was never out"><OkChange {...change} game={unready} media={{ ...nothing, pictures: change.media.pictures }} /></Story>
 <Story asChild name="okchange that changed since"><OkChange {...change} sample={{ problem: "It changed while you were looking. Look at it again." }} /></Story>
 <Story asChild name="backp"><OkChange {...change} sample={{ back: back.words }} /></Story>
-<Story asChild name="backp for someone who left"><SendBack open slug={game.slug} by={null} onback={visit} /></Story>
+<Story asChild name="backp for someone who left"><OkChange {...change} asked={{ ...owner, ask: { ...ask, by: null }, who: {} }} sample={{ back: "" }} /></Story>
 <Story asChild name="okchange sent back"><OkChange {...change} sample={{ sent: true }} /></Story>
 <Story asChild name="live for someone who can edit"><GameHome game={held} asked={{ ...edits, ask: null }} store={{ selling: 3, waiting: 1, closed: null }} awards={{ live: 12, waiting: 2 }} /></Story>
 <Story asChild name="live waiting for an Owner"><GameHome game={held} asked={edits} /></Story>
