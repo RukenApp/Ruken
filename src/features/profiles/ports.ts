@@ -1,3 +1,4 @@
+import type { Snippet } from "svelte";
 import type { Section } from "./sections.ts";
 import type { PageLook } from "../../lib/ui/PageColours.svelte";
 import type { Viewer } from "../accounts/accounts.browser.ts";
@@ -9,6 +10,8 @@ export type Visitor = Pick<Viewer, "userId" | "ageBand"> | null;
 
 export type PersonTab = "reposts" | "reviews";
 export type PersonItem = { slug: string; name: string; poster: string | null; review?: { stars: number; text: string } };
+/** The lists only you see, on your own page. */
+export type OwnTabs = Record<"library" | "saved" | "liked", { label: string; list: Snippet }>;
 export type PersonList = { items: PersonItem[]; next: number | null };
 export type ProfileClip = { id: string; name: string } & (
   | { state: OwnState; poster: string | null }

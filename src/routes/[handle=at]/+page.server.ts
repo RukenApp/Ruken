@@ -4,9 +4,11 @@ import { reportsOpen } from "../../features/kit/kit.ts";
 import { gate } from "../../features/creators/creators.ts";
 import { fileReader } from "../feed/viewer.server.ts";
 import { makerPage, type FollowTab } from "../../features/profiles/profiles.ts";
+import { ownLists } from "../own-page.server.ts";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ locals, params, url, parent, setHeaders, cookies }) => {
+export const load: PageServerLoad = async event => {
+  const { locals, params, url, parent, setHeaders, cookies } = event;
   setHeaders({ "cache-control": "private, no-store" });
   const { languages } = await parent();
   const reader = (gate(locals.root, "uploads") || gate(locals.root, "streams")) ? fileReader(locals, cookies) : undefined;
@@ -18,5 +20,6 @@ export const load: PageServerLoad = async ({ locals, params, url, parent, setHea
   const list = url.searchParams.get("list");
   const initialList = profile.privacy !== "friends" && profile.relation !== "blocked" &&
     (list === "followers" || list === "following") ? list : null;
-  return { profile, following, initialList: initialList as FollowTab | null, viewerHandle: locals.viewer?.handle ?? null, fullBleed: true };
+  const own = profile.own && locals.viewer ? await ownLists(event, locals.viewer) : undefined;
+  return { profile, own, following, initialList: initialList as FollowTab | null, viewerHandle: locals.viewer?.handle ?? null, fullBleed: true };
 };

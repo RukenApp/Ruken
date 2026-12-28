@@ -6,6 +6,7 @@
   import FieldError from "../../lib/ui/FieldError.svelte";
   import Row from "../../lib/ui/Row.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
+  import SwitchList from "../../lib/ui/SwitchList.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { consentCookie, consentValue, readConsent } from "../shell/consent.ts";
   import { forgetEvents } from "../shell/forget-events.ts";
@@ -81,27 +82,29 @@
       {:else if kept}<p role="status">{w.kept}</p>{/if}
       <div class="rows">
         <Row title={w.name} value={settings.name} onclick={navigate("/settings/name")} />
-        {#if !settings.deleting && gamesLabel}
-          <Row title={gamesLabel} value={games ? String(games) : undefined}
-            onclick={navigate(games ? "/make" : "/studio")} />
-        {/if}
         <Row title={w.phone} value={settings.ending ? "•••• " + settings.ending : w.add} onclick={navigate("/settings/phone")} />
         <Row title={words.field.email} value={settings.email || w.add} onclick={navigate("/settings/email")} />
         <Row title={words.gettingIn.password} onclick={navigate("/settings/password")} />
         <Row title={w.devices} value={w.places(settings.count)} onclick={navigate("/settings/devices")} />
+        <Row title={words.languageCard.title} value={words.language.name} onclick={navigate("/settings/language")} />
+        <Row title={words.cookies.title} value={w.cookies(Number(errors) + Number(analytics))} onclick={navigate("/settings/cookies")} />
         {#if membershipLabel}<Row title={membershipLabel} value={membershipValue} onclick={navigate("/settings/membership")} />{/if}
+        {#if textsLabel}<Row title={textsLabel} value={textsValue} onclick={navigate("/settings/texts")} />{/if}
         {#if settings.teen}<Row title={w.feed} onclick={navigate("/settings/feed")} />{/if}
         {#if friendsLabel}<Row title={friendsLabel} onclick={navigate("/settings/friends")} />{/if}
         {#if peopleLabel}
           <div bind:this={peopleRow}><Row title={peopleLabel} value={peopleValue} onclick={navigate("/settings/people")} /></div>
         {/if}
-        {#if textsLabel}<Row title={textsLabel} value={textsValue} onclick={navigate("/settings/texts")} />{/if}
         {#if videoLabel}<Row title={videoLabel} value={videoValue} onclick={navigate("/settings/video")} />{/if}
-        <Row title={words.languageCard.title} value={words.language.name} onclick={navigate("/settings/language")} />
+        {#if !settings.deleting && gamesLabel}
+          <Row title={gamesLabel} value={games ? String(games) : undefined}
+            onclick={navigate(games ? "/make" : "/studio")} />
+        {/if}
+      </div>
+      <div class="rows">
         <Row title={w.help} onclick={navigate("/help")} />
         <Row title={w.about} onclick={navigate("/about")} />
         <Row title={w.terms} onclick={navigate("/terms")} />
-        <Row title={words.cookies.title} value={w.cookies(Number(errors) + Number(analytics))} onclick={navigate("/settings/cookies")} />
         <Row title={words.gettingIn.privacy} onclick={navigate("/privacy")} />
       </div>
     </div>
@@ -111,7 +114,7 @@
           <Button type="submit" wide state={busy ? "busy" : "rest"}>{w.keep}</Button>
         </form>
       {:else}
-        <div class="pair">
+        <div class="pair out">
           <form method="post" action="/sign-out"><Button type="submit" wide variant="quiet">{w.signOut}</Button></form>
           <Button wide variant="remove" onclick={navigate("/settings/delete")}>{w.delete}</Button>
         </div>
@@ -125,8 +128,10 @@
     <div class="details" data-state={status} data-settings={section}>
       {#if section === "cookies"}
         <p>{words.cookies.line}</p>
-        <Switch {...words.cookies.breaks} bind:checked={errors} />
-        <Switch {...words.cookies.likes} bind:checked={analytics} />
+        <SwitchList>
+          <Switch {...words.cookies.breaks} bind:checked={errors} />
+          <Switch {...words.cookies.likes} bind:checked={analytics} />
+        </SwitchList>
         <p>{words.cookies.note}</p>
         <Button variant="link" onclick={() => visit("/cookies")}>{words.cookies.whole}</Button>
       {:else}
@@ -149,15 +154,33 @@
 <LanguagePicker solid bind:open={language} onclose={() => { if (section === "language") onback(); }} />
 
 <style>
-  .list :global(.value) { max-width: 44%; overflow: hidden; text-overflow: ellipsis; }
   .list { display: grid; gap: var(--space-3); }
   .rows, .banner { background: var(--felt-raised); border-radius: var(--radius-box); }
-  .rows :global(.row) { border-radius: var(--radius-none); }
+  .rows { overflow: hidden; }
+  .rows :global(.row) { min-height: var(--row-dense); padding: var(--space-2) var(--space-4); border-radius: var(--radius-none); }
+  .rows :global(.value) { flex: 0 1 auto; max-width: 48%; overflow: hidden; text-overflow: ellipsis; }
+  .rows :global(.words) { min-width: min-content; }
+  .rows :global(.title) { overflow-wrap: break-word; line-height: var(--line-tight); }
   .rows > :global(.row:first-child) { border-top: 0; }
+  .rows > div { display: contents; }
   .banner { padding: var(--space-3); color: var(--sage); }
   .banner strong { display: block; color: var(--coral); font-size: var(--text-lg); }
   .details, .pair { display: grid; gap: var(--space-2); }
+  .out { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
+  .out :global(.button) { padding: 0 var(--space-2); line-height: var(--line-tight); }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .out { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+    .out :global(.remove) { font-size: var(--text-md); }
+  }
+  /* More rows show at once: two in a line on a computer, three on a sideways phone, which leaves out the values. */
+  @media (min-width: 68.75rem) and (min-height: 37.5rem) {
+    .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rows :global(.row) { gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 0; }
+  }
   @media (orientation: landscape) and (max-height: 31.25rem) {
+    .rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .rows :global(.row) { min-height: var(--target-small); padding: var(--space-1) var(--space-3); border-top: 0; font-size: var(--text-sm); }
+    .rows :global(.value) { display: none; }
     .pair:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>

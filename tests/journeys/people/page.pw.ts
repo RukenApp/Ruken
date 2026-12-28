@@ -32,6 +32,9 @@ test("only you see your page until you put it up", async ({ page, request }, inf
     const top = page.locator("[data-maker-page]");
     await expect(top).toHaveAttribute("data-relation", "self");
     await expect(top).toHaveAttribute("data-privacy", "hidden");
+    // Your own page opens at what only you see, with the lists others see beside it.
+    await waitForState(top.locator('[data-you="home"]'), "empty");
+    await page.getByRole("tab", { name: "Reposts" }).click();
     await waitForState(top.locator('[data-person-tab="reposts"]'), "empty");
     await checkPage(page);
     await page.getByRole("button", { name: "Put my page up" }).click();

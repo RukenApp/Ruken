@@ -49,4 +49,6 @@
     gap: var(--space-2); font-weight: var(--weight-strong); border-radius: var(--radius-button); text-decoration: none; }
   b { background: var(--pg-bg); border-radius: var(--radius-chip); padding: var(--space-1) var(--space-2); font-size: var(--text-sm); }
   .live { flex-basis: 100%; color: var(--pg-bg); background: var(--pg-text); }
+  /* On a computer the details are a card, so what sits in it takes the page's colour, and starts at the left. */
+  @media (min-width: 68.75rem) and (min-height: 37.5rem) { .summary { justify-content: start; } .summary a:not(.live) { background: var(--pg-bg); } .summary b { background: var(--pg-card); } }
 </style>

@@ -13,6 +13,7 @@
   import Stars from "../lib/ui/Stars.svelte";
   import StatePill from "../lib/ui/StatePill.svelte";
   import Switch from "../lib/ui/Switch.svelte";
+  import SwitchList from "../lib/ui/SwitchList.svelte";
   import Tabs from "../lib/ui/Tabs.svelte";
   import TwoWays from "../lib/ui/TwoWays.svelte";
   import VerifiedTick from "../lib/ui/VerifiedTick.svelte";
@@ -61,6 +62,7 @@
 <Story asChild name="Switch, off"><Stage><Switch checked={false} title="Mute them too" /></Stage></Story>
 <Story asChild name="Switch, saving" tags={["display"]}><Stage><Switch checked title="Show my games" state="saving" /></Stage></Story>
 <Story asChild name="Switch, didn't save"><Stage><Switch checked={false} title="Show my games" state="failed" /></Stage></Story>
+<Story asChild name="SwitchList"><Stage><SwitchList pairs><Switch checked title="Playtest invites" line="A maker asks you to test a game" /><Switch checked={false} title="Answers from us" /></SwitchList></Stage></Story>
 <Story asChild name="Stars, read" tags={["display"]}><Stage><Stars value={4} /></Stage></Story>
 <Story asChild name="Stars, none picked"><Stage><Stars pick value={0} label="Your stars" /></Stage></Story>
 <Story asChild name="Stars, picked"><Stage><Stars pick value={3} label="Your stars" /></Stage></Story>

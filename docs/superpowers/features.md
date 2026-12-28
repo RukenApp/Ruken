@@ -350,6 +350,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - Keep playing and the library: `tests/journeys/you-page.pw.ts` › `the You page shows Keep playing with hours and the library's Played, Wishlist, and Playtests tabs`
 - Saved, Liked, Reposts, and Sent: `tests/journeys/you-page.pw.ts` › `saved, liked, reposted, and sent games are listed and each empty state shows`
 - Your feed: `tests/journeys/you-page.pw.ts` › `Your feed shows what it learned, takes a chip off, turns learning off, and starts fresh with Undo`
+- Your own page is one page, `/me` and your address alike, with Library, Saved and Liked that only you see: `tests/journeys/you-page.pw.ts` › `You opens your own page at Library, with Saved and Liked beside what others see`
 - Wishlist Undo restores the original row: `tests/journeys/you-page.pw.ts` › `wishlist Undo restores the original row and focus before and after release`
 
 ## Reviews (slice 5)
@@ -459,6 +460,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ### E. Members’ pages
 
 - a member's page: `tests/journeys/people/page.pw.ts` › `a member's page shows their reposts and reviews`
+- the menu, the details beside the lists, the Member, Maker and Creator switch, Share, and your own tabs, as drawn at four sizes: `tests/stories/drawn-shapes.pw.ts`; a creator's clips and streams: `tests/stories/profile-clips.pw.ts`. Contact, Open to work, Work and a studio's name on a maker's page wait for the features they belong to.
 - your own page before it is up: `tests/journeys/people/page.pw.ts` › `only you see your page until you put it up`
 - under 18: `tests/journeys/people/page-teen.pw.ts` › `a stranger sees only the name of an under-18 member`
 - `tests/journeys/people/page-teen.pw.ts` › `a friend sees more`

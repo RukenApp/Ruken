@@ -44,6 +44,6 @@
   .bad { color: var(--wrong); }
   .track { position: relative; flex: none; width: var(--target); height: calc(var(--target) * 0.58); border-radius: var(--radius-button); background: var(--switch-off); }
   [aria-checked="true"] .track { background: var(--pay); }
-  .thumb { position: absolute; top: 12%; left: 8%; width: 44%; height: 76%; border-radius: var(--radius-round); background: var(--chalk); transition: left var(--move-quick) var(--move-ease); }
-  [aria-checked="true"] .thumb { left: 48%; }
+  .thumb { position: absolute; top: 12%; left: 7%; height: 76%; aspect-ratio: 1; border-radius: var(--radius-round); corner-shape: var(--corner-round); background: var(--chalk); transition: left var(--move-quick) var(--move-ease); }
+  [aria-checked="true"] .thumb { left: 49%; }
 </style>

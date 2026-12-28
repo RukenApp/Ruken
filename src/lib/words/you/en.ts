@@ -1,7 +1,7 @@
 export const words = {
-  title: "You", private: "Only you see this.", keep: "Keep playing", resume: "Continue",
+  title: "You", private: "Only you see this.", keep: "Keep playing",
   wishlistNews: "We'll tell you in your inbox the day each one comes out.",
-  library: "Game library", owned: "What you own", mine: "My games", find: "Find games",
+  library: "Game library", tabName: "Library", owned: "What you own", mine: "My games", find: "Find games",
   games: (n: number) => !n ? "None yet" : n === 1 ? "1 game" : `${n} games`,
   tabs: { played: "Played", wishlist: "Wishlist", playtests: "Playtests" },
   lists: { saved: "Saved", liked: "Liked", reposts: "Reposts", sent: "Sent" },

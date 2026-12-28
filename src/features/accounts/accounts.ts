@@ -123,7 +123,6 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     credentials: credentials({ db, clock, root, auth, limiter, send: (path, address, body) => postPhone(path, address, body, true), codeFailure, codeWent: async () => await resetWent ?? "failed" }),
     available: rows.available,
     revoke: rows.revoke,
-    setLearning: rows.setLearning,
     async settings(id: string, consent: Settings["consent"], country: string | null, date?: Date): Promise<Settings> {
       const { refused, ...summary } = await rows.settings(id);
       const state = summary.teen ? await this.parents().stateOf(id) : "none";

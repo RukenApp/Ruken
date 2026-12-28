@@ -19,13 +19,16 @@ test("a maker page shows the photo, game tiles, links, and social icons in its t
   await expect(screen.locator('a[href="/g/test-soon"]')).toHaveCount(0);
   await expect(screen.getByRole("img", { name: "Test Maker Pixel" })).toHaveJSProperty("complete", true);
   await expect(screen.getByText("Small games for short breaks.")).toBeVisible();
-  await expect(screen.getByRole("link", { name: "Test Orbit Hop" })).toHaveAttribute("href", "/g/test-orbit-hop");
+  await expect(screen.getByRole("link", { name: "Test Orbit Hop", exact: true })).toHaveAttribute("href", "/g/test-orbit-hop");
   await expect(screen.getByRole("link", { name: "Test Night" })).toHaveCount(0);
   await expect(screen.getByRole("link", { name: "My website" })).toHaveAttribute("href", "/out/seed-link-link");
   await expect(screen.getByRole("navigation", { name: "Elsewhere" }).locator("svg path")).toHaveCount(1);
   expect(await layoutProblems(page)).toEqual([]);
-  await page.keyboard.press(tabKey(page));
-  await page.keyboard.press(tabKey(page));
+  // Back, Search where the rail doesn't have it, Share, then More.
+  for (const name of ["Back", ...await screen.locator("main").getByRole("button", { name: "Search" }).isVisible() ? ["Search"] : [], "Share this page", "More"]) {
+    await page.keyboard.press(tabKey(page));
+    await expect(screen.locator("main").getByRole("button", { name, exact: true })).toBeFocused();
+  }
   const more = screen.getByRole("button", { name: "More" });
   await expect(more).toBeFocused();
   await page.keyboard.press("Enter");
@@ -61,7 +64,7 @@ test("a maker page shows the photo, game tiles, links, and social icons in its t
     await db.user.update({ where: { id: maker.id }, data: { adultOn: new Date("2099-01-01") } });
     await openApp(page, "/@" + handle);
     await expect(screen.getByRole("heading", { name: "Fern" })).toBeVisible();
-    await expect(screen.locator("img, nav")).toHaveCount(0);
+    await expect(screen.locator("main img, main nav")).toHaveCount(0);
     await expect(screen).not.toContainText("A tiny studio");
     expect((await page.request.get(href, { maxRedirects: 0 })).status()).toBe(404);
     await db.makerPage.update({ where: { handle }, data: { listed: false } });
@@ -89,7 +92,7 @@ test("a member reports a page, changes the report, and takes it back", async ({ 
   };
   try {
     await openApp(page, "/@test-pixel");
-    await expect(page.getByRole("link", { name: "Test Night" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Test Night", exact: true })).toBeVisible();
     await expect(page.locator('a[href="/g/test-soon"]')).toHaveCount(0);
     for (const method of ["POST", "DELETE"]) {
       expect((await page.request.fetch(report, { method })).status()).toBe(403);

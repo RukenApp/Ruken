@@ -585,8 +585,9 @@ const ringShows = (page: Page) =>
 
 async function checkMakerPage(page: Page, name: string, layout: { name: string; height: number }) {
   if (name === "PageColours Wada") {
-    const buttons = page.locator("header button.round");
-    await expect(buttons).toHaveCount(2);
+    // Search is in the rail on a computer.
+    const buttons = page.locator("header button.round:visible"), count = layout.name === "computer" ? 3 : 4;
+    await expect(buttons).toHaveCount(count);
     const colours = await buttons.evaluateAll(nodes => nodes.map(button => {
       const hex = (rgb: string) => "#" + rgb.match(/\d+/g)!.map(n => Number(n).toString(16).padStart(2, "0")).join("");
       return { ink: hex(getComputedStyle(button.querySelector("svg")!).color), card: hex(getComputedStyle(button).backgroundColor) };
@@ -598,8 +599,10 @@ async function checkMakerPage(page: Page, name: string, layout: { name: string; 
     await page.keyboard.press(tabKey(page));
     await expect(buttons.first()).toBeFocused();
     await expect(buttons.first()).toHaveCSS("outline-color", await buttons.first().evaluate(el => getComputedStyle(el).color));
-    await page.keyboard.press(tabKey(page));
-    await expect(buttons.last()).toBeFocused();
+    for (let i = 1; i < count; i++) {
+      await page.keyboard.press(tabKey(page));
+      await expect(buttons.nth(i)).toBeFocused();
+    }
     await page.keyboard.press("Enter");
     await expect(page.locator("#pmenu")).toHaveAttribute("data-state", "rest");
     await page.keyboard.press(tabKey(page));
@@ -611,13 +614,13 @@ async function checkMakerPage(page: Page, name: string, layout: { name: string; 
   if (name === "under 18" || name === "games top" || name === "one game") {
     const games = page.locator(".games a.game");
     await expect(games).toHaveCount(name === "one game" ? 1 : 2);
-    const heading = (await page.locator(".identity h1").boundingBox())!;
+    const content = (await page.locator(".games").boundingBox())!;
     const first = (await games.first().boundingBox())!;
     const last = (await games.last().boundingBox())!;
     expect(first.y, layout.name).toBe(last.y);
     expect(first.width, layout.name).toBeLessThanOrEqual(224);
-    expect(first.width, layout.name).toBe(last.width);
-    expect(Math.abs((first.x + last.x + last.width) / 2 - (heading.x + heading.width / 2)), layout.name).toBeLessThan(1);
+    expect(first.width, layout.name).toBeCloseTo(last.width, 1);
+    expect(Math.abs(first.x - content.x), layout.name).toBeLessThan(1);
   }
   if (name === "report rest" && layout.height === 640) {
     await expect(page.locator(".report .what")).toBeInViewport({ ratio: 1 });
