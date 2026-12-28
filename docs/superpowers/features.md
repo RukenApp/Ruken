@@ -198,6 +198,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/game-page-edges.pw.ts` › `More from this maker opens the next game, and Back returns to the first`
 - `tests/journeys/game-page-edges.pw.ts` › `a game that isn't there says so, keeps its 404, and leads to Search`
 - `tests/journeys/game-page-edges.pw.ts` › `the game page with no connection says so, and it comes back with the connection`
+- `tests/journeys/game-page-edges.pw.ts` › `a connection that is slow to come back still brings the game page back by itself`
 - `tests/journeys/game-page-edges.pw.ts` › `a game page or Play that breaks says so and leads to the feed`
 - `tests/journeys/game-page-edges.pw.ts` › `keys alone open the inner pages of a game, and Escape goes back a page at a time`
 

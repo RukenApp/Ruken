@@ -154,6 +154,14 @@
   const empty = $derived(turn ? !items.length : !data.following);
   const tabState = $derived(finite ? item ? "ready" : empty ? "empty" : "end" : "signed-out");
   const offline = $derived(frame.now !== "on");
+  // The browser can say the network is back a moment before anything answers, so the feed asks a few more times by itself.
+  let asks = 0;
+  $effect(() => {
+    if (frame.now !== "still" || !asks) return;
+    asks--;
+    const again = setTimeout(() => frame.retry(), 1000);
+    return () => clearTimeout(again);
+  });
   const link = $derived(page.url.origin + "/g/" + item?.slug);
   const feedState = $derived(
     offline ? "offline"
@@ -512,7 +520,8 @@
 </script>
 
 <svelte:window
-  ononline={() => { if (offline && item) frame.retry(); }}
+  onoffline={() => asks = 0}
+  ononline={() => { if (offline && item) { asks = 3; frame.retry(); } }}
   onclickcapture={(event) => { rememberOpener(event); pressLit(event); }}
   onkeydowncapture={(event) => { if (event.key === "Enter" || event.key === " ") pressLit(event); }}
   onpopstate={stay}
