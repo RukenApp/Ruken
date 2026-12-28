@@ -148,6 +148,10 @@ export const words = {
     team: "If you join a studio's team, we keep that you're on it, what you can do there and when you joined. The team can see your name, photo and what you can do, and so can visitors to the studio's page unless you hide yourself there. An invite is kept until you answer it or it's taken back. When you leave, we delete your place on the team.",
     // The owner's own yes, word for word (2026-12-28). The page has it from the day of `EDITORS_SINCE`.
     editors: "If you change a studio's game, we keep what you changed and when, and the team can see it was you. If an Owner sends a change back, we keep what they wrote until you send it again. When you leave the team, your name comes off what you changed.",
+    notices: {
+      keep: "If you make games, we email you when something happens with them, like a question, a review, a sale or an answer from Ruken. You pick what we send in your Studio. We keep what you picked and when we last sent you news. We delete both with your account.",
+      resend: "Resend sends our emails: codes, notes about your account, news about games you make, and a teen's ask to their parent.",
+    },
     // Not read by the owner yet. The page has these only where someone can be paid, which is nowhere real.
     paid: [
       "How you're paid. Coinflow keeps your bank details and checks who you are. We keep the last 4 numbers and your bank's country, or your wallet address, until you delete your account.",

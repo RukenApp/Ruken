@@ -9,7 +9,7 @@
   import { makeFormat } from "../../../lib/words/format.ts";
   import { LAWYER_READ } from "../../../features/pages/legal/signed.ts";
 
-  let { data }: { data: { pays: boolean; shares: boolean; fans: boolean; team: boolean; editors: boolean; deeper: boolean } } = $props();
+  let { data }: { data: { pays: boolean; shares: boolean; fans: boolean; team: boolean; editors: boolean; deeper: boolean; notices: boolean } } = $props();
 
   const words = pickLegalWords(getWords().locale);
   const copy = words.privacy;

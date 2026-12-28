@@ -58,3 +58,4 @@ export { default as JoinStudio } from "./team/JoinStudio.svelte";
 export { default as StartStudio } from "./team/StartStudio.svelte";
 export { default as StudioSwitch } from "./team/StudioSwitch.svelte";
 export { default as TeamPage } from "./team/TeamPage.svelte";
+export { default as NoticesPage } from "./NoticesPage.svelte";

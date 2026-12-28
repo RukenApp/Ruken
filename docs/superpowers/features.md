@@ -297,6 +297,8 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - Open in production from the day in `STUDIOS_SINCE`, the owner's day, and shut before it: `tests/routes/studios-gate.test.ts`.
 - Nobody on staff decides about a studio they are on the team of, while someone else could: `tests/features/staff/own-case.pg.ts`, `look-again.pg.ts` and `standing.pg.ts` beside it.
 - The migration and its rollback: `tests/scripts/slice4b-studios.pg.ts`.
+- A maker picks what Ruken emails them, is told when it didn't save, and finds it as they left it: `tests/journeys/studio/notices.pw.ts` › `a maker picks what Ruken emails them, is told when it didn't save, and finds it as they left it`
+- What is told, to whom, when and only once: `tests/features/notices/notices.pg.ts`. Its migration and rollback: `tests/scripts/slice4b-notices.pg.ts`.
 
 ## A live game (slice 4)
 

@@ -66,6 +66,7 @@ model User {
   textsSent        TextSent[]
   textChoices      TextChoice[]
   textStops        TextStop[]
+  makerNotices     MakerNotices?
   computerKeys     ComputerKey[]
   computerSignIns  ComputerSignIn[]
 

@@ -1,0 +1,227 @@
+import { afterAll, beforeAll, beforeEach, expect, it, spyOn } from "bun:test";
+import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
+import { leavers } from "../../../src/features/money/store/leaving.ts";
+import { claimNews, dueNews, noticesOf } from "../../../src/features/notices/repository.ts";
+import { sendNews } from "../../../src/features/notices/service.ts";
+import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { MailError, type MailMessage } from "../../../src/lib/server/mail.ts";
+import { PUT } from "../../../src/routes/api/notices/+server.ts";
+import { MemoryFileStore } from "../../support/memory-file-store.ts";
+import { TestClock } from "../../support/test-clock.ts";
+import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
+
+let database: TestDatabase, clock: TestClock, sent: MailMessage[], refuse: (() => Error) | null, made = 0;
+const db = () => database.prisma;
+const handle = databasePerRequest(db, () => {});
+const inside = async (work: () => Promise<void>) => { await handle({ event: {} as never, resolve: async () => { await work(); return new Response(); } }); };
+// 8:30 in the morning in Chicago, before the day's news goes.
+const EARLY = "2026-12-10T14:30:00Z", HOUR = 3_600_000, origin = "https://ruken.io";
+const ago = (minutes: number) => new Date(clock.epochMs() - minutes * 60_000);
+const mailer = { send: (message: MailMessage) => { if (refuse) return Promise.reject(refuse()); sent.push(message); return Promise.resolve(true); } };
+const root = (production = false) => ({ mailer, auth: { production, baseURL: origin, secret: "" }, play: { siteOrigin: origin } }) as never;
+const run = () => sendNews(root(), clock);
+/** What each email said, without its first and last part, for the people of one test. */
+const told = (who: { email: string }) => sent.filter(({ to }) => to === who.email).map(({ text }) => text.split("\n\n").slice(1, -1).map(part => part.split("\n")[0]));
+
+beforeAll(async () => { database = await startTestDatabase(); }, 60_000);
+afterAll(async () => { await database?.stop(); });
+beforeEach(async () => {
+  clock = new TestClock(EARLY);
+  sent = [];
+  refuse = null;
+  // What an earlier test left behind is news to nobody here.
+  await db().user.updateMany({ data: { emailVerified: false } });
+  await db().rateLimit.deleteMany();
+});
+
+async function person(more: object = {}) {
+  const n = ++made;
+  return db().user.create({ data: { name: "Person " + n, email: `notices-${n}@example.com`, emailVerified: true, adultOn: new Date("2000-01-01"), ...more } });
+}
+async function game(makerUserId: string, name: string) {
+  const n = ++made, publicId = "notes" + String(n).padStart(5, "0").replace(/\d/g, digit => "abcdefghij"[Number(digit)]!);
+  const { id } = await db().game.create({ data: { publicId, slug: "note-" + n, makerUserId, name, oneLine: "A game.", playsOn: "phone_and_computer", repoFullName: "acme/game", ageRating: "age_12" } });
+  const pull = await db().gamePull.create({ data: { id: crypto.randomUUID(), gameId: id, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: ago(9000) } });
+  return db().game.update({ where: { id }, data: { state: "live", livePullId: pull.id } });
+}
+async function studio(ownerId: string, name: string, joinedAt = ago(9000)) {
+  const { id } = await db().user.create({ data: { name, email: `s-${++made}@studio.invalid`, adultOn: new Date("2000-01-01"), studio: { create: { startedAt: ago(9001) } } } });
+  await db().studioMember.create({ data: { studioId: id, userId: ownerId, role: "owner", joinedAt } });
+  return id;
+}
+const question = (gameId: string, userId: string, at: Date, more: object = {}) =>
+  db().helpThread.create({ data: { gameId, userId, topic: "save", state: "open", madeAt: at, lastAt: at, messages: { create: [{ userId, words: "Where is my save?", fromMaker: false, madeAt: at, ...more }] } } });
+const review = (gameId: string, userId: string, at: Date, more: object = {}) =>
+  db().playerReview.create({ data: { gameId, userId, stars: 4, words: "Good frogs.", playedSeconds: 900, madeAt: at, changedAt: at, ...more } });
+const talk = (gameId: string, userId: string, at: Date) => db().talk.create({ data: { gameId, userId, title: "Secret level?", madeAt: at, changedAt: at } });
+function press(user: { id: string } | null, body: object, { from = origin, ageBand = "adult", production = false, id = crypto.randomUUID() } = {}) {
+  const url = new URL("/api/notices", origin);
+  const request = new Request(url, { method: "PUT", headers: { origin: from, "content-type": "application/json", "idempotency-key": id }, body: JSON.stringify(body) });
+  return PUT({ request, url, locals: { viewer: user && { userId: user.id, ageBand }, root: { auth: { production } } } } as never);
+}
+
+it("starts as drawn, saves each switch, and says only what can happen to them", () => inside(async () => {
+  const who = await person(), on = { help: true, reports: true, checks: true, oks: true, reviews: true, sales: true, team: true, talks: false };
+  expect(await noticesOf(who.id, { sells: false })).toEqual({ on, offered: ["help", "reports", "checks", "reviews", "talks"], email: who.email.slice(0, 2) + "•••@example.com" });
+  const id = crypto.randomUUID();
+  for (let i = 0; i < 2; i++) {
+    const answer = await press(who, { kind: "talks", on: true }, { id });
+    expect([answer.status, await answer.json(), answer.headers.get("cache-control")]).toEqual([200, { on: true }, "private, no-store"]);
+  }
+  expect((await press(who, { kind: "help", on: false })).status).toBe(200);
+  await studio(who.id, "Pixel Fern");
+  expect(await noticesOf(who.id, { sells: true })).toMatchObject({ on: { ...on, talks: true, help: false }, offered: Object.keys(on) });
+  expect((await noticesOf((await person({ emailVerified: false })).id, { sells: true })).email).toBeNull();
+  const statuses = [press(null, { kind: "help", on: true }), press(who, { kind: "help", on: true }, { from: "https://evil.test" }), press(who, { kind: "help", on: true }, { ageBand: "teen" }), press(who, { kind: "likes", on: true })];
+  expect((await Promise.all(statuses)).map(({ status }) => status)).toEqual([401, 403, 403, 400]);
+}));
+
+it("tells what can't wait within the hour, once, and the rest once a day from nine in Chicago", () => inside(async () => {
+  const maker = await person(), player = await person(), other = await person(), moss = await game(maker.id, "Moss Runner");
+  await question(moss.id, player.id, ago(20));
+  await question(moss.id, other.id, ago(10));
+  await review(moss.id, player.id, ago(30));
+  await db().listingCheck.create({ data: { gameId: moss.id, kind: "extra", listingId: "x", code: "x", version: 1, decision: "accepted", byId: player.id, at: ago(5) } });
+  expect(await run()).toBe(1);
+  expect(told(maker)).toEqual([["2 players need help with Moss Runner.", "There's an answer from Ruken about Moss Runner."]]);
+  // No player's words or name are in it.
+  expect(sent[0]!.text).not.toMatch(/save|frogs|Person/);
+  expect(await run()).toBe(0);
+  clock.advance(HOUR);
+  expect(await run()).toBe(1);
+  expect(told(maker)[1]).toEqual(["Moss Runner has 1 new review."]);
+  clock.advance(HOUR);
+  await review(moss.id, other.id, ago(5));
+  expect(await run()).toBe(0);
+  clock.advance(22 * HOUR);
+  expect(await run()).toBe(0);
+  clock.advance(HOUR);
+  expect(await run()).toBe(1);
+  expect(told(maker)[2]).toEqual(["Moss Runner has 1 new review."]);
+}));
+
+it("tells the day's news once when the job runs at nine on the dot", () => inside(async () => {
+  const maker = await person(), player = await person(), moss = await game(maker.id, "Moss Runner");
+  clock.advance(HOUR / 2);
+  await review(moss.id, player.id, ago(5));
+  expect(await run()).toBe(1);
+  await review(moss.id, (await person()).id, new Date(clock.epochMs() + 60_000));
+  clock.advance(HOUR);
+  expect(await run()).toBe(0);
+  clock.advance(23 * HOUR);
+  expect(await run()).toBe(1);
+}));
+
+it("tells nothing they turned off, that is hidden or answered, or from someone they blocked or who left", () => inside(async () => {
+  clock.advance(3 * HOUR);
+  const maker = await person(), player = await person(), blocked = await person(), gone = await person({ status: "pending_deletion" }), moss = await game(maker.id, "Moss Runner");
+  await db().makerNotices.create({ data: { userId: maker.id, checks: false, changedAt: ago(9000) } });
+  await db().personLimit.create({ data: { userId: maker.id, otherId: blocked.id, kind: "block", madeAt: ago(9000) } });
+  await db().listingCheck.create({ data: { gameId: moss.id, kind: "extra", listingId: "y", code: "x", version: 1, decision: "accepted", byId: player.id, at: ago(5) } });
+  await talk(moss.id, player.id, ago(5));
+  await review(moss.id, blocked.id, ago(5));
+  await review(moss.id, gone.id, ago(5));
+  await review(moss.id, player.id, ago(5), { hiddenAt: ago(4), hiddenReason: "other" });
+  const { id } = await question(moss.id, player.id, ago(30));
+  await db().helpMessage.create({ data: { threadId: id, userId: maker.id, fromMaker: true, words: "Here.", madeAt: ago(5) } });
+  expect(await run()).toBe(0);
+  await db().makerNotices.update({ where: { userId: maker.id }, data: { talks: true } });
+  expect(await run()).toBe(1);
+  expect(told(maker)).toEqual([["Moss Runner has 1 new talk."]]);
+}));
+
+it("tells a studio's Owners, from when they became one, and nobody else on its team", () => inside(async () => {
+  clock.advance(3 * HOUR);
+  const mia = await person(), late = await person(), jo = await person(), player = await person(), fern = await studio(mia.id, "Pixel Fern"), moss = await game(fern, "Moss Runner");
+  await db().studioMember.create({ data: { studioId: fern, userId: jo.id, role: "numbers", edits: true, joinedAt: ago(60) } });
+  await review(moss.id, player.id, ago(30));
+  await db().studioMember.create({ data: { studioId: fern, userId: late.id, role: "owner", joinedAt: ago(20) } });
+  await db().ownerAsk.create({ data: { gameId: moss.id, byId: jo.id, at: ago(10) } });
+  await db().moderationNotice.create({ data: { userId: fern, kind: "strike", at: ago(5) } });
+  await db().moderationNotice.create({ data: { userId: fern, kind: "appeal_kept", studio: true, at: ago(5) } });
+  // This is about them, and not about a studio, so it stays in their own inbox.
+  await db().moderationNotice.create({ data: { userId: mia.id, kind: "strike", at: ago(5) } });
+  expect(await run()).toBe(2);
+  const both = ["There's an answer from Ruken about a report.", "There's an answer from Ruken about Pixel Fern.", "Someone changed Moss Runner, and it needs your yes."];
+  expect(told(mia)).toEqual([[...both, "Moss Runner has 1 new review.", "2 people joined Pixel Fern."]]);
+  expect(told(late)).toEqual([both]);
+  expect(told(jo)).toEqual([]);
+}));
+
+it("tells a decision when it goes out, not when it was made", () => inside(async () => {
+  const maker = await person(), staff = await person(), moss = await game(maker.id, "Moss Runner"), pullId = moss.livePullId!;
+  const held = await db().gameReview.create({ data: { gameId: moss.id, pullId, staffUserId: staff.id, decision: "accepted", decidedAt: ago(30), goesOutOn: new Date("2026-12-11") } });
+  expect(await run()).toBe(0);
+  await db().decisionOutcome.create({ data: { reviewId: held.id, result: "applied", createdAt: ago(5) } });
+  expect(await run()).toBe(1);
+  expect(told(maker)).toEqual([["There's an answer from Ruken about Moss Runner."]]);
+}));
+
+it("emails nobody under 18, with no proved address, who is leaving or on a break, and nothing while production is shut", () => inside(async () => {
+  const player = await person();
+  for (const more of [{ adultOn: new Date("2027-01-01") }, { adultOn: null }, { emailVerified: false }, { status: "pending_deletion" }]) await question((await game((await person(more)).id, "Moss Runner")).id, player.id, ago(5));
+  const paused = await person();
+  await db().accountHold.create({ data: { userId: paused.id, kind: "for_good", reason: "copied", fromAt: ago(100), until: null, madeById: player.id } });
+  await question((await game(paused.id, "Moss Runner")).id, player.id, ago(5));
+  expect(await run()).toBe(0);
+  const maker = await person(), moss = await game(maker.id, "Moss Runner");
+  await question(moss.id, player.id, ago(5));
+  expect(await sendNews(root(true), clock, null)).toBe(0);
+  // What happened before the day it opens is never told.
+  expect(await sendNews(root(true), clock, "2026-12-11")).toBe(0);
+  expect(await sendNews(root(true), clock, "2026-12-10")).toBe(1);
+}));
+
+it("sends again only what surely didn't go, and stops when the mail service has a problem", () => inside(async () => {
+  const quiet = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const maker = await person(), player = await person(), moss = await game(maker.id, "Moss Runner");
+    await question(moss.id, player.id, ago(5));
+    refuse = () => new MailError("Resend answered 429", "RESEND", 429);
+    expect(await run()).toBe(0);
+    refuse = null;
+    expect(await run()).toBe(1);
+    await question(moss.id, (await person()).id, new Date(clock.epochMs() + 60_000));
+    clock.advance(HOUR);
+    refuse = () => new TypeError("no answer");
+    expect(await run()).toBe(0);
+    refuse = null;
+    expect(await run()).toBe(0);
+    expect(quiet.mock.calls.flat().join()).not.toContain("@");
+  } finally { quiet.mockRestore(); }
+}));
+
+it("claims news once, and not for someone who turned it off or changed address since it was read", () => inside(async () => {
+  const maker = await person(), player = await person(), moss = await game(maker.id, "Moss Runner");
+  await question(moss.id, player.id, ago(5));
+  const read = async () => (await dueNews(null, clock)).find(({ userId }) => userId === maker.id)!;
+  const before = await read();
+  await press(maker, { kind: "talks", on: true });
+  expect(await claimNews(before, clock)).toBe(false);
+  const again = await read();
+  await db().user.update({ where: { id: maker.id }, data: { email: "new-" + maker.email } });
+  expect(await claimNews(again, clock)).toBe(false);
+  const last = await read();
+  expect((await Promise.all([claimNews(last, clock), claimNews(last, clock)])).sort()).toEqual([false, true]);
+  expect(await read()).toBeUndefined();
+}));
+
+it("leaves most of the day's free emails for sign-in codes, and whoever waits is told once there is room", () => inside(async () => {
+  const player = await person();
+  for (let i = 0; i < 42; i++) await question((await game((await person()).id, "Moss Runner")).id, player.id, ago(5));
+  expect(await run()).toBe(40);
+  clock.advance(HOUR);
+  expect(await run()).toBe(0);
+  clock.advance(24 * HOUR);
+  expect(await run()).toBe(2);
+}), 30_000);
+
+it("goes with the account", () => inside(async () => {
+  const who = await person(), start = new TestClock("2026-12-01T12:00:00Z");
+  await db().makerNotices.create({ data: { userId: who.id, talks: true } });
+  const deps = { prisma: db(), clock: start, files: new MemoryFileStore(), secret: "test-secret-that-is-long-enough", money: leavers(false, start, db()) };
+  await requestDeletion(deps, who.id);
+  start.advance(15 * 24 * HOUR);
+  expect(await purgeDueAccounts(deps)).toBe(1);
+  expect(await db().makerNotices.count({ where: { userId: who.id } })).toBe(0);
+}));

@@ -49,6 +49,7 @@ const LAYERS = [
   "src/features/helpchat",
   "src/features/you",
   "src/features/studios",
+  "src/features/notices",
   "src/features/studio",
   "src/features/looks",
   "src/features/staff",
@@ -58,7 +59,7 @@ const LAYERS = [
 
 const BARRELS = [
   "record", "accounts", "membership", "people", "studios", "games", "play", "actions", "sends", "creators", "feed", "gamefiles",
-  "kit", "store", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "texts", "helpchat", "you", "studio", "looks", "staff",
+  "kit", "store", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "texts", "helpchat", "you", "notices", "studio", "looks", "staff",
 ];
 
 /** What creators earn, and the pool a studio gives them. They are left out of `money.ts`, and whoever may use them imports them by their own path, so a rule can see which routes do. */
@@ -788,7 +789,7 @@ it("only the people repository accesses limits and friend settings outside accou
 });
 
 it("classifies every repository and tracks adoption of the people rule", () => {
-  const showing = ["actions", "feed", "gethelp", "inbox", "profiles", "reviews", "sends", "talks", "texts"];
+  const showing = ["actions", "feed", "gethelp", "inbox", "profiles", "reviews", "sends", "talks", "texts", "notices"];
   const exceptions = {
     accounts: "Own account and purge",
     checks: "Staff and Studio views are unfiltered",
