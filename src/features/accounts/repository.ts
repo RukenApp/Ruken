@@ -800,8 +800,10 @@ export async function heldParts(tx: Pick<AccountTx, "game">, gameId: string): Pr
   return game.state !== "live" ? null : [...new Set([...Object.keys(game.heldAnswers ?? {}) as GamePart[], ...game.heldAgeRating ? ["age_rating" as const] : [], ...game.heldBannerKey ? ["page_look" as const] : [], ...game.heldPictures.length ? ["pictures" as const] : [],
     ...game.updates.length ? ["updates" as const] : [], ...game.heldClips.map(({ shape }) => shape === "wide" ? "wide_video" as const : "upright_video" as const)])];
 }
-/** A game moves to a studio: what waits in it is its maker's, so another Owner looks at it before they send it. Of one that isn't live, that is all of it. */
+/** A game moves to a studio: what waits in it is its maker's, so another Owner looks at it before they send it. Of one that isn't live, that is all of it, but
+ *  for one that was only taken off: nothing in it is new. */
 export async function moveEdits(tx: Pick<AccountTx, "game" | "gameEdit">, gameId: string, byId: string, at: Date) {
+  if (await tx.game.count({ where: { id: gameId, state: "taken_off", livePullId: { not: null }, changedAt: null } })) return;
   const parts = await heldParts(tx, gameId) ?? Object.values(GamePart);
   await tx.gameEdit.createMany({ data: parts.map(part => ({ gameId, part, byId, at })), skipDuplicates: true });
 }

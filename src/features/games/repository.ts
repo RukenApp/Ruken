@@ -209,9 +209,12 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       if (!hand || hand.own) return;
       const data = { byId: hand.personId, at };
       for (const part of new Set(parts)) {
-        // What someone else changed in the others is still in there after an Owner's change, so it stays theirs until an Owner looked at it.
-        const update = hand.edits || WHOLE.includes(part) ? data : {};
-        await db.gameEdit.upsert({ where: { gameId_part: { gameId, part } }, create: { gameId, part, ...data }, update });
+        const where = { gameId_part: { gameId, part } }, kept = hand.edits || WHOLE.includes(part) ? null : await db.gameEdit.findUnique({ where, select: { byId: true, game: { select: { makerUserId: true } } } });
+        // What someone else changed in the others is still in there after an Owner's change, so it stays theirs until an Owner looked at it. Another
+        // Owner could pass it all then, so the studio's name stands for both, and nobody does without looking.
+        if (!kept) await db.gameEdit.upsert({ where, create: { gameId, part, ...data }, update: data });
+        else if (kept.byId !== hand.personId && await db.studioMember.count({ where: { studioId: kept.game.makerUserId, userId: kept.byId, role: "owner" } }))
+          await db.gameEdit.update({ where, data: { byId: kept.game.makerUserId, at } });
       }
     },
     async creditBack({ id: gameId, makerUserId }, { id, what, before, wasOut }, part, at) {

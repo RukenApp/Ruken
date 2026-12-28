@@ -1,6 +1,6 @@
 // Moving a game someone already has into a studio, in a real database: whose may move and where to, what stays, and what goes along.
 import { afterAll, beforeAll, expect, it } from "bun:test";
-import { gamesBy, ownGameOr404 } from "../../../src/features/games/games.ts";
+import { gamesBy, ownGameOr404, updatesOf } from "../../../src/features/games/games.ts";
 import { answerReview, reviewRepository } from "../../../src/features/reviews/reviews.ts";
 import { actingAt, handOf, movable, moveGame, setRole, startStudio, studiosOf, workIn } from "../../../src/features/studios/studios.ts";
 import { teamsOf } from "../../../src/features/accounts/accounts.ts";
@@ -135,8 +135,20 @@ it("keeps what its maker left waiting theirs, so another Owner looks at it befor
     await expect(mayPass(leo, slug)).rejects.toThrow();
     await mayPass(mia, slug);
   }
-  await expect(inside(() => by(leo).sendLiveChanges(live.slug, to))).rejects.toThrow();
   await mayPass(leo, still.slug);
+  // What another Owner adds to it is theirs too, so whoever moved it looks as well.
+  const news = (who: string, slug: string) => inside(async () => updatesOf(await ownGameOr404(by(who), slug, to), clock).save({ title: "News", body: "By " + who }));
+  await news(leo, draft.slug);
+  for (const who of [mia, leo]) await expect(mayPass(who, draft.slug)).rejects.toThrow();
+  // One that was only taken off has nothing new in it, so nobody's name goes along, and what is added later is whose it is.
+  const off = await game(mia, "live");
+  await inside(() => gamesBy(handOf(mia, null)).takeOff(off.slug, mia));
+  expect(await move(mia, to, off.slug)).toEqual({ done: true });
+  expect(await db.gameEdit.count({ where: { gameId: off.id } })).toBe(0);
+  await inside(() => by(leo).putBack(off.slug, to));
+  await news(leo, off.slug);
+  await mayPass(leo, off.slug);
+  await expect(mayPass(mia, off.slug)).rejects.toThrow();
 });
 
 it("moves a game once when it is moved to two studios in the same moment", async () => {
