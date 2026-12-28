@@ -163,10 +163,11 @@
   .picture :global(> *) { width: 100%; height: 100%; object-fit: contain; }
   /* A video's box is as big as its own shape can be there, so its buttons and its line sit on the picture. */
   .video { --under: 0rem; container-type: size; }
-  .media { position: relative; width: min(100cqw, (100cqh - 2 * var(--under)) * var(--ratio)); aspect-ratio: var(--ratio); }
+  /* An upright video is too narrow for its buttons, line and time, so their row is as wide as the screen lets it be there. */
+  .media { --row: max(100% - 2 * var(--space-3), min(100cqw - 2 * var(--space-3), var(--viewer-row))); position: relative; width: min(100cqw, (100cqh - 2 * var(--under)) * var(--ratio)); aspect-ratio: var(--ratio); }
   .media > :global(.clip) { min-height: 0; overflow: visible; background: none; }
   .media :global(video) { object-fit: contain; border-radius: var(--viewer-radius); }
-  .media :global(.sound), .along { position: absolute; right: var(--space-3); bottom: calc(var(--space-3) - var(--under)); left: var(--space-3); }
+  .media :global(.sound), .along { position: absolute; right: calc((100% - var(--row)) / 2); bottom: calc(var(--space-3) - var(--under)); left: calc((100% - var(--row)) / 2); }
   .media :global(.sound > :last-child) { margin-left: auto; }
   .along { display: grid; align-items: center; height: var(--target); margin-inline: calc(var(--target) + var(--space-3)); pointer-events: none; }
   .side { position: absolute; top: 50%; transform: translateY(-50%); }

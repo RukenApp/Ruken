@@ -127,7 +127,9 @@ it("shows the maker's picture only when their page is listed and they are an adu
       await db.makerPage.update({ where: { userId }, data: { listed: false } });
       expect((await read()).makerPhoto).toBeNull();
       await db.makerPage.update({ where: { userId }, data: { listed: true } });
-      await db.user.update({ where: { id: userId }, data: { adultOn: new Date("2100-01-01") } });
+      await db.user.update({ where: { id: userId }, data: { status: "pending_deletion" } });
+      expect((await read()).makerPhoto).toBeNull();
+      await db.user.update({ where: { id: userId }, data: { status: "active", adultOn: new Date("2100-01-01") } });
       expect((await read()).makerPhoto).toBeNull();
       await db.game.update({ where: { id }, data: { about: "Something longer." } });
       expect((await read()).line).toBe(oneLine);
@@ -136,7 +138,7 @@ it("shows the maker's picture only when their page is listed and they are an adu
     } finally {
       await db.game.update({ where: { id }, data: { about } });
       await db.makerPage.update({ where: { userId }, data: page });
-      await db.user.update({ where: { id: userId }, data: { adultOn } });
+      await db.user.update({ where: { id: userId }, data: { adultOn, status: "active" } });
     }
   });
 });

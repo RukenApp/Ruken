@@ -128,3 +128,68 @@ test("the taste card keeps Report under its rows, from the left", async ({ page 
     expect(Math.abs(report.x - title.x)).toBeLessThan(8);
   }
 });
+
+test("the viewer keeps the line, the time and the buttons apart on an upright video", async ({ page }) => {
+  const viewer = page.locator("dialog.viewer");
+  for (const size of [...Object.values(LAYOUTS).map(({ viewport }) => viewport), ...short]) {
+    await page.setViewportSize(size);
+    await page.goto(storyPath("clips-clips--media-viewer-an-upright-video"));
+    await storyHasSettled(page);
+    await expect.poll(() => viewer.locator("video").evaluate((video: HTMLVideoElement) => video.videoHeight > video.videoWidth)).toBe(true);
+    const at = size.width + "x" + size.height;
+    const track = (await viewer.locator(".track").boundingBox())!, time = (await viewer.locator(".along small").boundingBox())!;
+    const [first, last] = [(await viewer.locator(".sound button").first().boundingBox())!, (await viewer.locator(".sound button").last().boundingBox())!];
+    expect(track.width, at).toBeGreaterThan(40);
+    expect(time.height, at).toBeLessThan(24);
+    expect(track.x, at).toBeGreaterThanOrEqual(first.x + first.width);
+    expect(time.x + time.width, at).toBeLessThanOrEqual(last.x);
+    expect(await layoutProblems(page), at).toEqual([]);
+  }
+});
+
+test("Post without stars brings the stars and what is missing into view", async ({ page }) => {
+  for (const size of [{ width: 360, height: 640 }, ...short, { width: 844, height: 390 }]) {
+    await page.setViewportSize(size);
+    await page.goto(storyPath("games-reviews--review-shell-write"));
+    await storyHasSettled(page);
+    await page.getByRole("switch").scrollIntoViewIfNeeded();
+    await page.getByRole("button", { name: "Post my review" }).press("Enter");
+    await expect(page.getByRole("alert")).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole("radio").first()).toBeFocused();
+    await expect(page.getByRole("radio").first()).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test("a name in Search keeps its words whole beside Following on the narrowest phone", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await page.goto(storyPath("feed-searchpage--members-ready"));
+  await storyHasSettled(page);
+  for (const name of ["Moss Williams", "Thunderstorm Interactive"]) {
+    const lines = await page.locator(".person .words b").first().evaluate((el, name) => {
+      el.textContent = name;
+      const text = el.firstChild!, range = document.createRange();
+      return name.split(" ").map(word => {
+        range.setStart(text, name.indexOf(word));
+        range.setEnd(text, name.indexOf(word) + word.length);
+        return new Set([...range.getClientRects()].map(({ top }) => top)).size;
+      });
+    }, name);
+    expect(lines, name).toEqual([1, 1]);
+  }
+});
+
+test("the report card that came on Try again gives the focus back to its button", async ({ page }) => {
+  let online = false;
+  await page.route(/\/GameReport.*\.js/, route => online ? route.continue() : route.abort());
+  await page.goto(storyPath("games-game-page--game-page-screen-signed-out"));
+  await storyHasSettled(page);
+  const opener = page.getByRole("button", { name: "Report this game" });
+  await opener.press("Enter");
+  const again = page.getByRole("button", { name: "Try again" });
+  await expect(again).toBeVisible();
+  online = true;
+  await again.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(opener).toBeFocused();
+});

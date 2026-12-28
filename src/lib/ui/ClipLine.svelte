@@ -30,5 +30,5 @@
   .line { display: flex; align-items: center; gap: var(--space-3); color: var(--chalk); pointer-events: none; }
   .track { flex: 1; height: var(--clip-line); overflow: hidden; border-radius: var(--radius-box); background: var(--quiet-line); }
   .done { display: block; height: 100%; background: currentColor; transform-origin: left; }
-  small { font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); font-variant-numeric: tabular-nums; text-shadow: var(--glass-ink); }
+  small { white-space: nowrap; font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); font-variant-numeric: tabular-nums; text-shadow: var(--glass-ink); }
 </style>

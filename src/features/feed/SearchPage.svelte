@@ -163,10 +163,11 @@
   .body :global(.empty p) { color: var(--chalk); }
   .body :global(.empty .button) { min-width: var(--search-again); min-height: var(--play-action); font-size: var(--play-action-text); }
   .people { display: grid; gap: var(--space-4); grid-template-columns: minmax(0, 1fr); }
-  /* Each person on a card of their own, with Follow beside the name however narrow the column is. */
-  .people :global(.person) { flex-wrap: nowrap; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-tile); background: var(--felt-raised); }
+  /* Each person on a card of their own, with Follow beside the name unless a word of it would have to break. */
+  .people :global(.person) { padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-tile); background: var(--felt-raised); }
   .people :global(.person + .person) { margin-top: var(--space-2); }
-  .people :global(.who) { flex: 1 1 0; }
+  .people :global(.who) { flex: 1 1 min-content; }
+  .people :global(.words b), .people :global(.words span) { overflow-wrap: break-word; }
   .people :global(.follow) { flex: none; padding-inline: var(--space-3); background: var(--pay); box-shadow: none; }
   .people :global(.follow.on) { background: var(--felt); }
   .people:not(:has(h2, p)), .people > div:empty { display: none; }
@@ -176,6 +177,7 @@
   .groups > div { min-width: 0; }
   .games { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); }
   @media (max-width: 37.5rem) and (orientation: portrait) {
+    .people :global(.follow .icon) { display: none; }
     .games { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {

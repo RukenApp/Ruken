@@ -5,11 +5,12 @@
   const drafts = new SvelteMap<string, ReviewInput>();
 </script>
 <script lang="ts">
-  import { onDestroy, onMount, untrack } from "svelte";
+  import { onDestroy, onMount, tick, untrack } from "svelte";
   import Button from "../../lib/ui/Button.svelte";
   import Stars from "../../lib/ui/Stars.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
   import TextArea from "../../lib/ui/TextArea.svelte";
+  import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickReviewWords } from "../../lib/words/reviews/index.ts";
   import { LookAgainRoom } from "../actions/actions.browser.ts";
@@ -42,9 +43,17 @@
       if (key && !saved && !mine?.hidden) drafts.set(key, { stars, tellAFriend, showsPlayed, words: text });
     };
   });
+  let how: HTMLElement | undefined = $state();
+  /** The button stays in view while the page scrolls, so the stars may be out of sight when they are asked for. */
+  async function askForStars() {
+    phase = "no-stars";
+    await tick();
+    giveFocus(how?.querySelector<HTMLElement>('[role="radio"]'), { preventScroll: true });
+    how?.scrollIntoView({ block: "center" });
+  }
   function submit(remove = false) {
     if (busy) return;
-    if (!remove && !stars) { phase = "no-stars"; return; }
+    if (!remove && !stars) { void askForStars(); return; }
     const input = remove ? null : { stars, tellAFriend, showsPlayed, words: text.trim() || null };
     phase = remove ? "deleting" : "posting";
     action.run(JSON.stringify(input), async id => (await save(data.slug, id, input)).ok, ok => {
@@ -63,7 +72,7 @@
     {:else if mine?.hidden === "checking"}<p class="part">{words.common.checking}</p>
     {:else if mine?.hidden}<div class="part"><p>{w.takenDown}</p><LookAgainRoom kind="review" id={mine.id} /></div>
     {:else}
-      <div class="part">
+      <div class="part" bind:this={how}>
         <b>{w.how}</b>
         <Stars pick bind:value={stars} label={w.how} />
         <span aria-live="polite">{stars ? w.picked(words.stars.pick(stars), w.stars[stars - 1]!) : w.pick}</span>
@@ -101,7 +110,7 @@
   </div>
 </section>
 {#snippet remove()}
-  {#if mine}<Button variant="remove" state={phase === "deleting" ? "busy" : busy ? "disabled" : "rest"} onclick={() => submit(true)}>{w.remove}</Button>{/if}
+  {#if mine && !data.maker}<Button variant="remove" state={phase === "deleting" ? "busy" : busy ? "disabled" : "rest"} onclick={() => submit(true)}>{w.remove}</Button>{/if}
 {/snippet}
 <style>
   section, .parts, .part, .foot { display: grid; gap: var(--space-3); grid-template-columns: minmax(0, 1fr); }

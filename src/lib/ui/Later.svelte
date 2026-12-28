@@ -6,6 +6,7 @@
   import "./pressed.ts";
   import Toast from "./Toast.svelte";
   import { getWords } from "./words.ts";
+  import { giveFocus } from "./give-focus.ts";
 
   const words = getWords();
 
@@ -33,6 +34,12 @@
     failed = false;
     coming ??= load().then((card) => void (Shown = card.default), missed).finally(() => (coming = undefined));
   }
+  let asked: Element | null = null;
+  /** Try again goes away with its line, so the focus returns to the press that asked, where the card finds it to give it back. */
+  function again() {
+    if (asked instanceof HTMLElement) giveFocus(asked, { preventScroll: true });
+    bring();
+  }
   function missed() {
     if (!here || !open) return;
     if (!instead) return void (failed = true);
@@ -40,9 +47,12 @@
     instead();
   }
   $effect(() => {
+    if (open) asked = document.activeElement;
+  });
+  $effect(() => {
     if ((open || early) && !Shown) untrack(bring);
   });
 </script>
 
 {#if Shown}<Shown bind:open {onclose} {...rest} />
-{:else if open && failed}<Toast kind="failed" place="top" message={words.list.didntLoad} onretry={bring} ongone={shut} />{/if}
+{:else if open && failed}<Toast kind="failed" place="top" message={words.list.didntLoad} onretry={again} ongone={shut} />{/if}
