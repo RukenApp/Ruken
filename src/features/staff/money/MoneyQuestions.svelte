@@ -55,7 +55,7 @@
   <li class:total class:asked data-asked={asked}><span>{#if asked}<span class="hint">{w.here}</span>{/if}{says}{#if more}<span class="hint">{more}</span>{/if}</span><strong>{cents}</strong></li>
 {/snippet}
 
-<StaffPage {onback} title={w.title} room="money" back="/staff/money" phase={saving ? "saving" : now.rows.length ? "ready" : "empty"}>
+<StaffPage {onback} title={w.title} over={desk.title} room="money" back="/staff/money" phase={saving ? "saving" : now.rows.length ? "ready" : "empty"}>
   <div class="tiles" tabindex="-1" bind:this={top}>
     {#if now.missing}<p role="alert" data-missing>{w.missing(now.missing)}</p>{/if}
     {#if now.rows.length}

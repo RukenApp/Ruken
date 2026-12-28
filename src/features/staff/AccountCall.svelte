@@ -13,7 +13,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { STEP_REASONS, STEPS, STRIKE_REASONS, SUSPEND_DAYS } from "../accounts/accounts.browser.ts";
-  import { send } from "../actions/actions.browser.ts";
+  import { send } from "./send.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { ASK_WHY_LONGEST, askToClose } from "./rooms/asks.browser.ts";
   import type { AccountView } from "./rooms/find.browser.ts";

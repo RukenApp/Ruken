@@ -30,7 +30,7 @@
   const about = $derived(hidden ? (view.thing ? w.boughtOn : w.paidOn)(day(view.at)) : (view.thing ? w.bought : w.paid)(buyer?.name ?? words.shell.left, day(view.at)));
 </script>
 
-<StaffPage {onback} title={w.what(money(view.cents), view.thing ?? w.membership)} tab={w.title} room="money" back={dispute ? "/staff/money/disputes/" + dispute.id : "/staff/money"} phase={asking ? "asking" : "ready"}>
+<StaffPage {onback} title={w.what(money(view.cents), view.thing ?? w.membership)} tab={w.title} over={dispute ? desk.disputes.title : desk.title} room="money" back={dispute ? "/staff/money/disputes/" + dispute.id : "/staff/money"} phase={asking ? "asking" : "ready"}>
   <!-- The card with the whys is in this column, so what is around it is kept from the keys one by one. -->
   <div class="tiles">
     <div inert={asking}><p>{[view.game, about].filter(Boolean).join(" · ")}</p><p class="hint">{w.number(view.id)}</p></div>

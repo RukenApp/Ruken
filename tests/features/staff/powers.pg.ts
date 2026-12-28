@@ -73,6 +73,7 @@ const ADDRESSES: Record<string, { params?: Record<string, string>; jobs: readonl
   "/api/staff/ai/again": { ...owner, press: { what: "staff" } },
   "/api/staff/ai/switches/[name]": { params: { name: "ai_looks" }, ...owner, press: { off: false } },
   "/api/staff/ai/ask": { jobs, press: { question: "How many reports are open?" } },
+  "/api/staff/rooms": { jobs },
   "/staff/help": chats,
   "/staff/help/[chat=id]": { params: { chat: HELP_CHAT }, ...chats },
   "/api/staff/chats/[chat=id]": { params: { chat: HELP_CHAT }, ...chats, press: { do: "take", seen: "any" } },

@@ -9,7 +9,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { careLines, helpIn, pickInboxWords } from "../../lib/words/inbox/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { send } from "../actions/actions.browser.ts";
+  import { send } from "./send.ts";
   import BlurredPicture from "./BlurredPicture.svelte";
   import HarmLine from "./HarmLine.svelte";
   import { lockPicture, lockPost } from "./lock.ts";

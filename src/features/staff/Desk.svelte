@@ -74,8 +74,8 @@
 {/snippet}
 
 <KeepClear />
-<StaffPage title={w.rooms.desk} room="desk" phase={rooms.length || asks.length ? "ready" : "empty"} side={rooms.length ? side : undefined}>
-  <h2>{hello}</h2>
+<StaffPage headed title={w.rooms.desk} room="desk" phase={rooms.length || asks.length ? "ready" : "empty"} side={rooms.length ? side : undefined}>
+  <h1 class="name">{hello}</h1>
   {#if waits || !shut}<p>{waits ? w.desk.waits(waits) : view.firstWeek ? w.desk.firstDays : w.desk.calm}</p>{/if}
   <small>{rooms.length && !(view.ticked && view.job === "read_only") ? `${job} · ${w.jobs[view.job].line}` : job}</small>
   {#if shut}<a data-shut href={resolve("/staff/ai")}><Icon name="info" /><span><b>{w.desk.shut.title}</b><br />{w.desk.shut[shut]}</span><Icon name="next" /></a>{/if}

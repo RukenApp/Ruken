@@ -12,7 +12,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { send } from "../actions/actions.browser.ts";
+  import { send } from "./send.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import ReviewClip from "./ReviewClip.svelte";
   import { pickCreatorsWords } from "../../lib/words/creators/index.ts";

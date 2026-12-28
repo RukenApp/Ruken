@@ -55,7 +55,7 @@ test("a curator checks flagged files and sends back three parts with different r
     await openApp(page, "/staff");
     await expect(page).toHaveURL("/staff/desk");
     // The list of rooms on the left in a wide window, and the card on the Desk in any other. Only one of them shows.
-    await page.getByRole("link", { name: "To check", exact: true }).click();
+    await page.getByRole("link", { name: /^To check(, \d+ waiting)?$/ }).click();
     await expect(page).toHaveURL("/staff/games");
     await waitForState(page.locator('[data-staff-room="games"]'), "ready");
     const row = page.getByRole("button", { name: new RegExp(name) });

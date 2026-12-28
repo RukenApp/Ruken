@@ -19,6 +19,7 @@
   import LockCard from "./LockCard.svelte";
   import LockFile from "./LockFile.svelte";
   import PlayItYourself from "./PlayItYourself.svelte";
+  import { pressed } from "./rooms/waiting.browser.ts";
   import StaffPage from "./StaffPage.svelte";
   import { dayOf, dollars, visit, type Listing, type LockAsk } from "./views.ts";
   let { onback, view, initial }: { onback?: () => void; view: Listing; /** The answer whose card is open. */ initial?: ListingCall["decision"] } = $props();
@@ -65,7 +66,7 @@
         body: JSON.stringify({ version: view.version, decision, ...decision === "sent_back" && { reasons: chosen, note } }) });
       message = (await response.json()).says;
       phase = response.ok ? "decided" : response.status === 409 ? "conflict" : "failed";
-      if (phase !== "failed") asking = undefined;
+      if (phase !== "failed") { asking = undefined; pressed(); }
     } catch { phase = "failed"; message = w.failed; }
     await tick();
     giveFocus(said);

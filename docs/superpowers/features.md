@@ -306,6 +306,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Staff review and game reports (slice 4)
 
+- A game to check opens with its picture, Play it yourself and the call. What players see and its files come after: `tests/stories/staff-names.pw.ts`
 - `tests/journeys/staff-review.pw.ts` › `staff addresses answer 404 to members, makers, and signed-out visitors`
 - `tests/journeys/staff-review.pw.ts` › `a curator checks flagged files and sends back three parts with different reasons`
 - `tests/journeys/staff-review.pw.ts` › `a moderator sees anonymous reports and takes the game down for players`
@@ -533,6 +534,8 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - Each job's powers are one table, `src/features/staff/jobs.ts`, held cell by cell by `tests/features/staff/jobs.test.ts`. `tests/features/staff/powers.pg.ts` opens every staff address as every job.
 - The room list stands on the left from 1000 px wide and slides in from a Rooms button below that. The Desk lists the same rooms.
+- Each room in the list has how many things wait in it for this person, as the Desk counts them. Money and Held payouts count the yeses that are theirs to give, and Money its disputes, questions, close and payday too. Set up counts its switches. It counts again after a press, and no page waits for it: `tests/features/staff/desk.pg.ts`, `tests/features/staff/send.test.ts` and `tests/stories/staff-names.pw.ts`
+- Every room says its name in large letters at the top, and a page inside a room says its whole name there, with the page above it in the top row: `tests/stories/staff-names.pw.ts`
 - A job sees and opens only its rooms: `tests/journeys/staff/rooms.pw.ts` › `each job sees only its rooms`
 - Keys, the gamepad and a press beside it work the slid-in list: `tests/journeys/staff/rooms.pw.ts` › `the room list opens on a phone`
 - Back returns to the staff page you came from, and the tab names the room: `tests/journeys/staff/rooms.pw.ts` › `Back goes to the page you came from, and each room names its tab`
