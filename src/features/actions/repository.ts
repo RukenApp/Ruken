@@ -3,7 +3,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { prisma } from "../../lib/server/db.ts";
 import type { Prisma, ReportOutcomeKind, ReportOutcomeResult } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter, type RateLimitResult } from "../../lib/server/rate-limit.ts";
-import { isAdultOn } from "../accounts/accounts.ts";
+import { isTheirs, isAdultOn } from "../accounts/accounts.ts";
 import { visibleAges } from "../games/games.ts";
 import { fingerprint } from "./fingerprint.ts";
 import { actionLimit } from "./limits.ts";
@@ -178,7 +178,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, clock: C
   const game = await tx.game.findFirst({ where: { id: gameId, ...visible(viewer) }, select: target });
   if (!game) return 404;
   if (change.kind === "taste") {
-    if (game.makerUserId === userId) return 403;
+    if (isTheirs(viewer, game.makerUserId)) return 403;
     const feed = await lockFeed(tx, userId, clock);
     if (!feed.allowed || !feed.feedPersonal) return 409;
     const { choice: kind, direction } = change;
@@ -202,7 +202,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, clock: C
       return { result: { on, count } };
     }
     case "follow-game":
-      if (game.makerUserId === userId) return 403;
+      if (isTheirs(viewer, game.makerUserId)) return 403;
       if (on) await tx.gameFollow.createMany({ data: [{ ...where, followedAt: now }], skipDuplicates: true });
       else await tx.gameFollow.deleteMany({ where });
       break;
@@ -417,8 +417,8 @@ export async function gameTaste(viewer: Player, slug: string) {
 }
 
 // Called after gamePage has checked the viewer's age. Never expose an unlisted handle or a user id.
-export async function pageActions(slug: string, userId: string | undefined) {
-  const where = { userId: userId ?? { in: [] } };
+export async function pageActions(slug: string, viewer: Player | null | undefined) {
+  const where = { userId: viewer?.userId ?? { in: [] } };
   const game = await prisma().game.findFirst({
     where: { slug, state: "live" },
     select: {
@@ -433,7 +433,7 @@ export async function pageActions(slug: string, userId: string | undefined) {
   if (!game) return null;
   const { maker, _count } = game;
   return {
-    own: userId === game.makerUserId,
+    own: isTheirs(viewer, game.makerUserId),
     handle: maker.status === "active" && maker.makerPage?.listed ? maker.makerPage.handle : null,
     following: !!maker._count.followers, updates: !!_count.gameFollows,
     wishlisted: !!_count.wishlist, reposted: !!_count.marks,

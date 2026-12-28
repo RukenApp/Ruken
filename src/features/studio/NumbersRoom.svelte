@@ -31,7 +31,7 @@
   type Reported = { most: Award; rarest: Award; stats: (Row & { lowerIsBetter: boolean; middle: number | null })[]; events: (Row & { times: number | null })[] };
   /** What its extras made this person, null while nobody can be paid and for someone with no share, or "failed" when it couldn't be read. */
   type Earned = { cents: number; change: number | null } | "failed" | null;
-  let { game, figures, earned = null, reported = null }: { game: Game; figures: Figures; earned?: Earned; reported?: Reported | "failed" | null } = $props();
+  let { game, figures, earned = null, reported = null, looks = false }: { /** They can't change anything here. */ looks?: boolean; game: Game; figures: Figures; earned?: Earned; reported?: Reported | "failed" | null } = $props();
   let checked = $state(untrack(() => figures.showsPlayerCount));
   let status = $state<"rest" | "saving" | "failed">("rest");
   const base = $derived("/make/" + game.slug);
@@ -139,7 +139,7 @@
       {/if}
     </div>
   {/if}
-  <Switch title={w.show} bind:checked state={status} onchange={toggle} />
+  {#if !looks}<Switch title={w.show} bind:checked state={status} onchange={toggle} />{/if}
 </section>
 
 <style>

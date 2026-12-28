@@ -108,6 +108,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - `tests/journeys/feed-edges.pw.ts` › `Search or Back pressed after a tab wins over the late tab`
 - `tests/journeys/feed-edges.pw.ts` › `a tab pressed after Search or a game wins, though theirs answers first`
 - `tests/journeys/feed-edges.pw.ts` › `a stuck tab pressed again asks again, and leaves the page behind it alone`
+- `tests/journeys/feed-edges.pw.ts` › `a tab pressed just as another tab's page comes in still opens`
 - `tests/journeys/feed-edges.pw.ts` › `a tab whose address could not be asked for goes out, and works when pressed again`
 - `tests/journeys/feed-edges.pw.ts` › `a swipe made before the page's script arrives keeps its place`
 - `tests/journeys/feed-edges.pw.ts` › `playing from a clip and pressing Back returns to that clip`
@@ -197,6 +198,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/game-page-edges.pw.ts` › `More from this maker opens the next game, and Back returns to the first`
 - `tests/journeys/game-page-edges.pw.ts` › `a game that isn't there says so, keeps its 404, and leads to Search`
 - `tests/journeys/game-page-edges.pw.ts` › `the game page with no connection says so, and it comes back with the connection`
+- `tests/journeys/game-page-edges.pw.ts` › `a connection that is slow to come back still brings the game page back by itself`
 - `tests/journeys/game-page-edges.pw.ts` › `a game page or Play that breaks says so and leads to the feed`
 - `tests/journeys/game-page-edges.pw.ts` › `keys alone open the inner pages of a game, and Escape goes back a page at a time`
 
@@ -255,6 +257,12 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - On that same moment the game is in its wishlisters' inbox, and in a text to those who asked: `tests/features/texts/texts.pg.ts`.
 - A game that comes off Ruken before it is out: `tests/journeys/studio/playtest-off.pw.ts` › `a playtest stops while its game is off Ruken, and goes on when the game is back`
 
+## Try it first (slice 4b)
+
+- The maker's link, Copy, playing with the bar, the link once it has stopped, a new one, and a draft's link for a stranger: `tests/journeys/tries.pw.ts` › `a maker tries a game before it is sent, on this screen or by its link, and makes a new link when the old one stops`
+- A playtester plays the newest files, nothing they earn is sent, and anyone else sees who can play and can ask to: `tests/journeys/tries.pw.ts` › `a playtester plays the newest files by the link, and anyone else can ask to`
+- Who a link opens for, the seven days, the stricter age, and files that were sent back: `tests/features/playtest/tries.pg.ts`.
+
 ## Studio and adding a game (slice 4)
 
 The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission and live game flow from a computer. The [parity test](../../tests/packages/ruken-parity.test.ts) checks maker actions against the command list.
@@ -264,11 +272,19 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - The age is worked out from what is in the game: `tests/journeys/studio-questions.pw.ts` › `the content answers set the age mark and a refused answer blocks Next`
 - Default answers and exact release times: `tests/journeys/studio-questions.pw.ts` › `Next accepts the default content answers and a saved release minute stays selected`
 - GitHub connect, the copy, and its refusals: `tests/journeys/studio-files.pw.ts` › `a maker connects GitHub, picks a project, copies the game, and sees each refusal`
+- The Short guide for each engine beside Made with: `tests/journeys/studio-files.pw.ts` › `each engine's Short guide opens beside the question, and what was typed there stays`
 - Clips and pictures go up, are measured, and are counted: `tests/journeys/studio-clips.pw.ts` › `clips of 15 to 60 seconds and three pictures go up, a long clip is refused, and the fifth is the most`
 - Stop, a lost connection and Remove: `tests/journeys/studio/uploads.pw.ts` › `a clip is stopped on its way, sent again after a lost connection, and removed`
 - The maker deal, the check, and Send for a check: `tests/journeys/studio-send.pw.ts` › `a maker agrees to the deal, tries the game, reads the machine's report, and sends it for a check`
 - A website that the machine found: `tests/journeys/studio/changes.pw.ts` › `a maker lists a website the machine found in their files, then sends the game`
 - A draft is thrown away: `tests/journeys/studio-send.pw.ts` › `a maker throws a draft away after its question`
+
+## A studio with several people (slice 4b)
+
+- Someone starts a studio, asks a friend on, who sees its numbers and changes nothing, and hands over what they may do: `tests/journeys/studio/team.pw.ts` › `someone starts a studio and asks a friend on, who sees its numbers and nothing else until they are made an Owner`
+- Going, with someone who takes over or for good: `tests/journeys/studio/team.pw.ts` › `the only Owner of a studio says who takes over, or closes it for good`
+- Who can be asked and by whom, who may change what, what each may open, and what happens to a studio when its only Owner's account goes: `tests/features/studios/studios.pg.ts`.
+- Shut in production until the owner's day: `tests/features/studios/rules.test.ts` and `tests/routes/studios-gate.test.ts`. The migration and its rollback: `tests/scripts/slice4b-studios.pg.ts`.
 
 ## A live game (slice 4)
 
@@ -372,6 +388,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/help.pw.ts` › `a word with no answer says so and leads back to the topics`
 - `tests/journeys/help.pw.ts` › `every guide is listed on the help page and opens`
 - `tests/journeys/help.pw.ts` › `the guide needs no account, and its how-tos come back to it`
+- `tests/journeys/help.pw.ts` › `the guide for each game engine says how to export, and leads back to the guide`
 - `tests/journeys/help.pw.ts` › `How the feed works opens at its old address and says what Ruken never does`
 - `tests/journeys/help.pw.ts` › `an answer that does not exist shows the way back to Help`
 - `tests/journeys/help.pw.ts` › `every link on Help goes somewhere`

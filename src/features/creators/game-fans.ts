@@ -1,6 +1,6 @@
 import { systemClock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
-import type { Viewer } from "../accounts/accounts.ts";
+import { ownsAs, type Viewer } from "../accounts/accounts.ts";
 import { apartOf } from "../people/people.ts";
 import { fileAddress } from "./files.ts";
 import { gate } from "./gates.ts";
@@ -27,7 +27,7 @@ export async function gameFans(root: Root, viewer: Viewer | null, slug: string, 
   if (!gate(root, "/api/games/[slug]/fan-clips")) return null;
   const game = await fanGame(slug, viewer, new Date(systemClock.epochMs()));
   if (!game) return null;
-  const mine = game.makerUserId === viewer?.userId, { on } = game;
+  const mine = !!viewer && ownsAs(viewer).includes(game.makerUserId), { on } = game;
   if (!mine && !on) return null;
   const cards = on ? await postsOfGame(root, viewer && await person(viewer), [game.id], MOST) : [];
   const live = cards.flatMap(({ seen, creator, about }) => seen.state === "live" && "place" in about && about.channel

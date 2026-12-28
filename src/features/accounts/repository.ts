@@ -10,13 +10,14 @@ import type { ParentPage, ParentChoice } from "./parent-asks.ts";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
-import { systemClock, type Clock } from "../../lib/clock.ts";
+import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { aboutAccount, appendRecord, everNamed, staysHid, takeFile, tell, wakeLooks, wantLabelLook, type Press } from "../record/record.ts";
 import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf, minAgeIn } from "./countries.ts";
 import { RESERVED_HANDLES, validHandle, suggestHandles } from "./handle.ts";
+import type { Team } from "./teams.ts";
 import { DAYS_OFF, daysAfter, fadesAfter, nextStep, saidReason, strikeState, type Step, type StrikeReason } from "./standing.ts";
 
 export type AccountDatabase = PrismaClient;
@@ -59,6 +60,25 @@ export const heldAt = (now: Date) => ({ liftedAt: null, OR: [{ until: null }, { 
 /** Two can run at once. The first is the one that ends last, which is the one that counts: Postgres puts no end first. */
 const running = (now: Date) => ({ where: heldAt(now), orderBy: { until: "desc" } }) satisfies Prisma.User$holdsArgs;
 const longestHold = (now: Date) => ({ ...running(now), take: 1 }) satisfies Prisma.User$holdsArgs;
+
+/** The studios someone is on the team of that are up, the oldest first. Their names are read apart, by `named`: every signed-in page asks this, and few people are on a team. */
+const teamRows = (now: Date) => ({
+  where: { studio: { user: { status: "active", holds: { none: heldAt(now) } } } }, orderBy: [{ joinedAt: "asc" }, { studioId: "asc" }],
+  select: { studioId: true, role: true, working: true },
+}) satisfies Prisma.User$studiosArgs;
+async function named(db: Pick<AccountDatabase, "user">, rows: Prisma.StudioMemberGetPayload<ReturnType<typeof teamRows>>[]): Promise<Team[]> {
+  if (!rows.length) return [];
+  const studios = await db.user.findMany({ where: { id: { in: rows.map(row => row.studioId) } }, select: { id: true, name: true, makerPage: { select: { name: true, handle: true } } } });
+  return rows.flatMap(({ studioId, role, working }) => {
+    const studio = studios.find(({ id }) => id === studioId);
+    return studio ? [{ id: studioId, name: studio.makerPage?.name ?? studio.name, handle: studio.makerPage?.handle ?? null, role, working }] : [];
+  });
+}
+/** The same for someone whose session isn't read: the terminal's key names only them. */
+export async function teamsOf(userId: string, clock: Clock, db: AccountDatabase = prisma()): Promise<Team[]> {
+  const { where, ...rows } = teamRows(new Date(clock.epochMs()));
+  return named(db, await db.studioMember.findMany({ ...rows, where: { userId, ...where } }));
+}
 
 /** A banned number or inbox as it is kept: a keyed hash of the whole of it, so a copy of the table names nobody. */
 const bannedHash = (name: string, key: Uint8Array) => createHmac("sha256", key).update(isEmail(name) ? inboxOf(name) : name).digest("hex");
@@ -167,6 +187,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
           status: true, name: true, adultOn: true, ageVerifiedAt: true,
           makerPage: { select: { handle: true } },
           staffAssignments: { take: 1, select: { id: true } },
+          studios: teamRows(now),
           deletionRequests: { where: { cancelledAt: null, purgedAt: null, purgeAfter: { gt: now } }, select: { purgeAfter: true } },
           premiumMembership: { select: { state: true, currentPeriodEnd: true, isBetaFree: true, pastDueSince: true } },
           holds: { ...longestHold(now), select: { reason: true, until: true } },
@@ -182,7 +203,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
       if (hold) return { userId, sessionId, held: { reason: saidReason(hold.reason), until: hold.until } };
       return { userId, sessionId, name: user.name, handle: user.makerPage?.handle ?? null,
         ageBand: ageBand(user.adultOn, clock), ageVerified: !!user.ageVerifiedAt,
-        membership: user.premiumMembership, isStaff: user.staffAssignments.length > 0 } as const;
+        membership: user.premiumMembership, isStaff: user.staffAssignments.length > 0, teams: await named(db, user.studios) } as const;
     },
 
     async learnerOf(id: string) {
@@ -1004,6 +1025,43 @@ export async function beginDeletion(prisma: AccountDatabase, userId: string, kee
   }
 }
 
+/**
+ * Closes a studio that nobody runs any more: its team is let go, and its account is deleted by the next hourly run, with no wait and no way
+ * back. That run moves the games that are up to Ruken, so players keep them. Whoever calls this holds the studio's account.
+ */
+export async function closeStudio(tx: AccountTx, studioId: string, now: Date) {
+  await tx.studioInvite.deleteMany({ where: { studioId } });
+  await tx.studioMember.deleteMany({ where: { studioId } });
+  if (!(await tx.user.updateMany({ where: { id: studioId, status: "active" }, data: { status: "pending_deletion" } })).count) return;
+  // It has to be asked for before it is due (SQL: "DeletionRequest" checks).
+  await tx.deletionRequest.create({ data: { userId: studioId, requestedAt: new Date(+now - 1), purgeAfter: now } });
+  await recountPostsOf(tx, await lockPostsOf(tx, studioId));
+}
+
+/** Not on hold for good. An Owner on a hold that ends keeps their studio through it. */
+export const notForGood = { holds: { none: { liftedAt: null, until: null } } } satisfies Prisma.UserWhereInput;
+/** Who can be the Owner of a studio: a grown-up who is here and not on hold. */
+export const mayOwn = (now: Date) => ({ status: "active", adultOn: { lte: new Date(chicagoDayOf(now.getTime())) }, holds: { none: heldAt(now) } }) satisfies Prisma.UserWhereInput;
+
+/**
+ * Takes someone who is being deleted off every team. A studio they alone owned goes to whoever has been on its team the longest and may
+ * own it. With nobody, it closes and its games go to Ruken. Another Owner who asked to be deleted counts until they are: they can still come
+ * back, and when they don't, this runs for them.
+ */
+export async function leaveStudios(tx: AccountTx, userId: string, now: Date) {
+  await tx.studioInvite.deleteMany({ where: { OR: [{ userId }, { byId: userId }] } });
+  const theirs = await tx.studioMember.findMany({ where: { userId }, orderBy: { studioId: "asc" }, select: { studioId: true } });
+  for (const { studioId } of theirs) {
+    // Every change to a team holds the studio's account first.
+    await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${studioId} FOR NO KEY UPDATE`;
+    const { count } = await tx.studioMember.deleteMany({ where: { studioId, userId } });
+    if (!count || await tx.studioMember.count({ where: { studioId, role: "owner", user: { status: { in: ["active", "pending_deletion"] }, ...notForGood } } })) continue;
+    const next = await tx.studioMember.findFirst({ where: { studioId, user: mayOwn(now) }, orderBy: [{ joinedAt: "asc" }, { userId: "asc" }], select: { userId: true } });
+    if (next) await tx.studioMember.update({ where: { studioId_userId: { studioId, userId: next.userId } }, data: { role: "owner", handedAt: now } });
+    else await closeStudio(tx, studioId, now);
+  }
+}
+
 export function cancelDeletion(prisma: AccountDatabase, userId: string, now: Date) {
   return prisma.$transaction(async (tx) => {
     const cancelled = await tx.deletionRequest.updateMany({
@@ -1171,6 +1229,11 @@ export function finishDeletion(
     // Whoever posts money holds the ledger and then names people and games. So its lock comes before every other here but the account's.
     // This also has to come before the account's email and phone change. They are unique, so changing them locks the row as FOR UPDATE does.
     if (!await closeMoney(tx, userId)) throw new MoneyMoved();
+    await leaveStudios(tx, userId, now);
+    // A studio that staff closed for good still has its team.
+    await tx.studioInvite.deleteMany({ where: { studioId: userId } });
+    await tx.studioMember.deleteMany({ where: { studioId: userId } });
+    await tx.studio.deleteMany({ where: { userId } });
     // Every change to a page's pictures and links locks the page before its checks. Keep that order here.
     await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
 
@@ -1278,6 +1341,7 @@ export function finishDeletion(
     await tx.playtester.deleteMany({ where: { OR: [{ userId }, { game: removed }] } });
     await tx.playtestLink.deleteMany({ where: { game: removed } });
     await tx.playtestOldLink.deleteMany({ where: { game: removed } });
+    await tx.tryLink.deleteMany({ where: { game: removed } });
     // The person's page, and its links with it, so the address is free for someone else. It stays up for the 14
     // days of the wait, and goes only here.
     await tx.pageReport.deleteMany({ where: { OR: [{ userId }, { pageUserId: userId }] } });

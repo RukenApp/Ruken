@@ -5,7 +5,7 @@ import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { whole } from "../../lib/whole.ts";
-import { isAdultOn, staffRolesOf } from "../accounts/accounts.ts";
+import { isTheirs, isAdultOn, staffRolesOf } from "../accounts/accounts.ts";
 import { actionLimit, decided, fingerprint, hiddenAs, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { wordsLocked } from "../childsafety/childsafety.ts";
@@ -84,7 +84,7 @@ async function playedGame(viewer: Player, change: Change) {
   if (change.kind !== "start" && change.kind !== "reply") return null;
   const target = change.kind === "start" ? { id: change.gameId } : { talks: { some: { id: change.talkId, ...visible } } };
   const game = await prisma().game.findFirst({ where: { ...live(viewer), ...target }, select: gameFields });
-  if (!game || game.makerUserId === viewer.userId) return null;
+  if (!game || isTheirs(viewer, game.makerUserId)) return null;
   return { gameId: game.id, ...(await playedSecondsOf(viewer.userId, game.id)) };
 }
 
@@ -202,7 +202,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
   if (change.kind === "start") {
     const game = await tx.game.findFirst({ where: { id: change.gameId, ...live(viewer) }, select: gameFields });
     if (!game) return 404;
-    if (!mayPost(game.makerUserId === userId, played?.gameId === game.id ? played.seconds : 0)) return 403;
+    if (!mayPost(isTheirs(viewer, game.makerUserId), played?.gameId === game.id ? played.seconds : 0)) return 403;
     const result = await tx.talk.create({ data: { id: nextId?.(), gameId: game.id, userId, ...change.topic, ...dates }, select: { id: true } });
     await look("talk", result.id);
     return { result };
@@ -240,7 +240,7 @@ async function apply(tx: Tx, viewer: Player, change: Change, now: Date, played: 
     });
     if (change.under && !parent) return 404;
     if (talk.closedAt) return 409;
-    if (!mayPost(maker, played?.gameId === talk.gameId ? played.seconds : 0)) return 403;
+    if (!mayPost(isTheirs(viewer, talk.game.makerUserId), played?.gameId === talk.gameId ? played.seconds : 0)) return 403;
     const parentId = parent ? parent.parentId ?? parent.id : null;
     const result = await tx.talkReply.create({ data: { id: nextId?.(), talkId, userId, parentId, words: change.words, ...dates },
       select: { id: true } });

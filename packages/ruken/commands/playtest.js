@@ -25,4 +25,15 @@ async function run(args, ctx) {
   }
 }
 
-export const playtest = [{ name: "playtesters", usage: words.usage, common: false, summary: "Invite people or answer requests to play.", run }];
+/** @param {string[]} args @param {import("../lib/types.js").Ctx} ctx */
+async function tryIt(args, ctx) {
+  if (args.length !== 1) throw new Told(words.tryUsage);
+  const { link, until } = await askOrTell(ctx, "POST", "/api/v1/games/" + segment(args[0], words.tryUsage) + "/try");
+  ctx.out(link);
+  ctx.out(words.until(until));
+}
+
+export const playtest = [
+  { name: "try", usage: words.tryUsage, common: false, summary: "Get a link to try your game on a phone.", run: tryIt },
+  { name: "playtesters", usage: words.usage, common: false, summary: "Invite people or answer requests to play.", run },
+];

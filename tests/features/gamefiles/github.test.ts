@@ -15,16 +15,16 @@ const github = { appId: "test", clientId: "client", appSlug: "sample", clientSec
 
 it("binds the account, timestamp and optional game to a distinct HMAC domain for one hour", () => {
   const state = sealState("user", now, auth.secret, "my-game");
-  expect(openState(state, "user", now + 3_600_000, auth.secret)).toEqual({ game: "my-game" });
-  for (const time of [now - 1, now + 3_600_001]) expect(openState(state, "user", time, auth.secret)).toBeUndefined();
-  expect(openState(state, "other", now, auth.secret)).toBeUndefined();
-  expect(openState(state, "user", now, "wrong")).toBeUndefined();
+  expect(openState(state, ["user"], now + 3_600_000, auth.secret)).toEqual({ userId: "user", game: "my-game" });
+  for (const time of [now - 1, now + 3_600_001]) expect(openState(state, ["user"], time, auth.secret)).toBeUndefined();
+  expect(openState(state, ["other"], now, auth.secret)).toBeUndefined();
+  expect(openState(state, ["user"], now, "wrong")).toBeUndefined();
   const payload = state.split(".")[0]!;
   const otherMac = createHmac("sha256", auth.secret).update(payload).digest("base64url");
   for (const value of [null, "", state + ".x", "x" + state, state.slice(1), payload + "." + otherMac])
-    expect(openState(value, "user", now, auth.secret)).toBeUndefined();
+    expect(openState(value, ["user"], now, auth.secret)).toBeUndefined();
   for (const game of [null, "../other", "github"])
-    expect(openState(sealState("user", now, auth.secret, game), "user", now, auth.secret)).toEqual({ game: null });
+    expect(openState(sealState("user", now, auth.secret, game), ["user"], now, auth.secret)).toEqual({ userId: "user", game: null });
 });
 
 it("requires sign-in on both redirects and never forwards callback credentials to sign-in", async () => {

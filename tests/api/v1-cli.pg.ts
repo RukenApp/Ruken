@@ -54,6 +54,7 @@ import * as banner from "../../src/routes/api/v1/games/[game]/look/banner/+serve
 import * as numbers from "../../src/routes/api/v1/games/[game]/numbers/+server.ts";
 import * as testers from "../../src/routes/api/v1/games/[game]/playtesters/+server.ts";
 import * as invite from "../../src/routes/api/v1/games/[game]/playtesters/link/+server.ts";
+import * as tryLink from "../../src/routes/api/v1/games/[game]/try/+server.ts";
 import * as tester from "../../src/routes/api/v1/games/[game]/playtesters/[handle]/+server.ts";
 import * as page from "../../src/routes/api/v1/page/+server.ts";
 import * as colours from "../../src/routes/api/v1/page/colours/+server.ts";
@@ -120,6 +121,7 @@ const routes = Object.entries({
   "PUT /api/v1/games/:game/look/banner": banner.PUT,
   "DELETE /api/v1/games/:game/look/banner": banner.DELETE,
   "GET /api/v1/games/:game/numbers": numbers.GET,
+  "POST /api/v1/games/:game/try": tryLink.POST,
   "GET /api/v1/games/:game/playtesters": testers.GET,
   "PATCH /api/v1/games/:game/playtesters": testers.PATCH,
   "POST /api/v1/games/:game/playtesters/link": invite.POST,
@@ -220,7 +222,7 @@ it("runs the CLI from sign-in through review, live changes, removal and sign-out
         if (command === "github connect" && !approved && out.includes("/make/github")) {
           await databasePerRequest(() => db.prisma, () => {})({ event: {} as never, resolve: async () => {
             const link = await startGitHub(root, userId, new URLSearchParams());
-            expect(await finishGitHub(root, userId, new URL(link, origin).searchParams)).toBe("/make");
+            expect(await finishGitHub(root, [userId], new URL(link, origin).searchParams)).toBe("/make");
             return new Response();
           } });
           approved = true;
@@ -473,6 +475,9 @@ It is waiting for review.
   expect(invite).toContain(origin + "/p/");
   expect(await cli("playtesters invite moon-run --new")).not.toBe(invite);
   expect(await cli("playtesters off moon-run")).toContain("off");
+  const tried = await cli("try moon-run");
+  expect(tried).toMatch(new RegExp("^" + origin + "/try/[a-z2-7]{10}\\nIt works until \\w+ \\d+, \\d{4}\\."));
+  expect(await cli("try moon-run")).toBe(tried);
   expect(await cli("page set name Moon Maker")).toContain("Moon Maker");
   // Another address is another Bring a fan link, for someone who makes games. Nothing else says so.
   const moved = "Your Bring a fan link changes with your address.";
@@ -787,7 +792,7 @@ it("runs npx ruken mcp over stdio from draft to live, keeping personal actions i
     }
     await databasePerRequest(() => db.prisma, () => {})({ event: {} as never, resolve: async () => {
       const link = await startGitHub(root, owner, new URLSearchParams());
-      expect(await finishGitHub(root, owner, new URL(link, origin).searchParams)).toBe("/make");
+      expect(await finishGitHub(root, [owner], new URL(link, origin).searchParams)).toBe("/make");
       return new Response();
     } });
     expect(await call("github_status", {})).toContain("3 game folders");

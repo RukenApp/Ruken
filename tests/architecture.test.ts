@@ -48,6 +48,7 @@ const LAYERS = [
   "src/features/texts",
   "src/features/helpchat",
   "src/features/you",
+  "src/features/studios",
   "src/features/studio",
   "src/features/looks",
   "src/features/staff",
@@ -56,7 +57,7 @@ const LAYERS = [
 ] as const;
 
 const BARRELS = [
-  "record", "accounts", "membership", "people", "games", "play", "actions", "sends", "creators", "feed", "gamefiles",
+  "record", "accounts", "membership", "people", "studios", "games", "play", "actions", "sends", "creators", "feed", "gamefiles",
   "kit", "store", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "texts", "helpchat", "you", "studio", "looks", "staff",
 ];
 
@@ -805,6 +806,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     record: "Staff-only lines",
     staff: "Staff views are unfiltered, as section 2.2 of Slice 7 rules",
     store: "Own purchases; prices are public",
+    studios: "A team's own people; asking someone keeps the rule itself",
   };
   const stores = new Set(files("src/features").flatMap(path => /^src\/features\/[^/]+\/store(?=\/)/.exec(path) ?? []));
   const found = [...files("src/features", /repository\.ts$/), ...stores], classified = [

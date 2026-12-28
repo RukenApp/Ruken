@@ -41,3 +41,26 @@ test("a maker connects GitHub, picks a project, copies the game, and sees each r
     await expect(files).toContainText("Copied. It starts.");
   } finally { await finish(); }
 });
+
+test("each engine's Short guide opens beside the question, and what was typed there stays", async ({ page }, info) => {
+  const { start, slug, connect, pick, finish } = await studio(page, info, "895");
+  try {
+    await start();
+    await openApp(page, "/make/" + slug + "/files");
+    await connect();
+    await pick("sample-game");
+    await page.getByRole("textbox").first().fill("web/build");
+    for (const [engine, id] of [["Custom web", "web-game"], ["Godot", "godot"], ["Unity", "unity"], ["Unreal", "unreal"], ["GameMaker", "gamemaker"], ["Bevy", "bevy"]]) {
+      await page.getByRole("radio", { name: engine, exact: true }).click();
+      await expect(page.getByRole("link", { name: "Short guide" })).toHaveAttribute("href", "/help/" + id);
+    }
+    const opened = page.context().waitForEvent("page");
+    await page.getByRole("link", { name: "Short guide" }).click();
+    const guide = await opened;
+    await expect(guide.getByRole("heading", { level: 1, name: "Put a Bevy game on Ruken" })).toBeVisible();
+    await guide.close();
+    await expect(page.getByRole("textbox").first()).toHaveValue("web/build");
+    await page.getByRole("radio", { name: "Something else", exact: true }).click();
+    await expect(page.getByRole("link", { name: "Not sure? Ask us" })).toHaveAttribute("href", "/help/topic/making");
+  } finally { await finish(); }
+});

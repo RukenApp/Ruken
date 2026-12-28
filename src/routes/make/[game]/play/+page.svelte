@@ -4,6 +4,7 @@
   import { resolve } from "$app/paths";
   import { LazyGrownUpGate } from "../../../../features/games/games.browser.ts";
   import { PlayScreen, type PlayStore } from "../../../../features/play/play.browser.ts";
+  import { TryStage } from "../../../../features/playtest/playtest.browser.ts";
   import { createTestReporter } from "../../../../features/kit/kit.browser.ts";
   import { loadBuyFlow, loadExtrasList, pageOf } from "../../../../features/store/store.browser.ts";
   import Button from "../../../../lib/ui/Button.svelte";
@@ -14,7 +15,7 @@
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
   const words = getWords(), w = pickStoreWords(words.locale);
-  const back = () => goto(resolve("/make/[game]/check", { game: data.slug }), { replace: true });
+  const back = () => goto(resolve(data.fromTry ? "/make/[game]/try" : "/make/[game]/check", { game: data.slug }), { replace: true });
   $effect(() => {
     if (data.gate?.initial !== "waiting") return;
     const poll = setInterval(() => void invalidateAll(), 3000);
@@ -66,5 +67,5 @@
 {#if data.gate}
   <LazyGrownUpGate {...data.gate} onclose={back} onplay={() => invalidateAll()} />
 {:else}
-  {#key data.play.session.id}<PlayScreen {...data.play} reporter={createTestReporter(data.awards)} onback={back} />{/key}
+  {#key data.play.session.id}<TryStage><PlayScreen {...data.play} reporter={createTestReporter(data.awards)} onback={back} /></TryStage>{/key}
 {/if}

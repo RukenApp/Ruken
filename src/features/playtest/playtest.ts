@@ -1,4 +1,5 @@
 export { playtestsOf, playtests, computerPlaytests } from "./service.ts";
+export { tries, tryPath } from "./tries.ts";
 export { eligible } from "./eligible.ts";
 export { inviteFriend, untilSql } from "./repository.ts";
 export { linkPath } from "./link.ts";

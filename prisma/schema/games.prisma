@@ -171,6 +171,7 @@ model Game {
   // The playtest feature's tables point at a game; they are declared in playtest.prisma.
   playtesters      Playtester[]
   playtestLink     PlaytestLink?
+  tryLink          TryLink?
   playtestOldLinks PlaytestOldLink[]
 
   // The feed feature's tables point at a game; they are declared in feed.prisma.
