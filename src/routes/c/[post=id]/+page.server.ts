@@ -1,6 +1,7 @@
 import { error } from "@sveltejs/kit";
 import { gate } from "../../../features/creators/creators.ts";
 import { feedOf } from "../../../features/feed/feed.ts";
+import { deeperOpen } from "../../../features/games/games.ts";
 import { pickCreatorsWords } from "../../../lib/words/creators/index.ts";
 import { pickSendWords } from "../../../lib/words/sends/index.ts";
 import { feedViewer, fileReader, withBadges } from "../../feed/viewer.server.ts";
@@ -14,7 +15,7 @@ export const load: PageServerLoad = async ({ locals, params, parent, setHeaders,
   if (!found) error(404);
   const { page, lead, picture } = found, { languages } = await parent();
   return {
-    first: await withBadges(page, locals), unseenLabel: page.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined, fullBleed: true,
+    first: await withBadges(page, locals), unseenLabel: page.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined, fullBleed: true, counts: deeperOpen(locals.root),
     // What a shared link shows is about the game, and never says whose the post is.
     preview: { name: lead.name, line: pickCreatorsWords(languages).feed.preview[lead.post.kind], picture },
   };

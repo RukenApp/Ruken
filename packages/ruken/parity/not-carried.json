@@ -14,5 +14,9 @@
   {
     "action": "api/make/[game]/playtesters/invite#POST",
     "why": "A friend is picked by face and name from the maker's own friends, and the command line already invites with the link (ruken playtesters invite)."
+  },
+  {
+    "action": "make/[game]/numbers/file#GET",
+    "why": "The same numbers as a spreadsheet for the browser to save. The command line prints them (ruken numbers)."
   }
 ]

@@ -77,6 +77,15 @@ test("someone who can edit changes a game page, and nothing goes for a check unt
     await leo.page.locator("textarea").first().fill("Run through the mossy hills. New: the windy cliffs.");
     await leo.button("Save").click();
     await expect(leo.page.getByText("Changed by Leo")).toBeVisible();
+    // Before Leo asks, Mia already finds no way to send it but the page that shows it.
+    await openApp(page, `/make/${slug}`);
+    await expect(page.getByText("It needs your OK before we check it.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Send/ })).toHaveCount(0);
+    await page.getByRole("link", { name: "Look at it" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("What's new in Moss Runner");
+    await expect(page.locator("[data-ok-change] mark")).toHaveText(/New: the windy cliffs\./);
+    await expect(page.getByRole("button", { name: /^Send it back/ })).toHaveCount(0);
+    await checkClear(page);
     await openApp(leo.page, `/make/${slug}`);
     await checkClear(leo.page);
     await leo.button("Ask an Owner to OK it").click();

@@ -2,6 +2,7 @@ import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { chicagoDayOf, type Clock } from "../../lib/clock.ts";
+import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { selvesOf, staffRolesOf } from "../accounts/accounts.ts";
@@ -313,9 +314,10 @@ export function checksRepository(clock: Clock, db = prisma()) {
     },
     /**
      * Asks a different person to look at the game staff or the AI sent back, or staff took down, last. One ask for each
-     * decision, ever. A game that was sent back waits again as it is, and a person's decision there is the answer.
+     * decision, ever. A game that was sent back waits again as it is, and a person's decision there is the answer. `seen` is
+     * when it last changed as the page that shows someone else's work showed it.
      */
-    askAgain: (userId: string, slug: string, words: string, stillOpen: StillOpen, hand?: Hand) => db.$transaction(tx => gamesRepository(db, tx, hand).locked(slug, userId, async store => {
+    askAgain: (userId: string, slug: string, words: string, stillOpen: StillOpen, hand?: Hand, seen?: Date | null) => db.$transaction(tx => gamesRepository(db, tx, hand).locked(slug, userId, async store => {
       const game = await ownGameOr404(store, slug, userId), refused = () => new GameError(pickMakerWords("en").checks.askOnce, 409);
       forOwner(game);
       const last = await tx.gameReview.findFirst({ where: { gameId: game.id, ...effective }, orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }],
@@ -324,7 +326,8 @@ export function checksRepository(clock: Clock, db = prisma()) {
       const ask = { userId, subjectKind: "game", subjectId: last.id, words, firstCallById: await calledByNobody(tx, game.id) ? null : last.staffUserId, askedAt: now() };
       if (!await keepAppeal(tx, ask)) throw refused();
       if (last.decision !== "sent_back") return;
-      await mustLook(store, game);
+      if (seen === undefined) await mustLook(store, game);
+      else if (+(seen ?? 0) !== +(game.changedAt ?? 0)) throw new GameError(pickChangesWords("en").wrong.changed, 409);
       // One that changed since is a new version, as it is for "Put it back".
       if (game.changedAt) await stillOpen(tx);
       await sendAsIs(store, game, clock);

@@ -310,22 +310,24 @@ it("makes achievements and sends them for a check through the CLI and MCP with t
     return Response.json(method === "GET" ? { achievements: [{ ...row, change }] } : row);
   } });
   const shown = "dry-feet · Dry feet · Not a secret · Live\n  Touch no water\n  64% of players have it";
+  const drafted = "\n  Your change: Drier feet · Secret · Not finished\n  Doesn't say how to earn it yet";
   try {
     const cases = [
       ["achievements pond", "list_achievements", {}, "GET", base, null,
-        shown + "\n  Your change: Drier feet · Secret · Not finished\n  Doesn't say how to earn it yet"],
+        shown + drafted],
       ["achievements add pond Feet --how Jump --secret yes", "add_achievement", { name: "Feet", how: "Jump", secret: true }, "POST", base,
         { name: "Feet", how: "Jump", secret: true }, shown],
       ["achievements add pond Feet --code dry-feet", "add_achievement", { name: "Feet", code }, "POST", base, { name: "Feet", code }, shown],
       ["achievements change pond dry-feet --name Feet --code feet --secret no", "change_achievement", { code, name: "Feet", newCode: "feet", secret: false }, "PATCH", one,
         { name: "Feet", code: "feet", secret: false }, shown],
-      ["achievements send pond dry-feet", "send_achievement", { code }, "POST", one + "/state", { action: "send" }, shown + asked],
+      ["achievements send pond dry-feet", "send_achievement", { code }, "POST", one + "/state",
+        { action: "send", shown: { code, name: change.name, how: change.how, secret: change.secret } }, shown + drafted + "\nNow: Live" + asked],
       ["achievements retire pond dry-feet", "retire_achievement", { code, confirm: code }, "POST", one + "/state", { action: "retire" }, shown],
       ["achievements remove pond dry-feet", "remove_achievement", { code }, "DELETE", one, {}, "Deleted. What players can earn stays."],
     ] as const;
-    // Retiring reads first whether it is live.
+    // Retiring reads first whether it is live, and sending what it says, which goes along.
     const expected = cases.flatMap(([, name, , method, path, body]) =>
-      [...(name === "retire_achievement" ? [{ method: "GET", path: base, body: null }] : []), { method, path, body }]);
+      [...(name === "retire_achievement" || name === "send_achievement" ? [{ method: "GET", path: base, body: null }] : []), { method, path, body }]);
     for (const [command, , , , , , text] of cases) expect(await cli(server.port!, command, code + "\n")).toBe(text + "\n");
     expect(requests.splice(0)).toEqual(expected);
     const wrong = [["retire_achievement", { code }], ["retire_achievement", { code, confirm: "pond" }], ["add_achievement", {}],
@@ -374,6 +376,38 @@ it("lists, adds and stops stats and events through the CLI and MCP with the same
   } finally { server.stop(true); }
 });
 
+it("prints what brought players and how each clip did, and nothing of it where Ruken doesn't count it", async () => {
+  const few = "Fewer than 10", row = { state: "ready", peoplePlayed: 24, change: { peoplePlayed: 4 }, retention: { nextDay: 38 }, daily: [{ day: "2027-01-02", people: few }], alike: 30 };
+  const reviews = { score: 4.6, before: 4.5, fresh: 14, all: 128 };
+  const deeper = { since: "2027-01-01", feed: { shown: 400, watched: 90, played: 12, stayed: few, ofWatched: 13, ofPlayed: null },
+    clips: [{ shape: "upright", n: 1, shown: 300, tapped: 4, best: true }, { shape: "wide", n: 1, shown: 100, tapped: null, best: false }, { shape: "wide", n: 2, shown: few, tapped: null, best: false }],
+    sources: [{ key: "maker_page", share: 100 }, { key: "friend", share: few }], devices: [{ key: "tablet", share: 100 }], places: [{ key: "MX", share: 60 }, { key: "other", share: 40 }] };
+  const answers: object[] = [{ ...row, deeper, reviews }, row, { ...row, reviews: { score: null, before: null, fresh: 2, all: 2 } }, { ...row, reviews: { score: 4.6, before: null, fresh: null, all: 128 } }, { ...row, reviews: "failed" }];
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: () => Response.json(answers.shift()) });
+  try {
+    const before = "Players: 24 (+4%)\nBack next day: 38%\nGames like it: about 30% back next day\n", after = "2027-01-02 · Fewer than 10\n";
+    expect(await cli(server.port!, "numbers pond")).toBe(before + `Counted since 2027-01-01:
+Clips shown: 400
+Clips watched for 3 seconds: 90
+Play tapped on a clip: 12
+Played 5 minutes from a clip: Fewer than 10
+Upright clip 1: shown 300 times, 4% tapped Play (best)
+Wide clip 1: shown 100 times, fewer than 10 tapped Play
+Wide clip 2: shown fewer than 10 times
+Came from: your page 100%
+Came from: a friend Fewer than 10
+Played on: tablet 100%
+Lives in: MX 60%
+Lives in: other places 40%
+Reviews: 4.6 stars, was 4.5 · 14 new · 128 in all
+` + after);
+    expect(await cli(server.port!, "numbers pond")).toBe(before + after);
+    expect(await cli(server.port!, "numbers pond")).toBe(before + "Reviews: 2 new · 2 in all\n" + after);
+    expect(await cli(server.port!, "numbers pond")).toBe(before + "Reviews: 4.6 stars · 128 in all\n" + after);
+    expect(await cli(server.port!, "numbers pond")).toBe(before + "Reviews: they didn't load. Try again in a minute.\n" + after);
+  } finally { server.stop(true); }
+});
+
 it("sees studios, a team and invites through the CLI and MCP, and changes them with the same requests", async () => {
   const requests: string[] = [], base = "/api/v1/studios", fern = { handle: "pixelfern", name: "Pixel Fern", role: "owner", games: 1, now: true, paused: false };
   const studios = { studios: [{ handle: "mia", name: "Mia", role: null, games: 2, now: false, paused: false }, fern, { ...fern, handle: "frogs", name: "Frogs", role: "numbers", now: false, paused: true }] };
@@ -416,7 +450,7 @@ it("reads what needs an Owner's OK through the CLI and MCP, and says yes only to
   } });
   const run = "npx ruken", shown = `${detail.title}\n  What it's about\n    before: Moss.\n    now:    Windy moss.\n  Pictures: 2 new pictures`;
   const cases = [
-    ["changes", "list_changes", {}, [`GET ${path}`], `${detail.title} · see it with ${run} changes moss-run\nLeo wrote "Dry feet" for Moss Run · send it with ${run} achievements send moss-run dry-feet\nMia sent back "Fog" · Which fog?`],
+    ["changes", "list_changes", {}, [`GET ${path}`], `${detail.title} · see it with ${run} changes moss-run\nLeo wrote "Dry feet" for Moss Run · see it with ${run} achievements moss-run, then send it with ${run} achievements send moss-run dry-feet\nMia sent back "Fog" · Which fog?`],
     ["changes moss-run", "list_changes", { game: "moss-run" }, [`GET ${path}?game=moss-run`], `${shown}\nSay yes with ${run} changes ok moss-run, or ${run} changes send-back moss-run "what to change".`],
     ["changes ok moss-run", "ok_change", { game: "moss-run" }, [`GET ${path}?game=moss-run`, `POST ${path} {"do":"ok","game":"moss-run","seen":"${seen}"}`], `${shown}\nSent Moss Run for a check.`],
     ["changes send-back moss-run Why?", "send_change_back", { game: "moss-run", words: "Why?" }, [`POST ${path} {"do":"send-back","game":"moss-run","words":"Why?"}`], "Sent back."],

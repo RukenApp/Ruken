@@ -9,7 +9,7 @@ export const studios = {
   changesUsage: `${PREFIX} changes [<game> | ok <game> | send-back <game> "what to change" [--achievement <code>]]`,
   /** @param {{ title: string, game: string, achievement: string | null, back: string | null }} change */
   change: ({ title, game, achievement, back }) =>
-    `${title} · ${back ?? (achievement ? `send it with ${PREFIX} achievements send ${game} ${achievement}` : `see it with ${PREFIX} changes ${game}`)}`,
+    `${title} · ${back ?? (achievement ? `see it with ${PREFIX} achievements ${game}, then send it with ${PREFIX} achievements send ${game} ${achievement}` : `see it with ${PREFIX} changes ${game}`)}`,
   /** @param {{ label: string, before: string | null, after: string }} line */
   line: ({ label, before, after }) => {
     /** @param {string} said */

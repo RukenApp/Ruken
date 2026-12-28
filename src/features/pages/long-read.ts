@@ -27,19 +27,21 @@ export function termsSections({ terms }: LegalWordsShape): Part[] {
 /**
  * `pays` is whether anyone can be paid here. Until they can, the page says nothing of banks, wallets or tax. `shares` is whether a
  * studio's money can be shared, `fans` whether a maker's link can bring someone, `team` whether people can start studios, and `editors` whether someone can be let edit a studio's games. Until they can, the page says nothing of that.
+ * `deeper` is whether what brought a play, and how clips do, is kept and shown to makers.
  */
-export function privacyParts(words: LegalWordsShape, { pays = false, shares = false, fans = false, team = false, editors = false } = {}): Part[] {
+export function privacyParts(words: LegalWordsShape, { pays = false, shares = false, fans = false, team = false, editors = false, deeper = false } = {}): Part[] {
   const { privacy } = words;
   return (["keep", "safe", "age", "texts", "membership", "play", "feed", "clip", "friends", "wish", "reviews",
     "testing", "makers", "cookies", "share", "errors", "logs", "long", "choices", "under", "delete", "changes"] as const)
     .map((id): Part => {
       const part = { id, ...privacy[id], inContents: ["keep", "age", "share", "texts", "choices", "delete"].includes(id) };
-      if (id === "keep") return { ...part, bullets: [...privacy.keep.bullets, ...shares ? [privacy.shares] : [], ...fans ? [privacy.fans] : [], ...team ? [privacy.team] : [], ...editors ? [privacy.editors] : [], ...pays ? privacy.paid : []] };
+      if (id === "keep") return { ...part, bullets: [...privacy.keep.bullets, ...shares ? [privacy.shares] : [], ...fans ? [privacy.fans] : [], ...team ? [privacy.team, privacy.moved] : [], ...editors ? [privacy.editors] : [], ...pays ? privacy.paid : []] };
       if (id === "play") {
         const [start, ...rest] = privacy.play.bullets;
-        return { ...part, bullets: [start, privacy.play.beat(BEAT_EVERY_MS / 1000), ...rest],
+        return { ...part, bullets: [start, privacy.play.beat(BEAT_EVERY_MS / 1000), ...rest, ...deeper ? privacy.deeper.play : []],
           links: [{ href: "/help/how-the-feed-works", label: privacy.feedLink }] };
       }
+      if (id === "clip" && deeper) return { ...part, bullets: [...privacy.clip.bullets, privacy.deeper.clip] };
       if (id === "cookies") return { ...part, items: cookieList(words), links: [{ href: "/cookies", label: privacy.cookiesLink }] };
       if (id === "changes") return { ...part, links: [{ href: "/terms", label: privacy.termsLink }] };
       return part;

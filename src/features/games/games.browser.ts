@@ -1,6 +1,7 @@
 export { preview as previewLook } from "./game-theme.ts";
 export type { EditorState } from "./ThemeEditor.svelte";
 export const loadThemeEditor = () => import("./ThemeEditor.svelte").then(module => module.default);
+export type { Deeper, Group } from "./deeper-shape.ts";
 export * from "./ladders.ts";
 export { default as GamePageScreen } from "./GamePageScreen.svelte";
 export { default as LazyGrownUpGate } from "./LazyGrownUpGate.svelte";
@@ -18,4 +19,4 @@ export * from "./test-play.ts";
 export * from "./agreement.ts";
 export { clipLength } from "./clip-length.ts";
 export { duration } from "./page.ts";
-export type { AskedOwner, MediaToOk, OwnerAsk } from "./asked.ts";
+export type { AskedOwner, Hand, MediaToOk, OwnerAsk } from "./asked.ts";
