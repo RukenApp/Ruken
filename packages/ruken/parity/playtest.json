@@ -1,5 +1,16 @@
 [
   {
+    "id": "try",
+    "browser": "Get a try link",
+    "command": "try",
+    "mcp": "get_try_link",
+    "endpoint": "POST /api/v1/games/<game>/try",
+    "actions": [
+      "make/[game]/try#new"
+    ],
+    "built": true
+  },
+  {
     "id": "playtesters",
     "browser": "List playtesters",
     "command": "playtesters",

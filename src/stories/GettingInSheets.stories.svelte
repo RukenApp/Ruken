@@ -32,6 +32,10 @@
 <Story asChild name="signup taken"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "taken"}} /></Stage></Story>
 <Story asChild name="signup noconn"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "noconn"}} /></Stage></Story>
 <Story asChild name="signup closed"><Stage clip><GettingInSheets start="signup" sample={{...filled, state: "joining-closed", says: "Joining is closed for a bit. Try again later."}} /></Stage></Story>
+<Story asChild name="signup australia"><Stage clip><GettingInSheets start="signup" country="AU" sample={{...filled, way: "phone", state: "blank"}} /></Stage></Story>
+<Story asChild name="signin no texts"><Stage clip><GettingInSheets start="signin" country="AU" sample={{...filled, way: "phone", state: "notexts"}} /></Stage></Story>
+<Story asChild name="signin in australia"><Stage clip><GettingInSheets start="signin" country="AU" /></Stage></Story>
+<Story asChild name="about minor in australia"><Stage clip><GettingInSheets start="signup" resume="about" signedIn country="AU" region="WA" /></Stage></Story>
 <Story asChild name="signup canada"><Stage clip><GettingInSheets start="signup" country="CA" sample={{...filled, state: "blank"}} /></Stage></Story>
 <Story asChild name="signup quebec"><Stage clip><GettingInSheets start="signup" country="CA" region="QC" sample={{...filled, state: "blank"}} /></Stage></Story>
 <Story asChild name="code waiting"><Stage clip><GettingInSheets start="code" sample={{...phone, state: "waiting"}} /></Stage></Story>

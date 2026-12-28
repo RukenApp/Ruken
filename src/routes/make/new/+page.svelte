@@ -1,5 +1,7 @@
 <script lang="ts">
   import { QuestionScreen } from "../../../features/studio/studio.browser.ts";
+  import type { PageProps } from "./$types";
+  let { data }: PageProps = $props();
 </script>
 
-<QuestionScreen question="name" />
+<QuestionScreen question="name" as={data.as} />

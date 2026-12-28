@@ -1,5 +1,9 @@
 [
   {
+    "action": "api/make/[game]/zip/[upload]#DELETE",
+    "why": "Stops a .zip that is on its way. In a terminal that is Ctrl+C, and its parts are deleted within a day."
+  },
+  {
     "action": "api/make/[game]/state#seen",
     "why": "Only closes the accepted screen."
   },

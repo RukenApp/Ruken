@@ -75,7 +75,8 @@
     capture,
   });
   // A page's load can leave out either row. The public pages leave out both and draw a frame of their own.
-  const topRow = $derived(page.data.topRow !== false);
+  // `own` is a row the page draws itself, which goes with the page when there is no connection.
+  const topRow = $derived(page.data.topRow !== false && (now !== "on" || page.data.topRow !== "own"));
   const menu = $derived(page.data.menu !== false);
   const current = $derived(/^\/inbox(\/|$)/.test(page.url.pathname) ? "inbox"
     : /^\/(me|settings)(\/|$)/.test(page.url.pathname) ? "you"

@@ -19,6 +19,7 @@
   import { downloadStatement } from "./money/download.ts";
   import { chartOf, deeperRows, METRICS, moneyRows, type Award, type Earned, type Figure, type Figures, type Made, type Metric, type Reported, type ReportedRow, type Scored } from "./numbers.ts";
   import type { Game } from "./rooms.ts";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   const periods = ["7d", "28d", "12m", "all"] as const;
@@ -110,13 +111,15 @@
   </div>
 {/snippet}
 
-<section id="r-numbers" class="studio rooms rk-solid" data-state={figures.state}>
-  <div class="split">
-    <a href={resolve(base)}><Icon name="back" />{game.name}</a>
+<RoomTop href={base} label={game.name}>
+  {#snippet buttons()}
     {#if figures.state === "ready"}
-      <Button variant="link" state={saving ? "busy" : saved === "failed" ? "failed" : "rest"} busyWord={deep.sheet.making} onclick={save}><Icon name="dl" size="small" />{deep.sheet.get}</Button>
+      <Button variant="plain" state={saving ? "busy" : saved === "failed" ? "failed" : "rest"} busyWord={deep.sheet.making} onclick={save}
+        aria-label={saving || saved === "failed" ? undefined : deep.sheet.get}><span class="long">{deep.sheet.get}</span><span class="short">{deep.sheet.short}</span></Button>
     {/if}
-  </div>
+  {/snippet}
+</RoomTop>
+<section id="r-numbers" class="studio rooms rk-solid" data-state={figures.state}>
   <h1>{r.numbers}</h1>
   <nav class="periods" aria-label={r.numbers}>
     {#each periods as period, i (period)}
@@ -277,6 +280,8 @@
 {/if}
 
 <style>
+  .short { display: none; }
+  @media (max-width: 37.5rem) and (orientation: portrait) { .long { display: none; } .short { display: inline; } }
   .periods { display: flex; flex-wrap: wrap; gap: var(--space-2); }
   .periods a { padding-inline: var(--space-4); background: var(--felt-raised); border-radius: var(--radius-button); text-decoration: none; color: var(--chalk); }
   .periods a[aria-current] { color: var(--pay-light); box-shadow: inset 0 0 0 var(--line) var(--pay-light); }

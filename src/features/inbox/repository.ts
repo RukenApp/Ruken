@@ -144,14 +144,17 @@ async function noticeRows(viewer: Player, { opensAt, clock = systemClock, produc
       UNION ALL
       -- A notice says "picture" for both. The banner's own check, decided in that moment, says which it was while it is kept.
       -- The strike given in that moment is what the person can ask us to look at again.
-      SELECT 'moderation', id, at, NULL, NULL, NULL, jsonb_strip_nulls(jsonb_build_object('told', kind, 'reason', reason, 'banner',
+      -- What it decided about a studio goes to its Owners, from the day each became one.
+      SELECT 'moderation', id, at, NULL, NULL, of, jsonb_strip_nulls(jsonb_build_object('told', kind, 'reason', reason, 'studio', (SELECT p.name FROM "MakerPage" p WHERE p."userId" = n.of), 'banner',
         CASE WHEN kind IN ('picture_refused', 'picture_back') AND EXISTS (SELECT 1 FROM "MediaCheck" c
-          WHERE c."ownerId" = ${me} AND c.kind = 'banner' AND c."decidedAt" = n.at) THEN true END,
-        'strike', CASE WHEN kind IN ('strike', 'hold') THEN (SELECT k.id FROM "AccountStrike" k WHERE k."userId" = ${me} AND k."givenAt" = n.at LIMIT 1) END)), 1
-      FROM "ModerationNotice" n WHERE "userId" = ${me} AND NOT studio
+          WHERE c."ownerId" = n."userId" AND c.kind = 'banner' AND c."decidedAt" = n.at) THEN true END,
+        'strike', CASE WHEN kind IN ('strike', 'hold') THEN (SELECT k.id FROM "AccountStrike" k WHERE k."userId" = n."userId" AND k."givenAt" = n.at LIMIT 1) END)), 1
+      FROM (SELECT m.*, NULL AS of FROM "ModerationNotice" m WHERE m."userId" = ${me} UNION ALL
+        SELECT m.*, o."studioId" FROM "StudioMember" o JOIN "ModerationNotice" m ON m."userId" = o."studioId" AND m.at >= coalesce(o."handedAt", o."joinedAt")
+        WHERE o."userId" = ${me} AND o.role = 'owner') n WHERE NOT studio
       UNION ALL
       -- The card that a person on staff answered with our message. The words it was about aren't said again.
-      SELECT 'care', f.id, f."decidedAt", NULL, NULL, NULL, jsonb_build_object('canada', coalesce(u."countryCode" = 'CA', false)), 1
+      SELECT 'care', f.id, f."decidedAt", NULL, NULL, NULL, jsonb_build_object('country', u."countryCode"), 1
       FROM "AiFlag" f JOIN "User" u ON u.id = f."personId"
       WHERE f."personId" = ${me} AND f.kind = 'care' AND f.decision = 'wrote'
       UNION ALL
@@ -161,10 +164,10 @@ async function noticeRows(viewer: Player, { opensAt, clock = systemClock, produc
       UNION ALL
       SELECT 'studio_invite', i.id, i.at, i."byId", NULL, i."studioId", jsonb_build_object('studio', p.name), 1
       FROM "StudioInvite" i JOIN "User" s ON s.id = i."studioId" AND s.status = 'active' JOIN "MakerPage" p ON p."userId" = s.id
-      -- Who asked must still be an Owner there, here and not on hold, and still a friend of someone under 18 (as in features/studios).
+      -- The studio isn't on hold. Who asked must still be an Owner there, here and not on hold, and still a friend of someone under 18 (as in features/studios).
       JOIN "StudioMember" b ON b."studioId" = i."studioId" AND b."userId" = i."byId" AND b.role = 'owner'
       JOIN "User" a ON a.id = i."byId" AND a.status = 'active' JOIN "User" y ON y.id = i."userId"
-      WHERE i."userId" = ${me} AND NOT EXISTS (SELECT 1 FROM "AccountHold" h WHERE h."userId" = i."byId" AND h."liftedAt" IS NULL AND (h.until IS NULL OR h.until > ${now}))
+      WHERE i."userId" = ${me} AND NOT EXISTS (SELECT 1 FROM "AccountHold" h WHERE h."userId" IN (i."byId", i."studioId") AND h."liftedAt" IS NULL AND (h.until IS NULL OR h.until > ${now}))
         AND (y."adultOn" <= ${chicagoDayOf(now.getTime())}::date OR 2 = (SELECT count(*) FROM "MakerFollow" f
           WHERE (f."followerId" = i."byId" AND f."makerId" = i."userId") OR (f."followerId" = i."userId" AND f."makerId" = i."byId")))
       UNION ALL

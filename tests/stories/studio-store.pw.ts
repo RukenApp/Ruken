@@ -66,7 +66,7 @@ test("the game's home, the room and an extra say the same about a store no playe
 
 test("a game's home leads to its store while a new game waits, while it is off, and when its extras didn't load", async ({ page }) => {
   for (const [name, line, tiles] of [["of a new game that waits", "0 in the store · 1 waiting for a check", 2], ["of a game that is off", "Put the game back first.", 2],
-    ["failed", "Your store didn't load", 8]] as const) {
+    ["failed", "Your store didn't load", 9]] as const) {
     await open(page, "home " + name);
     const store = page.getByRole("link", { name: /^Store/ });
     await expect(store).toHaveAttribute("href", "/make/moss-runner/store");
@@ -127,8 +127,8 @@ test("after Send the heading is clear of the top row, wherever the page was scro
   await page.setViewportSize({ width: 1280, height: 480 });
   await open(page, "extra check and send");
   const send = page.getByRole("button", { name: "Send for a check" }), heading = page.getByRole("heading", { level: 1 });
-  // The app's top row lies over the page's top.
-  const row = parseFloat(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--top-row-height")));
+  // The top row lies over the page's top.
+  const row = (await page.locator("[data-room-top]").boundingBox())!.height;
   await page.route("**/extras/*/state", route => route.fulfill({ json: { ...(route.request().postDataJSON() as { shown: object }).shown, state: "waiting", words: "Waiting for a check" } }));
   await send.evaluate(one => window.scrollTo(0, one.getBoundingClientRect().bottom));
   expect((await heading.boundingBox())!.y).toBeLessThan(row);

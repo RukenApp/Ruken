@@ -96,5 +96,5 @@ stateDiagram-v2
 ## Not drawn or not settled
 
 - The Play card and its inner cards have no language button (see `components.md`, Drawn two ways).
-- The try mode for a team and playtesters ("This is a try" bar) is not drawn (plan section 3a).
+- The try mode ("This is a try" bar) is not drawn, so its look is ours (slice 4b): a thin row of its own under the game. It is on the maker's own test and on a playtester's try (`TryStage`).
 - What the frame shows if the connection drops while the game is still loading its own files is the game's to show; Ruken draws only its own card.

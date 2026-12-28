@@ -6,6 +6,7 @@ import { shownUnder } from "../../../features/studio/studio.ts";
 import { pickMakerWords } from "../../../lib/words/maker/index.ts";
 import { pickInboxWords } from "../../../lib/words/inbox/index.ts";
 import { pickStudiosWords } from "../../../lib/words/studios/index.ts";
+import { keepAs } from "../page/editor.server.ts";
 import { maker } from "../studio.server.ts";
 import { moneyNotices } from "./money.server.ts";
 import type { PageServerLoad } from "./$types";
@@ -25,7 +26,7 @@ export const load: PageServerLoad = async event => {
   const query = studioQuery(event.url.searchParams);
   if (!query) error(400);
   const { languages } = await event.parent(), title = pickMakerWords(languages).inbox.title;
-  const page = { title, show: query.show, menu: true, backTo: "/studio" };
+  const page = { as: event.locals.studio?.id ?? "me", keep: keepAs(event), title, show: query.show, menu: true, topRow: true, backTo: "/studio" };
   try {
     // Money is on the first page, as the news is.
     const [inbox, money] = await Promise.all([forMaker(userId, query), query.cursor ? { notices: [], failed: false, canPass: false } : moneyNotices(event.locals, userId, languages, pool)]);

@@ -1,15 +1,14 @@
 <!-- Linktree page setup, studio.html#q-maker.another -->
 <script lang="ts">
   import { untrack } from "svelte";
-  import { resolve } from "$app/paths";
   import Button from "../../../lib/ui/Button.svelte";
   import FieldError from "../../../lib/ui/FieldError.svelte";
-  import Icon from "../../../lib/ui/Icon.svelte";
   import TextField from "../../../lib/ui/TextField.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickStudiosWords } from "../../../lib/words/studios/index.ts";
   import { press, wrongOf } from "./press.ts";
   import { handleFrom, typedHandle } from "../../studios/studios.browser.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
   import "./team.css";
 
@@ -33,8 +32,8 @@
   }
 </script>
 
+<RoomTop href="/studio/switch" label={w.switch.title} />
 <section class="studio studios rk-solid" data-start-studio data-state={!adult ? "young" : busy ? "busy" : problem ? "failed" : "ready"}>
-  <a href={resolve("/studio/switch")}><Icon name="back" />{w.switch.title}</a>
   <div class="group"><h1>{s.title}</h1><p class="hint">{adult ? s.line : s.young}</p></div>
   {#if adult}
     <form class="group" onsubmit={start}>

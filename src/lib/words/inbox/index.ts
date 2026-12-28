@@ -20,7 +20,12 @@ function folder(): Record<string, InboxWordsShape> {
 export const languages: ReadonlyMap<string, InboxWordsShape> = languagesFrom(folder());
 
 /** The message to someone who may want to hurt themselves, as they and the person who sends it read it. */
-export const careLines = ({ care: { lines, canada, more } }: InboxWordsShape, inCanada: boolean) => [...lines, ...inCanada ? [canada] : [], ...more];
+export const careLines = (words: InboxWordsShape, country: string | null) =>
+  [...words.care.lines, helpIn(words, country).line, ...country === "CA" ? [words.care.canada] : [], ...words.care.more];
+
+/** Who to call where they live. */
+export const helpIn = ({ care: { help } }: InboxWordsShape, country: string | null) =>
+  country && Object.hasOwn(help, country) ? help[country as keyof typeof help] : help.US;
 
 export function pickInboxWords(wanted: string | readonly string[] = []): InboxWordsShape {
   return pickLanguage(languages, en, wanted);

@@ -69,6 +69,20 @@ test("the game page with no connection says so, and it comes back with the conne
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Test Orbit Hop");
 });
 
+test("a connection that is slow to come back still brings the game page back by itself", async ({ page, context }) => {
+  await openApp(page, "/g/test-orbit-hop");
+  await waitForState(game(page), "ready");
+  // The browser says the network is back, but the first question gets no answer.
+  let asked = 0;
+  await page.route("**/health", route => asked++ ? route.continue() : route.abort());
+  try {
+    await context.setOffline(true);
+    await waitForState(game(page), "offline");
+  } finally { await context.setOffline(false); }
+  await waitForState(game(page), "ready");
+  expect(asked).toBe(2);
+});
+
 test("signed out, each button on the game page asks first, and the one pressed is kept after signing in", async ({ page }, info) => {
   const { finish, db, id, phone, password, button: inCard } = await player(page, info, "720");
   const bell = "Get updates about Test Orbit Hop";

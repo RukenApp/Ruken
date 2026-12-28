@@ -8,7 +8,6 @@
   import ConfirmCard from "../../../lib/ui/ConfirmCard.svelte";
   import Face from "../../../lib/ui/Face.svelte";
   import FieldError from "../../../lib/ui/FieldError.svelte";
-  import Icon from "../../../lib/ui/Icon.svelte";
   import Row from "../../../lib/ui/Row.svelte";
   import Switch from "../../../lib/ui/Switch.svelte";
   import TextField from "../../../lib/ui/TextField.svelte";
@@ -18,6 +17,7 @@
   import { pickStudiosWords } from "../../../lib/words/studios/index.ts";
   import { press, wrongOf, type Said } from "./press.ts";
   import { ROLES, type TeamPerson, type TeamView } from "../../studios/studios.browser.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
   import "./team.css";
 
@@ -100,8 +100,8 @@
 
 {#snippet face(person: { name: string; photo: string | null })}<Face name={person.name} src={person.photo ?? undefined} />{/snippet}
 
+<RoomTop href="/make" label={t.back} />
 <section class="studio studios rk-solid" id="team" data-state="ready">
-  <a href={resolve("/make")}><Icon name="back" />{t.back}</a>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{t.title(team.name)}</h1>
     <p class="hint">{t.count(team.people.length)} · <a href={resolve("/[handle=at]", { handle: "@" + team.handle })}>{t.page}</a></p>
@@ -113,7 +113,8 @@
       <li>
         {#if person.you}
           <Row title={t.you(person.name)} {line}>{#snippet picture()}{@render face(person)}{/snippet}</Row>
-          <Switch checked={person.shown} title={t.show} state={saving === "saving" ? "saving" : saving === "failed" ? "failed" : "rest"} onchange={shown} />
+          {#if person.young}<p class="hint young">{t.young}</p>
+          {:else}<Switch checked={person.shown} title={t.show} state={saving === "saving" ? "saving" : saving === "failed" ? "failed" : "rest"} onchange={shown} />{/if}
         {:else if owner}
           <Row title={person.name} {line} onclick={() => show("role", person)}>{#snippet picture()}{@render face(person)}{/snippet}</Row>
         {:else}
@@ -179,5 +180,6 @@
   .asked :global(.row) { flex: 1 1 14rem; width: auto; }
   .card { display: grid; gap: var(--space-4); }
   p { margin: 0; }
+  .young { padding-bottom: var(--space-3); }
   section > :global(.button.remove) { justify-self: start; }
 </style>

@@ -36,7 +36,7 @@ export const words = {
   exact: "Sales and reviews are counted one by one.",
   privacy: "We never show who a player is. Numbers of players are to the nearest 10, and a group under 10 people has no number. The same numbers are in the Ruken CLI.",
   sheet: {
-    get: "Get a spreadsheet", making: "Making it", ready: "Your spreadsheet is ready.", failed: "The spreadsheet didn't work.", before: "Score before",
+    get: "Get a spreadsheet", short: "Spreadsheet", making: "Making it", ready: "Your spreadsheet is ready.", failed: "The spreadsheet didn't work.", before: "Score before",
     name: (game: string, period: string) => `ruken-${game}-numbers-${period}.csv`,
     columns: { part: "Part", what: "What", number: "Number", unit: "Counted in" },
     since: "Counting started", alike: "Next day, in games like it", all: "All of it", people: "people", percent: "percent", minutes: "minutes", times: "times", dollars: "US dollars",

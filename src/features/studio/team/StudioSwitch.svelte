@@ -9,6 +9,7 @@
   import { pickStudiosWords } from "../../../lib/words/studios/index.ts";
   import { press, wrongOf } from "./press.ts";
   import type { StudioRow } from "../../studios/studios.browser.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
   import "./team.css";
 
@@ -31,20 +32,28 @@
 
 <svelte:window onpageshow={({ persisted }) => { if (persisted) location.reload(); }} />
 
+<RoomTop href="/make" label={w.team.back} />
 <section class="studio studios rk-solid" data-studio-switch data-state={busy ? "busy" : problem ? "failed" : "ready"}>
-  <a href={resolve("/make")}><Icon name="back" />{w.team.back}</a>
   <div class="group"><h1>{s.title}</h1><p class="hint">{s.line}</p></div>
   {#if problem}<FieldError text={problem} />{/if}
   <ul class="panel">
     {#each studios as studio (studio.id)}
       <li>
+        {#if studio.paused && studio.id && studio.role}
+          <a class="pick" data-paused href={resolve("/studio/team/[studio=id]", { studio: studio.id })}>
+            <Face name={studio.name} src={studio.photo ?? undefined} />
+            <span class="words"><b>{studio.name}</b><span class="hint">{w.paused.row(w.role[studio.role])}</span></span>
+            <Icon name="next" size="small" />
+          </a>
+        {:else}
         <button type="button" class="pick" aria-pressed={studio.now} data-now={studio.now ? "" : undefined} onclick={() => pick(studio)}>
           <Face name={studio.name} src={studio.photo ?? undefined} />
           <span class="words"><b>{studio.name}</b><span class="hint">{s.row(studio.role ? w.role[studio.role] : s.own, studio.games)}</span>
             {#if studio.now}<span class="here"><Icon name="check" size="small" />{s.now}</span>{/if}</span>
           <Icon name="next" size="small" />
         </button>
-        {#if studio.id}<a href={resolve("/studio/team/[studio=id]", { studio: studio.id })}>{s.team(studio.name)}</a>{/if}
+        {/if}
+        {#if studio.id && !studio.paused}<a class="team" href={resolve("/studio/team/[studio=id]", { studio: studio.id })}>{s.team(studio.name)}</a>{/if}
       </li>
     {/each}
   </ul>
@@ -53,10 +62,10 @@
 
 <style>
   li { display: grid; gap: var(--space-1); padding-block: var(--space-2); }
-  .pick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--target-big); padding: var(--space-2); border: 0; border-radius: var(--radius-field); background: none; color: var(--chalk); font: inherit; text-align: left; cursor: pointer; }
+  .pick { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: var(--space-3); width: 100%; min-height: var(--target-big); padding: var(--space-2); border: 0; border-radius: var(--radius-field); background: none; color: var(--chalk); font: inherit; text-align: left; text-decoration: none; cursor: pointer; }
   .pick:hover { box-shadow: inset 0 0 0 var(--line) var(--pay-light); }
   .words { display: grid; gap: var(--space-1); }
   .words .hint { font-size: var(--text-sm); }
   .here { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--pay-light); font-size: var(--text-sm); font-weight: var(--weight-strong); }
-  li a { display: inline-flex; align-items: center; justify-self: start; min-height: var(--target-small); margin-left: calc(var(--face) + var(--space-3) + var(--space-2)); color: var(--pay-light); font-weight: var(--weight-strong); }
+  .team { display: inline-flex; align-items: center; justify-self: start; min-height: var(--target-small); margin-left: calc(var(--face) + var(--space-3) + var(--space-2)); color: var(--pay-light); font-weight: var(--weight-strong); }
 </style>

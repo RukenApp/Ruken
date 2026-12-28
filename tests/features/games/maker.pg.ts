@@ -39,6 +39,9 @@ beforeAll(async () => {
 }, 60000);
 afterAll(async () => { await database?.stop(); });
 
+/** On the maker's team, only to see its numbers. */
+const looker = [{ id: maker, name: "Pixel Fern", handle: "fern", role: "numbers", working: true }] as const;
+
 it("offers the upcoming seed for Wishlist before search, More and Play at its release instant", async () => {
   await request(async () => {
     const clock = new TestClock("2027-06-01T16:59:59.999Z");
@@ -65,6 +68,7 @@ it("offers the upcoming seed for Wishlist before search, More and Play at its re
       expect(mayPlay(play, member, now)).toMatchObject(out ? { basis: "member" } : { refused: "not-out" });
       expect(mayPlay(play, { ...member, userId: maker }, now)).toMatchObject({ basis: "own_game" });
       expect(mayPlay(play, { ...member, isStaff: true }, now)).toMatchObject({ basis: "staff" });
+      expect(mayPlay(play, { ...member, teams: looker }, now)).toMatchObject({ basis: "own_game" });
       clock.advance(1);
     }
     await setPlaytestAsking("seed-game-soon", false);
@@ -80,6 +84,7 @@ it("shows Wishlist unless the viewer may play early and never gives the clip a d
     for (const [viewer, earlyPlay] of [
       [null, undefined], [member, undefined], [{ ...member, userId: maker }, "play"],
       [{ ...member, isStaff: true }, "play"], [{ ...member, userId: "seed-member-two" }, "startPlaytesting"],
+      [{ ...member, teams: looker }, "play"], [{ ...member, userId: "seed-member-two", teams: looker }, "play"],
     ] as const) {
       const page = await withBadges(structuredClone(first), { root: { opensAt: null }, viewer } as App.Locals);
       const clip = page?.clips.find(c => c.slug === "test-soon");
@@ -296,7 +301,7 @@ it("holds facts, words and rating together through send-back, and applies them u
     await save("files", { repoFullName: "test/new", repoBranch: "main", madeWith: "godot", connectHosts: ["new.test"] });
     await games.takeBackHeld(slug, maker, "other_websites");
     expect((await games.gameForMaker(slug, maker))!.heldAnswers).toEqual({
-      files: { repoFullName: "test/new", repoBranch: "main", repoFolder: "", madeWith: "godot" },
+      files: { repoFullName: "test/new", repoBranch: "main", repoFolder: "", madeWith: "godot", zipName: null },
     });
     await games.takeBackHeld(slug, maker, "files");
     expect(await games.gameForMaker(slug, maker)).toMatchObject({ heldAnswers: null, pullProblem: null });
@@ -365,7 +370,7 @@ it("discards held assets on take-off, restores unchanged files, and rechecks edi
     await expect(games.throwAway(slug, userId)).rejects.toThrow("thrown away");
     await applyDecision(id, { decision: "accepted", state: "waiting", pullId, seen: waiting!.changedAt }, clock);
     await games.takeOff(slug, userId);
-    expect(await games.throwAway(slug, userId)).toEqual(["files", "clips", "pictures"].map(s => s + "/" + publicId + "/"));
+    expect(await games.throwAway(slug, userId)).toEqual(["files", "clips", "pictures", "uploads"].map(s => s + "/" + publicId + "/"));
     expect(await games.gameForMaker(slug, userId)).toBeNull();
   });
 });

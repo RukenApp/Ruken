@@ -157,7 +157,7 @@
   h1 { font: var(--weight-text) var(--title-lg) / var(--line-tight) var(--font-display); }
   h2 { flex: 1; font-size: var(--title-sm); }
   .body { overflow: auto; padding: var(--space-3) var(--space-2) var(--space-6); display: grid; gap: var(--space-4); scroll-padding: var(--space-3); }
-  article, .game, .box { padding: var(--space-4); border-radius: var(--radius-card); background: var(--felt-raised); }
+  article, .game, .box { --field-bg: var(--felt); padding: var(--space-4); border-radius: var(--radius-card); background: var(--felt-raised); }
   article { margin-right: var(--space-6); }
   .mine { margin: 0 0 0 var(--space-6); background: var(--felt); border: var(--line) solid var(--quiet-line); }
   article p { white-space: pre-wrap; margin-top: var(--space-2); }

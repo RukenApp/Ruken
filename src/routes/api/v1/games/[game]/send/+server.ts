@@ -1,3 +1,4 @@
+import { gameFilesOf } from "../../../../../../features/gamefiles/gamefiles.ts";
 import { GameError } from "../../../../../../features/games/games.ts";
 import { pickMakerWords } from "../../../../../../lib/words/maker/index.ts";
 import { newGamesOpen } from "../../../../new-games.server.ts";
@@ -10,6 +11,7 @@ const words = pickMakerWords("en").questions;
 export const POST = onGame(async ({ service, game, userId, event }) => {
   await newGamesOpen();
   try {
+    await gameFilesOf(event.locals.root).settle(game, newGamesOpen);
     if (game.state === "live") {
       const action = liveSend(await readGame(game.slug, userId));
       if (action !== "again") return gameProblem(new GameError("That game can't be sent again right now."),

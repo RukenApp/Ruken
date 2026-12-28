@@ -40,7 +40,7 @@
   );
 </script>
 
-<Card look={solid ? "solid" : "card"} bind:open title={l.title} {onclose}>
+<Card lightFields look={solid ? "solid" : "card"} bind:open title={l.title} {onclose}>
   <div class="language" data-state={look}>
     <SearchField label={l.find} placeholder={l.find} bind:value={looking} />
     {#if shown.length === 0}

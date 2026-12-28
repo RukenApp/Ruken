@@ -6,7 +6,7 @@ import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { whole } from "../../lib/whole.ts";
 import { actionLimit, decided, hiddenAs, holdTold, ownOf, recordOutcomes, reportedSince, waitingSince, fingerprint, receipted, type Decider, type HiddenResult, type Whose, type Player, type Answer, type Result } from "../actions/actions.ts";
-import { isTheirs, staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
+import { isTheirs, selvesOf, staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { readDecision, readReport, type AnswerCase, type HelpReportReason, studioCursor, type Show, type ListingNews, type StudioNotice, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
 import { listingWhy, mayReadReports, type ListingKind } from "../checks/checks.ts";
@@ -360,9 +360,10 @@ export async function reported(userId: string) {
   const rows = await prisma().helpMessage.findMany({ where: pending, orderBy: latest,
     select: { id: true, words: true, userId: true, fromMaker: true, thread: { select: { game: { select: { name: true } } } },
       reports: { where: active, select: { userId: true, madeAt: true } } } });
+  const selves = await selvesOf(userId);
   return rows.filter(row => whole(row, "thread")).map(({ id, words, userId: writer, fromMaker, thread, reports }) =>
     ({ id, from: from(fromMaker), words: [...words].slice(0, 140).join(""), game: thread.game.name, ...waitingSince(reports),
-      own: ownOf(whose({ userId: writer, reports }), userId) }));
+      own: ownOf(whose({ userId: writer, reports }), selves) }));
 }
 
 const people = { userId: true, reports: { select: { userId: true } } } as const;

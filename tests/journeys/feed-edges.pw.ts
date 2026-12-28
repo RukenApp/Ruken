@@ -298,6 +298,31 @@ test("a stuck tab pressed again asks again, and leaves the page behind it alone"
     }
   }
 });
+test("a tab pressed just as another tab's page comes in still opens", async ({ page }) => {
+  // With Your turn stuck, Fresh leaves the shared game's address for the feed's own. This presses Your turn again in the
+  // middle of that.
+  const stuck = Promise.withResolvers<void>();
+  await page.route("**/feed/your-turn/__data.json*", () => stuck.resolve(), { times: 1 });
+  await page.addInitScript(() => {
+    const push = history.pushState;
+    history.pushState = function (state, unused, url) {
+      if (new URL(String(url), location.href).pathname === "/feed") {
+        document.documentElement.dataset.pressed = "yes";
+        [...document.querySelectorAll<HTMLElement>("[role=tab]")].find((tab) => tab.textContent.includes("Your turn"))!.click();
+      }
+      push.call(this, state, unused, url);
+    };
+  });
+  await openApp(page, "/g/test-orbit-hop");
+  await page.getByRole("button", { name: "Back", exact: true }).click();
+  await waitForState(page.locator("[data-current=true] .clip"), "playing");
+  await page.getByRole("tab", { name: "Your turn" }).click();
+  await stuck.promise;
+  await page.getByRole("tab", { name: "Fresh" }).click();
+  await expect(page.locator("html")).toHaveAttribute("data-pressed", "yes");
+  await expect(page.getByRole("heading", { name: signedOut["Your turn"] })).toBeVisible();
+  await expect(page).toHaveURL("/feed/your-turn");
+});
 test("a tab whose address could not be asked for goes out, and works when pressed again", async ({ page }) => {
   await openApp(page, "/feed");
   await waitForState(feed(page), "ready");

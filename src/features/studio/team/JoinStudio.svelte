@@ -9,6 +9,7 @@
   import { pickStudiosWords } from "../../../lib/words/studios/index.ts";
   import { press, wrongOf } from "./press.ts";
   import type { Invitation } from "../../studios/studios.browser.ts";
+  import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
   import "./team.css";
 
@@ -30,12 +31,13 @@
   }
 </script>
 
+<RoomTop href="/inbox" label={j.inboxName} say={j.inbox} />
 <section class="studio studios rk-solid" data-join-studio data-state={!asked ? "gone" : busy ? "busy" : problem ? "failed" : "ready"}>
   {#if asked}
     {#if asked.people.length}<div class="faces" aria-hidden="true">{#each asked.people as person, i (i)}<Face name={person.name} src={person.photo ?? undefined} />{/each}</div>{/if}
     <h1 bind:this={heading} tabindex="-1">{j.title(asked.by, asked.studio)}</h1>
     <p>{j.as[asked.role]}</p>
-    <p class="hint">{j.seen}</p>
+    <p class="hint">{asked.young ? j.seenYoung : j.seen}</p>
     {#if problem}<FieldError text={problem} />{/if}
     <div class="group">
       <Button wide state={busy === "yes" ? "busy" : busy ? "disabled" : "rest"} busyWord={j.busy} onclick={() => answer("yes")}>{j.yes(asked.studio)}</Button>
@@ -49,7 +51,7 @@
 </section>
 
 <style>
-  section { width: min(100%, var(--card-width)); justify-items: center; text-align: center; }
+  section { justify-items: center; text-align: center; }
   .group { width: 100%; }
   .faces { display: flex; }
   .faces :global(.face + .face) { margin-left: calc(-1 * var(--space-3)); }

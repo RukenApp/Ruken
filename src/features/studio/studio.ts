@@ -6,6 +6,7 @@ import type { GameRow } from "./answers.ts";
 export { tally, unanswered } from "./extras.ts";
 export { awardTally, isFresh, nextStep } from "./awards.ts";
 export { kitSetUp } from "./kit-lines.ts";
+export { newVersion, versionRows } from "./versions/rows.ts";
 export { moneyNotice, shownUnder, type MoneyNotice } from "./money/notices.ts";
 export { askProblem, earnedTitle, lineTitle, lineWords, moneyFormat } from "./money/written.ts";
 export { moneyTold, sharesTold, statementTold } from "./money/told.ts";
@@ -30,6 +31,8 @@ export function editorValues(game: MakerGame) {
     slug: g.slug, draft: g.state === "draft", name: g.name, oneLine: g.oneLine ?? "", about: g.about ?? "",
     repoFullName: g.repoFullName ?? "", repoBranch: g.repoBranch ?? "", repoFolder: g.repoFolder,
     madeWith: g.madeWith ?? "", hosts: g.connectHosts.join("\n"), copied: !!g.newestPullId && !g.pullProblem,
+    source: g.zipName ? "zip" as const : "git" as const,
+    zip: g.zipName && g.newestPullId && !g.pullProblem && !g.toFix.includes("files") ? { name: g.zipName } : null,
     refusal: g.pullProblem, kind: [...g.genres, ...g.moods], controls: g.controls, playerModes: g.playerModes,
     serverAreas: g.serverAreas, languages: g.languages, goodToKnow: g.goodToKnow, playsOffline: g.playsOffline,
     contentAnswers: g.contentAnswers, contentNote: g.contentNote ?? "",

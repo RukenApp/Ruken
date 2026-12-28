@@ -125,7 +125,7 @@
 {/snippet}
 
 {#if view === "friends"}
-  <Card bind:open look="card" title={s.allFriends} onback={back} {onclose}>
+  <Card lightFields bind:open look="card" title={s.allFriends} onback={back} {onclose}>
     <div class="share" data-state={shown}>
       <SearchField label={s.findFriend} placeholder={s.findFriend} bind:value={looking} search={found.length === 0 ? "nothing" : "idle"} />
       <ul class="list">

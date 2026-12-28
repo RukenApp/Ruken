@@ -41,7 +41,7 @@ function glassElements(page: Page, selector: string): Promise<string[]> {
 for (const story of stories) {
   async function settled(page: Page) {
     // Lazy cards can arrive after the screen behind them has already drawn a state.
-    if (story.name.startsWith("FeedScreen TasteCard") || story.name === "Sent back ask to look again")
+    if (story.name.startsWith("FeedScreen TasteCard") || story.name.startsWith("TryCard") || story.name === "Sent back ask to look again")
       await expect(page.getByRole("dialog")).toBeVisible();
     if (story.name.startsWith("LookAgain, ")) {
       await expect(page.locator("[data-look-again]")).toBeVisible();

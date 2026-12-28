@@ -63,11 +63,11 @@ async function json(response: Response): Promise<unknown> {
 }
 
 function realGitHub(settings: Settings, clock: Clock, send: Send): GitHub & GitHubConnect {
-  async function request(url: string, token?: string, body?: object, accept = "application/json") {
+  async function request(url: string, token?: string, body?: object) {
     try {
       return await send(url, {
         method: body ? "POST" : "GET", redirect: "manual",
-        headers: { accept, "user-agent": "ruken", ...(token && { authorization: "Bearer " + token }),
+        headers: { accept: "application/json", "user-agent": "ruken", ...(token && { authorization: "Bearer " + token }),
           ...(body && { "content-type": "application/json" }) },
         ...(body && { body: JSON.stringify(body) }),
       });
@@ -144,14 +144,16 @@ function realGitHub(settings: Settings, clock: Clock, send: Send): GitHub & GitH
       if (ref.length > 200 || ref.includes("..") || parts.some(part => !part || part === "."))
         throw new GameError(questions.branch);
       const token = await tokenFor(repo, expected);
-      const url = api + "/repos/" + repo + "/commits/" + parts.map(encodeURIComponent).join("/");
-      const response = await request(url, token, undefined, "application/vnd.github.sha");
+      // The list of commits leaves out what changed in each, which can be huge.
+      const response = await request(api + "/repos/" + repo + "/commits?per_page=1" + (branch ? "&sha=" + encodeURIComponent(branch) : ""), token);
       if (response.status === 409) throw new GameError(w.empty, 400, "files");
       if ([404, 422].includes(response.status)) throw new GameError(branch ? w.noBranch : w.noGame, 400, "files");
-      if (!response.ok) throw unavailable();
-      const sha = (await response.text().catch(() => "")).trim();
-      if (!/^[a-f0-9]{40}$/.test(sha)) throw unavailable();
-      return sha;
+      const rows = await json(response);
+      if (!Array.isArray(rows) || !rows.length) throw unavailable();
+      const row = object(rows[0]), commit = object(row.commit), sha = string(row.sha), at = string(object(commit.committer).date);
+      if (!/^[a-f0-9]{40}$/.test(sha) || Number.isNaN(Date.parse(at))) throw unavailable();
+      const title = typeof commit.message === "string" ? commit.message.trim().split(/[\r\n]/)[0]!.trim() : "";
+      return { sha, at, title: [...title].slice(0, 100).join("") || null };
     },
     async tarball(repo, sha, expected) {
       if (!/^[a-f0-9]{40}$/.test(sha)) throw unavailable();

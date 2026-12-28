@@ -51,7 +51,7 @@
   }
 </script>
 
-<Card open look="solid" title={w.devices} {onback} {onclose} {onlanguage}>
+<Card open lightFields look="solid" title={w.devices} {onback} {onclose} {onlanguage}>
   <div data-state={busy ? "saving" : failed ? "failed" : message ? "saved" : "rest"}>
     {#each list.sessions as session (session.id)}
       {@const when = timestamp(session.when) + " · " + (session.place || w.unknown)}

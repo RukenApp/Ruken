@@ -1,5 +1,5 @@
 export { fileIdOf } from "../../lib/files/file-id.ts";
-export { checkedLength, uploadBytes } from "./media.ts";
+export { checkedLength, randomKey, uploadBytes } from "./media.ts";
 export * from "./ladders.ts";
 export * from "./clips.ts";
 export * from "./pictures.ts";
@@ -21,6 +21,7 @@ export * from "./live-send.ts";
 export * from "./test-play.ts";
 export * from "./agreement.ts";
 export * from "./service.ts";
+export * from "./versions.ts";
 export * from "./own-game.ts";
 export * from "./ruken-games.ts";
 export type * from "./ports.ts";

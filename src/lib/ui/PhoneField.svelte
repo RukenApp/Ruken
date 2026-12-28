@@ -64,10 +64,9 @@
   .field { display: grid; gap: var(--space-2); width: 100%; }
   .label { font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
   .aloud { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
-  .box { display: flex; align-items: center; gap: var(--space-2); min-height: var(--field-height); padding: 0 var(--space-4) 0 var(--space-2); border-radius: var(--radius-field); background: var(--field-bg); color: var(--field-ink); }
+  .box { display: flex; align-items: center; gap: var(--space-2); min-height: var(--field-height); padding: 0 var(--space-4) 0 var(--space-2); border-radius: var(--radius-field); }
   .wrong { box-shadow: 0 0 0 var(--ring-width) var(--wrong); }
-  .cc { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; min-height: var(--target-small); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-chip); background: none; box-shadow: inset calc(var(--thin-line) * -1) 0 0 var(--field-line); color: var(--field-ink); font: var(--weight-strong) var(--text-lg) / 1 var(--font-text); cursor: pointer; }
+  .cc { display: inline-flex; align-items: center; gap: var(--space-1); flex: none; min-height: var(--target-small); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-chip); background: none; box-shadow: inset calc(var(--thin-line) * -1) 0 0 var(--field-divide, var(--field-edge)); color: inherit; font: var(--weight-strong) var(--text-lg) / 1 var(--font-text); cursor: pointer; }
   input { flex: 1; width: 0; min-width: 0; min-height: var(--target-small); border: 0; background: none; color: inherit; font: var(--weight-text) var(--text-lg) / 1 var(--font-text); }
-  input::placeholder { color: var(--field-quiet); }
   @media (max-width: 37.5rem) and (orientation: portrait) { .box { min-height: var(--field-height-phone); } input, .cc { font-size: var(--text-md); } }
 </style>

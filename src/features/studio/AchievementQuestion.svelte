@@ -4,7 +4,6 @@
   import Button from "../../lib/ui/Button.svelte";
   import ChoiceList from "../../lib/ui/ChoiceList.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
-  import IconButton from "../../lib/ui/IconButton.svelte";
   import ProgressBar from "../../lib/ui/ProgressBar.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
   import { giveLostFocus } from "../../lib/ui/give-focus.ts";
@@ -15,6 +14,7 @@
   import { post } from "./answers.ts";
   import { STEPS, workOn, type MyAward, type Step } from "./awards.ts";
   import DeleteExtra from "./DeleteExtra.svelte";
+  import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let { visit = (path: string, instead = false) => instead ? location.replace(path) : location.assign(path), slug, step, award, onechange = false, inbox = false }: {
@@ -69,16 +69,16 @@
   }
 </script>
 
-<form class="studio rk-solid" data-achievement-question={step} data-state={busy ? "saving" : problem ? "failed" : changed ? "typing" : said ? "ready" : "blank"}
+{#if onechange}
+  <RoomTop onback={back} say={all.back} inert={!!busy} />
+{:else}
+  <RoomTop label={w.starting} inert={!!busy}>{#snippet buttons()}<Button variant="plain" onclick={() => save(true)}>{all.later}</Button>{/snippet}</RoomTop>
+{/if}
+<form class="studio question rk-solid" data-achievement-question={step} data-state={busy ? "saving" : problem ? "failed" : changed ? "typing" : said ? "ready" : "blank"}
   onsubmit={event => { event.preventDefault(); void save(); }}>
-  {#if onechange}
-    <IconButton icon="back" label={all.back} onclick={back} />
-  {:else}
-    <div class="split" inert={!!busy}>
-      <strong>{all.step(at + 1, STEPS.length)}</strong>
-      <Button variant="plain" onclick={() => save(true)}>{all.later}</Button>
-    </div>
+  {#if !onechange}
     <ProgressBar value={(at + 1) / STEPS.length} label={all.step(at + 1, STEPS.length)} />
+    <strong class="hint">{all.step(at + 1, STEPS.length)}</strong>
   {/if}
   <h1 bind:this={heading} tabindex="-1">{title}</h1>
   <div class="stack" inert={!!busy}>

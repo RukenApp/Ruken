@@ -37,7 +37,7 @@ export async function careCards() {
     const person = await prisma().user.findUnique({ where: { id: personId }, select: { name: true, countryCode: true, makerPage: { select: { handle: true } } } });
     const wrote = await prisma().aiFlag.findFirst({ where: { personId, kind: "care", decision: "wrote" }, orderBy: { decidedAt: "desc" }, select: { decidedAt: true } });
     // An account can go while this is read.
-    if (person) cards.push({ id, personId, at, name: person.name, kind: thing.kind, thingId: thing.id, canada: person.countryCode === "CA", wroteAt: wrote?.decidedAt ?? null,
+    if (person) cards.push({ id, personId, at, name: person.name, kind: thing.kind, thingId: thing.id, country: person.countryCode, wroteAt: wrote?.decidedAt ?? null,
       post: post && { ...post, address: post.address || (person.makerPage ? "/@" + person.makerPage.handle : null) } });
   }
   return { cards, more: all.length > MOST_POSTS };

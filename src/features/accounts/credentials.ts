@@ -9,7 +9,7 @@ import { codesPausedFor, countWrongCode, hitPasswordChangeLimit } from "./auth-l
 import { clearSignInFailures, recordWrongPassword, reserveSignInAttempt } from "./sign-in-guards.ts";
 import { repository, type AccountDatabase } from "./repository.ts";
 import { type Viewer } from "./ports.ts";
-import { countryOf } from "./countries.ts";
+import { countryOf, textsReach } from "./countries.ts";
 import { hashNumber, typedNumber, isMadeUpNumber } from "./phone.ts";
 import { isEmail, namesOf, signsInWith, typedEmail } from "./email.ts";
 import { sendNotice, type Notice } from "./notices.ts";
@@ -142,7 +142,8 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
   /** The new number or address somebody typed in Settings, or what is wrong with it. */
   function nameIn(field: (key: string) => string) {
     if (field("email")) return typedEmail(field("email"), production) ?? "shortph";
-    if (!countryOf(field("country"))) return "shutph";
+    const country = countryOf(field("country"));
+    if (!country || !textsReach(country)) return "shutph";
     const next = typedNumber(field("country"), field("phone"));
     return next && (production || isMadeUpNumber(next)) ? next : "shortph";
   }

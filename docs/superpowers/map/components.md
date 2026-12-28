@@ -25,7 +25,7 @@ One tokens file, made from `shared.css` and the fix blocks in each page. Nothing
 | Component | What it is | States and variants | Used on | Drawn as |
 |---|---|---|---|---|
 | **AppShell** | The page behind everything: a clip or game edge to edge (feed, play, loading), or a solid felt page that scrolls | `over-clip`, `solid`; maker colours on | all | `.screen`, `.solidpage` |
-| **TopRow** | Sticky row: Back on the left, where you are, then the page's buttons, then Language on the right | with a title or the wordmark; signed out adds Sign in; a gamepad adds Gamepad help; your own profile adds the gear | Gm Jn Ib Pf St Si Sf Pl | `.top`, `.rtop` |
+| **TopRow** | Sticky row: Back on the left, where you are, then the page's buttons, then Language on the right | with a title or the wordmark; signed out adds Sign in; a gamepad adds Gamepad help; your own profile adds the gear. A studio, money or creator page draws its own (`src/features/shell/RoomTop.svelte`), where Back is a link that names the page above | Gm Jn Ib Pf St Si Sf Pl | `.top`, `.rtop` |
 | **MenuBar** | Feed, Studio, Inbox (with a dot and a count read aloud), You. A bar at the bottom when upright; a rail on the left when sideways or on a computer, where it also holds Ruken and Search | the lit item; the inbox dot; gamepad: the back triggers move along it | Fd Ib Pf St (home) | `.nav`, `.side` |
 | **RoomList** | The staff portal's own left list: Look up, 14 rooms with counts, who you are at the foot. Slides in from a Rooms button on phones and tablets | open, closed; counts; the rooms a job can't open are hidden | Sf | `.kside`, `.kmenu` |
 | **LanguageButton** | The globe. Top right of a page; on a card it sits beside Close. Opens the LanguageCard. Shows the word on wide rows, the globe alone on cards | | all | `.ln`, `.lnb`, `.lnc` |
@@ -82,7 +82,7 @@ Shared cards, each built once and opened from many pages:
 
 | Component | What it is | States |
 |---|---|---|
-| **TextField** | one line; optional counter and Clear | blank, typing (caret), filled, wrong (a coral line under it says why), full |
+| **TextField** | one line; optional counter and Clear. Every field is the card's dark green with light words; sign-in, the Settings cards, a member's page editor, card payment and the friend, language and help searches are drawn white (`rk-light-fields`) | blank, typing (caret), filled, wrong (a coral line under it says why), full |
 | **TextArea** | several lines with a counter | the same |
 | **SearchField** | TextField with the search picture and Clear | blank, typing, looking, results, nothing found, not working |
 | **PhoneField** | country code button (opens the country list) and the number | blank, too short, taken or unknown, country not open yet |

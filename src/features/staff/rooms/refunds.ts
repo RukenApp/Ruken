@@ -1,4 +1,5 @@
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
+import { selvesOf } from "../../accounts/accounts.ts";
 import { empty, fingerprint, keyed } from "../../actions/actions.ts";
 import { GameError } from "../../games/games.ts";
 import { refundsOf, type Refunds } from "../../membership/membership.ts";
@@ -31,7 +32,7 @@ export async function refundRoom(access: Access, about: string, refunds: Refunds
 /** Refunds one membership payment, or asks Money to when the rule says so. */
 export const decideRefund: PressRun = async (access, { payment, reason, step, ...rest }, { request, params, locals }) => {
   const { staff, userId, needs } = access, about = params.id ?? "";
-  needs("refund", { own: about === userId, job: null });
+  needs("refund", { own: (await selvesOf(userId)).includes(about), job: null });
   const code = REFUND_REASONS.find(one => one === reason), read = REFUND_STEPS.find(one => one === step);
   if (typeof payment !== "string" || !/^[\w-]{1,128}$/.test(payment) || !code || !read || Object.keys(rest).length) return empty(400);
   const refunds = refundsOf(locals.root), kind = "staff-refund";

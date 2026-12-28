@@ -1,0 +1,13 @@
+// The link a maker tries a game with before it is checked (spec slice 4b, piece C). Read by src/features/playtest/tries.ts.
+
+/// A game's try link. One per game: a new one replaces it, and the old address stops working. It only finds the game, and the account
+/// decides who plays. CHECK: TryLink_token_check.
+model TryLink {
+  gameId String   @id
+  token  String   @unique
+  /// It works for 7 days from here.
+  madeAt DateTime @db.Timestamptz
+
+  // Restrict: the account purge removes the row first, never by a cascade.
+  game Game @relation(fields: [gameId], references: [id], onDelete: Restrict)
+}

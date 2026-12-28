@@ -5,7 +5,7 @@ import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { whole } from "../../lib/whole.ts";
-import { isTheirs, isAdultOn } from "../accounts/accounts.ts";
+import { isTheirs, isAdultOn, selvesOf } from "../accounts/accounts.ts";
 import { decided, fingerprint, hiddenAs, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { wordsLocked } from "../childsafety/childsafety.ts";
@@ -356,15 +356,16 @@ export async function reportedReviews(userId: string) {
       answer: { select: { words: true, hiddenAt: true, userId: true, changedAt: true, user: { select: { status: true } } } },
       reports: { where: active, select: { onAnswer: true, userId: true, madeAt: true } } },
   });
+  const selves = await selvesOf(userId);
   return rows.flatMap(({ id, game: { makerUserId, ...game }, words, stars, answer, reports, ...review }) => {
     const by = (rows: typeof reports) => ({ reporters: rows.map(report => report.userId), maker: makerUserId });
     const answers = reports.filter(r => r.onAnswer), reviews = reports.filter(r => !r.onAnswer);
     return [
       ...(reviews.length ? [{ kind: "review" as const, id, game, stars, words: words === null ? null : snippet(words),
-        ...waitingSince(reviews), version: review.changedAt.toISOString(), own: ownOf({ writer: review.userId, ...by(reports) }, userId) }] : []),
+        ...waitingSince(reviews), version: review.changedAt.toISOString(), own: ownOf({ writer: review.userId, ...by(reports) }, selves) }] : []),
       ...(answers.length && whole(answer, "user") && !answer.hiddenAt && answer.user.status === "active"
         ? [{ kind: "answer" as const, id, game, stars: null, words: snippet(answer.words),
-          ...waitingSince(answers), version: answer.changedAt.toISOString(), own: ownOf({ writer: answer.userId, ...by(answers) }, userId) }] : []),
+          ...waitingSince(answers), version: answer.changedAt.toISOString(), own: ownOf({ writer: answer.userId, ...by(answers) }, selves) }] : []),
     ];
   });
 }

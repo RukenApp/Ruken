@@ -405,3 +405,33 @@ Reviews: 4.6 stars, was 4.5 · 14 new · 128 in all
     expect(await cli(server.port!, "numbers pond")).toBe(before + "Reviews: they didn't load. Try again in a minute.\n" + after);
   } finally { server.stop(true); }
 });
+
+it("sees studios, a team and invites through the CLI and MCP, and changes them with the same requests", async () => {
+  const requests: string[] = [], base = "/api/v1/studios", fern = { handle: "pixelfern", name: "Pixel Fern", role: "owner", games: 1, now: true, paused: false };
+  const studios = { studios: [{ handle: "mia", name: "Mia", role: null, games: 2, now: false, paused: false }, fern, { ...fern, handle: "frogs", name: "Frogs", role: "numbers", now: false, paused: true }] };
+  const team = { studio: "Pixel Fern", people: [{ handle: "mia", name: "Mia", role: "owner" }], asked: [{ handle: "leo", name: "Leo", role: "numbers" }] };
+  const answers: Record<string, object> = { [base]: studios, [base + "/team"]: team, [base + "/invites"]: { invites: [{ handle: "moss", studio: "Moss", by: "Jo", role: "numbers" }] } };
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    const { pathname } = new URL(request.url);
+    requests.push([request.method, pathname, request.method === "GET" ? "" : await request.text()].join(" ").trim());
+    return Response.json(answers[pathname]);
+  } });
+  const list = "  me · Mia · Just you · 2 games\n* @pixelfern · Pixel Fern · Owner · 1 game\n  @frogs · Frogs · Can see numbers · paused by Ruken\n* is where you work now. Your games and page commands are about that studio.";
+  const people = "The team of Pixel Fern\n@mia · Mia · Owner\nWaiting for a yes\n@leo · Leo · Can see numbers", asked = "@moss · Jo asked you to join Moss · Can see numbers";
+  const cases = [
+    ["studios", "list_studios", {}, `GET ${base}`, list], ["studios use me", "use_studio", { studio: "me" }, `PUT ${base} {"studio":"me"}`, list],
+    ["team", "list_team", {}, `GET ${base}/team`, people], ["team invite leo", "invite_to_team", { handle: "leo" }, `POST ${base}/team {"do":"invite","who":"leo"}`, people],
+    ["team take-back leo", "take_back_team_invite", { handle: "leo" }, `POST ${base}/team {"do":"take-back","who":"leo"}`, people],
+    ["team remove leo", "remove_from_team", { handle: "leo" }, `POST ${base}/team {"do":"remove","who":"leo"}`, people],
+    ["invites", "list_studio_invites", {}, `GET ${base}/invites`, asked], ["invites yes moss", "join_studio", { studio: "moss" }, `POST ${base}/invites {"studio":"moss","yes":true}`, asked],
+    ["invites no moss", "decline_studio_invite", { studio: "moss" }, `POST ${base}/invites {"studio":"moss","yes":false}`, asked],
+  ] as const;
+  try {
+    for (const [command, name, args, request, text] of cases) {
+      expect(await cli(server.port!, command)).toBe(text + "\n");
+      const reply = JSON.parse(await cli(server.port!, "mcp", JSON.stringify({ id: 1, method: "tools/call", params: { name, arguments: args } }) + "\n")).result;
+      expect(reply).toEqual({ content: [{ type: "text", text }], isError: false });
+      expect(requests.splice(0), command).toEqual([request, request]);
+    }
+  } finally { server.stop(true); }
+});

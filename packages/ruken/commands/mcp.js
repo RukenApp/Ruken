@@ -2,6 +2,7 @@ import achievements from "../parity/achievements.json" with { type: "json" };
 import extras from "../parity/extras.json" with { type: "json" };
 import inbox from "../parity/inbox.json" with { type: "json" };
 import kit from "../parity/kit.json" with { type: "json" };
+import studios from "../parity/studios.json" with { type: "json" };
 import talks from "../parity/talks.json" with { type: "json" };
 import reviews from "../parity/reviews.json" with { type: "json" };
 import { createInterface } from "node:readline";
@@ -32,9 +33,11 @@ const inputs = {
   reviews: "game", "reviews answer": "game review words", "reviews report": "game review reason --note",
   talks: "game", "talks start": "game title --body", "talks pin": "game talk on?",
   "talks close": "game talk on?", "talks report": "game talk reason --note",
+  studios: "", "studios use": "studio", team: "", "team invite": "handle", "team take-back": "handle", "team remove": "handle",
+  invites: "", "invites yes": "studio", "invites no": "studio",
   whoami: "", games: "", new: "name", game: "game", set: "game question value --note --marks",
   files: "game repo --branch --folder", "files list": "game", video: "game shape file",
-  "keep-old": "game part", send: "game", update: "game", "player-count": "game on",
+  "keep-old": "game part", send: "game", update: "game", versions: "game", "versions use": "game version", "player-count": "game on",
   "take-off": "game confirm", "put-back": "game", "look-again": "game words", "delete-files": "game confirm",
   github: "", repos: "", branches: "repo",
   clips: "game shape", "clips add": "game shape file", "clips remove": "game shape position",
@@ -42,7 +45,7 @@ const inputs = {
   "post list": "game", post: "game title body --picture --tellFollowers", "post change": "game id title body --picture --tellFollowers", "post delete": "game id",
   look: "game", "look set": "game set font order?", "look banner": "game file",
   money: "", "money statement": "statement", "money shares": "", "money ask": "statement line words",
-  numbers: "game days?", playtesters: "game", "playtesters on": "game", "playtesters off": "game",
+  numbers: "game days?", try: "game", playtesters: "game", "playtesters on": "game", "playtesters off": "game",
   "playtesters invite": "game --new", "playtesters yes": "game handle", "playtesters no": "game handle",
   "playtesters remove": "game handle", page: "", "page banner": "game? file", "page set": "field? value? --sections", "page photo": "file",
   "page colours": "", "page put-back": "", links: "", "links add": "title url kind?", "links set": "id title url kind?",
@@ -75,7 +78,7 @@ function tool(row) {
   return { command: row.command, fields, spec: { name: row.mcp, description: row.browser, inputSchema } };
 }
 
-const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...money, ...inbox, ...talks, ...reviews, ...extras, ...achievements, ...kit]
+const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...money, ...inbox, ...talks, ...reviews, ...extras, ...achievements, ...kit, ...studios]
   .filter(row => row.command !== "look banner" && row.mcp && !("browserOnly" in row && row.browserOnly)).map(tool);
 
 /** @param {string} text */

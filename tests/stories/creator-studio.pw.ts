@@ -54,7 +54,7 @@ test("with the gates shut Delete acts at once and Unlink asks first", async ({ p
     await route.fulfill({ status: 204 });
   });
   await open(page, "gates shut");
-  await expect(page.locator(".studio a")).toHaveCount(1);
+  await expect(page.locator(".studio a")).toHaveCount(0);
   await page.getByRole("button", { name: /Delete clip/ }).press("Enter");
   await expect(page.locator("[data-left=clips]")).toHaveCount(0);
   await page.getByRole("button", { name: /Unlink/ }).press("Enter");
