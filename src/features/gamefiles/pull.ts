@@ -4,7 +4,7 @@ import type { FileStore } from "../../lib/files/store.ts";
 import { tarEntries } from "../../lib/files/tar.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, mergedAnswers, type Held, type MakerGame } from "../games/games.ts";
-import { checkGameFiles, MAX_FILE_BYTES, MAX_GAME_BYTES, MAX_GAME_FILES, safePath, type PulledFile } from "./files-check.ts";
+import { checkGameFiles, MAX_GAME_BYTES, MAX_GAME_FILES, MAX_UNREAL_FILE_BYTES, safePath, type PulledFile } from "./files-check.ts";
 import { lfsPointer } from "./github.ts";
 import type { GameFile, GameFilesRepository, GitHub, Target } from "./ports.ts";
 import { fileScanner } from "./scan.ts";
@@ -36,7 +36,7 @@ async function checkArchive(target: Target, archive: Archive) {
     entries.push(file);
     total += entry.size;
     if (total > BUFFER_LIMIT) bodies = null;
-    if (entries.length > MAX_GAME_FILES || entry.size > MAX_FILE_BYTES || total > MAX_GAME_BYTES) {
+    if (entries.length > MAX_GAME_FILES || entry.size > MAX_UNREAL_FILE_BYTES || total > MAX_GAME_BYTES) {
       index ??= "";
       break;
     }

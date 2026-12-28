@@ -119,6 +119,29 @@ it("reuses only the same player's live pull with four hours left and hashes ever
   });
 });
 
+it("says in the pass that an Unreal game runs on threads, and only for the files that hold its engine", async () => {
+  await request(async () => {
+    const clock = new TestClock("2030-02-01T00:00:00Z"), deps = { ...settings, repository: playRepository(), clock };
+    const claims = async () => {
+      const play = await startPlay(deps, input);
+      if ("refused" in play) throw new Error(play.refused);
+      return { threads: play.threads, pass: checkPass(new URL(play.frameUrl).pathname.split("/")[1]!, settings.passSecret, clock.epochMs()) };
+    };
+    const file = (path: string) => db.gameFile.create({ data: { pullId: game.pullId, path, bytes: 1, contentType: "application/wasm" } });
+    // It has the name of the folder but isn't in it.
+    const near = await file("deep/er/Binaries/Wasm/Moss.wasm");
+    const before = await claims();
+    expect(before.threads).toBe(false);
+    expect(before.pass).not.toHaveProperty("threads");
+    const engine = await file("Moss/Binaries/Wasm/Moss-Wasm-Shipping.wasm");
+    try {
+      const after = await claims();
+      expect(after.threads).toBe(true);
+      expect(after.pass).toEqual({ ...before.pass!, threads: true });
+    } finally { await db.gameFile.deleteMany({ where: { id: { in: [near.id, engine.id] } } }); }
+  });
+});
+
 it("authenticates beacons by token and serializes simultaneous first beats", async () => {
   await request(async () => {
     const started = await playOf(settings).startPlay({ ...input, slug: GAMES[1].slug });

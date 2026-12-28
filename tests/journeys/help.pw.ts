@@ -87,8 +87,9 @@ test("the guide for each game engine says how to export, and leads back to the g
     await expect(page).toHaveURL("/help/" + id + "?from=/help/" + guide);
     await expect(heading(page, w.answers[id].title)).toBeVisible();
     for (const line of w.answers[id].lines) await expect(page.getByText(line, { exact: true })).toBeVisible();
-    // Unreal's has no steps, because its games can't start here yet.
-    await expect(page.getByRole("heading", { name: w.engines.then })).toHaveCount(id === "unreal" ? 0 : 1);
+    await expect(page.getByRole("heading", { name: w.engines.then })).toBeVisible();
+    // GitHub takes no file as big as Unreal's engine.
+    await expect(page.getByText(w.engines[id === "unreal" ? "zip" : "ship"][0], { exact: true })).toBeVisible();
     if (id === "bevy") {
       await page.locator("button.copy").press("Enter");
       await expect(page.locator("body")).toHaveAttribute("data-copied", w.engines.command);

@@ -74,10 +74,13 @@ export const words = {
       "Open a terminal in your game's folder and run the command below.",
       "Your game is in target/bevy_web, inside a folder with its name. Check index.html sits at the top of it.",
     ], action: studio },
-    unreal: { title: "Can I put an Unreal game on Ruken?", lines: [
-      "Not one made with Unreal 5 yet. Its web version is still a test, one of its files is bigger than Ruken takes, and it needs a browser setting that Ruken doesn't turn on.",
-      "Have an older game that Unreal 4 packaged for HTML5? If it opens from an index.html and no file is bigger than 50 MB, it may work. Try it before you send it.",
-    ] },
+    unreal: { title: "Put an Unreal game on Ruken", lines: [
+      "You need Unreal Engine 5.9 or newer, on Windows. Its web version is new. Set it up first with Epic's guide, linked below.",
+      "Made with Blueprints alone? Add one C++ class first, under Tools, New C++ Class. Unreal can't package it for the web without one.",
+      "Open Platforms, then Package Project. Under Package For, pick Wasm. Under Build Configuration, pick Shipping.",
+      "In the same menu, press Package Project and pick an empty folder. Your game is the folder called Wasm inside it.",
+      "Make a .zip of that Wasm folder. Leave out the one called Wasm-Debug.",
+    ], note: "Have an older game that Unreal 4 packaged for HTML5? If it opens from an index.html and no file is bigger than 50 MB, it may work too.", action: studio },
   },
   /** The guides for each engine share their ending, and each says what tends to go wrong with it. */
   engines: {
@@ -88,6 +91,12 @@ export const words = {
       "In Studio, choose your project. Under Which folder? write the folder that has index.html in it.",
       "Press Copy my game. Then, under Try it first, press Play it.",
     ],
+    /** Unreal's files are too big for GitHub. */
+    zip: [
+      "In Studio, when it asks where your game's files are, choose On my computer. Then pick the .zip.",
+      "Under Try it first, press Play it. Use Chrome or Edge on a computer.",
+    ],
+    zipSize: "In an Unreal game, Ruken takes files up to 200 MB each. The whole game can be up to 500 MB, in up to 1,500 files.",
     size: "Ruken takes files up to 50 MB each. The whole game can be up to 500 MB, in up to 1,500 files.",
     fixes: "If it doesn't start",
     fix: {
@@ -96,8 +105,10 @@ export const words = {
       unity: ["In Player Settings, turn off native C/C++ multithreading, then build again. Ruken can't run a game that needs it.", "Check the Build folder came along with index.html."],
       gamemaker: ["Send what was inside the zip, not the zip.", "Don't use show_message. Its box doesn't open on Ruken."],
       bevy: ["Check you built with --bundle. It puts index.html and your assets folder together.", "Is one file bigger than 50 MB? Turn off the Bevy features your game doesn't use, then build again."],
+      unreal: ["Only Chrome and Edge can run it, and it plays best on a computer. In Safari and Firefox, Ruken tells players which browser to use.", "Does it start in the wrong level? In Project Settings, open Maps & Modes and set Game Default Map."],
     },
     install: { label: "Install the Bevy CLI", href: "https://thebevyflock.github.io/bevy_cli/cli/install.html" },
+    epic: { label: "Read Epic's guide", href: "https://dev.epicgames.com/documentation/en-us/unreal-engine/packaging-your-project-for-webassembly" },
     command: "bevy build --release web --bundle",
   },
   feed: [

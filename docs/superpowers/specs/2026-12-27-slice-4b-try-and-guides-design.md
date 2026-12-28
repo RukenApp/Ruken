@@ -40,7 +40,7 @@ Trying an older version (piece B).
 
 Six answers in Help, under Making games: Custom web, Godot, Unity, GameMaker, Bevy and Unreal. Each is a few numbered steps, then what to do if it doesn't start. `Short guide` under Made with opens the one for that engine in a new tab, so no answer is lost. "Something else" has `Ask us`.
 
-What each engine needs was read in its makers' own pages in December 2026. **Unreal 5 can't run on Ruken today.** Its web build needs two headers that Ruken doesn't send (cross-origin isolation), and its biggest file is about 140 MB where Ruken takes 50 MB. The drawn hint told makers to send it, so the hint and its guide now say it can't start yet.
+What each engine needs was read in its makers' own pages in December 2026. **Unreal** games come as a .zip, because the engine is one file of about 140 MB and GitHub takes no file over 100 MB. They play in Chrome and Edge only ([play.md](../map/play.md), "Games made with Unreal 5"), and the hint and the guide say so.
 
 ## Approaches
 
