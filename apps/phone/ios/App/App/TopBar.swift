@@ -11,15 +11,19 @@ final class TopBar: ObservableObject {
 
     /// A new web view tells its first page that the clock has no height, and puts that right a moment later, so the page would
     /// jump. This says the height from the start, for that moment. Sideways an iPhone hides the clock.
-    static func firstPage(origin: String) -> WKUserScript? {
-        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
-        guard let top = windows.map(\.safeAreaInsets.top).max(), top > 0 else { return nil }
-        return WKUserScript(source: """
+    static func firstPage(origin: String, top: CGFloat) -> WKUserScript {
+        WKUserScript(source: """
             if (location.origin === '\(origin)' && innerHeight > innerWidth) {
               const style = document.documentElement.style;
               style.setProperty('--window-top', '\(Int(top.rounded(.up)))px');
               setTimeout(() => style.removeProperty('--window-top'), 1000);
             }
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    }
+
+    /// The clock's height, or 0 while the app's window has no size yet.
+    static func windowTop() -> CGFloat {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        return windows.map(\.safeAreaInsets.top).max() ?? 0
     }
 }
