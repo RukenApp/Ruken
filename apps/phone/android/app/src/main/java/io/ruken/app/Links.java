@@ -35,14 +35,16 @@ final class Links {
 
     /**
      * The page a link opens, or null when it isn't one of Ruken's. A page's own address with `ruken` for `https` is that page,
-     * and so is one without the site: `ruken://ruken.io/g/moss-runner` and `ruken://g/moss-runner`.
+     * and so is one without the site: `ruken://ruken.io/g/moss-runner` and `ruken://g/moss-runner`. The front page is for the
+     * web, so a link to it opens the feed.
      */
     String page(String link) {
         if (link == null) return null;
         String at = link;
         if (link.regionMatches(true, 0, "ruken:", 0, 6)) at = site + "/" + ownSite.matcher(link.substring(6)).replaceFirst("");
         URI uri = parse(at);
-        return uri != null && isSite(uri) ? uri.toString() : null;
+        if (uri == null || !isSite(uri)) return null;
+        return uri.getRawPath().isEmpty() || uri.getRawPath().equals("/") ? site + "/feed" : uri.toString();
     }
 
     /** Where an address opens when the page itself goes there. */

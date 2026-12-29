@@ -5,12 +5,13 @@
 page	https://ruken.io/g/moss-runner	https://ruken.io/g/moss-runner
 page	https://ruken.io/g/moss-runner?from=abc#reviews	https://ruken.io/g/moss-runner?from=abc#reviews
 page	https://ruken.io/@pixel-fern	https://ruken.io/@pixel-fern
-page	https://ruken.io	https://ruken.io
+page	https://ruken.io	https://ruken.io/feed
+page	https://ruken.io/?home	https://ruken.io/feed
 page	ruken://ruken.io/g/moss-runner?from=abc	https://ruken.io/g/moss-runner?from=abc
 page	ruken://ruken.io/@pixel-fern	https://ruken.io/@pixel-fern
 page	RUKEN://Ruken.IO/inbox	https://ruken.io/inbox
-page	ruken://ruken.io	https://ruken.io/
-page	ruken://ruken.io?from=abc	https://ruken.io/?from=abc
+page	ruken://ruken.io	https://ruken.io/feed
+page	ruken://ruken.io?from=abc	https://ruken.io/feed
 page	ruken://ruken.io//evil.example/	https://ruken.io/evil.example/
 page	ruken://ruken.io.evil.example/	https://ruken.io/ruken.io.evil.example/
 page	ruken://g/moss-runner	https://ruken.io/g/moss-runner
@@ -18,7 +19,7 @@ page	ruken:///g/moss-runner	https://ruken.io/g/moss-runner
 page	ruken:g/moss-runner	https://ruken.io/g/moss-runner
 page	RUKEN://inbox	https://ruken.io/inbox
 page	ruken://@pixel-fern?tab=games	https://ruken.io/@pixel-fern?tab=games
-page	ruken://	https://ruken.io/
+page	ruken://	https://ruken.io/feed
 page	ruken://https://evil.example/	https://ruken.io/https://evil.example/
 page	https://ruken.io/search?q=100%&page=2#a#b	https://ruken.io/search?q=100%25&page=2#a%23b
 page	http://ruken.io/g/moss-runner	-

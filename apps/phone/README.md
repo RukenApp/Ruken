@@ -6,6 +6,7 @@ The Android and iPhone apps (Slice 12a, [the spec](../../docs/superpowers/specs/
 |---|---|---|
 | Tells the site it is the app: `window.rukenApp` is `{ kind: "phone", system: "android" or "ios", version }`, on ruken.io's own pages only | `RukenPlugin` | `RukenPlugin` |
 | `ruken://ruken.io/g/moss-runner`, `ruken://g/moss-runner` and `https://ruken.io/g/moss-runner` open that page | `Links`, `RukenPlugin` | the same |
+| The front page is for the web: its address opens the feed, here and on the site itself (`src/routes/(public)/+page.ts`) | `Links` | `Links` |
 | Other sites open in the phone's browser. The age check and GitHub stay in the app, as they lead back | `Links` | `Links` |
 | No connection, kept inside the app (`screens/`) | `RukenWebViewClient` | `NoConnection` |
 | Back closes an open sheet or takes it a step back, or goes back a page; from the first page it leaves Ruken as it was | `MainActivity` | a swipe from the edge |

@@ -14,6 +14,7 @@ struct Links {
 
     /// The page a link opens, or nil when it isn't one of Ruken's. A page's own address with `ruken` for `https` is that
     /// page, and so is one without the site: `ruken://ruken.io/g/moss-runner` and `ruken://g/moss-runner`.
+    /// The front page is for the web, so a link to it opens the feed.
     func page(_ link: String) -> URL? {
         var address = link
         if link.lowercased().hasPrefix("ruken:") {
@@ -26,7 +27,7 @@ struct Links {
             address = site.absoluteString + "/" + rest
         }
         guard let url = Links.parse(address), isSite(url) else { return nil }
-        return url
+        return url.path.isEmpty || url.path == "/" ? URL(string: site.absoluteString + "/feed") : url
     }
 
     /// Where an address opens when the page itself goes there.
