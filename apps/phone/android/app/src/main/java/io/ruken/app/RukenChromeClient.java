@@ -5,6 +5,7 @@ import android.os.Message;
 import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.PermissionRequest;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -18,6 +19,7 @@ import androidx.core.view.WindowInsetsControllerCompat;
 import com.getcapacitor.Bridge;
 import com.getcapacitor.BridgeWebChromeClient;
 import java.util.Arrays;
+import java.util.List;
 
 /** What a page asks of its window: full screen, which Capacitor turns down, a second window, and the camera. */
 final class RukenChromeClient extends BridgeWebChromeClient {
@@ -87,6 +89,12 @@ final class RukenChromeClient extends BridgeWebChromeClient {
                 view.post(RukenChromeClient.this::closeUnseen);
                 return true;
             }
+
+            @Override
+            public boolean onRenderProcessGone(WebView window, RenderProcessGoneDetail detail) {
+                closeUnseen();
+                return true;
+            }
         });
         ((WebView.WebViewTransport) answer.obj).setWebView(unseen);
         answer.sendToTarget();
@@ -105,9 +113,11 @@ final class RukenChromeClient extends BridgeWebChromeClient {
 
     @Override
     public void onPermissionRequest(PermissionRequest request) {
-        if (!Links.mayUseCamera(request.getOrigin().toString())) {
+        List<String> wanted = Arrays.asList(request.getResources());
+        boolean picture = wanted.contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+        if (!picture && !wanted.contains(PermissionRequest.RESOURCE_AUDIO_CAPTURE)) {
             super.onPermissionRequest(request);
-        } else if (Arrays.asList(request.getResources()).contains(PermissionRequest.RESOURCE_VIDEO_CAPTURE)) {
+        } else if (picture && Links.mayUseCamera(request.getOrigin().toString())) {
             if (asking != null) asking.deny();
             asking = request;
             camera.launch(Manifest.permission.CAMERA);

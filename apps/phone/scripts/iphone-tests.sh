@@ -56,5 +56,8 @@ open "ruken://play"; asked "/saw?game has: nothing" a-game
 # Every time, as the web view asks again by itself before it gives up.
 open "ruken://drops?times=99"; asked "/drops?times=99" no-connection
 says "No connection" no-connection
+# It fails again while that screen is up, as when Try again finds nothing.
+open "ruken://drops?times=98"; asked "/drops?times=98" still-no-connection
+says "Still no connection" still-no-connection
 xcrun simctl terminate "$IPHONE" "$app"
 echo "The iPhone app's tests passed. The pictures are in ios/pictures."

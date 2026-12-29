@@ -1,6 +1,7 @@
 package io.ruken.app;
 
 import android.graphics.Bitmap;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
@@ -16,24 +17,36 @@ final class RukenWebViewClient extends BridgeWebViewClient {
     /** The page now loading hasn't failed. Android says a page "finished" even when it never came. */
     private boolean coming;
 
-    /** The page that failed and hasn't "finished" yet. */
+    /** The page that failed, until the No connection screen for it has come. */
     private String failed;
+
+    private final Bridge bridge;
 
     RukenWebViewClient(Bridge bridge) {
         super(bridge);
+        this.bridge = bridge;
+    }
+
+    /** A game took more memory than the phone has. Android would close the whole app: this opens Ruken afresh. */
+    @Override
+    public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+        super.onRenderProcessGone(view, detail);
+        bridge.getActivity().recreate();
+        return true;
     }
 
     @Override
     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         if (request.isForMainFrame()) return super.shouldOverrideUrlLoading(view, request);
-        // A frame holds a game: it may move about the web inside itself, and opens nothing on the phone.
-        return !Links.isWeb(request.getUrl().toString());
+        // A frame holds a game: it may move about inside itself, and opens nothing on the phone.
+        return !Links.mayFillAFrame(request.getUrl().getScheme());
     }
 
     @Override
     public void onPageStarted(WebView view, String url, Bitmap favicon) {
         super.onPageStarted(view, url, favicon);
         coming = !NoConnection.isScreen(url);
+        if (failed != null && !coming) lost = true;
         failed = null;
     }
 
@@ -49,10 +62,15 @@ final class RukenWebViewClient extends BridgeWebViewClient {
     public void onPageFinished(WebView view, String url) {
         super.onPageFinished(view, url);
         if (coming) lost = false;
-        if (failed == null) return;
-        // Only now: Android puts an error page of its own up first, which would take the place of a screen asked for before it.
-        NoConnection.show(view, failed, lost);
-        failed = null;
-        lost = true;
+    }
+
+    /**
+     * A page took the place of the last one. Android puts an error page of its own up some time after it says a page failed and
+     * "finished", and that would cancel a screen asked for before it. So this asks each time, until the screen has come.
+     */
+    @Override
+    public void doUpdateVisitedHistory(WebView view, String url, boolean isReload) {
+        super.doUpdateVisitedHistory(view, url, isReload);
+        if (failed != null && !NoConnection.isScreen(url)) NoConnection.show(view, failed, lost);
     }
 }

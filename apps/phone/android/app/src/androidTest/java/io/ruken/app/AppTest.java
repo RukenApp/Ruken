@@ -154,6 +154,28 @@ public class AppTest {
     }
 
     @Test
+    public void backNeverLeavesASheetThatDidSomethingWithIt() {
+        start(null);
+        waitFor("location.pathname", "\"/feed\"");
+        link("ruken://sheet?typed");
+        waitFor("document.querySelector('dialog')?.open", "true");
+        for (String next : new String[] { "asking", "typing", "asking" }) {
+            back();
+            waitFor("document.querySelector('dialog')?.dataset.state", "\"" + next + "\"");
+        }
+        waitFor("location.pathname", "\"/sheet\"");
+    }
+
+    @Test
+    public void aGameThatTakesTheWholeMemoryOnlyStartsRukenAfresh() {
+        start(null);
+        waitFor("location.pathname", "\"/feed\"");
+        run("window.before = true");
+        app.onActivity(activity -> activity.getBridge().getWebView().loadUrl("chrome://crash"));
+        waitFor("location.pathname + window.before", "\"/feedundefined\"");
+    }
+
+    @Test
     public void aGameGetsNoneOfTheNativeParts() {
         Instrumentation.ActivityMonitor others = watchForOtherApps();
         start("ruken://play");
@@ -161,6 +183,9 @@ public class AppTest {
         SystemClock.sleep(1000);
         assertEquals(0, others.getHits());
         waitFor("document.querySelector('h1').textContent", "\"Play\"");
+        // The same address from the page itself does open, so the count above means something.
+        run("location.href = 'mailto:someone@example.com'");
+        until("the phone's mail was asked", () -> others.getHits() == 1);
     }
 
     @Test
@@ -227,7 +252,7 @@ public class AppTest {
     /** Counts what the app opens in other apps, and opens none of it. */
     private Instrumentation.ActivityMonitor watchForOtherApps() {
         IntentFilter web = new IntentFilter(Intent.ACTION_VIEW);
-        web.addDataScheme("https");
+        for (String scheme : new String[] { "https", "mailto" }) web.addDataScheme(scheme);
         web.addCategory(Intent.CATEGORY_BROWSABLE);
         watching = new Instrumentation.ActivityMonitor(web, null, true);
         phone.addMonitor(watching);

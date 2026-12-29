@@ -34,7 +34,9 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>The age check looks at your face to see how old you are.</string>
+	<string>The age check looks at your face to see how old you are. Pictures and clips you take for Ruken use the camera too.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>A clip you film for Ruken has its sound.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

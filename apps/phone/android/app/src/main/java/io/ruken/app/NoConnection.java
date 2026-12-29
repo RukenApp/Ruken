@@ -20,7 +20,7 @@ final class NoConnection {
     static void again(WebView web) {
         WebBackForwardList been = web.copyBackForwardList();
         if (isAfterItsPage(been, been.getCurrentIndex())) web.goBack();
-        else web.evaluateJavascript("location.replace(says.get('to'))", null);
+        else web.evaluateJavascript("goThere()", null);
     }
 
     /** How far back the last page that came is, past every one of these screens and the page each was for. */
