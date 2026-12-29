@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
 import { readFileSync, readdirSync } from "node:fs";
-import { contrast, THEMES } from "../../../src/features/profiles/themes.ts";
+import { contrast, themes } from "../../../src/features/profiles/themes.ts";
 import { gameLook, offeredSets, readLook, pictureInfo } from "../../../src/features/games/games.ts";
 import { slashed } from "../../../scripts/paths.ts";
 
@@ -12,10 +12,10 @@ function permutations(indices: number[]): number[][] {
 }
 
 it("keeps text and accents legible on both surfaces for every offered set and swap", () => {
-  expect(offeredSets).toHaveLength(135);
-  expect(new Set(offeredSets.map(p => p.set))).toEqual(new Set(THEMES.map(t => t.id)));
+  expect(offeredSets()).toHaveLength(135);
+  expect(new Set(offeredSets().map(p => p.set))).toEqual(new Set(themes().map(t => t.id)));
   const orders = permutations(look.order);
-  for (const { set, colours } of offeredSets) {
+  for (const { set, colours } of offeredSets()) {
     expect(gameLook({ ...look, set })).not.toBeNull();
     for (const order of orders) {
       const [bg, card, text, accent] = order.map(i => colours[i]!);

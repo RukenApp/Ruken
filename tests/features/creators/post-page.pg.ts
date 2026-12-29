@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, expect, it, setDefaultTimeout } from "bun:test";
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
-import { isGoodAddress } from "../../../src/features/creators/files.ts";
+import { isGoodAddress } from "../../../src/features/creators/addresses.ts";
 import { feedOf, type FeedPage } from "../../../src/features/feed/feed.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { AppRoot } from "../../../src/lib/server/root.ts";

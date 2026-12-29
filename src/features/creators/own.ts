@@ -1,7 +1,7 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import type { Viewer } from "../accounts/accounts.ts";
-import { fileAddress } from "./files.ts";
+import { fileAddress } from "./addresses.ts";
 import { gate, SINCE } from "./gates.ts";
 import type { CreatorStudio, CreatorTile, Hidden, OwnClip, OwnClipPage, OwnState, PostCard, SeenPost } from "./ports.ts";
 import { postForAddress, postsOfPerson } from "./posts.ts";

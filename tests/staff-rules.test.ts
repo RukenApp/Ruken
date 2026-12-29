@@ -86,11 +86,13 @@ describe("the staff barrels and the store", () => {
     expect(passedOn(staff + "ports.ts", true).sort()).toEqual(services.sort());
   });
 
-  it("only the staff repository and the store itself import the store, and the AI imports the store's reads", () => {
+  // Every request asks the door whether it carries a staff session. Through the repository it would load all of staff as the Worker starts.
+  const DOOR = `${staff}rooms/sign-in.ts -> ../store/access.ts`;
+  it("only the staff repository, the store itself and the door import the store, and the AI imports the store's reads", () => {
     const wrong = files("src").flatMap(path => imports(path)
       .filter(from => target(path, from)?.startsWith(staff + "store/"))
       .filter(from => path !== staff + "repository.ts" && !path.startsWith(staff + "store/") && !(path.startsWith(staff + "ai/") && target(path, from) === reads))
-      .map(from => `${path} -> ${from}`));
+      .map(from => `${path} -> ${from}`)).filter(line => line !== DOOR);
     expect(wrong).toEqual([]);
   });
 
