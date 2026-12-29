@@ -50,7 +50,7 @@
     });
 
     // A call, a text and a mail go outside without the window ever leaving its page. So does a link to GitHub. One
-    // that goes through a page of Ruken's first is sent out by the app (`may_stay` in site.rs).
+    // that goes through a page of Ruken's first is sent out by the app, but for /make/github (`may_stay` in site.rs).
     addEventListener("click", event => {
       const link = event.target instanceof Element && event.target.closest("a[href]");
       if (!link || !/^(?:tel|sms|mailto):$/.test(link.protocol) && link.origin !== "https://github.com") return;

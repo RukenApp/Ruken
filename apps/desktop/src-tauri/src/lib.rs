@@ -5,6 +5,8 @@ mod site;
 mod watch;
 
 use site::{may_open_outside, Place, Site, Trail, THERE_AND_BACK};
+use std::fs::File;
+use std::io::ErrorKind;
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::hash::{BuildHasher, Hasher, RandomState};
@@ -113,10 +115,11 @@ fn open_window(app: &AppHandle, site: &Site, first: Url, key: &str) -> tauri::Re
             open_outside(url.as_str());
             NewWindowResponse::Deny
         })
-        // Every way to another page comes through here first: a link, a press of Load again, and what the app sends the window to.
+        // Every way to another page comes through here first: a link, a press of Load again, and what the app sends the window to. A file
+        // and a frame of Ruken's do too, and cost one look at the connection.
         .on_navigation(move |url| {
             if going.place(url) == Place::Ruken {
-                way.state::<Way>().now().send(Instant::now());
+                way.state::<Way>().now().send(url, Instant::now());
             }
             true
         })
@@ -196,11 +199,13 @@ fn downloaded(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
     match event {
         DownloadEvent::Requested { url, destination } => {
             let Some(folder) = waiting_room(app).and_then(|room| own_folder(&room)) else { return false };
-            *destination = folder.join(destination.file_name().unwrap_or("ruken".as_ref()));
+            *destination = folder.join(plain_name(destination));
             files.push((url, destination.clone()));
         }
         DownloadEvent::Finished { url, path, success } => {
-            let Some(at) = files.iter().position(|(from, file)| path.as_ref().map_or(*from == url, |path| path == file)) else { return true };
+            // The path may be spelled another way than it was given.
+            let known = files.iter().position(|(_, file)| path.as_ref() == Some(file)).or_else(|| files.iter().position(|(from, _)| *from == url));
+            let Some(at) = known else { return true };
             let (_, file) = files.remove(at);
             let app = app.clone();
             std::thread::spawn(move || {
@@ -217,36 +222,54 @@ fn downloaded(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
     true
 }
 
-/// Moves a whole file to Downloads and opens that folder. Someone who doesn't let Ruken use Downloads finds it in their home folder.
-fn bring(app: &AppHandle, file: &Path) {
-    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
-    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|broken| broken.into_inner());
-    let name = Path::new(file.file_name().unwrap_or("ruken".as_ref()));
-    let there = [downloads(app), app.path().home_dir().ok()].into_iter().flatten().find(|folder| move_file(file, &free_name(folder, name, |path| path.exists())));
-    // Neither would have it, so it opens where it is.
-    outside::open(there.as_deref().or(file.parent()).unwrap_or(file));
+/// The name a file is saved under. Without a dot before it: a hidden file isn't seen, and some of those are run.
+fn plain_name(path: &Path) -> PathBuf {
+    let name = path.file_name().unwrap_or_default().to_string_lossy();
+    let name = name.trim_start_matches(['.', ' ']);
+    if name.is_empty() { "ruken".into() } else { name.into() }
 }
 
-/// Moves a file, also to another disk.
-fn move_file(from: &Path, to: &Path) -> bool {
-    if std::fs::rename(from, to).is_ok() {
+/// Moves a whole file to Downloads and opens that folder. When Ruken may not use Downloads, a folder of the app's own keeps it.
+fn bring(app: &AppHandle, file: &Path) {
+    let kept = || app.path().app_local_data_dir().ok().map(|data| data.join("Downloads")).filter(|kept| std::fs::create_dir_all(kept).is_ok());
+    let there = downloads(app).filter(|folder| save(file, folder)).or_else(|| kept().filter(|folder| save(file, folder)));
+    // Neither would have it, so it opens where it is.
+    if let Some(folder) = there.as_deref().or(file.parent()) {
+        outside::open(folder);
+    }
+}
+
+/// Moves a file into a folder and never over another, also one that comes at the same moment.
+fn save(file: &Path, folder: &Path) -> bool {
+    let Some(to) = claim(folder, &plain_name(file)) else { return false };
+    // Both put the file in place of the empty one just made.
+    if std::fs::rename(file, &to).is_ok() {
         return true;
     }
-    if std::fs::copy(from, to).is_err() {
-        let _ = std::fs::remove_file(to);
-        return false;
+    // Another disk.
+    if std::fs::copy(file, &to).is_ok() {
+        let _ = std::fs::remove_file(file);
+        return true;
     }
-    let _ = std::fs::remove_file(from);
-    true
+    let _ = std::fs::remove_file(to);
+    false
 }
 
-fn free_name(folder: &Path, name: &Path, taken: impl Fn(&Path) -> bool) -> PathBuf {
+/// Makes an empty file under the first name that is free. Making it is also the look, so nobody can come between.
+fn claim(folder: &Path, name: &Path) -> Option<PathBuf> {
     let stem = name.file_stem().unwrap_or_default().to_string_lossy();
     let end = name.extension().map(|end| format!(".{}", end.to_string_lossy())).unwrap_or_default();
-    (1..)
-        .map(|at| if at == 1 { folder.join(name) } else { folder.join(format!("{stem} ({at}){end}")) })
-        .find(|path| !taken(path))
-        .expect("a free name")
+    for at in 1..10_000 {
+        let path = if at == 1 { folder.join(name) } else { folder.join(format!("{stem} ({at}){end}")) };
+        match File::create_new(&path) {
+            Ok(_) => return Some(path),
+            Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
+            // Windows says this of a folder with that name.
+            Err(_) if path.exists() => {}
+            Err(_) => return None,
+        }
+    }
+    None
 }
 
 /// Asks the page what it wants, twice a second, and shows No connection when there is no page and no way to Ruken.
@@ -341,26 +364,76 @@ fn offline_page(last: &Url) -> Url {
 mod tests {
     use super::*;
 
-    #[test]
-    fn a_download_never_takes_the_place_of_a_file() {
-        let folder = Path::new("/d");
-        let taken = |path: &Path| ["/d/june.csv", "/d/june (2).csv", "/d/notes"].iter().any(|name| path == Path::new(name));
-        assert_eq!(free_name(folder, Path::new("may.csv"), taken), Path::new("/d/may.csv"));
-        assert_eq!(free_name(folder, Path::new("june.csv"), taken), Path::new("/d/june (3).csv"));
-        assert_eq!(free_name(folder, Path::new("notes"), taken), Path::new("/d/notes (2)"));
+    /// An empty folder for one test.
+    fn room(name: &str) -> PathBuf {
+        let room = std::env::temp_dir().join(format!("ruken-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&room);
+        std::fs::create_dir_all(&room).unwrap();
+        room
+    }
+    fn read(path: PathBuf) -> String {
+        std::fs::read_to_string(path).unwrap()
     }
 
     #[test]
-    fn a_file_waits_alone_and_moves_whole() {
-        let room = std::env::temp_dir().join(format!("ruken-room-{}", std::process::id()));
-        let (one, two) = (own_folder(&room).unwrap(), own_folder(&room).unwrap());
-        assert_ne!(one, two);
-        std::fs::write(one.join("june.csv"), "a,b").unwrap();
-        assert!(!move_file(&one.join("june.csv"), &room.join("nowhere/june.csv")));
-        assert!(move_file(&one.join("june.csv"), &two.join("june.csv")));
-        assert_eq!(std::fs::read_to_string(two.join("june.csv")).unwrap(), "a,b");
-        assert!(!one.join("june.csv").exists());
+    fn a_download_never_takes_the_place_of_a_file() {
+        let room = room("claim");
+        for taken in ["june.csv", "june (2).csv", "notes"] {
+            std::fs::write(room.join(taken), "theirs").unwrap();
+        }
+        std::fs::create_dir(room.join("folder")).unwrap();
+        for (name, saved) in [("may.csv", "may.csv"), ("june.csv", "june (3).csv"), ("notes", "notes (2)"), ("folder", "folder (2)")] {
+            assert_eq!(claim(&room, Path::new(name)), Some(room.join(saved)));
+        }
+        assert_eq!(read(room.join("june.csv")), "theirs");
+        assert_eq!(claim(&room.join("nowhere"), Path::new("a")), None);
         std::fs::remove_dir_all(room).unwrap();
+    }
+
+    #[test]
+    fn files_that_come_at_the_same_moment_are_all_kept() {
+        let room = room("moment");
+        let to = room.join("to");
+        std::fs::create_dir(&to).unwrap();
+        // Others make files of the same name all the while, as another program would after a look.
+        std::thread::scope(|all| {
+            for at in 0..40 {
+                let (room, to) = (&room, &to);
+                all.spawn(move || {
+                    if at % 2 == 0 {
+                        let file = own_folder(room).unwrap().join("june.csv");
+                        std::fs::write(&file, at.to_string()).unwrap();
+                        assert!(save(&file, to));
+                    } else {
+                        let path = claim(to, Path::new("june.csv")).unwrap();
+                        std::fs::write(path, at.to_string()).unwrap();
+                    }
+                });
+            }
+        });
+        let mut kept: Vec<usize> = std::fs::read_dir(&to).unwrap().map(|file| read(file.unwrap().path()).parse().unwrap()).collect();
+        kept.sort();
+        assert_eq!(kept, (0..40).collect::<Vec<_>>());
+        std::fs::remove_dir_all(room).unwrap();
+    }
+
+    #[test]
+    fn a_file_that_cannot_be_saved_stays_and_leaves_nothing_behind() {
+        let room = room("stays");
+        let file = own_folder(&room).unwrap().join("june.csv");
+        std::fs::write(&file, "a,b").unwrap();
+        assert!(!save(&file, &room.join("nowhere")));
+        assert_eq!(read(file.clone()), "a,b");
+        assert!(!save(&room.join("nowhere/missing"), &room));
+        assert!(!room.join("missing").exists(), "the empty file goes again");
+        std::fs::remove_dir_all(room).unwrap();
+    }
+
+    #[test]
+    fn a_file_is_never_hidden() {
+        for (given, saved) in [("/d/.zshenv", "zshenv"), ("/d/...profile", "profile"), ("/d/. .a", "a"), ("/d/june.csv", "june.csv"), ("/d/...", "ruken"), ("/", "ruken")] {
+            assert_eq!(plain_name(Path::new(given)), Path::new(saved), "{given}");
+        }
     }
 
     #[test]
