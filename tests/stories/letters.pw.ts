@@ -55,7 +55,9 @@ test("the letters our fonts don't hold are the language's own, and English keeps
     return [look.getPropertyValue("--font-text"), look.getPropertyValue("--font-display")];
   }, language);
   const english = await fonts("en");
-  expect(await fonts("ru")).toEqual(english);
+  // Russian's titles are all in one font: beside Georgia, Young Serif's Latin letters look much heavier.
+  const [text] = english;
+  expect(await fonts("ru")).toEqual([text, '"Ruken Digits", Georgia, "Noto Serif", serif']);
   for (const [language, font] of [["ja", "Hiragino Sans"], ["ko", "Apple SD Gothic Neo"], ["zh-Hans", "PingFang SC"]] as const)
     for (const [i, stack] of (await fonts(language)).entries()) {
       expect(stack).toContain(font);
