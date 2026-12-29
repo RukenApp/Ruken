@@ -1,0 +1,25 @@
+import SwiftUI
+import WebKit
+
+/// Ruken's pages run behind the clock and battery, and keep clear of them with `--window-top` (src/lib/ui/tokens.css). A page
+/// that isn't ours, as the age check, knows nothing of the clock, so all of it stays under it. TopBar.java is the twin.
+final class TopBar: ObservableObject {
+    static let shared = TopBar()
+
+    /// The page now up runs behind the clock.
+    @Published var isClear = true
+
+    /// A new web view tells its first page that the clock has no height, and puts that right a moment later, so the page would
+    /// jump. This says the height from the start, for that moment. Sideways an iPhone hides the clock.
+    static func firstPage(origin: String) -> WKUserScript? {
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        guard let top = windows.map(\.safeAreaInsets.top).max(), top > 0 else { return nil }
+        return WKUserScript(source: """
+            if (location.origin === '\(origin)' && innerHeight > innerWidth) {
+              const style = document.documentElement.style;
+              style.setProperty('--window-top', '\(Int(top.rounded(.up)))px');
+              setTimeout(() => style.removeProperty('--window-top'), 1000);
+            }
+            """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
+    }
+}

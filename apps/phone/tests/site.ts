@@ -8,7 +8,7 @@ const SITE = 4180, GAMES = 4181;
 const page = (response: ServerResponse, body: string, status = 200) => {
   // A web view asks again by itself when a connection it used before drops, so none is used twice: each drop is one a person sees.
   response.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", connection: "close" });
-  response.end(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>test</title><script>if (window.rukenApp?.behindClock) document.querySelector("meta[name=viewport]").content += ", viewport-fit=cover"</script><style>body{margin:0;padding-top:env(safe-area-inset-top);background:#112f2c;color:#fff}button{width:100vw;height:80vh}</style>${body}`);
+  response.end(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>test</title><script>if (window.rukenApp?.behindClock) document.querySelector("meta[name=viewport]").content += ", viewport-fit=cover"</script><style>body{margin:0;padding-top:var(--window-top,env(safe-area-inset-top));background:#112f2c;color:#fff}button{width:100vw;height:80vh}</style>${body}`);
 };
 
 /** The addresses that answer by now. Until a test asks for that, each drops the connection every time it's asked for: counting

@@ -7,7 +7,7 @@ The Android and iPhone apps (Slice 12a, [the spec](../../docs/superpowers/specs/
 | Tells the site it is the app: `window.rukenApp` is `{ kind: "phone", system: "android" or "ios", version }`, on ruken.io's own pages only, with `behindClock: true` where the next line holds | `RukenPlugin` | `RukenPlugin` |
 | `ruken://ruken.io/g/moss-runner`, `ruken://g/moss-runner` and `https://ruken.io/g/moss-runner` open that page | `Links`, `RukenPlugin` | the same |
 | The front page is for the web: its address opens the feed, here and on the site itself (`src/routes/(public)/+page.ts`) | `Links` | `Links` |
-| Ruken's pages run behind the clock and battery, and keep clear of them with `--window-top` (`src/lib/ui/tokens.css`). A page that isn't ours starts under them. So does every page on an Android web view older than 140, which can't tell a page how high they are | `TopBar` | `App`, `NoConnection` |
+| Ruken's pages run behind the clock and battery, and keep clear of them with `--window-top` (`src/lib/ui/tokens.css`). A page that isn't ours starts under them. So does every page on an Android web view older than 140, which can't tell a page how high they are | `TopBar` | `TopBar`, `App` |
 | Other sites open in the phone's browser. The age check and GitHub stay in the app, as they lead back | `Links` | `Links` |
 | No connection, kept inside the app (`screens/`) | `RukenWebViewClient` | `NoConnection` |
 | Back closes an open sheet or takes it a step back, or goes back a page; from the first page it leaves Ruken as it was | `MainActivity` | a swipe from the edge |
