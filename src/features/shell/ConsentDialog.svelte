@@ -7,11 +7,13 @@
   import { consentCookie, consentValue, readConsent, type Choices } from "./consent.ts";
   import LanguagePicker from "./LanguagePicker.svelte";
 
-  let { errors = false, beside = false, onsaved, onwhole }: {
+  let { errors = false, beside = false, room = $bindable(0), onsaved, onwhole }: {
     /** "Finds what breaks" as it was saved. It stands when the card opens again to ask about the other switch, which starts off. */
     errors?: boolean;
     /** In the corner, beside a page that stays open. */
     beside?: boolean;
+    /** How tall the corner card is, for the page to keep clear of. */
+    room?: number;
     onsaved: (choices: Choices) => void; onwhole: () => void;
   } = $props();
   let dialog = $state<HTMLDialogElement>();
@@ -66,7 +68,7 @@
 
 {#if beside}
   <!-- Escape goes back from the list, as it does in the dialog. -->
-  <div class="beside" role="dialog" tabindex="-1" aria-labelledby="rk-cookies-title" onkeydown={(event) => { if (event.key === "Escape") cancel(event); }}>{@render card()}</div>
+  <div class="beside" bind:offsetHeight={room} role="dialog" tabindex="-1" aria-labelledby="rk-cookies-title" onkeydown={(event) => { if (event.key === "Escape") cancel(event); }}>{@render card()}</div>
 {:else}
   <Dim />
   <dialog tabindex="-1" bind:this={dialog} aria-labelledby="rk-cookies-title" oncancel={cancel} onclose={recover}>{@render card()}</dialog>
@@ -78,6 +80,8 @@
   :is(dialog, .beside):focus { outline: none; box-shadow: none; }
   dialog::backdrop { background: transparent; }
   .beside { position: fixed; z-index: var(--layer-menu); right: var(--space-5); bottom: var(--space-5); width: min(var(--notice-width), 100% - 2 * var(--space-5)); }
+  /* The public pages' own menu opens over the card, so the card can't be reached until it closes. */
+  :global(.page:has([data-public-frame][data-state="open"])) > .beside { visibility: hidden; }
   @media (max-height: 31.25rem) and (orientation: landscape) {
     dialog { width: min(var(--card-width-sideways), 100% - var(--space-5)); }
     .beside { right: var(--space-3); bottom: var(--space-3); }

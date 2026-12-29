@@ -101,7 +101,7 @@
   /* A message in place of a page (nothing here, it didn't load) keeps its button on the first screen, above the foot. */
   .body > :global(section[data-state="message"]) { min-height: 50vh; padding: var(--space-4) 0; }
   .body:focus { outline: none; box-shadow: none; }
-  .page :global(:is(a, button, summary, input, textarea, select, [tabindex])) { scroll-margin-block: calc(var(--site-row) + var(--space-3)) var(--space-4); }
+  .page :global(:is(a, button, summary, input, textarea, select, [tabindex])) { scroll-margin-block: calc(var(--site-row) + var(--space-3)) calc(var(--notice-room) + var(--space-4)); }
 
   .mark { display: inline-flex; align-items: center; min-height: var(--target-small); padding: 0 var(--space-4); border-radius: var(--radius-chip); color: var(--chalk); text-decoration: none; }
   .mark :global(.wordmark) { font-size: 2rem; }
@@ -120,7 +120,11 @@
   nav a { display: inline-flex; align-items: center; min-height: var(--target-small); padding: 0 var(--space-2); border-radius: var(--radius-chip); color: var(--chalk); font: var(--weight-text) var(--text-sm) / 1 var(--font-text); text-decoration: none; }
   nav a:hover { text-decoration: underline; text-underline-offset: var(--space-1); }
 
-  @media (max-width: 37.5rem) and (orientation: portrait) { .body { padding-top: var(--space-5); } }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .body { padding-top: var(--space-5); }
+    /* The cookie card is as wide as the page here, so the foot can be scrolled clear of it. */
+    footer { padding-bottom: calc(var(--notice-room) + var(--space-6)); }
+  }
   @media (max-width: 62.49rem) and (max-height: 31.25rem) and (orientation: landscape) {
     .body { padding-top: var(--space-5); }
     .body > :global(section[data-state="message"]) { gap: var(--space-2); min-height: 0; padding-block: 0; }

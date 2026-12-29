@@ -198,6 +198,7 @@ test("only page visits with stale consent expire the cookie", async ({ request }
 
 test("on a public page the notice waits in the corner while the page stays open to read and press", async ({ page, context }) => {
   const sent = await catchPostHog(context);
+  await plugInPad(page);
   await openApp(page, "/", "unset");
   const root = pageRoot(page), notice = page.locator(".notice");
   const button = (name: string) => notice.getByRole("button", { name, exact: true });
@@ -214,8 +215,19 @@ test("on a public page the notice waits in the corner while the page stays open 
   await page.keyboard.press("Escape");
   await waitForState(notice, "choices");
   await expect(button(words.cookies.save)).toBeFocused();
-  await page.locator("footer").getByRole("link", { name: "Terms" }).scrollIntoViewIfNeeded();
-  await page.goto("/terms");
+  await button(words.cookies.keep).click();
+  await waitForState(notice, "keep");
+  await pressPad(page, PAD.b);
+  await waitForState(notice, "choices");
+  await expect(page).toHaveURL("/");
+  // Every link of the foot can be scrolled out from under the card, and a press reaches it.
+  for (const link of await page.locator("footer").getByRole("link").all()) {
+    await link.focus();
+    const at = (await link.boundingBox())!, card = (await notice.boundingBox())!;
+    expect(at.y + at.height <= card.y || at.x + at.width <= card.x).toBe(true);
+  }
+  await page.locator("footer").getByRole("link", { name: "Terms" }).click();
+  await expect(page).toHaveURL("/terms");
   await waitForState(notice, "choices");
   await expect(root).toHaveAttribute("data-analytics", "off");
   expect(sent).toEqual([]);

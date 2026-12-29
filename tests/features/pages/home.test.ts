@@ -55,7 +55,7 @@ it("draws on the server, with one way to play or watch and only the true sentenc
     expect(page).toContain('href="/play/second"');
     expect(page).not.toContain('href="/feed"');
     expect(page).toContain(w.today);
-    expect(page).toContain("Plays with: Gamepad and Touch");
+    expect(page).toContain("Plays with: Gamepad, Touch");
     expect(page).toContain(w.check.person);
     expect(page).not.toContain(w.check.ai);
     expect(page).not.toContain(w.whyTitle);

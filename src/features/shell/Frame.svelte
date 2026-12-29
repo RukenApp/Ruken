@@ -78,6 +78,7 @@
   // `own` is a row the page draws itself, which goes with the page when there is no connection.
   const topRow = $derived(page.data.topRow !== false && (now !== "on" || page.data.topRow !== "own"));
   const menu = $derived(page.data.menu !== false);
+  let room = $state(0);
   const publicPage = $derived(page.data.sideMenu === true);
   const current = $derived(/^\/inbox(\/|$)/.test(page.url.pathname) ? "inbox"
     : /^\/(me|settings)(\/|$)/.test(page.url.pathname) ? "you"
@@ -192,6 +193,7 @@
   class:bare={!menu}
   class:headless={!topRow}
   class:bleed={fullBleed}
+  style:--notice-room={notice && publicPage ? `${room}px` : undefined}
   data-page=""
   data-state={pageState}
   data-consent-notice={notice ? "open" : "closed"}
@@ -237,7 +239,7 @@
 </div>
 {#snippet consent()}
   <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
-  <ConsentDialog beside={publicPage} errors={currentConsent().errors} onsaved={saved} onwhole={() => goto(resolve("cookies"))} />
+  <ConsentDialog beside={publicPage} bind:room errors={currentConsent().errors} onsaved={saved} onwhole={() => goto(resolve("cookies"))} />
 {/snippet}
 <style>
   .content { display: contents; }

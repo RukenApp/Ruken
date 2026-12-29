@@ -55,7 +55,7 @@
       <Button variant="link" onclick={() => turn("keep")}>{c.keep}</Button>
     </div>
   {:else}
-    <header><IconButton icon="back" label={words.common.back} onclick={() => turn("choices")} /><h2 id="rk-cookies-title">{c.keep}</h2></header>
+    <header><IconButton icon="back" label={words.common.back} onclick={() => turn("choices")} data-pad-back={beside ? "" : undefined} /><h2 id="rk-cookies-title">{c.keep}</h2></header>
     <dl>
       {#each c.keeps as keep (keep.title)}<div><dt>{keep.title}</dt><dd>{keep.line}</dd></div>{/each}
     </dl>

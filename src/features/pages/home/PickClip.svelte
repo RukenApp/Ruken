@@ -4,7 +4,7 @@
   import Button from "../../../lib/ui/Button.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
-  import { clipRate, createClipRate, pickSize } from "../../../lib/files/pick-size.ts";
+  import { bodyOnly, clipRate, createClipRate, pickSize } from "../../../lib/files/pick-size.ts";
   import { qualityInput } from "../../../lib/files/video-quality.ts";
   import { pickPublicWords } from "../../../lib/words/public/index.ts";
   import type { HomePick } from "./picks.ts";
@@ -19,7 +19,7 @@
   /** How fast this connection is. The poster has just come from the same place, so it answers before any clip has. */
   function speed() {
     const poster = createClipRate();
-    for (const one of performance.getEntriesByName(new URL(clip.poster, location.href).href, "resource")) poster.record(one as PerformanceResourceTiming);
+    for (const one of performance.getEntriesByName(new URL(clip.poster, location.href).href, "resource")) poster.record(bodyOnly(one as PerformanceResourceTiming));
     return clipRate.read() ?? poster.read();
   }
 

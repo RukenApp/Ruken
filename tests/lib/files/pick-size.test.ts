@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import { createClipRate, nextSmallerSize, pickSize } from "../../../src/lib/files/pick-size.ts";
+import { bodyOnly, createClipRate, nextSmallerSize, pickSize } from "../../../src/lib/files/pick-size.ts";
 
 const sizes = [240, 360, 480, 720, 1080];
 const base = { sizes, boxShortPx: 820, pixelRatio: 2, kbps: 10000, saveData: false };
@@ -39,4 +39,14 @@ it("smooths completed downloads only in this tab", () => {
   rate.record({ ...file, duration: 40 });
   expect(rate.read()).toBe(1500);
   expect(createClipRate().read()).toBeNull();
+});
+
+it("judges a small file by its bytes, not by the wait before them", () => {
+  const poster = (responseStart: number, responseEnd: number) => {
+    const rate = createClipRate();
+    rate.record(bodyOnly({ transferSize: 87418, encodedBodySize: 87118, startTime: 0, duration: responseEnd, responseStart, responseEnd } as PerformanceResourceTiming));
+    return pickSize({ ...base, boxShortPx: 360, kbps: rate.read() });
+  };
+  expect(poster(290, 330)).toBe(720);
+  expect(poster(150, 800)).toBe(360);
 });
