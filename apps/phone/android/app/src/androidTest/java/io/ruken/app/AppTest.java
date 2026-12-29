@@ -13,6 +13,9 @@ import androidx.lifecycle.Lifecycle;
 import androidx.test.core.app.ActivityScenario;
 import androidx.test.ext.junit.runners.AndroidJUnit4;
 import androidx.test.platform.app.InstrumentationRegistry;
+import java.io.IOException;
+import java.net.HttpURLConnection;
+import java.net.URL;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
@@ -74,13 +77,15 @@ public class AppTest {
 
     @Test
     public void noConnectionShowsUntilThePageComes() {
-        start("ruken://drops?times=2&run=" + SystemClock.elapsedRealtime());
+        String run = "?run=" + SystemClock.elapsedRealtime();
+        start("ruken://drops" + run);
         waitFor("document.querySelector('main')?.dataset.state", "\"off\"");
         waitFor("document.querySelector('h1').textContent", "\"No connection\"");
         waitFor("document.querySelector('#network').hidden", "false");
         waitFor("'Capacitor' in window || 'androidBridge' in window", "false");
         run("document.querySelector('#again').click()");
         waitFor("document.querySelector('main')?.dataset.state", "\"still\"");
+        answer(run);
         run("document.querySelector('#again').click()");
         waitFor("document.querySelector('h1').textContent", "\"Here at last\"");
     }
@@ -89,8 +94,10 @@ public class AppTest {
     public void backNeverLeadsToNoConnection() {
         start(null);
         waitFor("location.pathname", "\"/feed\"");
-        link("ruken://drops?times=1&run=" + SystemClock.elapsedRealtime());
+        String run = "?run=" + SystemClock.elapsedRealtime();
+        link("ruken://drops" + run);
         waitFor("document.querySelector('main')?.dataset.state", "\"off\"");
+        answer(run);
         run("document.querySelector('#again').click()");
         waitFor("document.querySelector('h1').textContent", "\"Here at last\"");
         back();
@@ -116,12 +123,12 @@ public class AppTest {
     public void backLeavesNoConnectionForThePageBefore() {
         start(null);
         waitFor("location.pathname", "\"/feed\"");
-        link("ruken://drops?times=99&run=" + SystemClock.elapsedRealtime());
+        link("ruken://drops?run=" + SystemClock.elapsedRealtime());
         waitFor("document.querySelector('main')?.dataset.state", "\"off\"");
         run("document.querySelector('#again').click()");
         waitFor("document.querySelector('main')?.dataset.state", "\"still\"");
         // And past the one before it, for someone who tried a second link.
-        link("ruken://drops?times=99&second=" + SystemClock.elapsedRealtime());
+        link("ruken://drops?second=" + SystemClock.elapsedRealtime());
         waitFor("!!document.querySelector('main')?.dataset.state && location.hash.includes('second')", "true");
         back();
         waitFor("location.pathname", "\"/feed\"");
@@ -244,6 +251,17 @@ public class AppTest {
     private void link(String address) {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(address));
         app.onActivity(activity -> phone.callActivityOnNewIntent(activity, intent));
+    }
+
+    /** From now on the site answers what it dropped (tests/site.ts). */
+    private static void answer(String run) {
+        try {
+            HttpURLConnection site = (HttpURLConnection) new URL("http://localhost:4180/answer" + run).openConnection();
+            assertEquals(200, site.getResponseCode());
+            site.disconnect();
+        } catch (IOException error) {
+            throw new AssertionError(error);
+        }
     }
 
     private void offline(boolean on) {

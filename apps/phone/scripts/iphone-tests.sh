@@ -53,11 +53,10 @@ asked "/feed" feed
 asked "/saw?app: phone,ios" says-it-is-the-app
 open "ruken://g/moss-runner"; asked "/g/moss-runner" a-link
 open "ruken://play"; asked "/saw?game has: nothing" a-game
-# Every time, as the web view asks again by itself before it gives up.
-open "ruken://drops?times=99"; asked "/drops?times=99" no-connection
+open "ruken://drops?first"; asked "/drops?first" no-connection
 says "No connection" no-connection
 # It fails again while that screen is up, as when Try again finds nothing.
-open "ruken://drops?times=98"; asked "/drops?times=98" still-no-connection
+open "ruken://drops?second"; asked "/drops?second" still-no-connection
 says "Still no connection" still-no-connection
 # Back from the page that came at last goes to the one before the trouble, past both of those screens.
 open "ruken://back"; asked "/saw?play is shown" back-past-no-connection

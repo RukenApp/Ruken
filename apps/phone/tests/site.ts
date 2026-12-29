@@ -11,10 +11,9 @@ const page = (response: ServerResponse, body: string, status = 200) => {
   response.end(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>test</title><style>body{margin:0;background:#112f2c;color:#fff}button{width:100vw;height:80vh}</style>${body}`);
 };
 
-/** How many more times each address drops the connection before it answers, and when it last did. */
-const drops = new Map<string, { left: number; at: number }>();
-/** A web view that opened its connection ahead of the page asks again by itself, at once. That is the same try, not a person's next. */
-const SAME_TRY_MS = 100;
+/** The addresses that answer by now. Until a test asks for that, each drops the connection every time it's asked for: counting
+ * the times doesn't work, as a web view that opened a connection ahead of the page asks again by itself. */
+const answering = new Set<string>();
 
 createServer((request, response) => {
   const url = new URL(request.url ?? "/", `http://localhost:${SITE}`);
@@ -23,15 +22,12 @@ createServer((request, response) => {
   switch (url.pathname) {
     case "/missing":
       return page(response, "<h1>Not found</h1>", 404);
-    case "/drops": {
-      const last = drops.get(url.search) ?? { left: Number(url.searchParams.get("times")), at: 0 };
-      const again = Date.now() - last.at < SAME_TRY_MS;
-      if (last.left > 0 || again) {
-        drops.set(url.search, { left: again ? last.left : last.left - 1, at: Date.now() });
-        return request.socket.destroy();
-      }
+    case "/drops":
+      if (!answering.has(url.search)) return request.socket.destroy();
       return page(response, "<h1>Here at last</h1>");
-    }
+    case "/answer":
+      answering.add(url.search);
+      return page(response, "It will");
     case "/play":
       return page(response, `<h1>Play</h1><script>addEventListener("message", e => { document.title = e.data; fetch("/saw?" + e.data) }); addEventListener("pageshow", () => fetch("/saw?play is shown"))</script>
         <iframe src="http://127.0.0.1:${GAMES}/game" sandbox="allow-scripts allow-same-origin allow-pointer-lock"></iframe>`);
