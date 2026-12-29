@@ -47,7 +47,7 @@
         {@render children()}
         {#snippet account()}
           {#if inApp()?.kind === "computer"}
-            {#await import("../features/app-version/AppVersion.svelte") then version}<version.default {path} />{/await}
+            {#await import("../features/app-version/AppVersion.svelte") then version}<version.default {path} under={page.url.pathname} />{/await}
           {/if}
           {#if entry}
             {#await import("../features/accounts/accounts.browser.ts") then accounts}

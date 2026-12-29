@@ -27,7 +27,7 @@ mod mac {
     use objc2_app_kit::{NSAutoresizingMaskOptions, NSEvent, NSView, NSWindow, NSWindowStyleMask};
     use objc2_foundation::{ns_string, NSPoint, NSRect, NSSize, NSUserDefaults};
     use std::cell::{Cell, OnceCell};
-    use tauri::{TitleBarStyle, WebviewWindow};
+    use tauri::{TitleBarStyle, Webview, WebviewWindow};
 
     define_class!(
         /// What a person holds to move the window. It lies over the page, which would take the press otherwise, and under the three buttons.
@@ -113,6 +113,7 @@ mod mac {
             let Some(bar) = bar.get() else { return };
             if bar.own.replace(own) != own {
                 let _ = window.set_title_bar_style(if own { TitleBarStyle::Overlay } else { TitleBarStyle::Transparent });
+                keep_keys(window);
             }
             tell(window, bar);
         });
@@ -123,8 +124,15 @@ mod mac {
         BAR.with(|bar| {
             if let Some(bar) = bar.get().filter(|bar| bar.told.get() != covers(window, bar)) {
                 tell(window, bar);
+                keep_keys(window);
             }
         });
+    }
+
+    /// A change of the window's look takes the keys from the page, until someone presses it. This gives them back.
+    fn keep_keys(window: &WebviewWindow) {
+        let page: &Webview = window.as_ref();
+        let _ = page.set_focus();
     }
 
     /// How much it covers now.

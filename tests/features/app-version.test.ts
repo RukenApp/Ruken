@@ -34,10 +34,15 @@ describe("a computer app behind the file Ruken gives out", () => {
 describe("where it says so", () => {
   it.each([
     ["/feed", true, true], ["/feed/followed", true, true], ["/feedback", false, true], ["/g/moss", false, true], ["/", false, true],
-    ["/play/moss", false, false], ["/try/abc", false, false],
+    ["/play/moss", false, false], ["/try/abc", false, false], ["/make/moss/play", false, false], ["/make/moss", false, true],
   ] as const)("%s", (path, newer, tooOld) => {
     expect(showsOn(path, "newer")).toBe(newer);
     expect(showsOn(path, "too old")).toBe(tooOld);
     expect(showsOn(path, undefined)).toBe(false);
+  });
+
+  it("waits while a card with its own address stands over a game", () => {
+    expect(showsOn("/sign-in", "too old", "/play/moss")).toBe(false);
+    expect(showsOn("/sign-in", "too old", "/g/moss")).toBe(true);
   });
 });

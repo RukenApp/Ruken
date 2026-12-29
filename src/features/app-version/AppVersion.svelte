@@ -18,11 +18,11 @@
   import { FRAME, type FrameContext } from "../shell/connection.ts";
   import { behind, showsOn, type Behind } from "./version.ts";
 
-  let { path, what = behind(inApp()) }: { path: string; what?: Behind } = $props();
+  let { path, under = path, what = behind(inApp()) }: { path: string; under?: string; what?: Behind } = $props();
   const w = pickAppWords(getWords().locale);
   const frame = getContext<FrameContext>(FRAME);
 
-  const shows = $derived(showsOn(path, what));
+  const shows = $derived(showsOn(path, what, under));
 
   const notNow = () => { said.later = true; };
   /** The app opens another window's address in the person's own browser. */

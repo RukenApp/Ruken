@@ -229,6 +229,17 @@ test("Alt and Left goes back", { timeout: LONG }, async () => {
   await at("/feed?tab=fresh");
 });
 
+test("a page that fills the screen keeps no room for the window's bar", { timeout: LONG }, async () => {
+  await inPage(`document.documentElement.style.setProperty("--window-top", "28px")`);
+  const room = `getComputedStyle(document.documentElement).getPropertyValue("--window-top").trim()`;
+  assert.equal(await inPage("return " + room), "28px");
+  await press("document.documentElement.requestFullscreen()");
+  await until("full screen", () => inPage("return !!document.fullscreenElement"));
+  assert.equal(await inPage("return " + room), "0px");
+  await inPage("await document.exitFullscreen()");
+  assert.equal(await inPage("return " + room), "28px");
+});
+
 test("a file goes to Downloads and never over another", { timeout: LONG }, async () => {
   for (const names of [["june.csv"], ["june (2).csv", "june.csv"]]) {
     await inPage(`const link = document.createElement("a"); link.href = "/file"; link.download = ""; document.body.append(link); link.click()`);

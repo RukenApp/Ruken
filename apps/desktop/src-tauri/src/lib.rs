@@ -263,7 +263,17 @@ fn left_over(room: &Path) -> Vec<PathBuf> {
     for folder in rest {
         let _ = std::fs::remove_dir_all(folder);
     }
-    kept.iter().flat_map(|folder| inside(folder)).collect()
+    // Ruken never saves a hidden file. A Mac leaves one of its own in a folder that was looked at.
+    let hidden = |file: &Path| file.file_name().is_some_and(|name| name.to_string_lossy().starts_with('.'));
+    kept.iter()
+        .flat_map(|folder| {
+            let files: Vec<_> = inside(folder).into_iter().filter(|file| !hidden(file)).collect();
+            if files.is_empty() {
+                let _ = std::fs::remove_dir_all(folder);
+            }
+            files
+        })
+        .collect()
 }
 
 /// The name a file is saved under. Without a dot before it: a hidden file isn't seen, and some of those are run.
@@ -282,7 +292,7 @@ fn bring(app: &AppHandle, file: &Path, now: bool) {
     if let Some(folder) = there.as_deref().or(file.parent().filter(|_| now)) {
         outside::open(folder);
     }
-    // Only an empty one goes.
+    // Only an empty one goes, now or at the next start.
     let _ = std::fs::remove_dir(file.parent().expect("its own folder"));
 }
 
@@ -492,6 +502,8 @@ mod tests {
         };
         let (first, _half) = (whole(file("june.csv")), file("half.csv"));
         let second = whole(file("june.csv"));
+        std::fs::write(second.with_file_name(".DS_Store"), "").unwrap();
+        std::fs::create_dir(room.join("whole-9")).unwrap();
         assert_ne!(first, second);
         let mut left = left_over(&room);
         left.sort();

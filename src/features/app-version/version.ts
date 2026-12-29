@@ -21,8 +21,9 @@ export function behind(app: RukenApp | undefined, offered = downloads, oldest = 
   return before(app.version, oldest) ? "too old" : "newer";
 }
 
-/** Neither screen ever comes up over a game. One that can wait comes up on the feed alone. */
-export function showsOn(path: string, what: Behind | undefined): boolean {
+/** Neither screen ever comes up over a game. One that can wait comes up on the feed alone. `path` is the address that shows, and `under`
+ *  the page's own: a card such as Sign in can have an address of its own while a game is still there. */
+export function showsOn(path: string, what: Behind | undefined, under = path): boolean {
   if (what === "newer") return /^\/feed(?:\/|$)/.test(path);
-  return what === "too old" && !/^\/(?:play|try)\//.test(path);
+  return what === "too old" && !/^\/(?:play|try)\/|^\/make\/[^/]+\/play(?:\/|$)/.test(under);
 }
