@@ -57,8 +57,7 @@ async function ask(method: string, params: object = {}) {
     return said.result!;
   } finally { socket.close(); }
 }
-/** `byPerson`: as if someone pressed something. Without a press, Windows asks before a page downloads a second file. */
-const run = async (expression: string, byPerson = false) => ((await ask("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture: byPerson })).result as { value: unknown }).value;
+const run = async (expression: string) => ((await ask("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result as { value: unknown }).value;
 async function picture(name: string) {
   writeFileSync(join(pictures, name + ".png"), Buffer.from((await ask("Page.captureScreenshot", { format: "png" })).data as string, "base64"));
   screen(name);
@@ -101,7 +100,9 @@ try {
   // A file goes to Downloads, and a second one never over the first.
   const downloads = join(process.env.USERPROFILE!, "Downloads");
   for (const names of [["robots.txt"], ["robots (2).txt", "robots.txt"]]) {
-    await run(`(() => { const link = document.createElement("a"); link.href = "/robots.txt"; link.download = ""; document.body.append(link); link.click(); })()`, true);
+    // A real press at the page's edge first: the web view asks before a page that nobody touched downloads a second file.
+    for (const type of ["mousePressed", "mouseReleased"]) await ask("Input.dispatchMouseEvent", { type, x: 5, y: 300, button: "left", clickCount: 1 });
+    await run(`(() => { const link = document.createElement("a"); link.href = "/robots.txt"; link.download = ""; document.body.append(link); link.click(); })()`);
     await until(names.join(" and "), async () => readdirSync(downloads).filter(name => name.startsWith("robots")).sort().join() === names.join());
   }
   assert.equal(await run("location.pathname"), "/search", "the page went away with the download");
