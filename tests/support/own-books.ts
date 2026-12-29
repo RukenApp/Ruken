@@ -36,6 +36,17 @@ async function crewOf(db: PrismaClient, page: Page, info: TestInfo) {
 }
 
 /**
+ * Does `work` again when Postgres stops it for a deadlock, which leaves nothing half done. The app may still be reading for the page that the journey
+ * before closed, and emptying the tables it reads can cross with that. Those reads end by themselves; anything else that goes wrong is thrown.
+ */
+async function onceReadsEnd(work: () => Promise<void>, tries = 5): Promise<void> {
+  try { await work(); } catch (error) {
+    if (tries <= 1 || !(error instanceof Error && error.message.includes("40P01"))) throw error;
+    await onceReadsEnd(work, tries - 1);
+  }
+}
+
+/**
  * Runs `work` over books of its own, which start empty but for two people on staff: Noor, a Money person in the test's own browser, and Sam, a Lead in
  * another. The app there is `BOOKS_ORIGIN`, so a file that uses this has it as its `baseURL`. All these journeys share the one app, so they take turns.
  */
@@ -45,8 +56,10 @@ export async function withOwnBooks(page: Page, info: TestInfo, work: (at: Crew &
   const db = client as unknown as Books;
   try {
     await inTurn(client, "own-books", async () => {
-      await booksIn(db).clear();
-      await empty(db, "User", "StaffMember", "StaffRecord", "StaffAsk", "StaffSwitch", "RukenWay", "RukenReserve", "RateLimit");
+      await onceReadsEnd(async () => {
+        await booksIn(db).clear();
+        await empty(db, "User", "StaffMember", "StaffRecord", "StaffAsk", "StaffSwitch", "RukenWay", "RukenReserve", "RateLimit");
+      });
       const crew = await crewOf(client, page, info);
       try { await work({ ...crew, db }); } finally { await crew.close(); }
     });
