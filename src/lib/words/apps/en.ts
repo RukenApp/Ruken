@@ -32,7 +32,7 @@ export const words = {
       ],
     },
     linux: {
-      name: "Linux", own: "Ruken for Linux", about: "For Ubuntu and Debian, as a .deb file",
+      name: "Linux", own: "Ruken for Linux", about: "For Ubuntu 24.04, Debian 13 and newer, on an Intel or AMD computer",
       steps: [
         { title: "Open the file", detail: "Your computer's own app store opens it. Press Install." },
         { title: "Open Ruken", detail: "It's with your other apps." },

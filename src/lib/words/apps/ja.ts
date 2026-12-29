@@ -33,7 +33,7 @@ export const words = {
       ],
     },
     linux: {
-      name: "Linux", own: "Linux用のRuken", about: "UbuntuとDebian用の .deb ファイル",
+      name: "Linux", own: "Linux用のRuken", about: "Ubuntu 24.04、Debian 13以降用。IntelかAMDのパソコンで動きます",
       steps: [
         { title: "ファイルを開く", detail: "パソコンのアプリストアで開きます。「インストール」を押します。" },
         { title: "Rukenを開く", detail: "ほかのアプリと同じ場所にあります。" },

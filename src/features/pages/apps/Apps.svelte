@@ -83,8 +83,10 @@
   p { margin: 0; text-wrap: pretty; }
   .own { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding: var(--space-6); border-radius: var(--radius-card); background: var(--felt-raised); }
   .own > div { display: grid; gap: var(--space-2); }
-  /* No button until the page knows the device: the wrong file is worse than a moment without one. */
-  .apps[data-state="looking"] .own > :global(a) { visibility: hidden; }
+  /* What says it is a Mac or Linux may be an iPad or a tablet, so its button waits until the page has looked. Without scripts it can't look. */
+  @media (scripting: enabled) {
+    .apps[data-state="looking"]:is([data-apps="mac"], [data-apps="linux"]) .own > :global(a) { visibility: hidden; }
+  }
   .size { color: var(--sage); }
   .device { display: grid; place-items: center; width: 4.5rem; height: 4.5rem; border-radius: var(--radius-tile); background: var(--felt); color: var(--pay-light); }
   ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
