@@ -4,17 +4,24 @@
   import Button from "../../../lib/ui/Button.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
-  import { clipRate, pickSize } from "../../../lib/files/pick-size.ts";
+  import { clipRate, createClipRate, pickSize } from "../../../lib/files/pick-size.ts";
   import { qualityInput } from "../../../lib/files/video-quality.ts";
   import { pickPublicWords } from "../../../lib/words/public/index.ts";
   import type { HomePick } from "./picks.ts";
 
-  let { clip, name }: { clip: HomePick["clip"]; name: string } = $props();
+  let { clip, shape, name }: { clip: HomePick["clip"]; shape?: number; name: string } = $props();
   const w = pickPublicWords(getWords().locale).home;
   let box: HTMLElement;
   let Player = $state.raw<typeof import("../../../lib/ui/ClipPlayer.svelte").default>();
   let file = $state("");
   let asks = $state(false);
+
+  /** How fast this connection is. The poster has just come from the same place, so it answers before any clip has. */
+  function speed() {
+    const poster = createClipRate();
+    for (const one of performance.getEntriesByName(new URL(clip.poster, location.href).href, "resource")) poster.record(one as PerformanceResourceTiming);
+    return clipRate.read() ?? poster.read();
+  }
 
   async function start() {
     asks = false;
@@ -22,7 +29,7 @@
       const { default: loaded } = await import("../../../lib/ui/ClipPlayer.svelte");
       const size = pickSize({
         sizes: clip.files.map((one) => one.size), boxShortPx: box.clientHeight, pixelRatio: devicePixelRatio,
-        kbps: clipRate.read(), ...qualityInput(),
+        kbps: speed(), ...qualityInput(),
       });
       file = clip.files.find((one) => one.size === size)!.url;
       Player = loaded;
@@ -57,7 +64,7 @@
   });
 </script>
 
-<div class="clip" class:contained={clip.contained} bind:this={box} tabindex="-1" data-clip={Player ? "player" : asks ? "asks" : "poster"}>
+<div class="clip" class:contained={clip.contained} style:aspect-ratio={clip.contained ? undefined : shape} bind:this={box} tabindex="-1" data-clip={Player ? "player" : asks ? "asks" : "poster"}>
   <img src={clip.poster} alt={Player ? "" : w.clip(name)} elementtiming="pick" fetchpriority="high" />
   {#if Player}
     <div class="player"><Player framed fixedWide loop controls wide={file} poster={clip.poster} contained={clip.contained} label={w.clip(name)} /></div>
@@ -72,5 +79,6 @@
   img { display: block; width: 100%; height: 100%; object-fit: cover; }
   .contained img { object-fit: contain; }
   .player { position: absolute; inset: 0; }
+  .player > :global(.clip) { height: 100%; aspect-ratio: auto; }
   .ask { position: absolute; bottom: var(--space-3); left: var(--space-3); }
 </style>

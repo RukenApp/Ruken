@@ -37,7 +37,7 @@
 <section data-pick={pick.slug}>
   <h2>{pick.today ? w.today : w.pick}</h2>
   <div class="game">
-    <div class="clip"><PickClip clip={pick.clip} name={pick.name} /></div>
+    <div class="clip"><PickClip clip={pick.clip} shape={pick.shape} name={pick.name} /></div>
     <div class="info">
       <h3>{pick.name}</h3>
       <p class="line">{pick.line}</p>

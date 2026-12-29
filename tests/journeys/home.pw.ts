@@ -204,3 +204,13 @@ test("a new visitor is tracked by nothing until they choose", async ({ context }
     await page.close();
   }
 });
+
+test("Home is there to read and press before its script comes", async ({ page, context }) => {
+  await context.route(/\.js(\?|$)/, () => { /* It never comes. */ });
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(page.locator("[data-opening]")).toHaveCount(0);
+  await expect(pageRoot(page)).toHaveAttribute("data-state", "loading");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await link(page, w.play).click();
+  await expect(page).toHaveURL(/\/sign-in\?next=/);
+});

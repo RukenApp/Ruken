@@ -184,6 +184,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - The migration and its rollback are rehearsed in `tests/scripts/slice11-email-sign-in.pg.ts`
 
 - First-visit cookies notice saves choices, switches language, and gates telemetry: `tests/journeys/consent-notice.pw.ts` › `the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry`
+- On a public page the notice is a small card in the corner, and the page stays open to read and press: `tests/journeys/consent-notice.pw.ts` › `on a public page the notice waits in the corner while the page stays open to read and press`
 - Returning visitors can save both choices in the notice — `tests/journeys/consent-notice.pw.ts` › `Save replaces V1 HttpOnly consent and keeps both services on across reload`
 - Returning visitors can change their choices on Cookies — `tests/journeys/consent-notice.pw.ts` › `a direct Cookies visit can replace V1 HttpOnly consent`
 - Search files and machine requests leave consent alone — `tests/journeys/consent-notice.pw.ts` › `only page visits with stale consent expire the cookie`
@@ -1286,6 +1287,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/home.pw.ts` › `every link on Home, in its menu and in its foot goes somewhere`
 - `tests/journeys/home.pw.ts` › `Home still fits a phone with words at twice their size`
 - `tests/journeys/home.pw.ts` › `a new visitor is tracked by nothing until they choose`
+- `tests/journeys/home.pw.ts` › `Home is there to read and press before its script comes`. No public page waits behind the opening screen.
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a phone stays under 105 KiB of script and 400 KB in all, and shows its headline and poster within 2.5 seconds on 4G`
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a computer stays under 600 KB with the maker's pictures, and nothing moves as it loads`
 - The game Home shows in the journeys: `tests/support/home-game.ts`.

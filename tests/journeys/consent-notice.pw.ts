@@ -195,3 +195,33 @@ test("only page visits with stale consent expire the cookie", async ({ request }
     }
   }
 });
+
+test("on a public page the notice waits in the corner while the page stays open to read and press", async ({ page, context }) => {
+  const sent = await catchPostHog(context);
+  await openApp(page, "/", "unset");
+  const root = pageRoot(page), notice = page.locator(".notice");
+  const button = (name: string) => notice.getByRole("button", { name, exact: true });
+  await waitForState(notice, "choices");
+  await expect(page.locator(".dim")).toHaveCount(0);
+  const { width, height } = page.viewportSize()!, box = (await notice.boundingBox())!;
+  expect(box.width).toBeLessThanOrEqual(420);
+  if (height > width) expect(box.height).toBeLessThanOrEqual(height * 0.6);
+  expect(box.y + box.height).toBeLessThanOrEqual(height);
+  // Nothing on the page is held back: the headline is in sight, and a link can be pressed.
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+  await button(words.cookies.keep).click();
+  await waitForState(notice, "keep");
+  await page.keyboard.press("Escape");
+  await waitForState(notice, "choices");
+  await expect(button(words.cookies.save)).toBeFocused();
+  await page.locator("footer").getByRole("link", { name: "Terms" }).scrollIntoViewIfNeeded();
+  await page.goto("/terms");
+  await waitForState(notice, "choices");
+  await expect(root).toHaveAttribute("data-analytics", "off");
+  expect(sent).toEqual([]);
+  await notice.getByRole("switch").last().click();
+  await button(words.cookies.save).click();
+  await expect(root).toHaveAttribute("data-consent-notice", "closed");
+  await expect.poll(async () => (await context.cookies()).find((cookie) => cookie.name === "rk_consent")?.value).toMatch(saved("01"));
+  await expect(root).toHaveAttribute("data-analytics", "on");
+});

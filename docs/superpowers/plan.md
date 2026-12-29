@@ -181,7 +181,8 @@ PRs #203 to #276 and Unit M close Slice 8. No vendor is switched on. The AI, pic
 
 **Public pages** (owner, 2026-12-22: "make it the new landing page, do this at the same time as our plan"; its own track beside Slice 8, in small PRs; [spec](specs/2026-12-22-public-pages-design.md))
 - [ ] Units 1 to 8: one frame for every page read before signing in; How we choose, For makers, How makers are paid, About, News and Press kit; the new Home on `/` as one small last step; the old landing taken away
-- [ ] Units 9 to 11 and R: a smaller cookie notice, game links with their own title and picture, How we decide (after Slice 8 F and M), a truer `Ready in`
+- [x] Unit 9: a smaller cookie notice, on the public pages
+- [ ] Units 10, 11 and R: game links with their own title and picture, How we decide (after Slice 8 F and M), a truer `Ready in`
 - [ ] Units N1, N2, 12 and 13, before Ruken's own first game is out: play it with no sign-in, games by kind, and one of them leading Home
 
 **AI moderation** (owner, 2026-12-23: "can all posted text, picture, and video go through AI moderating?", then "yes to Gemini, $25 a month is fine"; its own track after Slice 8, off until the owner presses it; [spec](specs/2026-12-23-ai-moderation-design.md))
