@@ -136,8 +136,9 @@ export async function wordsThatDontFit(page: Page): Promise<string[]> {
         const look = getComputedStyle(at), box = at.getBoundingClientRect();
         if (look.display === "contents") continue;
         if (box.width <= 2 || box.height <= 2) hidden = true;
-        // What a list has scrolled away isn't on the screen.
-        if (/auto|scroll/.test(look.overflowY)) boxes = boxes.filter(({ top, bottom }) => bottom > box.top + 1 && top < box.bottom - 1);
+        // What a list has scrolled away isn't on the screen, nor is the part of a line that its edge cuts off.
+        if (/auto|scroll/.test(look.overflowY)) boxes = boxes.filter(({ top, bottom }) => bottom > box.top + 1 && top < box.bottom - 1)
+          .map(({ left, width, top, bottom }) => new DOMRect(left, Math.max(top, box.top), width, Math.min(bottom, box.bottom) - Math.max(top, box.top)));
         if (/auto|scroll/.test(look.overflowX) && at.scrollWidth > at.clientWidth) slides = true;
         if (!slides && /hidden|clip/.test(look.overflowX) && boxes.some(({ left, right }) => left < box.left - 1 || right > box.right + 1)) cut = true;
         if (/hidden|clip/.test(look.overflowY) && !/auto|scroll/.test(look.overflowY) && boxes.some(({ bottom, height }) => bottom > box.bottom + height * 0.4)) cut = true;
