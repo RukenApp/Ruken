@@ -6,7 +6,7 @@ import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { whole } from "../../lib/whole.ts";
 import { actionLimit, decided, hiddenAs, holdTold, ownOf, recordOutcomes, reportedSince, waitingSince, fingerprint, receipted, type Decider, type HiddenResult, type Whose, type Player, type Answer, type Result } from "../actions/actions.ts";
-import { isTheirs, NO_MESSAGES, selvesOf, staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
+import { isTheirs, livesQuiet, selvesOf, staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { readDecision, readReport, type AnswerCase, type HelpReportReason, studioCursor, type Show, type ListingNews, type StudioNotice, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
 import { nativeName } from "../languages/languages.ts";
@@ -32,12 +32,11 @@ export async function openThreadId(viewer: Player, slug: string) {
 
 /**
  * Whether no question can go between this player and whoever makes the game, as one of them lives where nobody sends or gets a
- * private message. A studio's makers are its Owners, who read and answer.
+ * private message. A studio's makers are its Owners, who read and answer. Its own row says only where its founder lived then.
  */
 async function apart(db: Tx | ReturnType<typeof prisma>, playerId: string | null, makerUserId: string) {
-  const inOne = { countryCode: { in: [...NO_MESSAGES] } };
-  return await db.user.count({ where: { ...inOne, OR: [
-    { id: { in: playerId ? [playerId, makerUserId] : [makerUserId] } }, { studios: { some: { studioId: makerUserId, role: "owner" } } },
+  return await db.user.count({ where: { ...livesQuiet, OR: [
+    ...playerId ? [{ id: playerId }] : [], { id: makerUserId, studio: null }, { studios: { some: { studioId: makerUserId, role: "owner" as const } } },
   ] } }) > 0;
 }
 
@@ -102,20 +101,20 @@ const markOf = (message: { hiddenAt: Date | null; hiddenById: string | null }) =
 export async function threadForAsker(viewer: Player, id: string, clock = systemClock): Promise<Thread | null> {
   const row = await prisma().helpThread.findFirst({
     where: owned(viewer, id),
-    select: { state: true, topic: true, game: { select: { name: true, slug: true,
+    select: { state: true, topic: true, game: { select: { name: true, slug: true, makerUserId: true,
       pictures: { take: 1, orderBy: { position: "asc" }, select: { key: true } },
       maker: { select: { name: true, adultOn: true, makerPage: { select: { name: true, listed: true, photoKey: true } } } } } },
       messages: { orderBy: [{ madeAt: "asc" }, { id: "asc" }],
         select: { id: true, madeAt: true, fromMaker: true, words: true, hiddenAt: true, hiddenById: true } } },
   });
   if (!row) return null;
-  const { name, slug, maker, pictures } = row.game;
+  const { name, slug, maker, makerUserId, pictures } = row.game;
   const picture = pictures[0] ? "/media/" + pictures[0].key : undefined;
   const page = maker.makerPage;
   const photo = page?.listed && page.photoKey && isAdultOn(maker.adultOn, clock) ? "/media/" + page.photoKey : undefined;
-  const state = threadState(row.state, lastOf(row.messages), clock);
+  const state = threadState(row.state, lastOf(row.messages), clock), shut = await apart(prisma(), viewer.userId, makerUserId);
   return { id, game: { name, slug, picture }, photo, maker: page?.name ?? maker.name, topic: offered(row.topic) ?? "other",
-    state, waiting: state === "waiting", messages: row.messages.map(({ hiddenAt, hiddenById, words, ...message }) =>
+    state, waiting: state === "waiting" && !shut, ...shut && { shut: true as const }, messages: row.messages.map(({ hiddenAt, hiddenById, words, ...message }) =>
       ({ ...message, ...markOf({ hiddenAt, hiddenById }), words: hiddenAt && message.fromMaker ? null : words })) };
 }
 
@@ -191,7 +190,11 @@ function studioRows(userId: string, now: Date) {
       ORDER BY "madeAt" DESC, id DESC LIMIT 1
     ) m ON true
     WHERE g."makerUserId" = ${userId} AND (
-      (t.state = 'open' AND NOT m."fromMaker") OR
+      -- One that can't go on needs nothing from them.
+      (t.state = 'open' AND NOT m."fromMaker" AND NOT EXISTS (
+        SELECT 1 FROM "User" q WHERE q."countryCode" = ANY(${livesQuiet.countryCode.in}) AND (q.id = u.id
+          OR q.id = ${userId} AND NOT EXISTS (SELECT 1 FROM "Studio" WHERE "userId" = ${userId})
+          OR EXISTS (SELECT 1 FROM "StudioMember" o WHERE o."userId" = q.id AND o."studioId" = ${userId} AND o.role = 'owner')))) OR
       (t.state = 'fixed' AND t."fixedAt" BETWEEN ${since} AND ${now}))`;
 }
 
@@ -277,7 +280,7 @@ export async function forMaker(userId: string, { show = "everything", cursor, cl
 
 const summary = {
   id: true, topic: true, state: true, madeAt: true, lastAt: true, fixedAt: true,
-  user: { select: { name: true, makerPage: { select: { name: true, listed: true } } } },
+  user: { select: { name: true, countryCode: true, makerPage: { select: { name: true, listed: true } } } },
 } as const;
 function shownName(user: { name: string; makerPage: { name: string; listed: boolean } | null }) {
   return user.makerPage?.listed ? user.makerPage.name : user.name;
@@ -297,9 +300,9 @@ export async function forGame(userId: string, gameId: string) {
     where: { id: gameId, makerUserId: userId },
     select: { helpThreads: { where: { user: { status: "active" } }, orderBy: [{ lastAt: "desc" }, { id: "desc" }],
       select: { ...summary, messages: { where: counted, orderBy: latest, take: 1, select: { fromMaker: true, words: true, hiddenAt: true } } } } },
-  });
+  }), shut = await apart(prisma(), null, userId);
   return game?.helpThreads.map(({ user, messages: [last], ...thread }) => ({
-    ...thread, player: shownName(user), needsAnswer: thread.state === "open" && last?.fromMaker === false,
+    ...thread, player: shownName(user), needsAnswer: !shut && !livesQuiet.countryCode.in.includes(user.countryCode ?? "") && thread.state === "open" && last?.fromMaker === false,
     quote: last && !last.hiddenAt ? [...last.words].slice(0, 140).join("") : null,
   })) ?? null;
 }
@@ -308,16 +311,16 @@ type MakerOptions = { gameId?: string; clock?: Clock; looker?: Looks };
 export async function threadForMaker(userId: string, id: string, { gameId }: MakerOptions = {}) {
   const row = await prisma().helpThread.findFirst({
     where: { id, ...makerScope(userId, gameId) },
-    select: { ...summary, game: { select: { name: true, slug: true,
+    select: { ...summary, userId: true, game: { select: { name: true, slug: true,
       maker: { select: { name: true, makerPage: { select: { name: true } } } } } },
       messages: { orderBy: [{ madeAt: "asc" }, { id: "asc" }],
         select: { id: true, madeAt: true, fromMaker: true, words: true, hiddenAt: true, hiddenReason: true, hiddenById: true } } },
   });
   if (!row) return null;
-  const { user, game: { maker, ...game }, messages, ...thread } = row;
+  const { user, userId: playerId, game: { maker, ...game }, messages, ...thread } = row, shut = await apart(prisma(), playerId, userId);
   return { ...thread, game, topic: offered(thread.topic) ?? "other" as const,
     studio: maker.makerPage?.name ?? maker.name, player: shownName(user),
-    needsAnswer: thread.state === "open" && lastOf(messages)?.fromMaker === false,
+    needsAnswer: !shut && thread.state === "open" && lastOf(messages)?.fromMaker === false, ...shut && { shut: true as const },
     // The reason is for whoever wrote it, once a person has decided.
     messages: messages.map(({ hiddenAt, hiddenReason, hiddenById, words, ...message }) => ({ ...message, ...markOf({ hiddenAt, hiddenById }),
       ...(hiddenAt && !message.fromMaker ? { words: null, hiddenReason: null } : { words, hiddenReason: hiddenById && hiddenReason }) })) };

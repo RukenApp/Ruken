@@ -54,7 +54,7 @@ export const words = {
       US: help("for free, day or night: call or text 988", "911", "988", "988"),
       AU: help("day or night: call Lifeline on 13 11 14, or text 0477 13 11 14", "000", "13 11 14", "0477 13 11 14"),
       NZ: help("for free, day or night: call or text 1737", "111", "1737", "1737"),
-      JP: help("for free, day or night: call 0120-279-338", "119", "0120-279-338"),
+      JP: help("for free: call 0120-279-338, or 0120-279-226 from Fukushima. Someone answers in Japanese day and night. To ask for English, press 2 between 10 am and 10 pm", "119", "0120-279-338"),
     },
     canada: "If you're young, you can also call Kids Help Phone at 1-800-668-6868, or text CONNECT to 686868.",
     more: [

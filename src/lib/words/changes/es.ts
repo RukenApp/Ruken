@@ -30,6 +30,8 @@ export const words = {
     line: (name: string | null) => name === null ? "Di qué hay que cambiar. Tu equipo lo ve en el juego." : `Dile a ${name} qué hay que cambiar. ${name} lo ve en la bandeja del estudio.`,
     label: "¿Qué hay que cambiar?", letters: (n: number, most: number) => `${n} de ${most} letras`, yes: "Devolverlo", busy: "Enviando",
     done: (name: string | null) => name === null ? "Devuelto." : `Devuelto a ${name}. ${name} ve el motivo en la bandeja del estudio.`,
+    /** In a team that sends no notes: for the Owner, and what whoever asked reads in place of one. */
+    quiet: "Las notas están desactivadas en este equipo. Dile a la persona qué hay que cambiar.", instead: "Las notas están desactivadas en este equipo. Pregunta a un Titular qué hay que cambiar.",
   },
   sent: "Enviado a revisión. Te avisaremos en la bandeja del estudio.",
   /** For whoever changed it, on the game. */

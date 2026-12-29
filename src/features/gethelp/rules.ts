@@ -34,6 +34,8 @@ export interface Thread {
   topic: OfferedTopic;
   state: ReturnType<typeof threadState>;
   waiting: boolean;
+  /** Nobody can write in it any more. */
+  shut?: true;
   /** `checking` is one that our AI hid, or that was locked, and that nobody has decided on yet. */
   messages: (Message & { id: string; hidden: boolean; checking?: true; words: string | null })[];
 }

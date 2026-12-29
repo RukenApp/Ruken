@@ -62,7 +62,7 @@ export const words = {
       US: help("gratuitement, jour et nuit : appelle le 988 ou envoie un SMS au 988", "911", "988", "988"),
       AU: help("jour et nuit : appelle Lifeline au 13 11 14, ou envoie un SMS au 0477 13 11 14", "000", "13 11 14", "0477 13 11 14"),
       NZ: help("gratuitement, jour et nuit : appelle le 1737 ou envoie un SMS au 1737", "111", "1737", "1737"),
-      JP: help("gratuitement, jour et nuit : appelle le 0120-279-338", "119", "0120-279-338"),
+      JP: help("gratuitement : appelle le 0120-279-338, ou le 0120-279-226 depuis Fukushima. On y répond en japonais jour et nuit. Pour demander l'anglais ou une autre langue, appuie sur 2 entre 10 h du matin et 10 h du soir", "119", "0120-279-338"),
     },
     canada: "Si tu es jeune, tu peux aussi appeler Kids Help Phone (Jeunesse, J'écoute) au 1-800-668-6868, ou envoyer PARLER par SMS au 686868.",
     more: [

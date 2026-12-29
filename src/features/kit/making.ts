@@ -3,7 +3,7 @@ import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { pickHistoryWords } from "../../lib/words/history/index.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
-import { BACK_MAX, codeFrom, GameError, hasUndo, isCode, percentOf, playersOf, same, text, undoneAtOnce, type MakerGame } from "../games/games.ts";
+import { codeFrom, GameError, hasUndo, isCode, percentOf, playersOf, same, text, undoneAtOnce, whyBack, type MakerGame } from "../games/games.ts";
 import { achievementsFor, changingAchievements, saidOf, type AchievementAnswers, type AchievementStore, type WhichAchievement } from "./repository.ts";
 
 const w = inAsked(pickSellingWords), changesWords = inAsked(language => pickChangesWords(language).wrong);
@@ -172,9 +172,7 @@ export function makingAchievements(owner: MakerGame, { open = false, clock = sys
     /** An Owner sends it back to whoever asked, with why. */
     sendBackAsk: (which: WhichAchievement, said: unknown) => save(async kept => {
       forOwner();
-      const { listed, draft } = await kept.achievementBy(which), why = text(said).trim();
-      if (!why) throw new GameError(changesWords.why);
-      if ([...why].length > BACK_MAX) throw new GameError(changesWords.long);
+      const { listed, draft } = await kept.achievementBy(which), why = await whyBack(said, owner.makerUserId);
       if (!draft || !await kept.sendBackAsk(draft.id, why, owner.hand?.personId, now())) throw new GameError(changesWords.gone, 409);
       return listed?.id ?? draft.id;
     }),

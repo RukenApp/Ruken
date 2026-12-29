@@ -47,6 +47,7 @@
 <Story asChild name="HelpThread our AI checks">{@render thread(example("sent"), undefined, "all")}</Story>
 <Story asChild name="HelpThread our AI checks for harm">{@render thread(example("sent"), undefined, "harm")}</Story>
 <Story asChild name="HelpThread fixed">{@render thread(example("fixed"))}</Story>
+<Story asChild name="HelpThread nobody can write any more">{@render thread({ ...example("sent"), shut: true })}</Story>
 <Story asChild name="HelpThread taken down">{@render thread(example("answered", true))}</Story>
 
 <style>

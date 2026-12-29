@@ -16,7 +16,7 @@ import type { Looker } from "../../lib/server/looker.ts";
 import { aboutAccount, appendRecord, everNamed, staysHid, takeFile, tell, wakeLooks, wantLabelLook, type Press } from "../record/record.ts";
 import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
-import { countryOf, minAgeIn } from "./countries.ts";
+import { countryOf, minAgeIn, NO_MESSAGES } from "./countries.ts";
 import { RESERVED_HANDLES, validHandle, suggestHandles } from "./handle.ts";
 import { keptRole, roleOf, type Team, type TeamRole } from "./teams.ts";
 import { MAX_HELPER_KEYS, mayGive, type HelperKeyRow, type Scope } from "./helper-keys.ts";
@@ -93,6 +93,11 @@ export const selvesOf = async (userId: string, db?: Pick<AccountDatabase, "studi
 /** Everyone who speaks for a maker: the maker, and whoever is on the team when it is a studio. */
 export const voicesOf = async (makerUserId: string, db: Pick<AccountDatabase, "studioMember"> = prisma()) =>
   [makerUserId, ...(await db.studioMember.findMany({ where: { studioId: makerUserId }, select: { userId: true } })).map(({ userId }) => userId)];
+
+/** Someone who lives where nobody sends or gets a private message. */
+export const livesQuiet = { countryCode: { in: [...NO_MESSAGES] } };
+/** Whether somebody on this studio's team lives there, so nobody on it sends another a note. */
+export const quietTeam = async (studioId: string) => await prisma().studioMember.count({ where: { studioId, user: livesQuiet } }) > 0;
 
 /** A banned number or inbox as it is kept: a keyed hash of the whole of it, so a copy of the table names nobody. */
 const bannedHash = (name: string, key: Uint8Array) => createHmac("sha256", key).update(isEmail(name) ? inboxOf(name) : name).digest("hex");

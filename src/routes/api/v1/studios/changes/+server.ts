@@ -1,4 +1,5 @@
 import type { RequestEvent } from "@sveltejs/kit";
+import { quietTeam } from "../../../../../features/accounts/accounts.ts";
 import { asksFor, askedOf, clearedHeld, gamesBy, mediaToOk, ownGameOr404, type Hand } from "../../../../../features/games/games.ts";
 import { makingAchievements } from "../../../../../features/kit/kit.ts";
 import { makingLanguages } from "../../../../../features/languages/languages.ts";
@@ -64,5 +65,5 @@ export const POST = api(async event => {
   else if (achievement === undefined) await games.sendBackAsk(game.slug, game.makerUserId, words);
   else if (typeof achievement === "string") await makingAchievements(game).sendBackAsk({ code: achievement }, words);
   else return problem(400, pickMakerWords("en").questions.invalid);
-  return Response.json({ said: w.cli.back });
+  return Response.json({ said: await quietTeam(studio) ? w.cli.back + " " + w.sendBack.quiet : w.cli.back });
 });

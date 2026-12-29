@@ -115,7 +115,7 @@ it("does not move a 13-year-old's account to Quebec until they turn 14, and leav
   expect(await young()).toEqual({ status: "active", countryCode: "CA", regionCode: "ON" });
   expect(await birthday.savePlace("moves-at-13", "CA", "QC")).toBe("saved");
   expect(await young()).toEqual({ status: "active", countryCode: "CA", regionCode: "QC" });
-  // Only adults join from Australia and New Zealand.
+  // Only adults join from Australia, New Zealand and Japan.
   for (const country of ["AU", "NZ", "JP"]) expect(await birthday.savePlace("moves-at-13", country, null), country).toBe("too-young");
   expect(await young()).toEqual({ status: "active", countryCode: "CA", regionCode: "QC" });
   // Nobody can say someone with no age is too young.

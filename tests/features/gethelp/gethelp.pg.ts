@@ -151,12 +151,13 @@ it("carries no question when the player, the maker or an Owner of the studio liv
   const database = await startTestDatabase();
   const db = database.prisma, clock = new TestClock("2026-12-29T12:00Z");
   const handle = databasePerRequest(() => db, () => {});
-  const { makerUserId: maker, slug } = GAMES[0];
+  const { makerUserId: maker, slug, id: gameId } = GAMES[0];
   const player = { userId: "japan-asker", ageBand: "adult" as const };
   const key = () => crypto.randomUUID();
   const lives = (id: string, countryCode: string | null) => db.user.update({ where: { id }, data: { countryCode } });
   try {
     await seed(db as unknown as PrismaClient);
+    await db.helpThread.deleteMany({ where: { gameId } });
     await db.user.create({ data: { id: player.userId, name: "Player", email: "asker@example.test", countryCode: "US" } });
     await db.user.create({ data: { id: "teammate", name: "Teammate", email: "team@example.test", countryCode: "JP" } });
     await handle({ event: {} as never, resolve: async () => {
@@ -164,14 +165,18 @@ it("carries no question when the player, the maker or an Owner of the studio liv
       expect(await helpShut(player, slug)).toBe(false);
       await ask(player, key(), slug, "save", "Lost it", clock);
       const id = (await openThreadId(player, slug))!;
+      expect(await threadForAsker(player, id, clock)).not.toHaveProperty("shut");
       const shut = async () => {
         clock.advance({ hours: 1 });
         expect(await helpShut(player, slug)).toBe(true);
         expect(await ask(player, key(), slug, "save", "Again", clock)).toBe(403);
         expect(await write(player, key(), id, "More", clock)).toBe(403);
         expect(await answer(maker, key(), id, "Hello", { clock })).toBe(403);
-        expect((await threadForAsker(player, id, clock))?.messages).toMatchObject([{ words: "Lost it" }]);
-        expect((await threadForMaker(maker, id))?.messages).toMatchObject([{ words: "Lost it" }]);
+        // It stays readable, says that nobody can write in it, and needs nothing from the maker.
+        expect(await threadForAsker(player, id, clock)).toMatchObject({ shut: true, waiting: false, messages: [{ words: "Lost it" }] });
+        expect(await threadForMaker(maker, id)).toMatchObject({ shut: true, needsAnswer: false, messages: [{ words: "Lost it" }] });
+        expect(await forGame(maker, gameId)).toMatchObject([{ id, needsAnswer: false }]);
+        expect([(await forMaker(maker, { clock, show: "needs" })).rows, await studioInboxCount(maker, clock)]).toEqual([[], 0]);
       };
       await lives(player.userId, "JP");
       await shut();
@@ -180,7 +185,7 @@ it("carries no question when the player, the maker or an Owner of the studio liv
       await lives(maker, "JP");
       await shut();
       expect(await helpShut(null, slug)).toBe(true);
-      await lives(maker, null);
+      // As a studio, only its Owners count: its own row keeps where its founder lived when it began.
       // A teammate who can't read questions changes nothing. An Owner does.
       await db.studio.create({ data: { userId: maker, startedAt: new Date(clock.epochMs()) } });
       const member = await db.studioMember.create({ data: { studioId: maker, userId: "teammate", role: "numbers", joinedAt: new Date(clock.epochMs()) } });

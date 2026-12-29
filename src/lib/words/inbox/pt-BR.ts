@@ -62,7 +62,7 @@ export const words = {
       US: help("de graça, de dia ou de noite: ligue ou mande um SMS para 988", "911", "988", "988"),
       AU: help("de dia ou de noite: ligue para a Lifeline no 13 11 14 ou mande um SMS para 0477 13 11 14", "000", "13 11 14", "0477 13 11 14"),
       NZ: help("de graça, de dia ou de noite: ligue ou mande um SMS para 1737", "111", "1737", "1737"),
-      JP: help("de graça, de dia ou de noite: ligue para 0120-279-338", "119", "0120-279-338"),
+      JP: help("de graça: ligue para 0120-279-338, ou 0120-279-226 se estiver em Fukushima. O atendimento em japonês é de dia e de noite. Para pedir português, aperte 2 entre as 10h da manhã e as 10h da noite", "119", "0120-279-338"),
     },
     canada: "Se você é jovem, também pode ligar para o Kids Help Phone no 1-800-668-6868 ou mandar CONNECT por SMS para 686868.",
     more: [

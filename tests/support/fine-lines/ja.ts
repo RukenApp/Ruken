@@ -9,6 +9,10 @@ export const fine: Fine = {
   ":cardForm.googlePay": { "left in English": "Google Pay is the name of the service in Japan too" },
   ":song.from": { "left in English": "Spotify is a company's name" },
   ":share.ways.text": { "left in English": "SMS is what Japanese calls a text message" },
+  "inbox:care.help.JP.line": {
+    "leaves out the number 2": "2 asks for another language, and this line is answered in Japanese",
+    "leaves out the number 10": "the hours are those of the other languages; Japanese is there day and night",
+  },
   "helpers:page.set.signIn": { "left in English": "a command to type as it is" },
   "helpers:page.script": { "has English in it": "RUKEN_KEY is the name of the setting to fill in" },
   "helpers:cli.role": { "has English in it": "--role edit and --role numbers are typed as they are" },

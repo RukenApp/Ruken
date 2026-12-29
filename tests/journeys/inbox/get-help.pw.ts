@@ -79,7 +79,21 @@ test("someone in Japan isn't offered a question to the maker", async ({ page }, 
       await expect(get).toHaveCount(offers);
     }
     await checkPage(page);
-  } finally { await finish(); }
+    // One asked before stays to read, and has nowhere to write.
+    const { id: gameId } = await db.game.findUniqueOrThrow({ where: { slug: "test-orbit-hop" } });
+    const madeAt = new Date();
+    const { id } = await db.helpThread.create({ data: { gameId, userId, topic: "save", state: "open", madeAt, lastAt: madeAt,
+      messages: { create: { userId, fromMaker: false, words: "My last level is missing.", madeAt } } } });
+    await openApp(page, "/inbox/help/" + id);
+    const thread = page.locator("[data-help-thread]");
+    await expect(thread).toContainText("My last level is missing.");
+    await expect(thread.getByRole("status")).toHaveText("You can't send any more messages here.");
+    await expect(thread.getByRole("button", { name: "Add more" })).toHaveCount(0);
+    await checkPage(page);
+  } finally {
+    await db.helpThread.deleteMany({ where: { userId } });
+    await finish();
+  }
 });
 
 test("the maker answers and the player is told", async ({ page, browser }, info) => {

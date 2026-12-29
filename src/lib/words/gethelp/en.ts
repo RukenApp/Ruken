@@ -7,6 +7,8 @@ export const words = {
   send: (name: string) => `Send to ${name}`, sending: "Sending", retry: "Try again",
   failed: "That didn't send. Check your Wi‑Fi or data, then try again.",
   sent: (maker: string) => `Sent to ${maker}`, sentHint: "Their answer will come to your inbox.", done: "Done",
+  /** Under a question that nobody can write in any more. It doesn't say why, as that would tell where the other one lives. */
+  shut: "You can't send any more messages here.",
   thread: {
     title: "Your question", hint: (maker: string) => `You and ${maker}'s team see this. Ruken staff see it if one of you reports it.`,
     hidden: "This answer was taken down.", hiddenMessage: "This message was taken down.", checking: "We're checking this message.",

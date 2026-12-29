@@ -3,9 +3,11 @@ import { blot } from "../record/record.ts";
 
 // What the helper is told, and the checks on what it says. The checks are code, so no clever message can talk it out of them.
 
-/** What it says in English when it must hand over at once. Our AI looks for the same things in any language, and more of them. */
+/** What it says when it must hand over at once, in English but for danger. Our AI looks for the same things in any language, and more of them. */
 const AT_ONCE: readonly [PersonWhy, RegExp][] = [
   ["danger", /\b(?:suicid\w*|kill(?:ing)? (?:myself|me)|end my life|hurt(?:ing)? myself|self[- ]?harm\w*|want to die|raped?|(?:being )?groomed)\b/i],
+  // The same in the other languages Ruken speaks. Japanese, Chinese and Korean have no word ends to look for.
+  ["danger", /matarme|quiero morir|hacerme daño|me tuer|envie de mourir|me faire du mal|suicíd|me matar|quero morrer|me machucar|死にたい|自殺|自傷|消えたい|자살|죽고 싶|자해|自杀|想死|自残|不想活|самоуби|покончить с собой|хочу умереть/iu],
   ["young", /\bi(?:['’]?m| am) (?:only |just )?(?:[1-9]|1[0-2])(?= *(?:$|[.,!?]|years?\b|yo\b|and\b))/im],
   ["legal", /\b(?:lawyers?|attorneys?|subpoena|lawsuit|sue (?:you|ruken)|court order|dmca|police)\b/i],
   ["account", /\b(?:hacked|stole my account|in(?:to)? my account without|locked out)\b/i],

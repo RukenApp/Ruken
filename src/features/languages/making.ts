@@ -4,7 +4,7 @@ import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { pickLanguagesWords } from "../../lib/words/gamelanguages/index.ts";
 import { pickHistoryWords } from "../../lib/words/history/index.ts";
-import { BACK_MAX, GameError, text, type MakerGame } from "../games/games.ts";
+import { GameError, text, whyBack, type MakerGame } from "../games/games.ts";
 import { reportsOpen } from "../kit/kit.ts";
 import { storePaymentsOf } from "../store/store.ts";
 import { linesOf, pairsOf, sameWords, sourcesOf, startFrom, withLine, type DraftLine, type MyLine, type Part, type Source } from "./lines.ts";
@@ -182,9 +182,7 @@ export function makingLanguages(owner: MakerGame, root: Pick<AppRoot, "auth" | "
     /** An Owner sends it back to whoever asked, with why. */
     sendBackAsk: (code: string, words: unknown) => change(async kept => {
       forOwner();
-      const { row: { draft } } = await found(kept, code), why = text(words).trim();
-      if (!why) throw new GameError(changesWords.why);
-      if ([...why].length > BACK_MAX) throw new GameError(changesWords.long);
+      const { row: { draft } } = await found(kept, code), why = await whyBack(words, owner.makerUserId);
       if (!draft || !await kept.sendBackAsk(draft.id, why, owner.hand?.personId, now())) throw new GameError(changesWords.gone, 409);
       return (await one(kept, code))!;
     }),

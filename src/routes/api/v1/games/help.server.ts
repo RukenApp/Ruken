@@ -1,8 +1,10 @@
 import { makerHelp } from "../../../../features/gethelp/gethelp.ts";
+import { pickGetHelpWords } from "../../../../lib/words/gethelp/index.ts";
 import { problem } from "../api.server.ts";
 
 const messages: Record<number, string> = {
   400: "Check your answer and try again.",
+  403: pickGetHelpWords("en").shut,
   404: "We can't find that game or question.",
   409: "Read the question again before sending a new answer.",
   413: "That answer is too long.",

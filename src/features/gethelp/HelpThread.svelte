@@ -128,6 +128,7 @@
           <TextArea label={t.write} bind:value={draft} focusNow disabled={busy}
             error={draft.trim() && !words ? copy.field.count([...draft.trim()].length, 1000) : undefined} />
         </div>
+      {:else if thread.shut}<p role="status">{w.shut}</p>
       {:else if thread.state !== "answered" && (thread.state === "fixed" || thread.messages.some(({ hidden }) => !hidden))}
         <!-- With all they wrote taken down, the maker has nothing to answer, so nothing says they do. -->
         <p role="status">{t[thread.state](maker)}</p>
@@ -138,11 +139,12 @@
         {#if writing}
           <Button state={busy ? "busy" : !words ? "disabled" : "rest"} busyWord={w.sending}
             onclick={() => submit()}>{failure ? w.retry : w.send(maker)}</Button>
+        {:else if thread.shut && thread.state !== "answered"}<!-- Nothing to press. -->
         {:else if thread.state === "fixed"}
           <Button state={busy ? "busy" : "rest"} onclick={() => submit("open")}>{t.reopen}</Button>
         {:else if thread.state === "answered"}
           <Button state={busy ? "busy" : "rest"} onclick={() => submit("fixed")}>{t.fix}</Button>
-          <Button variant="quiet" onclick={() => !busy && compose(true)}><Icon name="reply" size="small" />{t.reply}</Button>
+          {#if !thread.shut}<Button variant="quiet" onclick={() => !busy && compose(true)}><Icon name="reply" size="small" />{t.reply}</Button>{/if}
         {:else}
           <Button variant="quiet" onclick={() => compose(true)}>{t.add}</Button>
         {/if}
