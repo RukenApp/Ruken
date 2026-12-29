@@ -7,7 +7,7 @@ import { type AccountDatabase, saveComputerRequest, deleteOldestExpired, compute
 import type { Place } from "../../lib/server/root.ts";
 import type { RateLimiter } from "../../lib/server/rate-limit.ts";
 
-// Computers a maker lets act for them (`npx ruken sign-in`). The terminal asks for a code, the maker presses Yes on
+// Computers a maker lets act for them (`npx @ruken/cli sign-in`). The terminal asks for a code, the maker presses Yes on
 // Ruken, and the terminal collects a key. The key is kept here only as its SHA-256, so a copy of the table opens
 // nothing. Everything about who may do what lives in the routes under /api/v1; this file only knows keys and codes.
 
@@ -33,13 +33,13 @@ const cli = pickWords().linkComputer;
 export const WORDS = {
   tooManyStarts: "Too many tries. Wait a while and try again.",
   slowDown: "Slow down. Wait 5 seconds and ask again.",
-  wrongCode: "That code isn't right. Run `npx ruken sign-in` again.",
+  wrongCode: "That code isn't right. Run `npx @ruken/cli sign-in` again.",
   tooManyWrongCodes: cli.problem.too_many_wrong,
-  codeRanOut: "That code ran out. Run `npx ruken sign-in` again.",
-  pressedNo: "You pressed No on Ruken. Run `npx ruken sign-in` again if you want to try again.",
+  codeRanOut: "That code ran out. Run `npx @ruken/cli sign-in` again.",
+  pressedNo: "You pressed No on Ruken. Run `npx @ruken/cli sign-in` again if you want to try again.",
   tooManyComputers: cli.problem.too_many_computers,
   tooManyYes: cli.problem.limited,
-  signInAgain: "Sign in again: npx ruken sign-in",
+  signInAgain: "Sign in again: npx @ruken/cli sign-in",
   somewhere: cli.somewhere,
 } as const;
 

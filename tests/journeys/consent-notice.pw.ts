@@ -28,7 +28,7 @@ test("the first-visit cookie notice saves choices, preserves focus across What a
   for (const control of await switches.all()) await expect(control).not.toBeChecked();
   await button(words.language.button + " " + words.language.name).click();
   await page.getByRole("button", { name: words.language.name, exact: true }).click();
-  // WebKit tells the context about a cookie the page set a moment after it is set.
+  // WebKit tells the context about a cookie the page set a moment after it is set, so reads after a save wait for it.
   await expect.poll(async () => (await context.cookies()).find((cookie) => cookie.name === "rk_lang")?.value).toBe(words.locale);
   await switches.last().click();
   await button(words.cookies.keep).press("Enter");
@@ -46,7 +46,7 @@ test("the first-visit cookie notice saves choices, preserves focus across What a
   await page.keyboard.press("Enter");
   await expect(root).toHaveAttribute("data-consent-notice", "closed");
   await expect(page.locator("[data-page] .content :focus")).toHaveCount(1);
-  expect((await context.cookies()).find((cookie) => cookie.name === "rk_consent")?.value).toMatch(saved("01"));
+  await expect.poll(async () => (await context.cookies()).find((cookie) => cookie.name === "rk_consent")?.value).toMatch(saved("01"));
   await expect(root).toHaveAttribute("data-analytics", "on");
   await expect(root).toHaveAttribute("data-errors", "off");
   await page.reload();
@@ -74,7 +74,7 @@ test("Save replaces V1 HttpOnly consent and keeps both services on across reload
   await notice.getByRole("switch").last().click();
   await notice.getByRole("button", { name: words.cookies.save, exact: true }).click();
   await expect(root).toHaveAttribute("data-consent-notice", "closed");
-  expect((await context.cookies()).find((cookie) => cookie.name === "rk_consent")).toMatchObject({
+  await expect.poll(async () => (await context.cookies()).find((cookie) => cookie.name === "rk_consent")).toMatchObject({
     value: expect.stringMatching(saved("11")),
     httpOnly: false,
   });
@@ -92,7 +92,7 @@ test("a direct Cookies visit can replace V1 HttpOnly consent", async ({ page, co
   await page.getByRole("switch", { name: new RegExp(legal.cookiePage.breaks.title) }).click();
   await waitForState(page.getByRole("group", { name: legal.cookiePage.choices.title }), "done");
   await expect(page.getByRole("status").getByText(legal.cookiePage.saved)).toBeVisible();
-  expect((await context.cookies()).find((cookie) => cookie.name === "rk_consent")).toMatchObject({
+  await expect.poll(async () => (await context.cookies()).find((cookie) => cookie.name === "rk_consent")).toMatchObject({
     value: expect.stringMatching(saved("10")),
     httpOnly: false,
   });
@@ -121,7 +121,7 @@ test("a browser that keeps no cookies is told so, starts nothing, and Save works
   await keep();
   await notice.getByRole("button", { name: words.common.tryAgain, exact: true }).click();
   await expect(root).toHaveAttribute("data-consent-notice", "closed");
-  expect(await record()).toMatch(saved("01"));
+  await expect.poll(record).toMatch(saved("01"));
   await expect(root).toHaveAttribute("data-analytics", "on");
 
   // On Cookies the switch goes back to what is saved.
@@ -136,7 +136,7 @@ test("a browser that keeps no cookies is told so, starts nothing, and Save works
   await likes.click();
   await waitForState(choices, "done");
   await expect(likes).not.toBeChecked();
-  expect(await record()).toMatch(saved("00"));
+  await expect.poll(record).toMatch(saved("00"));
 });
 
 test("an older yes to Shows what people like is asked about once more when that switch speaks of games", async ({ page, context, baseURL }) => {
@@ -167,7 +167,7 @@ test("an older yes to Shows what people like is asked about once more when that 
   await expect(notice.getByRole("switch").last()).not.toBeChecked();
   await notice.getByRole("button", { name: words.cookies.save, exact: true }).click();
   await expect(root).toHaveAttribute("data-consent-notice", "closed");
-  expect(await record()).toMatch(saved("10"));
+  await expect.poll(record).toMatch(saved("10"));
   await expect(root).toHaveAttribute("data-analytics", "off");
   await page.reload();
   await waitForState(root, "ready");

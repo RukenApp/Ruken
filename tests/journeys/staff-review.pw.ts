@@ -134,11 +134,15 @@ test("a curator sees held changes and plays a waiting game without a player sess
     await page.unroute(games);
     // Nor does one that this browser can't run, which says what can.
     const look = "**/api/staff/games/test-waiting";
-    await page.route(look, route => route.fulfill({ json: { threads: true } }));
+    await page.evaluate(() => Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true }));
+    const asked: unknown[] = [];
+    await page.route(look, route => { asked.push(route.request().postDataJSON().runs); return route.fulfill({ json: { threads: true } }); });
     await play.click();
     await expect(page.getByRole("alert")).toHaveText(browser.how);
     await expect(session).toHaveCount(0);
     await expect(play).toBeFocused();
+    // Ruken is told so, and doesn't count it as played.
+    expect(asked).toEqual([false]);
     await page.unroute(look);
     await play.click();
     await waitForState(session, "ready");
