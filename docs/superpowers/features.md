@@ -1281,6 +1281,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/home.pw.ts` › `a signed-in person presses Ruken in the feed's menu, sees Home, and plays from there without being asked to sign in`
 - `tests/journeys/home.pw.ts` › `Home stands with no game when the database is down or never answers`
 - `tests/journeys/home.pw.ts` › `Home's blue button is on the first screen at every size, with a game and with none`
+- `tests/journeys/home.pw.ts` › `Play is on the first screen, and nothing runs off the side, in every language`
 - `tests/journeys/home.pw.ts` › `keys reach everything on Home, and nothing hides under a bar`
 - `tests/journeys/home.pw.ts` › `a gamepad's first press on Home lands on Play, and Choose asks to sign in`
 - `tests/journeys/home.pw.ts` › `a stranger goes from Home to How we choose, and a maker to For makers`
