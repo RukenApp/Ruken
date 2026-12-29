@@ -171,6 +171,9 @@ export const games = {
   /** @param {string} game @param {string[]} missing */
   stillToAnswer: (game, missing) =>
     ["Still to answer before you can send it:", ...missing.map((question) => `  ${howTo(game, question)}`)].join("\n"),
+  /** @param {string} game @param {string[]} missing */
+  newFilesNeed: (game, missing) =>
+    ["What you change can go for review by itself. New files also need:", ...missing.map((question) => `  ${howTo(game, question)}`)].join("\n"),
   /** @param {string} game @param {string} question @param {string[]} now @param {string[]} choices */
   choices: (game, question, now, choices) => {
     const one = question === "madeWith";

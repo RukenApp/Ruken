@@ -113,6 +113,7 @@ async function show([name], ctx) {
   showVideo(ctx, "wide", game.videos.wide);
   for (const one of game.toFix) ctx.out(words.fixLine(one.title, one.words));
   if (game.missing?.length) ctx.out(words.stillToAnswer(game.game, game.missing));
+  else if (game.newFilesNeed?.length) ctx.out(words.newFilesNeed(game.game, game.newFilesNeed));
   else ctx.out(game.next ? words.nextQuestion(game.next) : words.nothingLeft);
   if (game.waitsForReview) ctx.out(words.waitsForReview);
 }

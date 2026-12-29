@@ -1,7 +1,7 @@
 import type { AppRoot } from "../../lib/server/root.ts";
 import { asked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { GameError, hasChanges, mergedAnswers, recordClips, type MakerGame, type StillOpen } from "../games/games.ts";
+import { GameError, hasChanges, mergedAnswers, mustBeWhole, recordClips, type MakerGame, type StillOpen } from "../games/games.ts";
 import { editionFilesOf } from "./editions.ts";
 import { githubOf } from "./github.ts";
 import { pullGame } from "./pull.ts";
@@ -37,6 +37,8 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
     async land(game: MakerGame, id: string, stillOpen: StillOpen, editionId?: string) {
       const uploads = uploadsOf(root.files, game), before = await uploads.landed(id);
       if (before) return before;
+      // It would take the place of what waits. A .zip says "other" itself when nobody said what the game is made with.
+      if (!editionId && game.state === "live" && game.pendingSince) mustBeWhole({ ...game, madeWith: game.madeWith ?? "other" });
       try {
         const upload = await uploads.whole(id);
         const pull = editionId ? await editionFilesOf(root, game, editionId).zip(upload)
@@ -88,8 +90,11 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
       if (game.state !== "live" || !from || game.pullProblem || game.toFix.some(part => part === "files") || !hasChanges(game)) return false;
       const [newest, was] = await Promise.all([this.newest(game), repository.copied(from)]);
       if (!newest || was?.commitSha !== newest.sha) return false;
-      // Files from before we scanned them have nothing to hold against the answers. They can only go as they are.
-      if (!was.scan && was.connectHosts.join() !== { ...game, ...mergedAnswers(game) }.connectHosts.join()) return false;
+      if (was.connectHosts.join() !== { ...game, ...mergedAnswers(game) }.connectHosts.join()) {
+        // Files from before we scanned them have nothing to hold against the answers. They can only go as they are.
+        if (!was.scan) return false;
+        mustBeWhole(game);
+      }
       if (!was.scan || !await copyFiles({ files: root.files, repository: gameFilesRepository(undefined, stillOpen) }, game, true)) await send();
       return true;
     },

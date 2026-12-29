@@ -161,6 +161,12 @@ async function answer(store: GameStore, game: MakerGame, body: Record<string, un
     }
   }
   data.toFix = game.toFix.filter(part => !fixed.includes(part) || part === "files");
+  // New files, or a copy for new websites, would take the place of what waits, so they need every answer before anything is touched.
+  if (live && game.pendingSince) {
+    const was = { ...game, ...mergedAnswers(game) }, next = { ...was, ...held.files, connectHosts: held.other_websites ?? was.connectHosts };
+    if (next.repoFullName !== was.repoFullName || next.repoBranch !== was.repoBranch || next.repoFolder !== was.repoFolder ||
+        next.connectHosts.join() !== was.connectHosts.join()) mustBeWhole({ ...game, ...data } as MakerGame, clock);
+  }
   await store.save(game.id, data);
   await store.credit(game.id, Object.keys(held) as Part[], now(clock));
   return { slug: data.slug ?? game.slug };
@@ -192,7 +198,7 @@ function whole(game: MakerGame, clock: Clock, live: boolean, all = !live) {
   const facts = isAnswered("facts", preview) ? factsFrom(preview) : undefined;
   const content = isAnswered("whats-in", preview) ? contentFrom(preview.contentAnswers, preview.contentNote ?? "") : undefined;
   if (content && isOtherRating(game, content)) throw new GameError(w.unfinished, 400, "whats-in");
-  if (content?.ageRating === "age_18" && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
+  if ((content ?? preview).ageRating === "age_18" && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
   if (game.toFix.length) throw new GameError(w.fix);
   return { ...content, ...facts };
 }
@@ -687,6 +693,7 @@ export function undoTakeDown(id: string, wasUp: boolean, repository = gamesRepos
 export function pullLanded(id: string, pullId: string, clock: Clock = systemClock, repository = gamesRepository(), noted = false) {
   return repository.byId(id, async (store, game) => {
     if (game.state === "taken_down" || !await store.ownsPull(id, pullId)) throw new GameError(w.changed, 409);
+    if (game.state === "live" && game.pendingSince) mustBeWhole(game, clock);
     await store.save(id, { pullProblem: null, pendingPullId: game.state === "draft" ? null : pullId,
       changedAt: changed(game, clock),
       toFix: game.toFix.filter(part => part !== "files") });
