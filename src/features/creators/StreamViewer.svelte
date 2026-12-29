@@ -88,7 +88,7 @@
       <div class="person">
         <Face name={creator} src={photo ?? undefined} />
         <div><strong>{creator}</strong>
-          <small>{status === "ended" ? w.wasOn(place) : w.on(place)}{#if status === "live" && watching !== null} · {words.feed.watching(short(watching))}{/if}</small>
+          <small>{status === "ended" ? w.wasOn(place) : w.on(place)}{#if status === "live" && watching !== null} · {words.feed.watching(short(watching), watching)}{/if}</small>
         </div>
         {#if onfollow}
           <FollowButton {following} state={pending === "failed" ? "failed" : pending ? "saving" : "rest"} onclick={onfollow} />

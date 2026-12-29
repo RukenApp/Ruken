@@ -27,7 +27,7 @@
     {/if}
     {#each fanClips.clips as clip (clip.id)}
       {@const href = clip.state === null ? resolve("/c/[post=id]", { post: clip.id }) : resolve("/studio/creator/clip/[post=id]", { post: clip.id })}
-      {@const line = clip.state === null ? creators.clip.watched(counts.format(clip.watched)) : creators.state[clip.state]}
+      {@const line = clip.state === null ? creators.clip.watched(counts.format(clip.watched), clip.watched) : creators.state[clip.state]}
       <div data-post={clip.state ?? "shown"}>
         <GameTile shape="tall" name={clip.name} maker={line} {href}>
           {#snippet picture()}

@@ -21,7 +21,8 @@ it("leaves no word empty and drops no value it is given", () => {
     const inputs = typeof value === "string" ? [] : Array.from({ length: value.length }, (_, i) => "value" + i);
     const text = typeof value === "string" ? value : value(...inputs);
     expect(text.trim(), at).not.toBe("");
-    for (const input of inputs) expect(text, at).toContain(input);
+    // A count comes twice: as it is written, and as the number its words go by.
+    for (const input of /numbers\.(?:people|times)$/.test(at) ? inputs.slice(0, 1) : inputs) expect(text, at).toContain(input);
   }
 });
 

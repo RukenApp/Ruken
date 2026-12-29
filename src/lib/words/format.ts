@@ -25,8 +25,9 @@ const CENTRAL = "America/Chicago";
 
 /** The Intl tag for a place, falling back to US English when the pair is not a real tag. */
 export function localeOf(place: Place): string {
-  const tag = place.country ? `${place.language}-${place.country}` : place.language;
   try {
+    // `pt-BR` says its country already.
+    const tag = place.country && !new Intl.Locale(place.language).region ? `${place.language}-${place.country}` : place.language;
     return Intl.getCanonicalLocales(tag)[0] ?? "en-US";
   } catch {
     return "en-US";

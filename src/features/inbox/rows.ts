@@ -1,3 +1,4 @@
+import { pickWords } from "../../lib/words/index.ts";
 import { pickHelpChatWords } from "../../lib/words/helpchat/index.ts";
 import { pickCreatorsWords, type CreatorsWords } from "../../lib/words/creators/index.ts";
 import { careLines, helpIn, type InboxWordsShape } from "../../lib/words/inbox/index.ts";
@@ -136,7 +137,7 @@ export function notice(row: InboxRow, asOf: string, w: InboxWordsShape, own: Pro
       const [icon, link] = told[about], { studio } = extra, { notice: of } = pickStudiosWords(w.locale);
       const team = studio && { hold: of.held(studio), hold_lifted: of.back(studio), strike: of.warned(studio) }[about as string], more = w.toldMore[about as keyof typeof w.toldMore];
       return item((team || (extra.banner ? w.toldBanner[about as keyof typeof w.toldBanner] : undefined)) ?? w.told[about],
-        [!team && studio && studio + ".", about === "appeal_changed" ? extra.reason && w.pickAgain : extra.reason && whyOf(about, extra.reason, w, own), more].filter(Boolean).join(" ") || undefined, !studio ? link : link ? link + "?as=" + row.targetId! : about === "hold" || about === "hold_lifted" || about.startsWith("appeal") ? "/studio/team/" + row.targetId! : null, icon, undefined, extra.strike);
+        [!team && studio && pickWords(w.locale).common.sentence(studio), about === "appeal_changed" ? extra.reason && w.pickAgain : extra.reason && whyOf(about, extra.reason, w, own), more].filter(Boolean).join(" ") || undefined, !studio ? link : link ? link + "?as=" + row.targetId! : about === "hold" || about === "hold_lifted" || about.startsWith("appeal") ? "/studio/team/" + row.targetId! : null, icon, undefined, extra.strike);
     }
     case "creator": {
       const { notice, broke, why } = pickCreatorsWords(w.locale);

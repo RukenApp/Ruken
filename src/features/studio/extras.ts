@@ -73,7 +73,7 @@ export function partsOf(parts: ExtraParts, w: SellingWords, language: string) {
 
 /** How many people bought it and, once their money is counted, what that made its maker. */
 export const soldLine = (sold: number, yours: number | undefined, { store }: SellingWords, language: string) => !sold ? store.fresh
-  : store.sold(makeFormat({ language }).number(sold)) + (yours === undefined ? "" : " · " + store.yours(cash(yours, language)));
+  : store.sold(makeFormat({ language }).number(sold), sold) + (yours === undefined ? "" : " · " + store.yours(cash(yours, language)));
 
 /** One row of the Store room: what it is, until when, and how many people bought it, or which question comes next. */
 export function rowOf(extra: MyExtra, w: SellingWords, language: string, yours?: number) {

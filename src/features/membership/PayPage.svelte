@@ -144,7 +144,7 @@
       {:else if drawn === "loading"}
         <CardForm now="loading" wallets={false} />
       {:else}
-        <Note>{w.zero} · {w.noCharge}. {w.test}</Note>
+        <Note>{common.sentence(w.zero + " · " + w.noCharge)} {w.test}</Note>
         <div bind:this={fields} onfocusout={event => { if (event.target instanceof HTMLInputElement && event.target.autocomplete === "cc-number") checked = true; }} oninput={() => { if (failed) fill(); }}>
           <CardForm bind:number bind:expires bind:code bind:name now={bad ? "wrong" : ready ? "filled" : "blank"}
             onwallet={choice => choice === "crypto" ? prepare(true) : pay(choice === "apple" ? "apple_pay" : "google_pay")} />

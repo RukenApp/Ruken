@@ -37,7 +37,7 @@
       {#if fans.live?.length || fans.clips.length}
         <div class="strip" data-pad-row="">
           {#each fans.live ?? [] as stream (stream.post)}
-            {@const line = stream.watching === null ? creators.places[stream.place] : feed.watching(counts(stream.watching))}
+            {@const line = stream.watching === null ? creators.places[stream.place] : feed.watching(counts(stream.watching), stream.watching)}
             <GameTile name={stream.name} maker={line} mark={{ kind: "live", word: feed.live }}
               onclick={() => visit(resolve("/c/[post=id]", { post: stream.post }))}>
               {#snippet picture()}{#if poster}<img loading="lazy" src={poster} alt="" />{/if}{/snippet}

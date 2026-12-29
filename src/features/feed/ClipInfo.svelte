@@ -36,7 +36,7 @@
   {/if}
   <div class="title">
     <h1><Button variant="plain" onclick={() => press("game")}><span>{item.name}</span>{#if item.playtestBadge}<span class="badge" role="img" aria-label={words.playtest.badge} title={words.playtest.badge}><Icon name="pad" /></span>{/if}</Button></h1>
-    {#if item.playing}<span role="img" aria-label={words.feed.playingNow(item.playing.toLocaleString(words.locale))} data-pulse="shown">{words.feed.playing(shortCount(words.locale)(item.playing))}</span>{/if}
+    {#if item.playing}<span role="img" aria-label={words.feed.playingNow(item.playing.toLocaleString(words.locale), item.playing)} data-pulse="shown">{words.feed.playing(shortCount(words.locale)(item.playing), item.playing)}</span>{/if}
   </div>
   {#if !failed}<p>{item.oneLine}</p>{/if}
   <PlayButton activateFirst overClip {kind}

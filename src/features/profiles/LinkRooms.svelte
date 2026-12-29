@@ -21,7 +21,7 @@
   let { links, link, where = false, initial }: {
     links?: EditorPage["links"]; link?: EditorPage["links"][number] | null; where?: boolean; initial?: EditorProblem;
   } = $props();
-  const { pageEditor: w, makerPage: errors, checks: c } = pickProfileWords(getWords().locale);
+  const { locale, common } = getWords(), { pageEditor: w, makerPage: errors, checks: c } = pickProfileWords(locale);
   const kinds = Object.entries(w.kinds).map(([value, title]) => ({ value, title }));
   const params = $derived({ link: link?.id ?? "add" });
   let title = $state(untrack(() => link?.title ?? ""));
@@ -60,7 +60,7 @@
           {#if check?.state === "held"}
             <div class="news"><StatePill kind="waiting" word={c.held} /></div>
           {:else if check}
-            <p class="news"><b>{c.link}.</b> {c.linkReasons[check.reason]}</p>
+            <p class="news"><b>{common.sentence(c.link)}</b> {c.linkReasons[check.reason]}</p>
             <div class="news"><LookAgainRoom kind="link" id={row.id} /></div>
           {/if}
           <div class="controls">

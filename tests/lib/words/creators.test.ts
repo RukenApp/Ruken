@@ -10,10 +10,12 @@ const creators = pickCreatorsWords(), desk = pickCreatorDeskWords();
 type Leaf = { at: string; value: string | ((...inputs: unknown[]) => string) };
 const leaves = (value: unknown, at: string): Leaf[] => typeof value !== "object" || value === null ? [{ at, value: value as Leaf["value"] }]
   : Object.entries(value).flatMap(([key, inner]) => leaves(inner, at ? `${at}.${key}` : key));
-/** Every word as it's read, with "value0", "value1" and so on where it takes something. */
-const read = (value: unknown, at = "") => leaves(value, at).map((leaf) => {
+/** Words whose second input is the number their form goes by, not something they say. */
+const COUNTED = /clip\.(?:watched|tapped|likes)$/;
+/** Every word as it's read, with "value0", "value1" and so on where it takes something. How long ago has its own test (grammar.test.ts). */
+const read = (value: unknown, at = "") => leaves(value, at).filter(leaf => leaf.at !== "feed.ago").map((leaf) => {
   const inputs = typeof leaf.value === "string" ? [] : Array.from({ length: leaf.value.length }, (_, i) => "value" + i);
-  return { at: leaf.at, inputs, text: typeof leaf.value === "string" ? leaf.value : leaf.value(...inputs) };
+  return { at: leaf.at, inputs: COUNTED.test(leaf.at) ? inputs.slice(0, 1) : inputs, text: typeof leaf.value === "string" ? leaf.value : leaf.value(...inputs) };
 });
 const people = read(creators), staff = read(desk);
 /** Where people read a word like this. */
@@ -34,7 +36,7 @@ it("leaves no word empty and drops no value it is given", () => {
 
 it("counts one thing as one", () => {
   const { tile, clip, maker, post } = creators;
-  expect([tile.count(1), tile.count(4), clip.watched("1"), clip.watched("2,310"), clip.tapped("1"), clip.tapped("184"), clip.likes("1"), clip.likes("96")]).toEqual([
+  expect([tile.count(1), tile.count(4), clip.watched("1", 1), clip.watched("2,310", 2310), clip.tapped("1", 1), clip.tapped("184", 184), clip.likes("1", 1), clip.likes("96", 96)]).toEqual([
     "1 fan clip", "4 fan clips", "Watched once", "Watched 2,310 times", "Play tapped once", "Play tapped 184 times", "1 like", "96 likes",
   ]);
   expect([0, 1, 12].map(maker.up)).toEqual(["None yet.", "1 clip is up.", "12 clips are up."]);

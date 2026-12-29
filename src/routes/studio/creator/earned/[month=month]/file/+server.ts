@@ -1,7 +1,7 @@
 import { gate } from "../../../../../../features/creators/creators.ts";
 import { moneyOn, StatementChanged, tellChanged, toMonth } from "../../../../../../features/money/money.ts";
 import { earnedMonth } from "../../../../../../features/money/store/creator-earned.ts";
-import { wantedLanguages } from "../../../../../../features/shell/languages.ts";
+import { languageOfRequest } from "../../../../../../features/shell/languages.ts";
 import { earnedFile } from "../../../../../../features/studio/studio.ts";
 import { pickMoneyWords } from "../../../../../../lib/words/money/index.ts";
 import type { RequestHandler } from "./$types";
@@ -16,7 +16,7 @@ export const GET: RequestHandler = async ({ locals, params, request, cookies }) 
   });
   if (page instanceof Response) return page;
   if (!page) return new Response(null, { status: 404, headers: noStore });
-  const w = pickMoneyWords([cookies.get("rk_lang") ?? "", ...wantedLanguages(request.headers.get("accept-language"))]);
+  const w = pickMoneyWords(languageOfRequest(request, cookies));
   const { name, body } = earnedFile(page, w);
   return new Response(body, { headers: { ...noStore, "content-type": "text/csv; charset=utf-8", "content-disposition": 'attachment; filename="' + name + '"' } });
 };

@@ -8,7 +8,6 @@
   import TextField from "../../../lib/ui/TextField.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickVersionWords } from "../../../lib/words/versions/index.ts";
-  import { ago } from "../../../lib/words/relative-time.ts";
   import { post, type Zip } from "../answers.ts";
   import ZipUpload from "./ZipUpload.svelte";
   import { called, type VersionRow } from "./called.ts";
@@ -55,7 +54,7 @@
       {#if live}<div class="group"><span class="hint">{w.have}</span><b>{called(live, getWords().locale)}</b></div>{/if}
       {#if git === "failed"}<p class="hint">{w.git}</p>
       {:else if git}
-        <div class="group"><span class="hint">{w.newest(next)}</span><b>{ago(now - Date.parse(git.at)) + (git.title ? ` · "${git.title}"` : "")}</b></div>
+        <div class="group"><span class="hint">{w.newest(next)}</span><b>{w.ago(now - Date.parse(git.at)) + (git.title ? ` · "${git.title}"` : "")}</b></div>
       {:else}<p class="hint">{w.noGit(next)}</p>{/if}
     </div>
     {#if !git}<ZipUpload {slug} bind:done bind:busy={going} />{/if}

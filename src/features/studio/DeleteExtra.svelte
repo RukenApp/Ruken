@@ -30,5 +30,5 @@
 </script>
 
 <Button variant="remove" state={off || busy ? "disabled" : "rest"} onclick={() => asking = true}>{label}</Button>
-<ConfirmCard bind:open={asking} question={label + "?"} line={studio.lost} yes={label} keep={studio.keep} danger error={problem || undefined}
+<ConfirmCard bind:open={asking} question={change ? words.removeChangeAsk : words.removeAsk} line={studio.lost} yes={label} keep={studio.keep} danger error={problem || undefined}
   state={busy ? "busy" : "rest"} busyWord={studio.saving} onyes={remove} />

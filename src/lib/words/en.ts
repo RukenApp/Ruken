@@ -1,3 +1,5 @@
+import type { Counted } from "./counts.ts";
+
 // Every word and spoken name the library's blocks use, in English (spec 2026-12-12, criterion 9). Slice 1's words
 // files for each language take this shape; a block never types a word of its own. The words are the approved
 // mockups' (docs/mockups/player/), which pass the drunk-grandma test.
@@ -63,7 +65,7 @@ export const words = {
     message:(name:string)=>`Play ${name} on Ruken`,
     ask:"Ruken keeps what you pick: likes, saves, reposts, your wishlist, the makers you follow, your feed settings and reports.",
     back:"Back to the feed",
-    playing:(people:string)=>`${people} playing`,playingNow:(people:string)=>`About ${people} people playing now`
+    playing:((people) => `${people} playing`) as Counted,playingNow:((people) => `About ${people} people playing now`) as Counted
   },
   settings: {
     help: "Help", about: "What is Ruken?", terms: "Terms",
@@ -184,6 +186,8 @@ export const words = {
     done: "Done",
     undo: "Undo",
     tryAgain: "Try again",
+    /** A line that has no full stop of its own, before another sentence. */
+    sentence: (line: string) => `${line}.`,
     sending: "Sending",
     saving: "Saving",
     loading: "Loading",

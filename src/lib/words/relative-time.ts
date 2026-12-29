@@ -1,8 +1,9 @@
-export function ago(ms: number) {
-  const minutes = Math.floor(ms / 60000);
-  if (minutes < 1) return "just now";
-  if (minutes < 60) return minutes === 1 ? "1 minute ago" : `${minutes} minutes ago`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 24) return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
-  return hours < 48 ? "yesterday" : `${Math.floor(hours / 24)} days ago`;
+/** How long ago, in a language's own words: "2 days ago", "yesterday". `justNow` is its word for under a minute. */
+export function agoIn(locale: string, justNow: string) {
+  return (ms: number) => {
+    const minutes = Math.floor(ms / 60_000), hours = Math.floor(minutes / 60);
+    if (minutes < 1) return justNow;
+    const written = new Intl.RelativeTimeFormat(locale, { numeric: "auto" });
+    return minutes < 60 ? written.format(-minutes, "minute") : hours < 24 ? written.format(-hours, "hour") : written.format(-Math.floor(hours / 24), "day");
+  };
 }

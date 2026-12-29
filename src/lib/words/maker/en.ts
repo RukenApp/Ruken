@@ -1,3 +1,5 @@
+import type { Counted } from "../counts.ts";
+
 const decisions = "We tell everyone on Fridays at noon New York time.";
 const videoSize = "Videos can be up to 30 MB.";
 
@@ -118,9 +120,9 @@ export const words = {
     see: "See it on Ruken", page: "Game page", pageHint: "About, what's new, clips, good to know",
     yours: "Make it yours", look: "Your colours, font and banner", numbers: "Numbers", testers: "Playtesters",
     visits: "See who comes back", invite: "Invite people to try your game",
-    off: (name: string) => "Take " + name + " off Ruken", take: "Take it off", keep: "Keep it on Ruken",
+    off: (name: string) => "Take " + name + " off Ruken", offAsk: (name: string) => "Take " + name + " off Ruken?", take: "Take it off", keep: "Keep it on Ruken",
     offHelp: "Players can't find it or play it until you put it back. Their saves and what they bought are kept. Anyone playing right now can finish.",
-    put: "Put it back on Ruken", putHelp: "Players can find it again. If anything changed, we'll check it first.",
+    put: "Put it back on Ruken", putAsk: "Put it back on Ruken?", putHelp: "Players can find it again. If anything changed, we'll check it first.",
     throw: (name: string) => "Throw " + name + " away?", lost: "Your answers and clips are deleted. This can't be undone.",
     held: (what: string) => "Your new " + what + " is waiting for a check. Players still see the old one until then.",
     heldAll: "Players still see the old version until we check your changes.", back: "Take it back", backAll: "Take all changes back",
@@ -131,7 +133,7 @@ export const words = {
     tellFollowers: "Tell my followers",
     tellFollowersHint: (studio: string) => `It goes to the inbox of people who follow ${studio}.`,
     post: "Post an update", title: "Title", changePost: "Change this update", picture: "Add a picture", onPage: "On the page",
-    delete: "Delete this update", deleteHelp: "It comes off the page at once.", body: "Tell players what changed. Keep it short.",
+    delete: "Delete this update", deleteAsk: "Delete this update?", deleteHelp: "It comes off the page at once.", body: "Tell players what changed. Keep it short.",
     rotating: "The feed takes turns with your clips. Use upright clips for phones and wide clips for computers.",
     minutes: (n: number) => n + " min", comparison: "Change from the previous period",
   },
@@ -356,7 +358,7 @@ export const words = {
   },
   inFeed: {
     title: "In the feed", playing: "Playing now", off: "Off. Turn it on to show how many are playing beside the name.",
-    on: (people: string) => `On. ${people} playing now. When fewer than 10 are playing, the mark hides.`,
+    on: ((people) => `On. ${people} playing now. When fewer than 10 are playing, the mark hides.`) as Counted,
     few: "On. Fewer than 10 playing now, so the mark hides.", unknown: "On. We couldn't count who's playing just now.",
   },
 } as const;

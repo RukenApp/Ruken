@@ -169,14 +169,14 @@
         <div class="counts" bind:this={counts}>
           {#each ["followers", "following"] as const as kind (kind)}
             {#if blocked || profile.privacy === "friends"}
-              <span><b>{profile.counts[kind]}</b> {people.follows[kind]}</span>
+              <span><b>{profile.counts[kind].toLocaleString(words.locale)}</b> {people.follows[kind](profile.counts[kind])}</span>
             {:else}
               <button type="button" data-list={kind} aria-haspopup="dialog" onclick={() => list = kind}>
-                <b>{profile.counts[kind]}</b> {people.follows[kind]}
+                <b>{profile.counts[kind].toLocaleString(words.locale)}</b> {people.follows[kind](profile.counts[kind])}
               </button>
             {/if}
           {/each}
-          <span><b>{profile.counts.reviews}</b> {people.page.reviews}</span>
+          <span><b>{profile.counts.reviews.toLocaleString(words.locale)}</b> {people.page.reviewCount(profile.counts.reviews)}</span>
         </div>
         {#if details?.oneLine}<p>{details.oneLine}</p>{/if}
       </div>
@@ -203,7 +203,7 @@
                     <div class="link" data-check={link.check.state}>
                       <b>{link.title}</b>
                       {#if link.check.state === "held"}{@render held()}
-                      {:else}<small>{copy.checks.link}. {copy.checks.linkReasons[link.check.reason]}</small>{/if}
+                      {:else}<small>{words.common.sentence(copy.checks.link)} {copy.checks.linkReasons[link.check.reason]}</small>{/if}
                     </div>
                   {:else}
                     <a class="link" href={resolve("/out/[link]", { link: link.id })} data-sveltekit-reload>
