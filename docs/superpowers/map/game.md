@@ -27,7 +27,7 @@ Only here:
 | **TalkThread** | the first post, then replies, replies to a reply one step in, likes, Reply box at the bottom | `#thread` (`.conv`, `.kid`) |
 | **FanRow** | who is live now, then fan clips; "Post a fan clip"; the maker sees the switch | `.tfc`, `.fans` |
 | **GameTile** | a small game picture with its name, used by "More from" and "More like this" | `.art` |
-| **VersionPicker** | "Which one?": every version open to you, then Play | `#edp` |
+| **VersionPicker** | "Which one?": every version open to you, then Play. Built as `VersionPick`, which loads with the first press of Play | `#edp` |
 | **GrownUpGate** | "This game is for grown-ups": I'm 18 or over, Go back | `#adult` |
 | **HelpAskCard** | "Get help from <maker>": pick what it's about, say what happened, send | `#helpp` |
 | **ThemeEditor** | "Make it yours": more colours, swap colours, title font, banner picture, Save my page | `.edit-panel` (`#edit`) |

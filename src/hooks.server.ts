@@ -10,7 +10,7 @@ import { version } from "$app/env";
 import { accountsOf, cookiePolicy, copyAuthCookies } from "./features/accounts/accounts.ts";
 import { gate, hideSignIn, isGoodAddress, signInPath } from "./features/creators/creators.ts";
 import { isStaffAccount, STAFF_HEADERS, STAFF_SIGN_IN, staffOf, staffRoute } from "./features/staff/staff.ts";
-import { actingAt, asStudio } from "./features/studios/studios.ts";
+import { actingAt, asStudio, historyOpen } from "./features/studios/studios.ts";
 import { premiumAccess } from "./features/membership/membership.ts";
 import { systemClock } from "./lib/clock.ts";
 import { machineRoute } from "./features/shell/machine-routes.ts";
@@ -175,7 +175,7 @@ const serve: Handle = async ({ event, resolve }) => {
   // Whatever answers this request can say it in the person's language from here on.
   await speak(languageOfRequest(event.request, event.cookies));
   event.locals.root = root;
-  const scope = databasePerRequest(client, afterAnswer);
+  const scope = databasePerRequest(client, afterAnswer, historyOpen(root));
   // A reset can check money history after the response has closed its database connection.
   // Give deferred auth work its own connection, opened only if it queries the database.
   const schedule = root.runInBackground;

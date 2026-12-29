@@ -50,7 +50,7 @@ export const LONGEST_SEARCH = 80;
  * their unit says what their line holds, and tests/features/staff/record-lines.test.ts fails until they do.
  */
 export const DID = {
-  "game.look": "played", "game.let_in": "gameIn", "game.send_back": "gameBack", "game.take_down": "tookDown", "game.store_off": "storeOff", "game.store_on": "storeOn",
+  "game.look": "played", "game.let_in": "gameIn", "game.send_back": "gameBack", "game.take_down": "tookDown", "game.store_off": "storeOff", "game.store_on": "storeOn", "game.move": "gameMoved",
   "listing.look": "played", "listing.accept": "gameIn", "listing.send_back": "gameBack",
   "report.game.leave_up": "leftUp", "report.game.take_down": "tookDown", "report.post.leave_up": "leftUp", "report.post.take_down": "tookDown", "report.post.open": "openedDown",
   "report.message.leave_up": "leftUp", "report.message.take_down": "tookDown", "report.page.leave_up": "leftUp", "report.page.take_down": "tookDown",
@@ -104,7 +104,7 @@ function reasonOf({ code, part }: RoomLine["reasons"][number], w: StaffWords, ki
     const said = reasonsFor(part as Fix["part"]).find(reason => reason.code === code)?.staff, named = own(pickMakerWords(w.locale).checks.parts, part)?.[0];
     return said && named && r.onPart(bare(said), named);
   }
-  if (kind === "extra" || kind === "achievement") return listingReasons(kind).find(reason => reason.code === code)?.staff;
+  if (kind === "extra" || kind === "achievement" || kind === "language" || kind === "edition") return listingReasons(kind).find(reason => reason.code === code)?.staff;
   // A page has the reasons members pick from, and a strike a list of its own. The same code can say something else about another thing.
   const first = kind === "page" ? pageReasons(w.locale) : kind === "account" ? w.standing.reasons : kind === "hold" ? pickMoneyWords(w.locale).held.reasons : {};
   return own<string>(first, code) ?? own(w.reasons, code) ?? own(w.held.reasons, code) ?? own(pickGetHelpWords(w.locale).report.reasons, code);

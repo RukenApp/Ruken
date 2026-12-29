@@ -9,8 +9,8 @@
   import { pickChangesWords } from "../../lib/words/changes/index.ts";
   import { post } from "./answers.ts";
 
-  let { open = $bindable(false), slug, award, by, sample = "", onback }: {
-    open?: boolean; slug: string; /** The achievement it is about, by its id. Nothing for the game itself. */ award?: string;
+  let { open = $bindable(false), slug, award, language, by, sample = "", onback }: {
+    open?: boolean; slug: string; /** The achievement it is about, by its id. */ award?: string; /** Or the language, by its code. With neither, it is the game itself. */ language?: string;
     /** Whose change it is. Null once they left the team. */ by: string | null; /** For the catalogue: what is typed. */ sample?: string; onback: () => void;
   } = $props();
   const MOST = 300;
@@ -26,7 +26,7 @@
     if (!letters || letters > MOST) { problem = letters ? w.wrong.long : w.wrong.why; return; }
     busy = true;
     try {
-      await post(`/api/make/${slug}/ok`, { say: "back", words, award }, w.page.failed);
+      await post(`/api/make/${slug}/ok`, { say: "back", words, award, language }, w.page.failed);
       words = "";
       open = false;
       onback();

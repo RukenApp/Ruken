@@ -91,6 +91,11 @@
 <Story asChild name="LinkComputerPage"><AppShell><LinkComputerPage {ask} /></AppShell></Story>
 <Story asChild name="LinkComputerPage warning"><AppShell><LinkComputerPage ask={{...ask, warning: words.linkComputer.warning("Texas, US")}} /></AppShell></Story>
 <Story asChild name="LinkComputerPage reads money, warning"><AppShell><LinkComputerPage ask={{...ask, warning: words.linkComputer.warning("Texas, US"), reads: pickMoneyPageWords().computer.reads}} /></AppShell></Story>
+<Story asChild name="LinkComputerPage for a studio"><AppShell><LinkComputerPage ask={{...ask, for: { id: "a".repeat(24), name: "Pixel Fern", role: "owner", own: false }}} picked="edit" /></AppShell></Story>
+<Story asChild name="LinkComputerPage for their own games"><AppShell><LinkComputerPage ask={{...ask, for: { id: "mia", name: "Mia", role: "owner", own: true }}} /></AppShell></Story>
+<Story asChild name="LinkComputerPage where they see numbers"><AppShell><LinkComputerPage ask={{...ask, for: { id: "a".repeat(24), name: "Pixel Fern", role: "numbers", own: false }}} /></AppShell></Story>
+<Story asChild name="LinkComputerPage approved with a role"><AppShell><LinkComputerPage {ask} result="yes" key /></AppShell></Story>
+<Story asChild name="LinkComputerPage too many keys"><AppShell><LinkComputerPage {ask} result="too_many_keys" /></AppShell></Story>
 <Story asChild name="LinkComputerPage manual"><AppShell><LinkComputerPage ask={null} /></AppShell></Story>
 <Story asChild name="LinkComputerPage approved"><AppShell><LinkComputerPage {ask} result="yes" /></AppShell></Story>
 <Story asChild name="LinkComputerPage refused"><AppShell><LinkComputerPage {ask} result="no" /></AppShell></Story>

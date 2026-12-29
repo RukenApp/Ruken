@@ -225,7 +225,7 @@ it("keeps one that is accepted while its maker reads their list in it, once", ()
   type Tx = Parameters<typeof acceptExtra>[0];
   const owner = await own(), extras = makingExtras(files, owner, clock), awards = makingAchievements(owner, { clock }), { id } = await extra(), { id: awardId } = await award();
   const cases: [string, string, () => Promise<{ id: string }[]>, (tx: Tx) => Promise<unknown>][] = [
-    ["ExtraDraft", id, extras.list, tx => acceptExtra(tx, id, at)], ["AchievementDraft", awardId, awards.list, tx => acceptAchievement(tx, awardId)]];
+    ["ExtraDraft", id, extras.list, tx => acceptExtra(tx, id, at)], ["AchievementDraft", awardId, awards.list, tx => acceptAchievement(tx, awardId, at)]];
   for (const [table, draft, list, accept] of cases) {
     // The list has read what is out and waits here for the drafts, and the yes is kept before it reads them.
     // Copied databases give a table the same number in each, so only this database's locks count.

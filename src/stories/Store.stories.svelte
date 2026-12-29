@@ -42,7 +42,7 @@
     state: "ready", name: "Moss Runner", slug: "moss-runner", maker, signedIn: true, needsCheck: false,
     about: "Run, jump and float through a mossy forest.", age: "age_7", marks: [], tags: ["Arcade"], controls: ["gamepad"],
     players: ["Single player"], languages: ["English"], released: new Date("2026-12-01T18:00Z"), bytes: 6250000, week: 528,
-    media: [{ kind: "picture", label: "First light", src: shot, poster: shot }], updates: [], achievements: [], more: [],
+    media: [{ kind: "picture", label: "First light", src: shot, poster: shot }], updates: [], achievements: [], versions: [], more: [],
   };
   const look = previewLook({ set: 263, order: [0, 1, 2, 3], font: "young" }, sets);
   const retry = () => new Promise<void>(() => {});

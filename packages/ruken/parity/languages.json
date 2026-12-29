@@ -1,0 +1,97 @@
+[
+  {
+    "id": "languages",
+    "browser": "List the languages a game's page is in, or is on its way to be in",
+    "command": "languages",
+    "mcp": "list_languages",
+    "endpoint": "GET /api/v1/games/<game>/languages",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "languages-show",
+    "browser": "Read a language line by line: the number of each line, its English, and what it is there",
+    "command": "languages show",
+    "mcp": "show_language",
+    "endpoint": "GET /api/v1/games/<game>/languages",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "languages-add",
+    "browser": "Add a language to a game's page by its code, like fr or pt-BR. Our AI writes a first try where it can. Else you write each line",
+    "command": "languages add",
+    "mcp": "add_language",
+    "endpoint": "POST /api/v1/games/<game>/languages",
+    "actions": [
+      "api/make/[game]/languages#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "languages-translate",
+    "browser": "Ask our AI for the lines that have no words yet, such as a new update's",
+    "command": "languages translate",
+    "mcp": "translate_language",
+    "endpoint": "POST /api/v1/games/<game>/languages/<language>/translate",
+    "actions": [
+      "api/make/[game]/languages/[language=language]/state#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "languages-say",
+    "browser": "Write or change one line, by the number it has in show_language. Players read it after a check",
+    "command": "languages say",
+    "mcp": "write_language_line",
+    "endpoint": "PATCH /api/v1/games/<game>/languages/<language>",
+    "actions": [
+      "api/make/[game]/languages/[language=language]#PATCH"
+    ],
+    "built": true
+  },
+  {
+    "id": "languages-looks-right",
+    "browser": "Say that a line our AI wrote is right, by its number. Do it only for a line you read",
+    "command": "languages looks-right",
+    "mcp": "approve_language_line",
+    "endpoint": "PATCH /api/v1/games/<game>/languages/<language>",
+    "actions": [
+      "api/make/[game]/languages/[language=language]#PATCH"
+    ],
+    "built": true
+  },
+  {
+    "id": "languages-send",
+    "browser": "Send a language for a check by a person at Ruken, once every line was looked at. If you can only edit, an Owner has to say yes first",
+    "command": "languages send",
+    "mcp": "send_language",
+    "endpoint": "POST /api/v1/games/<game>/languages/<language>/send",
+    "actions": [
+      "api/make/[game]/languages/[language=language]/state#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "languages-take-off",
+    "browser": "Take a language off a game's page at once. What you wrote stays, so you can send it again",
+    "command": "languages take-off",
+    "mcp": "take_language_off",
+    "endpoint": "POST /api/v1/games/<game>/languages/<language>/take-off",
+    "actions": [
+      "api/make/[game]/languages/[language=language]/state#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "languages-remove",
+    "browser": "Delete a new language, or the change to one that players read",
+    "command": "languages remove",
+    "mcp": "remove_language",
+    "endpoint": "DELETE /api/v1/games/<game>/languages/<language>",
+    "actions": [
+      "api/make/[game]/languages/[language=language]#DELETE"
+    ],
+    "built": true
+  }
+]

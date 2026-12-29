@@ -4,10 +4,10 @@ import { prisma } from "../../lib/server/db.ts";
 import { Prisma as values } from "../../lib/server/generated/prisma/browser.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
-import { closeStudio, heldAt, keptRole, mayOwn, notForGood, roleOf, saidReason, unsign, RESERVED_HANDLES, validHandle, type TeamRole } from "../accounts/accounts.ts";
+import { closeStudio, heldAt, keptRole, mayOwn, moveEdits, moveSends, notForGood, roleOf, saidReason, unsign, RESERVED_HANDLES, validHandle, type TeamRole } from "../accounts/accounts.ts";
 import { notApart } from "../people/people.ts";
-import { wantLabelLook } from "../record/record.ts";
-import { INVITES, STUDIOS_MOST, TEAM_CHANGES, TEAM_MOST, typedHandle, type HeldTeam, type Invitation, type Outcome, type StudioRow, type TeamView } from "./rules.ts";
+import { appendRecord, wantLabelLook } from "../record/record.ts";
+import { INVITES, STUDIOS_MOST, TEAM_CHANGES, TEAM_MOST, typedHandle, type HeldTeam, type Invitation, type MoveView, type Outcome, type Stays, type StudioRow, type TeamView } from "./rules.ts";
 
 type Tx = Prisma.TransactionClient;
 const CUSTODIAN = "ruken-custodian";
@@ -35,7 +35,7 @@ const up = (now: Date) => ({ user: { status: "active", holds: { none: heldAt(now
  * for someone who isn't on it, or who isn't an Owner when only one may do this, so an Owner who was just made less can't finish a press.
  * Nothing changes on the team of a studio that Ruken paused, but `paused` lets a press through there: leaving it.
  */
-function onTeam<T extends Outcome>(userId: string, studioId: string, needs: TeamRole | null, clock: Clock, change: (tx: Tx, me: { role: TeamRole }, now: Date) => Promise<T>, paused = false) {
+function onTeam<T extends Outcome<object, string>>(userId: string, studioId: string, needs: TeamRole | null, clock: Clock, change: (tx: Tx, me: { role: TeamRole }, now: Date) => Promise<T>, paused = false) {
   const now = at(clock);
   return prisma().$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${studioId} FOR NO KEY UPDATE`;
@@ -293,4 +293,61 @@ export async function studiosOf(userId: string, clock: Clock = systemClock): Pro
     { id: null, handle: me.makerPage?.handle ?? null, name: nameOf(me), photo: photoOf(me, now), role: null, games: games(userId), now: !teams.some(team => team.working && !team.studio.user.holds.length), paused: false },
     ...teams.map(({ studioId: id, role, edits, working, studio: { user } }) => ({ id, handle: user.makerPage?.handle ?? null, name: nameOf(user), photo: photoOf(user, now), role: roleOf({ role, edits }), games: games(id), now: working && !user.holds.length, paused: !!user.holds.length })),
   ];
+}
+
+const some = { take: 1, select: { id: true } } as const;
+/** All that says whether a game can move. Money stays with whoever made it, so a game that has any stays with it. */
+const settled = {
+  state: true, pendingSince: true, moneyIn: some, extraPurchases: some, statementLines: some, studioLines: some, moneyHolds: some, playDays: some,
+  // A sale on its way, and member play that no day has counted yet.
+  extras: { ...some, where: { checkouts: { some: { state: "paying" } } } }, playSessions: { ...some, where: { basis: "member" } },
+  poolShares: { ...some, where: { amountCents: { gt: 0 } } },
+} satisfies Prisma.GameSelect;
+type Settled = Prisma.GameGetPayload<{ select: typeof settled }>;
+
+/**
+ * Why a game stays where it is, if it does. While Ruken checks it, who made it is part of what is checked. With `pays`, members' play is shared
+ * out at the end of a month to whoever has the game by then, so one that was played stays too.
+ */
+function staysFor(game: Settled, pays: boolean): Stays | null {
+  if (game.state === "taken_down") return "down";
+  if (game.state === "waiting" || game.pendingSince) return "waiting";
+  const made = [game.moneyIn, game.extraPurchases, game.statementLines, game.studioLines, game.moneyHolds, game.poolShares, game.extras, ...pays ? [game.playDays, game.playSessions] : []];
+  return made.some(rows => rows.length) ? "money" : null;
+}
+
+/** Someone's own games, each with why it can't move, and the studios they are an Owner of. */
+export async function movable(userId: string, pays: boolean, clock: Clock = systemClock): Promise<MoveView> {
+  const [games, studios] = await Promise.all([
+    prisma().game.findMany({ where: { makerUserId: userId, state: { not: "thrown_away" } }, orderBy: [{ createdAt: "desc" }, { id: "asc" }], select: { slug: true, name: true, ...settled } }),
+    prisma().studioMember.findMany({ where: { userId, role: "owner", studio: up(at(clock)) }, orderBy: [{ joinedAt: "asc" }, { studioId: "asc" }],
+      select: { studioId: true, working: true, studio: { select: { user: { select: named } } } } }),
+  ]);
+  return {
+    games: games.map(({ slug, name, ...game }) => ({ slug, name, stays: staysFor(game, pays) })),
+    studios: studios.map(({ studioId: id, working, studio: { user } }) => ({ id, name: nameOf(user), now: working })),
+  };
+}
+
+/**
+ * Moves one of someone's own games into a studio they are an Owner of, for good, and they work there from then on. Only who made it changes, so
+ * its page, saves, reviews, versions and history stay. A key goes by who has a game, so keys for their own games stop opening it. It holds the studio and then the game, as every change to a team and its games does.
+ */
+export async function moveGame(userId: string, studioId: string, slug: string, pays: boolean, clock: Clock = systemClock): Promise<Outcome<object, Stays>> {
+  const said = await onTeam(userId, studioId, "owner", clock, async (tx, _, now): Promise<Outcome<object, Stays>> => {
+    // A sale holds the game too, so none can land between the look and the move.
+    const [row] = await tx.$queryRaw<{ id: string }[]>`SELECT id FROM "Game" WHERE slug = ${slug} AND "makerUserId" = ${userId} AND state <> 'thrown_away' FOR UPDATE`;
+    if (!row) return { problem: "gone" };
+    const stays = staysFor(await tx.game.findUniqueOrThrow({ where: { id: row.id }, select: settled }), pays);
+    if (stays) return { problem: stays };
+    await tx.game.update({ where: { id: row.id }, data: { makerUserId: studioId } });
+    await moveSends(tx, row.id, studioId, now);
+    await moveEdits(tx, row.id, userId, now);
+    // The game names only who has it now, so this is all that says who had it before, for a case about something from then.
+    await appendRecord(tx, { actor: "system", at: now, action: "game.move", room: "games", subjectKind: "game", subjectId: row.id, detail: { from: userId, to: studioId } });
+    return { done: true };
+  });
+  // It has moved by now, so a failure here is no failure of the move. The page they go to names the studio itself.
+  if ("done" in said) await workIn(userId, studioId, clock).catch(() => undefined);
+  return said;
 }

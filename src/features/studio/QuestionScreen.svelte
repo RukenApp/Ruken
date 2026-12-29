@@ -19,15 +19,16 @@
   import FactsQuestion from "./FactsQuestion.svelte";
   import ContentQuestion from "./ContentQuestion.svelte";
   import WhenQuestion from "./WhenQuestion.svelte";
+  import type { MyEdition } from "./versions/edition.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
   let {
-    visit = (path: string) => location.assign(path), question, initial = {}, projects = [], today = "",
+    visit = (path: string) => location.assign(path), question, initial = {}, projects = [], editions, today = "",
     agreed = false, onechange = false, returnTo = "", confirm = false, as = "me", edits = false,
   }: {
     visit?: (path: string) => void;
-    question: QuestionId; initial?: Initial; projects?: Project[]; today?: string;
+    question: QuestionId; initial?: Initial; projects?: Project[]; /** For the files question: the versions players pick beside this one. */ editions?: MyEdition[] | null; today?: string;
     agreed?: boolean; onechange?: boolean; returnTo?: string; confirm?: boolean; /** Whose a new game is: a studio, or `me`. */ as?: string; /** They can edit a studio's game: its files and the agreement are an Owner's. */ edits?: boolean;
   } = $props();
   const { questions: q, studio: w, gameFiles } = pickMakerWords(getWords().locale);
@@ -130,7 +131,7 @@
     {:else if question === "line"}
       <TextField label={w.line} bind:value={form.oneLine} hint={w.under + " " + w.letters([...form.oneLine].length, 60)} />
     {:else if question === "files"}
-      <FilesQuestion bind:form {projects} {saving} copied={!needsCopy} problem={copyProblem} bind:sending={uploading} />
+      <FilesQuestion bind:form {projects} {editions} {saving} copied={!needsCopy} problem={copyProblem} bind:sending={uploading} />
     {:else if question === "clips"}
       <ClipsQuestion {slug} bind:busy={uploading} />
     {:else if question === "about"}

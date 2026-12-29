@@ -15,6 +15,8 @@
   import SignInAskCard from "../../lib/ui/SignInAskCard.svelte";
   import GameTop, { type GameControls } from "./GameTop.svelte";
   import LazyGrownUpGate from "./LazyGrownUpGate.svelte";
+  import LazyCard from "./LazyCard.svelte";
+  import { loadVersionPick } from "./load-gate.ts";
   import AchievementsList from "./AchievementsList.svelte";
   import UpdatesList from "./UpdatesList.svelte";
   import Later from "../../lib/ui/Later.svelte";
@@ -53,14 +55,27 @@
     return file;
   });
   let language = $state(false);
+  let picking = $state(false), version = $state<string | null>(null);
   let share = $state(false), ask = $state(""), moving = $state(false);
   const offline = $derived(game.state === "offline" || (frame && frame.now !== "on"));
   const path = $derived(game.state === "ready" ? "/g/" + game.slug : "");
   const shown = $derived(offline ? "offline" : gate ? "adult-gate" : game.state);
   let top: GameTop | undefined = $state();
+  const start = $derived(game.state === "ready" ? playAddress(game.slug, { by, version }) : "");
+  /** With more than one version open to them, Play asks which first. */
+  function press() {
+    version = null;
+    if (game.state === "ready" && game.versions.length) picking = true;
+    else void play();
+  }
+  function choose(code: string | null) {
+    picking = false;
+    version = code;
+    void play();
+  }
   async function play(verified = false) {
     if (game.state !== "ready") return;
-    if (!game.signedIn) ask = playAddress(game.slug, { by });
+    if (!game.signedIn) ask = start;
     else if (game.needsCheck && !verified) gate = "start";
     else {
       if (moving) return;
@@ -69,7 +84,7 @@
       await tick();
       await top?.grow();
       moving = false;
-      visit?.(playAddress(game.slug, { by }));
+      visit?.(start);
     }
   }
   function shouldRestoreFocus() {
@@ -80,7 +95,7 @@
     if (gate && result) ondismiss?.();
     gate = undefined;
     ask = "";
-    share = false;
+    share = picking = false;
     if (shouldRestoreFocus())
       void tick().then(() => {
         if (document.querySelector("dialog[open]")) {
@@ -136,11 +151,11 @@
     {:else}
       <main class="bento" inert={reporting && reportHere}>
         {#if game.banner}<img class="banner" src={game.banner} alt="" />{/if}
-        <GameTop {...controls} bind:this={top} {notes} {badge} {soon} {picked} {game} {moving} paused={!!asking || reporting || editing || !!gate || share || !!ask || language} onplay={() => { restoreShare = false; void play(); }}
+        <GameTop {...controls} bind:this={top} {notes} {badge} {soon} {picked} {game} {moving} paused={!!asking || reporting || editing || !!gate || share || picking || !!ask || language} onplay={() => { restoreShare = false; press(); }}
           onshare={openShare} onedit={() => visit?.("/make/" + game.slug)}
           ontag={tag => visit?.("/search?q=" + encodeURIComponent(tag))} />
         <div class="column">
-          <Tile title={w.about}><p>{game.about}</p></Tile>
+          <Tile title={w.about}><p lang={game.aboutIn} dir={game.aboutIn ? "auto" : undefined}>{game.about}</p></Tile>
           {@render reviews?.()}
           {#if !store}{@render news()}{/if}
         </div>
@@ -181,6 +196,11 @@
       {/if}
       {@render feedback?.()}
       {#if share}{@render sendCard?.(close, () => { share = false; ask = path; })}{/if}
+      {#if picking}
+        <LazyCard load={loadVersionPick} title={words.play.play} onclose={close}>
+          {#snippet children(VersionPick)}<VersionPick {game} onclose={close} onpick={choose} />{/snippet}
+        </LazyCard>
+      {/if}
       {#if ask}
         <SignInAskCard open onclose={close}
           onsignin={() => visit?.("/sign-in?next=" + encodeURIComponent(ask))}

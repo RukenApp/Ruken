@@ -1,8 +1,11 @@
 import achievements from "../parity/achievements.json" with { type: "json" };
+import languages from "../parity/languages.json" with { type: "json" };
 import extras from "../parity/extras.json" with { type: "json" };
 import inbox from "../parity/inbox.json" with { type: "json" };
 import kit from "../parity/kit.json" with { type: "json" };
+import keys from "../parity/keys.json" with { type: "json" };
 import studios from "../parity/studios.json" with { type: "json" };
+import notices from "../parity/notices.json" with { type: "json" };
 import talks from "../parity/talks.json" with { type: "json" };
 import reviews from "../parity/reviews.json" with { type: "json" };
 import { createInterface } from "node:readline";
@@ -10,6 +13,7 @@ import { readKey } from "../lib/settings.js";
 import { mcp as words } from "../words/mcp.js";
 import account from "../parity/account.json" with { type: "json" };
 import games from "../parity/games.json" with { type: "json" };
+import picks from "../parity/picks.json" with { type: "json" };
 import github from "../parity/github.json" with { type: "json" };
 import page from "../parity/page.json" with { type: "json" };
 import media from "../parity/media.json" with { type: "json" };
@@ -28,17 +32,23 @@ const inputs = {
   "extras picture": "game code file", "extras send": "game code", "extras take-off": "game code", "extras put-back": "game code", "extras remove": "game code",
   achievements: "game", "achievements add": "game name --code --how --secret", "achievements change": "game code --name --newCode --how --secret",
   "achievements send": "game code", "achievements retire": "game code confirm", "achievements remove": "game code",
+  languages: "game", "languages show": "game language", "languages add": "game language", "languages translate": "game language", "languages say": "game language line words",
+  "languages looks-right": "game language line", "languages send": "game language", "languages take-off": "game language", "languages remove": "game language",
   kit: "game", "kit add": "game kind name --better --code", "kit stop": "game kind code confirm",
   inbox: "game", "inbox read": "game thread", "inbox answer": "game thread --words", "inbox report": "game thread message --reason --note",
   reviews: "game", "reviews answer": "game review words", "reviews report": "game review reason --note",
   talks: "game", "talks start": "game title --body", "talks pin": "game talk on?",
   "talks close": "game talk on?", "talks report": "game talk reason --note",
   studios: "", "studios use": "studio", team: "", "team invite": "handle role?", "team take-back": "handle", "team remove": "handle",
-  changes: "game?", "changes ok": "game", "changes send-back": "game words --achievement",
+  changes: "game?", "changes ok": "game", "changes send-back": "game words --achievement --language",
+  keys: "", "keys remove": "name", history: "game? --before", "history undo": "change",
+  notices: "", "notices set": "kind on",
   invites: "", "invites yes": "studio", "invites no": "studio",
   whoami: "", games: "", new: "name", game: "game", set: "game question value --note --marks",
   files: "game repo --branch --folder", "files list": "game", video: "game shape file",
   "keep-old": "game part", send: "game", update: "game", versions: "game", "versions use": "game version", "player-count": "game on",
+  picks: "game", "picks add": "game name --says --grownUps", "picks change": "game code --name --says", "picks files": "game code repo --branch --folder",
+  "picks content": "game code value --note", "picks send": "game code", "picks throw-away": "game code confirm",
   "take-off": "game confirm", "put-back": "game", "look-again": "game words", "delete-files": "game confirm",
   github: "", repos: "", branches: "repo",
   clips: "game shape", "clips add": "game shape file", "clips remove": "game shape position",
@@ -64,7 +74,7 @@ function tool(row) {
     optional: (token.startsWith("--") && !["--words", "--reason"].includes(token)) || token.endsWith("?"),
   }));
   const properties = Object.fromEntries(fields.map(({ key }) => [key, {
-    type: ["new", "on", "tellFollowers", "secret"].includes(key) ? "boolean" : ["position", "set", "line"].includes(key) ? "integer"
+    type: ["new", "on", "tellFollowers", "secret", "grownUps"].includes(key) ? "boolean" : ["position", "set", "line"].includes(key) ? "integer"
       : key === "value" ? ["string", "boolean", "integer", "object", "array"] : "string",
   }]));
   if (row.command === "page set") Object.assign(properties, {
@@ -79,7 +89,7 @@ function tool(row) {
   return { command: row.command, fields, spec: { name: row.mcp, description: row.browser, inputSchema } };
 }
 
-const tools = [...account, ...games, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...money, ...inbox, ...talks, ...reviews, ...extras, ...achievements, ...kit, ...studios]
+const tools = [...account, ...games, ...picks, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...money, ...inbox, ...talks, ...reviews, ...extras, ...achievements, ...languages, ...kit, ...studios, ...keys, ...notices]
   .filter(row => row.command !== "look banner" && row.mcp && !("browserOnly" in row && row.browserOnly)).map(tool);
 
 /** @param {string} text */
@@ -118,8 +128,8 @@ async function call(main, ctx, params) {
       argv.push("--tell-followers", value ? "on" : "off");
       continue;
     }
-    if (key === "secret") {
-      argv.push("--secret", value ? "yes" : "no");
+    if (key === "secret" || key === "grownUps") {
+      argv.push(key === "secret" ? "--secret" : "--grown-ups", value ? "yes" : "no");
       continue;
     }
     // `code` already says which one to change.

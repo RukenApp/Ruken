@@ -6,6 +6,7 @@
   import StatePill from "../../lib/ui/StatePill.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickChangesWords } from "../../lib/words/changes/index.ts";
+  import { pickLanguagesWords } from "../../lib/words/gamelanguages/index.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { pickTryWords } from "../../lib/words/tries/index.ts";
@@ -18,17 +19,21 @@
   import type { FanSetting } from "../creators/creators.browser.ts";
   import type { Closed } from "./extras.ts";
   import { pickVersionWords } from "../../lib/words/versions/index.ts";
+  import { pickEditionWords } from "../../lib/words/editions/index.ts";
+  import { EDITION_LOOKS, type MyEdition } from "./versions/edition.ts";
   import RoomTile from "./RoomTile.svelte";
   import { release, type Asked, type Game } from "./rooms.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
-  let { game, asked = null, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, pulse, fans, fanQuestion, testing = true, trying = false, version, played, reviews, talks }: {
+  let { game, asked = null, waiting, reason, byAi = false, look, confirm, store = { selling: 0, waiting: 0, closed: null }, awards, languages, pulse, fans, fanQuestion, testing = true, trying = false, version, editions = [], played, reviews, talks }: {
     /** How many people played in the last 7 days. Null when that is under 10, and nothing when it wasn't counted. */ played?: number | null;
     /** `fresh` came in the last 7 days and waits for their answer. Null when they didn't load. */
     reviews?: { mean: number | null; count: number; fresh: number } | null; talks?: { count: number; fresh: number } | null;
     /** What the version players have is called. */
     version?: string | null;
+    /** The versions players pick beside the one for everyone. */
+    editions?: MyEdition[];
     fans?: FanSetting;
     /** What an Owner is asked about it, for a studio's team. */
     asked?: Asked;
@@ -41,6 +46,8 @@
     store?: { selling: number; waiting: number; closed: Closed } | null;
     /** How many achievements players can earn, and how many wait for a check. Null when they didn't load, and nothing while no game may have one. */
     awards?: { live: number; waiting: number } | null;
+    /** How many languages its page is in, of all its maker added. Null when they didn't load. */
+    languages?: { on: number; all: number } | null;
     /** What the feed shows of how many are playing now. Nothing while the owner hasn't opened that, and when it didn't load. */
     pulse?: Pulse;
     game: Game; waiting?: string | null; reason?: string | null; /** A machine sent it back last, so no person has looked yet. */ byAi?: boolean; /** Where the ask to look again stands. */ look?: AppealState | null; confirm?: "take-off" | "throw-away";
@@ -52,7 +59,7 @@
   const { rooms: r, studio: w, social } = pickMakerWords(locale);
   const { store: selling, achievements, kit } = pickSellingWords(locale);
   const { list: versions } = pickVersionWords(locale);
-  const t = pickTryWords(locale);
+  const t = pickTryWords(locale), spoken = pickLanguagesWords(locale), picks = pickEditionWords(locale);
   const whole = new Intl.NumberFormat(locale), score = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const base = $derived("/make/" + game.slug);
   const visits = $derived(played === undefined ? r.visits : played === null ? r.playedFew : r.played(whole.format(played), played));
@@ -61,14 +68,15 @@
   const sells = $derived(["bag", selling.title, !store ? selling.failed : store.closed ? selling[store.closed] : selling.tile(store.selling, store.waiting), base + "/store"] as const);
   const earns = $derived(awards === undefined ? [] : [["star", achievements.title, !awards ? achievements.failed : view === "off" ? achievements.gameOff
     : achievements.tile(awards.live, awards.waiting), base + "/achievements"]] as const);
+  const speaks = $derived(languages === undefined ? [] : [["globe", spoken.title, !languages ? spoken.failed : spoken.tile(languages.on, languages.all), base + "/languages"]] as const);
   const uses = $derived(["code", kit.title, awards === undefined ? kit.tileClosed : kit.tile, base + "/kit"] as const);
   /** Its store, its files and taking it off are an Owner's. */
   const edits = $derived(!!asked?.edits);
   /** Only an Owner answers a review, so nobody else is told how many wait. */
   const unanswered = $derived(edits ? 0 : reviews?.fresh ?? 0);
   const tries = $derived(trying && !edits ? [["play", t.title, t.hint, base + "/try"] as const] : []);
-  /** While a new game waits, and while it is off, only its try link, its store, its achievements and the kit have something to open. */
-  const rooms = $derived(view === "waiting" || view === "off" ? [...tries, ...edits ? [] : [sells], ...earns, uses] : [
+  /** While a new game waits, and while it is off, only its try link, its store, its achievements, its languages and the kit have something to open. */
+  const rooms = $derived(view === "waiting" || view === "off" ? [...tries, ...edits ? [] : [sells], ...earns, ...speaks, uses] : [
     ...tries,
     ["edit", r.page, r.pageHint, base + "/page"],
     ["taste", r.yours, r.look, "/g/" + game.slug + "?edit=1"],
@@ -80,6 +88,7 @@
     ] as const : [],
     ...edits ? [] : [sells],
     ...earns,
+    ...speaks,
     uses,
     ...testing && !edits ? [["pad", r.testers, r.invite, base + "/playtesters"]] as const : [],
   ] as const);
@@ -99,6 +108,12 @@
         {#if game.state === "live"}
           <p class="hint">{game.soon ? r.wishlist : r.find}</p>
           <a class="act main big" href={resolve("/g/[slug]", { slug: game.slug })}><Icon name="play" />{r.see}</a>
+        {/if}
+        {#if editions.length}
+          <ul class="picks" aria-label={picks.card.title} data-picks>
+            <li><b>{picks.card.everyone}</b><StatePill kind="live" word={picks.page.live} /></li>
+            {#each editions as one (one.code)}<li><b>{one.name}</b><StatePill kind={EDITION_LOOKS[one.state]} word={{ draft: picks.page.draft, waiting: picks.page.waiting, sent_back: picks.page.sentBack, live: picks.page.live }[one.state]} /></li>{/each}
+          </ul>
         {/if}
       </div>
     </div>
@@ -141,6 +156,8 @@
 </section>
 
 <style>
+  .picks { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-4); margin: 0; padding: 0; list-style: none; }
+  .picks li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); min-width: 0; }
   /* The game's own picture, out of focus behind the whole page. The felt over it keeps every word readable on any picture. */
   .behind { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; }
   .behind img { width: 100%; height: 100%; object-fit: cover; filter: var(--clip-dim); transform: scale(var(--clip-blur-scale)); }

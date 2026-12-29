@@ -1,10 +1,10 @@
 import { createHash } from "node:crypto";
-import { prisma } from "../../lib/server/db.ts";
+import { keepsHistory, prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
-import { GameError, gamesRepository, hasPlayable, type MakerGame } from "../games/games.ts";
+import { GameError, gamesRepository, hasPlayable, noteOut, noteThings, noteYes, type GameStore, type MakerGame, type Thing } from "../games/games.ts";
 import { DAY_TIMES_MAX, FORGET_MS } from "./limits.ts";
 import type { SignalKind } from "./ports.ts";
 
@@ -105,11 +105,20 @@ async function achievementsIn(tx: Prisma.TransactionClient, gameId: string) {
 }
 
 /** The same, all as it was at one moment, so one that is accepted meanwhile is in it once. */
+/** What a game's history says of an achievement. */
+export const saidOf = ({ title: name, description: how, hidden: secret }: { title: string; description: string | null; hidden: boolean }) => ({ name, how, secret });
+const thingsIn = ({ listed, fresh }: Awaited<ReturnType<typeof achievementsIn>>): Thing[] => [
+  ...listed.map(({ change, retired, ...award }) => ({ id: award.id, name: (change ?? award).title, said: { ...saidOf(change ?? award), off: retired }, out: { ...saidOf(award), off: retired } })),
+  ...fresh.map(draft => ({ id: draft.id, name: draft.title, said: { ...saidOf(draft), off: false }, out: null }))];
+
 export const achievementsFor = (gameId: string) => prisma().$transaction(tx => achievementsIn(tx, gameId), { isolationLevel: "RepeatableRead" });
 
 function achievementStore(tx: Prisma.TransactionClient, gameId: string) {
   return {
     all: () => achievementsIn(tx, gameId),
+    things: async () => thingsIn(await achievementsIn(tx, gameId)),
+    /** Someone sends one, so they said yes to it. */
+    saidYes: (game: MakerGame, subjectId: string) => noteYes(tx, game, game.hand, subjectId),
     /** The one that is out and what is being worked on: the change beside it, or a new one. A change always keeps its code. */
     async achievementBy(which: WhichAchievement) {
       const listed = await tx.gameAchievement.findFirst({ where: { gameId, ...which }, select: { ...answers, retired: true } });
@@ -145,6 +154,8 @@ function achievementStore(tx: Prisma.TransactionClient, gameId: string) {
     async dropDraft(id: string) {
       await tx.achievementDraft.delete({ where: { id } });
     },
+    /** Puts words back that a person had let in before. */
+    async putBack(id: string, data: Partial<AchievementAnswers>) { await tx.gameAchievement.update({ where: { id }, data }); },
     async retire(id: string) {
       await tx.gameAchievement.update({ where: { id }, data: { retired: true } });
     },
@@ -175,17 +186,22 @@ function signalStore(tx: Prisma.TransactionClient, gameId: string) {
  * Runs one change to what a maker lists with their game's row held, so the codes and the rows it looks at can't move
  * meanwhile. Only the game's own maker gets here, and nobody makes one for Ruken's own games.
  */
-async function changing<T>(owner: MakerGame, work: (tx: Prisma.TransactionClient, gameId: string) => Promise<T>): Promise<T> {
+async function changing<T>(owner: MakerGame, work: (tx: Prisma.TransactionClient, gameId: string, games: GameStore) => Promise<T>): Promise<T> {
   if (owner.makerUserId === "ruken-custodian") throw new GameError(w.missing, 404);
-  return gamesRepository(undefined, undefined, owner.hand).locked(owner.slug, owner.makerUserId, async (_, tx) => {
+  return gamesRepository(undefined, undefined, owner.hand).locked(owner.slug, owner.makerUserId, async (games, tx) => {
     const { id, state } = await tx.game.findUniqueOrThrow({ where: { slug: owner.slug }, select: { id: true, state: true } });
     if (id !== owner.id) throw new GameError(w.missing, 404);
     if (state === "taken_down") throw new GameError(w.locked);
-    return work(tx, id);
+    return work(tx, id, games);
   });
 }
-export const changingAchievements = <T>(owner: MakerGame, work: (kept: AchievementStore) => Promise<T>) =>
-  changing(owner, (tx, gameId) => work(achievementStore(tx, gameId)));
+export const changingAchievements = <T>(owner: MakerGame, at: Date, work: (kept: AchievementStore, games: GameStore) => Promise<T>, undoesId?: number) =>
+  changing(owner, async (tx, gameId, games) => {
+    const was = keepsHistory() ? thingsIn(await achievementsIn(tx, gameId)) : [], done = await work(achievementStore(tx, gameId), games);
+    if (undoesId) await games.undid(undoesId, at);
+    if (keepsHistory()) await noteThings(tx, owner, owner.hand, "achievement", was, thingsIn(await achievementsIn(tx, gameId)), at, undoesId);
+    return done;
+  });
 export const changingSignals = <T>(owner: MakerGame, work: (kept: ReturnType<typeof signalStore>) => Promise<T>) =>
   changing(owner, (tx, gameId) => work(signalStore(tx, gameId)));
 
@@ -193,10 +209,11 @@ export const changingSignals = <T>(owner: MakerGame, work: (kept: ReturnType<typ
  * Puts out a draft that a person at Ruken accepted, and deletes it. Whoever calls holds its game and has checked it. A new
  * achievement keeps the draft's id, so its address stays. A changed one keeps its place, and whoever earned it keeps it.
  */
-export async function acceptAchievement(tx: Prisma.TransactionClient, id: string) {
+export async function acceptAchievement(tx: Prisma.TransactionClient, id: string, at: Date) {
   const { gameId, achievementId, code, title, description, hidden } = await tx.achievementDraft.findUniqueOrThrow({ where: { id } });
   if (description === null) throw new Error("An achievement that was sent is whole");
   await tx.achievementDraft.delete({ where: { id } });
+  await noteOut(tx, gameId, at, achievementId ?? id);
   if (achievementId) {
     await tx.gameAchievement.update({ where: { id: achievementId }, data: { title, description, hidden } });
     return;

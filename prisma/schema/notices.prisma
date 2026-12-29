@@ -1,0 +1,23 @@
+// Migration 20261231180000_slice4b_notices.
+
+/// What a maker picked under "What we tell you about", and when we last emailed them. Nobody has a row until they pick something or are
+/// emailed, and then each default counts. One for a person, whichever studios they own. It goes with their account.
+model MakerNotices {
+  userId    String    @id
+  help      Boolean   @default(true)
+  reports   Boolean   @default(true)
+  checks    Boolean   @default(true)
+  oks       Boolean   @default(true)
+  reviews   Boolean   @default(true)
+  sales     Boolean   @default(true)
+  team      Boolean   @default(true)
+  talks     Boolean   @default(false)
+  /// When they last picked something.
+  changedAt DateTime? @db.Timestamptz
+  /// Everything told within the hour was told up to here.
+  soonAt    DateTime? @db.Timestamptz
+  /// The same for what is told once a day.
+  dailyAt   DateTime? @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+}

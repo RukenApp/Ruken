@@ -47,7 +47,7 @@
   :global(.rk-choice) { display: flex; align-items: center; gap: var(--space-3); min-height: var(--target); padding: var(--space-3) var(--space-4); border: 0; border-radius: var(--radius-field); background: var(--felt-raised); color: var(--chalk); text-align: left; cursor: pointer; font: var(--weight-text) var(--text-md) / var(--line-tight) var(--font-text); }
   :global(.rk-choice[data-state="checked"]) { background: var(--felt-deep); color: var(--pay-light); }
   :global(.rk-choice[data-disabled]) { background: none; color: var(--sage); cursor: default; }
-  .words { flex: 1; display: grid; gap: var(--space-1); }
+  .words { flex: 1; display: grid; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
   b { font-weight: var(--weight-strong); }
   small { color: var(--sage); font-size: var(--text-sm); }
 </style>

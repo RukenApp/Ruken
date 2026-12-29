@@ -32,10 +32,10 @@ export function gameAddress(deps: Omit<PlaySettings, "rateLimiter">, publicId: s
 
 export async function startPlay(
   deps: PlaySettings & { repository: PlayRepository; clock: Clock },
-  input: { slug: string; viewer: PlayViewer | null; clientAddress: string },
+  input: { slug: string; viewer: PlayViewer | null; clientAddress: string; /** The version they picked, beside the one for everyone. */ version?: string | null },
 ) {
   const { repository, clock } = deps;
-  const found = await repository.gameBySlug(input.slug);
+  const found = await repository.gameBySlug(input.slug, input.version);
   if (!found) return { refused: "missing" } as const;
   const decision = mayPlay(found, input.viewer, new Date(clock.epochMs()));
   if ("refused" in decision) return decision;

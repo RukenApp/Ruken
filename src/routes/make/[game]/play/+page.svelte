@@ -15,7 +15,8 @@
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
   const words = getWords(), w = pickStoreWords(words.locale);
-  const back = () => goto(resolve(data.fromTry ? "/make/[game]/try" : "/make/[game]/check", { game: data.slug }), { replace: true });
+  const back = () => data.version ? goto(resolve("/make/[game]/versions/[edition]", { game: data.slug, edition: data.version }), { replace: true })
+    : goto(resolve(data.fromTry ? "/make/[game]/try" : "/make/[game]/check", { game: data.slug }), { replace: true });
   $effect(() => {
     if (data.gate?.initial !== "waiting") return;
     const poll = setInterval(() => void invalidateAll(), 3000);

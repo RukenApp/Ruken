@@ -20,6 +20,7 @@ import { COVERED_SINCE } from "../../src/features/kit/kit.ts";
 import { MemoryFileStore } from "../support/memory-file-store.ts";
 import { TestClock } from "../support/test-clock.ts";
 import { createFakeLinkChecker } from "../../src/lib/server/link-check.ts";
+import { createOffTranslator } from "../../src/lib/server/translator.ts";
 import { createOffLooker } from "../../src/lib/server/looker.ts";
 import { createFakePictureChecker } from "../../src/lib/server/picture-check.ts";
 import { holdingPictures } from "../support/holding-pictures.ts";
@@ -81,12 +82,18 @@ import * as achievements from "../../src/routes/api/v1/games/[game]/achievements
 import * as achievement from "../../src/routes/api/v1/games/[game]/achievements/[code]/+server.ts";
 import * as signals from "../../src/routes/api/v1/games/[game]/signals/+server.ts";
 import { DELETE as stopSignal } from "../../src/routes/api/v1/games/[game]/signals/[kind]/[code]/+server.ts";
+import * as languages from "../../src/routes/api/v1/games/[game]/languages/+server.ts";
+import * as language from "../../src/routes/api/v1/games/[game]/languages/[language=language]/+server.ts";
+import { POST as languageAction } from "../../src/routes/api/v1/games/[game]/languages/[language=language]/[action]/+server.ts";
 import { POST as achievementState } from "../../src/routes/api/v1/games/[game]/achievements/[code]/state/+server.ts";
 
 import { POST as startZip } from "../../src/routes/api/v1/games/[game]/zip/+server.ts";
 import * as zipUpload from "../../src/routes/api/v1/games/[game]/zip/[upload]/+server.ts";
 import { PUT as zipPart } from "../../src/routes/api/v1/games/[game]/zip/[upload]/[piece=piece]/+server.ts";
 import * as versions from "../../src/routes/api/v1/games/[game]/versions/+server.ts";
+import * as picks from "../../src/routes/api/v1/games/[game]/picks/+server.ts";
+import * as pick from "../../src/routes/api/v1/games/[game]/picks/[pick]/+server.ts";
+import { POST as sendPick } from "../../src/routes/api/v1/games/[game]/picks/[pick]/send/+server.ts";
 
 const tasks: (() => Promise<void>)[] = [];
 let db: TestDatabase;
@@ -95,7 +102,7 @@ const root = {
   opensAt: null,
   auth: { production: false, secret: "test-secret", baseURL: "http://localhost" },
   files: new MemoryFileStore(), jobs: { secret: "example" },
-  pictures: createFakePictureChecker(), links: createFakeLinkChecker(), looker: createOffLooker(),
+  pictures: createFakePictureChecker(), links: createFakeLinkChecker(), looker: createOffLooker(), translator: createOffTranslator(),
   play: { siteOrigin: "https://example.test", gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   runInBackground: (task: () => Promise<void>) => tasks.push(task),
   placeOf: () => ({ city: null, country: null }),
@@ -108,6 +115,8 @@ const routes = Object.entries({
   "POST /api/v1/games/:game/zip": startZip, "PUT /api/v1/games/:game/zip/:upload/:piece": zipPart,
   "POST /api/v1/games/:game/zip/:upload": zipUpload.POST, "DELETE /api/v1/games/:game/zip/:upload": zipUpload.DELETE,
   "GET /api/v1/games/:game/versions": versions.GET, "POST /api/v1/games/:game/versions": versions.POST,
+  "GET /api/v1/games/:game/picks": picks.GET, "POST /api/v1/games/:game/picks": picks.POST, "PATCH /api/v1/games/:game/picks/:pick": pick.PATCH,
+  "DELETE /api/v1/games/:game/picks/:pick": pick.DELETE, "POST /api/v1/games/:game/picks/:pick/send": sendPick,
   "PUT /api/v1/games/:game/videos/:shape": video, "DELETE /api/v1/games/:game/waiting/:part": keep,
   "POST /api/v1/games/:game/send": send, "POST /api/v1/games/:game/new-version": update,
   "POST /api/v1/games/:game/take-off": off, "POST /api/v1/games/:game/put-back": back,
@@ -168,6 +177,11 @@ const routes = Object.entries({
   "PATCH /api/v1/games/:game/achievements/:code": achievement.PATCH,
   "DELETE /api/v1/games/:game/achievements/:code": achievement.DELETE,
   "POST /api/v1/games/:game/achievements/:code/state": achievementState,
+  "GET /api/v1/games/:game/languages": languages.GET,
+  "POST /api/v1/games/:game/languages": languages.POST,
+  "PATCH /api/v1/games/:game/languages/:language": language.PATCH,
+  "DELETE /api/v1/games/:game/languages/:language": language.DELETE,
+  "POST /api/v1/games/:game/languages/:language/:action": languageAction,
   "GET /api/v1/games/:game/signals": signals.GET,
   "POST /api/v1/games/:game/signals": signals.POST,
   "DELETE /api/v1/games/:game/signals/:kind/:code": stopSignal,
@@ -1194,6 +1208,44 @@ it("makes an achievement from the terminal and sends it until it is live, and re
   expect((await answer.json()).achievements).toMatchObject([{ code: "coin-keeper", state: "retired", change: null }]);
 }, 60000);
 
+it("writes a language from the terminal, sends it, and takes it off once it is on the page", async () => {
+  const owner = await createUser(db.prisma), authorization = await computer(owner), url = apiUrl + "games/fog-cave/languages";
+  await dispatch(jsonRequest(apiUrl + "games", "POST", { name: "Fog Cave" }, authorization));
+  const { id: gameId } = await db.prisma.game.findUniqueOrThrow({ where: { slug: "fog-cave" } });
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
+  async function cli(exit: number, ...command: string[]) {
+    const child = Bun.spawn(["node", "packages/ruken/bin.js", "languages", ...command], {
+      env: { PATH: process.env.PATH, RUKEN_URL: "http://localhost:" + server.port, RUKEN_KEY: authorization.slice("Bearer ".length) }, stdout: "pipe", stderr: "pipe", timeout: 12000 });
+    const [code, out, err] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    expect(code, err).toBe(exit);
+    return exit ? err : out;
+  }
+  const row = (state: string, left: string) => `fr · Français · ${state}\n  ${left}\n`;
+  try {
+    expect(await cli(0, "fog-cave")).toBe("Your game's page is only in English.\n");
+    expect(await cli(1, "add", "fog-cave", "fr")).toContain("Say what it's about first.");
+    await sendGame(db.prisma, gameId, new Date(), { ...whole, about: "Find the light." });
+    expect(await cli(1, "add", "fog-cave", "en")).toContain("Pick a language from the list.");
+    expect(await cli(0, "add", "fog-cave", "fr")).toBe(row("Not finished", "1 line to write"));
+    expect(await cli(1, "translate", "fog-cave", "fr")).toContain("Our AI doesn't translate yet. Write the lines yourself.");
+    expect(await cli(1, "looks-right", "fog-cave", "fr", "1")).toContain("Write this line first.");
+    expect(await cli(1, "send", "fog-cave", "fr")).toContain("1 line left to look at.");
+    expect(await cli(1, "say", "fog-cave", "fr", "2", "Non")).toContain("no line with that number");
+    expect(await cli(0, "say", "fog-cave", "fr", "1", "Trouve la lumière.")).toBe("Find the light.\n  Trouve la lumière.\n" + row("Not finished", "1 line, all looked at"));
+    expect(await cli(0, "send", "fog-cave", "fr")).toBe(row("Not finished", "1 line, all looked at") + "1. Find the light.\n   Trouve la lumière.\nNow: Waiting for a check\nWe'll tell you in your Studio inbox when it's checked.\n");
+    const { id } = await db.prisma.languageDraft.findFirstOrThrow({ where: { gameId, state: "waiting" } });
+    await accept(id, 1);
+    expect(await cli(0, "fog-cave")).toBe(row("On your page", "1 line, all looked at"));
+    expect(await cli(1, "remove", "fog-cave", "fr")).toContain("Take the language off your page instead.");
+    expect(await cli(0, "take-off", "fog-cave", "fr")).toBe(row("Not finished", "1 line, all looked at"));
+    expect(await cli(0, "remove", "fog-cave", "fr")).toBe("Deleted. What players read stays.\n");
+  } finally { await server.stop(true); }
+  await refusal(jsonRequest(url + "/fr/send", "POST", {}, authorization), 404, "Your game isn't in that language yet.");
+  const other = await computer(await createUser(db.prisma));
+  for (const request of [new Request(url, { headers: { authorization: other } }), jsonRequest(url, "POST", { language: "fr" }, other), jsonRequest(url + "/fr", "PATCH", { from: "Find the light." }, other),
+    jsonRequest(url + "/fr", "DELETE", {}, other), jsonRequest(url + "/fr/take-off", "POST", {}, other)]) await refusal(request, 404, "We can't find that game.");
+}, 60000);
+
 async function socialCommands(game: string, key: string, env: NodeJS.ProcessEnv,
   call: (name: string, args: object, error?: boolean) => Promise<string>) {
   const { id: gameId } = await db.prisma.game.findUniqueOrThrow({ where: { slug: game } });
@@ -1231,6 +1283,50 @@ async function socialCommands(game: string, key: string, env: NodeJS.ProcessEnv,
   await call("answer_review", { game, review }, true);
   expect(await db.prisma.talk.findUnique({ where: { id: talk } })).toMatchObject({ closedAt: null, pinnedAt: null });
 }
+
+it("adds a version players pick from the terminal, with its own .zip and answers, and sends it for a check", async () => {
+  const owner = await createUser(db.prisma), authorization = await computer(owner);
+  await dispatch(jsonRequest(apiUrl + "games", "POST", { name: "Bat Cave" }, authorization));
+  const { id: gameId } = await db.prisma.game.findUniqueOrThrow({ where: { slug: "bat-cave" } }), dir = mkdtempSync(join(tmpdir(), "ruken-picks-")), zip = join(dir, "bats.zip");
+  writeFileSync(zip, await zipOf([{ path: "index.html", content: "<h1>Bats</h1>", deflate: true }]));
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
+  let typed = "";
+  async function cli(exit: number, ...command: string[]) {
+    const child = Bun.spawn(["node", "packages/ruken/bin.js", "picks", ...command], {
+      env: { PATH: process.env.PATH, RUKEN_URL: "http://localhost:" + server.port, RUKEN_KEY: authorization.slice("Bearer ".length) },
+      stdin: new TextEncoder().encode(typed), stdout: "pipe", stderr: "pipe", timeout: 12000,
+    });
+    const [code, out, err] = await Promise.all([child.exited, new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    expect(code, err).toBe(exit);
+    return exit ? err : out;
+  }
+  const mild = { fighting: "none", scary: "none", language: "none", drugs: "none", nudity: "none", gambling: "none", jokes: "none", lootBoxes: "none" };
+  const said = "classic-version · Classic version · For everyone · ";
+  try {
+    expect(await cli(0, "bat-cave")).toContain("Everyone plays the same version.");
+    expect(await cli(1, "add", "bat-cave", "Classic version", "--says", "The first levels")).toContain("Say who it's for.");
+    expect(await cli(0, "add", "bat-cave", "Classic version", "--says", "The first levels", "--grown-ups", "no"))
+      .toBe(said + "Not sent yet\n  The first levels\n  No files yet · Doesn't say what's in it yet\n  Add its files.\n  Say what's in it.\n  Get your game on Ruken first.\n");
+    expect(await cli(1, "files", "bat-cave", "no-such-one", zip)).toContain("We can't find that version.");
+    expect(await cli(0, "files", "bat-cave", "classic-version", zip)).toContain("  bats.zip · ");
+    expect(await cli(1, "content", "bat-cave", "classic-version", "none")).toContain("must be a JSON object");
+    expect(await cli(1, "content", "bat-cave", "classic-version", JSON.stringify({ ...mild, nudity: "sex_or_nudity" }))).toContain("this version is for everyone");
+    expect(await cli(0, "content", "bat-cave", "classic-version", JSON.stringify(mild), "--note", "Bats")).toContain("bats.zip · All Ages");
+    expect(await cli(1, "send", "bat-cave", "classic-version")).toBe("You can send it once your game is on Ruken.\n");
+    await sendGame(db.prisma, gameId, new Date(), whole);
+    const { pendingPullId } = await db.prisma.game.findUniqueOrThrow({ where: { id: gameId } });
+    await db.prisma.game.update({ where: { id: gameId }, data: { state: "live", livePullId: pendingPullId, pendingPullId: null, pendingSince: null } });
+    expect(await cli(0, "send", "bat-cave", "classic-version")).toBe(said + `Our team is looking\n  The first levels\n  bats.zip · All Ages\n${asked}`);
+    expect(await cli(0, "change", "bat-cave", "classic-version", "--says", "The oldest levels")).toContain("Not sent yet\n  The oldest levels");
+    for (typed of ["", "yes\n"]) expect(await cli(1, "throw-away", "bat-cave", "classic-version")).toContain("nothing was changed");
+    typed = "classic-version\n";
+    expect(await cli(0, "throw-away", "bat-cave", "classic-version")).toBe("Thrown away. Nobody can play it any more.\n");
+    expect(await cli(0, "bat-cave")).toContain("Everyone plays the same version.");
+  } finally {
+    await server.stop(true);
+    rmSync(dir, { recursive: true });
+  }
+}, 60_000);
 
 it("scopes social reads and reports, checks age, and replays commands before counting limits", async () => {
   const makerUserId = await createUser(db.prisma), author = await createUser(db.prisma);

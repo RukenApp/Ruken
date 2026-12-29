@@ -4,6 +4,7 @@ import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { whole } from "../../../lib/whole.ts";
 import { heldAt, selvesOf } from "../../accounts/accounts.ts";
 import { asksForNote, type Fix } from "../../checks/checks.ts";
+import { nativeName, type Pair } from "../../languages/languages.ts";
 import { lockedAmong } from "../../childsafety/childsafety.ts";
 import { appendRecord, blot, linesBy, recordLines, type Press, type RecordLine, type StaffJob } from "../../record/record.ts";
 import { lockStanding, stillOnStaff, type Presser, type TeamRefusal } from "../repository.ts";
@@ -129,20 +130,22 @@ async function writtenIn(lines: RecordLine[]): Promise<Map<string, Written>> {
 const asItWas = ({ post, over }: Written, { at }: RecordLine) => post.changedAt.toISOString() <= at && [post, ...over].every(row => whole(row, "user") && row.user.status === "active");
 
 /**
- * The extra or achievement each of these calls was about, and the names a lock could keep it out by. A yes deletes the draft
+ * The extra, achievement, language or version each of these calls was about, and the names a lock could keep it out by. A yes deletes the draft
  * the line names, so the answer says whose code it was. Nothing once the maker changed it, or staff answered about it again.
  */
 async function listingsIn(lines: RecordLine[]): Promise<Map<string, { about: CallWords; names: string[] }>> {
-  const ids = lines.flatMap(({ subjectKind, subjectId }) => ["extra", "achievement"].includes(subjectKind!) ? [subjectId!] : []);
+  const ids = lines.flatMap(({ subjectKind, subjectId }) => ["extra", "achievement", "language", "edition"].includes(subjectKind!) ? [subjectId!] : []);
   if (!ids.length) return new Map();
   const db = prisma(), asked = await db.listingCheck.findMany({ where: { listingId: { in: ids }, game: { maker: { status: "active" } } },
     select: { kind: true, listingId: true, gameId: true, code: true, decision: true, note: true, at: true, game: { select: { name: true } } } });
   const where = { OR: asked.map(({ gameId, code }) => ({ gameId, code })) }, returned = { ...where, state: "sent_back" } as const;
   const extra = { gameId: true, code: true, name: true, says: true, pictureKey: true } as const, award = { gameId: true, code: true, title: true, description: true } as const;
-  const [answers, extras, awards, extraDrafts, awardDrafts] = await Promise.all([
+  const [answers, extras, awards, extraDrafts, awardDrafts, languages, languageDrafts, editions] = await Promise.all([
     db.listingCheck.findMany({ where, select: { kind: true, gameId: true, code: true, decision: true, at: true } }),
     db.gameExtra.findMany({ where, select: extra }), db.gameAchievement.findMany({ where, select: award }),
     db.extraDraft.findMany({ where: returned, select: extra }), db.achievementDraft.findMany({ where: returned, select: award }),
+    db.gameLanguage.findMany({ where, select: { gameId: true, code: true, words: true } }), db.languageDraft.findMany({ where: returned, select: { gameId: true, code: true, lines: true } }),
+    db.gameEdition.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, line: true, state: true, liveName: true, liveLine: true } }),
   ]);
   return new Map(lines.flatMap(({ id, subjectKind, subjectId, at }): [string, { about: CallWords; names: string[] }][] => {
     const check = asked.find(one => one.kind === subjectKind && one.listingId === subjectId && one.at.toISOString() === at);
@@ -150,7 +153,11 @@ async function listingsIn(lines: RecordLine[]): Promise<Map<string, { about: Cal
     const { kind, gameId, code, decision, note, game } = check, out = decision === "accepted", its = (row: { gameId: string; code: string | null }) => row.gameId === gameId && row.code === code;
     if (answers.some(one => its(one) && one.kind === kind && one.decision === decision && one.at > check.at)) return [];
     const sold = kind === "extra" ? (out ? extras : extraDrafts).find(its) : undefined, earned = kind === "achievement" ? (out ? awards : awardDrafts).find(its) : undefined;
-    const title = sold?.name ?? earned?.title, words = sold?.says ?? earned?.description;
+    const spoken = kind !== "language" ? undefined : out ? languages.find(its)?.words : languageDrafts.find(its)?.lines;
+    // A version's yes is about what players have, and a no about what its maker hasn't changed since.
+    const edition = editions.find(one => kind === "edition" && one.id === subjectId && (out || one.state === "sent_back"));
+    const title = sold?.name ?? earned?.title ?? (out ? edition?.liveName : edition?.name) ?? (spoken && nativeName(code));
+    const words = sold?.says ?? earned?.description ?? (out ? edition?.liveLine : edition?.line) ?? (spoken as Pair[] | undefined)?.map(({ to }) => to).join("\n");
     return title && words ? [[id, { about: { kind, game: game.name, title, words, ...note && { note } }, names: [gameId, ...sold?.pictureKey ? [sold.pictureKey] : []] }]] : [];
   }));
 }

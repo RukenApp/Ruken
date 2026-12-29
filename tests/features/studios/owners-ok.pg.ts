@@ -10,6 +10,7 @@ import { forMaker } from "../../../src/features/gethelp/gethelp.ts";
 import { makingAchievements } from "../../../src/features/kit/kit.ts";
 import { actingAt, answerInvite, handOf, invite, leaveStudio, removeMember, setRole, startStudio, teamView } from "../../../src/features/studios/studios.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
+import { POST as ok } from "../../../src/routes/api/make/[game]/ok/+server.ts";
 import { POST as state } from "../../../src/routes/api/make/[game]/state/+server.ts";
 import { sendVersion } from "../../../src/routes/api/new-version.server.ts";
 import { sendGame } from "../../../src/routes/api/send-game.server.ts";
@@ -340,6 +341,11 @@ it("takes a yes only to someone else's work, as it was on the screen", () => ins
   await leos().askOwner(slug, fern);
   const { changedAt } = await ofGame(mias());
   clock.advance(1000);
+  // A language or an achievement nobody can name is refused, and isn't taken for the game's own page.
+  const url = new URL("https://ruken.test/api/make/" + slug + "/ok"), answer = (more: object) => ok({ url, params: { game: slug }, request: new Request(url, { method: "POST", headers: { origin: url.origin }, body: JSON.stringify({ say: "back", words: "No", ...more }) }),
+    locals: { root: { files }, person: { userId: "mia" }, viewer: { userId: fern }, studio: { id: fern, role: "owner" } } } as never);
+  for (const more of [{ language: 7 }, { language: null }, { award: 7 }]) expect((await answer(more)).status, JSON.stringify(more)).toBe(400);
+  expect(await askedOf(await ofGame(mias()))).toMatchObject({ ask: { back: null } });
   await mias().sendBackAsk(slug, fern, "Not yet.");
   // Another Owner had it open before it went back.
   await expect(yes(changedAt)).rejects.toMatchObject({ status: 409, message: "It changed while you were looking. Look at it again." });
@@ -411,9 +417,15 @@ it("leaves a game that an Owner took off as it is", () => inside(async () => {
   expect((await row()).state).toBe("live");
 }));
 
-it("tells someone who can edit only of achievements in the inbox, and lets an ask go with whoever leaves", () => inside(async () => {
+it("tells someone who can edit only of achievements and languages in the inbox, and lets an ask go with whoever leaves", () => inside(async () => {
   expect((await forMaker(fern, { clock, edits: true })).notices).toEqual([]);
   expect((await forMaker(fern, { clock })).notices.length).toBeGreaterThan(0);
+  const at = new Date(clock.epochMs()), sentBack = { gameId: id, version: 1, decision: "sent_back", note: null, byId: "mia", at } as const;
+  await db.gameEdition.create({ data: { id: "e1", gameId: id, code: "uncensored", name: "Uncensored", line: "More of it.", adults: true, version: 1, changedAt: at, createdAt: at } });
+  await db.languageDraft.create({ data: { id: "l1", gameId: id, code: "fr", lines: [], version: 1, updatedAt: at } });
+  await db.listingCheck.createMany({ data: [{ ...sentBack, kind: "edition", listingId: "e1", code: "uncensored", reasons: ["wrong_age"] }, { ...sentBack, kind: "language", listingId: "l1", code: "fr", reasons: [] }] });
+  expect((await forMaker(fern, { clock, edits: true })).notices).toMatchObject([{ name: "Français" }]);
+  expect(JSON.stringify((await forMaker(fern, { clock })).notices)).toContain("Uncensored");
   await save(leos(), "about", { about: "The last of Leo." });
   await leos().askOwner(slug, fern);
   expect(await removeMember("mia", fern, "leo", clock)).toEqual({ done: true });

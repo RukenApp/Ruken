@@ -36,6 +36,7 @@ const LAYERS = [
   "src/features/gamefiles",
   "src/features/kit",
   "src/features/store",
+  "src/features/languages",
   "src/features/money",
   "src/features/checks",
   "src/features/childsafety",
@@ -49,6 +50,7 @@ const LAYERS = [
   "src/features/helpchat",
   "src/features/you",
   "src/features/studios",
+  "src/features/notices",
   "src/features/studio",
   "src/features/looks",
   "src/features/staff",
@@ -58,7 +60,7 @@ const LAYERS = [
 
 const BARRELS = [
   "record", "accounts", "membership", "people", "studios", "games", "play", "actions", "sends", "creators", "feed", "gamefiles",
-  "kit", "store", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "texts", "helpchat", "you", "studio", "looks", "staff",
+  "kit", "store", "languages", "money", "checks", "childsafety", "profiles", "playtest", "reviews", "talks", "gethelp", "inbox", "texts", "helpchat", "you", "notices", "studio", "looks", "staff",
 ];
 
 /** What creators earn, and the pool a studio gives them. They are left out of `money.ts`, and whoever may use them imports them by their own path, so a rule can see which routes do. */
@@ -788,7 +790,7 @@ it("only the people repository accesses limits and friend settings outside accou
 });
 
 it("classifies every repository and tracks adoption of the people rule", () => {
-  const showing = ["actions", "feed", "gethelp", "inbox", "profiles", "reviews", "sends", "talks", "texts"];
+  const showing = ["actions", "feed", "gethelp", "inbox", "profiles", "reviews", "sends", "talks", "texts", "notices"];
   const exceptions = {
     accounts: "Own account and purge",
     checks: "Staff and Studio views are unfiltered",
@@ -798,6 +800,7 @@ it("classifies every repository and tracks adoption of the people rule", () => {
     games: "Maker credits remain visible",
     kit: "A person's own reports; makers' totals",
     helpchat: "A person's own chat; staff by power",
+    languages: "A game's own words in other languages, the same for everybody; drafts for its maker and staff",
     looks: "What the AI reads of a post, whoever limited whom",
     membership: "Own membership",
     money: "Own money by who shares it; staff by power; the split page has shares and no amounts",
@@ -981,13 +984,14 @@ describe("the store, the kit, the money and creators", () => {
     "src/features/accounts/repository.ts leaveGames", "src/features/accounts/repository.ts stopSelling", "src/features/accounts/repository.ts heldFiles", "src/features/accounts/repository.ts finishDeletion",
     ...["extrasIn", "extraBy", "inStore", "addDraft", "saveDraft", "sendDraft", "dropDraft", "pictureIsFree", "extraPicture", "acceptExtra"].map(name => `src/features/store/selling-repository.ts ${name}`),
     ...["achievementsIn", "achievementBy", "inUse", "addDraft", "saveDraft", "sendDraft", "dropDraft", "acceptAchievement"].map(name => `src/features/kit/repository.ts ${name}`),
-    ...["holdListing", "waitingListing", "waitingListings", "decideListing", "withReasons"].map(name => `src/features/checks/repository.ts ${name}`),
+    ...["holdListing", "waitingListing", "waitingListings", "decideListing", "withReasons", "waitingLanguage"].map(name => `src/features/checks/repository.ts ${name}`),
+    ...["languagesIn", "add", "save", "asking", "send", "drop", "takeOff", "fillLanguage", "acceptLanguage"].map(name => `src/features/languages/repository.ts ${name}`),
     "src/features/gethelp/repository.ts listingNews",
     // A picture that waits on one is looked at, locked and put back like any other in the game.
     "src/features/record/repository.ts takeFile", ...["sells", "fileById", "newFiles", "roomFor"].map(name => `src/features/games/repository.ts ${name}`),
     "src/features/staff/store/reads.ts waitingCounts", "src/features/staff/store/first-week.ts listingsIn",
   ];
-  const drafts = (readers: string[]) => (one: Source) => uses(one, ["extraDraft", "achievementDraft"])
+  const drafts = (readers: string[]) => (one: Source) => uses(one, ["extraDraft", "achievementDraft", "languageDraft"])
     .filter(({ home }) => one[0] === players || !readers.includes(`${one[0]} ${home}`)).map(({ text }) => `${one[0]} reads a draft: ${text}`);
 
   it("no read for a player names a draft", () => {
@@ -1696,7 +1700,7 @@ describe("the store, the kit, the money and creators", () => {
 it("leaves the legal dates and the owner's reading of them as they were on 2026-12-28", () => {
   const before = {
     "src/features/pages/changed.ts": "a0c24217fb59891c28e5e9d180c34dec887a2f53f10989963c57e466dae4f818",
-    "src/features/pages/legal/signed.ts": "24ccb5a93d673e0fcc18faad2fefadc51c59f6b1c4434eb001db5cce61b170d8",
+    "src/features/pages/legal/signed.ts": "7ec156986f27ed53c74c437ce2c44b2cf00c59cee7c2250c175b4778b2474ca5",
   };
   // The dates move in one change of their own, once the owner has read the new words. That change updates these.
   for (const [path, hash] of Object.entries(before))

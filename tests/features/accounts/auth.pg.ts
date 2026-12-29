@@ -928,6 +928,7 @@ describe("account sign-in pause", () => {
     await db().computerKey.create({
       data: { userId, name: "Dana's MacBook", keyHash: `hash-${userId}-${crypto.randomUUID()}` },
     });
+    await db().helperKey.create({ data: { userId, makerId: userId, name: "A script", keyHash: `helper-${crypto.randomUUID()}`, role: "owner", createdAt: new Date() } });
   }
 
   async function resetPassword(number: string, withAuth: Auth): Promise<number> {
@@ -948,6 +949,7 @@ describe("account sign-in pause", () => {
     await computerFor(user.id);
     expect(await resetPassword(number, thePauseAuth())).toBe(200);
     expect(await db().computerKey.count({ where: { userId: user.id } })).toBe(0);
+    expect(await db().helperKey.count({ where: { userId: user.id } })).toBe(0);
   });
 
   it("still signs every device out when the keys cannot be removed, and logs it", async () => {

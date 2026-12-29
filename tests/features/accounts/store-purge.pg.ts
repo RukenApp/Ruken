@@ -279,6 +279,8 @@ describe("a maker leaves", () => {
     await extra(others.id, "red-hat", { pictureKey: theirPictures[1]! });
     for (const { id } of [live, off, others]) {
       await db.achievementDraft.create({ data: { gameId: id, code: "dry-feet", title: "Dry feet" } });
+      await db.gameLanguage.create({ data: { gameId: id, code: "fr", words: [{ from: "Hop.", to: "Saute." }], acceptedAt: at } });
+      await db.languageDraft.create({ data: { gameId: id, code: "de", lines: [{ from: "Hop.", to: "Hüpf.", by: "maker", seen: true }], state: "waiting", version: 1, sentAt: at } });
       await db.playerStat.create({ data: { signalId: (await signal(id)).id, userId: buyer, best: 40, at } });
       await db.listingCheck.create({ data: { gameId: id, kind: "extra", listingId: crypto.randomUUID(), code: "moon", version: 1, decision: "sent_back", byId: "lead", at } });
       await db.gameStoreOff.create({ data: { gameId: id, why: "A mistake", byId: "lead", at } });
@@ -292,7 +294,7 @@ describe("a maker leaves", () => {
     const lasting = async () => {
       const { ExtraPurchase, ExtraCheckout, ListingCheck, GameStoreOff, PlayerStat, ChildSafetyCase } = await everything();
       return { ExtraPurchase, ExtraCheckout, ListingCheck, GameStoreOff, PlayerStat, ChildSafetyCase,
-        others: await db.game.findUnique({ where: { id: others.id }, include: { extras: true, extraDrafts: true, achievementDrafts: true, signals: true } }) };
+        others: await db.game.findUnique({ where: { id: others.id }, include: { extras: true, extraDrafts: true, achievementDrafts: true, gameLanguages: true, languageDrafts: true, signals: true } }) };
     };
     const theirs = { gameId: { in: [live.id, off.id, unseen.id] } };
     const accepted = () => db.gameExtra.findMany({ where: theirs, omit: { updatedAt: true }, orderBy: { id: "asc" } });
@@ -302,7 +304,9 @@ describe("a maker leaves", () => {
     expect(await purge()).toBe(1);
 
     expect(await lasting()).toEqual(before);
-    expect([await db.extraDraft.count({ where: theirs }), await db.achievementDraft.count({ where: theirs }), await db.gameSignal.count({ where: { ...theirs, stopped: false } })]).toEqual([0, 0, 0]);
+    expect([await db.extraDraft.count({ where: theirs }), await db.achievementDraft.count({ where: theirs }), await db.languageDraft.count({ where: theirs }), await db.gameSignal.count({ where: { ...theirs, stopped: false } })]).toEqual([0, 0, 0, 0]);
+    // What players read in another language stays with the game.
+    expect(await db.gameLanguage.count({ where: theirs })).toBe(2);
     // The day one was taken out stays, and what was accepted reads as it did. Only the files of a game that is off Ruken go, so nothing names those.
     expect(await accepted()).toEqual(wasAccepted.map(row => ({ ...row, offAt: row.offAt ?? new Date(clock.epochMs()), pictureKey: row.gameId === off.id ? null : row.pictureKey })));
     expect(files.keys().sort()).toEqual([lockedKey, shown, kept, old, ...theirPictures].sort());
@@ -370,9 +374,11 @@ describe("a maker leaves", () => {
   it("keeps every row when a picture can't be deleted, lets nobody accept it meanwhile, and the next run finishes", async () => {
     const { gameId, id, pictureKey } = await waiting();
     const award = await db.achievementDraft.create({ data: { gameId, code: "dry-feet", title: "Dry feet", description: "Cross the river.", state: "waiting", version: 1, sentAt: at } });
+    const language = await db.languageDraft.create({ data: { gameId, code: "fr", lines: [{ from: "Hop.", to: "Saute.", by: "maker", seen: true }], state: "waiting", version: 1, sentAt: at } });
     const remove = files.delete.bind(files);
     files.delete = () => Promise.reject(new Error("the bucket is down"));
     await expect(purge()).rejects.toThrow("1 account(s) could not be deleted; 0 were.");
+    expect(await db.languageDraft.findUnique({ where: { id: language.id } })).toMatchObject({ code: "fr", state: "draft" });
     expect(await db.extraDraft.findUnique({ where: { id } })).toMatchObject({ pictureKey, state: "draft" });
     expect(await db.achievementDraft.findUnique({ where: { id: award.id } })).toMatchObject({ title: "Dry feet", state: "draft" });
     expect(await accept(gameId, id)).toBe(false);

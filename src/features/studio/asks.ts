@@ -3,8 +3,8 @@ import type { AskIn } from "../games/games.ts";
 import type { MoneyNotice } from "./money/notices.ts";
 import { askPath, askTitle, type AskRow } from "./rooms.ts";
 
-export const askRow = ({ id, by, game, award, back }: AskIn): AskRow =>
-  ({ id, by, game: game.name, slug: game.slug, first: game.state !== "live", award, back });
+export const askRow = ({ id, by, game, award, language, back }: AskIn): AskRow =>
+  ({ id, by, game: game.name, slug: game.slug, first: game.state !== "live", award, language, back });
 /** An ask as a row of the Studio inbox, already written, as money's rows are. It waits for whoever reads it. */
 export function askNotice(one: AskIn, w: ChangesWords): MoneyNotice {
   const row = askRow(one);

@@ -209,17 +209,17 @@ async function set(args, ctx) {
 }
 
 /** @param {Ctx} ctx @param {string} file */
-const isHere = (ctx, file) =>
+export const isHere = (ctx, file) =>
   ctx.sizeOf(file).then(
     () => true,
     () => false,
   );
 
 /**
- * Sends a .zip in parts, so a lost connection costs one of them, and makes it the game's files.
- * @param {Ctx} ctx @param {string} game @param {string} file
+ * Sends a .zip in parts, so a lost connection costs one of them, and makes it the game's files, or those of a version players pick.
+ * @param {Ctx} ctx @param {string} game @param {string} file @param {string} [version]
  */
-async function zip(ctx, game, file) {
+export async function zip(ctx, game, file, version) {
   let size;
   try {
     size = await ctx.sizeOf(file);
@@ -253,7 +253,7 @@ async function zip(ctx, game, file) {
         }
       }
     }
-    return await askOrTell(ctx, "POST", `${base}/${id}`);
+    return await askOrTell(ctx, "POST", `${base}/${id}${version ? `?version=${encodeURIComponent(version)}` : ""}`);
   } finally {
     bar.stop();
   }

@@ -51,6 +51,8 @@ interface RequestDatabase {
   connection: Promise<RequestConnection> | undefined;
   /** This request's own Prisma DataLoader, made by its first call (see `batchPerRequest`). */
   loader: PrismaDataLoader | undefined;
+  /** Whether what is changed in a game goes into its history: from the day the Privacy page says so (`historyOpen`). */
+  readonly history: boolean;
 }
 
 const requests = new AsyncLocalStorage<RequestDatabase>();
@@ -124,9 +126,9 @@ export function createSharedClient(
  * `afterAnswer` is the Worker's waitUntil: the close runs there, after the answer has gone, so a connection that never
  * opens, a query that never ends or a close that fails can neither delay nor change the answer.
  */
-export function databasePerRequest(open: () => PrismaClient, afterAnswer: (work: Promise<unknown>) => void): Handle {
+export function databasePerRequest(open: () => PrismaClient, afterAnswer: (work: Promise<unknown>) => void, history = true): Handle {
   return ({ event, resolve }) => {
-    const request: RequestDatabase = { open, client: undefined, connection: undefined, loader: undefined };
+    const request: RequestDatabase = { open, client: undefined, connection: undefined, loader: undefined, history };
     return requests.run(request, async () => {
       try {
         return await resolve(event);
@@ -161,6 +163,9 @@ const standIn = new Proxy({} as PrismaClient, {
     return typeof value === "function" ? (value as (...args: unknown[]) => unknown).bind(client) : value;
   },
 });
+
+/** Whether the running request writes down what it changes in a game. */
+export const keepsHistory = () => requests.getStore()?.history ?? true;
 
 /** The database client of the request that is running. Outside a request, reading from it throws. */
 export function prisma(): PrismaClient {

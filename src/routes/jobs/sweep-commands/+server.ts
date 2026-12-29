@@ -3,8 +3,10 @@ import { forgetOldSignInTries } from "../../../features/accounts/accounts.ts";
 import { empty, noStore, sweepCommands } from "../../../features/actions/actions.ts";
 import { clearCases, mendReturns, settleCases } from "../../../features/childsafety/childsafety.ts";
 import { dropOldUploads } from "../../../features/gamefiles/gamefiles.ts";
+import { HISTORY_DAYS, sweepHistory } from "../../../features/games/games.ts";
 import { finishRefunds, refundsOf } from "../../../features/membership/membership.ts";
 import { forgetAsks } from "../../../features/money/money.ts";
+import { systemClock } from "../../../lib/clock.ts";
 import { hasJobSecret } from "../../../lib/server/job-secret.ts";
 
 export const POST: RequestHandler = async ({ request, locals }) => {
@@ -18,6 +20,8 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   await dropOldUploads(locals.root.files).catch(error => console.error("uploads:drop", error instanceof Error ? error.name : typeof error));
   const removed = await sweepCommands();
   await forgetOldSignInTries();
+  // What changed in a game more than a year ago. The next hour tries again.
+  await sweepHistory(new Date(systemClock.epochMs()), HISTORY_DAYS).catch(error => console.error("history:sweep", error instanceof Error ? error.name : typeof error));
   // Who was asked for shares, and said no, in an ask that was taken back, once that counts for nothing any more. The next hour tries again.
   await forgetAsks().catch(error => console.error("shares:forget", error instanceof Error ? error.name : typeof error));
   // Refunds whose answer was lost. Last, so one that still has none stops nothing else.

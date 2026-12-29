@@ -275,10 +275,11 @@ it("binds phone changes to a password and session, and resets by code without lo
   const verified = await run("check", { code: reset });
   if (!("proof" in verified)) throw new Error("No reset proof");
   await db.computerKey.create({ data: { userId: id, keyHash: "a".repeat(64), name: "Desk" } });
+  await db.helperKey.create({ data: { userId: id, makerId: id, keyHash: "b".repeat(64), name: "Script", role: "numbers", createdAt: new Date() } });
   const fresh = "newpass1";
   expect((await run("reset", { proof: verified.proof, fresh })).outcome).toBe("saved");
   expect((await run("reset", { proof: verified.proof, fresh })).outcome).toBe("expired");
   expect(await db.session.findMany({ where: { userId: id }, select: { id: true } })).toEqual([{ id }]);
-  expect(await db.computerKey.count({ where: { userId: id } })).toBe(0);
+  expect([await db.computerKey.count({ where: { userId: id } }), await db.helperKey.count({ where: { userId: id } })]).toEqual([0, 0]);
   expect(await service.signIn(phone, fresh, address)).toBeArray();
 });

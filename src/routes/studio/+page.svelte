@@ -4,4 +4,4 @@
   let { data }: PageProps = $props();
 </script>
 
-<StudioHome inboxCount={data.inboxCount} count={data.count} name={data.name} picture={data.picture} money={data.money} creator={data.creator} looks={data.looks} studios={data.studios} />
+<StudioHome inboxCount={data.inboxCount} count={data.count} name={data.name} picture={data.picture} money={data.money} creator={data.creator} looks={data.looks} studios={data.studios} notices={data.notices} />

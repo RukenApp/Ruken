@@ -1,7 +1,10 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickHistoryWords } from "../../lib/words/history/index.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { GameError, text } from "./fields.ts";
+import { hasUndo, same, undoneAtOnce } from "./history.ts";
+import { forOwner } from "./own-game.ts";
 import type { MakerGame } from "./ports.ts";
 import { mayTakeOut, mediaRepository } from "./repository.ts";
 
@@ -44,6 +47,22 @@ export function updatesOf(owner: MakerGame, clock: Clock = systemClock) {
         return store.editPost(old.id, post, held, now);
       });
     },
+    /** An Owner puts news back to what it said before a line of its history: at once when players had that before. */
+    undo: (id: number) => repo.edit(owner, "updates", clock, async (store, game, games) => {
+      forOwner(game);
+      const found = await games.lineOf(game.id, id), newer = () => new GameError(pickHistoryWords("en").wrong.newer, 409);
+      if (!found?.newest || !hasUndo(found.line)) throw newer();
+      const { line } = found;
+      const post = (await store.updates()).find(post => post.id === line.subjectId), before = line.before as { title: string; body: string }, live = game.state === "live";
+      if (!post) throw newer();
+      const changed = post.heldTitle !== null || post.heldBody !== null || post.heldPictureKey !== null, pictureKey = changed ? post.heldPictureKey : post.pictureKey;
+      if (!same(line.after, { title: post.heldTitle ?? post.title, body: post.heldBody ?? post.body, picture: pictureKey })) throw newer();
+      const next = { title: before.title, body: before.body, pictureKey, tellFollowers: post.tellFollowers }, now = new Date(clock.epochMs());
+      const atOnce = undoneAtOnce(line, live), had = next.title === post.title && next.body === post.body && pictureKey === post.pictureKey;
+      if (changed && had) await store.dropHeld(post.id);
+      else await store.editPost(post.id, next, live && !post.waiting && !atOnce, now);
+      return { atOnce: atOnce || changed && had };
+    }, id),
     remove: (id: string) => repo.edit(owner, "updates", clock, async (store, game) => {
       mayTakeOut(game, !(await store.updates()).find(post => post.id === id)?.waiting);
       await store.deletePost(id);
