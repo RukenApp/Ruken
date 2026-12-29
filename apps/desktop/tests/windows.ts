@@ -57,7 +57,8 @@ async function ask(method: string, params: object = {}) {
     return said.result!;
   } finally { socket.close(); }
 }
-const run = async (expression: string) => ((await ask("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result as { value: unknown }).value;
+/** `byPerson`: as if someone pressed something. Without a press, Windows asks before a page downloads a second file. */
+const run = async (expression: string, byPerson = false) => ((await ask("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true, userGesture: byPerson })).result as { value: unknown }).value;
 async function picture(name: string) {
   writeFileSync(join(pictures, name + ".png"), Buffer.from((await ask("Page.captureScreenshot", { format: "png" })).data as string, "base64"));
   screen(name);
@@ -100,7 +101,7 @@ try {
   // A file goes to Downloads, and a second one never over the first.
   const downloads = join(process.env.USERPROFILE!, "Downloads");
   for (const count of [1, 2]) {
-    await run(`(() => { const link = document.createElement("a"); link.href = "/robots.txt"; link.download = ""; document.body.append(link); link.click(); })()`);
+    await run(`(() => { const link = document.createElement("a"); link.href = "/robots.txt"; link.download = ""; document.body.append(link); link.click(); })()`, true);
     await until(`download ${count}`, async () => readdirSync(downloads).filter(name => /^robots.*\.txt$/.test(name)).length === count);
   }
   assert.equal(await run("location.pathname"), "/search", "the page went away with the download");
