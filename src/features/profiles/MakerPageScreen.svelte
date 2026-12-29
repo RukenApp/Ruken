@@ -389,11 +389,11 @@
 <style>
   .page { min-height: 100dvh; background: var(--pg-bg); color: var(--pg-text); }
   .maker { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: var(--space-3); width: 100%; max-width: calc(var(--target-big) * 10 + 2 * var(--edge)); margin: auto; padding: 0 var(--edge) calc(var(--menu-item) + 2 * var(--space-2) + var(--menu-gap) + var(--space-5)); overflow-wrap: anywhere; }
-  header { position: sticky; top: 0; z-index: var(--layer-top); display: flex; align-items: center; justify-content: space-between; padding-block: var(--space-3); background: var(--pg-bg); }
+  header { position: sticky; top: 0; border-top: var(--window-top) solid transparent; z-index: var(--layer-top); display: flex; align-items: center; justify-content: space-between; padding-block: var(--space-3); background: var(--pg-bg); }
   header span { display: flex; gap: var(--space-2); }
   .link { background: var(--pg-card); color: var(--pg-text); }
   /* What a key reaches stops clear of the row at the top and the menu at the bottom. */
-  .maker :global(:is(button, a, input):not(header *)) { scroll-margin-block: calc(var(--target) + 2 * var(--space-3)) calc(var(--menu-item) + 2 * var(--space-2) + var(--menu-gap) + var(--space-3)); }
+  .maker :global(:is(button, a, input):not(header *)) { scroll-margin-block: calc(var(--target) + 2 * var(--space-3) + var(--window-top)) calc(var(--menu-item) + 2 * var(--space-2) + var(--menu-gap) + var(--space-3)); }
   .offline { display: grid; place-items: center; min-height: 60vh; }
   [data-themed="true"] :global(:focus-visible) { outline-color: var(--pg-text); }
   .maker :global(.toast) { top: var(--toast-top); bottom: auto; }

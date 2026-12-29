@@ -188,6 +188,7 @@
 <style>
   section { max-width: var(--talk-width); margin: auto; display: grid; grid-template-rows: auto minmax(0, 1fr); max-height: calc(100dvh - var(--menu-clear)); overflow-wrap: anywhere; }
   header, footer { display: flex; align-items: center; gap: var(--space-3); padding-block: var(--space-3); }
+  section > header { border-top: var(--window-top) solid transparent; }
   footer { display: grid; gap: var(--space-3); width: 100%; max-width: var(--talk-actions); margin: auto; padding: 0; }
   .end:not(:has(button)) { display: none; }
   .end { display: grid; gap: var(--space-2); justify-items: center; padding-top: var(--space-4); border-top: var(--thin-line) solid var(--quiet-line); }

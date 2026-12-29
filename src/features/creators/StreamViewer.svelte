@@ -128,7 +128,7 @@
 </dialog>
 
 <style>
-  dialog { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; padding: 0; border: 0; margin: 0; background: var(--felt); color: var(--chalk); }
+  dialog { position: fixed; inset: 0; width: 100%; height: 100dvh; max-width: none; max-height: none; padding: var(--window-top) 0 0; border: 0; margin: 0; background: var(--felt); color: var(--chalk); }
   .layout { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; }
   header, footer, .person { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); }
   header, footer { padding: var(--space-3); }

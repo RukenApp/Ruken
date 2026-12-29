@@ -152,7 +152,7 @@
 <style>
   /* The viewer itself holds the focus as it opens, so no ring shows until a key or the pad moves it (as Card). */
   .viewer:focus, .viewer:focus-visible { outline: none; }
-  .viewer { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: var(--felt-deep); color: var(--chalk); }
+  .viewer { width: 100vw; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: var(--window-top) 0 0; border: 0; overflow: hidden; background: var(--felt-deep); color: var(--chalk); }
   .viewer[open] { display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
   .viewer::backdrop { background: var(--felt-deep); }
   .top { grid-area: 1 / 1; display: flex; align-items: center; justify-content: flex-end; gap: var(--space-3); padding: var(--space-3) var(--space-4); }

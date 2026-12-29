@@ -95,7 +95,7 @@
   .frame { --edge: var(--site-edge); --top-row-height: var(--site-row); --rooms-width: var(--site-menu); min-height: 100vh; background: var(--felt); }
   /* A dot nobody sees until a key reaches it. */
   .skip { position: absolute; top: 0; left: 0; z-index: var(--layer-toast); width: var(--thin-line); height: var(--thin-line); overflow: hidden; opacity: 0; color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
-  .skip:focus-visible { position: fixed; top: var(--space-2); left: var(--space-2); display: flex; align-items: center; width: auto; height: auto; min-height: var(--target-small); padding: 0 var(--space-4); border-radius: var(--radius-chip); background: var(--felt-raised); opacity: 1; }
+  .skip:focus-visible { position: fixed; top: calc(var(--space-2) + var(--window-top)); left: var(--space-2); display: flex; align-items: center; width: auto; height: auto; min-height: var(--target-small); padding: 0 var(--space-4); border-radius: var(--radius-chip); background: var(--felt-raised); opacity: 1; }
   .page { display: flex; flex-direction: column; min-width: 0; min-height: calc(100vh - var(--site-row)); }
   .body { flex: 1; width: 100%; max-width: calc(var(--page-width) + 2 * var(--edge)); margin: 0 auto; padding: 2rem var(--edge) var(--site-gap); }
   /* A message in place of a page (nothing here, it didn't load) keeps its button on the first screen, above the foot. */
@@ -132,7 +132,7 @@
   @media (min-width: 62.5rem) {
     .frame { display: grid; grid-template-columns: var(--rooms-width) minmax(0, 1fr); align-items: start; }
     .frame > :global(header.top) { display: none; }
-    .body { padding-top: 2.75rem; }
+    .body { padding-top: calc(2.75rem + var(--window-top)); }
     .language { display: block; }
   }
 </style>

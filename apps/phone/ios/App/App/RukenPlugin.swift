@@ -18,7 +18,7 @@ final class RukenPlugin: CAPInstancePlugin, CAPBridgedPlugin {
         let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? ""
         let origin = bridge.config.serverURL.absoluteString
         web.configuration.userContentController.addUserScript(WKUserScript(
-            source: "if (location.origin === '\(origin)') window.rukenApp = Object.freeze({ kind: 'phone', system: 'ios', version: '\(version)' })",
+            source: "if (location.origin === '\(origin)') window.rukenApp = Object.freeze({ kind: 'phone', system: 'ios', version: '\(version)', behindClock: true })",
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
 
         for name in [Notification.Name.capacitorOpenURL, .capacitorOpenUniversalLink] {

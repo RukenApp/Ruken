@@ -51,6 +51,7 @@ open() { mark; xcrun simctl openurl "$IPHONE" "$1"; }
 mark; xcrun simctl launch "$IPHONE" "$app"
 asked "/feed" feed
 asked "/saw?app: phone,ios" says-it-is-the-app
+asked "/saw?behind the clock: true" behind-the-clock
 open "ruken://g/moss-runner"; asked "/g/moss-runner" a-link
 open "ruken://play"; asked "/saw?game has: nothing" a-game
 open "ruken://drops?first"; asked "/drops?first" no-connection
