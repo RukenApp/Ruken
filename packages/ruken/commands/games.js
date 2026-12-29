@@ -16,6 +16,58 @@ export const ZIP_MAX_BYTES = 500_000_000;
 /** @type {Record<string, string>} */
 const TYPES = { ".mp4": "video/mp4", ".webm": "video/webm", ".mov": "video/quicktime" };
 const SHAPES = ["upright", "wide"];
+/** The answers that come from a list, and what is on it. A test holds these against Ruken's own. @type {Record<string, string[]>} */
+export const CHOICES = {
+  plays: ["gamepad", "touch", "keyboard_mouse"],
+  players: ["alone", "one_device", "online"],
+  servers: [
+    "eastern_us_canada", "western_us_canada", "mexico_central_america", "south_america", "western_europe",
+    "eastern_europe", "middle_east", "africa", "india_south_asia", "east_asia", "southeast_asia",
+    "australia_new_zealand", "anywhere",
+  ],
+  alsoTrue: ["one_hand", "needs_sound", "subtitles", "flashing_lights"],
+  madeWith: ["custom_web", "godot", "unity", "unreal", "gamemaker", "bevy", "other"],
+  kind: [
+    "jumping", "puzzle", "racing", "story", "shooting", "fighting", "cards", "sports", "cute", "short_levels",
+    "scary", "cozy", "with_friends", "funny", "hard",
+  ],
+  languages: [
+    "en", "es", "pt-BR", "fr", "de", "it", "nl", "pl", "ru", "uk", "tr", "ar", "hi", "id", "th", "vi", "ja",
+    "ko", "zh-Hans", "zh-Hant",
+  ],
+};
+
+/** The eight questions about what's in a game, with the answers each takes. The same test holds these. @type {Record<string, string[]>} */
+export const CONTENT = {
+  fighting: ["none", "cartoon", "realistic", "blood"],
+  scary: ["none", "little", "very"],
+  language: ["none", "mild", "strong"],
+  drugs: ["none", "drinking", "drugs"],
+  nudity: ["none", "nudity", "sex_or_nudity", "explicit"],
+  gambling: ["none", "play", "real"],
+  jokes: ["none", "some"],
+  lootBoxes: ["none", "yes"],
+};
+
+/** Reads `none`, or `fighting=cartoon,scary=little` where what isn't named is none, or all eight as JSON. @param {string} text */
+function contentOf(text) {
+  if (text.startsWith("{")) {
+    try {
+      return JSON.parse(text);
+    } catch {
+      throw new Told(words.content(CONTENT));
+    }
+  }
+  /** @type {Record<string, string>} */
+  const said = Object.fromEntries(Object.keys(CONTENT).map((topic) => [topic, "none"]));
+  if (text === "none") return said;
+  for (const pair of text.split(/[,\s]+/).filter(Boolean)) {
+    const [topic = "", value = ""] = pair.split("=");
+    if (!Object.hasOwn(CONTENT, topic) || !CONTENT[topic]?.includes(value)) throw new Told(words.content(CONTENT));
+    said[topic] = value;
+  }
+  return said;
+}
 
 /** @param {number} bytes */
 function megabytes(bytes) {
@@ -59,7 +111,8 @@ async function show([name], ctx) {
   showVideo(ctx, "upright", game.videos.upright);
   showVideo(ctx, "wide", game.videos.wide);
   for (const one of game.toFix) ctx.out(words.fixLine(one.title, one.words));
-  ctx.out(game.next ? words.nextQuestion(game.next) : words.nothingLeft);
+  if (game.missing?.length) ctx.out(words.stillToAnswer(game.game, game.missing));
+  else ctx.out(game.next ? words.nextQuestion(game.next) : words.nothingLeft);
   if (game.waitsForReview) ctx.out(words.waitsForReview);
 }
 
@@ -153,6 +206,7 @@ function marksOf(list) {
 function saidSaved(ctx, game) {
   ctx.out(words.saved(game.name, game.game));
   if (game.waitsForReview) ctx.out(words.waitsForReview);
+  else if (game.state === "live" && game.missing?.length) ctx.out(words.stillToAnswer(game.game, game.missing));
 }
 
 /** @param {string[]} args @param {Ctx} ctx */
@@ -170,6 +224,13 @@ async function set(args, ctx) {
   const game = needGame(name);
   if (!question) throw new Told(words.badQuestion);
   const text = value.join(" ").trim();
+  if (text === "" && !value.length && Object.hasOwn(CHOICES, question)) {
+    const saved = await askOrTell(ctx, "GET", `/api/v1/games/${game}`);
+    const now = [saved[question] ?? []].flat();
+    ctx.out(words.choices(decodeURIComponent(game), question, now.map(String), CHOICES[question] ?? []));
+    return;
+  }
+  if (text === "" && question === "content") return ctx.out(words.content(CONTENT));
   if (text === "" && !(question === "about" && value.length)) throw new Told(words.needsValue);
   /** @type {Record<string, unknown>} */
   let json;
@@ -189,11 +250,7 @@ async function set(args, ctx) {
     json = { offline: ["yes", "true", "on"].includes(text) };
   } else if (question === "release") json = { release: text === "now" ? null : text };
   else if (question === "content") {
-    try {
-      json = { content: JSON.parse(text), note: flags.note };
-    } catch {
-      throw new Told(words.content);
-    }
+    json = { content: contentOf(text), note: flags.note };
   } else throw new Told(words.badQuestion);
   const { status, body } = await ask(ctx, "PATCH", `/api/v1/games/${game}`, { json });
   if (status >= 200 && status < 300) {
@@ -331,6 +388,7 @@ async function update([name], ctx) {
     return;
   }
   const problem = typeof body?.problem === "string" ? body.problem : general.strangeAnswer;
+  if (typeof body?.question === "string") throw new Told(words.openQuestion(problem, decodeURIComponent(game), body.question));
   throw new Told(body?.next === "send" ? words.sendAgainInstead(problem, decodeURIComponent(game)) : problem);
 }
 

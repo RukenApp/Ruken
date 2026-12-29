@@ -280,7 +280,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 ## Studio and adding a game (slice 4)
 
-The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission and live game flow from a computer. The [parity test](../../tests/packages/ruken-parity.test.ts) checks maker actions against the command list.
+The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission and live game flow from a computer. An older live game with blank answers takes them one at a time, and `set`, `game` and `update` say what is still to answer. The [parity test](../../tests/packages/ruken-parity.test.ts) checks maker actions against the command list.
 
 - A new maker sees the three steps and starts a game: `tests/journeys/studio-start.pw.ts` › `a new maker opens Studio from the plus button, sees the three steps, and starts a first game`
 - The nine questions save one at a time and Finish later keeps them: `tests/journeys/studio-questions.pw.ts` › `a maker answers the nine questions with each rule refused in its own words and Finish later keeps every answer`
@@ -1278,6 +1278,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 - Home, ruken.io's front page: `src/features/pages/home/`, on `src/routes/(public)/+page.svelte`. The page before it, `src/features/pages/landing/`, is in the catalogue only and goes in Unit 8.
 - `tests/journeys/home.pw.ts` › `a stranger reads what Ruken is, sees the game picked for today and presses Play`
 - `tests/journeys/home.pw.ts` › `the picked game's clip comes from the site's own files and plays without its sound`
+- `tests/journeys/home.pw.ts` › `Ruken's own apps never show Home: opening it and pressing Ruken's name both lead to the feed`
 - `tests/journeys/home.pw.ts` › `a signed-in person opening ruken.io lands on the feed`
 - `tests/journeys/home.pw.ts` › `a signed-in person presses Ruken in the feed's menu, sees Home, and plays from there without being asked to sign in`
 - `tests/journeys/home.pw.ts` › `Home stands with no game when the database is down or never answers`
@@ -1296,6 +1297,14 @@ The gates are shut in production. The journeys use preview games, channels and m
 - Ruken's own eight games: `tests/features/games/ruken-games.test.ts`.
 - What the server draws, and that each of the eight games has its two drawings and its line: `tests/features/pages/home.test.ts`.
 - Play on the first screen, the card that asks a visitor to sign in, the clip, keys and a gamepad: `tests/stories/home.pw.ts`.
+
+## Playing from the terminal
+
+- No journey changes, as no page does. Someone finds games, likes, saves, reposts, follows, reviews, talks, asks a maker, shares with friends, reads their inbox and library, and changes their settings with `npx @ruken/cli`. Each runs the site's own address as that person, so its rules and limits are the site's: `tests/api/v1-player.pg.ts`.
+- Only a key that does everything may, and only from a computer let in since `/me/link` says that it can. A key with a role, a visitor and an older computer get a plain no at every address, and a job at Ruken gives a key nothing: the same file.
+- No AI helper has these as tools: `packages/ruken/parity/player.json` and `tests/packages/ruken-parity.test.ts`.
+- What others wrote is printed without anything that could touch the terminal, and never passes for a row: the same file.
+- Left to the site on purpose: signing in, passwords, email and phone, the age check, a parent's answers, paying, keeping a membership that was canceled, leaving Ruken, and watching or playing.
 
 ## Texts we send (slice 11a)
 
@@ -1339,3 +1348,11 @@ Built and shut: `HELP_CHAT_SINCE` in `src/features/helpchat/gate.ts` is null, so
 - The three tables go in and come out again: `tests/scripts/slice11-help-chat.pg.ts`.
 - Each state of the chat, the Help room and the Ask Ruken card at the four layouts: the stories `HelpChat`, `Staff` (Chats and Chat) and `Pages/Help`, checked by the catalogue.
 - Not here yet: handing a question for a studio on to Ruken with what was said, and an editor for saved answers.
+
+## The computer app (slice 12b)
+
+ruken.io in a window of its own, for Linux, Mac and Windows: `apps/desktop`, whose README says how it's built and tested. Nothing on ruken.io offers it yet.
+
+- The real app on Linux: it opens on the feed, never the front page, and says which app it is, no game can call it, other sites open in the person's own browser, `ruken://` links open in the window that is there, a page that stays because the next one can't come gives way to No connection, Back works from the keys, files go to Downloads, a notice is the computer's own, No connection goes back to the same page, and it keeps the sign-in: `apps/desktop/tests/app.test.ts`, run by CI's `desktop` job.
+- Which addresses stay in the window, what a link may open, and what a page may ask of the app: the tests in `apps/desktop/src-tauri/src/`.
+- Not here yet: "A new version is ready" and "This version is too old" on the website, updates by itself (its key is made in the paid step), and signed Mac and Windows apps.

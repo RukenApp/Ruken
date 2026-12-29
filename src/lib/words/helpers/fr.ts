@@ -29,7 +29,7 @@ export const words = {
   },
   /** The page that lets a computer in, where someone picks what it may do. */
   let: {
-    can: "Ce qu'il peut faire", all: "Tout ce que tu peux faire", allLine: "Comme toi, dans tes propres jeux et dans tous les studios dont tu fais partie.", for: (maker: string) => `Les autres choix ne concernent que ${maker}. Tu peux le retirer quand tu veux dans Assistants IA et clés.`,
+    can: "Ce qu'il peut faire", all: "Tout ce que tu peux faire", allLine: "Comme toi : dans tes propres jeux, dans tous les studios dont tu fais partie et comme joueur. Il peut lire ta boîte de réception et ta bibliothèque de jeux, et publier en ton nom.", for: (maker: string) => `Les autres choix ne concernent que ${maker}. Tu peux le retirer quand tu veux dans Assistants IA et clés.`,
     done: "Tu peux fermer cette page et revenir à ton terminal.", see: "Voir tes clés",
   },
   wrong: {

@@ -34,7 +34,7 @@ export * from "./forward.ts";
 export { PUBLIC_AUTH_PATHS, CLIENT_IP_HEADER, PUBLIC_ROUTE_HEADER } from "./auth.ts";
 export { purgePreviewAccounts } from "./deletion.ts";
 export { outcomes, type AgeOutcome } from "./age-check.ts";
-export { placeWarning, placeWords, WORDS as COMPUTER_WORDS } from "./computer-keys.ts";
+export { keyPlays, placeWarning, placeWords, WORDS as COMPUTER_WORDS } from "./computer-keys.ts";
 export { MAX_HELPER_KEYS, scopedTeams, type HelperKeyRow, type Scope } from "./helper-keys.ts";
 export { newBrowserValue, PENDING_MS } from "./pending-sign-up.ts";
 export { ageBand, isAdultOn, isOldEnough } from "./age.ts";
@@ -126,6 +126,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     credentials: credentials({ db, clock, root, auth, limiter, send: (path, address, body) => postPhone(path, address, body, true), codeFailure, codeWent: async () => await resetWent ?? "failed" }),
     available: rows.available,
     revoke: rows.revoke,
+    playerOf: rows.playerOf,
     async settings(id: string, consent: Settings["consent"], country: string | null, date?: Date): Promise<Settings> {
       const { refused, ...summary } = await rows.settings(id);
       const state = summary.teen ? await this.parents().stateOf(id) : "none";

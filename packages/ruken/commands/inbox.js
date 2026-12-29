@@ -1,6 +1,7 @@
 import { askOrTell } from "../lib/ask.js";
 import { Told } from "../lib/told.js";
 import { inbox as words } from "../words/inbox.js";
+import { ownInbox } from "./me.js";
 import { segment } from "./media.js";
 import { optional, plain, save } from "./social.js";
 
@@ -8,6 +9,7 @@ import { optional, plain, save } from "./social.js";
 async function run(args, ctx) {
   const [action, game, thread, ...rest] = args;
   const { usage } = words;
+  if (!args.length) return ownInbox(ctx);
   const base = "/api/v1/games/" + segment(args.length === 1 ? action : game, usage) + "/help";
   if (args.length === 1) {
     const { threads } = await askOrTell(ctx, "GET", base);

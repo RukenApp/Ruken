@@ -1,8 +1,32 @@
 import { PREFIX } from "./prefix.js";
 
+const VALUES = /** @type {Record<string, string>} */ ({
+  players: "alone",
+  offline: "yes or no",
+  release: "now",
+  about: '"What players do in it"',
+  line: '"What it is, in one line"',
+  content: "none, or what it has, like fighting=cartoon",
+});
+
+/** What to type to answer one question. @param {string} game @param {string} question */
+function howTo(game, question) {
+  if (question === "files") return `${PREFIX} files ${game} <owner/repo or game.zip>`;
+  if (question === "upright" || question === "wide") return `${PREFIX} video ${game} ${question} <file>`;
+  if (question === "pictures") return `${PREFIX} pictures add ${game} <file>, until it has 3`;
+  return `${PREFIX} set ${game} ${question} ${VALUES[question] ?? "<value>"}`;
+}
+
 export const games = {
   offline: "Say yes or no.",
-  content: "Give all eight answers as a JSON object. Add a note with --note.",
+/** @param {Record<string, string[]>} topics */
+  content: (topics) =>
+    [
+      "Say what's in your game, each with one of its answers:",
+      ...Object.entries(topics).map(([topic, answers]) => `  ${topic}: ${answers.join(", ")}`),
+      `Name the ones it has and the rest are none: ${PREFIX} set <game> content fighting=cartoon,scary=little`,
+      `When it has none of these: ${PREFIX} set <game> content none. Add words for players with --note.`,
+    ].join("\n"),
   /** @param {string} path @param {number} bytes */
   file: (path, bytes) => `${path} (${bytes} bytes)`,
   /** @param {{fileCount:number, totalBytes:number, unlistedHosts:string[]}} scan */
@@ -129,14 +153,20 @@ export const games = {
   /** @param {string} problem @param {string} game */
   agreeFirst: (problem, game) => `${problem} Read it and agree with: ${PREFIX} agree ${game}`,
   /** @param {string} problem @param {string} game @param {string} question */
-  openQuestion: (problem, game, question) => {
-    const how =
-      question === "files"
-        ? `${PREFIX} files ${game} <owner/repo or game.zip>`
-        : question === "upright" || question === "wide"
-          ? `${PREFIX} video ${game} ${question} <file>`
-          : `${PREFIX} set ${game} ${question} <value>`;
-    return `${problem} Next: ${how}`;
+  openQuestion: (problem, game, question) => `${problem} Next: ${howTo(game, question)}`,
+  /** @param {string} game @param {string[]} missing */
+  stillToAnswer: (game, missing) =>
+    ["Still to answer before you can send it:", ...missing.map((question) => `  ${howTo(game, question)}`)].join("\n"),
+  /** @param {string} game @param {string} question @param {string[]} now @param {string[]} choices */
+  choices: (game, question, now, choices) => {
+    const one = question === "madeWith";
+    return [
+      `Now: ${now.join(", ") || "not answered"}`,
+      `${one ? "Pick one" : "Pick from"}: ${choices.join(", ")}`,
+      one
+        ? `Set it with: ${PREFIX} set ${game} ${question} ${choices[0]}`
+        : `Name all you want, with commas between them: ${PREFIX} set ${game} ${question} ${choices.slice(0, 2).join(",")}`,
+    ].join("\n");
   },
   /** @param {string} name @param {string} game */
   tookOff: (name, game) => `${name} is off Ruken. Put it back with: ${PREFIX} put-back ${game}`,

@@ -30,8 +30,9 @@ export function api<Event extends RequestEvent>(handler: (event: Event) => Promi
     let response: Response;
     try {
       // Reject malformed path parameters before even looking up a computer key.
-      const { game, shape, n, part, handle, id, review, talk, thread, message, code } = event.params;
+      const { game, slug, shape, n, part, handle, id, review, talk, thread, message, code } = event.params;
       if ((game !== undefined && slugProblem(game)) ||
+          (slug !== undefined && slugProblem(slug)) ||
           (shape !== undefined && shape !== "upright" && shape !== "wide") ||
           (part !== undefined && !["age", "upright", "wide"].includes(part)) ||
           (n !== undefined && !(shape ? /^[0-4]$/ : /^[0-9]$/).test(n)) ||

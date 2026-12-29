@@ -28,7 +28,7 @@ export const words = {
   },
   /** The page that lets a computer in, where someone picks what it may do. */
   let: {
-    can: "What it can do", all: "Everything you can do", allLine: "Like you, in your own games and every studio you're in.", for: (maker: string) => `The other choices are for ${maker} only. You can remove it any time in AI helpers and keys.`,
+    can: "What it can do", all: "Everything you can do", allLine: "Like you: in your own games, in every studio you're in, and as a player. It can read your inbox and library, and post as you.", for: (maker: string) => `The other choices are for ${maker} only. You can remove it any time in AI helpers and keys.`,
     done: "You can close this page and go back to your terminal.", see: "See your keys",
   },
   wrong: {

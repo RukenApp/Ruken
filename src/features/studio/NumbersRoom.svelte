@@ -289,6 +289,7 @@
   .metrics { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
   .metrics:not(:lang(en)) { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
   strong { font-size: var(--text-xl); }
+  [data-earned]:not(:lang(en)) strong { font-size: var(--text-lg); }
   .small { font-size: var(--text-sm); }
   .up { color: var(--pay-light); font-weight: var(--weight-strong); }
   .panel { align-content: start; }
