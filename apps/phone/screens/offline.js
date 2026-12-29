@@ -1,5 +1,6 @@
 // The No connection screen. The app opens it at `#to=<the page that didn't come>`, with `still` before it when Try again
-// found nothing, and `network` when the phone lets an app open its Wi-Fi settings (an iPhone doesn't).
+// found nothing, `network` when the phone lets an app open its Wi-Fi settings (an iPhone doesn't), and `asks` when the app
+// itself goes for the page again (Android, whose web view keeps the failed page as one to go back to).
 const says = new URLSearchParams(location.hash.slice(1));
 const main = document.querySelector("main");
 const again = document.querySelector("#again");
@@ -32,7 +33,8 @@ again.onclick = () => {
   again.querySelector(".spin").hidden = false;
   again.querySelector("[data-word]").textContent = words.trying;
   // In place of this screen, so Back never leads to it.
-  location.replace(says.get("to"));
+  if (says.has("asks")) location.href = "ruken-app://again";
+  else location.replace(says.get("to"));
 };
 network.onclick = () => { location.href = "ruken-app://network-settings"; };
 

@@ -43,9 +43,9 @@ public class LinksTest {
 
     @Test
     public void aTestSiteHasItsOwnAddress() {
-        Links test = new Links("http://localhost:4190");
-        assertEquals("http://localhost:4190/feed", test.page("ruken://feed"));
+        Links test = new Links("http://localhost:4180");
+        assertEquals("http://localhost:4180/feed", test.page("ruken://feed"));
         assertNull(test.page("https://ruken.io/feed"));
-        assertNull(test.page("http://localhost:4191/feed"));
+        assertNull(test.page("http://localhost:4181/feed"));
     }
 }

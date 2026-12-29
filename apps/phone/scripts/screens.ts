@@ -25,8 +25,9 @@ export async function screens(www = join(app, "www")) {
   cpSync(join(app, "screens/offline.js"), join(www, "offline.js"));
   cpSync(join(lib, "ui/tokens.css"), join(www, "tokens.css"));
   cpSync(join(lib, "ui/fonts"), join(www, "fonts"), { recursive: true });
-  // Capacitor won't copy a folder that has no index.html. Nothing opens it: the app starts at ruken.io.
-  writeFileSync(join(www, "index.html"), page);
+  // Capacitor won't copy a folder that has no index.html, and on iPhone it quits at once when the page the app starts at
+  // (`appStartPath`) isn't a file here too. Nothing opens either: the app starts at ruken.io.
+  for (const unread of ["index.html", "feed"]) writeFileSync(join(www, unread), page);
 }
 
 if (import.meta.main) await screens();

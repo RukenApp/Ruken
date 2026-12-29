@@ -2,10 +2,12 @@
 // games are. It listens on this computer alone; `adb reverse` lets the phone reach it. Run: node tests/site.ts
 import { createServer, type ServerResponse } from "node:http";
 
-const SITE = 4190, GAMES = 4191;
+// Not just any number: a browser opens no page on a port kept for something else, and an iPhone counts 4190 as one.
+const SITE = 4180, GAMES = 4181;
 
 const page = (response: ServerResponse, body: string, status = 200) => {
-  response.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store" });
+  // A web view asks again by itself when a connection it used before drops, so none is used twice: each drop is one a person sees.
+  response.writeHead(status, { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", connection: "close" });
   response.end(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>test</title><style>body{margin:0;background:#112f2c;color:#fff}button{width:100vw;height:80vh}</style>${body}`);
 };
 
@@ -36,6 +38,10 @@ createServer((request, response) => {
       return page(response, `<button onclick="const w = open('about:blank', '_blank'); if (w) w.opener = null; setTimeout(() => { w ? w.location.replace('https://example.com/') : document.title = 'no window' }, 200)">Share</button>`);
     case "/beside":
       return page(response, '<a href="/terms" target="_blank" rel="noopener"><button>Terms</button></a>');
+    case "/sheet":
+      // As Ruken's sheets do: one closes when asked, and the cookie one hears the question and stays.
+      return page(response, `<h1>Sheet</h1><dialog>Hello</dialog><script>const sheet = document.querySelector("dialog"); sheet.showModal();
+        if (location.search === "?stays") sheet.oncancel = event => { event.preventDefault(); document.title = "asked"; }</script>`);
     case "/ready":
       return page(response, "ready");
     default:

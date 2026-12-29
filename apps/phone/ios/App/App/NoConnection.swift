@@ -24,8 +24,8 @@ final class NoConnection: NSObject, WKNavigationDelegate {
         let error = error as NSError
         // A page left for another, or one we opened elsewhere, didn't fail.
         guard error.domain == NSURLErrorDomain, error.code != NSURLErrorCancelled,
-              let address = error.userInfo[NSURLErrorFailingURLStringErrorKey] as? String,
-              let to = address.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+              let address = error.userInfo[NSURLErrorFailingURLErrorKey] as? URL,
+              let to = address.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
               let url = URL(string: Self.screen + "#" + (lost ? "still&" : "") + "to=" + to) else { return }
         lost = true
         web.load(URLRequest(url: url))

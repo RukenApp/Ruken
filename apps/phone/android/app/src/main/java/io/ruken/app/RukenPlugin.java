@@ -18,6 +18,7 @@ public class RukenPlugin extends Plugin {
 
     /** What the No connection screen asks for. It is a page with no native parts, so it asks by going here. */
     private static final String OPEN_NETWORK_SETTINGS = "ruken-app://network-settings";
+    private static final String TRY_AGAIN = "ruken-app://again";
 
     private Links links;
 
@@ -40,9 +41,13 @@ public class RukenPlugin extends Plugin {
     @Override
     public Boolean shouldOverrideLoad(Uri url) {
         String address = url.toString();
-        // Only our own screen may ask: a page on the web can't open the phone's settings.
+        // Only our own screen may ask: a page on the web can't open the phone's settings, or go back.
         if (OPEN_NETWORK_SETTINGS.equals(address)) {
             if (NoConnection.isShown(bridge.getWebView())) open(new Intent(Settings.ACTION_WIRELESS_SETTINGS));
+            return true;
+        }
+        if (TRY_AGAIN.equals(address)) {
+            if (NoConnection.isShown(bridge.getWebView())) NoConnection.again(bridge.getWebView());
             return true;
         }
         return switch (links.where(address)) {

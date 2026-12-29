@@ -29,10 +29,13 @@ public class AppTest {
 
     private final Instrumentation phone = InstrumentationRegistry.getInstrumentation();
     private ActivityScenario<MainActivity> app;
+    private Instrumentation.ActivityMonitor watching;
 
     @After
     public void close() {
         if (app != null) app.close();
+        // Android tells only the first that matches, so one left behind would take what the next test counts.
+        if (watching != null) phone.removeMonitor(watching);
     }
 
     @Test
@@ -90,6 +93,44 @@ public class AppTest {
         waitFor("document.querySelector('main')?.dataset.state", "\"off\"");
         run("document.querySelector('#again').click()");
         waitFor("document.querySelector('h1').textContent", "\"Here at last\"");
+        back();
+        waitFor("location.pathname", "\"/feed\"");
+    }
+
+    @Test
+    public void backLeavesNoConnectionForThePageBefore() {
+        start(null);
+        waitFor("location.pathname", "\"/feed\"");
+        link("ruken://drops?times=99&run=" + SystemClock.elapsedRealtime());
+        waitFor("document.querySelector('main')?.dataset.state", "\"off\"");
+        run("document.querySelector('#again').click()");
+        waitFor("document.querySelector('main')?.dataset.state", "\"still\"");
+        back();
+        waitFor("location.pathname", "\"/feed\"");
+    }
+
+    @Test
+    public void backClosesAnOpenSheetBeforeItLeavesThePage() {
+        start(null);
+        waitFor("location.pathname", "\"/feed\"");
+        link("ruken://sheet");
+        waitFor("document.querySelector('dialog')?.open", "true");
+        back();
+        waitFor("document.querySelector('dialog')?.open", "false");
+        waitFor("location.pathname", "\"/sheet\"");
+        back();
+        waitFor("location.pathname", "\"/feed\"");
+    }
+
+    @Test
+    public void aSheetThatStaysKeepsNobodyIn() {
+        start(null);
+        waitFor("location.pathname", "\"/feed\"");
+        link("ruken://sheet?stays");
+        waitFor("document.querySelector('dialog')?.open", "true");
+        back();
+        waitFor("document.title", "\"asked\"");
+        waitFor("document.querySelector('dialog')?.open", "true");
         back();
         waitFor("location.pathname", "\"/feed\"");
     }
@@ -166,9 +207,9 @@ public class AppTest {
         IntentFilter web = new IntentFilter(Intent.ACTION_VIEW);
         web.addDataScheme("https");
         web.addCategory(Intent.CATEGORY_BROWSABLE);
-        Instrumentation.ActivityMonitor monitor = new Instrumentation.ActivityMonitor(web, null, true);
-        phone.addMonitor(monitor);
-        return monitor;
+        watching = new Instrumentation.ActivityMonitor(web, null, true);
+        phone.addMonitor(watching);
+        return watching;
     }
 
     /** A finger, as a page may only go full screen after a real press. */
@@ -192,13 +233,13 @@ public class AppTest {
         app.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(script, null));
     }
 
-    /** Asks the page until it answers this. */
+    /** Asks the page until it answers this. A page that is just leaving never answers, so each question waits a second and no more. */
     private void waitFor(String script, String wanted) {
         String[] last = { null };
         until(script + " is " + wanted + ", not " + "%s", () -> {
             BlockingQueue<String> answer = new LinkedBlockingQueue<>();
             app.onActivity(activity -> activity.getBridge().getWebView().evaluateJavascript(script, answer::add));
-            last[0] = answer.poll(WAIT_MS, TimeUnit.MILLISECONDS);
+            last[0] = answer.poll(1, TimeUnit.SECONDS);
             return wanted.equals(last[0]);
         }, last);
     }

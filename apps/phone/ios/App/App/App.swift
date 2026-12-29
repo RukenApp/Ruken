@@ -7,8 +7,11 @@ struct CapacitorApp: App {
 
     var body: some Scene {
         WindowGroup {
+            // The page stays clear of the clock, the camera and the home bar, with Ruken's green behind those, as on Android.
+            // The keyboard is left to the web view, which moves the page itself.
             CapacitorView()
-                .ignoresSafeArea()
+                .ignoresSafeArea(.keyboard)
+                .background(Color("Felt").ignoresSafeArea())
                 .onOpenURL { url in
                     SceneDelegateProxy.shared.handle(openURL: url)
                 }

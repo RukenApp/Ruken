@@ -8,7 +8,7 @@ The Android and iPhone apps (Slice 12a, [the spec](../../docs/superpowers/specs/
 | `ruken://ruken.io/g/moss-runner`, `ruken://g/moss-runner` and `https://ruken.io/g/moss-runner` open that page | `Links`, `RukenPlugin` | the same |
 | Other sites open in the phone's browser. The age check and GitHub stay in the app, as they lead back | `Links` | `Links` |
 | No connection, kept inside the app (`screens/`) | `RukenWebViewClient` | `NoConnection` |
-| Back always goes back; from the first page it leaves Ruken as it was | `MainActivity` | a swipe from the edge |
+| Back closes an open sheet, or goes back; from the first page it leaves Ruken as it was | `MainActivity` | a swipe from the edge |
 | Full screen; second windows; the camera, for the age check alone | `RukenChromeClient` | Capacitor's own |
 
 A game never reaches any of it: the way in answers only ruken.io's own page, never a frame in it. `AppTest.java` proves that on a phone.
