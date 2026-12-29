@@ -69,6 +69,7 @@ model User {
   textChoices      TextChoice[]
   textStops        TextStop[]
   makerNotices     MakerNotices?
+  playerNotices    PlayerNotices?
   computerKeys     ComputerKey[]
   computerSignIns  ComputerSignIn[] @relation("ComputerSignInUser")
 

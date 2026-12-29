@@ -1556,6 +1556,7 @@ export function finishDeletion(
     await tx.textChoice.deleteMany({ where: { userId } });
     await tx.textStop.deleteMany({ where: { userId } });
     await tx.makerNotices.deleteMany({ where: { userId } });
+    await tx.playerNotices.deleteMany({ where: { userId } });
     await tx.makerFollow.deleteMany({ where: { OR: [{ followerId: userId }, { makerId: userId }] } });
     // The games the person sent and was sent: every row names the account.
     await tx.gameSend.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } });

@@ -21,3 +21,17 @@ model MakerNotices {
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 }
+
+/// What a player picked under "Emails we send", and when we last emailed them. As above, nobody has a row until then, and it goes with
+/// their account.
+model PlayerNotices {
+  userId    String    @id
+  playtest  Boolean   @default(true)
+  wishlist  Boolean   @default(true)
+  /// When they last picked something.
+  changedAt DateTime? @db.Timestamptz
+  /// Everything was told up to here.
+  toldAt    DateTime? @db.Timestamptz
+
+  user User @relation(fields: [userId], references: [id], onDelete: Restrict)
+}

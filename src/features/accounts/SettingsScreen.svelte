@@ -17,8 +17,8 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { gapIn, together } from "../../lib/words/together.ts";
 
-  let { settings, eventsOf, games = 0, gamesLabel, fromPeople = false, membershipLabel, membershipValue, peopleLabel, peopleValue, friendsLabel, textsLabel, textsValue, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample, lastPay, deleteReady = true }: {
-    settings: Settings; /** Whose events a no deletes, as the page has it. */ eventsOf?: string | null; games?: number; gamesLabel?: string; fromPeople?: boolean; membershipLabel?: string; membershipValue?: string; peopleLabel?: string; peopleValue?: string; friendsLabel?: string; textsLabel?: string; textsValue?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "email" | "confirm" | "ask";
+  let { settings, eventsOf, games = 0, gamesLabel, fromPeople = false, membershipLabel, membershipValue, peopleLabel, peopleValue, friendsLabel, textsLabel, textsValue, emailsLabel, emailsValue, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample, lastPay, deleteReady = true }: {
+    settings: Settings; /** Whose events a no deletes, as the page has it. */ eventsOf?: string | null; games?: number; gamesLabel?: string; fromPeople?: boolean; membershipLabel?: string; membershipValue?: string; peopleLabel?: string; peopleValue?: string; friendsLabel?: string; textsLabel?: string; textsValue?: string; emailsLabel?: string; emailsValue?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "email" | "confirm" | "ask";
     /** For someone who is owed money, on the delete card and while the 14 days run: when it goes and what is paid first, in place of the first line. */ lastPay?: Snippet<[day: string]>;
     deleteReady?: boolean;
   } = $props();
@@ -91,6 +91,7 @@
         <Row title={words.cookies.title} value={w.cookies(Number(errors) + Number(analytics))} onclick={navigate("/settings/cookies")} />
         {#if membershipLabel}<Row title={membershipLabel} value={membershipValue} onclick={navigate("/settings/membership")} />{/if}
         {#if textsLabel}<Row title={textsLabel} value={textsValue} onclick={navigate("/settings/texts")} />{/if}
+        {#if emailsLabel}<Row title={emailsLabel} value={emailsValue} onclick={navigate("/settings/emails")} />{/if}
         {#if settings.teen}<Row title={w.feed} onclick={navigate("/settings/feed")} />{/if}
         {#if friendsLabel}<Row title={friendsLabel} onclick={navigate("/settings/friends")} />{/if}
         {#if peopleLabel}
@@ -149,7 +150,7 @@
       </div>
     {/snippet}
   </Card>
-{:else if section !== "language" && section !== "devices" && section !== "membership" && section !== "video" && section !== "people" && section !== "friends" && section !== "texts"}
+{:else if section !== "language" && section !== "devices" && section !== "membership" && section !== "video" && section !== "people" && section !== "friends" && section !== "texts" && section !== "emails"}
   <AccountFields {settings} {section} {sample} {onback} {onclose} {onlanguage} />
 {/if}
 <LanguagePicker solid bind:open={language} onclose={() => { if (section === "language") onback(); }} />

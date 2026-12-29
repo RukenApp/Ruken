@@ -40,6 +40,8 @@ export const words = {
       talks: (n: number, game: string) => count(n, { other: `${game}에 새 토론이 #개 있어요.` }),
     },
     change: "이메일로 받을 소식 고르기:",
+    look: "보기",
+    pick: "이메일로 받을 소식 고르기",
   },
   cli: {
     noEmail: "먼저 ruken.io 설정에서 이메일을 추가해 주세요.",

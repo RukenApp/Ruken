@@ -1,10 +1,15 @@
 // Every mail Ruken sends goes through the Mailer, never straight to a mail service, so a test can
 // capture the mail and the mail service can change without touching sign-in.
 
+import { lookOf, mailHtml, type MailLook } from "./mail-look.ts";
+
 export interface MailMessage {
   to: string;
   subject: string;
+  /** The whole mail in plain words, for an app or a person that reads no colours. */
   text: string;
+  /** The same as Ruken draws it, under the subject. Left out, it's made from the words. */
+  look?: MailLook;
 }
 
 export interface Mailer {
@@ -16,6 +21,8 @@ export interface ResendMailerOptions {
   /** RESEND_API_KEY. */
   apiKey: string;
   from: string;
+  /** The site its name and its small print lead to. */
+  site?: string;
   /**
    * MAIL_ALLOWLIST: comma-separated addresses. When set, only these get mail, so a test environment
    * with real-looking accounts cannot email strangers. Unset or empty sends to anyone.
@@ -75,6 +82,7 @@ export function createResendMailer(options: ResendMailerOptions): Mailer {
           to: [message.to],
           subject: message.subject,
           text: message.text,
+          html: mailHtml(options.site ?? "https://ruken.io", message.subject, message.look ?? lookOf(message.subject, message.text)),
         }),
       });
       if (!answer.ok)

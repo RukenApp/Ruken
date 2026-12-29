@@ -314,6 +314,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - The migration and its rollback: `tests/scripts/slice4b-studios.pg.ts`.
 - A maker picks what Ruken emails them, is told when it didn't save, and finds it as they left it: `tests/journeys/studio/notices.pw.ts` › `a maker picks what Ruken emails them, is told when it didn't save, and finds it as they left it`
 - What is told, to whom, when and only once: `tests/features/notices/notices.pg.ts`. Its migration and rollback: `tests/scripts/slice4b-notices.pg.ts`.
+- The same for a player's two kinds, playtests and wishlist, on until they turn one off: `tests/journeys/player-emails.pw.ts` › `a player picks what Ruken emails them, is told when it didn't save, and hears once that they got into a playtest`. Who is told what: `tests/features/notices/player.pg.ts`. Its migration and rollback: `tests/scripts/player-notices.pg.ts`.
 
 ### History, undo and keys
 
@@ -1310,6 +1311,7 @@ Built and shut: `NOTICE_TEXTS_SINCE` in `src/features/texts/gate.ts` is null, so
 - Which notices are texted, to whom and when, each at most once, and what Twilio must sign: `tests/features/texts/texts.pg.ts` and `tests/features/texts/texts.test.ts`.
 - The two tables go in and come out again: `tests/scripts/slice11-notice-texts.pg.ts`.
 - Each state of the card at the four layouts: the `snote` stories of `Accounts/Settings`, checked by the catalogue.
+- Every email has Ruken's look and the same words in plain text, in each language: `tests/lib/server/mail-look.test.ts`.
 - When emails or texts as a whole stop going out, Sentry says so, with a code and no address or number: `tests/lib/server/mail.test.ts` and `tests/lib/server/text.test.ts`.
 - `Answers from Ruken` texts when a person at Ruken answers a help chat (slice 11b), at once.
 - Not here yet: the public page about our texts and Twilio's own STOP, START and HELP words. They come with the carrier registration.

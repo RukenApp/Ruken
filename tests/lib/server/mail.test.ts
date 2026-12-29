@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "bun:test";
+import { mailHtml } from "../../../src/lib/server/mail-look.ts";
 import { createResendMailer, MailError, mailFailureCode, watchedMailer } from "../../../src/lib/server/mail.ts";
 
 // `typeof fetch` is named once, here: inside a test a local called `fetch` would be its own type.
@@ -32,6 +33,8 @@ describe("createResendMailer", () => {
       to: ["a@b.test"],
       subject: "Hello",
       text: "Hi.",
+      // A mail nobody drew gets the look too.
+      html: mailHtml("https://ruken.io", "Hello", { lines: ["Hi."] }),
     });
   });
 

@@ -4,8 +4,11 @@ import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { maskedEmail } from "../accounts/accounts.ts";
 import { fingerprint, receipted, type Player } from "../actions/actions.ts";
+import { visibleAges } from "../games/games.ts";
 import { apartSql } from "../people/people.ts";
+import { untilSql } from "../playtest/playtest.ts";
 import { NOTICE_KINDS, SOON, type NoticeChoices, type NoticeKind } from "./kinds.ts";
+import { PLAYER_KINDS, type PlayerChoices, type PlayerKind } from "./player-kinds.ts";
 
 const { sql } = Prisma;
 
@@ -58,6 +61,12 @@ export interface Due {
   was: { soonAt: Date | null; dailyAt: Date | null; changedAt: Date | null };
 }
 
+/** What is news now: nothing from before `since`, nothing stale, and nothing that may still be being saved. */
+function tellable(since: Date | null, clock: Clock) {
+  const now = clock.epochMs();
+  return { oldest: new Date(Math.max(now - FRESH_MS, since?.getTime() ?? 0)), until: new Date(now - SETTLE_MS) };
+}
+
 /** The start of today's daily news, as a row holds it, or null before it. The job runs on the hour, and what it sent then says a minute earlier. */
 function dailyFrom(clock: Clock) {
   const now = clock.now(), from = now.toZonedDateTimeISO(CALENDAR_ZONE).startOfDay().with({ hour: DAILY_FROM }).toInstant();
@@ -69,8 +78,7 @@ function dailyFrom(clock: Clock) {
  * player's words or name. Nothing is told that is hidden, or from someone they blocked or who left, or from before `since`.
  */
 export async function dueNews(since: Date | null, clock: Clock = systemClock): Promise<Due[]> {
-  const now = clock.epochMs(), until = new Date(now - SETTLE_MS), day = dailyFrom(clock);
-  const oldest = new Date(Math.max(now - FRESH_MS, since?.getTime() ?? 0));
+  const now = clock.epochMs(), day = dailyFrom(clock), { oldest, until } = tellable(since, clock);
   const within = (at: Prisma.Sql) => sql`${at} > ${oldest} AND ${at} <= ${until}`;
   type Row = News & { userId: string; email: string; language: string | null; soon: boolean; soonAt: Date | null; dailyAt: Date | null; changedAt: Date | null };
   const rows = await prisma().$queryRaw<Row[]>(sql`
@@ -158,4 +166,84 @@ export async function unclaimNews({ userId, soon, daily, until, was }: Due) {
   await prisma().makerNotices.updateMany({
     where: { userId, ...soon && { soonAt: until }, ...daily && { dailyAt: until } }, data: { soonAt: was.soonAt, dailyAt: was.dailyAt },
   });
+}
+
+// The same for players: the playtests they get into and the games on their wishlist.
+
+/** What someone picked, or null for someone with no address we may write to. */
+export async function playerNoticesOf(userId: string): Promise<PlayerChoices | null> {
+  const user = await prisma().user.findUnique({ where: { id: userId }, select: { email: true, emailVerified: true, playerNotices: { select: { playtest: true, wishlist: true } } } });
+  if (!user?.emailVerified) return null;
+  return { on: user.playerNotices ?? { playtest: true, wishlist: true }, email: maskedEmail(user.email) };
+}
+
+export async function pickPlayerNotice({ userId }: Player, id: string, { kind, on }: { kind: PlayerKind; on: boolean }, clock: Clock = systemClock) {
+  return receipted({
+    userId, id, kind: "player-notice", fingerprint: await fingerprint("player-notice", { kind, on }),
+    limit: () => createRateLimiter(prisma(), clock).hit("api:notices:" + userId, { max: 30, windowMs: 60_000 }),
+  }, async (tx, changedAt) => {
+    const picked = { [kind]: on, changedAt };
+    await tx.playerNotices.upsert({ where: { userId }, create: { userId, ...picked }, update: picked });
+    return { result: { on } };
+  }, clock);
+}
+
+export interface PlayerNews { kind: PlayerKind; game: string; slug: string }
+/** Someone with news, and what their row said when it was read. */
+export interface PlayerDue {
+  userId: string; email: string; language: string | null; news: PlayerNews[]; until: Date;
+  was: { toldAt: Date | null; changedAt: Date | null };
+}
+
+/**
+ * Everyone who got into a playtest, or whose wishlist game came out, since they were last told, whoever waited longest first. Each is about
+ * a game they may see and still can play, and is from nobody they blocked or muted.
+ */
+export async function duePlayerNews(since: Date | null, { opensAt, clock = systemClock }: { opensAt: Date | null; clock?: Clock }): Promise<PlayerDue[]> {
+  const now = new Date(clock.epochMs()), { oldest, until } = tellable(since, clock);
+  type Row = PlayerNews & { userId: string; email: string; language: string | null; toldAt: Date | null; changedAt: Date | null };
+  const rows = await prisma().$queryRaw<Row[]>(sql`
+    WITH happened(person, kind, game, at) AS (
+      SELECT p."userId", 'playtest', p."gameId", p."decidedAt" FROM "Playtester" p JOIN "Game" g ON g.id = p."gameId"
+      WHERE p.state = 'in' AND p.via IN ('ask', 'invite') AND ${untilSql(now, opensAt)}
+      UNION ALL
+      SELECT l."userId", 'wishlist', g.id, g."releasedAt" FROM "Wishlist" l JOIN "Game" g ON g.id = l."gameId" WHERE g."releasedAt" > l."addedAt"
+    )
+    SELECT u.id AS "userId", u.email, u.language, n."toldAt", n."changedAt", h.kind, g.name AS game, g.slug
+    FROM happened h JOIN "User" u ON u.id = h.person LEFT JOIN "PlayerNotices" n ON n."userId" = u.id
+    JOIN "Game" g ON g.id = h.game JOIN "User" m ON m.id = g."makerUserId"
+    WHERE h.at > ${oldest} AND h.at <= ${until} AND h.at > coalesce(n."toldAt", 'epoch') AND ${reachable(now)}
+      AND CASE h.kind WHEN 'playtest' THEN coalesce(n.playtest, true) ELSE coalesce(n.wishlist, true) END
+      AND g.state = 'live' AND g."ageRating" IN (${Prisma.join(visibleAges({ ageBand: "adult" }))})
+      AND m.status = 'active' AND m.id <> u.id AND ${apartSql(sql`u.id`, sql`m.id`, true)}
+    ORDER BY min(h.at) OVER (PARTITION BY u.id), u.id, array_position(${[...PLAYER_KINDS]}::text[], h.kind), g.name, g.slug`);
+  const people = new Map<string, PlayerDue>();
+  for (const { userId, email, language, toldAt, changedAt, ...news } of rows) {
+    const one = people.get(userId) ?? { userId, email, language, news: [], until, was: { toldAt, changedAt } };
+    one.news.push(news);
+    people.set(userId, one);
+  }
+  return [...people.values()];
+}
+
+/**
+ * Keeps that they are told, before the email goes. False when someone else told them, or when they picked something, changed their
+ * address, are leaving or were paused since the news was read. Then the next hour looks again.
+ */
+export async function claimPlayerNews({ userId, email, until, was }: PlayerDue, clock: Clock = systemClock) {
+  return prisma().$transaction(async tx => {
+    // Held first, so the insert reads what a deletion or a new address that was being saved left behind.
+    await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR SHARE`;
+    return await tx.$executeRaw(sql`
+      INSERT INTO "PlayerNotices" ("userId", "toldAt") SELECT u.id, ${until}::timestamptz FROM "User" u
+      WHERE u.id = ${userId} AND u.email = ${email} AND ${reachable(new Date(clock.epochMs()))}
+      ON CONFLICT ("userId") DO UPDATE SET "toldAt" = excluded."toldAt"
+      WHERE "PlayerNotices"."toldAt" IS NOT DISTINCT FROM ${was.toldAt}::timestamptz
+        AND "PlayerNotices"."changedAt" IS NOT DISTINCT FROM ${was.changedAt}::timestamptz`) === 1;
+  });
+}
+
+/** The email surely didn't go, so the news waits for the next hour. */
+export async function unclaimPlayerNews({ userId, until, was }: PlayerDue) {
+  await prisma().playerNotices.updateMany({ where: { userId, toldAt: until }, data: { toldAt: was.toldAt } });
 }
