@@ -165,6 +165,8 @@
   header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-1); }
   .soft { color: var(--sage); }
   header > .soft { flex: 1 0 100%; }
+  /* Room to spare beside the heading on a small phone, whatever the letters come to. */
+  @media (max-width: 37.5rem) { header > :global(.button) { padding-inline: var(--space-4); } }
   .bad { flex: 1 0 100%; color: var(--wrong); }
   .status:empty { position: absolute; }
   .wait { display: flex; align-items: center; gap: var(--space-3); color: var(--sage); }
