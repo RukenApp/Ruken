@@ -7,6 +7,7 @@ import { api, maker, problem, readJson } from "../api.server.ts";
 /** Why an answer was no, where the number alone would leave someone guessing. */
 export const refusals = {
   own: "You can't do that to something of your own.",
+  ask: "You can't ask the maker of this game a question.",
   ownGame: "That's your own game.",
   self: "That's you.",
   most: "That's the most people you can do this to. Take someone off the list first.",

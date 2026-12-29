@@ -57,7 +57,7 @@ export const words = {
           "Ruken is open at ruken.io. It's a place to find quick, fun games and play them right in your browser, on your phone, tablet or computer.",
           `${plays} There are no ads, and there's nothing to download.`,
           "The first game is Floor Fifty. Bounce higher, race together.",
-          "Joining is free in the public beta, and we don't ask for a card. From launch it's $9.99 a month. You won't be charged unless you add a payment method.",
+          "Joining is free until launch, and we don't ask for a card. After that it's $9.99 a month. You won't be charged unless you add a payment method.",
         ],
       },
       studio: {

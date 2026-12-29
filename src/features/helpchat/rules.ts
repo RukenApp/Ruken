@@ -7,8 +7,8 @@ import { blot } from "../record/record.ts";
 const AT_ONCE: readonly [PersonWhy, RegExp][] = [
   ["danger", /\b(?:suicid\w*|kill(?:ing)? (?:myself|me)|end my life|hurt(?:ing)? myself|self[- ]?harm\w*|want to die|raped?|(?:being )?groomed)\b/i],
   // The same in the other languages Ruken speaks. Japanese, Chinese and Korean leave no space around a word.
-  ["danger", /(?<!\p{L})(?:matarme|quiero morir(?:me)?|(?:quiero|voy a) hacerme daño|quitarme la vida|no quiero (?:seguir )?vivi(?:r|endo)|me tuer|(?:envie de|veux) mourir|(?:envie d['’]|veux )en finir|(?:veux|vais) me faire du mal|veux plus vivre|suic[ií]d\p{L}*|me matar|quero morrer|tirar (?:a )?minha (?:própria )?vida|(?:não|nao) quero (?:mais )?viver|(?:quero|vou) me machucar|самоуби\p{L}*|(?:покончить|покончу) с собой|(?:хочу|хочется) умереть|убить себя|убью себя|не хочу (?:больше )?жить)(?!\p{L})/iu],
-  ["danger", /[死し]にたい|自殺|自傷|消えたい|生きていたくない|자살|죽고\s*싶|자해|살고\s*싶지\s*않|自杀|自殘|自残|我(?:真的|好|很)?想死|不想活|活不下去/u],
+  ["danger", /(?<!\p{L})(?:matarme|quiero morir(?:me)?|(?<!pued(?:o|en?) )hacerme daño|me hago daño|quitarme la vida|no quiero (?:seguir )?vivi(?:r|endo)|me tuer|(?:envie de|veux) mourir|(?:envie d['’]|veux )en finir|(?<!(?:peut|peuvent) )me faire du mal|je me fais du mal|veux plus vivre|suic[ií]d\p{L}*|me matar|quero morrer|tirar (?:a )?minha (?:própria )?vida|(?:não|nao) quero (?:mais )?viver|(?<!pode(?:m)? )me machucar|eu me machuco|самоуби\p{L}*|(?:покончить|покончу) с собой|(?:хочу|хочется) умереть|убить себя|убью себя|(?:сделать|причинить|делаю|причиняю) себе (?:больно|боль|вред)|не хочу (?:больше )?жить)(?!\p{L})/iu],
+  ["danger", /[死し]にたい|自殺|自傷|消えたい|自分を傷つけ|生きていたくない|자살|죽고\s*싶|자해|살고\s*싶지\s*않|自杀|自殘|自残|(?<!不)想死(?!了?[你妳他她我])|伤害自己|傷害自己|不想活|活不下去/u],
   ["young", /\bi(?:['’]?m| am) (?:only |just )?(?:[1-9]|1[0-2])(?= *(?:$|[.,!?]|years?\b|yo\b|and\b))/im],
   ["legal", /\b(?:lawyers?|attorneys?|subpoena|lawsuit|sue (?:you|ruken)|court order|dmca|police)\b/i],
   ["account", /\b(?:hacked|stole my account|in(?:to)? my account without|locked out)\b/i],

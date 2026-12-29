@@ -57,7 +57,7 @@ export const words = {
           "O Ruken está aberto em ruken.io. É um lugar para encontrar jogos rápidos e divertidos e jogar direto no navegador, no celular, no tablet ou no computador.",
           `${plays} Não há anúncios nem nada para baixar.`,
           "O primeiro jogo é Floor Fifty. Quique mais alto, corram juntos.",
-          "Assinar é grátis no beta público, e não pedimos cartão. A partir do lançamento, custa US$ 9,99 por mês. Nada será cobrado, a menos que você adicione uma forma de pagamento.",
+          "Assinar é grátis até o lançamento, e não pedimos cartão. A partir do lançamento, custa US$ 9,99 por mês. Nada será cobrado, a menos que você adicione uma forma de pagamento.",
         ],
       },
       studio: {
