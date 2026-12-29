@@ -280,7 +280,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 ## Studio and adding a game (slice 4)
 
-The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission and live game flow from a computer. The [parity test](../../tests/packages/ruken-parity.test.ts) checks maker actions against the command list.
+The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission and live game flow from a computer. An older live game with blank answers takes them one at a time, and `set`, `game` and `update` say what is still to answer. The [parity test](../../tests/packages/ruken-parity.test.ts) checks maker actions against the command list.
 
 - A new maker sees the three steps and starts a game: `tests/journeys/studio-start.pw.ts` › `a new maker opens Studio from the plus button, sees the three steps, and starts a first game`
 - The nine questions save one at a time and Finish later keeps them: `tests/journeys/studio-questions.pw.ts` › `a maker answers the nine questions with each rule refused in its own words and Finish later keeps every answer`

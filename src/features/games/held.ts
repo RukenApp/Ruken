@@ -9,7 +9,8 @@ export type HeldAnswers = {
   one_line?: string;
   about?: string;
   kind?: ReturnType<typeof kindsFrom>;
-  facts?: ReturnType<typeof factsFrom>;
+  /** `playsOffline` is null while a game from before that question still needs its answer. */
+  facts?: Omit<ReturnType<typeof factsFrom>, "playsOffline"> & { playsOffline: boolean | null };
   files?: Omit<ReturnType<typeof filesFrom>, "connectHosts">;
   other_websites?: string[];
   age_rating?: { contentAnswers: ContentAnswers; contentNote: string };
