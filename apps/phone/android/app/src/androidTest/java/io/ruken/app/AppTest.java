@@ -48,7 +48,7 @@ public class AppTest {
         waitFor("[rukenApp.kind, rukenApp.system, rukenApp.version].join()", "\"phone,android," + BuildConfig.VERSION_NAME + "\"");
     }
 
-    /** The page has the whole height above the bar at the bottom, and knows how much of it is behind the clock. */
+    /** The page knows how much of it is behind the clock. On a web view older than 140 this proves only that it stays under it. */
     @Test
     public void runsBehindTheClock() {
         start(null);

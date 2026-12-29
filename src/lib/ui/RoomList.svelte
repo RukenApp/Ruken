@@ -183,7 +183,7 @@
   @media (max-width: 62.49rem) and (max-height: 31.25rem) {
     .rooms.open { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; width: min(var(--card-width-sideways), 100% - var(--space-7)); }
     .head, .look, .foot { grid-column: 1 / -1; }
-    .head { min-height: var(--target); }
+    .head { min-height: calc(var(--target) + var(--window-top)); }
   }
   @media (min-width: 62.5rem) {
     .opener, .phone-dim, .close { display: none; }

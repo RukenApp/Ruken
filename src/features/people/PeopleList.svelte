@@ -214,7 +214,7 @@
   #speople { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
   /* The bumpers look for a visible tab strip, even deep in a paged list. */
   .tabs { position: sticky; top: var(--window-top); z-index: var(--layer-top); background: var(--felt); }
-  .entry :global(button) { scroll-margin-top: var(--target-big); }
+  .entry :global(button) { scroll-margin-top: calc(var(--target-big) + var(--window-top)); }
   #speople :global(.rk-tabs) { max-width: none; }
   #speople :global(.rk-tab[data-state="active"]) { background: var(--chalk); color: var(--felt-deep); }
   #speople :global(.rk-tab svg) { display: none; }
