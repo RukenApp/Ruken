@@ -4,7 +4,7 @@ import type { RunInBackground } from "./ports.ts";
 import { type AccountDatabase, accountBy } from "./repository.ts";
 import type { Mailer } from "../../lib/server/mail.ts";
 import type { Texter } from "../../lib/server/text.ts";
-import { sendFailureCode, sendNotice } from "./notices.ts";
+import { said, sendFailureCode, sendNotice } from "./notices.ts";
 import {
   clearSignInFailures,
   recordWrongPassword,
@@ -12,7 +12,7 @@ import {
   reserveSignInAttempt,
   type SignInGuards,
 } from "./sign-in-guards.ts";
-import { signInPausedText, SUBJECTS } from "./text-words.ts";
+import { messagesIn } from "./text-words.ts";
 
 // The account-level pause on password sign-in: at most ten password guesses for one phone number
 // inside an hour, and a wrong tenth pauses password sign-in for that number for an hour. The rules
@@ -56,6 +56,8 @@ export interface SignInPauseOptions {
   /** Called with a line of text when the notice could not be sent. Gets no number. */
   log: (message: string) => void;
   runInBackground: RunInBackground;
+  /** The language of the page that asked, for someone who never picked one. */
+  language?: string;
 }
 
 /**
@@ -80,8 +82,9 @@ export function signInPausePlugin(options: SignInPauseOptions): BetterAuthPlugin
   /** Tells the account's owner their password sign-in is paused. Never throws: it runs after the answer is decided. */
   async function sendPauseNotice(number: string): Promise<void> {
     try {
-      if (await accountBy(prisma, number) === null) return;
-      await sendNotice({ texter, mailer }, number, { subject: SUBJECTS.signInPaused, body: signInPausedText(siteUrl) });
+      const account = await accountBy(prisma, number);
+      if (account === null) return;
+      await sendNotice({ texter, mailer }, number, said((await messagesIn(account.language, options.language)).signInPaused, siteUrl));
     } catch (error) {
       log(`sign-in pause notice not sent: ${sendFailureCode(error)}`);
     }

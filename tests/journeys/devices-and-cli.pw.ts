@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test";
 import { settingsFixture } from "../support/settings.ts";
 import { openApp } from "../support/phone.ts";
+import { words as computers } from "../../src/lib/words/computers/en.ts";
 import { words } from "../../src/lib/words/en.ts";
 
 test("Where you're signed in manages browser sessions and CLI computers approved through /me/link", async ({ page, request }, info) => {
   const { db, id, sessionId, button, another, finish } = await settingsFixture(page, info, "617");
-  const w = words.settings, link = words.linkComputer;
+  const w = words.settings, link = computers;
   try {
     const other = await another("iPhone");
     await another("iPad");

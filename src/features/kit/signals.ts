@@ -1,5 +1,6 @@
 import { tens } from "../../lib/tens.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { codeFrom, GameError, isCode, percentOf, playersOf, type MakerGame, type NumbersPeriod } from "../games/games.ts";
@@ -8,7 +9,7 @@ import { SIGNALS_MAX } from "./limits.ts";
 import type { Signals } from "./ports.ts";
 import { achievementsFor, changingSignals, countEvents, eventTotals, keepBest, listedSignals, signalsFor, statTotals, type WhichSignal } from "./repository.ts";
 
-const w = pickSellingWords("en"), { few } = pickMakerWords("en").numbers;
+const w = inAsked(pickSellingWords), numbers = inAsked(language => pickMakerWords(language).numbers);
 
 /** Keeps stats and events for the person playing. One the maker never listed, or has stopped, leaves nothing. */
 export async function keepSignals(gameId: string, userId: string, { stats, events }: Signals, clock: Clock) {
@@ -71,12 +72,12 @@ export async function reportedNumbers(owner: MakerGame, period: NumbersPeriod, c
   // Until somebody earns one, none is the most earned or the rarest.
   const awards = !open[0]?.earned ? [] : open.map(({ title, earned }) => {
     const percent = percentOf(earned, players.total);
-    return earned < 10 || percent === "few" ? few : { name: title, percent };
+    return earned < 10 || percent === "few" ? numbers.few : { name: title, percent };
   });
   return {
     most: awards[0] ?? null,
     rarest: awards.length > 1 ? awards.at(-1)! : null,
-    stats: stats.map(({ people, middle, ...stat }) => ({ ...stat, people: tens(people) ?? few, middle: known(people, middle) })),
-    events: events.map(({ people, times, ...event }) => ({ ...event, people: tens(people) ?? few, times: known(people, tens(times)) })),
+    stats: stats.map(({ people, middle, ...stat }) => ({ ...stat, people: tens(people) ?? numbers.few, middle: known(people, middle) })),
+    events: events.map(({ people, times, ...event }) => ({ ...event, people: tens(people) ?? numbers.few, times: known(people, tens(times)) })),
   };
 }

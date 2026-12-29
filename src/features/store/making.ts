@@ -1,6 +1,7 @@
 import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { makeFormat } from "../../lib/words/format.ts";
+import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickHistoryWords } from "../../lib/words/history/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
@@ -10,7 +11,7 @@ import { changingExtras, extrasFor, saidOf, type ExtraAnswers, type ExtraStore, 
 import type { Store } from "./rows.ts";
 import { EXTRA_PRICES, takeHome } from "./take-home.ts";
 
-const w = pickSellingWords("en"), format = makeFormat({ language: "en", country: "US" });
+const w = inAsked(pickSellingWords);
 /** The most a game's store holds at once. */
 export const EXTRAS_MAX = 20;
 /** 16 random hex digits, as every game picture's address has. */
@@ -52,7 +53,7 @@ function answersIn(input: Record<string, unknown>, clock: Clock): Partial<ExtraA
   if (priceCents !== undefined) {
     said.priceCents = EXTRA_PRICES.find(cents => cents === priceCents);
     // The terminal has no list of its own, so this says every price.
-    if (!said.priceCents) throw new GameError(w.wrong.price(EXTRA_PRICES.map(cents => format.price(cents, "USD")).join(", ")));
+    if (!said.priceCents) throw new GameError(w.wrong.price(EXTRA_PRICES.map(cents => makeFormat({ language: asked(), country: "US" }).price(cents, "USD")).join(", ")));
   }
   if (picture === null) said.pictureKey = null;
   return said;
@@ -176,7 +177,7 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
     },
     change: async (which: Which, input: Record<string, unknown>) => tidy(await save(which, answersIn(input, clock))),
     async picture(which: Which, request: Request) {
-      const bytes = await uploadBytes(request, PICTURE_MAX_BYTES, pickMakerWords("en").media.largePicture);
+      const bytes = await uploadBytes(request, PICTURE_MAX_BYTES, pickMakerWords(asked()).media.largePicture);
       return tidy(await storePicture(files, owner, bytes, random, ({ key }) => save(which, { pictureKey: key })));
     },
     /** Deletes what the maker is working on: a new extra, or the change beside an accepted one, which stays as it is. */
@@ -222,7 +223,7 @@ export function makingExtras(files: FileStore, owner: MakerGame, clock: Clock = 
      * change to it is being worked on or checked, that comes first.
      */
     undo: (id: number) => changingExtras(owner, now(), async (extras, games) => {
-      const newer = () => new GameError(pickHistoryWords("en").wrong.newer, 409), found = await games.lineOf(owner.id, id);
+      const newer = () => new GameError(pickHistoryWords(asked()).wrong.newer, 409), found = await games.lineOf(owner.id, id);
       if (!found?.newest || !hasUndo(found.line)) throw newer();
       const { line } = found, { extra, draft } = await extras.extraBy({ id: line.subjectId! }), row = (await extras.things()).find(thing => thing.id === line.subjectId);
       if (!row) throw newer();

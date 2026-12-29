@@ -90,6 +90,8 @@ export interface AppRoot extends Root {
   /** What proves a call is Twilio's, and which of our numbers it is about. Without the token no call is believed. */
   texts: { signingToken: string; services: Record<TextLine, string> };
   mailer: Mailer;
+  /** The language this request is answered in (hooks.server.ts). English for a job, which nobody asked for. */
+  language: string;
   placeOf(request: Request): Place;
   /** The last text to a made-up number, or mail to a made-up address. Null in production. */
   lastText(to: string): { body: string; code?: string } | null;
@@ -226,6 +228,7 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
       mailer: production ? createResendMailer({
         apiKey: env.RESEND_API_KEY ?? "", from: env.MAIL_FROM ?? "", allowlist: env.MAIL_ALLOWLIST,
       }) : mailSink,
+      language: "en",
       lastText: production ? () => null : to => sink.last(to) ?? mailSink.last(to),
       placeOf,
       runInBackground: (task) => waitUntil(task()),

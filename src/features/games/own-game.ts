@@ -1,9 +1,10 @@
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { GameError, slugProblem } from "./fields.ts";
 import type { Hand } from "./ports.ts";
 
-const words = pickMakerWords("en"), changesWords = pickChangesWords("en").wrong;
+const words = inAsked(pickMakerWords), changesWords = inAsked(language => pickChangesWords(language).wrong);
 
 /** Refuses someone who can edit a studio's games what only an Owner does: it happens at once, or it brings in files. */
 export function forOwner({ hand }: { hand?: Hand }) {

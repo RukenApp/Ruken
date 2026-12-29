@@ -3,12 +3,13 @@ import { keepsHistory, prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, gamesRepository, hasPlayable, noteOut, noteThings, noteYes, type GameStore, type MakerGame, type Thing } from "../games/games.ts";
 import { DAY_TIMES_MAX, FORGET_MS } from "./limits.ts";
 import type { SignalKind } from "./ports.ts";
 
-const w = pickMakerWords("en").questions;
+const w = inAsked(language => pickMakerWords(language).questions);
 
 export const reportLimiter = (clock: Clock) => createRateLimiter(prisma(), clock);
 

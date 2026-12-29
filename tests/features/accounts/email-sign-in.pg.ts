@@ -4,6 +4,9 @@ import { purgeDueAccounts, requestDeletion } from "../../../src/features/account
 import { isTaken, undoHold } from "../../../src/features/accounts/repository.ts";
 import { bannedPhoneKey } from "../../../src/lib/server/keys.ts";
 import { createFakeMailer } from "../../../src/lib/server/mail.ts";
+import { spoken } from "../../../src/lib/words/every.ts";
+import { addWords } from "../../../src/lib/words/languages.ts";
+import { words as messages } from "../../../src/lib/words/messages/en.ts";
 import { createFakeTexter } from "../../../src/lib/server/text.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
@@ -189,6 +192,47 @@ it("adds an email to a phone account and a phone to an email account, and tells 
   await settled();
   expect(mailer.last(next)?.code).toMatch(/^\d{6}$/);
   expect(texter.last(phone)).toBeNull();
+});
+
+it("says every code and note in the language the person picked, whoever's page asked", async () => {
+  const w = messages, put = (of: string) => (...about: string[]) => ["zz", of, ...about].join(" ");
+  const zz = Object.fromEntries(Object.keys(w).map(key => [key, { subject: "zz " + key, body: put(key) }]));
+  spoken.push("zz");
+  addWords({ "./messages/zz.ts": { ...w, ...zz, texts: w.texts, locale: "zz", parent: { subject: (name: string) => "zz parent " + name, body: put("parent") } } });
+  const said: string[] = [], codes: (string | undefined)[] = [], { send } = mailer, { sendCode, send: text } = texter;
+  mailer = { ...mailer, send: message => { said.push(message.subject); return send(message); } };
+  // A made-up text starts with its own name, as the emails' subjects do.
+  texter = { ...texter, send: message => { said.push(message.body.split(" ").slice(0, 2).join(" ")); return text(message); }, sendCode: (number, code, language) => { codes.push(language); return sendCode(number, code, language); } };
+  try {
+    const { id, email } = await join(), phone = "+13125550105", next = `next${++made}@example.com`;
+    const heard = async () => { await settled(); return said.splice(0); };
+    expect(await heard()).toEqual(["Your Ruken code"]);
+    await database.prisma.user.update({ where: { id }, data: { language: "zz" } });
+    clock.advance(31_000);
+    expect(await service.beginSignUp({ ...form(), email })).toBe("taken");
+    expect(await heard()).toEqual(["zz already"]);
+    const run = await settingsOf(id);
+    let proof = proofOf(await run("current", { password }));
+    expect((await run("phone", { proof, country: "US", phone })).outcome).toBe("sent");
+    expect((await run("confirm", { proof, country: "US", phone, code: await codeFor(phone) })).outcome).toBe("saved");
+    expect(await heard()).toEqual(["zz phoneChanged"]);
+    proof = proofOf(await run("current", { password }));
+    expect((await run("phone", { proof, email: next })).outcome).toBe("sent");
+    expect((await run("confirm", { proof, email: next, code: await codeFor(next) })).outcome).toBe("saved");
+    expect(await heard()).toContain("zz emailChanged");
+    for (let i = 0; i < 10; i++) await service.signIn(next, "notright", "198.51.100." + i);
+    expect(await heard()).toEqual(["zz signInPaused"]);
+    clock.advance(31_000);
+    expect(await service.forgot(next, address)).toBe("sent");
+    expect(await heard()).toEqual(["zz code"]);
+    expect(await service.signIn(next, "newpassword", address, await codeFor(next))).toBeArray();
+    // By text and by email.
+    expect(await heard()).toEqual(["zz passwordChanged", "zz passwordChanged"]);
+    clock.advance(31_000);
+    expect(await service.forgot(phone, address)).toBe("sent");
+    await settled();
+    expect(codes.at(-1)).toBe("zz");
+  } finally { spoken.splice(1); }
 });
 
 it("tells a member whether an address is taken only so many times, wherever they ask from", async () => {

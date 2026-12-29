@@ -2,6 +2,7 @@ import type { RequestHandler } from "./$types";
 import { GameError } from "../../../../../features/games/games.ts";
 import { makingAchievements } from "../../../../../features/kit/kit.ts";
 import { makingLanguages } from "../../../../../features/languages/languages.ts";
+import { asked } from "../../../../../lib/words/asked.ts";
 import { pickMakerWords } from "../../../../../lib/words/maker/index.ts";
 import { seenIn, sendGame } from "../../../send-game.server.ts";
 import { bodyOf, makerRequest, noStore } from "../maker.server.ts";
@@ -16,11 +17,11 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
   return makerRequest(params.game, locals, async (games, game) => {
     const { say, seen, words, award, language } = await bodyOf(request), at = seenIn(seen);
     if (say === "yes" && at !== undefined) return sendGame(locals.root, games, game, at, true);
-    if (say !== "back") throw new GameError(pickMakerWords("en").questions.invalid);
-    if (language !== undefined && typeof language !== "string") throw new GameError(pickMakerWords("en").questions.invalid);
+    if (say !== "back") throw new GameError(pickMakerWords(asked()).questions.invalid);
+    if (language !== undefined && typeof language !== "string") throw new GameError(pickMakerWords(asked()).questions.invalid);
     if (language !== undefined) return makingLanguages(game, locals.root).sendBackAsk(language, words);
     if (award === undefined) return games.sendBackAsk(game.slug, game.makerUserId, words);
-    if (typeof award !== "string") throw new GameError(pickMakerWords("en").questions.invalid);
+    if (typeof award !== "string") throw new GameError(pickMakerWords(asked()).questions.invalid);
     return makingAchievements(game).sendBackAsk({ id: award }, words);
   });
 };

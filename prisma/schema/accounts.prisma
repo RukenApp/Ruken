@@ -51,6 +51,8 @@ model User {
   regionCode    String?
   ageVerifiedAt DateTime?  @db.Timestamptz
   ageCheckTier  String?
+  /// The language they picked, as Ruken names it ("pt-BR"). Null until they pick one. SQL: CHECK "User_language_check".
+  language      String?
   /// Your feed's "Learn from what I do". Off, the feed treats the person like everyone else and keeps nothing new.
   feedPersonal  Boolean    @default(true)
   /// When the person last pressed Start over (or turned learning on again): nothing personal before it is read.

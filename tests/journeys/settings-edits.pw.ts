@@ -9,6 +9,7 @@ import { putOnStaff, takeOffStaff } from "../support/staff.ts";
 import { pageHasSettled, waitForState } from "../support/wait.ts";
 import { checkPage } from "./inbox/check-page.ts";
 import { sections } from "../../src/features/accounts/settings.ts";
+import { words as computers } from "../../src/lib/words/computers/en.ts";
 import { words } from "../../src/lib/words/en.ts";
 import { words as emailWords } from "../../src/lib/words/email/en.ts";
 
@@ -305,7 +306,7 @@ test("a device that wasn't signed out stays on the list, and says so", async ({ 
 });
 
 test("No keeps a computer out, and a code that is wrong or was answered says so", async ({ page, request }, info) => {
-  const { db, id, button, finish } = await settingsFixture(page, info, "842"), link = words.linkComputer;
+  const { db, id, button, finish } = await settingsFixture(page, info, "842"), link = computers;
   try {
     await somewhereElse(page);
     await openApp(page, "/me/link?code=ZZZZ-ZZZZ");

@@ -77,8 +77,6 @@ export const words = {
     number: (end: string) => `Your number ends in ${end} right now. Type the new one.`,
     checkPhone: "We text a code to check it's yours.", savedPhone: "Phone number changed",
     changedPhone: (phone: string) => `From now on, sign in with ${phone}. We also texted your old number to say it changed.`,
-    changedText: (site: string) => `Your Ruken phone number changed. If this wasn't you, visit ${site} for help.`,
-    emailChangedText: (site: string) => `Your Ruken email changed. If this wasn't you, visit ${site} for help.`,
     add: "Add one",
     usedph: "Someone already uses this number on Ruken. Type a different one.",
     shutph: "Ruken isn't open in that country yet.", expired: "Time ran out. Please start again.",
@@ -103,30 +101,6 @@ export const words = {
     parent: { none: "A parent says yes first.", waiting: "We asked your parent.", yes: "Your parent said yes. Turn it on or off any time.", no: "Your parent said no." },
     ask: "We send your parent one link. When they tap yes, your feed learns what you like.",
     cancel: "Cancel request", again: "Ask again",
-  },
-  linkComputer: {
-    defaultName: "A computer", somewhere: "somewhere we can't tell",
-    warning: (here: string) =>
-      `You're in ${here}. If you didn't just type npx @ruken/cli sign-in, press No.`,
-    title: "Let this computer use your Ruken?", type: "Let a computer use your Ruken?",
-    instructions: "Type npx @ruken/cli sign-in on your computer. It shows a code. Type that code here.",
-    code: "Your code", named: (name: string) => `It calls itself: ${name}`,
-    from: (place: string, seconds: number) => {
-      const n = seconds < 60 ? seconds : Math.floor(seconds / 60);
-      return `Asked from ${place}, ${n} ${seconds < 60 ? "second" : "minute"}${n === 1 ? "" : "s"} ago.`;
-    },
-    caution: "Only press Yes if you just typed npx @ruken/cli sign-in yourself.", yes: "Yes", no: "No",
-    done: "You can close this page and go back to your terminal.", see: "See your computers",
-    refused: "No problem", stopped: "That computer can't use your Ruken.", back: "Back to your account",
-    problem: {
-      wrong: "That code isn't right. Run npx @ruken/cli sign-in again.",
-      ran_out: "That code ran out. Run npx @ruken/cli sign-in again.",
-      answered: "That code has already been answered. Run npx @ruken/cli sign-in again.",
-      too_many_wrong: "Too many wrong codes. Wait 10 minutes and try again.",
-      too_many_computers: "You have 20 computers. Remove one first.",
-      too_many_keys: "You have 20 keys. Remove one first.", no_role: "You can't give that any more. Pick what it can do again.",
-      limited: "Too many tries. Wait a while and try again.",
-    },
   },
   gettingIn: {
     title: {
@@ -379,29 +353,6 @@ export const words = {
     line: "Check your Wi\u2011Fi or data, then try again.",
     still: "Still no connection.",
     trying: "Trying",
-  },
-  parent: {
-    from: " · the link we sent",
-    ask: (name: string) => `Can Ruken learn which games ${name} likes?`,
-    about: (name: string, age: number | null) =>
-      `${name}${age === null ? "" : " is " + age + " and"} asked you. Ruken is a place to watch short game clips and play small games in the browser.`,
-    ifYes: "If you say yes",
-    ifNo: "If you say no",
-    learn: (name: string) => `Ruken learns which games ${name} likes and shows more like them.`,
-    same: (name: string) => `${name} can still watch and play. They see the same games as everyone.`,
-    note: "If you say yes, you can change it to no with this same link.",
-    yes: "Yes, that's fine",
-    no: "No thanks",
-    said: (date: string) => `You said yes on ${date}.`,
-    change: "Change to no",
-    thanksYes: "Thanks, you said yes",
-    thanksNo: "Thanks, you said no",
-    yesDone: (name: string) => `Ruken can now learn which games ${name} likes. You can close this page. To change your answer, open the same link again.`,
-    held: "We saved your yes. You can close this page. To change your answer, open the same link again.",
-    noDone: (name: string) => `${name} can still watch and play, and see the same games as everyone. You can close this page.`,
-    gone: "This link doesn't work anymore",
-    ended: "Your teen may have sent you a newer link, deleted their account or turned 18. You can close this page.",
-    failed: "That didn't go through. Check your Wi-Fi or data, then try again.",
   },
   opening: {
     label: "Ruken is opening",

@@ -3,6 +3,7 @@ import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { chicagoDayOf, type Clock } from "../../lib/clock.ts";
 import { pickWords } from "../../lib/words/index.ts";
+import { asked } from "../../lib/words/asked.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
@@ -162,14 +163,14 @@ async function holdListing(tx: Tx, id: string) {
 
 /** The same, once it is known that this person may answer about it and that it is the one they looked at. */
 async function answering(tx: Tx, by: Decider, id: string, seen: number) {
-  const { checks } = pickMakerWords("en"), held = await holdListing(tx, id);
+  const { checks } = pickMakerWords(asked()), held = await holdListing(tx, id);
   if (!held) throw new GameError(checks.changed, 409);
   const press = await decided(tx, by, { writer: held.writer, reporters: [] });
   // Their own answers as a missing one does.
   if (!press) throw new GameError(checks.missing, 404);
   // Its maker took it back, or someone else answered first.
   if (!held.waits) throw new GameError(checks.changed, 409);
-  if (seen !== held.version) throw new GameError(pickSellingWords("en").check.old, 409);
+  if (seen !== held.version) throw new GameError(pickSellingWords(asked()).check.old, 409);
   return { ...held, press };
 }
 
@@ -358,7 +359,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
      * when it last changed as the page that shows someone else's work showed it.
      */
     askAgain: (userId: string, slug: string, words: string, stillOpen: StillOpen, hand?: Hand, seen?: Date | null) => db.$transaction(tx => gamesRepository(db, tx, hand).locked(slug, userId, async store => {
-      const game = await ownGameOr404(store, slug, userId), refused = () => new GameError(pickMakerWords("en").checks.askOnce, 409);
+      const game = await ownGameOr404(store, slug, userId), refused = () => new GameError(pickMakerWords(asked()).checks.askOnce, 409);
       forOwner(game);
       const last = await tx.gameReview.findFirst({ where: { gameId: game.id, ...effective }, orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }],
         select: { id: true, decision: true, staffUserId: true, parts: { select: { part: true } } } });
@@ -367,7 +368,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
       if (!await keepAppeal(tx, ask)) throw refused();
       if (last.decision !== "sent_back") return;
       if (seen === undefined) await mustLook(store, game);
-      else if (+(seen ?? 0) !== +(game.changedAt ?? 0)) throw new GameError(pickChangesWords("en").wrong.changed, 409);
+      else if (+(seen ?? 0) !== +(game.changedAt ?? 0)) throw new GameError(pickChangesWords(asked()).wrong.changed, 409);
       // One that changed since is a new version, as it is for "Put it back".
       if (game.changedAt) await stillOpen(tx);
       await sendAsIs(store, game, clock);
@@ -383,7 +384,7 @@ export function checksRepository(clock: Clock, db = prisma()) {
       const game = await tx.game.findUniqueOrThrow({ where: { id: gameId }, select: playable });
       const edition = kind === "edition" ? await tx.gameEdition.findUniqueOrThrow({ where: { id }, select: { newPull: pullToPlay, livePull: pullToPlay } }) : null;
       const pull = edition ? edition.newPull ?? edition.livePull : versionToPlay(game);
-      if (!pull) throw new GameError(pickSellingWords("en").check.noGame, 409);
+      if (!pull) throw new GameError(pickSellingWords(asked()).check.noGame, 409);
       const made = await reviewLook(play, by.actorId, { id: gameId, publicId: game.publicId }, pull, +at, playRepository(tx as PrismaClient), runs);
       if (made?.url) await appendRecord(tx, { actor: "person", ...press, at, room: "games", ...edition || game.livePull ? { action: "listing.look", subjectKind: kind, subjectId: id }
         : { action: "game.look", subjectKind: "game", subjectId: gameId, detail: { listing: id } } });
@@ -397,9 +398,9 @@ export function checksRepository(clock: Clock, db = prisma()) {
       const { kind, gameId, code, version, sentAt, press } = await answering(tx, by, id, call.version);
       // A person plays everything that gets in, and reads a language, which no game shows.
       if (call.decision === "accepted" && kind !== "language") {
-        if (kind === "achievement" && !earns) throw new GameError(pickSellingWords("en").check.closed);
-        if (kind !== "edition" && !await hasPlayable(tx, gameId)) throw new GameError(pickSellingWords("en").check.noGame);
-        if (!await playedBy(tx, by.actorId, sentAt, gameId, id)) throw new GameError(pickMakerWords("en").checks.unplayed);
+        if (kind === "achievement" && !earns) throw new GameError(pickSellingWords(asked()).check.closed);
+        if (kind !== "edition" && !await hasPlayable(tx, gameId)) throw new GameError(pickSellingWords(asked()).check.noGame);
+        if (!await playedBy(tx, by.actorId, sentAt, gameId, id)) throw new GameError(pickMakerWords(asked()).checks.unplayed);
       }
       const reasons = call.decision === "sent_back" ? call.reasons : [], note = call.decision === "sent_back" && call.note?.trim() || null;
       const problem = call.decision === "sent_back" && sendBackProblem(kind, reasons, note);

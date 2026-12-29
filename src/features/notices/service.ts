@@ -1,6 +1,7 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { MailError, mailFailureCode, type MailMessage } from "../../lib/server/mail.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
+import { speak, spoken } from "../../lib/words/every.ts";
 import { pickNoticesWords } from "../../lib/words/notices/index.ts";
 import { NOTICES_SINCE, noticesOpen } from "./gate.ts";
 import { NOTICE_KINDS } from "./kinds.ts";
@@ -21,9 +22,11 @@ function pathOf({ kind, maker, slug }: News) {
   return "/make/" + slug + (kind === "checks" ? "" : kind === "sales" ? "/store" : "/" + kind);
 }
 
-/** The email. It says how much there is and where, and never what a player wrote or who they are. */
-export function newsMail(site: string, { email, news }: Pick<Due, "email" | "news">): MailMessage {
-  const { mail } = pickNoticesWords();
+/** The email. It says how much there is and where, in the language they picked, and never what a player wrote or who they are. */
+export async function newsMail(site: string, { email, news, language }: Pick<Due, "email" | "news" | "language">): Promise<MailMessage> {
+  const to = language && spoken.includes(language) ? language : "en";
+  await speak(to);
+  const { mail } = pickNoticesWords(to);
   return {
     to: email, subject: mail.subject,
     text: [mail.hello, ...news.map(one => `${mail.lines[one.kind](one.n, one.name)}\n${site}${pathOf(one)}`), `${mail.change}\n${site}/studio/notices`].join("\n\n"),
@@ -45,7 +48,7 @@ export async function sendNews(root: Pick<AppRoot, "auth" | "mailer" | "play">, 
     if (!await roomForNews(clock)) break;
     if (!await claimNews(due, clock)) continue;
     try {
-      if (await root.mailer.send(newsMail(root.play.siteOrigin, due))) sent += 1;
+      if (await root.mailer.send(await newsMail(root.play.siteOrigin, due))) sent += 1;
       refused = 0;
     } catch (error) {
       console.error(`maker notices: one did not go: ${mailFailureCode(error)}`);

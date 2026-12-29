@@ -1,11 +1,19 @@
 import type { Part as GamePart } from "../games/games.browser.ts";
+import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { pickSentBackWords } from "../../lib/words/sentback/index.ts";
 import reasons from "./library/send-back-reasons.json" with { type: "json" };
 
-const words = pickMakerWords("en").checks;
+const words = inAsked(language => pickMakerWords(language).checks);
 
-// Staff send a game back part by part, each with a reason from a short list (spec 11.2). The words staff choose from and
-// the words the maker reads are written once, in library/send-back-reasons.json, so the two stay a pair.
+// Staff send a game back part by part, each with a reason from a short list (spec 11.2). The words staff choose from
+// are in library/send-back-reasons.json, and the ones the maker reads, in their own language, in src/lib/words/sentback/.
+
+/** What the maker reads for one reason, by the first part or kind it is for. {name} stands for the game's name. */
+export function sentBackSays(of: "game" | "listing", about: string, code: string): string {
+  const all: Record<string, Record<string, string | ((name: string) => string)>> = pickSentBackWords(asked())[of], say = all[about]?.[code] ?? "";
+  return typeof say === "string" ? say : say("{name}");
+}
 
 /** The code of the one reason every part has: staff write their own line, and the maker reads that line. */
 export const SOMETHING_ELSE = "something_else";
@@ -25,7 +33,7 @@ export interface SendBackReason {
 export function reasonsFor(part: GamePart): SendBackReason[] {
   const own = reasons
     .filter((reason) => reason.parts.includes(part))
-    .map((reason) => ({ part, code: reason.code, staff: reason.staff, maker: reason.maker, asks: !!reason.asks }));
+    .map((reason) => ({ part, code: reason.code, staff: reason.staff, maker: sentBackSays("game", reason.parts[0]!, reason.code), asks: !!reason.asks }));
   return [...own, { part, code: SOMETHING_ELSE, staff: words.other, maker: "", asks: true }];
 }
 

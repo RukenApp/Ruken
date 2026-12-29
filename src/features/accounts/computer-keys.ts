@@ -1,5 +1,6 @@
 import { CODE_LIFETIME_MS, KEY_UNUSED_DAYS } from "../../lib/account-rules.ts";
-import { pickWords } from "../../lib/words/index.ts";
+import { inAsked } from "../../lib/words/asked.ts";
+import { pickComputersWords } from "../../lib/words/computers/index.ts";
 import { createHash, randomBytes } from "node:crypto";
 import type { Clock } from "../../lib/clock.ts";
 import { type AccountDatabase, saveComputerRequest, deleteOldestExpired, computerRequest, dropComputerRequest,
@@ -31,7 +32,9 @@ const FINISH_PER_CODE = { max: 1, windowMs: 5_000 } as const;
 const WRONG_CODES_PER_ADDRESS = { max: 5, windowMs: 10 * MINUTE_MS } as const;
 const YES_PER_MAKER = { max: 20, windowMs: HOUR_MS } as const;
 
-const cli = pickWords().linkComputer;
+const cli = pickComputersWords();
+/** The page that lets a computer in is in the person's language. What the terminal says, and a name we keep, are in English. */
+const page = inAsked(pickComputersWords);
 export const WORDS = {
   tooManyStarts: "Too many tries. Wait a while and try again.",
   slowDown: "Slow down. Wait 5 seconds and ask again.",
@@ -43,7 +46,6 @@ export const WORDS = {
   tooManyKeys: cli.problem.too_many_keys,
   tooManyYes: cli.problem.limited,
   signInAgain: "Sign in again: npx @ruken/cli sign-in",
-  somewhere: cli.somewhere,
 } as const;
 
 // No I, O, 0 or 1: nobody mistakes one for another when reading a code off a screen.
@@ -107,7 +109,7 @@ export interface ComputerDeps {
 
 /** A place as words: "Lisbon, Portugal", "Portugal", or "somewhere we can't tell". */
 export function placeWords(place: Place): string {
-  if (place.country === null && place.city === null) return WORDS.somewhere;
+  if (place.country === null && place.city === null) return page.somewhere;
   return [place.city, place.country].filter((part): part is string => part !== null).join(", ");
 }
 
@@ -122,7 +124,7 @@ export function placeWarning(startedFrom: Place, here: Place): string | null {
   // A city is compared only when both sides know one.
   const sameCity = startedFrom.city === null || here.city === null || startedFrom.city === here.city;
   if (sameCountry && sameCity) return null;
-  return cli.warning(placeWords(here));
+  return page.warning(placeWords(here));
 }
 
 function placeOfJson(json: string | null): Place {

@@ -4,7 +4,7 @@ import { expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
 import { readdirSync, readFileSync } from "node:fs";
 import pg from "pg";
-import { statementsOf, undone, whole } from "../support/migrations.ts";
+import { statementsOf, undone, unnumbered, whole } from "../support/migrations.ts";
 
 const database = process.env.TEST_DATABASE_URL;
 if (!database) throw new Error("TEST_DATABASE_URL is required");
@@ -68,7 +68,6 @@ it("goes in under a studio that is at work, keeps each rule, and comes out again
     expect(await whole(db)).toEqual(before);
     // It goes in again. A column that was dropped keeps its number, so the new one has the next.
     await db.query(sql(unit));
-    const unnumbered = (all: unknown): unknown => JSON.parse(JSON.stringify(all, (key, value: unknown) => ["ordinal_position", "dtd_identifier"].includes(key) ? undefined : value));
     expect(unnumbered(await whole(db))).toEqual(unnumbered(forward));
 
     // The Prisma schema agrees with the SQL.

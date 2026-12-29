@@ -3,6 +3,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { namedIn } from "../../lib/files/removals.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { deleteOrNote, LATER } from "../record/record.ts";
 import { GameError } from "./fields.ts";
@@ -15,7 +16,7 @@ type Root = Pick<AppRoot, "files" | "runInBackground">;
 type Store = ReturnType<ReturnType<typeof mediaRepository>["forGame"]>;
 type Item = Awaited<ReturnType<Store["pictures"]>>["public"][number] | Awaited<ReturnType<Store["clips"]>>["public"][number];
 type Receipt = { item: Item; state: string; held: boolean; expires: number };
-const words = pickMakerWords("en");
+const words = inAsked(pickMakerWords);
 const expired = () => new GameError(words.rooms.expired, 409);
 const path = (game: MakerGame, token: string) => "undo/" + game.publicId + "/" + token;
 

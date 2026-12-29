@@ -14,10 +14,19 @@ it("labels new sessions with device and region only, and handles old user agents
   expect(sessionDetails("Mozilla/5.0 (Windows NT)")).toEqual({ device: "computer", place: "" });
 });
 
+it("lets someone suspended or leaving do nothing here but pick a language", async () => {
+  const url = new URL("https://example.test/api/accounts/settings");
+  for (const step of ["available", "name", "rename", "remove", "revoke", "others", "delete", "current", "password", "phone", "confirm", "forgot", ""]) {
+    const request = new Request(url, { headers: { origin: url.origin }, method: "POST", body: JSON.stringify({ step, id: "one", handle: "mia", name: "Mia" }) });
+    const answer = await POST({ request, url, locals: { viewer: null, choiceOf: "someone", root: { auth: {} } }, getClientAddress: () => "192.0.2.1" } as never);
+    expect(answer.status, step).toBe(403);
+  }
+});
+
 it("refuses signed-out and cross-origin settings writes before opening a repository", async () => {
   const url = new URL("https://example.test/api/accounts/settings");
   for (const [viewer, origin] of [[null, url.origin], [{}, "https://away.invalid"]] as const) {
     const request = new Request(url, { headers: { origin }, method: "POST" });
-    expect((await POST({ request, url, locals: { viewer } } as never)).status).toBe(403);
+    expect((await POST({ request, url, locals: { viewer, choiceOf: viewer && "someone" } } as never)).status).toBe(403);
   }
 });

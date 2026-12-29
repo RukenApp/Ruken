@@ -2,7 +2,7 @@ import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickStaffWords } from "../../lib/words/staff/index.ts";
 import { pickWords } from "../../lib/words/index.ts";
 import { GAME_PARTS, heldParts, standing, type Case, type ReviewSnapshot } from "../checks/checks.ts";
-import { ladderFolderOf, languages, mergedAnswers, serverAreas, type HeldAnswers, type Part } from "../games/games.ts";
+import { ladderFolderOf, languageNames, mergedAnswers, type HeldAnswers, type Part } from "../games/games.ts";
 import { momentOf, type Media } from "./views.ts";
 
 const { questions, checks, studio, content, staff, gameFiles } = pickMakerWords("en");
@@ -22,7 +22,7 @@ function answers(game: Case) {
     name: game.name, one_line: game.oneLine, about: game.about,
     kind: list(questions.kinds, [...game.genres, ...game.moods]),
     facts: [list(studio.controls, game.controls), list(questions.playerModes, game.playerModes),
-      list(languages, game.languages), list(serverAreas, game.serverAreas), list(studio.good, game.goodToKnow),
+      list(languageNames("en"), game.languages), list(studio.areas, game.serverAreas), list(studio.good, game.goodToKnow),
       game.playsOffline === null ? null : staff.offline + " · " + (game.playsOffline ? studio.yes : studio.no)].filter(Boolean).join("\n"),
     age_rating: [game.ageRating && page.ages[game.ageRating], list(page.marks, game.contentMarks.filter(m => m !== "none")),
       game.contentNote, ...topics].filter(Boolean).join("\n"),

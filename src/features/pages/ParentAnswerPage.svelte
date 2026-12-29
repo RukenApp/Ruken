@@ -7,6 +7,7 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import type { ParentChoice, ParentPage } from "../accounts/accounts.ts";
+  import { pickParentsWords } from "../../lib/words/parents/index.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   type Details = { kind: "ended" } | {
@@ -19,7 +20,7 @@
   } = $props();
 
   const words = getWords();
-  const p = words.parent;
+  const p = pickParentsWords(words.locale);
   let language = $state(false);
   let saving = $state<ParentChoice | null>(null);
   let failed = $state(false);

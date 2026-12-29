@@ -1,3 +1,4 @@
+import { asked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 
 export const ACCEPTANCE_FLOOR = 20;
@@ -10,7 +11,7 @@ export function acceptancePercent({ decided, accepted }: AcceptanceCounts) {
 }
 
 export function acceptanceWords(counts: AcceptanceCounts) {
-  const words = pickMakerWords("en").checks;
+  const words = pickMakerWords(asked()).checks;
   const percent = acceptancePercent(counts);
   return percent === null ? words.personal : words.rate(percent);
 }

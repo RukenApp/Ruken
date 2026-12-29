@@ -1,6 +1,7 @@
 import type { RequestHandler } from "./$types";
 import { GameError } from "../../../../../features/games/games.ts";
 import { makersPulse, pressedPulse, pulseOpen, setPlayingNow } from "../../../../../features/play/play.ts";
+import { asked } from "../../../../../lib/words/asked.ts";
 import { pickMakerWords } from "../../../../../lib/words/maker/index.ts";
 import { bodyOf, makerChange, noStore } from "../maker.server.ts";
 
@@ -11,7 +12,7 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
   if (!locals.viewer) return new Response(null, { status: 401, headers: noStore });
   return makerChange(params.game, locals, async game => {
     const { on } = await bodyOf(request);
-    if (typeof on !== "boolean") throw new GameError(pickMakerWords("en").questions.invalid);
+    if (typeof on !== "boolean") throw new GameError(pickMakerWords(asked()).questions.invalid);
     await setPlayingNow(game.id, on);
     return { pulse: await pressedPulse(makersPulse(locals.root, { id: game.id, on })) };
   });

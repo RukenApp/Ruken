@@ -1,6 +1,7 @@
 import type { RequestHandler } from "./$types";
 import { GameError } from "../../../../../../../features/games/games.ts";
 import { makingLanguages } from "../../../../../../../features/languages/languages.ts";
+import { asked } from "../../../../../../../lib/words/asked.ts";
 import { pickLanguagesWords } from "../../../../../../../lib/words/gamelanguages/index.ts";
 import { bodyOf, makerChange, noStore } from "../../../maker.server.ts";
 
@@ -12,7 +13,7 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
     const { action, seen = null } = await bodyOf(request), making = makingLanguages(game, locals.root);
     if (action === "send") return making.send(params.language, seen);
     if (action === "translate") return making.translate(params.language);
-    if (action !== "take-off") throw new GameError(pickLanguagesWords("en").wrong.failed);
+    if (action !== "take-off") throw new GameError(pickLanguagesWords(asked()).wrong.failed);
     return making.takeOff(params.language);
   });
 };

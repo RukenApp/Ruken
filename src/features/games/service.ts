@@ -4,6 +4,7 @@ import { PICTURE_MAX_BYTES, storePicture } from "./pictures.ts";
 import { randomKey, uploadBytes } from "./media.ts";
 import { recordClips } from "./clips.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickVersionWords } from "../../lib/words/versions/index.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
@@ -27,11 +28,13 @@ import { pickHistoryWords } from "../../lib/words/history/index.ts";
 import { deleteRemoved } from "./undo.ts";
 import { sameRating, versionsOf } from "./versions.ts";
 
-const words = pickMakerWords("en"), changesWords = pickChangesWords("en").wrong;
+const words = inAsked(pickMakerWords), changesWords = inAsked(language => pickChangesWords(language).wrong);
 /** The most letters an Owner writes when they send a change back. */
 export const BACK_MAX = 300;
 
-const w = words.questions;
+const w = inAsked(language => pickMakerWords(language).questions);
+/** What a game keeps is in English, for whoever reads it later (`refusalFor`). */
+const NO_PULL = pickMakerWords("en").questions.noPull;
 const now = (clock: Clock) => new Date(clock.epochMs());
 const changed = (game: MakerGame, clock: Clock) => new Date(Math.max(clock.epochMs(), Number(game.changedAt) + 1));
 
@@ -94,7 +97,7 @@ async function answer(store: GameStore, game: MakerGame, body: Record<string, un
       held.other_websites = connectHosts;
       if (files.repoFullName !== current.repoFullName || files.repoBranch !== current.repoBranch ||
           files.repoFolder !== current.repoFolder) {
-        data.pullProblem = w.noPull;
+        data.pullProblem = NO_PULL;
         data.pendingPullId = null;
       }
       break;
@@ -449,7 +452,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       forOwner(game);
       if (game.state === "taken_down") throw new GameError(w.locked);
       const found = await store.lineOf(game.id, id), back = found?.newest ? backTo(game, found.line, now(clock)) : null;
-      if (!found || !back) throw new GameError(pickHistoryWords("en").wrong.newer, 409);
+      if (!found || !back) throw new GameError(pickHistoryWords(asked()).wrong.newer, 409);
       const part = found.line.what as keyof HeldAnswers, after = { ...game, ...back.data };
       await store.save(game.id, back.data);
       await store.undid(id, now(clock));
@@ -467,7 +470,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       await measured(slug, userId, files);
       return own(slug, userId, async (store, game) => {
         // A key that can edit is not its person's yes, and in their own games there is nobody else to ask.
-        if (game.hand?.own) throw new GameError(pickHistoryWords("en").wrong.sendYourself, 403);
+        if (game.hand?.own) throw new GameError(pickHistoryWords(asked()).wrong.sendYourself, 403);
         const live = game.state === "live";
         if (!live && game.state !== "draft" && game.state !== "sent_back") throw new GameError(changesWords.owner, 403);
         if (live && !hasChanges(game)) throw new GameError(w.noChanges);
@@ -512,7 +515,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       const version = all.find(one => one.number === number);
       if (!version) throw new GameError(w.missing, 404);
       if (version.state === "live") return all;
-      if (!version.ready) throw new GameError(pickVersionWords("en").notReady, 409);
+      if (!version.ready) throw new GameError(pickVersionWords(asked()).notReady, 409);
       const { pullId } = sent.sent.find(one => one.number === number)!, had = all.find(one => one.state === "live");
       // Words that wait for a check alone go out with the version players have, which is this one from here on.
       const waits = game.pendingPullId !== null && game.pendingPullId === game.livePullId;
@@ -526,7 +529,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       if (game.state !== "taken_off") throw new GameError(w.off);
       const pulls = await store.pullIds(game.id);
       await store.save(game.id, {
-        livePullId: null, pendingPullId: null, pullProblem: w.noPull, changedAt: changed(game, clock),
+        livePullId: null, pendingPullId: null, pullProblem: NO_PULL, changedAt: changed(game, clock),
       });
       await store.versionsGone(game.id, now(clock));
       return pulls.map(id => `files/${game.publicId}/${id}/`);

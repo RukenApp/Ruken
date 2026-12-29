@@ -1,5 +1,6 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
+import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { pickLanguagesWords } from "../../lib/words/gamelanguages/index.ts";
 import { pickHistoryWords } from "../../lib/words/history/index.ts";
@@ -11,7 +12,7 @@ import { englishName, isLanguage, nativeName } from "./names.ts";
 import { changingLanguages, fillLanguage, languagesFor, mayAskAi, type KeptLanguage, type LanguageStore } from "./repository.ts";
 import type { MyLanguage } from "./view.ts";
 
-const w = pickLanguagesWords("en").wrong, changesWords = pickChangesWords("en").wrong;
+const w = inAsked(language => pickLanguagesWords(language).wrong), changesWords = inAsked(language => pickChangesWords(language).wrong);
 /** Our AI has this long. Whoever waits for it sees that it didn't answer after twice that. */
 const AI_MS = 25_000, AI_LATE_MS = 60_000;
 const missing = () => new GameError(w.missing, 404);
@@ -172,7 +173,7 @@ export function makingLanguages(owner: MakerGame, root: Pick<AppRoot, "auth" | "
         if (!await kept.canPlay()) throw new GameError(w.notSent, 409);
         // What it no longer says goes, so a person checks what players will read and nothing more.
         const lines = pairsOf(draft.lines, said).map(pair => draft.lines.find(line => line.from === pair.from)!);
-        if (edits && owner.hand!.own) throw new GameError(pickHistoryWords("en").wrong.sendYourself, 403);
+        if (edits && owner.hand!.own) throw new GameError(pickHistoryWords(asked()).wrong.sendYourself, 403);
         if (edits) await kept.askOwner(draft.id, owner.hand!.personId, now());
         else await kept.send(draft.id, lines, now());
       }

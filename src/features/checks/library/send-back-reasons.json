@@ -2,188 +2,157 @@
   {
     "parts": ["name"],
     "code": "rude",
-    "staff": "It's rude.",
-    "maker": "We can't show this name on Ruken. It's rude. Pick another."
+    "staff": "It's rude."
   },
   {
     "parts": ["name"],
     "code": "not_this_game",
-    "staff": "It's not this game's.",
-    "maker": "This name belongs to a different game. Pick your own."
+    "staff": "It's not this game's."
   },
   {
     "parts": ["one_line"],
     "code": "rude",
-    "staff": "It's rude.",
-    "maker": "We can't show this line on Ruken. It's rude. Write another."
+    "staff": "It's rude."
   },
   {
     "parts": ["one_line"],
     "code": "not_this_game",
-    "staff": "It's not this game's.",
-    "maker": "This line isn't about your game. Say what {name} is."
+    "staff": "It's not this game's."
   },
   {
     "parts": ["files"],
     "code": "wont_start",
-    "staff": "It doesn't start.",
-    "maker": "Your game didn't start for us. Fix it on GitHub, then send it again."
+    "staff": "It doesn't start."
   },
   {
     "parts": ["files"],
     "code": "breaks",
-    "staff": "It stops working.",
-    "maker": "Your game stopped working while we played. Fix it on GitHub, then send it again."
+    "staff": "It stops working."
   },
   {
     "parts": ["files"],
     "code": "past_limit",
-    "staff": "It goes past what we allow.",
-    "maker": "Your game has too much in it for Ruken. Take some files out on GitHub, then send it again."
+    "staff": "It goes past what we allow."
   },
   {
     "parts": ["files"],
     "code": "pornography",
-    "staff": "It's pornography.",
-    "maker": "Ruken doesn't take pornography."
+    "staff": "It's pornography."
   },
   {
     "parts": ["files"],
     "code": "gambling",
-    "staff": "Gambling isn't allowed on Ruken.",
-    "maker": "Gambling isn't allowed on Ruken."
+    "staff": "Gambling isn't allowed on Ruken."
   },
   {
     "parts": ["files"],
     "code": "ads",
-    "staff": "It has ads.",
-    "maker": "Games on Ruken can't have ads. Take them out on GitHub, then send it again."
+    "staff": "It has ads."
   },
   {
     "parts": ["files"],
     "code": "not_good_enough",
     "staff": "It isn't good enough yet.",
-    "maker": "{name} works, but it isn't good enough for Ruken yet. Change this first:",
     "asks": true
   },
   {
     "parts": ["plays_on"],
     "code": "needs_keyboard",
-    "staff": "It needs a keyboard.",
-    "maker": "{name} needs a keyboard. Add touch controls, or take touch off what it plays with."
+    "staff": "It needs a keyboard."
   },
   {
     "parts": ["upright_video", "wide_video"],
     "code": "sideways",
-    "staff": "It's sideways.",
-    "maker": "It's sideways. Turn it the right way up."
+    "staff": "It's sideways."
   },
   {
     "parts": ["upright_video", "wide_video"],
     "code": "not_this_game",
-    "staff": "It's not from this game.",
-    "maker": "It shows a different game. Add a video of {name}."
+    "staff": "It's not from this game."
   },
   {
     "parts": ["upright_video", "wide_video"],
     "code": "too_dark",
-    "staff": "It's too dark to see.",
-    "maker": "It's too dark to see. Record it again, brighter."
+    "staff": "It's too dark to see."
   },
   {
     "parts": ["age_rating"],
     "code": "wrong_age",
-    "staff": "The age is wrong.",
-    "maker": "We think {name} is for older players. Choose again."
+    "staff": "The age is wrong."
   },
   {
     "parts": ["other_websites"],
     "code": "not_listed",
-    "staff": "It uses a website it didn't list.",
-    "maker": "Your game uses a website that isn't on your list. Add it."
+    "staff": "It uses a website it didn't list."
   },
   {
     "parts": ["about"],
     "code": "rude",
-    "staff": "It's rude.",
-    "maker": "We can't show this on Ruken. It's rude. Write it again."
+    "staff": "It's rude."
   },
   {
     "parts": ["about"],
     "code": "not_this_game",
-    "staff": "It's not about this game.",
-    "maker": "What you wrote isn't about your game. Say what {name} is."
+    "staff": "It's not about this game."
   },
   {
     "parts": ["about"],
     "code": "ads",
-    "staff": "It has links or ads.",
-    "maker": "Take the links and ads out of what you wrote about {name}."
+    "staff": "It has links or ads."
   },
   {
     "parts": ["kind"],
     "code": "wrong_kind",
-    "staff": "It's not that kind of game.",
-    "maker": "{name} doesn't look like that kind of game to us. Pick the one that fits best."
+    "staff": "It's not that kind of game."
   },
   {
     "parts": ["kind"],
     "code": "wrong_tags",
-    "staff": "Some don't fit the game.",
-    "maker": "Some of what you picked doesn't fit {name}. Pick only what does."
+    "staff": "Some don't fit the game."
   },
   {
     "parts": ["facts"],
     "code": "languages",
-    "staff": "It isn't in every language picked.",
-    "maker": "We couldn't find every language you picked in {name}. Pick only the ones it's in."
+    "staff": "It isn't in every language picked."
   },
   {
     "parts": ["pictures"],
     "code": "not_this_game",
-    "staff": "They don't show the game.",
-    "maker": "Your pictures need to show {name} being played. Add pictures of the game itself."
+    "staff": "They don't show the game."
   },
   {
     "parts": ["pictures"],
     "code": "not_allowed",
-    "staff": "Something in them isn't allowed.",
-    "maker": "Something in your pictures isn't allowed on Ruken. Take it out and add another."
+    "staff": "Something in them isn't allowed."
   },
   {
     "parts": ["facts"],
     "code": "players",
-    "staff": "It doesn't play that way.",
-    "maker": "{name} doesn't play the way you said. Pick how it really plays."
+    "staff": "It doesn't play that way."
   },
   {
     "parts": ["facts"],
     "code": "flashing_lights",
-    "staff": "It has flashing lights.",
-    "maker": "{name} has flashing lights. Say so, so players know."
+    "staff": "It has flashing lights."
   },
   {
     "parts": ["facts"],
     "code": "wrong_facts",
-    "staff": "Something picked isn't true.",
-    "maker": "Something you picked isn't true of {name}. Pick only what is."
+    "staff": "Something picked isn't true."
   },
   {
     "parts": ["release"],
     "code": "wrong_day",
-    "staff": "The day is wrong.",
-    "maker": "Choose the day {name} comes out."
+    "staff": "The day is wrong."
   },
   {
     "parts": ["updates"],
     "code": "not_this_game",
-    "staff": "It's not about this game.",
-    "maker": "Write about what's new in {name}."
+    "staff": "It's not about this game."
   },
   {
     "parts": ["page_look"],
     "code": "not_allowed",
-    "staff": "The banner isn't allowed.",
-    "maker": "We can't show this banner on Ruken. Pick another."
+    "staff": "The banner isn't allowed."
   }
 ]
