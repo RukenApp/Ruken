@@ -12,12 +12,18 @@ struct Links {
 
     let site: URL
 
-    /// The page a link opens, or nil when it isn't one of Ruken's: `ruken://g/moss-runner` and
-    /// `https://ruken.io/g/moss-runner` are the same page.
+    /// The page a link opens, or nil when it isn't one of Ruken's. A page's own address with `ruken` for `https` is that
+    /// page, and so is one without the site: `ruken://ruken.io/g/moss-runner` and `ruken://g/moss-runner`.
     func page(_ link: String) -> URL? {
         var address = link
         if link.lowercased().hasPrefix("ruken:") {
-            address = site.absoluteString + "/" + link.dropFirst(6).drop { $0 == "/" }
+            let name = site.absoluteString.components(separatedBy: "://").last ?? ""
+            var rest = link.dropFirst(6).drop { $0 == "/" }
+            if rest.lowercased().hasPrefix(name.lowercased()) {
+                let after = rest.dropFirst(name.count)
+                if after.isEmpty || "/?#".contains(after.first!) { rest = after.drop { $0 == "/" } }
+            }
+            address = site.absoluteString + "/" + rest
         }
         guard let url = Links.parse(address), isSite(url) else { return nil }
         return url

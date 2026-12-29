@@ -6,6 +6,13 @@ page	https://ruken.io/g/moss-runner	https://ruken.io/g/moss-runner
 page	https://ruken.io/g/moss-runner?from=abc#reviews	https://ruken.io/g/moss-runner?from=abc#reviews
 page	https://ruken.io/@pixel-fern	https://ruken.io/@pixel-fern
 page	https://ruken.io	https://ruken.io
+page	ruken://ruken.io/g/moss-runner?from=abc	https://ruken.io/g/moss-runner?from=abc
+page	ruken://ruken.io/@pixel-fern	https://ruken.io/@pixel-fern
+page	RUKEN://Ruken.IO/inbox	https://ruken.io/inbox
+page	ruken://ruken.io	https://ruken.io/
+page	ruken://ruken.io?from=abc	https://ruken.io/?from=abc
+page	ruken://ruken.io//evil.example/	https://ruken.io/evil.example/
+page	ruken://ruken.io.evil.example/	https://ruken.io/ruken.io.evil.example/
 page	ruken://g/moss-runner	https://ruken.io/g/moss-runner
 page	ruken:///g/moss-runner	https://ruken.io/g/moss-runner
 page	ruken:g/moss-runner	https://ruken.io/g/moss-runner

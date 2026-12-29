@@ -25,16 +25,22 @@ final class Links {
     }
 
     private final URI site;
+    /** What comes before the page in a `ruken:` link: the slashes, and the site's name when it's there. */
+    private final Pattern ownSite;
 
     Links(String site) {
         this.site = URI.create(site);
+        ownSite = Pattern.compile("^/*(" + Pattern.quote(this.site.getRawAuthority()) + "(?=[/?#]|$)/*)?", Pattern.CASE_INSENSITIVE);
     }
 
-    /** The page a link opens, or null when it isn't one of Ruken's: `ruken://g/moss-runner` and `https://ruken.io/g/moss-runner` are the same page. */
+    /**
+     * The page a link opens, or null when it isn't one of Ruken's. A page's own address with `ruken` for `https` is that page,
+     * and so is one without the site: `ruken://ruken.io/g/moss-runner` and `ruken://g/moss-runner`.
+     */
     String page(String link) {
         if (link == null) return null;
         String at = link;
-        if (link.regionMatches(true, 0, "ruken:", 0, 6)) at = site + "/" + link.substring(6).replaceFirst("^/+", "");
+        if (link.regionMatches(true, 0, "ruken:", 0, 6)) at = site + "/" + ownSite.matcher(link.substring(6)).replaceFirst("");
         URI uri = parse(at);
         return uri != null && isSite(uri) ? uri.toString() : null;
     }
