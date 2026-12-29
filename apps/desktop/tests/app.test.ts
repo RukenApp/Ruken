@@ -183,14 +183,13 @@ test("another site can't answer in Ruken's name", { timeout: LONG }, async () =>
   await at("/feed?tab=fresh");
 });
 
-test("a call, a text, a mail and a maker's link go outside, and the page stays", { timeout: LONG }, async () => {
+test("a call, a text and a mail go outside, and the page stays", { timeout: LONG }, async () => {
   await inPage("window.stayed = true");
-  for (const address of ["tel:988", "sms:741741?&body=HOME", "mailto:?body=hi", `http://localhost:${portOf(site)}/out/abc`]) {
+  for (const address of ["tel:988", "sms:741741?&body=HOME", "mailto:?body=hi"]) {
     await press(`const link = document.createElement("a"); link.href = ${JSON.stringify(address)}; document.body.append(link); link.click()`);
     await until(address, () => outside().includes(address));
   }
   assert.equal(await inPage("return window.stayed"), true);
-  assert.ok(!asked.some(address => address.startsWith("/out/")));
 });
 
 test("the app's own refusals aren't reported as faults of the site", { timeout: LONG }, async () => {

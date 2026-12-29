@@ -49,14 +49,12 @@
       event.stopImmediatePropagation();
     });
 
-    // A call, a text, a mail and a maker's own link go outside without the window ever leaving its page.
+    // A call, a text and a mail go outside without the window ever leaving its page.
     addEventListener("click", event => {
       const link = event.target instanceof Element && event.target.closest("a[href]");
-      if (!link) return;
-      const to = new URL(link.href, location.href);
-      if (!/^(?:tel|sms|mailto):$/.test(to.protocol) && !(to.origin === app.site && to.pathname.startsWith("/out/"))) return;
+      if (!link || !/^(?:tel|sms|mailto):$/.test(link.protocol)) return;
       event.preventDefault();
-      ask({ kind: "open", address: to.href });
+      ask({ kind: "open", address: link.href });
     }, true);
 
     const open = window.open.bind(window);

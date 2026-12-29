@@ -20,7 +20,7 @@ use watch::{Ask, Patience};
 
 const WINDOW: &str = "main";
 const TICK: Duration = Duration::from_millis(500);
-/// How long a busy page may take to answer. What it asked for waits with it.
+/// How long a busy page may take to answer. After that it is asked again, and what it wanted by then is lost.
 const BUSY: Duration = Duration::from_secs(20);
 /// `--felt`, so the window is Ruken's green before its first page comes.
 const FELT: Color = Color(0x11, 0x2f, 0x2c, 0xff);
@@ -208,19 +208,16 @@ fn watch_page(window: WebviewWindow, site: Site, key: String) {
         }
         // Another site's page answers nothing, so the window says whether it is one Ruken sent them to.
         let at = window.url().ok().map(|url| site.place(&url));
-        if at == Some(Place::Elsewhere) {
-            // It was sent back already and something stopped that.
-            let next = window.state::<Way>().now().next();
-            let _ = window.navigate(next);
-            continue;
-        }
         let there = at == Some(Place::ThereAndBack);
         let fine = there || page.is_some_and(|page| page.ruken || matches!(place, Some((Place::App, _))));
         if patience.over(fine, Instant::now()) {
             patience.again();
+            let next = window.state::<Way>().now().next();
             if !reaches(&site) {
-                let next = window.state::<Way>().now().next();
                 let _ = window.navigate(offline_page(&next));
+            } else if at == Some(Place::Elsewhere) {
+                // It was sent back at once, and something stopped that. Any sooner and a slow page would start over each time.
+                let _ = window.navigate(next);
             }
         }
     }

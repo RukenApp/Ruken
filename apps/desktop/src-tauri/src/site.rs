@@ -99,8 +99,11 @@ impl Trail {
     }
 
     pub fn stands(&mut self, url: Url) {
+        // While a link's page is on its way, the page before still stands, and says nothing of the link.
+        if url != self.last || self.wanted.as_ref() == Some(&url) {
+            self.wanted = None;
+        }
         self.last = url;
-        self.wanted = None;
         self.left = 0;
     }
 
@@ -211,6 +214,11 @@ mod tests {
         trail.stands(url("/g/moss-runner"));
         trail.stands(url("/feed"));
         assert_eq!(trail.next(), url("/feed"));
+        trail.want(url("/g/slow"));
+        trail.stands(url("/feed"));
+        assert_eq!(trail.next(), url("/g/slow"), "the page before still stands");
+        trail.stands(url("/sign-in"));
+        assert_eq!(trail.next(), url("/sign-in"), "a link that led to another page has come");
     }
 
     #[test]
