@@ -59,5 +59,7 @@ says "No connection" no-connection
 # It fails again while that screen is up, as when Try again finds nothing.
 open "ruken://drops?times=98"; asked "/drops?times=98" still-no-connection
 says "Still no connection" still-no-connection
+# Back from the page that came at last goes to the one before the trouble, past both of those screens.
+open "ruken://back"; asked "/saw?play is shown" back-past-no-connection
 xcrun simctl terminate "$IPHONE" "$app"
 echo "The iPhone app's tests passed. The pictures are in ios/pictures."

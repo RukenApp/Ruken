@@ -31,7 +31,7 @@ final class RukenPlugin: CAPInstancePlugin, CAPBridgedPlugin {
         guard let link = (notification.object as? [String: Any])?["url"] as? URL, let page = links.page(link.absoluteString) else { return }
         DispatchQueue.main.async { [weak self] in
             guard let web = self?.bridge?.webView, web.url != page else { return }
-            web.load(URLRequest(url: page))
+            NoConnection.open(page, in: web)
         }
     }
 

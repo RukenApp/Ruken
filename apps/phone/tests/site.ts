@@ -28,7 +28,7 @@ createServer((request, response) => {
       return page(response, "<h1>Here at last</h1>");
     }
     case "/play":
-      return page(response, `<h1>Play</h1><script>addEventListener("message", e => { document.title = e.data; fetch("/saw?" + e.data) })</script>
+      return page(response, `<h1>Play</h1><script>addEventListener("message", e => { document.title = e.data; fetch("/saw?" + e.data) }); addEventListener("pageshow", () => fetch("/saw?play is shown"))</script>
         <iframe src="http://127.0.0.1:${GAMES}/game" sandbox="allow-scripts allow-same-origin allow-pointer-lock"></iframe>`);
     case "/full":
       return page(response, `<button onclick="document.documentElement.requestFullscreen().then(() => { document.title = 'full' }, e => { document.title = 'refused ' + e })">Full screen</button>
@@ -44,6 +44,8 @@ createServer((request, response) => {
         if (location.search === "?stays") sheet.oncancel = event => { event.preventDefault(); document.title = "asked"; };
         // As a card with words typed in it does: "Leave without saving?", and asked again, back to the words.
         if (location.search === "?typed") sheet.oncancel = event => { event.preventDefault(); sheet.dataset.state = sheet.dataset.state === "asking" ? "typing" : "asking"; }</script>`);
+    case "/back":
+      return page(response, "<h1>Back</h1><script>setTimeout(() => history.back(), 500)</script>");
     case "/ready":
       return page(response, "ready");
     default:

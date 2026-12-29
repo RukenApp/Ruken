@@ -1,5 +1,6 @@
 package io.ruken.app;
 
+import android.content.Intent;
 import android.graphics.Bitmap;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
@@ -31,6 +32,8 @@ final class RukenWebViewClient extends BridgeWebViewClient {
     @Override
     public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
         super.onRenderProcessGone(view, detail);
+        // Without the link that started the app, which may be the game that did this.
+        bridge.getActivity().setIntent(new Intent(bridge.getContext(), MainActivity.class));
         bridge.getActivity().recreate();
         return true;
     }

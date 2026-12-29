@@ -23,6 +23,16 @@ final class NoConnection: InFront, WKNavigationDelegate {
         url == opened
     }
 
+    /// Opens a page, in place of this screen when it is up, so that going back never leads to it. The address is a whole one
+    /// from `URL`, which leaves no quote or backslash in it.
+    static func open(_ url: URL, in web: WKWebView) {
+        if isScreen(web.backForwardList.currentItem?.url) {
+            web.evaluateJavaScript("location.replace(\"\(url.absoluteString)\")")
+        } else {
+            web.load(URLRequest(url: url))
+        }
+    }
+
     private static func isScreen(_ url: URL?) -> Bool {
         url?.absoluteString.hasPrefix(screen) ?? false
     }
@@ -37,7 +47,7 @@ final class NoConnection: InFront, WKNavigationDelegate {
               let url = URL(string: Self.screen + "#" + (lost ? "still&" : "") + "to=" + to) else { return }
         lost = true
         Self.opened = url
-        web.load(URLRequest(url: url))
+        Self.open(url, in: web)
     }
 
     func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
