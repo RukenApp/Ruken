@@ -23,7 +23,7 @@ export async function screens(www = join(app, "www")) {
   const page = readFileSync(join(app, "screens/offline.html"), "utf8").replace(/%(\w+)%/g, (whole, name: string) => fill[name] ?? whole);
   writeFileSync(join(www, "offline.html"), page);
   cpSync(join(app, "screens/offline.js"), join(www, "offline.js"));
-  cpSync(join(lib, "ui/tokens.css"), join(www, "tokens.css"));
+  for (const css of ["tokens.css", "letters.css"]) cpSync(join(lib, "ui", css), join(www, css));
   cpSync(join(lib, "ui/fonts"), join(www, "fonts"), { recursive: true });
   // Capacitor won't copy a folder that has no index.html, and on iPhone it quits at once when the page the app starts at
   // (`appStartPath`) isn't a file here too. Nothing opens either: the app starts at ruken.io.
