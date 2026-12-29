@@ -106,13 +106,15 @@ export function contrast(foreground: string, background: string): number {
 }
 
 export function offeredThemes() {
-  return themes().map(({ id }) => ({ id, look: pageLook(id) }));
+  return themes().map((theme) => ({ id: theme.id, look: lookOf(theme) }));
 }
 
 export function pageLook(themeId: number): PageLook | null {
   const theme = offeredTheme(themeId);
-  if (!theme) return null;
-  const { ground: bg, text, button: main } = theme;
+  return theme && lookOf(theme);
+}
+
+function lookOf({ ground: bg, text, button: main }: Theme): PageLook {
   // Round to the exact sRGB bytes the browser paints before checking contrast.
   const mix = (percent: number) => "#" + [1, 3, 5].map(start => {
     const from = parseInt(bg.slice(start, start + 2), 16);

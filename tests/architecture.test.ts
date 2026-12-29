@@ -284,11 +284,21 @@ describe("the layer rule", () => {
 
 /** What Cloudflare loads before the Worker answers anything. It refuses an upload that takes about a second to start. */
 const HOOK = "src/hooks.server.ts";
-/** The files that one loads as it loads itself. What it takes only as types is gone by then. */
-const loads = (path: string, source = readFileSync(path, "utf8")) => parse(path, source).statements.flatMap(one =>
-  (ts.isImportDeclaration(one) && !one.importClause?.isTypeOnly || ts.isExportDeclaration(one) && !one.isTypeOnly) &&
-  one.moduleSpecifier && ts.isStringLiteral(one.moduleSpecifier) ? [one.moduleSpecifier.text] : []);
+/** The files that one loads as it loads itself: an `import()` counts unless a function holds it. What it takes only as types is gone by then. */
+function loads(path: string, source = readFileSync(path, "utf8")) {
+  const found: string[] = [];
+  const add = (node: ts.Node | undefined) => { if (node && ts.isStringLiteralLike(node)) found.push(node.text); };
+  (function visit(node: ts.Node) {
+    if (ts.isFunctionLike(node)) return;
+    if (ts.isImportDeclaration(node) && !node.importClause?.isTypeOnly || ts.isExportDeclaration(node) && !node.isTypeOnly) add(node.moduleSpecifier);
+    else if (ts.isCallExpression(node) && node.expression.kind === ts.SyntaxKind.ImportKeyword) add(node.arguments[0]);
+    ts.forEachChild(node, visit);
+  })(parse(path, source));
+  return found;
+}
+/** An eager `import.meta.glob` loads a whole folder without naming a file, so none may be here. */
 const startStrays = (changed?: Source) => reach([HOOK], loads, changed).filter(path =>
+  /\bimport\.meta\.glob\b[^;]*\beager\b/.test(path === changed?.[0] && changed[1] || readFileSync(path, "utf8")) ||
   !/^src\/(?:hooks\.server\.ts$|lib\/|features\/(?:shell|accounts|membership|studios|people|record)\/)/.test(path) &&
   !/^src\/features\/(?:creators\/(?:creators\.hook|addresses|gates|limits|sign-in|ports)|staff\/(?:staff\.hook|jobs|seal|totp|rooms\/sign-in|store\/access))\.ts$/.test(path));
 
@@ -297,7 +307,8 @@ it("the Worker starts with only what every request needs", () => {
   const added = ["./features/staff/staff.ts", "./features/creators/creators.ts", "./features/money/money.ts", "./features/games/games.ts"]
     .map(from => plus(HOOK, `import * as one from "${from}";`));
   const deeper = [plus("src/features/staff/staff.hook.ts", 'export * from "./rooms/desk.ts";'), plus("src/features/creators/addresses.ts", 'import { sendClip } from "./posts.ts";')];
-  proves(startStrays, [...added, ...deeper], [plus(HOOK, 'const later = () => import("./features/money/money.ts");')]);
+  const early = ['await import("./features/money/money.ts");', 'const all = import.meta.glob("./features/money/*.ts", { eager: true });'].map(line => plus(HOOK, line));
+  proves(startStrays, [...added, ...deeper, ...early], [plus(HOOK, 'const later = () => import("./features/money/money.ts");')]);
 });
 
 it.each(["feed", "play"])("%s receives playtest state from routes only", name => {
