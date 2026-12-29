@@ -274,6 +274,9 @@ it("sends an Owner's .zip with someone else's change only from where an Owner se
   // With nobody else's work there, an Owner's new version goes as any maker's does.
   await bring("<p>Newer");
   await sendVersion({ root } as App.Locals, await ofGame(mias()), { title: "Wind", body: "It blows." });
+  const wind = await row();
+  expect(await sendVersion({ root } as App.Locals, await ofGame(mias()))).toBe(true);
+  expect(await row()).toEqual(wind);
   expect((await mias().versions(slug, fern))[0]).toMatchObject({ state: "waiting", name: "Wind" });
   await accept();
   // One changed answer goes with the files players have, and pressing again sends nothing twice.

@@ -25,8 +25,9 @@ export async function sendVersion({ root }: App.Locals, game: MakerGame, post?: 
   if (game.hand) await games.mustLook(game);
   await recordClips(root.files, game.id);
   const files = gameFilesOf(root), newFiles = !!game.pendingPullId && game.pendingPullId !== game.livePullId;
-  // Changes that wait without new files have all of it already, so they aren't sent twice.
-  const changes = async () => { if (newFiles || !game.pendingSince) await games.sendLiveChanges(slug, makerUserId, root.files, game.hand && game.changedAt); };
+  // What waits as it is has all of it already, so it isn't sent twice.
+  const waits = !!game.pendingSince && !game.pullProblem && !game.toFix.length;
+  const changes = async () => { if (!waits) await games.sendLiveChanges(slug, makerUserId, root.files, game.hand && game.changedAt); };
   // Pressed again after the answer got lost, it doesn't become a second version, and its news doesn't go up twice.
   const fromGitHub = !!{ ...game, ...mergedAnswers(game) }.repoFullName;
   if (fromGitHub) {

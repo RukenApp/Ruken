@@ -21,7 +21,7 @@ function answers(game: Game) {
 
 /**
  * What is still to answer, each by the name `ruken set` has for it. A game's answers that wait count as given. A live game lists only what
- * holds up what waits in it, or with `all` what new files need too.
+ * holds up what waits in it, or with `all` what new files need too, which `newFilesNeed` says apart.
  */
 function stillToAnswer(game: Game, all = game.state !== "live") {
   const merged = { ...game, ...mergedAnswers({ ...game, heldAnswers: game.heldAnswers as HeldAnswers | null, heldBannerKey: null }) };
@@ -35,11 +35,10 @@ function stillToAnswer(game: Game, all = game.state !== "live") {
   };
   // A rating they set by itself can say something else than their answers do.
   const off = game.heldAgeRating && now.contentAnswers && isOtherRating(game, contentFrom(now.contentAnswers, now.contentNote ?? ""));
-  const left = QUESTIONS.filter(question => !isAnswered(question, now) || question === "whats-in" && off)
-    .filter(question => all || holdsUp(question, { ...game, heldAnswers: game.heldAnswers as HeldAnswers | null, encodedClips: now.encodedClips }));
+  const left = QUESTIONS.filter(question => !isAnswered(question, now) || question === "whats-in" && off);
   const named = (question: QuestionId) => question in names ? names[question as keyof typeof names] : [question];
-  const missing = left.flatMap(named);
-  return { next: missing[0] ?? null, missing, named };
+  const missing = left.filter(question => all || holdsUp(question, { ...game, heldAnswers: game.heldAnswers as HeldAnswers | null, encodedClips: now.encodedClips })).flatMap(named), every = left.flatMap(named);
+  return { next: missing[0] ?? every[0] ?? null, missing, newFilesNeed: every.filter(one => !missing.includes(one)), named };
 }
 
 /** An answer to a send that stopped at a question: which one that is, as the command line calls it. */
@@ -102,7 +101,7 @@ export function gameView(game: Game) {
   const saved = answers(game);
   const facts = held?.facts ?? game;
   const kind = held?.kind ?? game;
-  const waitsForReview = !!game.pendingSince, { next, missing } = stillToAnswer(game);
+  const waitsForReview = !!game.pendingSince, { next, missing, newFilesNeed } = stillToAnswer(game);
   const reason = waitsForReview ? null : game.stateReason;
   let words = states[game.state];
   if (game.state === "live") {
@@ -128,6 +127,6 @@ export function gameView(game: Game) {
     heldAgeRating: game.heldAgeRating, heldContentMarks: game.heldContentMarks, playerCount: game.showsPlayerCount,
     files: { repo: game.repoFullName, zip: game.zipName, branch: game.repoBranch, folder: game.repoFolder },
     websites: game.connectHosts, pullProblem: game.pullProblem, videos: { upright: video("upright"), wide: video("wide") },
-    waitsForReview, next, missing, toFix,
+    waitsForReview, next, missing, newFilesNeed, toFix,
   };
 }

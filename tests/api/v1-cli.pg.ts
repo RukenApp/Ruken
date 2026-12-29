@@ -1556,10 +1556,12 @@ it("takes one answer at a time for a live game from before the questions, and sa
     // Players have it without the rest already, so one change goes by itself. The game's files stay where they are.
     await db.prisma.gameHeldPicture.deleteMany({ where: { gameId } });
     await db.prisma.gameHeldClip.deleteMany({ where: { gameId } });
-    expect((await cli("game", "old-floor")).out).toEndWith("Every question is answered.\n");
+    expect((await cli("game", "old-floor")).out).toEndWith("What you change can go for review by itself. New files also need:\n" +
+      "  npx @ruken/cli set old-floor madeWith custom_web, godot, unity, unreal, gamemaker, bevy or other\n" +
+      "  npx @ruken/cli pictures add old-floor <file>, until it has 3\n  npx @ruken/cli set old-floor about \"What players do in it\"\n  npx @ruken/cli set old-floor kind <value>\n");
     await db.prisma.game.update({ where: { id: gameId }, data: { repoFullName: "preview-maker/sample-game", heldAnswers: {}, heldAgeRating: null, heldContentMarks: [] } });
     await db.prisma.gitHubInstallation.create({ data: { userId: owner, installationId: 1n, accountLogin: "preview-maker",
-      repositories: { create: { fullName: "preview-maker/sample-game", defaultBranch: "main" } } } });
+      repositories: { create: ["sample-game", "star-quest"].map(name => ({ fullName: "preview-maker/" + name, defaultBranch: "main" })) } } });
     await db.prisma.makerAgreement.create({ data: { userId: owner, version: "4", acceptedAt: new Date() } });
     await cli("set", "old-floor", "plays", "touch");
     expect((await cli("update", "old-floor"))).toMatchObject({ code: 1, err: expect.stringContaining("Next: npx @ruken/cli set old-floor players alone") });
@@ -1567,6 +1569,15 @@ it("takes one answer at a time for a live game from before the questions, and sa
     await cli("set", "old-floor", "offline", "yes");
     expect(await cli("update", "old-floor")).toMatchObject({ code: 0, err: "", out: expect.stringContaining("What you changed in Old Floor waits for review") });
     expect(await db.prisma.game.findUniqueOrThrow({ where: { id: gameId } })).toMatchObject({ pendingSince: expect.any(Date), pendingPullId: pull.id, about: null, madeWith: null });
+    // Nothing new takes its place while the rest is blank: not from GitHub, not as a .zip, and not as a copy for new websites.
+    const waiting = await db.prisma.game.findUniqueOrThrow({ where: { id: gameId } }), refused = { code: 1, err: expect.stringContaining("Add at least three pictures.") };
+    const dir = mkdtempSync(join(tmpdir(), "ruken-floor-")), zip = join(dir, "floor.zip");
+    writeFileSync(zip, await zipOf([{ path: "index.html", content: "<p>Up" }]));
+    expect(await cli("files", "old-floor", "preview-maker/star-quest")).toMatchObject(refused);
+    expect(await cli("files", "old-floor", zip)).toMatchObject(refused);
+    expect(await cli("set", "old-floor", "websites", "far.test")).toMatchObject({ code: 1, err: "Answer every question first.\n" });
+    rmSync(dir, { recursive: true });
+    expect(await db.prisma.game.findUniqueOrThrow({ where: { id: gameId } })).toEqual(waiting);
     expect(await db.prisma.gamePull.count({ where: { gameId } })).toBe(1);
   } finally {
     await server.stop(true);
