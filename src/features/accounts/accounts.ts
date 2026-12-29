@@ -25,7 +25,7 @@ import * as computers from "./computer-keys.ts";
 
 export * from "./accounts.browser.ts";
 export { textCountryOpenThenForget } from "./opening-text.ts";
-export { fitText } from "./text-words.ts";
+export { fitText, messagesIn } from "./text-words.ts";
 export { saidReason } from "./standing.ts";
 export { emptyEditions, forgetOldSignInTries, roleFor, closable, closeForGood, closeStudio, heldAt, lockComputers, mayOwn, maySendFor, heldParts, moveEdits, moveSends, NEWS_WAITS, noFiles, notForGood, notLive, selvesOf, selvesOfAll, staffRolesOf, startPurge, stopSelling, stopSends, teamsOf, undoHold, undoStrike, unsendEditions, unsign, voicesOf, type StandingRefusal } from "./repository.ts";
 export * from "./cookies.ts";
@@ -70,7 +70,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     if (!secret) throw new Error("Authentication unavailable");
     return instance ??= createAuth({
       ...root.auth, prisma: db, clock, texter: root.texter, mailer: root.mailer,
-      cookies: cookiePolicy(baseURL), runInBackground: root.runInBackground, resetGoes: way => { resetWent = way; },
+      cookies: cookiePolicy(baseURL), runInBackground: root.runInBackground, resetGoes: way => { resetWent = way; }, language: root.language,
     });
   }
   function postPhone(path: "send-otp" | "verify" | "request-password-reset" | "reset-password" | "signin", address: string, body: object, signedIn = false) {
@@ -133,6 +133,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
         date: date ?? new Date(clock.epochMs() + DELETION_WAIT_DAYS * 86400000), deleting: !!date };
     },
     sessions: rows.sessions,
+    saveLanguage: rows.saveLanguage,
     learnerOf: rows.learnerOf,
     saveName: (userId: string, typed: string, handle: string) => rows.saveName(userId, typed, handle, root.looker),
     savePlace: (id: string, country: string, region: string | null) => rows.savePlace(id, country, region, secret),
@@ -193,7 +194,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       return 200;
     },
     parents: (teenPersonal = false) => createParentAsks({
-      db, clock, texting: () => ({ secret, texter: root.texter, mailer: root.mailer, production }), teenPersonal: () => teenPersonal,
+      db, clock, texting: () => ({ secret, texter: root.texter, mailer: root.mailer, production, language: root.language }), teenPersonal: () => teenPersonal,
       limits: () => readParentAskLimits(root.parentAsks.limits, console.warn),
     }),
     async startAgeCheck(userId: string, returnUrl: string) {

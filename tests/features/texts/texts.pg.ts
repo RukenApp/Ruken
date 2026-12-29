@@ -6,6 +6,9 @@ import { choicesOf, claimText, dueTexts, heardStop } from "../../../src/features
 import { sendNoticeTexts, textAnswer } from "../../../src/features/texts/service.ts";
 import { twilioSignature } from "../../../src/features/texts/twilio.ts";
 import { TextError, type TextLine } from "../../../src/lib/server/text.ts";
+import { spoken } from "../../../src/lib/words/every.ts";
+import { addWords } from "../../../src/lib/words/languages.ts";
+import { words as messages } from "../../../src/lib/words/messages/en.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { PUT } from "../../../src/routes/api/texts/+server.ts";
 import { POST } from "../../../src/routes/webhooks/twilio/+server.ts";
@@ -354,6 +357,22 @@ it("sends nothing while it is shut", () => inside(async () => {
   await letIn((await game(maker.id, "Leaf Jump")).id, who.id);
   expect(await sendNoticeTexts(root(), clock, false)).toBe(0);
   expect(await db().textSent.count({ where: { userId: who.id } })).toBe(0);
+}));
+
+it("words each text in the language its reader picked, and in English for one Ruken doesn't have", () => inside(async () => {
+  spoken.push("zz");
+  addWords({ "./messages/zz.ts": { ...messages, locale: "zz", texts: { ...messages.texts, playtest: (name: string, link: string) => `Ruken: zz ${name} ${link} STOP`, answer: (link: string) => `Ruken: zz ${link} STOP` } } });
+  try {
+    const maker = await person({ language: "zz" }), leaf = await game(maker.id, "Leaf Jump");
+    const readers = [await person({ language: "zz" }), await person(), await person({ language: "qq" })];
+    for (const { id } of readers) { await yes(id, "playtest"); await letIn(leaf.id, id); }
+    await run();
+    const link = `ruken.io/g/${leaf.slug}`, english = messages.texts.playtest("Leaf Jump", link);
+    expect(readers.map(({ phoneNumber }) => texter.sent.filter(({ to }) => to === phoneNumber).map(({ body }) => body))).toEqual([[`Ruken: zz Leaf Jump ${link} STOP`], [english], [english]]);
+    await yes(readers[0]!.id, "answer");
+    expect(await textAnswer(root(), readers[0]!.id, "zz-one", clock)).toBe(true);
+    expect(bodies().at(-1)).toBe("Ruken: zz ruken.io/inbox STOP");
+  } finally { spoken.splice(1); }
 }));
 
 it("tells somebody at once that a person answered, once for each answer, on the account line, and only with a yes", () => inside(async () => {

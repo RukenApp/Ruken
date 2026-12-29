@@ -36,7 +36,7 @@ async function person(handle?: string) {
 async function event(userId: string, path: string, body: string | URLSearchParams, params = {}) {
   const url = new URL(path, origin);
   const viewer = { userId, handle: (await pageOf(userId))?.handle ?? null, ageBand: "adult" };
-  return { url, params, locals: { root, viewer }, cookies: { get: () => undefined }, getClientAddress: () => "192.0.2.1",
+  return { url, params, locals: { root, viewer, choiceOf: viewer && "someone" }, cookies: { get: () => undefined }, getClientAddress: () => "192.0.2.1",
     request: new Request(url, { method: "POST", headers: { origin }, body }) } as never;
 }
 const inRequest = <T>(run: () => Promise<T>) => new Promise<T>((done, fail) => {

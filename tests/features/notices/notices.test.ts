@@ -4,6 +4,9 @@ import { NOTICES_SINCE, noticesOpen } from "../../../src/features/notices/gate.t
 import { PRIVACY_CHANGED } from "../../../src/features/pages/changed.ts";
 import { OWNER_READ } from "../../../src/features/pages/legal/signed.ts";
 import { privacyParts } from "../../../src/features/pages/long-read.ts";
+import { spoken } from "../../../src/lib/words/every.ts";
+import { addWords } from "../../../src/lib/words/languages.ts";
+import { words } from "../../../src/lib/words/notices/en.ts";
 import { pickLegalWords } from "../../../src/lib/words/legal/index.ts";
 import { load } from "../../../src/routes/(public)/privacy/+page.server.ts";
 import { load as page } from "../../../src/routes/studio/notices/+page.server.ts";
@@ -36,14 +39,23 @@ it("has no page in production before that, and sends someone under 18 back to th
   await expect(open(preview, "teen")).rejects.toMatchObject({ status: 303, location: "/studio" });
 });
 
+it("writes in the language the maker picked", async () => {
+  spoken.push("zz");
+  addWords({ "./notices/zz.ts": { ...words, locale: "zz", mail: { ...words.mail, subject: "zz news" } } });
+  try {
+    const mail = (language: string | null) => newsMail("https://ruken.io", { email: "mia@example.com", language, news: [{ maker: null, name: "Moss Runner", slug: "moss-runner", kind: "help", n: 1 }] });
+    expect([(await mail("zz")).subject, (await mail(null)).subject, (await mail("qq")).subject]).toEqual(["zz news", words.mail.subject, words.mail.subject]);
+  } finally { spoken.splice(1); }
+});
+
 it("takes one kind, on or off, and nothing else", () => {
   expect(readPick({ kind: "talks", on: true })).toEqual({ kind: "talks", on: true });
   for (const bad of [{}, { kind: "talks" }, { kind: "likes", on: true }, { kind: "talks", on: "yes" }, { kind: "talks", on: true, zone: "UTC" }]) expect(readPick(bad), JSON.stringify(bad)).toBeNull();
 });
 
-it("writes how much is new, each with where to look, and how to stop it", () => {
+it("writes how much is new, each with where to look, and how to stop it", async () => {
   const game = { maker: null, name: "Moss Runner", slug: "moss-runner" }, studio = { maker: "fern", name: "Pixel Fern", slug: null };
-  const { to, subject, text } = newsMail("https://ruken.io", { email: "mia@example.com", news: [
+  const { to, subject, text } = await newsMail("https://ruken.io", { email: "mia@example.com", language: null, news: [
     { ...game, kind: "help", n: 1 }, { ...studio, kind: "reports", n: 2 }, { ...game, kind: "checks", n: 1 }, { ...studio, kind: "checks", n: 1 }, { ...game, maker: "fern", kind: "oks", n: 1 },
     { ...game, kind: "reviews", n: 3 }, { ...game, kind: "sales", n: 1 }, { ...studio, kind: "team", n: 1 }, { ...game, kind: "talks", n: 1 }] });
   expect([to, subject]).toEqual(["mia@example.com", "News from your Ruken Studio"]);

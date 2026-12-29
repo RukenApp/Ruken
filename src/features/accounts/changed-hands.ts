@@ -1,4 +1,3 @@
-import type { MailMessage } from "../../lib/server/mail.ts";
 import { type AccountDatabase, heldSince } from "./repository.ts";
 import type { Texter } from "../../lib/server/text.ts";
 
@@ -34,16 +33,4 @@ export async function resetChannel(
   if (hands === "no") return "text";
   if (hands === "cannot_say" && !(await deps.hasMoney(user.id))) return "text";
   return user.paperEmail === null ? "help" : "email";
-}
-
-/**
- * The code's email: for someone who joins or signs in with an address, and for a member whose number may have changed hands. The same
- * code joins, picks a new password, adds an address and says it's them before how they're paid is changed, so the line is true of all.
- */
-export function resetCodeMessage(to: string, code: string): MailMessage {
-  return {
-    to,
-    subject: "Your Ruken code",
-    text: `Your Ruken code is ${code}. It shows us it's you, and it works for 10 minutes. Don't give it to anyone. If you didn't ask for it, you don't have to do anything.`,
-  };
 }

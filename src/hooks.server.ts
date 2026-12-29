@@ -17,8 +17,8 @@ import { machineRoute } from "./features/shell/machine-routes.ts";
 import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
 import { environmentOf, cacheHandles, sentryOptions } from "./features/shell/errors.ts";
 import { httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
-import { languageOfRequest } from "./features/shell/languages.ts";
-import { speak } from "./lib/words/every.ts";
+import { copyLanguage, LANGUAGE_COOKIE, languageHere, languageOfRequest } from "./features/shell/languages.ts";
+import { speak, spoken } from "./lib/words/every.ts";
 import { oldAddress } from "./features/shell/old-addresses.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
 import { databasePerRequest } from "./lib/server/db.ts";
@@ -70,10 +70,12 @@ const identify: Handle = async ({ event, resolve }) => {
     const session = await accountsOf(locals.root).session(request.headers);
     if (session?.identity) {
       locals.choiceOf = session.identity.userId;
-      if (session.identity.purgeAfter) locals.pendingDeletion = session.identity;
-      else if (session.identity.held) locals.held = session.identity;
+      const { language, ...identity } = session.identity;
+      await followLanguage(event, identity.userId, language);
+      if (identity.purgeAfter) locals.pendingDeletion = identity;
+      else if (identity.held) locals.held = identity;
       else {
-        const { membership, ...viewer } = session.identity;
+        const { membership, ...viewer } = identity;
         locals.viewer = { ...viewer, isMember: premiumAccess(membership, systemClock.epochMs()) };
       }
       if (!["/api/auth/sign-out", "/sign-out", "/api/accounts/getting-in"].includes(url.pathname)) {
@@ -116,6 +118,21 @@ const identify: Handle = async ({ event, resolve }) => {
   if (/^\/(?:api|studio)\/money\/creators(?:\/|$)/.test(url.pathname)) response.headers.set("cache-control", "private, no-store");
   return response;
 };
+
+/**
+ * Someone signed in gets the language they picked, on every device. One they picked here before they signed in becomes their account's,
+ * if it has none. One copied here from another account never does: whoever comes after them gets what their browser asks for.
+ */
+async function followLanguage({ cookies, locals, request, url }: RequestEvent, userId: string, picked: string | null) {
+  const { language: here, copied } = languageHere(cookies), secure = url.protocol === "https:";
+  if (picked !== null && spoken.includes(picked)) {
+    if (here !== picked || !copied) copyLanguage(cookies, picked, secure);
+  } else if (copied) cookies.delete(LANGUAGE_COOKIE, { path: "/" });
+  else if (picked === null && spoken.includes(here) && await accountsOf(locals.root).saveLanguage(userId, here, true).catch(() => console.error("language not kept")))
+    copyLanguage(cookies, here, secure);
+  locals.root.language = languageOfRequest(request, cookies);
+  await speak(locals.root.language);
+}
 
 /**
  * Every staff address but the door needs a staff session. Without one, a staff account is sent to the door and anyone else
@@ -173,7 +190,8 @@ const serve: Handle = async ({ event, resolve }) => {
   const location = publicAddress(event.url, event.request.method, event.route.id, root.play.siteOrigin);
   if (location) return moved(location);
   // Whatever answers this request can say it in the person's language from here on.
-  await speak(languageOfRequest(event.request, event.cookies));
+  root.language = languageOfRequest(event.request, event.cookies);
+  await speak(root.language);
   event.locals.root = root;
   const scope = databasePerRequest(client, afterAnswer, historyOpen(root));
   // A reset can check money history after the response has closed its database connection.

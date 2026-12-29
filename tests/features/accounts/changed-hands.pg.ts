@@ -1,9 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import {
   resetChannel,
-  resetCodeMessage,
   type ResetChannelDeps,
 } from "../../../src/features/accounts/changed-hands.ts";
+import { noticeMail, said } from "../../../src/features/accounts/notices.ts";
+import { words as messages } from "../../../src/lib/words/messages/en.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
 import { createCaptureTexter } from "./capture-texter.ts";
 import { startTestDatabase, type TestDatabase } from "../../features/accounts/database.ts";
@@ -128,7 +129,7 @@ describe("resetChannel", () => {
 
 describe("the reset code's email", () => {
   it("carries the code and how long it lasts, and nothing else of the account", () => {
-    expect(resetCodeMessage("pay@example.test", "482913")).toEqual({
+    expect(noticeMail("pay@example.test", said(messages.code, "482913"))).toEqual({
       to: "pay@example.test",
       subject: "Your Ruken code",
       text: "Your Ruken code is 482913. It shows us it's you, and it works for 10 minutes. Don't give it to anyone. If you didn't ask for it, you don't have to do anything.",

@@ -79,7 +79,7 @@ export async function zonesToText(): Promise<string[]> {
 
 export interface Due {
   userId: string; phoneNumber: string; kind: Exclude<TextKind, "answer">; key: string;
-  game: string; slug: string; maker: string; extra: string | null;
+  game: string; slug: string; maker: string; extra: string | null; language: string | null;
 }
 
 /**
@@ -91,7 +91,7 @@ export async function dueTexts(zones: string[], { opensAt, clock = systemClock }
   const now = new Date(clock.epochMs()), fresh = new Date(now.getTime() - FRESH_MS), today = chicagoDayOf(now.getTime());
   return prisma().$queryRaw<Due[]>(sql`
     WITH wanting AS (
-      SELECT u.id, u."phoneNumber", c.kind, c.at FROM (
+      SELECT u.id, u."phoneNumber", u.language, c.kind, c.at FROM (
         SELECT DISTINCT ON ("userId", kind) * FROM "TextChoice" ORDER BY "userId", kind, id DESC
       ) c JOIN "User" u ON u.id = c."userId"
       WHERE c.yes AND c.zone = ANY(${zones}) AND ${welcome(now)} AND u."phoneNumber" IS NOT NULL AND u."phoneNumberVerified"
@@ -117,7 +117,7 @@ export async function dueTexts(zones: string[], { opensAt, clock = systemClock }
           AND starts_with(t.key, e."gameId" || ':') AND t."sentAt" >= e."createdAt")
       ORDER BY w.id, e."gameId", e."createdAt" DESC, e.id DESC)
     )
-    SELECT f.person AS "userId", w."phoneNumber", f.kind::text AS kind, f.key, g.name AS game, g.slug, coalesce(m.name, u.name) AS maker, f.extra
+    SELECT f.person AS "userId", w."phoneNumber", f.kind::text AS kind, f.key, g.name AS game, g.slug, coalesce(m.name, u.name) AS maker, f.extra, w.language
     FROM found f JOIN wanting w ON w.id = f.person AND w.kind = f.kind
     JOIN "Game" g ON g.id = f.game JOIN "User" u ON u.id = g."makerUserId" LEFT JOIN "MakerPage" m ON m."userId" = u.id
     WHERE f.at BETWEEN ${fresh} AND ${now} AND g.state = 'live' AND g."ageRating" IN (${Prisma.join(visibleAges({ ageBand: "adult" }))})
@@ -145,10 +145,10 @@ export async function claimText({ userId, phoneNumber, kind, key }: Due, clock =
 }
 
 /**
- * Keeps that somebody is texted about one of our own answers, before it goes. Answers the number it goes to, or null when they never asked
+ * Keeps that somebody is texted about one of our own answers, before it goes. Answers the number it goes to and the language they picked, or null when they never asked
  * for it, said STOP to the number our own texts come from, or were texted about this answer already.
  */
-export async function claimAnswer(userId: string, messageId: string, clock = systemClock): Promise<string | null> {
+export async function claimAnswer(userId: string, messageId: string, clock = systemClock): Promise<{ phoneNumber: string; language: string | null } | null> {
   const at = new Date(clock.epochMs());
   return prisma().$transaction(async tx => {
     await tx.$queryRaw`SELECT 1 FROM "User" WHERE id = ${userId} FOR SHARE`;
@@ -158,6 +158,8 @@ export async function claimAnswer(userId: string, messageId: string, clock = sys
     WHERE u.id = ${userId} AND ${welcome(at)} AND u."phoneNumber" IS NOT NULL AND u."phoneNumberVerified" AND u."adultOn" <= ${chicagoDayOf(at.getTime())}::date
       AND ${saidYes(sql`u.id`, sql`'answer'::"NoticeTextKind"`)} AND ${notStopped("account")}
     ON CONFLICT ("userId", kind, key) DO NOTHING`);
-    return sent ? (await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { phoneNumber: true } })).phoneNumber : null;
+    if (!sent) return null;
+    const { phoneNumber, language } = await tx.user.findUniqueOrThrow({ where: { id: userId }, select: { phoneNumber: true, language: true } });
+    return phoneNumber === null ? null : { phoneNumber, language };
   });
 }

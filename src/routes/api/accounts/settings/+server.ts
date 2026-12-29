@@ -1,18 +1,29 @@
 import type { RequestHandler } from "@sveltejs/kit";
 import { accountsOf, validHandle } from "../../../../features/accounts/accounts.ts";
+import { copyLanguage } from "../../../../features/shell/languages.ts";
+import { spoken } from "../../../../lib/words/every.ts";
 import { lookSoon } from "../../../../features/looks/looks.ts";
 
-export const POST: RequestHandler = async ({ request, url, locals, getClientAddress }) => {
+export const POST: RequestHandler = async ({ request, url, locals, cookies, getClientAddress }) => {
   const { viewer, root } = locals;
-  if (!viewer || request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
+  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
+  if (!locals.choiceOf) return new Response(null, { status: 403 });
   const data = await request.json().catch(() => null);
   const field = (key: string): string => typeof data?.[key] === "string" ? data[key] : "";
   const step = field("step");
   const service = accountsOf(root);
-  const { userId } = viewer;
   const reply = (outcome: string, extra = {}) => Response.json({ outcome, ...extra }, { headers: { "cache-control": "no-store" } });
   const saved = (ok: boolean) => reply(ok ? "saved" : "failed");
-  const id = field("id");
+  // Whoever is signed in, also while they work in a studio, are suspended or are leaving. They can do nothing else then.
+  if (step === "language") {
+    const language = field("language");
+    if (!spoken.includes(language) || !await service.saveLanguage(locals.choiceOf, language)) return saved(false);
+    // After what the hook wrote, which was the one they had.
+    copyLanguage(cookies, language, url.protocol === "https:");
+    return saved(true);
+  }
+  if (!viewer) return new Response(null, { status: 403 });
+  const { userId } = viewer, id = field("id");
   switch (step) {
     case "available":
     case "name": {

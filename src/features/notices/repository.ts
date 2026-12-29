@@ -54,7 +54,7 @@ export async function pickNotice({ userId }: Player, id: string, { kind, on }: {
 export interface News { kind: NoticeKind; maker: string | null; name: string; slug: string | null; n: number }
 /** Someone with news, and what their row said when it was read. `soon` and `daily`: whether the news has any of that. */
 export interface Due {
-  userId: string; email: string; news: News[]; soon: boolean; daily: boolean; until: Date;
+  userId: string; email: string; language: string | null; news: News[]; soon: boolean; daily: boolean; until: Date;
   was: { soonAt: Date | null; dailyAt: Date | null; changedAt: Date | null };
 }
 
@@ -72,10 +72,10 @@ export async function dueNews(since: Date | null, clock: Clock = systemClock): P
   const now = clock.epochMs(), until = new Date(now - SETTLE_MS), day = dailyFrom(clock);
   const oldest = new Date(Math.max(now - FRESH_MS, since?.getTime() ?? 0));
   const within = (at: Prisma.Sql) => sql`${at} > ${oldest} AND ${at} <= ${until}`;
-  type Row = News & { userId: string; email: string; soon: boolean; soonAt: Date | null; dailyAt: Date | null; changedAt: Date | null };
+  type Row = News & { userId: string; email: string; language: string | null; soon: boolean; soonAt: Date | null; dailyAt: Date | null; changedAt: Date | null };
   const rows = await prisma().$queryRaw<Row[]>(sql`
     WITH person AS (
-      SELECT u.id, u.email, n."soonAt", n."dailyAt", n."changedAt", ${wants} AS wants
+      SELECT u.id, u.email, u.language, n."soonAt", n."dailyAt", n."changedAt", ${wants} AS wants
       FROM "User" u LEFT JOIN "MakerNotices" n ON n."userId" = u.id
       WHERE ${reachable(new Date(now))} AND (${ownsStudio} OR EXISTS (SELECT 1 FROM "Game" g WHERE g."makerUserId" = u.id))
     ), side(person, maker, studio, since) AS (
@@ -110,7 +110,7 @@ export async function dueNews(since: Date | null, clock: Clock = systemClock): P
       UNION ALL
       SELECT 'talks', g."makerUserId", g.id, t."userId", t."madeAt" FROM "Talk" t JOIN "Game" g ON g.id = t."gameId" WHERE t."hiddenAt" IS NULL AND ${within(sql`t."madeAt"`)}
     )
-    SELECT p.id AS "userId", p.email, p."soonAt", p."dailyAt", p."changedAt", ${soon} AS soon,
+    SELECT p.id AS "userId", p.email, p.language, p."soonAt", p."dailyAt", p."changedAt", ${soon} AS soon,
       h.kind, s.studio AS maker, coalesce(g.name, page.name, made.name) AS name, g.slug, count(*)::int AS n
     FROM happened h JOIN side s ON s.maker = h.maker AND (s.since IS NULL OR h.at > s.since)
     JOIN person p ON p.id = s.person AND h.kind = ANY(p.wants)
@@ -119,11 +119,11 @@ export async function dueNews(since: Date | null, clock: Clock = systemClock): P
     WHERE g.state IS DISTINCT FROM 'thrown_away' AND h.at > coalesce(CASE WHEN ${soon} THEN p."soonAt" ELSE p."dailyAt" END, 'epoch')
       AND (${soon} OR ${day}::timestamptz IS NOT NULL AND (p."dailyAt" IS NULL OR p."dailyAt" < ${day}::timestamptz))
       AND (h.writer IS NULL OR w.status = 'active' AND w.id <> p.id AND ${apartSql(sql`p.id`, sql`w.id`)})
-    GROUP BY p.id, p.email, p."soonAt", p."dailyAt", p."changedAt", h.kind, s.studio, h.maker, page.name, made.name, h.game, g.name, g.slug
+    GROUP BY p.id, p.email, p.language, p."soonAt", p."dailyAt", p."changedAt", h.kind, s.studio, h.maker, page.name, made.name, h.game, g.name, g.slug
     ORDER BY min(min(h.at)) OVER (PARTITION BY p.id), p.id, array_position(${[...NOTICE_KINDS]}::text[], h.kind), name, g.slug`);
   const people = new Map<string, Due>();
-  for (const { userId, email, soon, soonAt, dailyAt, changedAt, ...news } of rows) {
-    const one = people.get(userId) ?? { userId, email, news: [], soon: false, daily: false, until, was: { soonAt, dailyAt, changedAt } };
+  for (const { userId, email, language, soon, soonAt, dailyAt, changedAt, ...news } of rows) {
+    const one = people.get(userId) ?? { userId, email, language, news: [], soon: false, daily: false, until, was: { soonAt, dailyAt, changedAt } };
     one.news.push(news);
     one[soon ? "soon" : "daily"] = true;
     people.set(userId, one);
