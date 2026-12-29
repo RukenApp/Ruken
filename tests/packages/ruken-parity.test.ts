@@ -3,6 +3,9 @@ import { readdirSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path/posix";
 import { execFileSync } from "node:child_process";
 import { COMMANDS, main } from "../../packages/ruken/cli.js";
+import { CHOICES, CONTENT as TOPICS } from "../../packages/ruken/commands/games.js";
+import { CONTENT, kinds, languageNames, MADE_WITH, serverAreas } from "../../src/features/games/games.ts";
+import { pickMakerWords } from "../../src/lib/words/maker/index.ts";
 import { achievements } from "../../packages/ruken/words/achievements.js";
 import { slashed } from "../../scripts/paths.ts";
 import { gate, ROUTES, type Address } from "../../src/features/creators/gates.ts";
@@ -65,6 +68,13 @@ it("covers every maker endpoint, form action and game state action", async () =>
     expect(row.built).toBe(true);
     expect(COMMANDS.some(command => command.name === row.command.split(" ")[0]), row.command).toBe(true);
   }
+});
+
+it("offers the same answers to pick from as the site", () => {
+  const words = pickMakerWords("en");
+  expect(CHOICES).toEqual({ plays: Object.keys(words.studio.controls), players: Object.keys(words.questions.playerModes), servers: serverAreas,
+    alsoTrue: Object.keys(words.studio.good), madeWith: MADE_WITH, kind: [...kinds.genres, ...kinds.moods], languages: Object.keys(languageNames("en")) });
+  expect(TOPICS).toEqual(Object.fromEntries(Object.entries(CONTENT).map(([topic, answers]) => [topic, Object.keys(answers)])));
 });
 
 it("wants a command for a press that waited, once its gate has a day", () => {
