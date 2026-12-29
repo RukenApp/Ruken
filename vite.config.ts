@@ -21,6 +21,15 @@ export default defineConfig({
   // A feature's `.browser.ts` only names what its pages may use. Said here, so a page downloads what it takes from one, not
   // all of it: the feed brought the search page along.
   build: { rolldownOptions: { treeshake: { moduleSideEffects: [{ test: /\.browser\.ts$/, sideEffects: false }] } } },
+  // Every page brings the frame. These parts of it, and what they stand on, travel in one file, not in a dozen: each file adds
+  // its own names and, for a card that is fetched later, a list of all that card needs. It takes about 3 KB off each first load.
+  environments: {
+    client: {
+      build: { rolldownOptions: { output: { codeSplitting: { groups: [
+        { name: "frame", test: /\/src\/(?:lib\/ui\/(?:ahead|Later|SignInAskCard|GamepadHelpCard)|features\/shell\/LanguagePicker)\./ },
+      ] } } } },
+    },
+  },
   // Sentry reports errors only, never timings (free tier, and nothing more than the owner asked for). Without its own
   // build plugin, Sentry's browser timing code also reaches for SvelteKit 2's `$app/stores`, which SvelteKit 3 removed.
   define: { __SENTRY_TRACING__: false },
