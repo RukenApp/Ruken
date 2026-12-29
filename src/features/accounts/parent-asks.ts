@@ -143,8 +143,8 @@ export function createParentAsks(deps: ParentAsksDeps) {
 
       let sent = false;
       try {
-        const { parent } = await messagesIn(null, language);
-        sent = await sendNotice({ texter, mailer }, number, { subject: parent.subject(name), body: parent.body(name, `${origin}/parent/${token}`) });
+        const { parent, locale } = await messagesIn(null, language);
+        sent = await sendNotice({ texter, mailer }, number, { subject: parent.subject(name), body: parent.body(name, `${origin}/parent/${token}`), button: parent.button, language: locale });
       } catch (error) {
         console.error(
           `parent's yes: the text did not go: ${error instanceof Error ? error.name : "unknown error"}`,

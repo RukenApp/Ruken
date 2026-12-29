@@ -84,7 +84,8 @@ export function signInPausePlugin(options: SignInPauseOptions): BetterAuthPlugin
     try {
       const account = await accountBy(prisma, number);
       if (account === null) return;
-      await sendNotice({ texter, mailer }, number, said((await messagesIn(account.language, options.language)).signInPaused, siteUrl));
+      const w = await messagesIn(account.language, options.language);
+      await sendNotice({ texter, mailer }, number, said(w.signInPaused, siteUrl, w.locale));
     } catch (error) {
       log(`sign-in pause notice not sent: ${sendFailureCode(error)}`);
     }

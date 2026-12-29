@@ -13,8 +13,8 @@ import { RATE_LIMIT_ROWS_KEPT_MS, type RateLimitRule } from "./rate-limit.ts";
 import type { ClipEncoder } from "./encoder.ts";
 import type { FileStore } from "../files/store.ts";
 
-import { createFakeTexter, createTwilioTexter, type Texter, type TextLine } from "./text.ts";
-import { createFakeMailer, createResendMailer, type Mailer } from "./mail.ts";
+import { createFakeTexter, createTwilioTexter, watchedTexter, type Texter, type TextLine } from "./text.ts";
+import { createFakeMailer, createResendMailer, watchedMailer, type Mailer } from "./mail.ts";
 import { bannedPhoneKey, lookKey, staffSealKey } from "./keys.ts";
 import { createFakeDecisions, createOffDecisions, type Decisions } from "./ai-decisions.ts";
 import { createFakeWriter, createOffWriter, type Writer } from "./ai-writer.ts";
@@ -218,16 +218,18 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
         clientId: env.GITHUB_APP_CLIENT_ID ?? "", clientSecret: env.GITHUB_APP_CLIENT_SECRET ?? "",
         privateKey: env.GITHUB_APP_PRIVATE_KEY ?? "",
       } : null,
-      texter: production ? createTwilioTexter({
+      texter: production ? watchedTexter(createTwilioTexter({
         accountSid: env.TWILIO_ACCOUNT_SID ?? "", apiKey: env.TWILIO_API_KEY ?? "", apiSecret: env.TWILIO_API_SECRET ?? "",
         services,
         verifyService: env.TWILIO_VERIFY_SERVICE ?? "", allowlist: env.TEXT_ALLOWLIST,
-      }) : sink,
+      }), captureException) : sink,
       texts: production ? { signingToken: env.TWILIO_AUTH_TOKEN ?? "", services }
         : { signingToken: "ruken-synthetic-preview-texts-only", services: { account: "preview-account", news: "preview-news" } },
-      mailer: production ? createResendMailer({
+      mailer: production ? watchedMailer(createResendMailer({
         apiKey: env.RESEND_API_KEY ?? "", from: env.MAIL_FROM ?? "", allowlist: env.MAIL_ALLOWLIST,
-      }) : mailSink,
+        // The hourly job calls at an address of its own, which leads nowhere.
+        site: env.SITE_ORIGIN || origin,
+      }), captureException) : mailSink,
       language: "en",
       lastText: production ? () => null : to => sink.last(to) ?? mailSink.last(to),
       placeOf,

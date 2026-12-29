@@ -118,7 +118,10 @@ export function createAuth(options: AuthOptions) {
    * The code's email: for someone who joins or signs in with an address, and for a member whose number may have changed hands. The same
    * code joins, picks a new password, adds an address and says it's them before how they're paid is changed, so the line is true of all.
    */
-  const codeMail = async (to: string, code: string, picked?: string | null) => noticeMail(to, said((await messagesIn(picked, options.language)).code, code));
+  const codeMail = async (to: string, code: string, picked?: string | null) => {
+    const w = await messagesIn(picked, options.language);
+    return noticeMail(to, { ...said(w.code, code, w.locale), code });
+  };
 
   /**
    * A sign-up code. A number nobody has gets the code, through Twilio Verify. A number that already has an account
@@ -131,7 +134,7 @@ export function createAuth(options: AuthOptions) {
   async function sendSignUpCode(number: string, code: string): Promise<void> {
     if (await isTaken(prisma, number, bannedPhoneKey(options.secret))) {
       const w = await messagesIn((await accountBy(prisma, number))?.language, options.language);
-      await sendNotice({ texter, mailer }, number, said(w.already, options.baseURL));
+      await sendNotice({ texter, mailer }, number, said(w.already, options.baseURL, w.locale));
     } else if (isEmail(number)) {
       await mailer.send(await codeMail(number, code));
     } else {
@@ -205,7 +208,7 @@ export function createAuth(options: AuthOptions) {
           }
           sendLater("password changed notice", async () => {
             const w = await messagesIn((user as { language?: string | null }).language, options.language);
-            await sendNotice({ texter, mailer }, name, said(w.passwordChanged, options.baseURL));
+            await sendNotice({ texter, mailer }, name, said(w.passwordChanged, options.baseURL, w.locale));
           });
         }
       },

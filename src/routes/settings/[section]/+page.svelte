@@ -3,6 +3,7 @@
   import { resolve } from "$app/paths";
   import { loadMembershipSettings } from "../../../features/membership/membership.browser.ts";
   import { FriendsSee, PeopleList } from "../../../features/people/people.browser.ts";
+  import { PlayerEmails } from "../../../features/notices/notices.browser.ts";
   import { TextsWeSend } from "../../../features/texts/texts.browser.ts";
   import { VideoQuality, YourFeed } from "../../../features/you/you.browser.ts";
   import { settingsScreen } from "../../../features/accounts/accounts.browser.ts";
@@ -46,6 +47,14 @@
   {#await TextsWeSend() then Texts}
     {#key choices}
       <Texts {choices} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
+        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))} />
+    {/key}
+  {/await}
+{:else if data.section === "emails" && data.emails}
+  {@const choices = data.emails}
+  {#await PlayerEmails() then Emails}
+    {#key choices}
+      <Emails {choices} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
         onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))} />
     {/key}
   {/await}

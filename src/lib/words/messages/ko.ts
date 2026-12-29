@@ -3,13 +3,13 @@ import type { MessageWords } from "./shape.ts";
 // A text in Korean is at most 134 characters with its link (src/features/accounts/text-words.ts). `site` is the site's address.
 export const words = {
   locale: "ko",
-  already: { subject: "이미 Ruken 계정이 있어요", body: (site: string) => `Ruken: 이미 Ruken 계정이 있어요. 로그인하거나 비밀번호를 새로 정해 주세요: ${site}/sign-in` },
-  passwordChanged: { subject: "Ruken 비밀번호가 바뀌었어요", body: (site: string) => `Ruken: 비밀번호가 바뀌어 모든 기기에서 로그아웃했어요. 본인이 바꾸지 않았다면 새 비밀번호를 정해 주세요: ${site}/forgot-password` },
-  signInPaused: { subject: "Ruken 로그인이 잠시 멈췄어요", body: (site: string) => `Ruken: 비밀번호를 너무 많이 틀려서 한 시간 동안 로그인할 수 없어요. 본인이 한 일이 아니라면 새 비밀번호를 정해 주세요: ${site}/forgot-password` },
+  already: { subject: "이미 Ruken 계정이 있어요", button: "로그인", body: (site: string) => `Ruken: 이미 Ruken 계정이 있어요. 로그인하거나 비밀번호를 새로 정해 주세요: ${site}/sign-in` },
+  passwordChanged: { subject: "Ruken 비밀번호가 바뀌었어요", button: "새 비밀번호 정하기", body: (site: string) => `Ruken: 비밀번호가 바뀌어 모든 기기에서 로그아웃했어요. 본인이 바꾸지 않았다면 새 비밀번호를 정해 주세요: ${site}/forgot-password` },
+  signInPaused: { subject: "Ruken 로그인이 잠시 멈췄어요", button: "새 비밀번호 정하기", body: (site: string) => `Ruken: 비밀번호를 너무 많이 틀려서 한 시간 동안 로그인할 수 없어요. 본인이 한 일이 아니라면 새 비밀번호를 정해 주세요: ${site}/forgot-password` },
   phoneChanged: { subject: "Ruken 전화번호가 바뀌었어요", body: (site: string) => `Ruken 전화번호가 바뀌었어요. 본인이 바꾸지 않았다면 ${site} 에서 도움을 받으세요.` },
   emailChanged: { subject: "Ruken 이메일이 바뀌었어요", body: (site: string) => `Ruken 이메일이 바뀌었어요. 본인이 바꾸지 않았다면 ${site} 에서 도움을 받으세요.` },
   /** `name` is the teen's first name as they typed it. */
-  parent: { subject: (name: string) => `${name} 님이 Ruken 동의를 요청했어요`, body: (name: string, link: string) => `자녀 ${name} 님이 취향을 파악해 주는 Ruken 피드를 요청했어요. 동의하는지 알려 주세요: ${link}` },
+  parent: { button: "답하기", subject: (name: string) => `${name} 님이 Ruken 동의를 요청했어요`, body: (name: string, link: string) => `자녀 ${name} 님이 취향을 파악해 주는 Ruken 피드를 요청했어요. 동의하는지 알려 주세요: ${link}` },
   code: {
     subject: "Ruken 인증번호",
     body: (code: string) => `Ruken 인증번호: ${code}. 본인 확인용이고 10분 동안 쓸 수 있어요. 아무에게도 알려 주지 마세요. 요청한 적이 없다면 아무것도 하지 않아도 돼요.`,

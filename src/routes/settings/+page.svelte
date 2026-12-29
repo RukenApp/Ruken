@@ -4,6 +4,7 @@
   import { pickedVideoQuality } from "../../lib/files/video-quality.ts";
   import { pickPeopleWords } from "../../lib/words/people/index.ts";
   import { pickMakerWords } from "../../lib/words/maker/index.ts";
+  import { pickPlayerNewsWords } from "../../lib/words/playernews/index.ts";
   import { pickTextWords } from "../../lib/words/texts/index.ts";
   import { pickStoreWords } from "../../lib/words/store/index.ts";
   import { settingsScreen } from "../../features/accounts/accounts.browser.ts";
@@ -27,6 +28,8 @@
   const list = $derived(pickPeopleWords(data.languages).list);
   const video = $derived(pickPeopleWords(data.languages).video);
   const texts = $derived(pickTextWords(data.languages));
+  const emails = $derived(pickPlayerNewsWords(data.languages));
+  const onOf = (choices: Record<string, boolean>) => Object.values(choices).filter(Boolean).length;
   const membership = $derived(pickStoreWords(data.languages).membership);
   const known = $derived(data.lastPay);
   function visit(path: string) {
@@ -35,6 +38,7 @@
     else if (path === "/settings/people") void goto(resolve("/settings/[section]", { section: "people" }));
     else if (path === "/settings/friends") void goto(resolve("/settings/[section]", { section: "friends" }));
     else if (path === "/settings/texts") void goto(resolve("/settings/[section]", { section: "texts" }));
+    else if (path === "/settings/emails") void goto(resolve("/settings/[section]", { section: "emails" }));
     else if (path === "/settings/membership") void goto(resolve("/settings/[section]", { section: "membership" }));
     else if (path === "/feed") void goto(resolve("/feed"));
     else location.assign(path);
@@ -53,7 +57,8 @@
       <screen.default settings={data.settings} games={data.games} gamesLabel={data.games ? studio.mine : studio.add}
         {visit} {fromPeople} membershipLabel={membership.title} membershipValue={data.free ? membership.now : undefined} peopleLabel={list.title} peopleValue={list.count(data.settings.people ?? 0)}
         friendsLabel={pickPeopleWords(data.languages).friendsSee.title}
-        textsLabel={data.texts ? texts.title : undefined} textsValue={data.texts ? texts.count(Object.values(data.texts.on).filter(Boolean).length) : undefined} videoLabel={video.title} videoValue={video[pickedVideoQuality()]} kept={data.kept} lastPay={known ? lastPay : undefined} />
+        textsLabel={data.texts ? texts.title : undefined} textsValue={data.texts ? texts.count(onOf(data.texts.on)) : undefined}
+        emailsLabel={data.emails ? emails.title : undefined} emailsValue={data.emails ? emails.count(onOf(data.emails.on)) : undefined} videoLabel={video.title} videoValue={video[pickedVideoQuality()]} kept={data.kept} lastPay={known ? lastPay : undefined} />
     {/key}
   {:catch}
     <Card open look="solid" title={words.feed.settings} onclose={() => visit("/feed")}

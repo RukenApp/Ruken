@@ -4,13 +4,13 @@ import type { MessageWords } from "./shape.ts";
 // space), so that it fits one text: that is why no text here has "?", a colon after a word, or a word like "arrêter".
 export const words = {
   locale: "fr",
-  already: { subject: "Tu as déjà un compte Ruken", body: (site: string) => `Ruken: tu as déjà un compte Ruken. Connecte-toi, ou change ton mot de passe sur ${site}/sign-in` },
-  passwordChanged: { subject: "Ton mot de passe Ruken a changé", body: (site: string) => `Ruken: mot de passe changé, tous tes appareils déconnectés. Si ce n'est pas toi, choisis-en un autre sur ${site}/forgot-password` },
-  signInPaused: { subject: "La connexion à Ruken est en pause", body: (site: string) => `Ruken: trop de mots de passe faux, connexion en pause pendant une heure. Pas toi? Change de mot de passe: ${site}/forgot-password` },
+  already: { subject: "Tu as déjà un compte Ruken", button: "Se connecter", body: (site: string) => `Ruken: tu as déjà un compte Ruken. Connecte-toi, ou change ton mot de passe sur ${site}/sign-in` },
+  passwordChanged: { subject: "Ton mot de passe Ruken a changé", button: "Choisir un mot de passe", body: (site: string) => `Ruken: mot de passe changé, tous tes appareils déconnectés. Si ce n'est pas toi, choisis-en un autre sur ${site}/forgot-password` },
+  signInPaused: { subject: "La connexion à Ruken est en pause", button: "Choisir un mot de passe", body: (site: string) => `Ruken: trop de mots de passe faux, connexion en pause pendant une heure. Pas toi? Change de mot de passe: ${site}/forgot-password` },
   phoneChanged: { subject: "Ton numéro de téléphone Ruken a changé", body: (site: string) => `Ton numéro de téléphone Ruken a changé. Si ce n'était pas toi, va sur ${site} pour avoir de l'aide.` },
   emailChanged: { subject: "Ton e-mail Ruken a changé", body: (site: string) => `Ton e-mail Ruken a changé. Si ce n'était pas toi, va sur ${site} pour avoir de l'aide.` },
   /** `name` is the teen's first name as they typed it. */
-  parent: { subject: (name: string) => `${name} te demande quelque chose pour Ruken`, body: (name: string, link: string) => `Ton ado, ${name}, voudrait un fil Ruken qui apprend ses préférences. Dis oui ou non sur ${link}` },
+  parent: { button: "Répondre", subject: (name: string) => `${name} te demande quelque chose pour Ruken`, body: (name: string, link: string) => `Ton ado, ${name}, voudrait un fil Ruken qui apprend ses préférences. Dis oui ou non sur ${link}` },
   code: {
     subject: "Ton code Ruken",
     body: (code: string) => `Ton code Ruken est ${code}. Il nous montre que c'est bien toi, et il marche pendant 10 minutes. Ne le donne à personne. Si tu ne l'as pas demandé, tu n'as rien à faire.`,

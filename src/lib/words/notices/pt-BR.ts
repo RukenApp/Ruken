@@ -40,6 +40,8 @@ export const words = {
       talks: (count: number, game: string) => n(count, { one: `${game} tem # nova conversa.`, other: `${game} tem # novas conversas.` }),
     },
     change: "Para escolher o que mandamos por e-mail:",
+    look: "Ver",
+    pick: "Escolher o que mandamos por e-mail",
   },
   cli: {
     noEmail: "Primeiro, adicione um e-mail em ruken.io, em Ajustes.",

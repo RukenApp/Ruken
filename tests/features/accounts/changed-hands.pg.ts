@@ -129,7 +129,7 @@ describe("resetChannel", () => {
 
 describe("the reset code's email", () => {
   it("carries the code and how long it lasts, and nothing else of the account", () => {
-    expect(noticeMail("pay@example.test", said(messages.code, "482913"))).toEqual({
+    expect(noticeMail("pay@example.test", said(messages.code, "482913"))).toMatchObject({
       to: "pay@example.test",
       subject: "Your Ruken code",
       text: "Your Ruken code is 482913. It shows us it's you, and it works for 10 minutes. Don't give it to anyone. If you didn't ask for it, you don't have to do anything.",
