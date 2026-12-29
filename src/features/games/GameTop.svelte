@@ -33,6 +33,7 @@
   import PlayButton from "../../lib/ui/PlayButton.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import { gameSize, type GamePage } from "./page.ts";
+  import { tenths } from "../../lib/words/together.ts";
 
   let { game, notes, badge, soon, picked, onplay, onshare, ontag, moving, paused,
     handle, own, staff, following, updates = false, wishlisted = false, reposted = false, now,
@@ -144,7 +145,7 @@
     {/if}
   </div>
   <div class="numbers">
-    <div>{w.reviews}<strong>{score?.mean == null ? reviews.fresh : score.mean.toFixed(1)}</strong>
+    <div>{w.reviews}<strong>{score?.mean == null ? reviews.fresh : tenths(score.mean, words.locale)}</strong>
       <small>{score?.mean && score.mean >= 4.5 ? reviews.loved : score?.count ? reviews.count(score.count) : reviews.none}</small></div>
     {#if game.week !== null}<div>{w.week}<strong>{typeof game.week === "number" ? format.number(game.week) : game.week}</strong>
       <small>{copy.played}</small></div>{/if}
@@ -186,6 +187,7 @@
   .badge { display: inline-flex; vertical-align: middle; color: var(--pg-accent); --icon: var(--space-6); }
   .maker { display: flex; gap: var(--space-2); align-items: center; }
   .maker strong { margin-right: auto; min-width: 0; }
+  .maker:not(:lang(en)) strong { min-width: min-content; overflow-wrap: break-word; }
   .maker :global(.follow) { padding-inline: var(--space-3); color: var(--pg-text); }
   .maker :global(.round:not(.rk-glass)), .actions :global(.round:not(.rk-glass)) { background: var(--pg-bg); color: var(--pg-text); }
   .maker :global(.follow.on), .maker :global(.round.on:not(.rk-glass)), .actions :global(.round.on:not(.rk-glass)) { background: var(--pg-text); color: var(--pg-card); box-shadow: none; }
@@ -205,6 +207,14 @@
   .tags, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
   .tags b, .tags :global(.rk-chip) { background: var(--pg-bg); }
   .tags b { padding: var(--space-2) var(--space-3); border-radius: var(--radius-chip); }
+  @media (max-width: 25rem) {
+    .maker:not(:lang(en)) :global(.follow) { padding-inline: var(--space-2); gap: var(--space-2); font-size: var(--text-sm); }
+    .actions:not(:lang(en)) :global(.play) { gap: var(--space-2); font-size: var(--text-xl); }
+    .wishlist:not(:lang(en)) :global(.play) { font-size: var(--text-lg); }
+  }
+  /* Beside three round buttons a word longer than any of our languages has would run out of it. */
+  .actions:not(:lang(en)) :global(.play) { overflow-wrap: anywhere; }
+  @media (min-width: 25.0625rem) { .actions:has(> :global(.round)):not(:lang(en)) :global(.play) { gap: var(--space-1); padding-inline: var(--space-1); font-size: var(--text-lg); } }
   .actions { align-items: stretch; container-type: inline-size; }
   /* Play has a row of its own, over Repost and Share with their words. An upright phone has them beside it as pictures. */
   .actions :global(.button.plain) { flex: 1 1 0; gap: var(--space-2); padding: 0 var(--space-2); background: var(--pg-bg); color: var(--pg-text); font-size: var(--text-md); }
@@ -218,6 +228,7 @@
   .own { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-field); background: var(--pg-bg); }
   .own p { flex: 1 1 10rem; margin: 0; color: var(--pg-soft); font-size: var(--text-sm); }
   .own b { display: block; color: var(--pg-text); font-size: var(--text-md); }
+  .own:not(:lang(en)) { overflow-wrap: break-word; }
   .own :global(.button) { min-height: var(--target-small); padding-inline: var(--space-4); gap: var(--space-2); font-size: var(--text-md); }
   .numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
   .numbers div { display: grid; align-content: start; gap: var(--space-1); background: var(--pg-bg); padding: var(--space-3); border-radius: var(--radius-field); color: var(--pg-soft); font-size: var(--text-sm); }

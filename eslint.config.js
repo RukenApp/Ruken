@@ -4,10 +4,12 @@ import globals from "globals";
 import ts from "typescript-eslint";
 
 export default ts.config(
-  { ignores: [".svelte-kit/", "storybook-static/", "node_modules/", "docs/", ".claude/", "cloudflare/", "test-results/", ".wrangler/", "**/generated/"] },
+  { ignores: [".svelte-kit/", "storybook-static/", "node_modules/", "docs/", ".claude/", "cloudflare/", "apps/desktop/", "test-results/", ".wrangler/", "**/generated/", "apps/phone/www/", "apps/phone/android/", "apps/phone/ios/"] },
   js.configs.recommended,
   ...ts.configs.recommended,
   ...svelte.configs.recommended,
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
   { files: ["**/*.svelte", "**/*.svelte.ts"], languageOptions: { parserOptions: { parser: ts.parser } } },
+  // French has a no-break space before : ; ! ? and inside « ».
+  { files: ["src/lib/words/**/fr.ts"], rules: { "no-irregular-whitespace": ["error", { skipTemplates: true }] } },
 );

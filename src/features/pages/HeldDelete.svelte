@@ -4,6 +4,7 @@
   import Card from "../../lib/ui/Card.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { LazyLastPayLines, type loadLastPayLines, type LastPay } from "../money/money.browser.ts";
+  import { together } from "../../lib/words/together.ts";
 
   let { date, maker, lastPay = null, LastPayLines, asking = false, onlanguage }: {
     /** When it would be gone. */ date: Date; /** Has a game that is up. */ maker: boolean; /** What they are still owed. */ lastPay?: LastPay | null;
@@ -28,7 +29,7 @@
       <LazyLastPayLines {lastPay} {day} onready={ready => { lazyReady = ready; }} />
     {/if}
   {:else}
-    <p>{w.goes(day)} {w.lost}</p>
+    <p>{together(w.goes(day), w.lost)}</p>
   {/if}
   {#if maker}<p>{w.maker}</p>{/if}
   {#snippet actions()}

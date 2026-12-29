@@ -14,6 +14,7 @@
   import type { Game, Update } from "./rooms.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
+  import { together } from "../../lib/words/together.ts";
 
   let { game, post, pictures, studio }: { studio: string; game: Game; post: Update | null; pictures: { key: string; src: string }[] } = $props();
   const { rooms: r, studio: w, media } = pickMakerWords(getWords().locale);
@@ -47,7 +48,7 @@
   onsubmit={event => { event.preventDefault(); void save(); }}>
   <h1>{post ? r.changePost : r.post}</h1>
   <TextField label={r.title} bind:value={title} hint={w.letters([...title].length, 60)} />
-  <TextArea label={r.news} bind:value={body} hint={r.body + " " + w.letters([...body].length, 500)} />
+  <TextArea label={r.news} bind:value={body} hint={together(r.body, w.letters([...body].length, 500))} />
   <div class="group">
     <h2>{r.picture}</h2>
     <div class="strip">

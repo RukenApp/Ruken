@@ -194,6 +194,8 @@
     .out :global(.empty) { grid-column: 1 / -1; }
   }
   @media (max-width: 25rem) {
+    .heading:not(:lang(en)) h1 { font-size: var(--title-sm); }
+    .heading:not(:lang(en)) :global(.button) { padding-inline: var(--space-2); font-size: var(--text-sm); }
     .filters :global(.button) { padding-inline: var(--space-3); font-size: var(--text-sm); }
   }
 </style>

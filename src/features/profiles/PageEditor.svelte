@@ -11,6 +11,7 @@
   import TakenDown from "./TakenDown.svelte";
   import { kept } from "./keep.ts";
   import type { EditorPage } from "./ports.ts";
+  import { together } from "../../lib/words/together.ts";
 
   let { profile }: { profile: EditorPage } = $props();
   const { locale, common } = getWords();
@@ -48,7 +49,7 @@
     <nav aria-label={w.title}>
       {#each rooms as room (room.id)}
         {@const check = room.id === "photo" || room.id === "banner" ? profile.checks[room.id]?.state : room.id === "name" ? profile.hid.name : room.id === "about" ? profile.hid.line : null}
-        <a data-check={check} href={resolve(kept(`/make/page/${room.id}`))} aria-label={check ? common.sentence(w.rooms[room.id]) + " " + room.line : w.rooms[room.id]}>
+        <a data-check={check} href={resolve(kept(`/make/page/${room.id}`))} aria-label={check ? together(common.sentence(w.rooms[room.id]), room.line) : w.rooms[room.id]}>
           {#if room.id === "photo" && profile.photo}
             <Row title={w.rooms.photo} line={room.line}>
               {#snippet picture()}<Face src={profile.photo ?? undefined} name={profile.name} />{/snippet}

@@ -16,6 +16,7 @@
   import { endpoint, explain, measure, Refused, upload, write, type Start } from "./upload.ts";
   import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
+  import { together } from "../../../lib/words/together.ts";
 
   type Step = "pick" | "file" | "say" | "sent";
   type State = "empty" | "reading" | "going" | "ready" | "stopped" | "refused" | "failed";
@@ -102,7 +103,7 @@
       const round = short ? Math.floor : ms > bounds.most ? Math.ceil : Math.round;
       const seconds = round(ms / 1000), minutes = Math.floor(seconds / 60);
       if (short || ms > bounds.most) {
-        problem = sentence(f.is(minutes, seconds % 60)) + " " + (short ? f.tooShort : f.tooLong);
+        problem = together(sentence(f.is(minutes, seconds % 60)), short ? f.tooShort : f.tooLong);
         phase = "refused";
         return;
       }
@@ -120,7 +121,7 @@
     } catch (error) {
       if (signal.aborted) return;
       phase = error instanceof Refused ? "refused" : "failed";
-      problem = error instanceof Refused ? explain(error.message, game.name, words, sentence, bounds, writingFile) : sentence(f.failed) + " " + f.failedLine;
+      problem = error instanceof Refused ? explain(error.message, game.name, words, sentence, bounds, writingFile) : together(sentence(f.failed), f.failedLine);
     } finally {
       if (!signal.aborted) await giveLostFocus(() => heading);
     }
@@ -166,7 +167,7 @@
           <Button variant="quiet" aria-pressed={game?.slug === item.slug} state={item.off ? "disabled" : "rest"} onclick={() => { game = item; }}>
             {#if item.poster}<img src={item.poster} alt="" loading="lazy" />{/if}
             <span class="choice"><b>{item.name}</b><span>{item.maker}</span></span>
-            {#if item.off}{w.game.off}{:else if game?.slug === item.slug}<Icon name="check" />{/if}
+            {#if item.off}<span class="off">{w.game.off}</span>{:else if game?.slug === item.slug}<Icon name="check" />{/if}
           </Button>
         {/each}
       </div>
@@ -241,6 +242,8 @@
 <style>
   img { width: var(--target); aspect-ratio: 3 / 4; object-fit: cover; border-radius: var(--radius-box); }
   .choice { display: grid; gap: var(--space-1); text-align: left; padding-block: var(--space-3); flex: 1; min-width: 0; }
+  /* Longer words leave the game's name its half. */
+  .off:not(:lang(en)) { flex: 0 1 45%; font-size: var(--text-sm); text-align: right; overflow-wrap: break-word; }
   .choice span { color: var(--sage); font-weight: var(--weight-text); }
   .drop { padding: var(--space-6); border: var(--line) dashed var(--drop-edge); border-radius: var(--radius-drop); }
   .drop :global(.button) { min-height: var(--list-height); }

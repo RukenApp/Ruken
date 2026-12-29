@@ -15,6 +15,7 @@
   import AccountFields from "./AccountFields.svelte";
   import { change, type Settings, type Section } from "./settings.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { gapIn, together } from "../../lib/words/together.ts";
 
   let { settings, eventsOf, games = 0, gamesLabel, fromPeople = false, membershipLabel, membershipValue, peopleLabel, peopleValue, friendsLabel, textsLabel, textsValue, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample, lastPay, deleteReady = true }: {
     settings: Settings; /** Whose events a no deletes, as the page has it. */ eventsOf?: string | null; games?: number; gamesLabel?: string; fromPeople?: boolean; membershipLabel?: string; membershipValue?: string; peopleLabel?: string; peopleValue?: string; friendsLabel?: string; textsLabel?: string; textsValue?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "email" | "confirm" | "ask";
@@ -78,7 +79,7 @@
   <Card open look="solid" title={words.feed.settings} {onclose} {onlanguage}>
     <div data-state={status} data-settings="settings" class="list">
       {#if settings.deleting}
-        <div role="status" class="banner">{#if lastPay}{@render lastPay(date)}{:else}<strong>{w.goes(date)}</strong> {w.until}{/if}</div>
+        <div role="status" class="banner">{#if lastPay}{@render lastPay(date)}{:else}<strong>{w.goes(date)}</strong>{gapIn(words.locale)}{w.until}{/if}</div>
       {:else if kept}<p role="status">{w.kept}</p>{/if}
       <div class="rows">
         <Row title={w.name} value={settings.name} onclick={navigate("/settings/name")} />
@@ -135,7 +136,7 @@
         <p>{words.cookies.note}</p>
         <Button variant="link" onclick={() => visit("/cookies")}>{words.cookies.whole}</Button>
       {:else}
-        {#if lastPay}{@render lastPay(date)}{:else}<p>{w.goes(date)} {w.lost}</p>{/if}
+        {#if lastPay}{@render lastPay(date)}{:else}<p>{together(w.goes(date), w.lost)}</p>{/if}
         {#if settings.maker}<p>{w.maker}</p>{/if}
       {/if}
       {#if failure}<FieldError text={failure} />{/if}

@@ -17,6 +17,7 @@
   import { lineOf, PILL, takeBack } from "./lines.ts";
   import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
+  import { together } from "../../../lib/words/together.ts";
 
   let { studio, streams = null, deleted = false, stays = false }: {
     /** Their channels, while anyone may link one. The ones left over from then are in `studio.left`. */
@@ -140,7 +141,7 @@
 {#if asking}
   {@const { unlink: u } = w.channel}
   <!-- While the gate is shut nobody can link one, so then it doesn't say that they can do it again. -->
-  <ConfirmCard bind:open question={u.ask(w.places[asking.place])} line={streams ? u.line + " " + u.keeps : u.keeps} yes={u.go} keep={u.stay} danger error={problem || undefined} state={busy ? "busy" : "rest"} busyWord={u.go}
+  <ConfirmCard bind:open question={u.ask(w.places[asking.place])} line={streams ? together(u.line, u.keeps) : u.keeps} yes={u.go} keep={u.stay} danger error={problem || undefined} state={busy ? "busy" : "rest"} busyWord={u.go}
     onclose={() => { problem = ""; }} onyes={() => asking && unlink(asking)} />
 {/if}
 {#if said}{#key said}<Toast message={said} {stays} ongone={() => { said = ""; }} />{/key}{/if}
@@ -164,6 +165,6 @@
   .does { display: flex; flex-wrap: wrap; justify-content: end; gap: var(--space-2); }
   .does :global(.button) { min-height: var(--target-small); padding: 0 var(--space-4); border-radius: var(--radius-field); background: var(--felt); font-size: var(--text-md); line-height: var(--line-tight); }
   /* Two buttons would leave no room for the name. */
-  @media (max-width: 37.5rem) { .does.both { grid-column: 1 / -1; } }
+  @media (max-width: 37.5rem) { .does.both, .does:not(:lang(en)) { grid-column: 1 / -1; } }
   @media (max-width: 37.5rem) { a.clip { grid-template-columns: 4.5rem minmax(0, 1fr) auto; gap: var(--space-3); } }
 </style>

@@ -6,6 +6,7 @@
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickTryWords } from "../../lib/words/tries/index.ts";
+  import { together } from "../../lib/words/together.ts";
   let { game, maker, asks, pending = false, failed = false, onask, onclose }: {
     game: string; maker: string; /** Whether this person may ask the maker now. */ asks: boolean;
     pending?: boolean; failed?: boolean; onask: () => void; onclose: () => void;
@@ -15,7 +16,7 @@
 </script>
 
 <Card open look="solid" title={w.only} busy={pending} onlanguage={() => language = true} {onclose}>
-  <p>{asks ? w.soon(game) + " " + w.ask(maker) : w.soon(game)}</p>
+  <p>{together(w.soon(game), asks && w.ask(maker))}</p>
   {#if failed}<p role="alert">{words.common.didntSave}</p>{/if}
   {#snippet actions()}
     {#if asks}

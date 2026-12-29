@@ -22,6 +22,7 @@
   import { askPath, askTitle, type AskRow } from "./rooms.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
+  import { together } from "../../lib/words/together.ts";
 
   let {
     visit = (path: string) => location.assign(path), rows, handle, name, pageDone = false,
@@ -49,7 +50,7 @@
       if (people === null) return soon ? w.news.wishedFew : w.news.playedFew;
       return (soon ? w.news.wished : w.news.played)(number.format(people), people);
     }
-    if ((mark === "waiting" || mark === "held") && waited !== undefined) return common.sentence(w.news.sent(w.news.ago(waited))) + (adds ? " " + w.news.told : "");
+    if ((mark === "waiting" || mark === "held") && waited !== undefined) return together(common.sentence(w.news.sent(w.news.ago(waited))), adds && w.news.told);
     if (mark === "sentBack" && fixes) return w.news.fixes(fixes);
     return mark === "off" ? w.news.off : "";
   }

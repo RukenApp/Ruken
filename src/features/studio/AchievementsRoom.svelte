@@ -90,6 +90,7 @@
   .rare b { font-size: var(--text-lg); }
   .rare .few { font-size: var(--text-sm); text-align: center; }
   .rare small { color: var(--sage); font-size: var(--text-sm); font-weight: var(--weight-text); }
+  .rare:not(:lang(en)) :is(small, .few) { font-size: var(--text-xs); overflow-wrap: normal; }
   .said { display: block; }
   .said code { display: inline-block; padding: var(--space-1) var(--space-2); border-radius: var(--radius-chip); background: var(--felt); color: var(--pay-light); line-height: 1; }
   .none { display: grid; justify-items: center; }
@@ -104,6 +105,7 @@
     .awards :global(.arrow) { grid-area: arrow; }
     .said { grid-area: said; align-self: start; color: var(--sage); font-size: var(--text-sm); }
     .pills { grid-area: pills; justify-content: end; max-width: 13rem; margin: 0; }
+    .pills:not(:lang(en)) { max-width: 10rem; }
   }
   @media (max-width: 37.5rem) {
     .split > :global(.button) { flex: 1 0 100%; }

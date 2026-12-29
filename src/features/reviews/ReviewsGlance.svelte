@@ -13,6 +13,7 @@
   import Stars from "../../lib/ui/Stars.svelte";
   import ReviewList from "./ReviewList.svelte";
   import { minimumSeconds, stateOf, type Summary } from "./reviews.browser.ts";
+  import { tenths } from "../../lib/words/together.ts";
 
   let { data, refresh, onall, onback, onkeep, startWriting = false }: {
     /** For the catalogue: opens on the form. */ startWriting?: boolean;
@@ -52,7 +53,7 @@
           {@const score = current.score}
           <div class="sum">
             {#if score.mean !== null}
-              <strong>{score.mean.toFixed(1)}</strong><Stars value={score.mean} />
+              <strong>{tenths(score.mean, words.locale)}</strong><Stars value={score.mean} />
               {#if score.mean >= 4.5}<b>{w.loved}</b>{/if}
             {:else}<b>{w.noScore}</b>{/if}
             <span>{w.count(score.count)}</span>

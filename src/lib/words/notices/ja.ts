@@ -1,0 +1,47 @@
+import type { NoticesWords } from "./shape.ts";
+
+export const words = {
+  locale: "ja",
+  title: "お知らせの内容",
+  tile: "メールで受け取るものを選ぶ",
+  back: "スタジオ",
+  line: (email: string) => `お知らせはすべてスタジオに残ります。${email}にもメールで送るものを選んでください。この設定は自分だけのもので、チームには影響しません。`,
+  change: "メールアドレスを変更",
+  none: "先にメールアドレスを追加してください。そのあと、送るものを選べます。",
+  add: "メールアドレスを追加",
+  soon: "メール（1時間以内）",
+  daily: "メール（1日1回）",
+  off: "スタジオのみ",
+  failed: "保存できませんでした。Wi‑Fiやモバイル通信を確認して、もう一度お試しください。",
+  kinds: {
+    help: "プレイヤーが困っているとき",
+    reports: "通報についての判断",
+    checks: "Rukenの審査結果",
+    oks: "承認が必要な変更",
+    reviews: "新しいレビュー",
+    sales: "売上",
+    team: "チームへの参加",
+    talks: "新しいトーク",
+  },
+  mail: {
+    subject: "Rukenスタジオからのお知らせ",
+    hello: "新しいお知らせです。",
+    lines: {
+      help: (n: number, game: string) => `${n}人のプレイヤーが「${game}」で困っています。`,
+      reports: (n: number) => `通報について、Rukenから回答が${n}件あります。`,
+      checks: (_n: number, name: string) => `「${name}」について、Rukenからお知らせがあります。`,
+      oks: (_n: number, game: string) => `「${game}」に変更があり、承認が必要です。`,
+      reviews: (n: number, game: string) => `「${game}」に新しいレビューが${n}件あります。`,
+      sales: (n: number, game: string) => `「${game}」の追加コンテンツが${n}個売れました。`,
+      team: (n: number, studio: string) => `${n}人が${studio}に参加しました。`,
+      talks: (n: number, game: string) => `「${game}」に新しいトークが${n}件あります。`,
+    },
+    change: "メールで受け取るものを選ぶには：",
+  },
+  cli: {
+    noEmail: "先に、ruken.io の「設定」でメールアドレスを追加してください。",
+    young: "18歳以上の方が利用できます。",
+    missing: "見つかりませんでした。",
+    pick: "どれを、オンにするかオフにするか指定してください。",
+  },
+} satisfies NoticesWords;

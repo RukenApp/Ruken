@@ -18,6 +18,7 @@
   import { LazyGrownUpGate } from "../games/games.browser.ts";
   import type { Bought, Pay } from "./ports.ts";
   import type { BuyStep, ShownRow } from "./rows.ts";
+  import { together } from "../../lib/words/together.ts";
 
   type Gate = ComponentProps<typeof LazyGrownUpGate>;
   let { extra, failed = false, step, game, test = false, playing = false, opened, result, from, refresh, onplay, onbought, onclose }: {
@@ -237,7 +238,7 @@
     }} />
 {:else if turn === "unread"}
   <Card open title={extra?.name ?? store.title} {onclose}>
-    <p role="alert" data-state={turn}>{words.common.sentence(store.page.failed)} {store.page.failedLine}</p>
+    <p role="alert" data-state={turn}>{together(words.common.sentence(store.page.failed), store.page.failedLine)}</p>
     {#snippet actions()}<Button wide state={sending ? "busy" : "rest"} busyWord={words.common.loading} onclick={renew}>{store.page.retry}</Button>{/snippet}
   </Card>
 {:else if turn === "gone" || turn === "paused" || turn === "store-off"}
