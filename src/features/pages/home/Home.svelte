@@ -5,6 +5,7 @@
   import GameTile from "../../../lib/ui/GameTile.svelte";
   import Icon from "../../../lib/ui/Icon.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { page } from "$app/state";
   import { pickPublicWords } from "../../../lib/words/public/index.ts";
   import type { RukenGameTile } from "../../games/games.ts";
   import { aiLooksFirst } from "../check.ts";
@@ -12,7 +13,9 @@
   import PickedGame from "./PickedGame.svelte";
   import type { HomePick } from "./picks.ts";
 
-  const w = pickPublicWords(getWords().locale).home;
+  const { locale } = getWords(), w = pickPublicWords(locale).home;
+  // What it costs now is said another way while Ruken is invite only.
+  const cost = $derived(w.cost.parts.map((part, i) => ({ ...part, ...i === 0 && page.data.beta?.home.cost })));
   let { pick, games, choose, makers, signedIn = false, ai = aiLooksFirst, why }: {
     /** Null when no game can be shown now. */
     pick: HomePick | null;
@@ -70,7 +73,7 @@
   <section>
     <h2>{w.cost.title}</h2>
     <div class="cost">
-      {#each w.cost.parts as { when, price, line } (when)}<div><small>{when}</small><b>{price}</b><p>{line}</p></div>{/each}
+      {#each cost as { when, price, line } (when)}<div><small>{when}</small><b>{price}</b><p>{line}</p></div>{/each}
     </div>
   </section>
 

@@ -35,7 +35,7 @@ export const words = {
     membership: "Assinatura", title: "Assine o Ruken para jogar", member: "Você já é membro",
     intro: "Jogos de pequenos autores, direto no navegador.", pick: "Escolha um plano", monthly: "Mensal",
     quarterly: "Trimestral", yearly: "Anual", later: "Mais tarde, quando os planos pagos começarem", zero: "US$ 0", period: "por mês",
-    beta: "Grátis só durante o beta público.", price: "US$ 9,99 por mês a partir do lançamento. Nada será cobrado, a menos que você adicione uma forma de pagamento.",
+    beta: "Grátis só até o lançamento.", price: "US$ 9,99 por mês a partir do lançamento. Nada será cobrado, a menos que você adicione uma forma de pagamento.",
     joinFailed: "Não deu para assinar. Tente de novo daqui a pouco.",
     joinOffline: "Sem conexão. Confira o Wi-Fi ou os dados móveis e tente de novo.",
     continue: "Continuar", notNow: "Agora não", return: "Depois você volta direto para a assinatura.",

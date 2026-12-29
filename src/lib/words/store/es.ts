@@ -57,7 +57,7 @@ export const words = {
   membership: {
     title: "Membresía", member: "Eres miembro", cancelled: "Cancelada", not: "No eres miembro",
     // Beside Membership in Settings, only while it is true.
-    now: "Gratis por ahora", free: "Gratis en la beta pública", freeLine: "Después del lanzamiento cuesta US$9.99 al mes. No se cobra nada a menos que digas que sí.",
+    now: "Gratis por ahora", free: "Gratis hasta el lanzamiento", freeLine: "Después del lanzamiento cuesta US$9.99 al mes. No se cobra nada a menos que digas que sí.",
     paid: (price: string) => `${price} al mes`, next: (day: string) => `Próximo pago: ${day}`,
     until: (day: string) => `Eres miembro hasta el ${day}`, untilLine: `No se cobra nada más. ${keeps}`,
     none: "Únete a Ruken para jugar", join: "Unirme a Ruken", again: "Volver a unirme",

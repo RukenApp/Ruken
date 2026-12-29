@@ -724,7 +724,7 @@ export const words = {
       agreed: (who: string, about: string) => `${who} agreed with the call of ${about}`, disagreed: (who: string, about: string) => `${who} disagreed with the call of ${about}`,
       practised: (who: string) => `${who} made a practice call`, page: (who: string, about: string) => `${who} changed How we do it: ${about}`,
       tookChange: (who: string, about: string) => `${who} took a suggested change: ${about}`, leftChange: (who: string, about: string) => `${who} left a suggested change: ${about}`,
-      away: (who: string) => `${who} went away`, home: (who: string) => `${who} came back`, file: (who: string) => `${who} saved the record as a file`,
+      away: (who: string) => `${who} went away`, home: (who: string) => `${who} came back`, invited: (who: string) => `${who} made an invite link`, letAccountIn: (who: string, what: string) => `${who} let ${what} in from the wait list`, inviteOff: (who: string) => `${who} turned an invite link off`, file: (who: string) => `${who} saved the record as a file`,
       signedIn: (who: string) => `${who} signed in`, signedOut: (who: string) => `${who} signed out`, wrongCode: (who: string) => `${who} typed a wrong code`,
       locked: (who: string) => `${who} typed too many wrong codes`, lostPhone: (who: string) => `${who} said they lost their phone`,
       setUp: (who: string) => `${who} set up a code app`, ownerReset: "The owner's code app was reset by the reset job",
@@ -799,6 +799,19 @@ export const words = {
       savedLater: (from: string) => `Away starts on ${from}. It shows on the Desk then.`, cancel: "Cancel my time away", cancelled: "Your time away is cancelled.",
       wrong: "Pick a day after the first one.",
       pick: "Tap the first day, then the day you're back.", noCover: "Pick who covers.", notLead: "They aren't a Lead at work any more. Pick someone else.",
+    },
+    waiting: {
+      title: "Wait list", line: "They signed up without an invite. When you let someone in, we email them. Someone who joined with only a phone gets a text, which may not reach them in the US yet.", open: "Anyone can join for now, so nobody has to wait.",
+      none: "Nobody is waiting", since: (handle: string, day: string) => `${handle} · signed up ${day}`, new: (day: string) => `Hasn't picked a name yet · signed up ${day}`,
+      go: (name: string) => `Let ${name} in`, goThem: "Let them in", done: "They're in, and we told them.", untold: "They're in, but our message didn't go. Tell them yourself.", more: (n: number) => n === 1 ? "1 more is waiting" : `${n} more are waiting`,
+    },
+    invites: {
+      title: "Invites", only: "Ruken is invite only. Send someone a link and they can join.", open: "Anyone can join for now. These links start to count when Ruken is invite only.",
+      for: (places: string, day: string) => `${places} can join · made ${day}`, people: (n: number) => n === 1 ? "1 person" : `${n} people`,
+      joined: (n: number) => !n ? "Nobody has joined yet" : n === 1 ? "1 has joined" : `${n} have joined`,
+      full: "Used up", off: "Turned off", copy: "Copy the link", end: "Turn it off", ended: "The link is off. Nobody else can join with it.",
+      make: "Make an invite link", ask: "How many people can join with it?", note: "Whoever has the link can use it, so make one for each group.", back: "Go back", go: "Make the link",
+      ready: "Your invite link is ready", lets: (places: string) => `${places} can join with it. You can turn it off any time.`, done: "Done",
     },
     services: {
       title: "What Ruken uses", month: "This month", set: "Set up", plan: "Free plan", own: "Its bill isn't counted here", ai: "AI together", notUsed: "Not used yet",

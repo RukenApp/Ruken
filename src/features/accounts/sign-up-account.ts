@@ -20,7 +20,7 @@ export interface MakeAccountDeps {
  */
 export async function makeAccount(
   deps: MakeAccountDeps,
-  input: { userId: string; number: string; passwordHash: string; adultOn: Date },
+  input: { userId: string; number: string; passwordHash: string; adultOn: Date; /** They wait to be let in. */ waits?: boolean },
 ): Promise<void> {
   await saveCredential(deps.db, input, hashNumber(input.number, deps.secret), new Date(deps.clock.epochMs()));
 }

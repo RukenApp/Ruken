@@ -75,7 +75,7 @@ export async function roomLines(lines: RecordLine[], { userId }: Pick<Access, "u
     id, at, actor, actorName, job, action, room, why, doneAlone,
     about: makers.has(id) ? { kind: "maker_fix", name: nameOf(makers.get(id)!) } : subjectKind && { kind: subjectKind, name: subjectKind === "hold" ? holds.get(id)?.name ?? null : subjectKind === "switch" || subjectKind === "month" || subjectKind === "payday" ? subjectId : subjectName ?? games.get(subjectId!) ?? (subjectKind === "how" ? howTitle(subjectId!) : null) },
     ...(action === "staff.look_over" || action === "ai.spot_check") && { agreed: detail?.agreed === true },
-    ...action === "owner.away" && { agreed: detail?.on === true },
+    ...(action === "owner.away" || action === "owner.invite") && { agreed: detail?.on === true },
     ...room === "ai" && detail?.cents !== undefined && { cents: Number(detail.cents) },
     ...holds.get(id)?.held,
     ...action.startsWith("staff.") && { gave: detail?.tick ?? detail?.job },

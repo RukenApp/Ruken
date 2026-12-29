@@ -4,6 +4,7 @@ import type { MessageWords } from "./shape.ts";
 // A text costs one part while it has no á, í, ó or ú (they aren't in GSM-7; é, ñ and ¿ are), so the texts are worded without them.
 export const words = {
   locale: "es",
+  letIn: { subject: "Ya puedes entrar", body: (site: string) => `Ruken: ya puedes entrar. Inicia sesión y empieza a jugar: ${site}/sign-in` },
   already: { subject: "Ya tienes una cuenta de Ruken", body: (site: string) => `Ruken: ya tienes una cuenta de Ruken. Entra o crea otra contraseña: ${site}/sign-in` },
   passwordChanged: { subject: "Cambió tu contraseña de Ruken", body: (site: string) => `Ruken: tienes una contraseña nueva y cerramos todas tus sesiones. ¿Fue otra persona? Elige otra: ${site}/forgot-password` },
   signInPaused: { subject: "El acceso a Ruken está en pausa", body: (site: string) => `Ruken: demasiadas contraseñas incorrectas. Pausamos el acceso una hora. ¿Fue otra persona? Elige una nueva: ${site}/forgot-password` },

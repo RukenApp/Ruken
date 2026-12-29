@@ -12,7 +12,7 @@ const oldStay = "Até todo mundo dizer sim, as partes antigas continuam valendo.
 const teamMember = "Um membro da equipe";
 const showsHere = "Quando membros compram seus extras ou jogam seus jogos, o dinheiro aparece aqui.";
 // The same words as How makers are paid, in ../makerpages. True while nobody pays.
-const nobodyPays = "Ninguém paga ainda: o Ruken é grátis no beta público.";
+const nobodyPays = "Ninguém paga ainda: o Ruken é grátis até o lançamento.";
 const isItYours = "Esta carteira é sua?";
 const taxFirst = "Precisamos dele antes de pagar você.";
 const paydayLate = "O dia de pagamento está atrasado. Seu dinheiro está seguro, e vamos avisar quando for enviado.";

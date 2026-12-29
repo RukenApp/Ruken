@@ -13,6 +13,7 @@ export * from "./rooms/desk.browser.ts";
 export * from "./rooms/ai.browser.ts";
 export * from "./rooms/set-up.browser.ts";
 export * from "./rooms/owner.browser.ts";
+export * from "./rooms/invites.browser.ts";
 export * from "./rooms/people.browser.ts";
 export * from "./rooms/first-week.browser.ts";
 export * from "./rooms/how.browser.ts";

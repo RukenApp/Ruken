@@ -8,6 +8,7 @@ import { version } from "$app/env";
 import { CONSENT_COOKIE, readConsent } from "../features/shell/consent.ts";
 import { languageOfRequest } from "../features/shell/languages.ts";
 import { telemetryOf } from "../features/shell/telemetry.ts";
+import { betaWords } from "../lib/words/invites/front.ts";
 import type { LayoutServerLoad } from "./$types";
 
 export const load: LayoutServerLoad = async ({ depends, request, locals, cookies, url }) => {
@@ -28,11 +29,15 @@ export const load: LayoutServerLoad = async ({ depends, request, locals, cookies
     inboxNew: count,
     country, regionCode, welcome,
     signedIn: !!locals.viewer,
+    inviteOnly: locals.root.inviteOnly,
+    // Said here, so that no page waits for a file with these words before it opens.
+    beta: locals.root.inviteOnly ? betaWords(locals.root.language) : null,
     // Their account keeps the language they pick, also while they are suspended or leaving.
     hasAccount: !!locals.choiceOf,
     // Whose events a no to "Shows what people like" deletes. While Ruken keeps none, no page asks.
     eventsOf: locals.choiceOf && reportsOpen(locals.root) ? eventsMark(locals.choiceOf) : null,
-    adult: locals.viewer?.ageBand === "adult",
+    waiting: !!locals.waiting,
+    adult: (locals.viewer ?? locals.waiting)?.ageBand === "adult",
     languages: [languageOfRequest(request, cookies)],
     telemetry: telemetryOf(locals.root.services, url.hostname, version),
     consent: readConsent(cookies.get(CONSENT_COOKIE)),

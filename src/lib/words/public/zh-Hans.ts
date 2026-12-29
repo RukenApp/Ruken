@@ -24,7 +24,7 @@ export const words = {
     played: "每款游戏上线前都有真人玩过。", none: "拒绝粗制滥造。没有广告。无需下载。",
     choose: "我们如何挑选", watch: "去看推荐",
     today: "今日精选", pick: "我们的选择", by: (maker: string) => `制作者：${maker}`, play: "开始玩",
-    terms: "登录后即可玩。公开测试期间免费，正式上线后每月US$9.99。",
+    terms: "登录后即可玩。正式上线前免费，之后每月US$9.99。",
     clip: (game: string) => `《${game}》的游戏片段`, playClip: "播放片段",
     whyTitle: "我们为什么选它", whyBy: "Ruken工作人员",
     // One text for each game's short name, in the owner's own words. With none, Home leaves the note out.
@@ -53,7 +53,7 @@ export const words = {
     cost: {
       title: "价格",
       parts: [
-        { when: "现在，公开测试期间", price: "免费", line: "有免费账号，就能玩所有游戏。" },
+        { when: "正式上线前", price: "免费", line: "有免费账号，就能玩所有游戏。" },
         { when: "正式上线后", price: "每月US$9.99", line: "可以玩其他制作者的所有游戏。除非你添加付款方式，否则不会扣费。" },
         { when: "始终", price: "免费，无需登录", line: "Ruken自己制作的游戏，上线后就能玩。永远不需要账号，也不需要会员。" },
       ],

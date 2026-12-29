@@ -67,13 +67,13 @@ export const DID = {
   "ai.ask": "asksAi", "ai.spot_check": "agreedAi", "ai.limit": "limit", "ai.again": "startedAi", "ai.over": "aiOver", "ai.refused": "aiRefused", "ai.stopped": "aiStopped", "switch.off": "switchedOff", "switch.on": "switchedOn",
   "staff.add": "added", "staff.job": "job", "staff.reset": "reset", "staff.pause": "paused", "staff.let_back": "letIn", "staff.alone": "alone", "staff.end": "tookOff",
   "staff.tick": "ticked", "staff.untick": "unticked", "staff.put_back": "returned", "staff.look_over": "agreed",
-  "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.also": "refundToo", "refund.refused": "refundNo", "refund.ask": "asked", "owner.away": "away",
+  "practice.call": "practised", "how.edit": "page", "how.take": "tookChange", "how.leave": "leftChange", "refund.done": "refund", "refund.also": "refundToo", "refund.refused": "refundNo", "refund.ask": "asked", "owner.away": "away", "owner.invite": "invited", "owner.let_in": "letAccountIn",
   "month.check": "monthChecked", "month.file": "savedBooks", "month.final": "monthClosed", "dispute.fight": "disputeFought", "dispute.give_back": "disputeGiven", "money.fix": "moneyFixed", "money.confirm": "walletAsked", "payday.approve": "paydayYes", "payday.stop": "paydayStopped", "payout.look": "payoutAsked", "payout.said": "payoutSaid", "hold.make": "moneyHeld", "hold.pay": "moneyLetGo", "hold.fake": "moneyFake", "question.answer": "moneyAnswered",
   "chat.take": "chatTaken", "chat.answer": "chatAnswered", "chat.hand": "chatHanded", "chat.close": "chatClosed", "chat.open_again": "chatOpened",
   "cash_out.approve": "cashedOut", "cash_out.stop": "cashOutStopped", "cash_out.way": "rukenWay", "cash_out.keep": "rukenKept",
 } as const satisfies Record<string, keyof StaffWords["record"]["did"]>;
 /** The other sentence of an action that can be a yes or a no. */
-const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "ai.spot_check": "disagreedAi", "staff.look_over": "disagreed", "owner.away": "home" };
+const DISAGREED: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "ai.spot_check": "disagreedAi", "staff.look_over": "disagreed", "owner.away": "home", "owner.invite": "inviteOff" };
 /** The sentence of an action that says something else when it was done in the money room. */
 const IN_MONEY: Partial<Record<string, keyof StaffWords["record"]["did"]>> = { "account.whose": "askedPayer" };
 

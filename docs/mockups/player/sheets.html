@@ -80,8 +80,8 @@
     #offline { padding: 20px; gap: 10px; } #offline h2 { font-size: 1.6rem; }
   }
   /* Slice 3 sign-in screens (owner 19:23 UTC 12-05: draw what's missing page by page). */
-  body:is(.code, .name, .about, .parent, .parentsent, .forgot, .newpw, .nocountry, .young, .lang) #signin { display: none; }
-  body.code #code, body.name #name, body.about #about, body.parent #parent, body.parentsent #parentsent, body.forgot #forgot, body.newpw #newpw, body.nocountry #nocountry, body.young #young, body.lang #lang { display: flex; }
+  body:is(.code, .name, .about, .parent, .parentsent, .forgot, .newpw, .nocountry, .waiting, .askin, .young, .lang) #signin { display: none; }
+  body.code #code, body.name #name, body.about #about, body.parent #parent, body.parentsent #parentsent, body.forgot #forgot, body.newpw #newpw, body.nocountry #nocountry, body.waiting #waiting, body.askin #askin, body.young #young, body.lang #lang { display: flex; }
   .sheet h2 { padding-right: 56px; } #name h2, #about h2, #parent h2 { padding-right: 0; } 
   .boxes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 8px; }
   .boxes span { aspect-ratio: 1; max-height: 64px; border-radius: 14px; background: rgb(255 255 255 / .94); color: var(--felt-deep); display: grid; place-items: center; font: 600 1.6rem/1 var(--font-text); }
@@ -446,6 +446,7 @@
   body:is(.typing, .keys) .way2 { display: none; }
   .c-cn, body.cn .c-us { display: none; } body.cn .c-cn { display: inline; }
   .n-cn, body.cn:not(.em) .n-code { display: none; } body.cn:not(.em) .n-cn { display: block; }
+  .v-inv, .v-wl, body:is(.invited, .wl) .v-plain, .v-oldl, body.old .v-new { display: none; } body.invited .v-inv, body.wl .v-wl, body.old .v-oldl { display: inline; } p.v-wl { display: none; } body.wl p.v-wl { display: block; }
   .lk { min-height: 48px; margin: -14px 0; padding: 0 6px; color: var(--pay-light); font: 600 1rem/1 var(--font-text); }
   body.pickc #signup .cf { box-shadow: 0 0 0 3px var(--pay-light); }
   /* The switch says what the box is for, so the box's own label is only read aloud. */
@@ -503,7 +504,8 @@
   </section>
 
   <section id="signup" class="sheet glass-heavy" role="dialog" aria-labelledby="su">
-    <div class="hd"><h2 id="su">Make an account</h2><button class="ln" onclick="location.hash='lang'"><i data-icon="globe"></i>English</button><button class="x" aria-label="Close"><i data-icon="close"></i></button></div>
+    <div class="hd"><h2 id="su"><span class="v-plain">Make an account</span><span class="v-inv">You're invited to Ruken</span><span class="v-wl">Join the wait list</span></h2><button class="ln" onclick="location.hash='lang'"><i data-icon="globe"></i>English</button><button class="x" aria-label="Close"><i data-icon="close"></i></button></div>
+    <p class="v-wl"><span class="v-new">Ruken is invite only for now. Sign up, and we'll tell you when you're in. Got an invite? Open the link you were sent.</span><span class="v-oldl">This invite doesn't work any more. Sign up to join the wait list, and we'll tell you when you're in.</span></p>
     <div class="way2" role="group" aria-label="Phone or email"><button class="w-p" onclick="way(0)">Phone</button><button class="w-e" onclick="way(1)">Email</button></div>
     <div class="row2">
       <label><span class="wl"><span class="wp">Phone number</span><span class="we">Email</span></span><span class="field ph fe"><span class="v-full">dana@example.com</span><span class="v-blank">Your email</span><span class="v-bad">dana@example</span></span><span class="field ph pf fp"><span class="cc"><span class="c-us">+1</span><span class="c-cn">+86</span><i data-icon="down"></i>
@@ -701,6 +703,23 @@
     <button class="plain glass v-ask">Back to the clips</button>
     <button class="main solid v-told">Back to the clips</button>
     <button class="linkish v-ask" onclick="to('signup')"><span class="wp">Change number</span><span class="we">Change country</span></button>
+  </section>
+  <!-- The private beta (owner, 2026-12-29 15:44 UTC: "Only people I invite", and 15:53 UTC: "signing up also adds then to the private
+       beta wait list, I just have to approve them"). #signup.wl for someone with no invite, .wl.old for a link that is used up or turned
+       off, #signup.invited from a good link, #waiting after they sign up, and #askin, the Sign in first card while Ruken is invite only. -->
+  <section id="waiting" class="sheet glass-heavy" role="dialog" aria-labelledby="io">
+    <div class="hd"><h2 id="io">You're on the wait list</h2><button class="ln" onclick="location.hash='lang'"><i data-icon="globe"></i>English</button><button class="x" aria-label="Close"><i data-icon="close"></i></button></div>
+    <p>Thanks, Dana. We're letting people in a few at a time. <span class="wp">We'll text you</span><span class="we">We'll email you</span> when you're in.</p>
+    <p>You can still watch every clip. Got an invite? Open the link you were sent, and you're in right away.</p>
+    <button class="main solid">Back to the clips</button>
+    <button class="linkish">Sign out</button>
+    <button class="linkish">Delete my account</button>
+  </section>
+  <section id="askin" class="sheet glass-heavy" role="dialog" aria-labelledby="ai">
+    <div class="hd"><h2 id="ai">Sign in first</h2><button class="x" aria-label="Close"><i data-icon="close"></i></button></div>
+    <p>Playing needs an account. Ruken is invite only for now. Got an invite? Open the link you were sent.</p>
+    <button class="main solid" onclick="to('signin')">Sign in</button>
+    <button class="linkish" onclick="location.hash='signup.wl'">Join the wait list</button>
   </section>
   <section id="young" class="sheet glass-heavy" role="dialog" aria-labelledby="yg">
     <div class="hd"><h2 id="yg">You need to be 13 to make an account</h2><button class="x" aria-label="Close"><i data-icon="close"></i></button></div>

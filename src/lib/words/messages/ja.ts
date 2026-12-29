@@ -3,6 +3,7 @@ import type { MessageWords } from "./shape.ts";
 // Each text must fit two parts of 67 letters with its link (src/features/accounts/text-words.ts).
 export const words = {
   locale: "ja",
+  letIn: { subject: "Rukenを始められます", body: (site: string) => `Ruken: 参加できるようになりました。ログインして遊びましょう: ${site}/sign-in` },
   already: { subject: "Rukenのアカウントはすでにあります", body: (site: string) => `Ruken: アカウントはすでにあります。ログインするか、パスワードを再設定してください：${site}/sign-in` },
   passwordChanged: { subject: "Rukenのパスワードが変更されました", body: (site: string) => `Ruken: パスワードが変更され、すべての端末からログアウトしました。心当たりがない場合は、新しいパスワードを決めてください：${site}/forgot-password` },
   signInPaused: { subject: "Rukenへのログインを一時停止しました", body: (site: string) => `Ruken: パスワードの間違いが多いため、ログインを1時間停止しました。心当たりがない場合は、新しいパスワードを決めてください：${site}/forgot-password` },

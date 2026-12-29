@@ -4,6 +4,7 @@ import type { MessageWords } from "./shape.ts";
 // space), so that it fits one text: that is why no text here has "?", a colon after a word, or a word like "arrêter".
 export const words = {
   locale: "fr",
+  letIn: { subject: "Ta place est prête", body: (site: string) => `Ruken: ta place est prête. Connecte-toi et joue: ${site}/sign-in` },
   already: { subject: "Tu as déjà un compte Ruken", body: (site: string) => `Ruken: tu as déjà un compte Ruken. Connecte-toi, ou change ton mot de passe sur ${site}/sign-in` },
   passwordChanged: { subject: "Ton mot de passe Ruken a changé", body: (site: string) => `Ruken: mot de passe changé, tous tes appareils déconnectés. Si ce n'est pas toi, choisis-en un autre sur ${site}/forgot-password` },
   signInPaused: { subject: "La connexion à Ruken est en pause", body: (site: string) => `Ruken: trop de mots de passe faux, connexion en pause pendant une heure. Pas toi? Change de mot de passe: ${site}/forgot-password` },

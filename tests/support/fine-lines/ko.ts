@@ -25,6 +25,7 @@ export const fine: Fine = {
   "maker:questions.hints.unity": menu("Web"),
   "maker:questions.hosts": typed("An example address"),
   "maker:questions.folder": typed("An example folder"),
+  "messages:letIn.body": { "has English in it": "The end of the link, /sign-in" },
   "messages:already.body": { "has English in it": "The end of the link, /sign-in" },
   "messages:passwordChanged.body": { "has English in it": "The end of the link, /forgot-password" },
   "messages:signInPaused.body": { "has English in it": "The end of the link, /forgot-password" },

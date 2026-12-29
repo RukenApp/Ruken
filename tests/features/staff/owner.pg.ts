@@ -1,12 +1,15 @@
 import { afterAll, beforeAll, beforeEach, expect, it, setDefaultTimeout } from "bun:test";
 import { rolesOf, type StaffJob } from "../../../src/features/staff/jobs.ts";
 import type { DeskView } from "../../../src/features/staff/rooms/desk.browser.ts";
+import type { InvitesView } from "../../../src/features/staff/rooms/invites.browser.ts";
 import type { OwnerView } from "../../../src/features/staff/rooms/owner.browser.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { chicagoStartOf } from "../../../src/lib/chicago-day.ts";
 import { chicagoDayOf } from "../../../src/lib/clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { createSinkMailer } from "../../../src/lib/server/mail.ts";
+import { createFakeTexter } from "../../../src/lib/server/text.ts";
 import { MemoryFileStore } from "../../support/memory-file-store.ts";
 import { atWork } from "../../support/press.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -15,13 +18,15 @@ import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 setDefaultTimeout(60_000);
 const origin = "https://example.test", jobs = ["owner", "lead", "checker", "help"] as const, HOUR = 3_600_000;
 type Job = (typeof jobs)[number];
+let inviteOnly = false;
+const texter = createFakeTexter(), mailer = createSinkMailer();
 let database: TestDatabase, db: TestDatabase["prisma"];
 const uses = { twilio: true, resend: false, github: true, sentry: true, posthog: false, didit: false, coinflow: false };
 
 async function visit(job: Job, address: string, body?: object) {
-  const userId = "job-" + job, url = new URL(origin), root = { auth: { production: false }, uses, keys: "never shown", ai: { decisions: createOffDecisions(), writer: { ...createOffWriter(), name: "vendor", most: () => 0, key: "never shown" } },
+  const userId = "job-" + job, url = new URL(origin), root = { inviteOnly, texter, mailer, auth: { baseURL: origin, production: false }, uses, keys: "never shown", ai: { decisions: createOffDecisions(), writer: { ...createOffWriter(), name: "vendor", most: () => 0, key: "never shown" } },
     pictures: { name: "off" }, links: { name: "local" }, looker: { name: "vendor", key: "never shown" }, files: new MemoryFileStore(), play: {} };
-  const request = new Request(url, body && { method: "PUT", body: JSON.stringify(body), headers: { origin, "content-type": "application/json" } });
+  const request = new Request(url, body && { method: "PUT", body: JSON.stringify(body), headers: { origin, "content-type": "application/json", "idempotency-key": crypto.randomUUID() } });
   const event = { request, url, params: {}, locals: { root, viewer: { userId }, staff: { userId, sessionId: userId + "-staff", job, ticks: [], firstWeek: false, solo: false } } };
   const route = await import(`../../../src/routes${address}/+${body ? "server" : "page.server"}.ts`);
   return databasePerRequest(() => db, () => {})({ event: {} as never, resolve: async () => body ? route.PUT(event) : Response.json(await route.load(event)) });
@@ -44,7 +49,7 @@ beforeAll(async () => {
 afterAll(async () => { await database?.stop(); });
 beforeEach(async () => {
   await db.$executeRaw`ALTER TABLE "StaffRecord" DISABLE TRIGGER USER`;
-  await db.$executeRaw`TRUNCATE "StaffRecord", "StaffAsk", "StaffAway", "StaffCodeApp", "RateLimit" CASCADE`;
+  await db.$executeRaw`TRUNCATE "StaffRecord", "StaffAsk", "StaffAway", "StaffCodeApp", "RateLimit", "Invite" CASCADE`;
   await db.$executeRaw`ALTER TABLE "StaffRecord" ENABLE TRIGGER USER`;
   for (const job of jobs) await atWork(db, "job-" + job, job);
 });
@@ -162,4 +167,57 @@ it("shows a time away that is still to come only in the Owner's room, and one th
   expect(await (await away({ do: "away", from: day(0), until: day(5), cover: "job-lead" })).json()).toEqual({ on: true });
   await db.staffAway.updateMany({ data: { fromAt: new Date(Date.now() - 9 * HOUR), until: new Date(Date.now() - HOUR) } });
   expect([(await room()).away, (await desk()).away]).toEqual([null, null]);
+});
+
+const invite = (body: object, job: Job = "owner") => visit(job, "/api/staff/owner/invites", body);
+type Answer = InvitesView & { told: boolean };
+
+it("makes invite links, shows how many joined with each, and turns one off for good", async () => {
+  const { links: [link], told } = await (await invite({ do: "make", places: 5 })).json() as Answer;
+  expect(link).toMatchObject({ places: 5, used: 0, off: false });
+  expect(link!.link).toBe(`${origin}/i/${link!.token}`);
+  expect(told).toBe(true);
+  await db.invite.updateMany({ data: { used: 2 } });
+  expect((await room()).invites).toMatchObject({ only: false, n: 0, links: [{ token: link!.token, used: 2 }] });
+  expect(await (await invite({ do: "end", token: link!.token })).json()).toMatchObject({ links: [{ off: true }] });
+  // Off is off: a second press changes nothing and says so.
+  expect((await invite({ do: "end", token: link!.token })).status).toBe(409);
+  const kept = await db.staffRecord.findMany({ where: { action: "owner.invite" }, orderBy: { at: "asc" } });
+  expect(kept.map(({ detail }) => detail)).toEqual([{ on: true, places: 5 }, { on: false, places: 5 }]);
+  // Whoever has the link can join, so the record never says it.
+  expect(JSON.stringify(kept)).not.toContain(link!.token);
+});
+
+it.each([{}, { do: "make" }, { do: "make", places: 7 }, { do: "make", places: 5, token: "x" }, { do: "end", token: "short" }, { do: "let_in" }, { do: "let_in", id: 4 }, { do: "ban", id: "a" }])("refuses %j", async body => {
+  expect((await invite(body)).status).toBe(400);
+  expect([await db.invite.count(), await db.staffRecord.count({ where: { room: "owner" } })]).toEqual([0, 0]);
+});
+
+it("shows who waits, first come first, lets one in and tells them, and only the Owner may", async () => {
+  const at = (hours: number) => new Date(Date.now() - hours * HOUR);
+  await db.user.create({ data: { id: "wait-1", name: "Fern", email: "fern@example.test", emailVerified: true, waitingSince: at(5), makerPage: { create: { handle: "fern", name: "Fern" } } } });
+  await db.user.create({ data: { id: "wait-2", name: "", email: "wait-2@phone.invalid", phoneNumber: "+13125550142", phoneNumberVerified: true, waitingSince: at(9) } });
+  // Someone who is leaving waits for nothing.
+  await db.user.create({ data: { id: "wait-3", name: "Gone", email: "gone@example.test", status: "pending_deletion", waitingSince: at(12) } });
+  try {
+    inviteOnly = true;
+    expect((await room()).invites).toMatchObject({ only: true, n: 2, waiting: [{ id: "wait-2" }, { id: "wait-1", name: "Fern", handle: "fern" }] });
+    const count = async () => (await desk()).rows.find(({ id }) => id === "owner")?.n ?? 0;
+    expect(await count()).toBe(2);
+    expect((await invite({ do: "let_in", id: "wait-1" }, "lead")).status).toBe(404);
+    expect(await (await invite({ do: "let_in", id: "wait-1" })).json()).toMatchObject({ told: true, n: 1, waiting: [{ id: "wait-2" }] });
+    expect((await db.user.findUniqueOrThrow({ where: { id: "wait-1" } })).waitingSince).toBeNull();
+    expect(await db.staffRecord.findMany({ where: { action: "owner.let_in" } })).toMatchObject([{ subjectKind: "account", subjectId: "wait-1", actorId: "job-owner" }]);
+    expect(await count()).toBe(1);
+    // Once in, a second press finds nobody, and neither does one for someone who is leaving.
+    expect((await invite({ do: "let_in", id: "wait-1" })).status).toBe(409);
+    expect((await invite({ do: "let_in", id: "wait-3" })).status).toBe(409);
+    // With the switch off nobody has to wait, so the Desk doesn't ask for it.
+    inviteOnly = false;
+    expect(await count()).toBe(0);
+  } finally {
+    inviteOnly = false;
+    await db.makerPage.deleteMany({ where: { userId: "wait-1" } });
+    await db.user.deleteMany({ where: { id: { startsWith: "wait-" } } });
+  }
 });

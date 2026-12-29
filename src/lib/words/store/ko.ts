@@ -56,7 +56,7 @@ export const words = {
   membership: {
     title: "멤버십", member: "회원이에요", cancelled: "해지함", not: "회원 아님",
     // Beside Membership in Settings, only while it is true.
-    now: "지금은 무료", free: "공개 베타 동안 무료", freeLine: "정식 출시 후에는 한 달에 $9.99예요. 동의하지 않으면 아무것도 청구되지 않아요.",
+    now: "지금은 무료", free: "정식 출시 전까지 무료", freeLine: "정식 출시 후에는 한 달에 $9.99예요. 동의하지 않으면 아무것도 청구되지 않아요.",
     paid: (price: string) => `한 달에 ${price}`, next: (day: string) => `다음 결제일 ${day}`,
     until: (day: string) => `${day}까지 회원이에요`, untilLine: "더 이상 청구되지 않아요. " + keeps,
     none: "가입하고 Ruken 게임 하기", join: "Ruken 가입하기", again: "다시 가입하기",

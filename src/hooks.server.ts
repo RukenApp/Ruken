@@ -32,6 +32,8 @@ const watchRequest = sentryHandle();
  *  starts with its group, such as (public), which the address leaves out. */
 const HELD_PAGES = /^(?:\/\([^/]+\))?\/(?:held|sign-out|terms|privacy|cookies|help(?:\/.*)?|legal\/.*)$/;
 
+const SIGN_INS = /^\/(?:sign-in|sign-up|forgot-password)$/;
+
 const identify: Handle = async ({ event, resolve }) => {
   const { locals, cookies, url, request } = event;
   // Publicly cached search files must never refresh a session or set a cookie.
@@ -58,6 +60,7 @@ const identify: Handle = async ({ event, resolve }) => {
   locals.staff = null;
   locals.pendingDeletion = null;
   locals.held = null;
+  locals.waiting = null;
   locals.choiceOf = null;
   const cookie = cookies.get(cookiePolicy(locals.root.auth.baseURL).sessionCookieName);
   // A fan clip plays in many pieces. At an address that is still good for this reader, none of them asks the database anything, not even who they are.
@@ -76,8 +79,10 @@ const identify: Handle = async ({ event, resolve }) => {
       if (identity.purgeAfter) locals.pendingDeletion = identity;
       else if (identity.held) locals.held = identity;
       else {
-        const { membership, ...viewer } = identity;
-        locals.viewer = { ...viewer, isMember: premiumAccess(membership, systemClock.epochMs()) };
+        const { membership, waiting, ...viewer } = identity;
+        const person = { ...viewer, isMember: premiumAccess(membership, systemClock.epochMs()) };
+        if (waiting && locals.root.inviteOnly) locals.waiting = person;
+        else locals.viewer = person;
       }
       if (!["/api/auth/sign-out", "/sign-out", "/api/accounts/getting-in"].includes(url.pathname)) {
         refreshed = session.setCookies;
@@ -85,12 +90,14 @@ const identify: Handle = async ({ event, resolve }) => {
       }
     }
   }
-  if (locals.held && page && !HELD_PAGES.test(event.route.id ?? "")) {
+  // Signing in or up again would only bring someone who waits back here. A step says they are still filling in their account.
+  const sent = locals.held && !HELD_PAGES.test(event.route.id ?? "") ? "/held" : locals.waiting && SIGN_INS.test(event.route.id ?? "") && !url.searchParams.has("step") ? "/waiting" : null;
+  if (sent && page) {
     const headers = { "cache-control": "private, no-store" };
     // A form the page sends by itself reads its answer as JSON. It would follow a plain redirect and fail on the page.
     const response = request.headers.get("x-sveltekit-action") === "true"
-      ? Response.json({ type: "redirect", status: 303, location: "/held" }, { headers })
-      : new Response(null, { status: 303, headers: { ...headers, location: "/held" } });
+      ? Response.json({ type: "redirect", status: 303, location: sent }, { headers })
+      : new Response(null, { status: 303, headers: { ...headers, location: sent } });
     for (const line of refreshed) response.headers.append("set-cookie", line);
     return response;
   }

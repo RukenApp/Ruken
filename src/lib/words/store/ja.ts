@@ -47,7 +47,7 @@ export const words = {
   },
   membership: {
     title: "メンバーシップ", member: "メンバーです", cancelled: "解約済み", not: "メンバーではありません",
-    now: "今は無料", free: "公開ベータ版の間は無料", freeLine: "正式公開後は月額$9.99です。同意しない限り、請求されることはありません。",
+    now: "今は無料", free: "正式公開までは無料", freeLine: "正式公開後は月額$9.99です。同意しない限り、請求されることはありません。",
     paid: (price: string) => `月額${price}`, next: (day: string) => `次回のお支払い：${day}`,
     until: (day: string) => `${day}までメンバーです`, untilLine: "これ以上の請求はありません。" + keeps,
     none: "Rukenに参加して遊ぼう", join: "Rukenに参加", again: "もう一度参加",

@@ -1,5 +1,6 @@
 <!-- What Ruken is, who makes the games and what it never does (public.html #about): one calm column. Reference: Linktree. -->
 <script lang="ts">
+  import { page } from "$app/state";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickCompanyWords } from "../../../lib/words/company/index.ts";
   import { aiLooksFirst } from "../check.ts";
@@ -26,7 +27,7 @@
     <Idea title={w.never}><Ticks icon="block" lines={w.nevers} /></Idea>
     <Idea title={w.open} text={w.code} way={{ label: w.seeCode, href: w.github }} />
   </div>
-  <Close title={w.close} ways={signedIn ? [games] : [games, { label: words.join, href: "/join" }]} />
+  <Close title={w.close} ways={signedIn ? [games] : [games, { label: page.data.beta?.join ?? words.join, href: "/join" }]} />
 </div>
 
 <style>

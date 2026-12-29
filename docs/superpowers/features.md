@@ -174,6 +174,8 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-email.pw.ts` › `a closed country takes an email to tell, and China points to email`
 - `tests/journeys/accounts-email.pw.ts` › `an adult in Australia joins with an email, and someone of 17 can't`
 - `tests/stories/getting-in.pw.ts` › `someone from the United States signs in with their phone number while in Australia`
+- While `INVITE_ONLY` is `yes` (`private-beta.md`), an invite link lets someone straight in and whoever joins without one waits for the Owner: `tests/journeys/private-beta.pw.ts` › `the Owner's link lets someone in, and someone without one waits until the Owner lets them in`
+- Links that are made up, off or used up, the last place taken by two at once, and a place given back when a sign-up fails: `tests/features/accounts/invites.pg.ts`. What the Owner may press and what the Record keeps of it: `tests/features/staff/owner.pg.ts`. What the cards and pages say while it is on: `tests/stories/private-beta.pw.ts`
 - `tests/journeys/accounts-codes.pw.ts` › `a mistyped number is changed, a wrong code says so, and only the newest code joins`
 - `tests/journeys/accounts-codes.pw.ts` › `someone who already has an account is led from joining to signing in`
 - `tests/journeys/accounts-codes.pw.ts` › `three wrong codes stop a new password until another code is sent`

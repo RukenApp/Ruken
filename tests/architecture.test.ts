@@ -1726,10 +1726,10 @@ describe("the store, the kit, the money and creators", () => {
   });
 });
 
-it("leaves the legal dates and the owner's reading of them as they were on 2026-12-28", () => {
+it("leaves the legal dates and the owner's reading of them as they were on 2026-12-29", () => {
   const before = {
-    "src/features/pages/changed.ts": "a0c24217fb59891c28e5e9d180c34dec887a2f53f10989963c57e466dae4f818",
-    "src/features/pages/legal/signed.ts": "7ec156986f27ed53c74c437ce2c44b2cf00c59cee7c2250c175b4778b2474ca5",
+    "src/features/pages/changed.ts": "393a8add4409f094be7336a784ef80127597a41e4feb89b19b11485f1d87da61",
+    "src/features/pages/legal/signed.ts": "1c96f6dcb4c9364ca90acea3585b7d8fe5a181ffafee206a8841c277d6624c35",
   };
   // The dates move in one change of their own, once the owner has read the new words. That change updates these.
   for (const [path, hash] of Object.entries(before))

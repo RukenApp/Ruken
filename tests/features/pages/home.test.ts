@@ -40,8 +40,8 @@ it("draws on the server, with one way to play or watch and only the true sentenc
   expect(Bun.spawnSync([join(root, "node_modules/.bin/svelte-kit"), "sync"], { cwd: root }).exitCode).toBe(0);
   const paths = {
     name: "app-paths",
-    resolveId: (id: string) => id === "$app/paths" ? "\0app-paths" : undefined,
-    load: (id: string) => id === "\0app-paths" ? 'export const resolve = (route, given) => route.replace("[slug]", given?.slug);' : undefined,
+    resolveId: (id: string) => id === "$app/paths" || id === "$app/state" ? "\0" + id : undefined,
+    load: (id: string) => id === "\0$app/state" ? "export const page = { data: {} };" : id === "\0$app/paths" ? 'export const resolve = (route, given) => route.replace("[slug]", given?.slug);' : undefined,
   };
   const app = await createServer({ root, configFile: false, logLevel: "silent", plugins: [paths, svelte()], server: { middlewareMode: true, hmr: false }, appType: "custom" });
   try {

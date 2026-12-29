@@ -197,7 +197,7 @@
   data-errors={services.errors}
   data-analytics={services.analytics}
 >
-  {#if !started}<OpeningScreen />{/if}
+  {#if !started}<OpeningScreen beta={page.data.beta?.label} />{/if}
   <div class="content" inert={started && signingIn}>
     {#if fullBleed}{@render children()}{:else}
       <AppShell look="solid">

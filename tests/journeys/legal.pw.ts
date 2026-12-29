@@ -202,7 +202,7 @@ test("Cookies remembers a saved choice after client navigation", async ({ page }
 /** `pretend` is what the page says only because the money here is pretend. Production has none of it, so nothing else may name the company. */
 async function checkDraft(page: Page, copy: typeof legal.terms | typeof legal.privacy, date: Date, pretend: readonly string[] = []) {
   await expect(page.getByText(/Coinflow/i)).toHaveText(pretend.filter(line => /Coinflow/i.test(line)));
-  await expect(page.locator("article")).toContainText(/public beta\. We don't take a card or payment method|public beta\. You don't give a card or payment method/);
+  await expect(page.locator("article")).toContainText(/until Ruken launches\. We don't take a card or payment method|until Ruken launches\. You don't give a card or payment method/);
   await waitForState(page.locator(".long-read"), "ready");
   const article = page.getByRole("article");
   await expect(article.getByText(site.longRead.changed(makeFormat({ language: legal.locale }).date(date)))).toBeVisible();

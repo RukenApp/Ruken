@@ -1,11 +1,11 @@
 Terms
-Changed on December 28, 2026
+Changed on December 29, 2026
 This is a draft. A lawyer has not checked it yet. It says how Ruken works today, and it will change before Ruken's public launch.
 The short version
 One account per person. Sign in with your phone number or email, and a password. Keep your code to yourself: Ruken never asks for it.
 Games run in your browser. Your saves stay with your account. A game can be taken down; if it is, your saves are kept.
 Extras and season passes are yours to keep, even if the maker takes them out of the store. They can't be refunded.
-Free while Ruken is in public beta. $9.99 a month from launch. You won't be charged unless you add a payment method.
+Free until Ruken launches. $9.99 a month from launch. You won't be charged unless you add a payment method.
 Reviews, talks, clips and your page are yours. You let Ruken show them on Ruken. We take down what breaks the rules.
 Makers own their games and agree to the maker deal in Studio. Every game is played by a person before it goes out.
 Tell us with Report a problem. We can pause an account that breaks the rules, and we tell you why. If it's about harm to a child, we may only say it was something we don't allow.
@@ -26,7 +26,7 @@ Your account
 Keep your password to yourself. What happens on your account is up to you.
 You can change your password, or delete your account, at any time from You.
 Membership
-Free while Ruken is in public beta. You don't give a card or payment method to join.
+Free until Ruken launches. You don't give a card or payment method to join.
 $9.99 a month from launch. You won't be charged unless you add a payment method.
 Games on Ruken
 Makers make the games, not Ruken. A person at Ruken checks each game before it goes on Ruken.

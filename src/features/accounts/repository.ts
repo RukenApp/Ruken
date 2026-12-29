@@ -195,7 +195,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
       const row = await db.session.findFirst({
         where: { id: sessionId, userId, expiresAt: { gt: now } },
         select: { user: { select: {
-          status: true, name: true, adultOn: true, ageVerifiedAt: true, language: true,
+          status: true, name: true, adultOn: true, ageVerifiedAt: true, language: true, waitingSince: true,
           makerPage: { select: { handle: true } },
           staffAssignments: { take: 1, select: { id: true } },
           studios: teamRows(now),
@@ -212,7 +212,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
       }
       const [hold] = user.holds;
       if (hold) return { userId, sessionId, language: user.language, held: { reason: saidReason(hold.reason), until: hold.until } };
-      return { userId, sessionId, language: user.language, name: user.name, handle: user.makerPage?.handle ?? null,
+      return { userId, sessionId, language: user.language, waiting: !!user.waitingSince, name: user.name, handle: user.makerPage?.handle ?? null,
         ageBand: ageBand(user.adultOn, clock), ageVerified: !!user.ageVerifiedAt,
         membership: user.premiumMembership, isStaff: user.staffAssignments.length > 0, teams: await named(db, user.studios) } as const;
     },
@@ -516,6 +516,39 @@ export async function forgetWaiting(db: AccountDatabase, waiting: CountryWaiting
   await db.countryWaitlist.deleteMany({ where: waiting });
 }
 
+/** The shape of an invite link's token (Invite_token_check). */
+export const INVITE_TOKEN = /^[\w-]{22}$/;
+
+/** Whether someone can still join with this link. */
+export async function inviteOpen(db: AccountDatabase, token: string): Promise<boolean> {
+  if (!INVITE_TOKEN.test(token)) return false;
+  const row = await db.invite.findUnique({ where: { token } });
+  return !!row && !row.offAt && row.used < row.places;
+}
+
+/** Takes one of the link's places, or answers false. One statement, so two people never get the last one. */
+export async function takeInvite(db: Pick<AccountDatabase, "$executeRaw">, token: string): Promise<boolean> {
+  return INVITE_TOKEN.test(token) &&
+    !!await db.$executeRaw`UPDATE "Invite" SET "used" = "used" + 1 WHERE "token" = ${token} AND "offAt" IS NULL AND "used" < "places"`;
+}
+
+/** Gives the place back when no account came of it. */
+export async function returnInvite(db: AccountDatabase, token: string): Promise<void> {
+  await db.invite.updateMany({ where: { token, used: { gt: 0 } }, data: { used: { decrement: 1 } } });
+}
+
+/** Lets someone who waits in with a link they opened. False when they don't wait, or the link has no place left. */
+export const joinWithInvite = (db: AccountDatabase, userId: string, token: string) => db.$transaction(async tx => {
+  const { count } = await tx.user.updateMany({ where: { id: userId, status: "active", waitingSince: { not: null } }, data: { waitingSince: null } });
+  if (count && !await takeInvite(tx, token)) throw new NoPlace();
+  return !!count;
+}).catch((error: unknown) => { if (error instanceof NoPlace) return false; throw error; });
+class NoPlace extends Error {}
+
+/** Whether whoever signs in with this number or address waits to be let in. */
+export const isWaiting = async (db: AccountDatabase, name: string) =>
+  !!await db.user.count({ where: { ...isEmail(name) ? { email: name } : { phoneNumber: name }, waitingSince: { not: null } } });
+
 export function storePending(db: AccountDatabase, numberHash: string, browserHash: string, expiresAt: Date,
   { passwordHash, adultOn }: PendingSignUp) {
   return db.pendingSignUp.upsert({
@@ -550,14 +583,15 @@ async function forgetCodes(tx: Prisma.TransactionClient, person: { userId: strin
   await tx.verification.deleteMany({ where: { OR: kept } });
 }
 
-export async function saveCredential(db: AccountDatabase, input: PendingSignUp & { userId: string }, numberHash: string, now: Date) {
-  const { userId, passwordHash, adultOn } = input;
+export async function saveCredential(db: AccountDatabase, input: PendingSignUp & { userId: string; waits?: boolean }, numberHash: string, now: Date) {
+  const { userId, passwordHash, adultOn, waits } = input;
   await db.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
     if (await tx.account.count({ where: { userId, providerId: "credential" } })) throw new Error("Account already exists");
     await tx.account.create({ data: { userId, providerId: "credential", accountId: userId, password: passwordHash } });
     await tx.user.updateMany({ where: { id: userId, adultOn: null }, data: { adultOn } });
     await tx.user.updateMany({ where: { id: userId, phoneNumber: { not: null } }, data: { phoneConfirmedAt: now } });
+    if (waits) await tx.user.update({ where: { id: userId }, data: { waitingSince: now } });
     await dropPending(tx, numberHash);
   });
 }
@@ -1592,6 +1626,7 @@ export function finishDeletion(
         phoneConfirmedAt: null,
         paperEmail: null,
         language: null,
+        waitingSince: null,
         image: null,
         adultOn: null,
         ageVerifiedAt: null, ageCheckTier: null, countryCode: null, regionCode: null,

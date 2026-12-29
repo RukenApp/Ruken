@@ -37,7 +37,7 @@ export const words = {
     membership: "멤버십", title: "가입하고 Ruken 게임 하기", member: "이미 회원이에요",
     intro: "소규모 제작자들이 만든 게임을 브라우저에서 바로 즐겨요.", pick: "요금제 선택", monthly: "월간",
     quarterly: "3개월", yearly: "연간", later: "나중에 유료 요금제가 시작되면", zero: "$0", period: "한 달",
-    beta: "공개 베타 기간에만 무료예요.", price: "정식 출시부터 한 달에 $9.99예요. 결제 수단을 등록하지 않으면 요금이 청구되지 않아요.",
+    beta: "정식 출시 전까지만 무료예요.", price: "정식 출시부터 한 달에 $9.99예요. 결제 수단을 등록하지 않으면 요금이 청구되지 않아요.",
     joinFailed: "가입하지 못했어요. 잠시 후 다시 시도해 주세요.",
     joinOffline: "연결이 끊겼어요. Wi-Fi나 데이터를 확인하고 다시 시도해 주세요.",
     continue: "계속하기", notNow: "나중에", return: "그다음 바로 가입 화면으로 돌아와요.",

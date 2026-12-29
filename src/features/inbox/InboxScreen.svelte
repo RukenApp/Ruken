@@ -9,6 +9,8 @@
   import Skeleton from "../../lib/ui/Skeleton.svelte";
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { page } from "$app/state";
+  import { pickInviteWords } from "../../lib/words/invites/index.ts";
   import { pickInboxWords } from "../../lib/words/inbox/index.ts";
   import { pickProfileWords } from "../../lib/words/profiles/index.ts";
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
@@ -125,7 +127,7 @@
     <div class="out">
       <EmptyState icon="bell" title={w.signedOut} line={w.signInHint} />
       <Button wide onclick={() => location.assign("/sign-in?next=/inbox")}>{w.signIn}</Button>
-      <Button wide variant="quiet" onclick={() => location.assign("/sign-up?next=/inbox")}>{w.makeAccount}</Button>
+      <Button wide variant="quiet" onclick={() => location.assign("/sign-up?next=/inbox")}>{page.data.inviteOnly ? pickInviteWords(locale).join : w.makeAccount}</Button>
     </div>
   {:else}
     {#if busy || view === "ready" || view === "nomatch"}
