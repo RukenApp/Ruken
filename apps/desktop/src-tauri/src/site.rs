@@ -6,6 +6,14 @@ const RUKEN: &str = "https://ruken.io";
 /// Pages of others that Ruken sends someone to and gets them back from, with their sign-in. In another browser they would come back signed out.
 pub const THERE_AND_BACK: [&str; 2] = ["didit.me", "github.com"];
 
+/// Whether a page of theirs is one Ruken sends someone to. A maker's link to their own GitHub, through /out/ or not, is a page like any
+/// other. Where the sign-in leads after that is GitHub's to say.
+fn begins(url: &Url) -> bool {
+    let github = url.host_str().is_some_and(|host| host == "github.com" || host.ends_with(".github.com"));
+    let path: Vec<_> = url.path_segments().into_iter().flatten().collect();
+    !github || matches!(path[..], ["login" | "sessions", ..] | ["apps", _, "installations", ..] | ["settings", "installations", ..] | ["organizations", _, "settings", "installations", ..])
+}
+
 /// What the person's own computer may be asked to open.
 const OUTSIDE: [&str; 5] = ["https", "http", "mailto", "sms", "tel"];
 
@@ -93,11 +101,13 @@ pub struct Trail {
     wanted: Option<Url>,
     /// How often the window has left Ruken since a page of Ruken's stood in it.
     left: u32,
+    /// The window is on a way that leads back, from its first page until a page of Ruken's.
+    through: bool,
 }
 
 impl Trail {
     pub fn new(home: Url) -> Self {
-        Self { last: home.clone(), home, wanted: None, left: 0 }
+        Self { last: home.clone(), home, wanted: None, left: 0, through: false }
     }
 
     pub fn want(&mut self, url: Url) {
@@ -111,6 +121,21 @@ impl Trail {
         }
         self.last = url;
         self.left = 0;
+    }
+
+    /// A page begins in the window: whether it may stay.
+    pub fn may_stay(&mut self, place: &Place, url: &Url) -> bool {
+        match place {
+            Place::Ruken => self.through = false,
+            Place::ThereAndBack => self.through |= begins(url),
+            Place::App => {}
+            Place::Elsewhere => return false,
+        }
+        *place != Place::ThereAndBack || self.through
+    }
+
+    pub fn through(&self) -> bool {
+        self.through
     }
 
     /// The window is at another site: whether that opens in the person's own browser, and where the window goes instead. Only the first
@@ -210,6 +235,24 @@ mod tests {
         trail.stands(url("/@fern"));
         assert_eq!(trail.left(), (true, url("/@fern")));
         assert_eq!(trail.left(), (false, url("/")));
+    }
+
+    #[test]
+    fn github_stays_only_on_the_way_through_it() {
+        let mut trail = Trail::new(Url::parse(RUKEN).unwrap());
+        let mut stays = |address: &str| trail.may_stay(&place(address), &Url::parse(address).unwrap());
+        for away in ["https://github.com/fern", "https://github.com/fern/moss-runner", "https://github.com/", "https://github.com/apps/ruken", "https://gist.github.com/fern"] {
+            assert!(!stays(away), "{away}");
+        }
+        let begins = ["https://github.com/login/oauth/authorize?client_id=x", "https://github.com/login?return_to=x", "https://github.com/apps/ruken/installations/new", "https://github.com/settings/installations/7", "https://github.com/organizations/fern/settings/installations/7"];
+        for begin in begins {
+            assert!(stays(begin), "{begin}");
+            assert!(stays("https://github.com/account_verifications"), "where GitHub leads from {begin}");
+            assert!(stays("https://ruken.io/make/github/back"));
+            assert!(!stays("https://github.com/fern"), "after {begin}");
+        }
+        assert!(stays("https://verification.didit.me/session/1"));
+        assert!(!stays("https://example.org/"));
     }
 
     #[test]

@@ -110,7 +110,7 @@ fn open_window(app: &AppHandle, site: &Site, first: Url, key: &str) -> tauri::Re
         })
         // A page has begun in the window itself. A frame's page never comes through here, so a game or a stream isn't stopped.
         .on_page_load(move |window, page| {
-            if page.event() == PageLoadEvent::Started && at.place(page.url()) == Place::Elsewhere {
+            if page.event() == PageLoadEvent::Started && !window.state::<Way>().now().may_stay(&at.place(page.url()), page.url()) {
                 let (open, back) = window.state::<Way>().now().left();
                 if open {
                     open_outside(page.url().as_str());
@@ -209,14 +209,14 @@ fn watch_page(window: WebviewWindow, site: Site, key: String) {
         // A page that was told to make way and still stands may have nothing coming in its place, so it doesn't count as fine.
         // Another site's page answers nothing, so the window says whether it is one Ruken sent them to.
         let at = window.url().ok().map(|url| site.place(&url));
-        let there = at == Some(Place::ThereAndBack);
+        let there = at == Some(Place::ThereAndBack) && window.state::<Way>().now().through();
         let fine = there || page.is_some_and(|page| (page.ruken && !page.leaving) || matches!(place, Some((Place::App, _))));
         if patience.over(fine, Instant::now()) {
             patience.again();
             let next = window.state::<Way>().now().next();
             if !reaches(&site) {
                 let _ = window.navigate(offline_page(&next));
-            } else if at == Some(Place::Elsewhere) {
+            } else if matches!(at, Some(Place::Elsewhere | Place::ThereAndBack)) {
                 // It was sent back at once, and something stopped that. Any sooner and a slow page would start over each time.
                 let _ = window.navigate(next);
             }
