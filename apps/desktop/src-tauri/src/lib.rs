@@ -180,10 +180,15 @@ fn downloads(app: &AppHandle) -> Option<PathBuf> {
 #[derive(Default)]
 struct Files(Mutex<Vec<(Url, PathBuf)>>);
 
+/// The folder that is emptied at each start, and the one that never is. On Windows both stand in the same folder of the app's, where
+/// `downloads` and `Downloads` would be one.
+const WAITING: &str = "waiting";
+const KEPT: &str = "Downloads";
+
 /// Where files wait until they are whole. A Mac asks the person before an app may use Downloads, and the app stands still until they
 /// answer if that happens in its window's own thread.
 fn waiting_room(app: &AppHandle) -> Option<PathBuf> {
-    app.path().app_cache_dir().ok().map(|cache| cache.join("downloads"))
+    app.path().app_cache_dir().ok().map(|cache| cache.join(WAITING))
 }
 
 /// A folder of its own for one file, so that two of one name don't meet.
@@ -231,7 +236,7 @@ fn plain_name(path: &Path) -> PathBuf {
 
 /// Moves a whole file to Downloads and opens that folder. When Ruken may not use Downloads, a folder of the app's own keeps it.
 fn bring(app: &AppHandle, file: &Path) {
-    let kept = || app.path().app_local_data_dir().ok().map(|data| data.join("Downloads")).filter(|kept| std::fs::create_dir_all(kept).is_ok());
+    let kept = || app.path().app_local_data_dir().ok().map(|data| data.join(KEPT)).filter(|kept| std::fs::create_dir_all(kept).is_ok());
     let there = downloads(app).filter(|folder| save(file, folder)).or_else(|| kept().filter(|folder| save(file, folder)));
     // Neither would have it, so it opens where it is.
     if let Some(folder) = there.as_deref().or(file.parent()) {
@@ -427,6 +432,11 @@ mod tests {
         assert!(!save(&room.join("nowhere/missing"), &room));
         assert!(!room.join("missing").exists(), "the empty file goes again");
         std::fs::remove_dir_all(room).unwrap();
+    }
+
+    #[test]
+    fn what_is_kept_is_not_what_is_emptied() {
+        assert!(!WAITING.eq_ignore_ascii_case(KEPT));
     }
 
     #[test]
