@@ -6,7 +6,7 @@ import { selectClip } from "../../support/feed-actions.ts";
 import { openApp } from "../../support/phone.ts";
 import { player, playing } from "../../support/playing.ts";
 import { completeGame, studio } from "../../support/studio.ts";
-import { waitForState } from "../../support/wait.ts";
+import { WAIT_BUDGET_MS, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 test("a clip that is watched and played from is counted, and what brought the play is kept", async ({ page }) => {
@@ -18,11 +18,14 @@ test("a clip that is watched and played from is counted, and what brought the pl
     const slug = "test-orbit-hop";
     await selectClip(page, slug);
     const poster = await current.locator("video").getAttribute("poster");
-    // Three seconds of the clip really play before Play is pressed. This one is that long, so it starts over.
-    await current.locator("video").evaluate((video: HTMLVideoElement) => new Promise<void>(done => {
+    // Three seconds of the clip really play before Play is pressed. This one is that long, so it starts over. One that stops says how
+    // it stood, before the browser goes and takes that with it.
+    expect(await current.locator("video").evaluate((video: HTMLVideoElement, most) => new Promise<string>(done => {
       const from = performance.now();
-      video.addEventListener("timeupdate", () => { if (performance.now() - from > 3500) done(); });
-    }));
+      video.addEventListener("timeupdate", () => { if (performance.now() - from > 3500) done("played"); });
+      setTimeout(() => done(JSON.stringify({ clip: video.closest<HTMLElement>(".clip")?.dataset.state, onPage: video.isConnected, at: video.currentTime,
+        long: video.duration, paused: video.paused, seeking: video.seeking, ready: video.readyState, network: video.networkState, error: video.error?.message })), most);
+    }), WAIT_BUDGET_MS * 3)).toBe("played");
     const told = page.waitForRequest(request => new URL(request.url()).pathname === "/api/feed/clips" && request.postData()!.includes('"played":true'));
     await page.locator(".info .play").click();
     const { clips } = (await told).postDataJSON() as { clips: { clip: string }[] };

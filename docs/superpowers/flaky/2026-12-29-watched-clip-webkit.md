@@ -1,0 +1,7 @@
+# A clip in the feed stopped saying it plays, in WebKit
+
+- Test: `tests/journeys/studio/deeper-numbers.pw.ts` "a clip that is watched and played from is counted, and what brought the play is kept", WebKit tablet.
+- Seen: once, `journeys (webkit 3/6)` at 07167d08 (PR 363, run [52461511904](https://github.com/RukenApp/Ruken/actions/runs/52461511904)): the clip said `playing`, then the test waited for 3.5 seconds of it and heard nothing until WebKit itself was gone (`Target page, context or browser has been closed`), about 70 seconds in. A test may take 120, so it didn't run out of time. The same job got past this test an hour before at 922001ea, and nothing the app runs changed in between. PR 363 doesn't touch the feed's player.
+- Cause: not known. The clip is about three seconds long, so it has to start over within the wait, and WebKit on Linux may have hung there and then died. That is a guess: nothing of the page was kept, and there is no WebKit in the cloud container to try it on.
+- Change: the wait now ends after three wait budgets (30 seconds) and fails with how the video stood (the player's state, its place, paused, seeking, ready, network, error). It asks for the same 3.5 seconds and doesn't try again, so this isn't a fix. If it fails again, start from that line: a clip that stops for a player is a fault in the feed.
+- Open until the cause is found, or `journeys (webkit 3/6)` passes on the first try on two pushes in a row.
