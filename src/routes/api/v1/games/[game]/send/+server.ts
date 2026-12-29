@@ -32,7 +32,7 @@ export const POST = onGame(async ({ service, game, userId, event }) => {
     if (!(error instanceof GameError)) throw error;
     return gameProblem(error, {
       ...(error.message === words.agreement && { agreement: true }),
-      ...(error.message === words.unfinished && await unanswered(game.slug, userId)),
+      ...(error.message === words.unfinished && await unanswered(game.slug, userId, error.question)),
     });
   }
 });

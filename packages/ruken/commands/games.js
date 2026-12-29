@@ -106,6 +106,7 @@ async function show([name], ctx) {
   if (game.files.zip) ctx.out(words.zipLine(game.files.zip));
   if (game.files.repo) ctx.out(words.filesLine(game.files.repo, game.files.branch, game.files.folder));
   ctx.out(words.websitesLine(game.websites));
+  for (const line of words.answerLines(game)) ctx.out(line);
   if (game.state === "live") ctx.out(words.playerCountLine(game.playerCount));
   if (game.pullProblem) ctx.out(words.copyProblem(game.pullProblem));
   showVideo(ctx, "upright", game.videos.upright);
@@ -384,7 +385,7 @@ async function update([name], ctx) {
   const game = needGame(name);
   const { status, body } = await ask(ctx, "POST", `/api/v1/games/${game}/new-version`);
   if (status >= 200 && status < 300) {
-    ctx.out(words.sentNewVersion(body.name, body.game));
+    ctx.out((body.newFiles === false ? words.sentChanges : words.sentNewVersion)(body.name, body.game));
     return;
   }
   const problem = typeof body?.problem === "string" ? body.problem : general.strangeAnswer;
@@ -540,7 +541,7 @@ export const games = [
   {
     name: "update",
     usage: words.updateUsage,
-    summary: "Send a live game's newest files for review.",
+    summary: "Send what changed in a live game for review, with its newest files.",
     common: false,
     run: update,
   },

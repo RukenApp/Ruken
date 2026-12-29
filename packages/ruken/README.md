@@ -54,6 +54,8 @@ sending with `set moon-run address new-address`. For online play choose
 
 - No GitHub? Send your game from this computer with `files moon-run moon.zip`. It needs an index.html at the top, and can
   be up to 500 MB. For a live game, `update moon-run` then sends it for review.
+- Changed one thing in a live game, like what it plays with? `update moon-run` sends just that, and its files stay as
+  they are. When there are newer files on GitHub, it sends those too, and they need every question answered.
 - `versions moon-run` lists every version you sent. `versions use moon-run 1.3` gives players that one again, or a newer
   one they had, right away.
 - Run `picks moon-run` to see the versions players pick from, beside the one for everyone. Add one with

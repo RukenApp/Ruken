@@ -3,6 +3,7 @@ import type { ContentAnswers } from "./content.ts";
 import type { factsFrom, filesFrom } from "./fields.ts";
 import type { Look } from "./game-theme.ts";
 import type { kindsFrom } from "./kinds.ts";
+import type { QuestionId } from "./questions.ts";
 
 export type HeldAnswers = {
   name?: string;
@@ -32,6 +33,22 @@ export const clearedHeld: Held = { heldAnswers: null, heldAgeRating: null, heldC
 export const hasChanges = (game: Held & { hasHeldMedia: boolean; pendingPullId: string | null; livePullId: string | null }) =>
   !!(game.heldAnswers || game.heldAgeRating || game.heldBannerKey || game.hasHeldMedia ||
     (game.pendingPullId && game.pendingPullId !== game.livePullId));
+
+/**
+ * Whether a question without an answer holds up what waits in a live game. A game from before a question was asked can change one thing
+ * without answering all the others, as players have it without them already. New files need every answer.
+ */
+export function holdsUp(question: QuestionId, game: Pick<Held, "heldAnswers" | "heldAgeRating"> & { encodedClips: number; pullProblem: string | null; pendingPullId: string | null;
+  livePullId: string | null }) {
+  if (!game.livePullId || game.pendingPullId && game.pendingPullId !== game.livePullId) return true;
+  switch (question) {
+    case "files": return !!game.pullProblem;
+    case "clips": return !game.encodedClips;
+    case "facts": return !!game.heldAnswers?.facts;
+    case "whats-in": return !!(game.heldAgeRating || game.heldAnswers?.age_rating);
+    default: return false;
+  }
+}
 
 export function mergedAnswers(game: Held) {
   const held = game.heldAnswers ?? {};

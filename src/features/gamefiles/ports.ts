@@ -56,6 +56,8 @@ export interface GameFilesRepository {
   makerReport(userId: string, pullId: string): Promise<{
     fileCount: number; totalBytes: number; unlistedHosts: string[];
   } | null>;
+  /** Where one copy of the files came from, also one from before files were scanned. */
+  copied(pullId: string): Promise<{ commitSha: string | null; connectHosts: string[]; scan: { pullId: string } | null } | null>;
   /** What is known about one copy of the files, to make another of it. */
   scanned(pullId: string): Promise<Omit<Pull, "id"> & { connectHosts: string[]; scan: { outsideHosts: string[]; flags: string[] } } | null>;
   /** Says again what the scan of these files means, held against new answers. */

@@ -16,6 +16,8 @@ import { DELETE as signOut } from "../../src/routes/api/v1/me/key/+server.ts";
 import { createUser } from "../features/accounts/create-user.ts";
 import { pressBy } from "../support/press.ts";
 import { sendGame } from "../support/send-game.ts";
+import * as githubAdapter from "../../src/features/gamefiles/github.ts";
+import { fakeGitHub } from "../../src/features/gamefiles/fake-github.ts";
 import { COVERED_SINCE } from "../../src/features/kit/kit.ts";
 import { MemoryFileStore } from "../support/memory-file-store.ts";
 import { TestClock } from "../support/test-clock.ts";
@@ -467,6 +469,11 @@ One line: Run home
 Who it is for: 3+
 Files: preview-maker/sample-game, branch main
 Other websites: example.org
+Made with: godot
+Plays with: gamepad, touch
+Who can play: alone
+Languages: en
+Works offline: yes
 Upright video: added
 Wide video: added
 Every question is answered.
@@ -559,7 +566,37 @@ It is waiting for review.
   expect(await state()).toEqual(before);
   const turn = (off: boolean) => db.prisma.staffSwitch.update({ where: { name: "new_games" }, data: { off } });
   await turn(false);
-  expect(await cli("update moon-run")).toBe("Sent. Moon Run's new version waits for review. See it with: npx @ruken/cli game moon-run\n");
+  const { id: movedId } = await db.prisma.game.findUniqueOrThrow({ where: { slug } }), pulls = () => db.prisma.gamePull.count({ where: { gameId: movedId } });
+  const row = () => db.prisma.game.findUniqueOrThrow({ where: { id: movedId } }), copies = await pulls();
+  const newCommit = () => spyOn(githubAdapter, "githubOf").mockResolvedValue({ ...fakeGitHub(), commitOf: async () => ({ sha: "b".repeat(40), title: "New", at: "2026-12-02T17:00:00Z" }) });
+  // A game from before Ruken asked what it is made with needs that for new files, and hears so before any are copied.
+  await db.prisma.game.update({ where: { id: movedId }, data: { madeWith: null } });
+  expect(await cli("game moon-run")).toContain("Made with: not answered\nPlays with: gamepad, touch\n");
+  let newer = newCommit();
+  try {
+    expect(await cli("update moon-run", "", 1)).toContain("Next: npx @ruken/cli set moon-run madeWith custom_web, godot");
+  } finally {
+    newer.mockRestore();
+  }
+  expect(await pulls()).toBe(copies);
+  await cli("set moon-run madeWith godot");
+  // With nothing newer on GitHub only what changed goes, with the files players have.
+  const onlyChanges = "Sent. What you changed in Moon Run waits for review, with the files it already has. See it with: npx @ruken/cli game moon-run\n";
+  expect(await cli("update moon-run")).toBe(onlyChanges);
+  const once = await row();
+  expect(once).toMatchObject({ pendingSince: expect.any(Date), pendingPullId: once.livePullId, heldAnswers: { one_line: "Race home", files: { madeWith: "godot" } } });
+  // Pressed again after the answer got lost, it isn't sent twice.
+  expect(await cli("update moon-run")).toBe(onlyChanges);
+  expect([await row(), await pulls()]).toEqual([once, copies]);
+  // Newer files on GitHub go along, and take the place of what waited.
+  newer = newCommit();
+  try {
+    expect(await cli("update moon-run")).toBe("Sent. Moon Run's new version waits for review. See it with: npx @ruken/cli game moon-run\n");
+  } finally {
+    newer.mockRestore();
+  }
+  expect(await pulls()).toBe(copies + 1);
+  await db.prisma.game.update({ where: { id: movedId }, data: { madeWith: "godot" } });
   // What waits stays as it is too: new files would go to a person in its place.
   await turn(true);
   const waiting = await state();
@@ -880,7 +917,7 @@ it("runs npx @ruken/cli mcp over stdio from draft to live, keeping personal acti
     expect(await picturesWith("pictures/", secret)).toEqual([]);
     expect(await call("set_banner", { game, file: "remove" })).toContain("Saved");
     await call("set_answer", { game, question: "about", value: "A new race." });
-    expect(await call("send_new_version", { game })).toContain("new version waits");
+    expect(await call("send_new_version", { game })).toContain("What you changed in Sun Run waits");
     expect(await call("set_player_count", { game, on: false })).toContain("no longer shows");
     expect(await call("take_off", { game, confirm: game })).toContain("off Ruken");
     expect(await call("put_back", { game })).toContain("Put back.");
@@ -1439,7 +1476,7 @@ it("refuses a suspended maker's key on every address, and takes the same key aga
 it("takes one answer at a time for a live game from before the questions, and says which is left", async () => {
   const owner = await createUser(db.prisma), authorization = await computer(owner);
   const { id: gameId } = await db.prisma.game.create({ data: { makerUserId: owner, slug: "old-floor", publicId: "oldfloorab", name: "Old Floor", ageRating: "age_3" } });
-  const pull = await db.prisma.gamePull.create({ data: { id: "old-floor", gameId, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 1, pulledAt: new Date(), connectHosts: [] } });
+  const pull = await db.prisma.gamePull.create({ data: { id: "old-floor", gameId, commitSha: "1".repeat(40), fileCount: 1, totalBytes: 1, pulledAt: new Date(), connectHosts: [] } });
   await db.prisma.game.update({ where: { id: gameId }, data: { state: "live", livePullId: pull.id, oneLine: "Climb.", repoFullName: "games/test", playsOn: "computer_only" } });
   const game = async (method = "GET", json?: object) => {
     const url = apiUrl + "games/old-floor";
@@ -1516,7 +1553,21 @@ it("takes one answer at a time for a live game from before the questions, and sa
     expect((await cli("set", "old-floor", "content", "fighting=cartoon")).out).toEndWith("Who it is for: 3+\n");
     expect((await cli("set", "old-floor", "content", "fighting=lots")).err).toContain("  fighting: none, cartoon, realistic, blood\n");
     expect((await game()).body).toMatchObject({ plays: ["gamepad", "touch", "keyboard_mouse"], players: ["alone"], offline: true, content: { fighting: "cartoon", scary: "none" } });
-    expect((await cli("game", "old-floor")).out).toContain('  npx @ruken/cli set old-floor about "What players do in it"\n');
+    // Players have it without the rest already, so one change goes by itself. The game's files stay where they are.
+    await db.prisma.gameHeldPicture.deleteMany({ where: { gameId } });
+    await db.prisma.gameHeldClip.deleteMany({ where: { gameId } });
+    expect((await cli("game", "old-floor")).out).toEndWith("Every question is answered.\n");
+    await db.prisma.game.update({ where: { id: gameId }, data: { repoFullName: "preview-maker/sample-game", heldAnswers: {}, heldAgeRating: null, heldContentMarks: [] } });
+    await db.prisma.gitHubInstallation.create({ data: { userId: owner, installationId: 1n, accountLogin: "preview-maker",
+      repositories: { create: { fullName: "preview-maker/sample-game", defaultBranch: "main" } } } });
+    await db.prisma.makerAgreement.create({ data: { userId: owner, version: "4", acceptedAt: new Date() } });
+    await cli("set", "old-floor", "plays", "touch");
+    expect((await cli("update", "old-floor"))).toMatchObject({ code: 1, err: expect.stringContaining("Next: npx @ruken/cli set old-floor players alone") });
+    await cli("set", "old-floor", "players", "alone");
+    await cli("set", "old-floor", "offline", "yes");
+    expect(await cli("update", "old-floor")).toMatchObject({ code: 0, err: "", out: expect.stringContaining("What you changed in Old Floor waits for review") });
+    expect(await db.prisma.game.findUniqueOrThrow({ where: { id: gameId } })).toMatchObject({ pendingSince: expect.any(Date), pendingPullId: pull.id, about: null, madeWith: null });
+    expect(await db.prisma.gamePull.count({ where: { gameId } })).toBe(1);
   } finally {
     await server.stop(true);
   }

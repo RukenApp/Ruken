@@ -14,13 +14,13 @@ import {
   aboutProblem, factFields, factsFrom, hasFiles, MADE_WITH, filesFrom, freeSlug, GameError, nameProblem, oneLineProblem,
   playsOnFromControls, slugOf, text, websites,
 } from "./fields.ts";
-import { clearedHeld, hasChanges, mergedAnswers, withoutHeld, type HeldAnswers } from "./held.ts";
+import { clearedHeld, hasChanges, holdsUp, mergedAnswers, withoutHeld, type HeldAnswers } from "./held.ts";
 import { backTo } from "./history.ts";
 import { kindsFrom } from "./kinds.ts";
 import { canPutBack } from "./live-send.ts";
 import { forOwner, ownGameOr404 } from "./own-game.ts";
 import type { Changes, GamesRepository, GameStore, Hand, MakerGame, State } from "./ports.ts";
-import { firstUnanswered, type Part } from "./questions.ts";
+import { firstUnanswered, isAnswered, QUESTIONS, type Part } from "./questions.ts";
 import { releaseAt } from "./release.ts";
 import { gamesRepository, ladderRepository, mayEditNow, type StillOpen } from "./repository.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
@@ -166,8 +166,11 @@ async function answer(store: GameStore, game: MakerGame, body: Record<string, un
   return { slug: data.slug ?? game.slug };
 }
 
-/** Looks whether a game is whole, so it can go to a person. Answers what is written down with it as it goes. */
-function whole(game: MakerGame, clock: Clock, live: boolean) {
+/**
+ * Looks whether a game is whole, so it can go to a person. Answers what is written down with it as it goes. A live game needs only what
+ * holds up its changes, or with `all` every answer.
+ */
+function whole(game: MakerGame, clock: Clock, live: boolean, all = !live) {
   const preview = { ...game, ...mergedAnswers(game) };
   // Only a live game's yes puts its waiting clips and pictures where players see them.
   if (live) {
@@ -176,26 +179,34 @@ function whole(game: MakerGame, clock: Clock, live: boolean) {
     preview.pictures += game.addedPictures ?? 0;
   }
   preview.hasFiles = hasFiles(preview, !!preview.newestPullId);
-  const missing = firstUnanswered(preview);
+  const missing = all ? firstUnanswered(preview) : QUESTIONS.find(question => !isAnswered(question, preview) && holdsUp(question, preview));
   if (missing === "files") checkFiles(game);
   if (missing === "clips") checkClips(preview);
   if (missing) throw new GameError(w.unfinished, 400, missing);
   check(nameProblem(preview.name));
   if (!live || game.heldAnswers?.one_line !== undefined) check(oneLineProblem(preview.oneLine!));
-  check(aboutProblem(preview.about!));
-  kindsFrom([...preview.genres, ...preview.moods]);
-  filesFrom({ ...preview, repoBranch: preview.repoBranch ?? "main" }, preview.zipName);
-  const facts = factsFrom(preview);
-  const content = contentFrom(preview.contentAnswers, preview.contentNote ?? "");
-  if (isOtherRating(game, content)) throw new GameError(w.unfinished, 400, "whats-in");
-  if (content.ageRating === "age_18" && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
+  // What is still blank here is something players see it without already.
+  if (isAnswered("about", preview)) check(aboutProblem(preview.about!));
+  if (isAnswered("kind", preview)) kindsFrom([...preview.genres, ...preview.moods]);
+  if (preview.madeWith) filesFrom({ ...preview, repoBranch: preview.repoBranch ?? "main" }, preview.zipName);
+  const facts = isAnswered("facts", preview) ? factsFrom(preview) : undefined;
+  const content = isAnswered("whats-in", preview) ? contentFrom(preview.contentAnswers, preview.contentNote ?? "") : undefined;
+  if (content && isOtherRating(game, content)) throw new GameError(w.unfinished, 400, "whats-in");
+  if (content?.ageRating === "age_18" && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
   if (game.toFix.length) throw new GameError(w.fix);
   return { ...content, ...facts };
 }
 
-/** Whether a live game could go to a person once it has new files, whatever was wrong with the ones before. */
+/** Stops a live game that couldn't go to a person even with new files, so they aren't copied for nothing. What was wrong with the ones before doesn't count. */
+export const mustBeWhole = (game: MakerGame, clock = systemClock) =>
+  void whole({ ...game, pullProblem: null, toFix: game.toFix.filter(part => part !== "files") }, clock, true, true);
+
+/** Whether a live game could go to a person once it has new files. */
 export function isWhole(game: MakerGame, clock: Clock) {
-  try { return !!whole({ ...game, pullProblem: null }, clock, true); } catch (error) {
+  try {
+    mustBeWhole(game, clock);
+    return true;
+  } catch (error) {
     if (error instanceof GameError) return false;
     throw error;
   }

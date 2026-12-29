@@ -276,6 +276,15 @@ it("sends an Owner's .zip with someone else's change only from where an Owner se
   await sendVersion({ root } as App.Locals, await ofGame(mias()), { title: "Wind", body: "It blows." });
   expect((await mias().versions(slug, fern))[0]).toMatchObject({ state: "waiting", name: "Wind" });
   await accept();
+  // One changed answer goes with the files players have, and pressing again sends nothing twice.
+  await expect(sendVersion({ root } as App.Locals, await ofGame(mias()))).rejects.toMatchObject({ status: 400 });
+  await save(mias(), "about", { about: "Mia wrote of the rain." });
+  expect(await sendVersion({ root } as App.Locals, await ofGame(mias()))).toBe(false);
+  const rain = await row();
+  expect(rain).toMatchObject({ pendingSince: expect.any(Date), pendingPullId: rain.livePullId });
+  expect(await sendVersion({ root } as App.Locals, await ofGame(mias()))).toBe(false);
+  expect(await row()).toEqual(rain);
+  await accept();
 }));
 
 it("stops a terminal's send of a game that isn't live too, until an Owner saw what someone else changed", () => inside(async () => {
