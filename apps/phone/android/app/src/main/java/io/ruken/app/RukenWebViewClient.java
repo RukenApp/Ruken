@@ -1,6 +1,7 @@
 package io.ruken.app;
 
 import android.graphics.Bitmap;
+import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceError;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebView;
@@ -16,15 +17,26 @@ final class RukenWebViewClient extends BridgeWebViewClient {
     /** The page now loading hasn't failed. Android says a page "finished" even when it never came. */
     private boolean coming;
 
+    private final Bridge bridge;
+
     RukenWebViewClient(Bridge bridge) {
         super(bridge);
+        this.bridge = bridge;
+    }
+
+    /** A game took more memory than the phone has. Android would close the whole app: this opens Ruken afresh. */
+    @Override
+    public boolean onRenderProcessGone(WebView view, RenderProcessGoneDetail detail) {
+        super.onRenderProcessGone(view, detail);
+        bridge.getActivity().recreate();
+        return true;
     }
 
     @Override
     public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
         if (request.isForMainFrame()) return super.shouldOverrideUrlLoading(view, request);
-        // A frame holds a game: it may move about the web inside itself, and opens nothing on the phone.
-        return !Links.isWeb(request.getUrl().toString());
+        // A frame holds a game: it may move about inside itself, and opens nothing on the phone.
+        return !Links.mayFillAFrame(request.getUrl().getScheme());
     }
 
     @Override

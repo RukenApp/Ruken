@@ -42,7 +42,7 @@ final class RukenPlugin: CAPInstancePlugin, CAPBridgedPlugin {
         if let frame = action.targetFrame, !frame.isMainFrame {
             return ["https", "http", "about", "blob", "data"].contains(url.scheme?.lowercased() ?? "") ? false : true
         }
-        if NoConnection.isScreen(url) { return false }
+        if NoConnection.isOurs(url) { return false }
         switch links.place(url.absoluteString) {
         case .here:
             // The app has one window, so a page that would open beside this one opens in its place.

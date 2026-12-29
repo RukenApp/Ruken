@@ -20,6 +20,7 @@ page	RUKEN://inbox	https://ruken.io/inbox
 page	ruken://@pixel-fern?tab=games	https://ruken.io/@pixel-fern?tab=games
 page	ruken://	https://ruken.io/
 page	ruken://https://evil.example/	https://ruken.io/https://evil.example/
+page	https://ruken.io/search?q=100%&page=2#a#b	https://ruken.io/search?q=100%25&page=2#a%23b
 page	http://ruken.io/g/moss-runner	-
 page	https://ruken.io.evil.example/	-
 page	https://evil.example/https://ruken.io/	-
@@ -41,6 +42,8 @@ where	http://github.com/	outside
 where	https://x.com/intent/post?text=hello	outside
 where	https://example.com/a|b?c=[d]	outside
 where	http://example.com/	outside
+where	https://example.com/?off=100%	outside
+where	https://example.com/a#b#c	outside
 where	mailto:?body=hello	outside
 where	sms:?&body=hello	outside
 where	tel:+15555550100	outside

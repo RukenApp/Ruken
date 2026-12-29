@@ -1,6 +1,7 @@
 package io.ruken.app;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
@@ -39,6 +40,13 @@ public class LinksTest {
     @Test
     public void onlyTheAgeCheckMayUseTheCamera() throws IOException {
         for (String[] one : cases("camera")) assertEquals(one[1], Boolean.parseBoolean(one[2]), Links.mayUseCamera(one[1]));
+    }
+
+    @Test
+    public void aGameFillsItsFrameWithPagesAlone() {
+        for (String page : List.of("https", "HTTP", "about", "blob", "data")) assertTrue(page, Links.mayFillAFrame(page));
+        for (String app : List.of("intent", "mailto", "tel", "market", "file", "content", "ruken-app")) assertFalse(app, Links.mayFillAFrame(app));
+        assertFalse(Links.mayFillAFrame(null));
     }
 
     @Test

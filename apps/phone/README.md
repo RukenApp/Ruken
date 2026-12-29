@@ -8,8 +8,8 @@ The Android and iPhone apps (Slice 12a, [the spec](../../docs/superpowers/specs/
 | `ruken://ruken.io/g/moss-runner`, `ruken://g/moss-runner` and `https://ruken.io/g/moss-runner` open that page | `Links`, `RukenPlugin` | the same |
 | Other sites open in the phone's browser. The age check and GitHub stay in the app, as they lead back | `Links` | `Links` |
 | No connection, kept inside the app (`screens/`) | `RukenWebViewClient` | `NoConnection` |
-| Back closes an open sheet, or goes back; from the first page it leaves Ruken as it was | `MainActivity` | a swipe from the edge |
-| Full screen; second windows; the camera, for the age check alone | `RukenChromeClient` | Capacitor's own |
+| Back closes an open sheet or takes it a step back, or goes back a page; from the first page it leaves Ruken as it was | `MainActivity` | a swipe from the edge |
+| Full screen; second windows; the camera, which only the age check may ask for | `RukenChromeClient` | `Windows`; full screen is the web view's own |
 
 A game never reaches any of it: the way in answers only ruken.io's own page, never a frame in it. `AppTest.java` proves that on a phone.
 
@@ -36,4 +36,5 @@ On a Mac, for iPhone: `pnpm run sync ios`, then `scripts/iphone-tests.sh`, or op
 
 - **Alerts** need a Firebase account, and on iPhone a paid Apple one.
 - **`https://ruken.io` links opening by themselves** need ruken.io to name the key the app is signed with. Until then a person can turn it on in Android's settings for Ruken, and `ruken://` links work.
+- **Downloads** (the money statement, press pictures, staff files) do nothing in either app yet: a web view leaves them to the app.
 - **Buying through the stores** is step 12c. **Signing and the stores** are the paid step.

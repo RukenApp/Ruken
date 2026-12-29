@@ -28,12 +28,17 @@ public class MainActivity extends BridgeActivity {
 
     /**
      * Asks the sheet on top to close, as Chrome's own Back and the site's gamepad layer do (src/lib/pad/pad-focus.ts), and says
-     * whether there was one to ask. A sheet may stay, as the cookie one does, so each is asked once and the next Back leaves.
+     * whether there was one to ask. A sheet may stay and do nothing, as the cookie one does, and then the next Back leaves. One
+     * that did something (a step back, "Leave without saving?") is asked again, and so is any once the person has touched the page.
      */
     private static final String CLOSE_SHEET =
         "(() => { const sheet = [...document.querySelectorAll('dialog:modal')].at(-1);" +
         " if (!sheet || sheet.rukenAsked) return false;" +
-        " sheet.rukenAsked = true; sheet.addEventListener('close', () => { sheet.rukenAsked = false; }, { once: true });" +
+        " sheet.rukenAsked = true; const forget = () => { sheet.rukenAsked = false; };" +
+        " for (const touch of ['pointerdown', 'keydown']) addEventListener(touch, forget, { once: true, capture: true });" +
+        " sheet.addEventListener('close', forget, { once: true });" +
+        " const change = new MutationObserver(forget); setTimeout(() => change.disconnect(), 300);" +
+        " change.observe(sheet, { subtree: true, childList: true, characterData: true, attributeFilter: ['data-state', 'open'] });" +
         " if (sheet.dispatchEvent(new Event('cancel', { cancelable: true }))) sheet.close();" +
         " return true; })()";
 

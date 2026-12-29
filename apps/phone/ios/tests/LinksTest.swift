@@ -12,8 +12,7 @@ struct LinksTest {
             switch part[0] {
             case "page": got = links.page(part[1])?.absoluteString ?? "-"
             case "where": got = links.place(part[1]).rawValue
-            // iOS asks the person itself for any site that isn't ours, and a game's frame may not ask at all.
-            default: continue
+            default: got = String(Links.mayUseCamera(part[1]))
             }
             ran += 1
             if got != part[2] {

@@ -19,7 +19,7 @@ final class NoConnection {
     /** Try again. Back to the page where it is the one before this screen, as asking for it anew would keep it twice. */
     static void again(WebView web) {
         if (isAfterItsPage(web)) web.goBack();
-        else web.evaluateJavascript("location.replace(says.get('to'))", null);
+        else web.evaluateJavascript("goThere()", null);
     }
 
     /**

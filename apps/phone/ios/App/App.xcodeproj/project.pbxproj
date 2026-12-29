@@ -21,6 +21,7 @@
 		52554B00000000000000B001 /* RukenPlugin.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52554B00000000000000A001 /* RukenPlugin.swift */; };
 		52554B00000000000000B002 /* NoConnection.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52554B00000000000000A002 /* NoConnection.swift */; };
 		52554B00000000000000B003 /* RukenViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52554B00000000000000A003 /* RukenViewController.swift */; };
+		52554B00000000000000B004 /* Windows.swift in Sources */ = {isa = PBXBuildFile; fileRef = 52554B00000000000000A004 /* Windows.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -39,6 +40,7 @@
 		52554B00000000000000A001 /* RukenPlugin.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RukenPlugin.swift; sourceTree = "<group>"; };
 		52554B00000000000000A002 /* NoConnection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoConnection.swift; sourceTree = "<group>"; };
 		52554B00000000000000A003 /* RukenViewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RukenViewController.swift; sourceTree = "<group>"; };
+		52554B00000000000000A004 /* Windows.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Windows.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -81,6 +83,7 @@
 				52554B00000000000000A001 /* RukenPlugin.swift */,
 				52554B00000000000000A002 /* NoConnection.swift */,
 				52554B00000000000000A003 /* RukenViewController.swift */,
+				52554B00000000000000A004 /* Windows.swift */,
 				504EC30E1FED79650016851F /* Assets.xcassets */,
 				504EC3101FED79650016851F /* LaunchScreen.storyboard */,
 				504EC3131FED79650016851F /* Info.plist */,
@@ -178,6 +181,7 @@
 				52554B00000000000000B001 /* RukenPlugin.swift in Sources */,
 				52554B00000000000000B002 /* NoConnection.swift in Sources */,
 				52554B00000000000000B003 /* RukenViewController.swift in Sources */,
+				52554B00000000000000B004 /* Windows.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

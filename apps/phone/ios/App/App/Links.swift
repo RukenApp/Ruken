@@ -36,6 +36,12 @@ struct Links {
         return ["https", "http", "mailto", "sms", "tel"].contains(scheme) ? .outside : .nowhere
     }
 
+    /// The age check looks at a face. Nobody else is let near the camera.
+    static func mayUseCamera(_ origin: String) -> Bool {
+        guard let url = parse(origin) else { return false }
+        return url.scheme?.lowercased() == "https" && url.host?.lowercased() == "verify.didit.me" && url.port == nil
+    }
+
     private func isSite(_ url: URL) -> Bool {
         url.scheme?.lowercased() == site.scheme?.lowercased() && url.host?.lowercased() == site.host?.lowercased()
             && url.port == site.port && url.user == nil && url.password == nil
@@ -49,7 +55,13 @@ struct Links {
     /// A page may leave these bare in an address. A backslash that hides a second site is caught this way too.
     private static func parse(_ address: String) -> URL? {
         let bare = CharacterSet(charactersIn: "|^`{}\"<>[]\\")
-        let whole = address.addingPercentEncoding(withAllowedCharacters: bare.inverted) ?? address
+        var whole = address.addingPercentEncoding(withAllowedCharacters: bare.inverted) ?? address
+        // A percent sign that starts no letter's code, as in `?off=100%`, and every # after the first.
+        whole = whole.replacingOccurrences(of: "%(?![0-9A-Fa-f]{2})", with: "%25", options: .regularExpression)
+        if let first = whole.firstIndex(of: "#") {
+            let after = whole.index(after: first)
+            whole = whole[..<after] + whole[after...].replacingOccurrences(of: "#", with: "%23")
+        }
         return whole.isEmpty || whole.contains(" ") ? nil : URL(string: whole)
     }
 }

@@ -3,8 +3,11 @@ import WebKit
 
 /// Shows the No connection screen, which is kept inside the app (www/offline.html), when a page can't be fetched at all. A
 /// page that answers "not found" is still the site's own. It stands in front of Capacitor's own handler and hands it the rest.
-final class NoConnection: NSObject, WKNavigationDelegate {
+final class NoConnection: InFront, WKNavigationDelegate {
     private static let screen = "capacitor://localhost/offline.html"
+
+    /// The last one the app opened. No page may open this screen itself, as an iPhone trusts it with the native parts.
+    private static var opened: URL?
 
     private let next: WKNavigationDelegate & NSObject
 
@@ -13,9 +16,14 @@ final class NoConnection: NSObject, WKNavigationDelegate {
 
     init(before next: WKNavigationDelegate & NSObject) {
         self.next = next
+        super.init(of: next)
     }
 
-    static func isScreen(_ url: URL?) -> Bool {
+    static func isOurs(_ url: URL) -> Bool {
+        url == opened
+    }
+
+    private static func isScreen(_ url: URL?) -> Bool {
         url?.absoluteString.hasPrefix(screen) ?? false
     }
 
@@ -28,19 +36,12 @@ final class NoConnection: NSObject, WKNavigationDelegate {
               let to = address.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
               let url = URL(string: Self.screen + "#" + (lost ? "still&" : "") + "to=" + to) else { return }
         lost = true
+        Self.opened = url
         web.load(URLRequest(url: url))
     }
 
     func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
         next.webView?(web, didFinish: navigation)
         if !Self.isScreen(web.url) { lost = false }
-    }
-
-    override func responds(to selector: Selector!) -> Bool {
-        super.responds(to: selector) || next.responds(to: selector)
-    }
-
-    override func forwardingTarget(for selector: Selector!) -> Any? {
-        next.responds(to: selector) ? next : super.forwardingTarget(for: selector)
     }
 }

@@ -56,9 +56,9 @@ final class Links {
         };
     }
 
-    static boolean isWeb(String address) {
-        URI uri = parse(address);
-        return uri != null && ("https".equalsIgnoreCase(uri.getScheme()) || "http".equalsIgnoreCase(uri.getScheme()));
+    /** What a game may open in its own frame, by how the address starts: the web, and pages it makes itself. */
+    static boolean mayFillAFrame(String scheme) {
+        return scheme != null && Set.of("https", "http", "about", "blob", "data").contains(scheme.toLowerCase(Locale.ROOT));
     }
 
     static boolean mayUseCamera(String origin) {
@@ -88,9 +88,16 @@ final class Links {
     /** Pages may leave these bare in an address, and `URI` takes none of them. A backslash that hides a second site is caught this way too. */
     private static final Pattern BARE = Pattern.compile("[|^`{}\"<>\\[\\]\\\\]");
 
+    /** A percent sign that starts no letter's code, as in `?off=100%`. */
+    private static final Pattern STRAY = Pattern.compile("%(?![0-9A-Fa-f]{2})");
+
     private static URI parse(String address) {
         try {
-            return new URI(BARE.matcher(address).replaceAll(bare -> String.format("%%%02X", (int) bare.group().charAt(0))));
+            String whole = STRAY.matcher(address).replaceAll("%25");
+            // Every # after the first is part of what the first one starts.
+            int first = whole.indexOf('#') + 1;
+            if (first > 0) whole = whole.substring(0, first) + whole.substring(first).replace("#", "%23");
+            return new URI(BARE.matcher(whole).replaceAll(bare -> String.format("%%%02X", (int) bare.group().charAt(0))));
         } catch (URISyntaxException error) {
             return null;
         }

@@ -41,7 +41,9 @@ createServer((request, response) => {
     case "/sheet":
       // As Ruken's sheets do: one closes when asked, and the cookie one hears the question and stays.
       return page(response, `<h1>Sheet</h1><dialog>Hello</dialog><script>const sheet = document.querySelector("dialog"); sheet.showModal();
-        if (location.search === "?stays") sheet.oncancel = event => { event.preventDefault(); document.title = "asked"; }</script>`);
+        if (location.search === "?stays") sheet.oncancel = event => { event.preventDefault(); document.title = "asked"; };
+        // As a card with words typed in it does: "Leave without saving?", and asked again, back to the words.
+        if (location.search === "?typed") sheet.oncancel = event => { event.preventDefault(); sheet.dataset.state = sheet.dataset.state === "asking" ? "typing" : "asking"; }</script>`);
     case "/ready":
       return page(response, "ready");
     default:
@@ -52,6 +54,6 @@ createServer((request, response) => {
 createServer((_, response) => page(response, `<script>
   const native = ["Capacitor", "androidBridge", "rukenApp"].filter(name => name in window);
   parent.postMessage("game has: " + (native.join() || "nothing"), "*");
-  // A game that tries to leave its frame for another app gets nowhere.
-  location.href = "intent://open/#Intent;scheme=https;end";
+  // A game that tries to leave its frame for another app gets nowhere, where a page of Ruken's own would write an email.
+  location.href = "mailto:someone@example.com";
 </script>`)).listen(GAMES, "127.0.0.1");

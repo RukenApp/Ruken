@@ -1,7 +1,7 @@
 // The No connection screen. The app opens it at `#to=<the page that didn't come>`, with `still` before it when Try again
 // found nothing, `network` when the phone lets an app open its Wi-Fi settings (an iPhone doesn't), and `asks` when the app
 // itself goes for the page again (Android, whose web view keeps the failed page as one to go back to).
-const says = new URLSearchParams(location.hash.slice(1));
+let says;
 const main = document.querySelector("main");
 const again = document.querySelector("#again");
 const network = document.querySelector("#network");
@@ -18,12 +18,27 @@ const words = all[language];
 document.documentElement.lang = language;
 for (const spot of document.querySelectorAll("[data-word]")) spot.textContent = words[spot.dataset.word];
 
-network.hidden = !says.has("network");
-if (says.has("still")) {
-  main.dataset.state = "still";
-  document.querySelector(".still").hidden = false;
+function show() {
+  says = new URLSearchParams(location.hash.slice(1));
+  const still = says.has("still");
+  network.hidden = !says.has("network");
+  main.dataset.state = still ? "still" : "off";
+  document.querySelector(".still").hidden = !still;
+  again.removeAttribute("aria-busy");
+  again.querySelector("svg").toggleAttribute("hidden", false);
+  again.querySelector(".spin").hidden = true;
+  again.querySelector("[data-word]").textContent = words.again;
+  again.focus({ focusVisible: false });
 }
-again.focus({ focusVisible: false });
+show();
+// An iPhone that failed again is still on this page, and only what follows the # changes.
+addEventListener("hashchange", show);
+
+/** In place of this screen, so Back never leads to it. Only ever to a page: an iPhone trusts this screen with its native parts. */
+function goThere() {
+  const to = says.get("to") ?? "";
+  if (/^https?:\/\//i.test(to)) location.replace(to);
+}
 
 again.onclick = () => {
   if (main.dataset.state === "trying") return;
@@ -32,9 +47,8 @@ again.onclick = () => {
   again.querySelector("svg").toggleAttribute("hidden", true);
   again.querySelector(".spin").hidden = false;
   again.querySelector("[data-word]").textContent = words.trying;
-  // In place of this screen, so Back never leads to it.
   if (says.has("asks")) location.href = "ruken-app://again";
-  else location.replace(says.get("to"));
+  else goThere();
 };
 network.onclick = () => { location.href = "ruken-app://network-settings"; };
 
