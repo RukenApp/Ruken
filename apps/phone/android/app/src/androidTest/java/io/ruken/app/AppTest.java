@@ -294,6 +294,8 @@ public class AppTest {
 
     /** A finger, as a page may only go full screen after a real press. */
     private void tapTheMiddle() {
+        // A page can be read before it's drawn, and the web view drops a press on what nobody can see yet.
+        waitFor("performance.getEntriesByName('first-contentful-paint').length", "1");
         int[] middle = new int[2];
         app.onActivity(activity -> {
             WebView web = activity.getBridge().getWebView();
