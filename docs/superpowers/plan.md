@@ -249,7 +249,15 @@ The ticks cover code on the joined branch. All production gates remain shut. Pay
 **Slice 11.5: End-to-end suite, visual audit, then the refactor** (owner, 2026-12-25 20:23 and 20:25 UTC)
 - [ ] End-to-end tests over every feature
 - [ ] A visual audit of every screen against its mockup. Each looks as identical as possible, unless it can't be made to
-- [ ] A whole-codebase refactor audit, then the refactors
+- [ ] A whole-codebase refactor audit, then the refactors. The audit is done (2026-12-29). Nothing people see changes. The refactors, in order:
+  - [x] The Worker starts with only what every request needs, and colour sets are worked out when first asked for (`staff.hook.ts`, `creators.hook.ts`, `once.ts`)
+  - [ ] One layout for all code, by a formatter (waits for the owner's yes to the new tool, and for the languages)
+  - [ ] One guard for where a request came from, who is signed in and what may be cached
+  - [ ] One helper for what screens send, its time limit and its refusals
+  - [ ] The biggest repositories (accounts, games, looks, profiles) become `store/` folders
+  - [ ] The longest functions become one handler for each kind of action, money last
+  - [ ] Sign-up, the feed and the play page keep only what they draw
+  - [ ] No files that load each other in a circle
 
 **Slice 11.6: Ruken in seven more languages** (owner, 2026-12-27 21:17 UTC; before public launch. It was in section 6 until then)
 

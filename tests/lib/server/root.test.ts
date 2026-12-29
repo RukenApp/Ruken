@@ -13,7 +13,7 @@ import { pickLegalWords } from "../../../src/lib/words/legal/index.ts";
 
 it("reads the connection address in the request that first queries the shared client", async () => {
   // Bun runs the Node client. The Worker client expects workerd to supply compiled Wasm.
-  mock.module("../../../src/lib/server/generated/prisma/client.ts", () => import("../../support/generated/prisma/client.ts"));
+  await mock.module("../../../src/lib/server/generated/prisma/client.ts", () => import("../../support/generated/prisma/client.ts"));
   const { rootOf } = await import("../../../src/lib/server/root.ts");
   const seen: string[] = [];
   const connect = spyOn(PrismaPg.prototype, "connect").mockImplementation(async function (this: PrismaPg) {

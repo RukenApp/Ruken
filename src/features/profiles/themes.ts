@@ -1,5 +1,6 @@
 // How a maker's page is coloured: the book's colours, and which of its combinations make a readable page.
 import type { PageLook } from "../../lib/ui/PageColours.svelte";
+import { once } from "../../lib/once.ts";
 import colours from "../../lib/server/colours.json" with { type: "json" };
 
 /** One of the book's colours: its name, its `#rrggbb`, and the numbers of the combinations it is in. */
@@ -76,18 +77,16 @@ export interface Theme extends Arrangement {
 /** The book has 348 combinations, numbered from 1. */
 const COMBINATION_COUNT = 348;
 
-/** Every combination that has a readable arrangement, in number order. */
-export const THEMES: readonly Theme[] = Array.from({ length: COMBINATION_COUNT }, (_, index) => {
-  const id = index + 1;
+/** The offered theme with this number, or null for anything else, a made-up number included. */
+export function offeredTheme(id: number): Theme | null {
   const combination = coloursOf(id);
   const arranged = arrange(combination);
   return arranged === null ? null : { id, colours: combination, ...arranged };
-}).filter((theme) => theme !== null);
-
-/** The offered theme with this number, or null for anything else, a made-up number included. */
-export function offeredTheme(id: number): Theme | null {
-  return THEMES.find((theme) => theme.id === id) ?? null;
 }
+
+/** Every combination that has a readable arrangement, in number order. */
+export const themes = once((): readonly Theme[] =>
+  Array.from({ length: COMBINATION_COUNT }, (_, index) => offeredTheme(index + 1)).filter((theme) => theme !== null));
 
 // Colour arithmetic shared by the app and its tests: how readable one colour is on another.
 
@@ -107,13 +106,15 @@ export function contrast(foreground: string, background: string): number {
 }
 
 export function offeredThemes() {
-  return THEMES.map(({ id }) => ({ id, look: pageLook(id) }));
+  return themes().map((theme) => ({ id: theme.id, look: lookOf(theme) }));
 }
 
 export function pageLook(themeId: number): PageLook | null {
   const theme = offeredTheme(themeId);
-  if (!theme) return null;
-  const { ground: bg, text, button: main } = theme;
+  return theme && lookOf(theme);
+}
+
+function lookOf({ ground: bg, text, button: main }: Theme): PageLook {
   // Round to the exact sRGB bytes the browser paints before checking contrast.
   const mix = (percent: number) => "#" + [1, 3, 5].map(start => {
     const from = parseInt(bg.slice(start, start + 2), 16);
