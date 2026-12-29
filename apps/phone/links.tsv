@@ -1,0 +1,52 @@
+# What each app does with an address when the site is https://ruken.io. Both apps' own tests read this file.
+# page: the page a link from elsewhere on the phone opens, or - when it isn't Ruken's.
+# where: here (the app's own window), outside (the phone's browser or another app) or nowhere, when a page goes there.
+# camera: whether a page there may ask for the camera. A tab stands between the columns.
+page	https://ruken.io/g/moss-runner	https://ruken.io/g/moss-runner
+page	https://ruken.io/g/moss-runner?from=abc#reviews	https://ruken.io/g/moss-runner?from=abc#reviews
+page	https://ruken.io/@pixel-fern	https://ruken.io/@pixel-fern
+page	https://ruken.io	https://ruken.io
+page	ruken://g/moss-runner	https://ruken.io/g/moss-runner
+page	ruken:///g/moss-runner	https://ruken.io/g/moss-runner
+page	ruken:g/moss-runner	https://ruken.io/g/moss-runner
+page	RUKEN://inbox	https://ruken.io/inbox
+page	ruken://@pixel-fern?tab=games	https://ruken.io/@pixel-fern?tab=games
+page	ruken://	https://ruken.io/
+page	ruken://https://evil.example/	https://ruken.io/https://evil.example/
+page	http://ruken.io/g/moss-runner	-
+page	https://ruken.io.evil.example/	-
+page	https://evil.example/https://ruken.io/	-
+page	https://ruken.io@evil.example/	-
+page	https://someone@ruken.io/	-
+page	https://ruken.io:8443/	-
+page	https://evil.example\@ruken.io/	-
+page	https://ruken.io\.evil.example/	-
+page	javascript:alert(1)	-
+page	not a link	-
+page		-
+where	https://ruken.io/feed	here
+where	https://verify.didit.me/session/abc	here
+where	https://github.com/apps/ruken/installations/new	here
+where	https://github.com.evil.example/	outside
+where	https://gist.github.com/	outside
+where	https://github.com:444/	outside
+where	http://github.com/	outside
+where	https://x.com/intent/post?text=hello	outside
+where	https://example.com/a|b?c=[d]	outside
+where	http://example.com/	outside
+where	mailto:?body=hello	outside
+where	sms:?&body=hello	outside
+where	tel:+15555550100	outside
+where	intent://scan/#Intent;scheme=zxing;end	nowhere
+where	market://details?id=com.example	nowhere
+where	file:///etc/hosts	nowhere
+where	content://contacts/people	nowhere
+where	javascript:alert(1)	nowhere
+where	about:blank	nowhere
+where	not a link	nowhere
+camera	https://verify.didit.me	true
+camera	https://verify.didit.me/	true
+camera	https://ruken.io	false
+camera	https://github.com	false
+camera	http://verify.didit.me	false
+camera	https://verify.didit.me.evil.example	false

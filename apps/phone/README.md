@@ -1,0 +1,39 @@
+# Ruken for phones
+
+The Android and iPhone apps (Slice 12a, [the spec](../../docs/superpowers/specs/2026-12-25-slice-11-texts-help-apps-design.md)). Each is ruken.io in the app's own window, so its screens are the site's and change with it. [Capacitor](https://capacitorjs.com) holds the window; what the app adds is small and its own:
+
+| What | Android | iPhone |
+|---|---|---|
+| Tells the site it is the app: `window.rukenApp` is `{ kind: "phone", system: "android" or "ios", version }`, on ruken.io's own pages only | `RukenPlugin` | `RukenPlugin` |
+| `ruken://g/moss-runner` and `https://ruken.io/g/moss-runner` open that page | `Links`, `RukenPlugin` | the same |
+| Other sites open in the phone's browser. The age check and GitHub stay in the app, as they lead back | `Links` | `Links` |
+| No connection, kept inside the app (`screens/`) | `RukenWebViewClient` | `NoConnection` |
+| Back always goes back; from the first page it leaves Ruken as it was | `MainActivity` | a swipe from the edge |
+| Full screen; second windows; the camera, for the age check alone | `RukenChromeClient` | Capacitor's own |
+
+A game never reaches any of it: the way in answers only ruken.io's own page, never a frame in it. `AppTest.java` proves that on a phone.
+
+`links.tsv` holds the cases for `Links`, which both apps' tests read. `www` is made, not kept: `scripts/screens.ts` fills `screens/` with the site's words, colours, letters and icons.
+
+## Build it
+
+From this folder, with Node 24, pnpm 10 and, for Android, Java 21 and the Android SDK:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm run sync android        # again after a change here or to Capacitor
+cd android && ./gradlew assembleDebug testDebugUnitTest
+adb install -r app/build/outputs/apk/debug/app-debug.apk
+```
+
+The app's tests, on the phone or emulator that `adb devices` shows: `scripts/android-tests.sh`. GitHub runs them on `main` and on a full run (`phone` in `ci.yml`).
+
+On a Mac, for iPhone: `pnpm run sync ios`, then `scripts/iphone-tests.sh`, or open `ios/App/App.xcodeproj` in Xcode.
+
+`RUKEN_SITE=<address> pnpm run sync` makes an app that opens another copy of the site. Sync again without it afterwards.
+
+## What waits
+
+- **Alerts** need a Firebase account, and on iPhone a paid Apple one.
+- **`https://ruken.io` links opening by themselves** need ruken.io to name the key the app is signed with. Until then a person can turn it on in Android's settings for Ruken, and `ruken://` links work.
+- **Buying through the stores** is step 12c. **Signing and the stores** are the paid step.

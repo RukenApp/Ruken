@@ -85,7 +85,7 @@ function fakeBin(dir: string, commands: Record<string, string>) {
   return bin;
 }
 
-const heavy = ["postgres", "stories", "journeys"];
+const heavy = ["postgres", "stories", "journeys", "phone"];
 const prTypes = ["opened", "synchronize", "reopened"];
 
 describe("ci.yml: fast PR checks and full main builds", () => {
@@ -154,6 +154,16 @@ describe("ci.yml: the app's jobs", () => {
     expect(database.run).toContain('pnpm test:pg --shard="$PIECE/2"');
   });
 
+});
+
+describe("ci.yml: the phone app", () => {
+  const phone = jobOf(ci, "phone");
+  test("builds what people get, then runs every test it has, with no secret", () => {
+    expect(step(phone, "Build the app and run its quick tests").run).toContain("./gradlew assembleRelease assembleDebug testDebugUnitTest");
+    expect(step(phone, "Run the app's tests on it").run).toContain("apps/phone/scripts/android-tests.sh");
+    expect(JSON.stringify(phone)).not.toContain("secrets.");
+    for (const one of phone.steps) expect(one["continue-on-error"]).toBeUndefined();
+  });
 });
 
 describe("ci.yml: gate", () => {
