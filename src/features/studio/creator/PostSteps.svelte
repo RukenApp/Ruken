@@ -20,7 +20,7 @@
   type Step = "pick" | "file" | "say" | "sent";
   type State = "empty" | "reading" | "going" | "ready" | "stopped" | "refused" | "failed";
   let { start, sample }: { start: Start; sample?: { step: Step; phase: State; preview?: string } } = $props();
-  const words = pickCreatorsWords(getWords().locale), { post: w } = words, { file: f } = w;
+  const { locale, common: { sentence } } = getWords(), words = pickCreatorsWords(locale), { post: w } = words, { file: f } = w;
   const initial = untrack(() => start), story = untrack(() => sample);
   let step = $state<Step>(story?.step ?? (initial.uploaded ? "say" : initial.picked ? "file" : "pick")), heading = $state<HTMLElement>();
   let query = $state(""), results = $state.raw(initial.games), looking = $state(false), missed = $state(false);
@@ -102,7 +102,7 @@
       const round = short ? Math.floor : ms > bounds.most ? Math.ceil : Math.round;
       const seconds = round(ms / 1000), minutes = Math.floor(seconds / 60);
       if (short || ms > bounds.most) {
-        problem = f.is(minutes, seconds % 60) + ". " + (short ? f.tooShort : f.tooLong);
+        problem = sentence(f.is(minutes, seconds % 60)) + " " + (short ? f.tooShort : f.tooLong);
         phase = "refused";
         return;
       }
@@ -120,7 +120,7 @@
     } catch (error) {
       if (signal.aborted) return;
       phase = error instanceof Refused ? "refused" : "failed";
-      problem = error instanceof Refused ? explain(error.message, game.name, words, bounds, writingFile) : f.failed + ". " + f.failedLine;
+      problem = error instanceof Refused ? explain(error.message, game.name, words, sentence, bounds, writingFile) : sentence(f.failed) + " " + f.failedLine;
     } finally {
       if (!signal.aborted) await giveLostFocus(() => heading);
     }
@@ -136,7 +136,7 @@
       clear();
       await show("sent");
     } catch (error) {
-      if (!signal.aborted) sendError = error instanceof Refused ? explain(error.message, game.name, words, start.bounds, false) : w.say.failed;
+      if (!signal.aborted) sendError = error instanceof Refused ? explain(error.message, game.name, words, sentence, start.bounds, false) : w.say.failed;
     } finally { sending = false; }
   }
 </script>

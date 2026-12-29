@@ -23,7 +23,6 @@
   import IconButton from "../../lib/ui/IconButton.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { makeFormat } from "../../lib/words/format.ts";
-  import { ago } from "../../lib/words/relative-time.ts";
   import ClipLine from "../../lib/ui/ClipLine.svelte";
   import ClipPlayer from "../../lib/ui/ClipPlayer.svelte";
   import Face from "../../lib/ui/Face.svelte";
@@ -50,7 +49,7 @@
   const kinds: Record<string, string> = pickMakerWords(words.locale).questions.kinds;
   const format = makeFormat({ language: words.locale, timeZone: "America/Chicago" });
   const month = new Intl.DateTimeFormat(words.locale, { month: "short", year: "numeric", timeZone: "America/Chicago" });
-  const updated = $derived(now && game.updates[0] ? copy.updated(ago(now.getTime() - game.updates[0].date.getTime())) : undefined);
+  const updated = $derived(now && game.updates[0] ? copy.updated(copy.ago(now.getTime() - game.updates[0].date.getTime())) : undefined);
   let local = $state(false);
   onMount(() => { local = true; });
   const release = $derived.by(() => {

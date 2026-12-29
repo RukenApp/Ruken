@@ -31,8 +31,8 @@
     /** The studio they work in, and what they are there. Its id is null in their own. None while nobody can have a team. */
     studio?: { id: string | null; role: TeamRole | null } | null;
   } = $props();
-  const { locale } = getWords();
-  const { studio: w, numbers } = pickMakerWords(locale);
+  const { locale, common } = getWords();
+  const { studio: w } = pickMakerWords(locale);
   const s = pickStudiosWords(locale);
   /** They only see numbers here, so nothing leads to what they can't open. */
   const looks = $derived(studio?.role === "numbers"), edits = $derived(studio?.role === "edit"), adds = $derived(!looks && !edits), c = pickChangesWords(locale);
@@ -43,8 +43,11 @@
   /** The one line of news under a game. Only an Owner hears in the inbox how a check went. */
   function newsOf({ mark, next, soon, people, waited, fixes }: GameRow) {
     if (next) return w.resume(counterOf(next).n);
-    if (mark === "live" && people !== undefined) return (soon ? w.news.wished : w.news.played)(people === null ? numbers.few : number.format(people));
-    if ((mark === "waiting" || mark === "held") && waited !== undefined) return w.news.sent(waited) + (adds ? " " + w.news.told : "");
+    if (mark === "live" && people !== undefined) {
+      if (people === null) return soon ? w.news.wishedFew : w.news.playedFew;
+      return (soon ? w.news.wished : w.news.played)(number.format(people), people);
+    }
+    if ((mark === "waiting" || mark === "held") && waited !== undefined) return common.sentence(w.news.sent(w.news.ago(waited))) + (adds ? " " + w.news.told : "");
     if (mark === "sentBack" && fixes) return w.news.fixes(fixes);
     return mark === "off" ? w.news.off : "";
   }

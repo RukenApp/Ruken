@@ -66,6 +66,8 @@ describe("release times in Central Time", () => {
 describe("localeOf", () => {
   it("joins language and country, and falls back to US English for a broken tag", () => {
     expect(localeOf({ language: "pt", country: "BR" })).toBe("pt-BR");
+    expect(localeOf({ language: "pt-BR", country: "US" })).toBe("pt-BR");
+    expect(localeOf({ language: "zh-Hans", country: "US" })).toBe("zh-Hans-US");
     expect(localeOf({ language: "fr" })).toBe("fr");
     expect(localeOf({ language: "not a tag!" })).toBe("en-US");
   });

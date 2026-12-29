@@ -1,6 +1,6 @@
 import type { RequestHandler } from "./$types";
 import { slugProblem } from "../../../../../features/games/games.ts";
-import { wantedLanguages } from "../../../../../features/shell/languages.ts";
+import { languageOfRequest } from "../../../../../features/shell/languages.ts";
 import { pageOf, storeOf } from "../../../../../features/store/store.ts";
 import { pickWords } from "../../../../../lib/words/index.ts";
 import { pickStoreWords } from "../../../../../lib/words/store/index.ts";
@@ -13,7 +13,7 @@ export const GET: RequestHandler = async ({ params, request, cookies, locals: { 
   if (slugProblem(params.slug)) return new Response(null, { status: 404, headers });
   const store = await storeOf(params.slug, viewer, buyingOf(root));
   if (!store) return new Response(null, { status: 404, headers });
-  const languages = [cookies.get("rk_lang") ?? "", ...wantedLanguages(request.headers.get("accept-language"))];
+  const languages = [languageOfRequest(request, cookies)];
   // Only a store with nothing in it names the maker, and that line isn't drawn in a game.
   return Response.json({ ...pageOf(store, "", pickStoreWords(languages), pickWords(languages).locale), line: undefined }, { headers });
 };

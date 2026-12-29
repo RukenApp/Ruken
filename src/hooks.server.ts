@@ -17,6 +17,7 @@ import { machineRoute } from "./features/shell/machine-routes.ts";
 import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
 import { environmentOf, cacheHandles, sentryOptions } from "./features/shell/errors.ts";
 import { httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
+import { languageOfRequest } from "./features/shell/languages.ts";
 import { oldAddress } from "./features/shell/old-addresses.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
 import { databasePerRequest } from "./lib/server/db.ts";
@@ -147,7 +148,14 @@ export const handle: Handle = async ({ event, resolve }) => {
   const id = event.route?.id ?? null, trip = signInPath(id, event.url.pathname);
   if (trip) hideSignIn(event);
   const location = httpsAddress(event.url) ?? oldAddress(event.url, event.request.method);
-  const response = location ? moved(location) : await serve({ event, resolve });
+  const response = location ? moved(location) : await serve({ event, resolve: (at, options) => resolve(at, {
+    ...options,
+    // The page says its own language: a screen reader speaks it, and the browser fetches that language's words (hooks.client.ts).
+    transformPageChunk: async (input) => {
+      const html = await options?.transformPageChunk?.(input) ?? input.html;
+      return html.replace("%ruken.language%", () => languageOfRequest(event.request, event.cookies));
+    },
+  }) });
   if (unlisted(event.url) || event.url.pathname.startsWith("/media/fan/")) response.headers.set("x-robots-tag", "noindex");
   if ((trip || /^\/studio\/creator(?:\/|$)/.test(id ?? event.url.pathname)) && !response.headers.has("cache-control"))
     response.headers.set("cache-control", "private, no-store");

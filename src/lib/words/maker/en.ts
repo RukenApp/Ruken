@@ -1,4 +1,6 @@
-import { ago } from "../relative-time.ts";
+import type { Counted } from "../counts.ts";
+import { agoIn } from "../relative-time.ts";
+
 const decisions = "We tell everyone on Fridays at noon New York time.";
 const videoSize = "Videos can be up to 30 MB.";
 
@@ -69,10 +71,11 @@ export const words = {
       held: "Your update is waiting for a check", off: "Off Ruken", refused: "Taken down" },
     returned: "Your update was sent back", soon: (day: string) => "Comes out " + day,
     resume: (n: number) => `Go on from question ${n}.`,
-    // The line of news under a game. How many comes in already written.
+    // The line of news under a game.
     news: {
-      played: (n: string) => `${n} people played this week`, wished: (n: string) => `${n} people wishlisted it`,
-      sent: (ms: number) => `Sent ${ago(ms)}.`, told: "We'll tell you in your Studio inbox.",
+      played: ((people) => `${people} people played this week`) as Counted, playedFew: "Fewer than 10 people played this week",
+      wished: ((people) => `${people} people wishlisted it`) as Counted, wishedFew: "Fewer than 10 people wishlisted it",
+      ago: agoIn("en", "just now"), sent: (ago: string) => `Sent ${ago}`, told: "We'll tell you in your Studio inbox.",
       fixes: (n: number) => n === 1 ? "1 small fix" : `${n} small fixes`, off: "Players' saves are kept.",
     },
     later: "Finish later", next: "Next", save: "Save", saving: "Saving…", cancel: "Cancel", back: "Back",
@@ -124,10 +127,10 @@ export const words = {
     offline: "Plays without internet", online: "Needs internet",
     see: "See it on Ruken", page: "Game page", pageHint: "About, what's new, clips, good to know",
     yours: "Make it yours", look: "Your colours, font and banner", numbers: "Numbers", testers: "Playtesters",
-    visits: "See who comes back", played: (n: string) => `${n} played this week`, invite: "Invite people to try your game",
-    off: (name: string) => "Take " + name + " off Ruken", take: "Take it off", keep: "Keep it on Ruken",
+    visits: "See who comes back", played: ((people) => `${people} played this week`) as Counted, playedFew: "Fewer than 10 played this week", invite: "Invite people to try your game",
+    off: (name: string) => "Take " + name + " off Ruken", offAsk: (name: string) => "Take " + name + " off Ruken?", take: "Take it off", keep: "Keep it on Ruken",
     offHelp: "Players can't find it or play it until you put it back. Their saves and what they bought are kept. Anyone playing right now can finish.",
-    put: "Put it back on Ruken", putHelp: "Players can find it again. If anything changed, we'll check it first.",
+    put: "Put it back on Ruken", putAsk: "Put it back on Ruken?", putHelp: "Players can find it again. If anything changed, we'll check it first.",
     throw: (name: string) => "Throw " + name + " away?", lost: "Your answers and clips are deleted. This can't be undone.",
     held: (what: string) => "Your new " + what + " is waiting for a check. Players still see the old one until then.",
     heldAll: "Players still see the old version until we check your changes.", back: "Take it back", backAll: "Take all changes back",
@@ -138,7 +141,7 @@ export const words = {
     tellFollowers: "Tell my followers",
     tellFollowersHint: (studio: string) => `It goes to the inbox of people who follow ${studio}.`,
     post: "Post an update", title: "Title", changePost: "Change this update", picture: "Add a picture", onPage: "On the page",
-    delete: "Delete this update", deleteHelp: "It comes off the page at once.", body: "Tell players what changed. Keep it short.",
+    delete: "Delete this update", deleteAsk: "Delete this update?", deleteHelp: "It comes off the page at once.", body: "Tell players what changed. Keep it short.",
     rotating: "The feed takes turns with your clips. Use upright clips for phones and wide clips for computers.",
     minutes: (n: number) => n + " min", comparison: "Change from the previous period",
   },
@@ -367,7 +370,7 @@ export const words = {
   },
   inFeed: {
     title: "In the feed", playing: "Playing now", off: "Off. Turn it on to show how many are playing beside the name.",
-    on: (people: string) => `On. ${people} playing now. When fewer than 10 are playing, the mark hides.`,
+    on: ((people) => `On. ${people} playing now. When fewer than 10 are playing, the mark hides.`) as Counted,
     few: "On. Fewer than 10 playing now, so the mark hides.", unknown: "On. We couldn't count who's playing just now.",
   },
 } as const;

@@ -53,7 +53,7 @@
   <button
     type="button"
     class="frame" class:wide
-    aria-label="{words.crop.label}. {words.crop.move}"
+    aria-label="{words.common.sentence(words.crop.label)} {words.crop.move}"
     aria-pressed={moving}
     data-pad-scope={moving ? "" : undefined}
     onkeydown={nudge}

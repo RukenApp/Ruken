@@ -49,13 +49,13 @@
   let discard = $state(untrack(() => confirm === "throw-away"));
   let put = $state(false);
   const { locale } = getWords();
-  const { rooms: r, studio: w, social, numbers } = pickMakerWords(locale);
+  const { rooms: r, studio: w, social } = pickMakerWords(locale);
   const { store: selling, achievements, kit } = pickSellingWords(locale);
   const { list: versions } = pickVersionWords(locale);
   const t = pickTryWords(locale);
   const whole = new Intl.NumberFormat(locale), score = new Intl.NumberFormat(locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const base = $derived("/make/" + game.slug);
-  const visits = $derived(played === undefined ? r.visits : r.played(played === null ? numbers.few : whole.format(played)));
+  const visits = $derived(played === undefined ? r.visits : played === null ? r.playedFew : r.played(whole.format(played), played));
   const view = $derived(game.state === "taken_down" ? "down" : game.state === "taken_off" ? "off"
     : game.state === "waiting" ? "waiting" : game.soon ? "soon" : "live");
   const sells = $derived(["bag", selling.title, !store ? selling.failed : store.closed ? selling[store.closed] : selling.tile(store.selling, store.waiting), base + "/store"] as const);

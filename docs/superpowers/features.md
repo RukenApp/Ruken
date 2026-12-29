@@ -32,6 +32,9 @@ One line per journey: what a person does, and the test that proves it, written `
 - The browser's language picks the words, and a language Ruken lacks gets English: `tests/lib/words/languages.test.ts` › `gives English when nothing is asked for or nothing matches`
 - A new language is one new file, picked with no other change: `tests/lib/words/languages.test.ts` › `is picked by the app's own index with no other change`
 - A language file that misses a word fails the type check: `tests/lib/words/languages.test.ts` › `fails a language file that misses a key en.ts has`
+- A browser downloads English and the page's own language, never the others: `tests/lib/words/languages.test.ts` › `brings English with the page, and another language only when the page is in it`
+- A person gets the language they asked for as another country writes it, and Traditional Chinese readers get their next language: `tests/lib/words/languages.test.ts` › `gives %p the words in %p`
+- A number takes the form its language has for it, and "2 days ago" and country names come in that language: `tests/lib/words/grammar.test.ts` › `gives a Russian number the form it takes`
 - The Language card lists installed translations. Only English ships today.
 
 ## No connection (slice 1)
@@ -709,7 +712,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - While our own data doesn't answer, Set up doesn't say that a report or a new picture still gets through: `tests/stories/set-up.pw.ts`.
 - Set up turns joining, sending games, the AI game checker, the AI's send-backs and its hiding of reported posts off for everyone with a reason, and back on with one more press. Joining, and buying since Slice 9, come back only with a second yes, asked for in Set up and answered there or on the Desk: `tests/features/staff/switches.pg.ts` and `tests/stories/set-up.pw.ts`.
 - The four switches for new posts start off and are the Owner's alone. Each says what it still waits for, and refuses until that is there. Hiding before 28 days are over, or before staff agreed with 48 of the last 50, takes a reason, and turning off the checks turns off the others: `tests/features/staff/switches.pg.ts` and `tests/stories/set-up.pw.ts`.
-- With joining off, the sign-up card says so, for someone who has their code too. With new games off, nobody sends a game or a new version from Studio, the API, `npx ruken` or an AI tool, and a send that is still fetching files stops too: `tests/features/staff/switches.pg.ts`, `tests/features/gamefiles/pull.pg.ts` and `tests/api/v1-cli.pg.ts`. An unchanged game can still be put back, and a maker can still ask us to look again.
+- With joining off, the sign-up card says so, for someone who has their code too. With new games off, nobody sends a game or a new version from Studio, the API, `npx @ruken/cli` or an AI tool, and a send that is still fetching files stops too: `tests/features/staff/switches.pg.ts`, `tests/features/gamefiles/pull.pg.ts` and `tests/api/v1-cli.pg.ts`. An unchanged game can still be put back, and a maker can still ask us to look again.
 - Is everything working says how each part of Ruken is by the kind of service that answers, and never a key: `tests/features/staff/ask-rooms.test.ts`.
 
 ### K. The team
@@ -782,13 +785,13 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 ### K1. Making extras in the terminal and the API
 
-- No journey changes: Studio's room comes with K2. A maker lists, adds, changes, takes out, puts back and deletes extras, and sends them for a check, with `npx ruken extras`, its AI tools and the API: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- No journey changes: Studio's room comes with K2. A maker lists, adds, changes, takes out, puts back and deletes extras, and sends them for a check, with `npx @ruken/cli extras`, its AI tools and the API: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
 - Only for their own game, 20 at most, one code each also when two are added at once, and a change stays beside what players see: `tests/features/store/making.pg.ts`.
 - Every picture is cleaned. One that waits is for its maker and staff only, and an accepted one is for all. The same file.
 
 ### L1. Making achievements in the terminal and the API
 
-- No journey changes: Studio's room comes with L2. A maker lists, adds, changes, retires and deletes achievements, and sends them for a check, with `npx ruken achievements`, its AI tools and the API. Retiring asks for its code first. In production none is sent until Privacy covers what players earn, and Ruken says so: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- No journey changes: Studio's room comes with L2. A maker lists, adds, changes, retires and deletes achievements, and sends them for a check, with `npx @ruken/cli achievements`, its AI tools and the API. Retiring asks for its code first. In production none is sent until Privacy covers what players earn, and Ruken says so: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
 - Only for their own game, 100 at most besides retired ones, one code each among new, live and retired ones, and a change stays beside what players see. An answer that is what is there already saves nothing, so one that waits keeps its place. Whoever earned a retired one keeps it, and nobody new can earn it: `tests/features/kit/making.pg.ts`.
 
 ### M1a. The answer about an extra or an achievement
@@ -1087,7 +1090,7 @@ These would change the books that every other journey reads, so their journeys r
 
 ### K2. Money in the terminal and the API
 
-- No journey changes. Whoever's key it is reads their own money, a statement and who shares, with `npx ruken money`, its AI tools and the API, and never anyone else's: `tests/api/v1-money.pg.ts`. The commands and the tools ask the same, and none of them, nor a route, changes who gets money or where it goes: `tests/packages/ruken-parity.test.ts`.
+- No journey changes. Whoever's key it is reads their own money, a statement and who shares, with `npx @ruken/cli money`, its AI tools and the API, and never anyone else's: `tests/api/v1-money.pg.ts`. The commands and the tools ask the same, and none of them, nor a route, changes who gets money or where it goes: `tests/packages/ruken-parity.test.ts`.
 - What it says in each state, from the same words as the pages, why someone's share waits, and that it is shut while the pages are: `tests/features/studio/money-told.test.ts` and `tests/features/money/money-routes.test.ts`.
 - A computer that was let in before money opened reads none of it, and the page that lets one in says that it can: `tests/features/money/adapters.test.ts`, `tests/features/accounts/computer-keys.pg.ts` and `tests/stories/looks.pw.ts`.
 - `page set address` says that the Bring a fan link changes with it: `tests/api/v1-cli.pg.ts`.

@@ -148,7 +148,7 @@
     ],
     "output": [
       {
-        "out": "Started Moon Run. Its address is moon-run. Next: npx ruken set moon-run line \"<what it is, in one line>\""
+        "out": "Started Moon Run. Its address is moon-run. Next: npx @ruken/cli set moon-run line \"<what it is, in one line>\""
       }
     ]
   },
@@ -168,7 +168,7 @@
     ],
     "output": [
       {
-        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+        "out": "Saved. See Moon Run with: npx @ruken/cli game moon-run"
       },
       {
         "out": "It is waiting for review."
@@ -191,7 +191,7 @@
     ],
     "output": [
       {
-        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+        "out": "Saved. See Moon Run with: npx @ruken/cli game moon-run"
       },
       {
         "out": "It is waiting for review."
@@ -214,7 +214,7 @@
     ],
     "output": [
       {
-        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+        "out": "Saved. See Moon Run with: npx @ruken/cli game moon-run"
       },
       {
         "out": "It is waiting for review."
@@ -237,7 +237,7 @@
     ],
     "output": [
       {
-        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+        "out": "Saved. See Moon Run with: npx @ruken/cli game moon-run"
       },
       {
         "out": "It is waiting for review."
@@ -260,7 +260,7 @@
     ],
     "output": [
       {
-        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+        "out": "Saved. See Moon Run with: npx @ruken/cli game moon-run"
       },
       {
         "out": "It is waiting for review."
@@ -283,7 +283,7 @@
     ],
     "output": [
       {
-        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+        "out": "Saved. See Moon Run with: npx @ruken/cli game moon-run"
       },
       {
         "out": "It is waiting for review."
@@ -306,7 +306,7 @@
     ],
     "output": [
       {
-        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+        "out": "Saved. See Moon Run with: npx @ruken/cli game moon-run"
       },
       {
         "out": "It is waiting for review."
@@ -329,7 +329,7 @@
     ],
     "output": [
       {
-        "out": "Saved. See Moon Run with: npx ruken game moon-run"
+        "out": "Saved. See Moon Run with: npx @ruken/cli game moon-run"
       },
       {
         "out": "It is waiting for review."
@@ -356,7 +356,7 @@
         "err": "Sending run.mp4 (0.0 MB)"
       },
       {
-        "out": "Added. Moon Run's upright video is in. See it with: npx ruken game moon-run"
+        "out": "Added. Moon Run's upright video is in. See it with: npx @ruken/cli game moon-run"
       }
     ]
   },
@@ -380,7 +380,7 @@
         "err": "Sending run.webm (0.0 MB)"
       },
       {
-        "out": "Sent. Moon Run's new wide video waits for review. See it with: npx ruken game moon-run"
+        "out": "Sent. Moon Run's new wide video waits for review. See it with: npx @ruken/cli game moon-run"
       }
     ]
   },
@@ -478,7 +478,7 @@
         "prompt": "Type yes to agree, or anything else to stop:"
       },
       {
-        "out": "Thank you. You have agreed. Now send it: npx ruken send moon-run"
+        "out": "Thank you. You have agreed. Now send it: npx @ruken/cli send moon-run"
       }
     ]
   },
@@ -498,7 +498,7 @@
     ],
     "output": [
       {
-        "out": "Sent. Moon Run waits for review. See it with: npx ruken game moon-run"
+        "out": "Sent. Moon Run waits for review. See it with: npx @ruken/cli game moon-run"
       }
     ]
   },
@@ -518,7 +518,7 @@
     ],
     "output": [
       {
-        "out": "Sent. Moon Run's new version waits for review. See it with: npx ruken game moon-run"
+        "out": "Sent. Moon Run's new version waits for review. See it with: npx @ruken/cli game moon-run"
       }
     ]
   },
@@ -590,7 +590,7 @@
         "prompt": "Type the game's name (Moon Run) to go on:"
       },
       {
-        "out": "Moon Run is off Ruken. Put it back with: npx ruken put-back moon-run"
+        "out": "Moon Run is off Ruken. Put it back with: npx @ruken/cli put-back moon-run"
       }
     ]
   },
@@ -610,7 +610,7 @@
     ],
     "output": [
       {
-        "out": "Put back. Moon Run waits for review. See it with: npx ruken game moon-run"
+        "out": "Put back. Moon Run waits for review. See it with: npx @ruken/cli game moon-run"
       }
     ]
   },
@@ -693,7 +693,7 @@
     ],
     "output": [
       {
-        "out": "GitHub is connected. Ruken can see 1 game folder. See them with: npx ruken repos"
+        "out": "GitHub is connected. Ruken can see 1 game folder. See them with: npx @ruken/cli repos"
       }
     ]
   },
@@ -727,7 +727,7 @@
         "err": "Waiting for you to finish on GitHub..."
       },
       {
-        "out": "Connected. Ruken can see 1 game folder on GitHub. See them with: npx ruken repos"
+        "out": "Connected. Ruken can see 1 game folder on GitHub. See them with: npx @ruken/cli repos"
       }
     ]
   },

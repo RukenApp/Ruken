@@ -54,7 +54,7 @@
   function display(value: Figure, time = false, percent = false) {
     return typeof value === "string" ? value : time ? r.minutes(Math.round(value / 60000)) : value.toLocaleString(locale) + (percent ? "%" : "");
   }
-  const people = (value: Figure) => typeof value === "number" ? deep.people(display(value)) : value;
+  const people = (value: Figure) => typeof value === "number" ? deep.people(display(value), value) : value;
   const awardOf = (award: NonNullable<Award>) =>
     typeof award === "string" ? award : award.percent === null ? award.name : award.name + " · " + display(award.percent, false, true);
   /** The change from the days before, and in the first card also what it is a change from. */
@@ -90,7 +90,7 @@
 {#snippet row({ name, people, stopped }: ReportedRow, facts: (string | null)[])}
   {@const line = [...facts, stopped ? kit.stopped : null].filter(fact => fact !== null).join(" · ")}
   <div class="group">
-    <div class="split">{name}<b>{typeof people === "number" ? said.people(display(people)) : people}</b></div>
+    <div class="split">{name}<b>{typeof people === "number" ? said.people(display(people), people) : people}</b></div>
     {#if line}<span class="hint">{line}</span>{/if}
   </div>
 {/snippet}
@@ -169,7 +169,7 @@
             {:else}<span>{short.format(new Date(chart.days[0]!.day))}</span><span>{short.format(new Date(chart.days.at(-1)!.day))}</span>{/if}
           </div>
         </div>
-        {#if chart.best}<p class="hint">{deep.best(dayName(chart.best.day), display(chart.best.people))}</p>{/if}
+        {#if chart.best}<p class="hint">{deep.best(dayName(chart.best.day), display(chart.best.people), chart.best.people)}</p>{/if}
         <details>
           <summary>{deep.everyDay}</summary>
           <ul class="every">
@@ -218,7 +218,7 @@
           <h2>{deep.money.title}</h2>
           <ul class="hbars">
             {#each money as { id, name, cents, sold } (id)}
-              {@render bar(name, cents, { of: Math.max(1, money[0]!.cents), says: cash(cents, locale), hint: sold === null ? deep.money.poolLine : store.sold(display(sold)) })}
+              {@render bar(name, cents, { of: Math.max(1, money[0]!.cents), says: cash(cents, locale), hint: sold === null ? deep.money.poolLine : store.sold(display(sold), sold) })}
             {/each}
           </ul>
           <p class="hint">{deep.money.rule}</p>
@@ -256,7 +256,7 @@
           <div class="panel group" data-reported="events">
             <h2>{said.events}</h2>
             {#each reported.events as event (event.id)}
-              {@render row(event, [event.times === null ? null : said.times(display(event.times))])}
+              {@render row(event, [event.times === null ? null : said.times(display(event.times), Number(event.times))])}
             {/each}
           </div>
         {/if}

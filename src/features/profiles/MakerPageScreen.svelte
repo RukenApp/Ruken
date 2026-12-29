@@ -249,19 +249,19 @@
         <div class="counts" bind:this={counts}>
           {#each ["followers", "following"] as const as kind (kind)}
             {#if !reads}
-              <span><b>{profile.counts[kind]}</b> {people.follows[kind]}</span>
+              <span><b>{profile.counts[kind].toLocaleString(words.locale)}</b> {people.follows[kind](profile.counts[kind])}</span>
             {:else}
               <button type="button" data-list={kind} aria-haspopup="dialog" onclick={() => list = kind}>
-                <b>{profile.counts[kind]}</b> <span>{people.follows[kind]}</span>
+                <b>{profile.counts[kind].toLocaleString(words.locale)}</b> <span>{people.follows[kind](profile.counts[kind])}</span>
               </button>
             {/if}
           {/each}
           {#if view === "maker" && profile.games.length}
-            <span><b>{profile.games.length}</b> {m.games}</span>
+            <span><b>{profile.games.length.toLocaleString(words.locale)}</b> {m.gameCount(profile.games.length)}</span>
           {:else if reads && profile.sections.includes("reviews")}
-            <button type="button" onclick={showReviews}><b>{profile.counts.reviews}</b> <span>{people.page.reviews}</span></button>
+            <button type="button" onclick={showReviews}><b>{profile.counts.reviews.toLocaleString(words.locale)}</b> <span>{people.page.reviewCount(profile.counts.reviews)}</span></button>
           {:else}
-            <span><b>{profile.counts.reviews}</b> {people.page.reviews}</span>
+            <span><b>{profile.counts.reviews.toLocaleString(words.locale)}</b> {people.page.reviewCount(profile.counts.reviews)}</span>
           {/if}
         </div>
       </div>
@@ -296,7 +296,7 @@
                     <div class="link" data-check={link.check.state}>
                       <b>{link.title}</b>
                       {#if link.check.state === "held"}{@render held()}
-                      {:else}<small>{copy.checks.link}. {copy.checks.linkReasons[link.check.reason]}</small>{/if}
+                      {:else}<small>{words.common.sentence(copy.checks.link)} {copy.checks.linkReasons[link.check.reason]}</small>{/if}
                     </div>
                   {:else}
                     <a class="link" href={resolve("/out/[link]", { link: link.id })} data-sveltekit-reload>
