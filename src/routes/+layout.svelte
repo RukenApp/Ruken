@@ -7,6 +7,7 @@
   import Toast from "../lib/ui/Toast.svelte";
   import type { Snippet } from "svelte";
   import "../lib/ui/tokens.css";
+  import "../lib/ui/letters.css";
   import { setWords } from "../lib/ui/words.ts";
   import { pickWords } from "../lib/words/index.ts";
   import Frame from "../features/shell/Frame.svelte";

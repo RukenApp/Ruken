@@ -95,6 +95,56 @@ async function measureControls(page: Page, viewport: boolean): Promise<string[]>
   }, { selector: CONTROLS, viewport });
 }
 
+/** Words that run out of the button or field they are in, past the screen's edge, over other words, or are cut short; each in words. */
+export async function wordsThatDontFit(page: Page): Promise<string[]> {
+  return page.evaluate((controls) => {
+    const found = new Set<string>(), card = [...document.querySelectorAll("dialog:modal")].at(-1);
+    const lines: { el: HTMLElement; text: string; boxes: DOMRect[] }[] = [];
+    const walk = document.createTreeWalker(card ?? document.body, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const node = walk.currentNode, el = node.parentElement!, text = node.textContent!.trim();
+      if (!text || el.closest("script, style, svg, [inert]") || !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      let boxes = [...range.getClientRects()].filter(({ width, height }) => width > 1 && height > 1);
+      if (!boxes.length) continue;
+      const said = `"${text.slice(0, 40)}"`, own = getComputedStyle(el);
+      // Words for a screen reader alone sit in a box of one pixel.
+      let hidden = false, slides = false, cut = false;
+      for (let at: Element | null = el; at && at !== document.body; at = at.parentElement) {
+        const look = getComputedStyle(at), box = at.getBoundingClientRect();
+        if (look.display === "contents") continue;
+        if (box.width <= 2 || box.height <= 2) hidden = true;
+        // What a list has scrolled away isn't on the screen.
+        if (/auto|scroll/.test(look.overflowY)) boxes = boxes.filter(({ top, bottom }) => bottom > box.top + 1 && top < box.bottom - 1);
+        if (/auto|scroll/.test(look.overflowX) && at.scrollWidth > at.clientWidth) slides = true;
+        if (!slides && /hidden|clip/.test(look.overflowX) && boxes.some(({ left, right }) => left < box.left - 1 || right > box.right + 1)) cut = true;
+        if (/hidden|clip/.test(look.overflowY) && !/auto|scroll/.test(look.overflowY) && boxes.some(({ bottom, height }) => bottom > box.bottom + height * 0.4)) cut = true;
+        // A picture button's word stands under it, with no edge of its own to run over.
+        const drawn = look.backgroundImage !== "none" || look.backgroundColor !== "rgba(0, 0, 0, 0)" || look.boxShadow !== "none" || look.borderTopWidth !== "0px";
+        if (at.matches(controls) && drawn && !cut && boxes.some(one => one.left < box.left - 1 || one.right > box.right + 1 || one.top < box.top - 3 || one.bottom > box.bottom + 3))
+          found.add(`${said} runs out of its button`);
+      }
+      if (hidden || !boxes.length) continue;
+      if (cut) found.add(`${said} is cut short`);
+      else if (!slides && boxes.some(({ left, right }) => left < -1 || right > innerWidth + 1)) found.add(`${said} runs past the screen's edge`);
+      if (!cut && !slides && own.position !== "absolute") lines.push({ el, text: said, boxes });
+    }
+    for (let i = 0; i < lines.length; i++)
+      for (let j = i + 1; j < lines.length; j++) {
+        const a = lines[i]!, b = lines[j]!;
+        // Only words laid out side by side in one place: a bar over a page is meant to be over it.
+        if (a.el.offsetParent !== b.el.offsetParent) continue;
+        if (a.boxes.some(one => b.boxes.some(two =>
+          Math.min(one.right, two.right) - Math.max(one.left, two.left) > 2
+            // A line's box is taller than its letters, so tight lines share some of it.
+            && Math.min(one.bottom, two.bottom) - Math.max(one.top, two.top) > Math.min(one.height, two.height) * 0.4)))
+          found.add(`${a.text} and ${b.text} are over each other`);
+      }
+    return [...found];
+  }, CONTROLS);
+}
+
 /** How far in from what its tile holds each tile's title starts, in pixels. 0 is lined up. */
 export async function tileTitleOffsets(page: Page): Promise<number[]> {
   return page.locator(".tile").evaluateAll((all) => all.map((tile) =>

@@ -93,10 +93,10 @@
 <Story asChild name="HeldPage, closed and looked again"><HeldPage {leaving} until={null} reason="fraud" look="kept" onhelp={() => {}} /></Story>
 
 <Story asChild name="SiteFoot"><Stage><SiteFoot /></Stage></Story>
-<Story asChild name="LongRead, Privacy"><Stage><LongRead {...reading} /></Stage></Story>
+<Story asChild name="LongRead, Privacy"><Stage><LongRead lang="en" {...reading} /></Stage></Story>
 <Story asChild name="LongRead, draft">
   <PageHead title={privacy.title} description={privacy.short[0]} path="/privacy" />
   <Stage>
-    <LongRead {...reading} draft={site.draft} />
+    <LongRead lang="en" {...reading} draft={site.draft} />
   </Stage>
 </Story>

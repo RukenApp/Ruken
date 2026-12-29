@@ -91,7 +91,7 @@
   const stateOf = (key: keyof Choices) => (which !== key ? "rest" : now === "sending" ? "saving" : now === "failed" ? "failed" : "rest");
 </script>
 
-<div bind:this={list} class="choices" role="group" aria-label={words.cookiePage.choices.title} data-state={now}>
+<div bind:this={list} class="choices" lang={words.locale} role="group" aria-label={words.cookiePage.choices.title} data-state={now}>
   <div class="always">
     <span class="words"><b>{words.cookiePage.working.title}</b><small>{words.cookiePage.working.line}</small></span>
     <span class="on">{words.cookiePage.working.always}</span>

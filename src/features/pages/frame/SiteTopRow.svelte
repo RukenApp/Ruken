@@ -33,13 +33,13 @@
 <style>
   .top { position: sticky; top: 0; z-index: var(--layer-top); display: flex; align-items: center; gap: var(--space-2); min-height: var(--site-row); padding: 0 var(--edge); border-bottom: var(--thin-line) solid var(--site-line); background: var(--pg-bg); }
   .top > :global(*) { flex: none; }
-  .where { flex: 1 1 0; min-width: 0; }
+  .where { flex: 1 1 0; min-width: min-content; }
   a { display: inline-flex; align-items: center; min-height: var(--target-small); border-radius: var(--radius-chip); color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); text-decoration: none; }
-  .signin { padding: 0 var(--space-3); }
+  .top > .signin { flex: 0 1 auto; padding: 0 var(--space-3); text-align: center; }
   .top :global(.wordmark) { font-size: 1.75rem; }
   .top :global(:is(.lang, .padq, .round)) { width: var(--target-small); min-width: 0; height: var(--target-small); min-height: 0; }
   .top :global(.icon) { width: var(--icon-small); height: var(--icon-small); }
-  @media (max-width: 37.5rem) and (orientation: portrait) { .top { gap: var(--space-1); } .top :global(.wordmark) { font-size: min(1.625rem, 8vw); } .signin { padding-inline: var(--space-2); } }
+  @media (max-width: 37.5rem) and (orientation: portrait) { .top { gap: var(--space-1); } .top :global(.wordmark) { font-size: min(1.625rem, 8vw); } .top > .signin { padding-inline: var(--space-2); } }
   /* Words at twice their size leave a phone no room for Sign in. The menu has it too. */
   @media (max-width: 15rem) { .signin { display: none; } }
 </style>

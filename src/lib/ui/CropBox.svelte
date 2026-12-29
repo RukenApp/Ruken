@@ -93,5 +93,5 @@
   .frame { width: var(--crop-size); aspect-ratio: 1; padding: 0; border: 0; overflow: hidden; border-radius: var(--radius-round); corner-shape: var(--corner-round); background: var(--felt-deep); box-shadow: 0 0 0 var(--ring-width) var(--chalk); touch-action: none; cursor: grab; }
   .frame.wide { width: 100%; aspect-ratio: 3; border-radius: var(--radius-box); }
   img { display: block; width: 100%; height: 100%; object-fit: cover; transform-origin: center; user-select: none; }
-  .row { display: flex; gap: var(--space-3); }
+  .row { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); }
 </style>

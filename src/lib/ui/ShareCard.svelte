@@ -233,7 +233,7 @@
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .ways { grid-template-columns: repeat(8, minmax(0, 1fr)); }
   }
-  .way { display: grid; justify-items: center; gap: var(--space-2); min-height: var(--target); padding: 0; border: 0; border-radius: var(--radius-field); background: none; color: var(--chalk); font: var(--weight-strong) var(--text-sm) / 1.2 var(--font-text); cursor: pointer; }
+  .way { display: grid; justify-items: center; gap: var(--space-2); min-height: var(--target); padding: 0; border: 0; border-radius: var(--radius-field); background: none; color: var(--chalk); font: var(--weight-strong) var(--text-sm) / 1.2 var(--font-text); overflow-wrap: anywhere; cursor: pointer; }
   .mark { display: grid; place-items: center; width: var(--menu-item); height: var(--menu-item); border-radius: var(--radius-round); background: var(--chalk); color: var(--felt-deep); font-size: var(--text-lg); }
   .way[data-app="x"] .mark { box-shadow: inset 0 0 0 var(--line) var(--quiet-line); }
   @media (max-width: 37.5rem) and (orientation: portrait) {

@@ -232,7 +232,8 @@
   .arrow { fill: var(--felt-deep); }
   .r { display: flex; gap: var(--space-2); }
   .k { flex: 1 1 0; display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1); min-width: 0; min-height: var(--key-height); padding: 0; border: 0; border-radius: var(--radius-chip); background: var(--key); color: var(--chalk); font: var(--weight-strong) var(--text-lg) / 1 var(--font-text); cursor: pointer; }
-  .job { flex-grow: 1.6; font-size: var(--text-sm); }
+  .job { flex-grow: 1.6; min-width: min-content; font-size: var(--text-sm); }
+  .job:not(:lang(en)) { padding: 0 var(--space-1); }
   .space { flex-grow: 5; }
   .ok, .on { background: var(--key-on); }
   /* Ten keys across leave Delete no room for its word on an upright phone: its picture says it, and its name is read. */

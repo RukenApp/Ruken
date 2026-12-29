@@ -8,6 +8,8 @@
 
 <style>
   .pill { display: inline-flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border-radius: var(--radius-chip); background: var(--felt); color: var(--sage); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); white-space: nowrap; }
+  /* Two lines rather than past its row's edge. */
+  .pill:not(:lang(en)) { white-space: normal; }
   .live { background: var(--done); color: var(--chalk); }
   .waiting { background: var(--felt-deep); color: var(--pay-light); }
   .sentBack, .held { background: var(--felt-deep); color: var(--coral); }
