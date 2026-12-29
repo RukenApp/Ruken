@@ -249,13 +249,20 @@ test("a page leaves the screen it fills before it goes, and a game's frame takes
   await new Promise(done => setTimeout(done, 1_500));
   assert.equal(await inPage("return location.pathname + location.search + !!document.fullscreenElement"), "/feed?tab=freshtrue");
   assert.equal(outside().length, before);
+  // An older web view has no `navigation`, so only the frames were tried there.
   if (await inPage("return !('navigation' in window)")) return void await inPage("await document.exitFullscreen()");
   await inPage(`const leaves = document.exitFullscreen.bind(document); document.exitFullscreen = () => { sessionStorage.setItem("left", "first"); return leaves(); }`);
   await leave(`location.assign("/feed?tab=left")`);
   await at("/feed?tab=left");
   assert.equal(await inPage("return sessionStorage.getItem('left')"), "first");
-  await leave(`location.assign("/feed?tab=fresh")`);
-  await at("/feed?tab=fresh");
+  // A page that can't leave the screen still goes.
+  for (const fails of ["Promise.reject(new Error())", "new Promise(() => {})"]) {
+    await press("document.documentElement.requestFullscreen()");
+    await until("full screen", () => inPage("return !!document.fullscreenElement"));
+    const to = fails.startsWith("new") ? "fresh" : "stuck";
+    await leave(`document.exitFullscreen = () => ${fails}; location.assign("/feed?tab=${to}")`);
+    await at(`/feed?tab=${to}`);
+  }
 });
 
 test("a file goes to Downloads and never over another", { timeout: LONG }, async () => {
