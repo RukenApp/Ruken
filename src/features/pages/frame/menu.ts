@@ -25,6 +25,7 @@ export function publicMenu({ menu: w }: PublicWordsShape): PublicMenu {
         { label: w.about, href: "/about" },
         { label: w.news, href: "/news" },
         { label: w.press, href: "/press" },
+        { label: w.apps, href: "/apps" },
       ] },
       { label: w.smallPrint, links: [
         { label: w.terms, href: "/terms" },

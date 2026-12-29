@@ -1304,6 +1304,16 @@ The gates are shut in production. The journeys use preview games, channels and m
 - What the server draws, and that each of the eight games has its two drawings and its line: `tests/features/pages/home.test.ts`.
 - Play on the first screen, the card that asks a visitor to sign in, the clip, keys and a gamepad: `tests/stories/home.pw.ts`.
 
+### Get the apps
+
+What it gives out and how: [app-downloads.md](app-downloads.md). The page is `src/features/pages/apps/`, on `src/routes/(public)/apps`.
+
+- `tests/journeys/apps.pw.ts` › `a stranger goes from Home to Get the apps, and picks another device`
+- `tests/journeys/apps.pw.ts` › `only a listed file has an address, and it comes as a file to keep`
+- `tests/journeys/apps.pw.ts` › `Get the apps fits every size, and a phone with words at twice their size`
+- Every device's button and steps, an iPad, Ruken's own apps and a device with no file yet: `tests/stories/apps.pw.ts`.
+- Which device a browser is on, and that each listed file says its version, size and SHA-256: `tests/features/pages/apps.test.ts`.
+
 ## Playing from the terminal
 
 - No journey changes, as no page does. Someone finds games, likes, saves, reposts, follows, reviews, talks, asks a maker, shares with friends, reads their inbox and library, and changes their settings with `npx @ruken/cli`. Each runs the site's own address as that person, so its rules and limits are the site's: `tests/api/v1-player.pg.ts`.

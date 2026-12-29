@@ -6,7 +6,7 @@ export const words = {
     name: "メイン", open: "メニュー", close: "メニューを閉じる",
     explore: "見てまわる", home: "ホーム", choose: "ゲームの選び方", makers: "制作者の方へ", more: "その他",
     help: "ヘルプ", makerHelp: "制作者向けヘルプ",
-    ruken: "Ruken", about: "Rukenについて", news: "ニュース", press: "プレスキット",
+    ruken: "Ruken", about: "Rukenについて", news: "ニュース", press: "プレスキット", apps: "アプリを入手",
     smallPrint: "規約など", terms: "利用規約", privacy: "プライバシー", cookies: "クッキー", agreement: "制作者規約",
   },
   join: {
@@ -54,6 +54,7 @@ export const words = {
         { when: "ずっと", price: "無料、ログイン不要", line: "Rukenが作るゲームです（公開後）。アカウントもメンバーシップも、ずっと必要ありません。" },
       ],
     },
+    apps: { title: "アプリを入手", line: "Rukenはブラウザで使えます。お好みでアプリもどうぞ。" },
     promises: {
       label: "Rukenの約束",
       list: [
