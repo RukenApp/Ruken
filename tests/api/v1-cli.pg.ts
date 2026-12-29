@@ -1574,11 +1574,18 @@ it("takes one answer at a time for a live game from before the questions, and sa
     const dir = mkdtempSync(join(tmpdir(), "ruken-floor-")), zip = join(dir, "floor.zip");
     writeFileSync(zip, await zipOf([{ path: "index.html", content: "<p>Up" }]));
     expect(await cli("files", "old-floor", "preview-maker/star-quest")).toMatchObject(refused);
+    expect(await cli("files", "old-floor", "preview-maker/sample-game")).toMatchObject(refused);
     expect(await cli("files", "old-floor", zip)).toMatchObject(refused);
     expect(await cli("set", "old-floor", "websites", "far.test")).toMatchObject({ code: 1, err: "Answer every question first.\n" });
     rmSync(dir, { recursive: true });
     expect(await db.prisma.game.findUniqueOrThrow({ where: { id: gameId } })).toEqual(waiting);
     expect(await db.prisma.gamePull.count({ where: { gameId } })).toBe(1);
+    // With nothing waiting they come in unsent, and a new banner doesn't take them along.
+    await db.prisma.game.update({ where: { id: gameId }, data: { pendingSince: null, pendingPullId: null, heldAnswers: {} } });
+    expect(await cli("files", "old-floor", "preview-maker/star-quest")).toMatchObject({ code: 0 });
+    const banner = () => dispatch(new Request(url + "/look/banner", { method: "PUT", body: Buffer.from(bytes), headers: { authorization, "content-type": "image/png", "content-length": String(bytes.length) } }));
+    expect((await banner()).status).toBe(200);
+    expect(await db.prisma.game.findUniqueOrThrow({ where: { id: gameId } })).toMatchObject({ pendingSince: null, pendingPullId: expect.not.stringContaining(pull.id), heldBannerKey: expect.any(String) });
   } finally {
     await server.stop(true);
   }
