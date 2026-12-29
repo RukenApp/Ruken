@@ -137,8 +137,8 @@ after(async () => {
   if (site.listening) await stop(site);
 });
 
-test("it opens the site and says which app it is", { timeout: LONG }, async () => {
-  await at("/");
+test("it opens on the feed and says which app it is", { timeout: LONG }, async () => {
+  await at("/feed");
   const about = await inPage("const { kind, version, system } = rukenApp; return { kind, version, system, frozen: Object.isFrozen(rukenApp), wifi: 'wifi' in rukenApp, pads: typeof navigator.getGamepads }");
   const { version } = JSON.parse(readFileSync(join(HERE, "package.json"), "utf8"));
   assert.deepEqual(about, { kind: "computer", version, system: "linux", frozen: true, wifi: false, pads: "function" });
@@ -154,7 +154,7 @@ test("neither a game nor the site itself can call the app", { timeout: LONG }, a
   for (const command of ["plugin:notification|notify", "plugin:window|close", "plugin:deep-link|register", "plugin:event|listen"])
     assert.match(await inPage(`return __TAURI_INTERNALS__.invoke(${JSON.stringify(command)}, {}).then(() => "worked", error => "refused " + error)`), /^refused .*not allowed/, command);
   assert.deepEqual(outside(), [], "a game's frame isn't taken for a page of its own");
-  assert.equal(await inPage("return location.pathname"), "/");
+  assert.equal(await inPage("return location.pathname"), "/feed");
 });
 
 test("other sites open in the person's own browser, and Ruken stays where it was", { timeout: LONG }, async () => {
@@ -284,7 +284,7 @@ test("a link that only leads away opens once, also when it starts the app", { ti
   await quit(app);
   waiting = undefined;
   app = open("ruken://ruken.io/away");
-  await at("/");
+  await at("/feed");
   await new Promise(done => setTimeout(done, 3_000));
   assert.equal(outside().filter(address => address.endsWith("from=away")).length, 1);
 });

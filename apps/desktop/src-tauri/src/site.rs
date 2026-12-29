@@ -34,7 +34,12 @@ impl Site {
     pub fn new() -> Self {
         let test = if cfg!(debug_assertions) { std::env::var("RUKEN_APP_SITE").ok() } else { None };
         let address = test.unwrap_or_else(|| RUKEN.into());
-        Self { home: Url::parse(&address).expect("the site's address") }
+        Self::at(&address)
+    }
+
+    /// The app opens on the feed. The website's front page is for people who don't have Ruken yet (owner, 2026-12-29).
+    fn at(address: &str) -> Self {
+        Self { home: Url::parse(address).and_then(|site| site.join("/feed")).expect("the site's address") }
     }
 
     pub fn home(&self) -> Url {
@@ -74,6 +79,7 @@ impl Site {
             path = after.trim_start_matches(['/', '\\']);
         }
         let url = Url::parse(&format!("{}/{path}", self.home.origin().ascii_serialization())).ok()?;
+        let url = if url.path() == "/" { self.home() } else { url };
         (self.place(&url) == Place::Ruken).then_some(url)
     }
 }
@@ -134,7 +140,7 @@ mod tests {
     use super::*;
 
     fn site() -> Site {
-        Site { home: Url::parse(RUKEN).unwrap() }
+        Site::at(RUKEN)
     }
     fn place(address: &str) -> Place {
         site().place(&Url::parse(address).unwrap())
@@ -173,7 +179,8 @@ mod tests {
         assert_eq!(linked("ruken:///@fern?tab=games#top").as_deref(), Some("https://ruken.io/@fern?tab=games#top"));
         assert_eq!(linked("ruken://ruken.io/inbox").as_deref(), Some("https://ruken.io/inbox"));
         assert_eq!(linked("RUKEN://feed").as_deref(), Some("https://ruken.io/feed"));
-        assert_eq!(linked("ruken://").as_deref(), Some("https://ruken.io/"));
+        assert_eq!(linked("ruken://").as_deref(), Some("https://ruken.io/feed"), "never the front page");
+        assert_eq!(linked("ruken://ruken.io/").as_deref(), Some("https://ruken.io/feed"));
     }
 
     #[test]

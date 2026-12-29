@@ -1342,6 +1342,6 @@ Built and shut: `HELP_CHAT_SINCE` in `src/features/helpchat/gate.ts` is null, so
 
 ruken.io in a window of its own, for Linux, Mac and Windows: `apps/desktop`, whose README says how it's built and tested. Nothing on ruken.io offers it yet.
 
-- The real app on Linux: it opens Ruken and says which app it is, no game can call it, other sites open in the person's own browser, `ruken://` links open in the window that is there, Back works from the keys, files go to Downloads, a notice is the computer's own, No connection goes back to the same page, and it keeps the sign-in: `apps/desktop/tests/app.test.ts`, run by CI's `desktop` job.
+- The real app on Linux: it opens on the feed, never the front page, and says which app it is, no game can call it, other sites open in the person's own browser, `ruken://` links open in the window that is there, Back works from the keys, files go to Downloads, a notice is the computer's own, No connection goes back to the same page, and it keeps the sign-in: `apps/desktop/tests/app.test.ts`, run by CI's `desktop` job.
 - Which addresses stay in the window, what a link may open, and what a page may ask of the app: the tests in `apps/desktop/src-tauri/src/`.
 - Not here yet: "A new version is ready" and "This version is too old" on the website, updates by itself (its key is made in the paid step), and signed Mac and Windows apps.
