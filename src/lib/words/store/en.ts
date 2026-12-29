@@ -53,7 +53,7 @@ export const words = {
   membership: {
     title: "Membership", member: "You're a member", cancelled: "Cancelled", not: "Not a member",
     // Beside Membership in Settings, only while it is true.
-    now: "Free for now", free: "Free in the public beta", freeLine: "After launch it's $9.99 a month. Nothing is charged unless you say yes.",
+    now: "Free for now", free: "Free until launch", freeLine: "After launch it's $9.99 a month. Nothing is charged unless you say yes.",
     paid: (price: string) => `${price} a month`, next: (day: string) => `Next payment ${day}`,
     until: (day: string) => `You're a member until ${day}`, untilLine: "Nothing more is charged. " + keeps,
     none: "Join Ruken to play", join: "Join Ruken", again: "Join again",

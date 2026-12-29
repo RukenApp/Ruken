@@ -74,15 +74,15 @@ export const words = {
   press: {
     title: "媒体资料 - Ruken", headline: "媒体资料", intro: "我们的名字、颜色和截图，拿来就能用。",
     short: "一段话介绍Ruken", copy: "复制这段文字",
-    paragraph: `Ruken是一个玩轻快有趣的游戏的网站。你找到一款游戏，就能用手机、平板或电脑直接在浏览器里玩。${plays}没有广告。Ruken在公开测试期间免费，正式上线后每月US$9.99。从那时起，扣除税款和付款手续费后，每份会员费的一半归制作游戏的人。Ruken也在制作八款自己的游戏。上线后永久免费，无需登录。`,
+    paragraph: `Ruken是一个玩轻快有趣的游戏的网站。你找到一款游戏，就能用手机、平板或电脑直接在浏览器里玩。${plays}没有广告。Ruken在正式上线前免费，之后每月US$9.99。从那时起，扣除税款和付款手续费后，每份会员费的一半归制作游戏的人。Ruken也在制作八款自己的游戏。上线后永久免费，无需登录。`,
     know: "基本信息",
     facts: {
       name: { label: "名字", text: "Ruken" },
       where: { label: "网址", text: "ruken.io" },
-      since: "公开测试开始于",
+      since: "开放于",
       first: { label: "第一款游戏", text: "《Floor Fifty》" },
       getsIn: "游戏怎样通过",
-      price: { label: "价格", text: "公开测试期间免费，正式上线后每月US$9.99" },
+      price: { label: "价格", text: "正式上线前免费，之后每月US$9.99" },
     },
     logo: "标志",
     logos: {

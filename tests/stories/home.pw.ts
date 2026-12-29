@@ -60,7 +60,7 @@ test("Play asks a visitor to sign in, says what it costs, and gives the focus ba
   await open(page, "picked-today", COMPUTER);
   await play(page).click();
   await expect(card(page)).toBeVisible();
-  await expect(card(page)).toContainText("Free in the public beta, then $9.99 a month from launch.");
+  await expect(card(page)).toContainText("Free until launch, then $9.99 a month.");
   await page.keyboard.press("Escape");
   await expect(card(page)).toBeHidden();
   await expect(play(page)).toBeFocused();

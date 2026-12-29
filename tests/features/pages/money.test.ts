@@ -30,7 +30,7 @@ it("names no amount that rests on a payment fee, and says what hasn't started", 
   expect(w.extra.today).toBe("Extras aren't open yet.");
   expect(w.membership.today).toBe("Memberships start at launch.");
   // The top is the first screen, so it must be true today by itself.
-  expect(w.intro).toStartWith("Nobody pays yet: Ruken is free in the public beta. From launch, you keep 70% of every extra you sell,");
+  expect(w.intro).toStartWith("Nobody pays yet: Ruken is free until launch. From launch, you keep 70% of every extra you sell,");
   expect(w.member.own).toBe("Ruken's own games take nothing from the makers' pool.");
   expect(w.when.line).toStartWith("From launch");
 });

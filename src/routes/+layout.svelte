@@ -49,11 +49,14 @@
             {#await import("../features/accounts/accounts.browser.ts") then accounts}
               {#await accounts.gettingIn() then sheets}
               <sheets.default start={entry} country={data.country} region={data.regionCode}
-                adult={data.adult} signedIn={data.signedIn}
+                adult={data.adult} signedIn={data.signedIn || data.waiting} waiting={data.waiting}
+                inviteOnly={data.inviteOnly} invite={data.invite}
                 resume={address.searchParams.get("step")}
                 onstep={(route, step) => {
                   const url = new URL(route, location.origin);
                   url.searchParams.set("next", accounts.safeNext(address.searchParams.get("next")));
+                  const invite = address.searchParams.get("invite");
+                  if (invite) url.searchParams.set("invite", invite);
                   if (step) url.searchParams.set("step", step);
                   void goto(resolve(`${route}?${url.searchParams}`), { shallow: true, replace: true, reset: false, state: page.state });
                 }}
@@ -62,7 +65,8 @@
                   if (page.state.account && page.shallow && !address.searchParams.has("step")) history.back();
                   else location.replace(resolve("/feed"));
                 }}
-                ondone={() => {
+                ondone={waits => {
+                  if (waits) return location.replace(resolve("/waiting"));
                   const next = accounts.safeNext(address.searchParams.get("next"));
                   // A game or maker page, a search, or a same-page return to the feed, keeps its in-memory press through sign-in. A copied address has no press.
                   if (/^\/(g\/|@|search\?)/.test(next) || (page.state.account && next === page.url.pathname + page.url.search && next.startsWith("/feed"))) {

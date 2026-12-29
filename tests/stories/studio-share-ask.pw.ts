@@ -63,7 +63,7 @@ test("shows each person's share before and after, and says what a share is", asy
   await expect(page.getByRole("list", { name: "Shares now and after" })).toBeVisible();
   await expect(studio(page)).toContainText("This changes who gets a share of Pixel Fern's money. The new shares start the month after everyone says yes. Until then, nothing changes.");
   await expect(studio(page)).toContainText("Pixel Fern makes games on Ruken. A share is your part of the money those games make.");
-  await expect(studio(page)).toContainText("Nobody pays yet: Ruken is free in the public beta.");
+  await expect(studio(page)).toContainText("Nobody pays yet: Ruken is free until launch.");
   await expect(studio(page)).toContainText("Anyone can see your name and your share on Pixel Fern's money page, but never how much.");
   await expect(studio(page)).not.toContainText("A team member");
   // Two studios can have one name, and only one has this address.

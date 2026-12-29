@@ -3,6 +3,7 @@ import type { MessageWords } from "./shape.ts";
 // Each is said in the language of the person it goes to. Portuguese needs letters that plain GSM-7 lacks, so a text may take two.
 export const words = {
   locale: "pt-BR",
+  letIn: { subject: "Você já pode entrar", button: "Entrar", body: (site: string) => `Ruken: você já pode entrar. Faça login e comece a jogar: ${site}/sign-in` },
   already: { subject: "Você já tem uma conta no Ruken", button: "Entrar", body: (site: string) => `Ruken: você já tem uma conta no Ruken. Entre ou redefina sua senha: ${site}/sign-in` },
   passwordChanged: { subject: "Sua senha do Ruken mudou", button: "Escolher uma senha nova", body: (site: string) => `Ruken: sua senha mudou e desconectamos sua conta de todos os aparelhos. Foi outra pessoa? Escolha uma nova: ${site}/forgot-password` },
   signInPaused: { subject: "O login no Ruken está pausado", button: "Escolher uma senha nova", body: (site: string) => `Ruken: muitas senhas erradas. Login pausado por uma hora. Foi outra pessoa? Escolha uma senha nova: ${site}/forgot-password` },

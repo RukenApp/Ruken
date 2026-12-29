@@ -5,6 +5,7 @@ import type { MessageWords } from "./shape.ts";
 // on each side, so that phones don't take the Chinese after it as part of the address.
 export const words = {
   locale: "zh-Hans",
+  letIn: { subject: "你可以加入Ruken了", button: "登录", body: (site: string) => `Ruken: 你可以加入了。登录后就能开始玩: ${site}/sign-in` },
   already: { subject: "你已经有Ruken账号了", button: "登录", body: (site: string) => `Ruken: 你已经有Ruken账号了。请登录或重设密码： ${site}/sign-in` },
   passwordChanged: { subject: "你的Ruken密码已更改", button: "设置新密码", body: (site: string) => `Ruken: 你的密码已更改，我们已让你在所有设备上退出登录。不是你本人操作？请设置新密码： ${site}/forgot-password` },
   signInPaused: { subject: "Ruken登录已暂停", button: "设置新密码", body: (site: string) => `Ruken: 输错密码的次数太多，登录已暂停一小时。不是你本人操作？请设置新密码： ${site}/forgot-password` },

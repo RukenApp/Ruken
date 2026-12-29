@@ -3,6 +3,7 @@ import type { MessageWords } from "./shape.ts";
 // A text in Korean is at most 134 characters with its link (src/features/accounts/text-words.ts). `site` is the site's address.
 export const words = {
   locale: "ko",
+  letIn: { subject: "이제 Ruken을 시작할 수 있어요", button: "로그인", body: (site: string) => `Ruken: 이제 들어올 수 있어요. 로그인하고 플레이하세요: ${site}/sign-in` },
   already: { subject: "이미 Ruken 계정이 있어요", button: "로그인", body: (site: string) => `Ruken: 이미 Ruken 계정이 있어요. 로그인하거나 비밀번호를 새로 정해 주세요: ${site}/sign-in` },
   passwordChanged: { subject: "Ruken 비밀번호가 바뀌었어요", button: "새 비밀번호 정하기", body: (site: string) => `Ruken: 비밀번호가 바뀌어 모든 기기에서 로그아웃했어요. 본인이 바꾸지 않았다면 새 비밀번호를 정해 주세요: ${site}/forgot-password` },
   signInPaused: { subject: "Ruken 로그인이 잠시 멈췄어요", button: "새 비밀번호 정하기", body: (site: string) => `Ruken: 비밀번호를 너무 많이 틀려서 한 시간 동안 로그인할 수 없어요. 본인이 한 일이 아니라면 새 비밀번호를 정해 주세요: ${site}/forgot-password` },

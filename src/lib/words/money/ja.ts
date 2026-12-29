@@ -8,7 +8,7 @@ const oldStay = "全員が承認するまで、今の分け方のままです。
 const teamMember = "チームのメンバー";
 const showsHere = "メンバーが追加コンテンツを購入したり、ゲームを遊んだりすると、収入がここに表示されます。";
 // The same words as in ../makerpages. True while nobody pays.
-const nobodyPays = "まだ誰もお金を払っていません。公開ベータ版の間、Rukenは無料です。";
+const nobodyPays = "まだ誰もお金を払っていません。正式公開まで、Rukenは無料です。";
 const isItYours = "これは自分のウォレットですか？";
 const taxFirst = "お支払いの前に必要です。";
 const paydayLate = "支払日の送金が遅れています。お金は安全です。送金したらお知らせします。";

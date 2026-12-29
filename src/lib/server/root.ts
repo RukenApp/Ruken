@@ -86,6 +86,8 @@ export interface AppRoot extends Root {
   github: { appId: string; appSlug: string; clientId: string; clientSecret: string; privateKey: string } | null;
   encoder: ClipEncoder | null;
   opensAt: Date | null;
+  /** New accounts need the Owner's invite. On for the private beta, by the `INVITE_ONLY` variable in wrangler.jsonc. */
+  inviteOnly: boolean;
   texter: Texter;
   /** What proves a call is Twilio's, and which of our numbers it is about. Without the token no call is believed. */
   texts: { signingToken: string; services: Record<TextLine, string> };
@@ -140,6 +142,7 @@ interface Env {
   GITHUB_APP_PRIVATE_KEY?: string;
   ENCODER?: DurableObjectNamespace<ClipEncoder>;
   RUKEN_OPENS_AT?: string;
+  INVITE_ONLY?: string;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;
   JOBS_SECRET?: string;
@@ -210,6 +213,7 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
         line: key => binding.get(binding.idFromName("fan-clips")).line(key),
       } : null,
       opensAt: parsed && !Number.isNaN(parsed.getTime()) ? parsed : null,
+      inviteOnly: env.INVITE_ONLY === "yes",
       auth: {
         production, baseURL: env.BETTER_AUTH_URL || origin, secret,
       },

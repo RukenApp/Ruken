@@ -9,8 +9,10 @@
 
   const words = getWords();
 
-  let { home, signIn, menubar, onlanguage, buttons }: {
+  let { home, beta, signIn, menubar, onlanguage, buttons }: {
     home: string;
+    /** "Private beta", while Ruken is invite only. */
+    beta?: string | null;
     /** Where Sign in leads. Without it the person is signed in. */
     signIn?: string;
     /** Lets the gamepad's back triggers move along the row. */
@@ -22,7 +24,7 @@
 
 <header class="top" data-pad-menubar={menubar ? "" : undefined} data-state={signIn ? "signed-out" : "signed-in"}>
   <!-- eslint-disable svelte/no-navigation-without-resolve -- The caller supplies the full addresses. -->
-  <span class="where"><a href={home}><Wordmark /></a></span>
+  <span class="where"><a class="mark" href={home}><Wordmark />{#if beta}<small>{beta}</small>{/if}</a></span>
   <GamepadHelpButton />
   <LanguageButton onCard onclick={onlanguage} />
   {#if signIn}<a class="signin" href={signIn}>{words.common.signIn}</a>{/if}
@@ -35,6 +37,8 @@
   .top > :global(*) { flex: none; }
   .where { flex: 1 1 0; min-width: min-content; }
   a { display: inline-flex; align-items: center; min-height: var(--target-small); border-radius: var(--radius-chip); color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); text-decoration: none; }
+  .mark { flex-direction: column; align-items: flex-start; justify-content: center; }
+  small { margin-top: var(--space-1); color: var(--sage); font: var(--weight-strong) var(--text-xs) / 1 var(--font-text); white-space: nowrap; }
   .top > .signin { flex: 0 1 auto; padding: 0 var(--space-3); text-align: center; }
   .top :global(.wordmark) { font-size: 1.75rem; }
   .top :global(:is(.lang, .padq, .round)) { width: var(--target-small); min-width: 0; height: var(--target-small); min-height: 0; }

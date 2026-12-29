@@ -14,6 +14,7 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import AskCard from "./AskCard.svelte";
+  import Invites from "./Invites.svelte";
   import { inJob, TICK_ROOMS, type Tick } from "./jobs.ts";
   import type { OwnerView, Worker } from "./rooms/owner.browser.ts";
   import { personAddress, pressTeam } from "./rooms/people.browser.ts";
@@ -22,11 +23,13 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
   /** `asking` is the card that is open: away, or the room somebody is about to be given. */
-  interface Sample { asking?: "away" | Tick; picked?: string; from?: string; until?: string; saving?: boolean; says?: string }
+  interface Sample { asking?: "away" | Tick; picked?: string; from?: string; until?: string; saving?: boolean; says?: string; /** The card that makes an invite. */ invite?: { places?: string; made?: string } }
   let { view, onback, onagain, sample }: {
     view: OwnerView; onback?: () => void; /** Reads the room again. */ onagain: () => Promise<void>; /** For the catalogue. */ sample?: Sample;
   } = $props();
   const { locale } = getWords(), words = pickStaffWords(locale), w = words.owner, start = untrack(() => sample);
+  /** The card that makes an invite is open, and which of the wait list's or the links' presses is being sent. */
+  let inviting = $state(!!start?.invite), sending = $state("");
   let asking = $state(start?.asking), picked = $state(start?.picked ?? ""), saving = $state(!!start?.saving), says = $state(start?.says ?? ""), toast = $state({ message: "", bad: false }), language = $state(false);
   let from = $state(start?.from), until = $state(start?.until), shown = $state(untrack(() => (start?.from ?? view.today).slice(0, 7)));
   /** Time away that is set and hasn't started. */
@@ -60,6 +63,23 @@
     toast = { message: said, bad: false };
     await focusOn(name);
   }
+  /** The same for the wait list and the invite links. Letting someone in can empty what waits, so the list of rooms counts again. */
+  async function pressInvites(name: string, body: object, said: string) {
+    if (saving || sending) return false;
+    [sending, says, toast] = [name, "", { message: "", bad: false }];
+    const answer = await pressTeam<{ told?: boolean }>("owner/invites", "PUT", crypto.randomUUID(), body, words);
+    await onagain();
+    sending = "";
+    if (answer.says !== undefined) {
+      if (inviting) says = answer.says;
+      else toast = { message: answer.says, bad: true };
+      return false;
+    }
+    if (answer.now?.told === false) toast = { message: w.waiting.untold, bad: true };
+    else if (said) toast = { message: said, bad: false };
+    if (!inviting) await focusOn(document.querySelector(`[data-change="${name}"]`) ? name : "invites");
+    return true;
+  }
   const leave = () => {
     if (!from || !until) return;
     if (!picked) says = w.away.noCover;
@@ -72,7 +92,7 @@
   }
 </script>
 
-<StaffPage {onback} title={w.title} room="owner" back="/staff/desk" phase={asking || open ? "asking" : saving ? "saving" : "ready"} blocked={!!asking}>
+<StaffPage {onback} title={w.title} room="owner" back="/staff/desk" phase={asking || open || inviting ? "asking" : saving || sending ? "saving" : "ready"} blocked={!!asking}>
   <p>{view.people.length ? w.line : w.soloLine}</p>
   <div class="tiles" data-change="only" tabindex="-1">
     {#each view.asks as one (one.id)}
@@ -85,6 +105,7 @@
       <Row title={words.ai.title} line={words.ai.spent(dollars(view.ai.spent, locale), dollars(view.ai.limit, locale))} href="/staff/ai" />
       <small>{w.always}</small>
     </Tile>
+    <Invites view={view.invites} saving={sending} {says} onpress={pressInvites} onlanguage={() => language = true} bind:asking={inviting} sample={start?.invite} />
     <Tile title={w.away.title}>
       {#if view.away && later}
         <p data-away="later">{w.away.later(dayOf(view.away.from, locale), dayOf(view.away.until, locale))}{view.away.cover ? " · " + w.away.covers(view.away.cover.name) : ". " + words.desk.away.noCover}</p>

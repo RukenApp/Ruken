@@ -37,6 +37,8 @@ declare global {
       pendingDeletion: WaitingSession | null;
       /** A suspended person. `viewer` is null, so every read and press takes them for a stranger. */
       held: HeldSession | null;
+      /** Someone who joined without an invite and isn't let in yet. `viewer` is null, so every read and press takes them for a stranger. */
+      waiting: Viewer | null;
       consent: Consent;
       /** Whose cookie choice this is: anyone signed in, also while held or leaving. It lets them do nothing but choose. */
       choiceOf: string | null;

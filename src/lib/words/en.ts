@@ -37,7 +37,7 @@ export const words = {
     membership: "Membership", title: "Join Ruken to play", member: "You're already a member",
     intro: "Games by small makers, right in your browser.", pick: "Pick a plan", monthly: "Monthly",
     quarterly: "Quarterly", yearly: "Yearly", later: "Later, when paid plans start", zero: "$0", period: "a month",
-    beta: "Free only during the public beta.", price: "$9.99 a month from launch. You won't be charged unless you add a payment method.",
+    beta: "Free only until launch.", price: "$9.99 a month from launch. You won't be charged unless you add a payment method.",
     joinFailed: "Joining didn't work. Try again in a moment.",
     joinOffline: "No connection. Check your Wi-Fi or data, then try again.",
     continue: "Continue", notNow: "Not now", return: "Then you go straight back to joining.",

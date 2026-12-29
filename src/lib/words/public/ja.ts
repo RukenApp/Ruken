@@ -22,7 +22,7 @@ export const words = {
     played: "すべてのゲームを、公開前に人が遊んで確認しています。", none: "手抜きゲームなし。広告なし。ダウンロード不要。",
     choose: "ゲームの選び方", watch: "フィードを見る",
     today: "今日のおすすめ", pick: "Rukenのおすすめ", by: (maker: string) => `制作：${maker}`, play: "プレイ",
-    terms: "遊ぶにはログインが必要です。公開ベータ版の間は無料、正式公開後は月額$9.99です。",
+    terms: "遊ぶにはログインが必要です。正式公開までは無料、その後は月額$9.99です。",
     clip: (game: string) => `「${game}」を遊んでいるクリップ`, playClip: "クリップを再生",
     whyTitle: "おすすめの理由", whyBy: "Rukenの担当者",
     why: {} as Readonly<Record<string, string>>,
@@ -49,7 +49,7 @@ export const words = {
     cost: {
       title: "料金",
       parts: [
-        { when: "今（公開ベータ版）", price: "無料", line: "無料のアカウントで、すべてのゲームを遊べます。" },
+        { when: "正式公開まで", price: "無料", line: "無料のアカウントで、すべてのゲームを遊べます。" },
         { when: "正式公開後", price: "月額$9.99", line: "ほかの制作者のゲームをすべて遊べます。お支払い方法を追加しない限り、請求されません。" },
         { when: "ずっと", price: "無料、ログイン不要", line: "Rukenが作るゲームです（公開後）。アカウントもメンバーシップも、ずっと必要ありません。" },
       ],

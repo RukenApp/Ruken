@@ -4,6 +4,7 @@
   import Icon from "../../../lib/ui/Icon.svelte";
   import SignInAskCard, { signInAtFirstSign } from "../../../lib/ui/SignInAskCard.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { page } from "$app/state";
   import { pickPublicWords } from "../../../lib/words/public/index.ts";
   import LinkButton from "../LinkButton.svelte";
   import PickClip from "./PickClip.svelte";
@@ -11,6 +12,7 @@
 
   let { pick, signedIn = false, why }: { pick: HomePick; signedIn?: boolean; why?: string } = $props();
   const words = getWords(), w = pickPublicWords(words.locale).home;
+  const terms = $derived(page.data.beta?.home.terms ?? w.terms);
   let ask = $state(false);
   // For a visitor, Play's card comes at the first move on the page.
   $effect(() => { if (!signedIn) return signInAtFirstSign(); });
@@ -44,7 +46,7 @@
       {#if pick.maker}<p class="by">{w.by(pick.maker)}</p>{/if}
       <LinkButton look="main" href={play} data-pad-first="" onclick={press}><Icon name="play" filled />{w.play}</LinkButton>
       <p class="quiet">{words.gamePage.controls}: {plays}</p>
-      {#if !signedIn}<p class="quiet">{w.terms}</p>{/if}
+      {#if !signedIn}<p class="quiet">{terms}</p>{/if}
     </div>
     {#if why}
       <div class="why"><b>{w.whyTitle}</b><p>{why}</p><span>{w.whyBy}</span></div>
@@ -54,7 +56,7 @@
     {/if}
   </div>
 </section>
-{#if !signedIn}<SignInAskCard bind:open={ask} line={w.terms}
+{#if !signedIn}<SignInAskCard bind:open={ask} line={page.data.beta ? undefined : w.terms}
   onsignin={() => location.assign(`/sign-in?${back}`)} onmake={() => location.assign(`/sign-up?${back}`)} />{/if}
 
 <style>

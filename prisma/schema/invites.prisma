@@ -1,0 +1,13 @@
+// The Owner's invite links for the private beta (spec 2026-12-29-private-beta-invites-design.md). Written by the Owner room in
+// src/features/staff/, and used up by a sign-up in src/features/accounts/. It says how many joined with a link, and never who.
+
+/// One link and how many people it lets in. CHECK: Invite_token_check, Invite_places_check.
+model Invite {
+  token  String    @id
+  places Int
+  /// Taken as an account is made, and given back when making it fails.
+  used   Int       @default(0)
+  madeAt DateTime  @db.Timestamptz
+  /// When the Owner turned it off.
+  offAt  DateTime? @db.Timestamptz
+}

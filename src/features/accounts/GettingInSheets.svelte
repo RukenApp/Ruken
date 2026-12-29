@@ -18,6 +18,8 @@
   import TwoWays from "../../lib/ui/TwoWays.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickEmailWords } from "../../lib/words/email/index.ts";
+  import { pickInviteWords } from "../../lib/words/invites/index.ts";
+  import { together } from "../../lib/words/together.ts";
   import { dialedNumber, rejectedCode } from "./getting-in.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { resolve } from "$app/paths";
@@ -29,22 +31,26 @@
   const words = getWords();
   const w = words.gettingIn;
   const e = pickEmailWords(words.locale);
+  const iv = pickInviteWords(words.locale);
   type Sheet = keyof typeof w.title;
   /** What they sign in with. Both go through the same cards and the same checks. */
   type Way = "phone" | "email";
   type Part = "month" | "day" | "year" | "country" | "region";
   type Choice = { value: string; label: string; aside?: string };
   type Sample = { state: string; way?: Way; phone?: string; email?: string; password?: string; name?: string; handle?: string; suggestions?: string[]; code?: string; says?: string };
-  let { start, country, region, signedIn, adult = false, resume, sample, onstep, onclose, ondone }: {
+  let { start, country, region, signedIn, adult = false, resume, inviteOnly = false, invite, waiting = false, sample, onstep, onclose, ondone }: {
     start: Sheet; country?: string | null; region?: string | null; signedIn?: boolean; adult?: boolean;
-    resume?: string | null; sample?: Sample;
+    resume?: string | null; /** Without an invite, someone who joins waits to be let in. */ inviteOnly?: boolean;
+    /** What their link says: its token, or `old` for one that doesn't work any more. */ invite?: string | null; /** They wait already. */ waiting?: boolean; sample?: Sample;
     onstep?: (route: "/sign-in" | "/sign-up" | "/forgot-password", step?: Sheet) => void;
-    onclose?: () => void; ondone?: () => void;
+    onclose?: () => void; ondone?: (waits: boolean) => void;
   } = $props();
 
   const initial = untrack(() => sample);
   let sheet = $state<Sheet>(untrack(() => signedIn && start === "signup" &&
     (resume === "name" || resume === "about" || resume === "parent") ? resume : start));
+  let waits = $state(untrack(() => waiting));
+  const invited = $derived(inviteOnly && !!invite && invite !== "old"), queues = $derived(inviteOnly && !invited);
   /** Opened again halfway, so whether a phone number told us where they live isn't known. */
   const cameBack = untrack(() => !!signedIn && !!resume);
   let isAdult = $state(untrack(() => adult));
@@ -72,7 +78,9 @@
   const dials = (at: Sheet) => at === "signin" || at === "forgot" || at === "newpw" || at === "parent" || at === "parentsent";
   const place = $derived(dials(sheet) ? dial : selected);
   // Where we send no texts, an email is the only way in.
-  let way = $state<Way>(untrack(() => initial?.way ?? (selected.emailOnly ? "email" : "phone")));
+  let way = $state<Way>(untrack(() => initial?.way ?? (selected.emailOnly || inviteOnly && start === "signup" ? "email" : "phone")));
+  /** They picked a way themselves, so another card keeps it. */
+  let chose = false;
   /** The words that depend on the way. */
   const by = $derived(way === "email" ? { ...w, ...e.gettingIn, title: { ...w.title, ...e.gettingIn.title } } : w);
   const codeWords = $derived(way === "email" ? { ...words.code, ...e.code } : words.code);
@@ -118,7 +126,7 @@
   const fresh = $derived(sheet === "signup" || sheet === "newpw");
   const badName = $derived(way === "email" ? e.wrong : words.field.phoneTooShort);
   const nameError = $derived(reason === "badphone" ? badName : reason === "notexts" ? e.noTexts(countryName(place.code, words.locale)) :
-    reason === "taken" || reason === "own" || reason === "nophone" ? by[reason] : undefined);
+    reason === "nophone" && queues ? iv.signUp.nophone[way] : reason === "taken" || reason === "own" || reason === "nophone" ? by[reason] : undefined);
 
   function list(part: Part, choices: Choice[]) {
     picker = { part, choices };
@@ -168,6 +176,8 @@
       picked = false;
     }
     if (next === "signup" && dials(sheet) && way === "phone" && (picked || textsReach(selected))) liveIn(dial);
+    // While people wait to be let in, an email surely reaches them, and a text may not.
+    if (next === "signup" && inviteOnly && !chose && !phone) way = "email";
     sheet = next;
     if (next === "signin" || next === "signup" || next === "forgot")
       onstep?.(next === "signin" ? "/sign-in" : next === "signup" ? "/sign-up" : "/forgot-password");
@@ -200,7 +210,7 @@
     if (sheet === "signup" && reason === "taken") return turn("signin");
     if (sheet === "forgot" && reason === "nophone") return turn("signup");
     if (sheet === "young" || reason === "told") return close();
-    if (sheet === "parentsent" && !resend) return ondone?.();
+    if (sheet === "parentsent" && !resend) return ondone?.(waits);
     if (dials(sheet) && way === "phone" && !textsReach(dial)) { reason = sheet === "parent" || dial.emailOnly ? "notexts" : "nophone"; return; }
     if (sheet === "signup" && !selected.open) return turn("nocountry");
     if (sheet === "signup" && way === "phone" && selected.emailOnly) return useEmail();
@@ -224,7 +234,7 @@
       step === "nocountry" ? way === "email" ? fields : { country: selected.code, phone: number.replace(/[^+0-9]/g, "") } :
       step === "signup" ? { step, ...fields, ...(regionSetsAge(selected) && { region: subdivision }), password, day, month, year } :
       step === "signin" || step === "newpw" ? { step, ...fields, password, code: digits } :
-      step === "code" ? { step, ...fields, code: digits } : { step, ...fields };
+      step === "code" ? { step, ...fields, code: digits, ...invited && { invite } } : { step, ...fields };
     const route = step === "nocountry" ? "country-waitlist" : step === "parent" ? "parent-ask" : "getting-in";
     const sending = request = new AbortController();
     const { signal } = sending;
@@ -257,7 +267,7 @@
       } else formMachine.send(outcome === "locked" ? "locked" :
         ["signed-in","sent","saved","texted","told"].includes(outcome) ? "yes" : "wrong");
       switch (outcome) {
-        case "signed-in": ondone?.(); break;
+        case "signed-in": ondone?.(!!result.waits); break;
         case "country-closed": turn("nocountry"); break;
         case "too-young": if (step === "about" && !result.removed) reason = outcome; else turn("young"); break;
         case "sent":
@@ -270,17 +280,17 @@
           } else turn(step === "signup" ? "code" : "newpw");
           startWait();
           break;
-        case "verified": isAdult = result.adult; turn("name"); break;
+        case "verified": [isAdult, waits] = [result.adult, !!result.waits]; turn("name"); break;
         case "saved":
           if (step === "name") turn("about");
-          else if (result.adult) ondone?.();
+          else if (result.adult) ondone?.(waits);
           else turn("parent");
           break;
         case "texted": turn("parentsent"); if (resend) reason = "resent"; break;
         case "taken": suggestions = result.suggestions ?? []; reason = outcome; break;
         case "bad-phone": reason = "badphone"; break;
         case "too-many": reason = "many"; break;
-        case "has-yes": ondone?.(); break;
+        case "has-yes": ondone?.(waits); break;
         case "waiting":
         case "not-sent": reason = "failed"; break;
         default: reason = outcome;
@@ -297,7 +307,7 @@
   const primary = $derived({
     signin: reason === "locked" ? by.text : w.signIn, signup: reason === "taken" ? w.instead : by.text,
     name: w.next, about: isAdult ? w.done : w.next, parent: by.parent, parentsent: w.games,
-    forgot: reason === "nophone" ? w.title.signup : by.text, newpw: w.save, code: words.code.check,
+    forgot: reason === "nophone" ? queues ? iv.join : w.title.signup : by.text, newpw: w.save, code: words.code.check,
     young: w.clips, nocountry: reason === "told" ? w.clips : w.tell,
   }[sheet]);
   const disabled = $derived(sheet === "signin" ? !typed || (!password && reason !== "locked") :
@@ -321,14 +331,15 @@
   </Card>
 {:else}
   {#key sheet}
-    <Card open lightFields look="solid" title={reason === "told" ? w.told : sheet === "young" ? w.title.young(minAge) : by.title[sheet]} onclose={close} onlanguage={() => (language = true)}>
+    <Card open lightFields look="solid" title={reason === "told" ? w.told : sheet === "young" ? w.title.young(minAge) : sheet === "signup" && inviteOnly ? invited ? iv.signUp.invited : iv.join : by.title[sheet]} onclose={close} onlanguage={() => (language = true)}>
       <form id={formId} class="fields" novalidate data-sheet={sheet} data-way={way} data-picks={picksWay || undefined} data-state={drawn} inert={busy} oninput={edit}
         onsubmit={(event) => { event.preventDefault(); if (!disabled) void submit(); }}>
         {#if sheet === "forgot"}<p>{w.forgot}</p>{/if}
         {#if sheet === "parent"}<p>{w.ask}</p>{/if}
+        {#if sheet === "signup" && queues}<p class="explain" data-queue>{together(invite ? iv.signUp.old : iv.only, iv.waiting[way], !invite && iv.sent)}</p>{/if}
         {#if picksWay}
           {@const parent = sheet === "parent"}
-          <div class="way"><TwoWays label={e.way} {ways} bind:value={way} onchange={() => { toEmail = false; edit(); }} /></div>
+          <div class="way"><TwoWays label={e.way} {ways} bind:value={way} onchange={() => { toEmail = false; chose = true; edit(); }} /></div>
           {#if way === "email"}
             <TextField label={parent ? by.parentPhone : words.field.email} labelAloud={!parent} type="email" inputmode="email" bind:value={email}
               autocomplete={parent ? "off" : "email"} placeholder={parent ? by.parentPhone : by.phoneHint} error={nameError} focusNow={toEmail} />
@@ -386,7 +397,7 @@
               form={formId} type="submit">{primary}</Button>
           {/if}
           {#if sheet === "signin"}
-            <Button variant="link" onclick={() => turn("signup")}>{w.make}</Button>
+            <Button variant="link" onclick={() => turn("signup")}>{queues ? iv.make : w.make}</Button>
             {#if reason !== "locked"}
               <Button variant="link" onclick={() => turn("forgot")}>{w.title.forgot}</Button>
               <a class="about" href={resolve("/(public)/about")}>{words.settings.about}</a>
@@ -395,7 +406,7 @@
             <p><TermsLine /></p>
             {#if reason !== "taken"}<Button variant="link" onclick={() => turn("signin")}>{w.swap}</Button>{/if}
           {:else if sheet === "forgot"}<Button variant="link" onclick={() => turn("signin")}>{w.back}</Button>
-          {:else if sheet === "parent"}<Button variant="quiet" onclick={ondone}>{w.skip}</Button>
+          {:else if sheet === "parent"}<Button variant="quiet" onclick={() => ondone?.(waits)}>{w.skip}</Button>
           {:else if checking || sheet === "parentsent" || (sheet === "nocountry" && reason !== "told")}
             <div class="pair">
               {#if sheet === "nocountry"}<Button variant="quiet" onclick={close}>{w.clips}</Button>
@@ -464,7 +475,8 @@
     :global(dialog.card:has([data-sheet]) .actions) { padding: 0; margin: 0; }
     .fields :global(.field) { gap: var(--space-1); }
     .fields :global(legend) { margin-bottom: var(--space-1); }
-    .fields .explain { display: none; }
+    .fields .explain:not([data-queue]) { display: none; }
+    .fields [data-queue] { font-size: var(--text-xs); line-height: var(--line-tight); }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
     /* The switch sits in the top row, left of the round buttons, and each box shows its label so that pairs line up. */

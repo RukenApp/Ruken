@@ -57,6 +57,8 @@ model User {
   feedPersonal  Boolean    @default(true)
   /// When the person last pressed Start over (or turned learning on again): nothing personal before it is read.
   feedResetAt   DateTime?  @db.Timestamptz
+  /// When they joined without an invite while Ruken was invite only. Null once they are let in, and for everyone else.
+  waitingSince  DateTime?  @db.Timestamptz
   createdAt     DateTime   @default(now()) @db.Timestamptz
   updatedAt     DateTime   @updatedAt @db.Timestamptz
 

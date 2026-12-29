@@ -201,7 +201,7 @@
   data-analytics={services.analytics}
 >
   <!-- A public page is there to read before its script comes, and its links work without it. -->
-  {#if !started && !publicPage}<OpeningScreen />{/if}
+  {#if !started && !publicPage}<OpeningScreen beta={page.data.beta?.label} />{/if}
   {#if notice && publicPage}{@render consent()}{/if}
   <div class="content" inert={started && signingIn}>
     {#if fullBleed}{@render children()}{:else}

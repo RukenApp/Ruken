@@ -4,6 +4,7 @@
   import game from "../features/pages/landing/art/game.jpg";
   import play from "../features/pages/landing/art/play.jpg";
   import maker from "../features/pages/landing/art/maker-page.jpg";
+  import PrivateBeta from "./PrivateBeta.svelte";
   import Home from "../features/pages/home/Home.svelte";
   import type { HomePick } from "../features/pages/home/picks.ts";
   import PublicStage from "./PublicStage.svelte";
@@ -33,6 +34,8 @@
 <Story asChild name="our pick, with pictures"><PublicStage><Home {...page} pick={pictures} /></PublicStage></Story>
 <Story asChild name="with why we picked it"><PublicStage><Home {...page} pick={pictures} why="A sample note. The owner writes the real one." /></PublicStage></Story>
 <Story asChild name="an upright clip"><PublicStage><Home {...page} pick={upright} /></PublicStage></Story>
+<Story asChild name="private beta"><PrivateBeta><PublicStage><Home {...page} {pick} /></PublicStage></PrivateBeta></Story>
+<Story asChild name="private beta, on the wait list"><PrivateBeta waiting><PublicStage sample="menu"><Home {...page} {pick} /></PublicStage></PrivateBeta></Story>
 <Story asChild name="no game"><PublicStage><Home {...page} pick={null} /></PublicStage></Story>
 <Story asChild name="AI looks first"><PublicStage><Home {...page} {pick} ai /></PublicStage></Story>
 <Story asChild name="gamepad in use"><PublicStage pad><Home {...page} {pick} /></PublicStage></Story>

@@ -7,11 +7,12 @@ import { GameError } from "../../games/games.ts";
 import { aiBudget } from "../../record/record.ts";
 import { keepAway, linesSince, MICROS_IN_A_CENT, ownerAway, team, type Standing } from "../repository.ts";
 import { asksOnlyFor } from "./asks.ts";
+import { invitesNow } from "./invites.ts";
 import type { Looks, OwnerView, ServiceUse } from "./owner.browser.ts";
 import { tooMany } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
-type Root = Pick<AppRoot, "uses" | "ai" | "pictures" | "links" | "looker">;
+type Root = Pick<AppRoot, "uses" | "ai" | "pictures" | "links" | "looker" | "auth" | "inviteOnly">;
 const HOUR = 3_600_000;
 
 /** Who lost their phone and has only the Owner to reset their code app: a Lead, and everyone while no Lead is at work. */
@@ -46,7 +47,7 @@ export async function ownerRoom(access: Access, root: Root): Promise<OwnerView> 
     now: now.getTime(), today: chicagoDayOf(now.getTime()), asks: await asksOnlyFor(access), lost: lostToOwner(people).map(({ id, name }) => ({ id, name })),
     people: people.filter(({ job, endedAt, pausedAt }) => job !== "owner" && !endedAt && !pausedAt).map(({ id, name, job, ticks, version }) => ({ id, name, job, ticks, version })),
     looks: await looksLately(now), ai: { spent: Math.round(spentMicros / MICROS_IN_A_CENT), limit: Math.floor(limitMicros / MICROS_IN_A_CENT) },
-    away: away && { from: away.from.toISOString(), until: away.until.toISOString(), cover: away.cover }, services: servicesOf(root),
+    away: away && { from: away.from.toISOString(), until: away.until.toISOString(), cover: away.cover }, services: servicesOf(root), invites: await invitesNow(root),
   };
 }
 

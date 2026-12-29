@@ -72,15 +72,15 @@ export const words = {
   press: {
     title: "Press kit - Ruken", headline: "Press kit", intro: "Our name, colours and screens, ready to use.",
     short: "Ruken in one paragraph", copy: "Copy this",
-    paragraph: `Ruken is a website for quick, fun games. You find a game and play it right in your browser, on a phone, tablet or computer. ${plays} There are no ads. Ruken is free in the public beta and costs $9.99 a month from launch. From then on, half of every membership goes to the people who make the games, after tax and payment fees. Ruken is making eight games of its own too. When they're out, they're free forever, with no sign-in.`,
+    paragraph: `Ruken is a website for quick, fun games. You find a game and play it right in your browser, on a phone, tablet or computer. ${plays} There are no ads. Ruken is free until launch, and then costs $9.99 a month. From then on, half of every membership goes to the people who make the games, after tax and payment fees. Ruken is making eight games of its own too. When they're out, they're free forever, with no sign-in.`,
     know: "Good to know",
     facts: {
       name: { label: "Name", text: "Ruken" },
       where: { label: "Where", text: "ruken.io" },
-      since: "Public beta since",
+      since: "Open since",
       first: { label: "First game", text: "Floor Fifty" },
       getsIn: "How games get in",
-      price: { label: "Price", text: "Free in the public beta, $9.99 a month from launch" },
+      price: { label: "Price", text: "Free until launch, then $9.99 a month" },
     },
     logo: "Logo",
     logos: {

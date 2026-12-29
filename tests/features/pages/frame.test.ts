@@ -5,6 +5,7 @@ import { svelte } from "@sveltejs/vite-plugin-svelte";
 import type { Component } from "svelte";
 import { createServer } from "vite";
 import { aiLooksFirst } from "../../../src/features/pages/check.ts";
+import { betaWords } from "../../../src/lib/words/invites/front.ts";
 import { pickPublicWords } from "../../../src/lib/words/public/index.ts";
 import { pickSiteWords } from "../../../src/lib/words/site/index.ts";
 import { load } from "../../../src/routes/(public)/+layout.server.ts";
@@ -31,7 +32,15 @@ it("draws on the server, with the way in for a visitor and the way back for a me
   const root = join(import.meta.dir, "../../..");
   // As languages.test.ts does: Vite reads the settings file only `svelte-kit sync` writes.
   expect(Bun.spawnSync([join(root, "node_modules/.bin/svelte-kit"), "sync"], { cwd: root }).exitCode).toBe(0);
-  const app = await createServer({ root, configFile: false, logLevel: "silent", plugins: [svelte()], server: { middlewareMode: true, hmr: false }, appType: "custom" });
+  // SvelteKit gives the page its data only inside the app.
+  const shown = { data: {} as Record<string, unknown> };
+  Object.assign(globalThis, { framePage: shown });
+  const state = {
+    name: "app-state",
+    resolveId: (id: string) => id === "$app/state" ? "\0app-state" : undefined,
+    load: (id: string) => id === "\0app-state" ? "export const page = globalThis.framePage;" : undefined,
+  };
+  const app = await createServer({ root, configFile: false, logLevel: "silent", plugins: [state, svelte()], server: { middlewareMode: true, hmr: false }, appType: "custom" });
   try {
     const { render } = (await app.ssrLoadModule("svelte/server")) as typeof import("svelte/server");
     const Frame = ((await app.ssrLoadModule("/src/features/pages/frame/PublicFrame.svelte")) as { default: Component<Record<string, unknown>> }).default;
@@ -40,6 +49,16 @@ it("draws on the server, with the way in for a visitor and the way back for a me
     expect(draw(false)).toContain('href="/cookies"');
     expect(draw(true)).not.toContain("/sign-in");
     expect(draw(true)).toContain(pickPublicWords().back);
+    expect(draw(false)).not.toContain("Private beta");
+    // While Ruken is invite only, both wordmarks say so, and the menu's box offers the wait list.
+    shown.data = { inviteOnly: true, beta: betaWords("en") };
+    expect(draw(false).match(/<small[^>]*>Private beta</g)).toHaveLength(2);
+    expect(draw(false)).toContain('href="/sign-up"');
+    expect(draw(false)).not.toContain('href="/join"');
+    // Someone who waits has an account already.
+    shown.data = { inviteOnly: true, beta: betaWords("en", true), waiting: true };
+    expect(draw(false)).not.toContain('href="/sign-up"');
+    expect(draw(false)).toContain(betaWords("en").waiting.title);
   } finally {
     await app.close();
   }
