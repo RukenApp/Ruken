@@ -27,7 +27,7 @@ mod mac {
     use objc2_app_kit::{NSAutoresizingMaskOptions, NSEvent, NSView, NSWindow, NSWindowStyleMask};
     use objc2_foundation::{ns_string, NSPoint, NSRect, NSSize, NSUserDefaults};
     use std::cell::{Cell, OnceCell};
-    use tauri::{TitleBarStyle, Webview, WebviewWindow};
+    use tauri::{Webview, WebviewWindow};
 
     define_class!(
         /// What a person holds to move the window. It lies over the page, which would take the press otherwise, and under the three buttons.
@@ -66,11 +66,13 @@ mod mac {
 
     struct Bar {
         handle: Retained<Handle>,
+        /// The page's own view, under the handle.
+        page: Retained<NSView>,
         height: f64,
         /// Whether Ruken's own page stands in the window.
         own: Cell<bool>,
-        /// What the page was told last.
-        told: Cell<f64>,
+        /// How much the bar covered when the page was last fitted to it.
+        covered: Cell<f64>,
     }
 
     thread_local! {
@@ -91,6 +93,7 @@ mod mac {
         // SAFETY: the pointer is this window's own NSWindow, which lives as long as `window`, and this is the main thread.
         let Some(mac) = (unsafe { pointer.cast::<NSWindow>().as_ref() }) else { return };
         let Some(view) = mac.contentView() else { return };
+        let Some(page) = view.subviews().firstObject() else { return };
         let size = view.frame().size;
         let height = height();
         let (top, below) = if view.isFlipped() {
@@ -103,49 +106,57 @@ mod mac {
         let handle: Retained<Handle> = unsafe { msg_send![Handle::alloc(main), initWithFrame: frame] };
         handle.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable | below);
         view.addSubview(&handle);
-        BAR.with(|bar| bar.set(Bar { handle, height, own: Cell::new(true), told: Cell::new(0.0) }).ok());
+        BAR.with(|bar| bar.set(Bar { handle, page, height, own: Cell::new(true), covered: Cell::new(0.0) }).ok());
         look(window);
     }
 
-    /// A page begins. One of somebody else's knows nothing of the bar, so it stands under it, and the bar is Ruken's green.
+    /// A page begins.
     pub fn page(window: &WebviewWindow, own: bool) {
         BAR.with(|bar| {
             let Some(bar) = bar.get() else { return };
-            if bar.own.replace(own) != own {
-                let _ = window.set_title_bar_style(if own { TitleBarStyle::Overlay } else { TitleBarStyle::Transparent });
-                keep_keys(window);
-            }
-            tell(window, bar);
+            bar.own.set(own);
+            fit(window, bar, covers(window, bar));
         });
     }
 
-    /// Full screen has no bar. Tells the page when that changed. In the main thread.
+    /// Full screen has no bar. Fits the page to it when that changed. In the main thread.
     pub fn look(window: &WebviewWindow) {
         BAR.with(|bar| {
-            if let Some(bar) = bar.get().filter(|bar| bar.told.get() != covers(window, bar)) {
-                tell(window, bar);
-                keep_keys(window);
+            let Some(bar) = bar.get() else { return };
+            let covered = covers(window, bar);
+            if covered == bar.covered.get() {
+                return;
             }
+            fit(window, bar, covered);
+            // Leaving full screen takes the keys from the page, until someone presses it.
+            let page: &Webview = window.as_ref();
+            let _ = page.set_focus();
         });
     }
 
-    /// A change of the window's look takes the keys from the page, until someone presses it. This gives them back.
-    fn keep_keys(window: &WebviewWindow) {
-        let page: &Webview = window.as_ref();
-        let _ = page.set_focus();
-    }
-
-    /// How much it covers now.
     fn covers(window: &WebviewWindow, bar: &Bar) -> f64 {
-        if bar.own.get() && !window.is_fullscreen().unwrap_or(false) { bar.height } else { 0.0 }
+        if window.is_fullscreen().unwrap_or(false) { 0.0 } else { bar.height }
     }
 
-    fn tell(window: &WebviewWindow, bar: &Bar) {
-        let covered = covers(window, bar);
-        bar.told.set(covered);
+    /// Ruken's page runs under the bar and is told so. One of somebody else's knows nothing of it, so it begins below, and what shows
+    /// through the bar is the window's own green. The window itself stays as it is: a change of its style changes its size too.
+    fn fit(window: &WebviewWindow, bar: &Bar, covered: f64) {
+        bar.covered.set(covered);
         bar.handle.setHidden(covered == 0.0);
         if bar.own.get() {
             let _ = window.eval(super::room(covered));
+        }
+        // While a page fills the screen itself, WebKit has its view in a window of its own.
+        // SAFETY: both are live views, asked in the main thread.
+        let (Some(whole), Some(at)) = (unsafe { bar.handle.superview() }, unsafe { bar.page.superview() }) else { return };
+        if at != whole {
+            return;
+        }
+        let NSSize { width, height } = whole.frame().size;
+        let below = if bar.own.get() { 0.0 } else { covered };
+        let frame = NSRect::new(NSPoint::new(0.0, if whole.isFlipped() { below } else { 0.0 }), NSSize::new(width, height - below));
+        if bar.page.frame() != frame {
+            bar.page.setFrame(frame);
         }
     }
 }

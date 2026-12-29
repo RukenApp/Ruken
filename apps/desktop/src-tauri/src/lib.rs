@@ -298,12 +298,14 @@ fn bring(app: &AppHandle, file: &Path, now: bool) {
 
 /// Moves a file into a folder and never over another, also one that comes at the same moment.
 fn save(file: &Path, folder: &Path) -> bool {
-    let Some(to) = claim(folder, &plain_name(file)) else { return false };
-    // Both put the file in place of the empty one just made.
-    if std::fs::rename(file, &to).is_ok() {
+    let name = plain_name(file);
+    // A second name for the same file, whole from the start, and only where that name is free.
+    if first_free(folder, &name, |to| std::fs::hard_link(file, to)).is_some() {
+        let _ = std::fs::remove_file(file);
         return true;
     }
-    // Another disk.
+    // Another disk, or one that can't do that.
+    let Some(to) = claim(folder, &name) else { return false };
     if std::fs::copy(file, &to).is_ok() {
         let _ = std::fs::remove_file(file);
         return true;
@@ -312,14 +314,19 @@ fn save(file: &Path, folder: &Path) -> bool {
     false
 }
 
-/// Makes an empty file under the first name that is free. Making it is also the look, so nobody can come between.
+/// Makes an empty file under the first name that is free.
 fn claim(folder: &Path, name: &Path) -> Option<PathBuf> {
+    first_free(folder, name, |to| File::create_new(to).map(drop))
+}
+
+/// Makes something under the first name that is free. Making it is also the look, so nobody can come between.
+fn first_free(folder: &Path, name: &Path, make: impl Fn(&Path) -> std::io::Result<()>) -> Option<PathBuf> {
     let stem = name.file_stem().unwrap_or_default().to_string_lossy();
     let end = name.extension().map(|end| format!(".{}", end.to_string_lossy())).unwrap_or_default();
     for at in 1..10_000 {
         let path = if at == 1 { folder.join(name) } else { folder.join(format!("{stem} ({at}){end}")) };
-        match File::create_new(&path) {
-            Ok(_) => return Some(path),
+        match make(&path) {
+            Ok(()) => return Some(path),
             Err(error) if error.kind() == ErrorKind::AlreadyExists => {}
             // Windows says this of a folder with that name.
             Err(_) if path.exists() => {}
