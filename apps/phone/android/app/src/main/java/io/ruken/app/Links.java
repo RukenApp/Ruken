@@ -4,6 +4,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.util.Locale;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /** What the app does with an address. `apps/phone/links.tsv` holds the cases, for this and for its twin on iPhone. */
@@ -99,7 +100,11 @@ final class Links {
             // Every # after the first is part of what the first one starts.
             int first = whole.indexOf('#') + 1;
             if (first > 0) whole = whole.substring(0, first) + whole.substring(first).replace("#", "%23");
-            return new URI(BARE.matcher(whole).replaceAll(bare -> String.format("%%%02X", (int) bare.group().charAt(0))));
+            // Letter by letter, as Android only learned `replaceAll` with a function in 14.
+            Matcher bare = BARE.matcher(whole);
+            StringBuffer clean = new StringBuffer();
+            while (bare.find()) bare.appendReplacement(clean, String.format("%%%02X", (int) bare.group().charAt(0)));
+            return new URI(bare.appendTail(clean).toString());
         } catch (URISyntaxException error) {
             return null;
         }

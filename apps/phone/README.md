@@ -23,7 +23,7 @@ From this folder, with Node 24, pnpm 10 and, for Android, Java 21 and the Androi
 ```sh
 pnpm install --frozen-lockfile
 pnpm run sync android        # again after a change here or to Capacitor
-cd android && ./gradlew assembleDebug testDebugUnitTest
+cd android && ./gradlew assembleDebug testDebugUnitTest lintDebug
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 

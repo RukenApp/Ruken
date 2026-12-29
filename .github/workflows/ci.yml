@@ -233,7 +233,8 @@ jobs:
           pnpm run sync android
           export JAVA_HOME="$JAVA_HOME_21_X64"
           cd android
-          ./gradlew assembleRelease assembleDebug testDebugUnitTest
+          # Lint finds what an older Android doesn't have, which no test on a new one does.
+          ./gradlew assembleRelease assembleDebug testDebugUnitTest lintDebug
       - name: Start a phone
         env:
           IMAGE: system-images;android-36;google_apis;x86_64
