@@ -277,6 +277,10 @@ it("sends an Owner's .zip with someone else's change only from where an Owner se
   const wind = await row();
   expect(await sendVersion({ root } as App.Locals, await ofGame(mias()))).toBe(true);
   expect(await row()).toEqual(wind);
+  // The files that wait keep an answer that players don't have yet.
+  await db.game.update({ where: { id }, data: { about: null, heldAnswers: { about: "It blows." } } });
+  await expect(mias().takeBackHeld(slug, fern, "about")).rejects.toMatchObject({ status: 400, question: "about" });
+  await db.game.update({ where: { id }, data: { about: wind.about, heldAnswers: wind.heldAnswers ?? Prisma.DbNull } });
   expect((await mias().versions(slug, fern))[0]).toMatchObject({ state: "waiting", name: "Wind" });
   await accept();
   // One changed answer goes with the files players have, and pressing again sends nothing twice.

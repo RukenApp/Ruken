@@ -207,6 +207,9 @@ function whole(game: MakerGame, clock: Clock, live: boolean, all = !live) {
 export const mustBeWhole = (game: MakerGame, clock = systemClock) =>
   void whole({ ...game, pullProblem: null, toFix: game.toFix.filter(part => part !== "files") }, clock, true, true);
 
+/** Whether files wait in it that players don't have. */
+const hasNewFiles = (game: Pick<MakerGame, "pendingPullId" | "livePullId">) => !!game.pendingPullId && game.pendingPullId !== game.livePullId;
+
 /** Whether a live game could go to a person once it has new files. */
 export function isWhole(game: MakerGame, clock: Clock) {
   try {
@@ -393,8 +396,8 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
           : { look, ...game.heldAnswers?.page_look && { heldAnswers: rest, ...clean } };
         if (key && edits) Object.assign(data, { heldBannerKey: key, ...clean });
         // A check takes all that waits in a game. In a studio the rest waits for an Owner who looked at it, and this waits with it.
-        // Facts that are only half answered wait too, until the maker sends them with the rest.
-        else if (key && !game.pendingSince && (game.hand && !game.hand.own && hasChanges(game) || isHalf(game.heldAnswers?.facts))) Object.assign(data, { heldBannerKey: key, ...clean });
+        // Facts that are only half answered wait too, until the maker sends them with the rest. So do new files while an answer is missing.
+        else if (key && !game.pendingSince && (game.hand && !game.hand.own && hasChanges(game) || isHalf(game.heldAnswers?.facts) || hasNewFiles(game) && !isWhole(game, clock))) Object.assign(data, { heldBannerKey: key, ...clean });
         else if (key) {
           await stillOpen?.(tx);
           if (clean.toFix.length || game.pullProblem || !game.livePullId) throw new GameError(w.fix);
@@ -614,6 +617,9 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       }
       if (!part || !hasChanges({ ...game, ...data }))
         Object.assign(data, { pendingPullId: null, pendingSince: null, toFix: [] });
+      // New files that wait keep every answer they were sent with.
+      const after = { ...game, ...data } as MakerGame;
+      if (after.pendingSince && hasNewFiles(after) && isWhole(game, clock)) mustBeWhole(after, clock);
       await store.save(game.id, data);
       if (part) {
         await store.uncredit(game.id, [part as Part]);
