@@ -122,7 +122,9 @@
 
   @media (max-width: 37.5rem) and (orientation: portrait) {
     .body { padding-top: var(--space-5); }
-    /* The cookie card is as wide as the page here, so the foot can be scrolled clear of it. */
+  }
+  /* The cookie card reaches the foot's links on a phone, so the foot can be scrolled clear of it. */
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
     footer { padding-bottom: calc(var(--notice-room) + var(--space-6)); }
   }
   @media (max-width: 62.49rem) and (max-height: 31.25rem) and (orientation: landscape) {
@@ -134,6 +136,8 @@
     .join .line { grid-column: 2; }
   }
   @media (min-width: 62.5rem) {
+    /* On Home the card is on this side, over the foot's links. */
+    .frame:has(:global([data-pick])) footer { padding-bottom: calc(var(--notice-room) + var(--space-6)); }
     .frame { display: grid; grid-template-columns: var(--rooms-width) minmax(0, 1fr); align-items: start; }
     .frame > :global(header.top) { display: none; }
     .body { padding-top: 2.75rem; }
