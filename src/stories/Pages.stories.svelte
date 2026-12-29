@@ -47,6 +47,11 @@
   import { pickInviteWords } from "../lib/words/invites/index.ts";
 </script>
 
+<script lang="ts">
+  /** What the cookie card covers, which the frame tells the page. */
+  let room = $state(0);
+</script>
+
 <Story asChild name="MessagePage, game gone">
   <Stage><MessagePage icon="games" title="This game is gone" line="Pixel Fern took it off Ruken." action="Find another game" onaction={() => {}} /></Stage>
 </Story>
@@ -79,7 +84,7 @@
 
 <Story asChild name="CookiesNotice, with Language"><Stage clip><ConsentDialog onsaved={() => {}} onwhole={() => {}} /></Stage></Story>
 <Story asChild name="CookiesNotice, asked once more"><Stage clip><ConsentDialog errors onsaved={() => {}} onwhole={() => {}} /></Stage></Story>
-<Story asChild name="CookiesNotice, beside a public page"><main><PublicFrame path="/no-such-place" next="/feed" signedIn={false}><ErrorPage status={404} onhome={() => {}} /></PublicFrame><ConsentDialog beside onsaved={() => {}} onwhole={() => {}} /></main></Story>
+<Story asChild name="CookiesNotice, beside a public page"><main style:--notice-room="{room}px"><PublicFrame path="/no-such-place" next="/feed" signedIn={false}><ErrorPage status={404} onhome={() => {}} /></PublicFrame><ConsentDialog beside bind:room onsaved={() => {}} onwhole={() => {}} /></main></Story>
 <Story asChild name="OpeningScreen, opening" tags={["display"]}><OpeningScreen state="opening" /></Story>
 <Story asChild name="OpeningScreen, private beta" tags={["display"]}><OpeningScreen state="opening" beta={pickInviteWords().beta} /></Story>
 <Story asChild name="OpeningScreen, failed"><OpeningScreen state="failed" onretry={() => {}} /></Story>

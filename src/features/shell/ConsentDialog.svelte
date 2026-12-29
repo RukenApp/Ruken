@@ -90,6 +90,10 @@
     dialog { width: min(var(--card-width-sideways), 100% - var(--space-5)); }
     .beside { right: var(--space-3); bottom: var(--space-3); }
   }
+  /* On the shortest screens it is as wide as the page and lower, so the top row's buttons stay in reach. */
+  @media (max-height: 22rem) and (orientation: landscape) {
+    .beside { width: calc(100% - 2 * var(--space-3)); }
+  }
   @media (max-width: 37.5rem) and (orientation: portrait) {
     dialog { inset: auto 0 0; margin: 0; width: 100%; max-width: 100%; }
     dialog, dialog :global(.notice) { border-bottom-left-radius: var(--radius-none); border-bottom-right-radius: var(--radius-none); }

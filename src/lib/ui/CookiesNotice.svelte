@@ -120,4 +120,7 @@
     .beside .switches :global([role="switch"]) { min-height: var(--target-small); padding-block: var(--space-1); }
     .beside .switches :global(.words) { gap: 0; font-size: var(--text-sm); }
   }
+  @media (max-height: 22rem) and (orientation: landscape) {
+    .beside .switches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
 </style>
