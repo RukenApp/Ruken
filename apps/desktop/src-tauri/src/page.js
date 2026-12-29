@@ -10,11 +10,6 @@
   const known = location.protocol === "https:" && app.thereAndBack.some(name => location.hostname === name || location.hostname.endsWith("." + name));
   if (!mine && !own && !known && location.protocol !== "about:") return stop();
 
-  // When this page was last told to make way. If the next one can't be fetched, a Mac keeps this one and says nothing.
-  let left = -Infinity;
-  addEventListener("beforeunload", () => { left = performance.now(); });
-  addEventListener("pageshow", () => { left = -Infinity; });
-
   let asks = [];
   const ask = one => { if (asks.length < 20) asks.push(one); };
 
@@ -41,7 +36,7 @@
     const taken = asks;
     asks = [];
     // The key says that this script answers, and not a page that made its own `__rukenTake`. It never leaves here any other way.
-    return { key: app.key, address: location.href, ruken: mine && !!document.querySelector('link[rel="manifest"][href="/site.webmanifest"]'), leaving: performance.now() - left < 8000, asks: taken };
+    return { key: app.key, address: location.href, ruken: mine && !!document.querySelector('link[rel="manifest"][href="/site.webmanifest"]'), asks: taken };
   } });
 
   // Ruken opens an empty window first and gives it its address later (src/features/feed/ways.ts). Here that address goes to the

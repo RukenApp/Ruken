@@ -1,4 +1,5 @@
 //! Where an address may open: in Ruken's window, or in the person's own browser.
+use std::time::{Duration, Instant};
 use tauri::Url;
 
 const RUKEN: &str = "https://ruken.io";
@@ -16,6 +17,10 @@ fn begins(url: &Url) -> bool {
 
 /// What the person's own computer may be asked to open.
 const OUTSIDE: [&str; 5] = ["https", "http", "mailto", "sms", "tel"];
+
+/// How long a page that stands is not trusted after another was sent for. It ends by itself, as a file to download leaves the page
+/// standing too. Longer than `watch::PATIENCE`, so the connection is checked once.
+const LEAVING: Duration = Duration::from_secs(8);
 
 /// Longer than any address of Ruken's.
 const LONGEST: usize = 2_000;
@@ -103,11 +108,13 @@ pub struct Trail {
     left: u32,
     /// The window is on a way that leads back, from its first page until a page of Ruken's.
     through: bool,
+    /// When a page of Ruken's was sent for that hasn't begun yet.
+    sent: Option<Instant>,
 }
 
 impl Trail {
     pub fn new(home: Url) -> Self {
-        Self { last: home.clone(), home, wanted: None, left: 0, through: false }
+        Self { last: home.clone(), home, wanted: None, left: 0, through: false, sent: None }
     }
 
     pub fn want(&mut self, url: Url) {
@@ -123,8 +130,19 @@ impl Trail {
         self.left = 0;
     }
 
+    /// A page of Ruken's is sent for. If it can't be fetched, a Mac keeps the page before it and says nothing.
+    pub fn send(&mut self, now: Instant) {
+        self.sent = Some(now);
+    }
+
+    /// Whether the page that stands may only be there because the next one didn't come.
+    pub fn leaving(&self, now: Instant) -> bool {
+        self.sent.is_some_and(|sent| now.duration_since(sent) < LEAVING)
+    }
+
     /// A page begins in the window: whether it may stay.
     pub fn may_stay(&mut self, place: &Place, url: &Url) -> bool {
+        self.sent = None;
         match place {
             Place::Ruken => self.through = false,
             Place::ThereAndBack => self.through |= begins(url),
@@ -253,6 +271,20 @@ mod tests {
         }
         assert!(stays("https://verification.didit.me/session/1"));
         assert!(!stays("https://example.org/"));
+    }
+
+    #[test]
+    fn a_page_that_was_told_to_make_way_is_doubted_for_a_while() {
+        let (home, start) = (Url::parse(RUKEN).unwrap(), Instant::now());
+        let at = |seconds| start + Duration::from_secs(seconds);
+        let mut trail = Trail::new(home.clone());
+        assert!(!trail.leaving(at(0)));
+        trail.send(at(0));
+        assert!(trail.leaving(at(7)));
+        assert!(!trail.leaving(at(8)));
+        trail.send(at(10));
+        trail.may_stay(&Place::Ruken, &home);
+        assert!(!trail.leaving(at(11)), "the next page came");
     }
 
     #[test]

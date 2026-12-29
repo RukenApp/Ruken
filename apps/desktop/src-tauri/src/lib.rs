@@ -64,6 +64,11 @@ fn start(app: &AppHandle) -> tauri::Result<()> {
     let mut trail = Trail::new(site.home());
     trail.want(first.clone());
     app.manage(Way(Mutex::new(trail)));
+    app.manage(Files::default());
+    // What an earlier run didn't finish. There is only one Ruken at a time.
+    if let Some(room) = waiting_room(app) {
+        let _ = std::fs::remove_dir_all(room);
+    }
 
     let key = secret();
     let window = open_window(app, &site, first, &key)?;
@@ -94,7 +99,7 @@ fn open_window(app: &AppHandle, site: &Site, first: Url, key: &str) -> tauri::Re
         "system": match std::env::consts::OS { "macos" => "mac", other => other },
         "hasWifi": outside::has_wifi(),
     });
-    let at = site.clone();
+    let (at, going, way) = (site.clone(), site.clone(), app.clone());
     let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(first))
         .title("Ruken")
         .inner_size(1280.0, 800.0)
@@ -107,6 +112,13 @@ fn open_window(app: &AppHandle, site: &Site, first: Url, key: &str) -> tauri::Re
         .on_new_window(|url, _| {
             open_outside(url.as_str());
             NewWindowResponse::Deny
+        })
+        // Every way to another page comes through here first: a link, a press of Load again, and what the app sends the window to.
+        .on_navigation(move |url| {
+            if going.place(url) == Place::Ruken {
+                way.state::<Way>().now().send(Instant::now());
+            }
+            true
         })
         // A page has begun in the window itself. A frame's page never comes through here, so a game or a stream isn't stopped.
         .on_page_load(move |window, page| {
@@ -161,19 +173,70 @@ fn downloads(app: &AppHandle) -> Option<PathBuf> {
     Some(folder)
 }
 
+/// The files on their way, each with the address it comes from. A Mac doesn't say which file is done, only its address.
+#[derive(Default)]
+struct Files(Mutex<Vec<(Url, PathBuf)>>);
+
+/// Where files wait until they are whole. A Mac asks the person before an app may use Downloads, and the app stands still until they
+/// answer if that happens in its window's own thread.
+fn waiting_room(app: &AppHandle) -> Option<PathBuf> {
+    app.path().app_cache_dir().ok().map(|cache| cache.join("downloads"))
+}
+
+/// A folder of its own for one file, so that two of one name don't meet.
+fn own_folder(room: &Path) -> Option<PathBuf> {
+    std::fs::create_dir_all(room).ok()?;
+    (1..1_000).map(|at| room.join(at.to_string())).find(|folder| std::fs::create_dir(folder).is_ok())
+}
+
 /// A file goes to Downloads under a name that is free, and that folder opens when it's there.
 fn downloaded(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
-    let Some(folder) = downloads(app) else { return false };
+    let files = app.state::<Files>();
+    let mut files = files.0.lock().unwrap_or_else(|broken| broken.into_inner());
     match event {
-        DownloadEvent::Requested { destination, .. } => {
-            let name = destination.file_name().map(PathBuf::from).unwrap_or_else(|| "ruken".into());
-            *destination = free_name(&folder, &name, |path| path.exists());
+        DownloadEvent::Requested { url, destination } => {
+            let Some(folder) = waiting_room(app).and_then(|room| own_folder(&room)) else { return false };
+            *destination = folder.join(destination.file_name().unwrap_or("ruken".as_ref()));
+            files.push((url, destination.clone()));
         }
-        DownloadEvent::Finished { success: true, .. } => {
-            outside::open(folder);
+        DownloadEvent::Finished { url, path, success } => {
+            let Some(at) = files.iter().position(|(from, file)| path.as_ref().map_or(*from == url, |path| path == file)) else { return true };
+            let (_, file) = files.remove(at);
+            let app = app.clone();
+            std::thread::spawn(move || {
+                if success {
+                    bring(&app, &file);
+                }
+                // Only an empty folder goes, or one with a file that didn't come whole.
+                let folder = file.parent().expect("its own folder");
+                let _ = if success { std::fs::remove_dir(folder) } else { std::fs::remove_dir_all(folder) };
+            });
         }
         _ => {}
     }
+    true
+}
+
+/// Moves a whole file to Downloads and opens that folder. Someone who doesn't let Ruken use Downloads finds it in their home folder.
+fn bring(app: &AppHandle, file: &Path) {
+    static ONE_AT_A_TIME: Mutex<()> = Mutex::new(());
+    let _turn = ONE_AT_A_TIME.lock().unwrap_or_else(|broken| broken.into_inner());
+    let name = Path::new(file.file_name().unwrap_or("ruken".as_ref()));
+    let there = [downloads(app), app.path().home_dir().ok()].into_iter().flatten().find(|folder| move_file(file, &free_name(folder, name, |path| path.exists())));
+    // Neither would have it, so it opens where it is.
+    outside::open(there.as_deref().or(file.parent()).unwrap_or(file));
+}
+
+/// Moves a file, also to another disk.
+fn move_file(from: &Path, to: &Path) -> bool {
+    if std::fs::rename(from, to).is_ok() {
+        return true;
+    }
+    if std::fs::copy(from, to).is_err() {
+        let _ = std::fs::remove_file(to);
+        return false;
+    }
+    let _ = std::fs::remove_file(from);
     true
 }
 
@@ -209,8 +272,9 @@ fn watch_page(window: WebviewWindow, site: Site, key: String) {
         // A page that was told to make way and still stands may have nothing coming in its place, so it doesn't count as fine.
         // Another site's page answers nothing, so the window says whether it is one Ruken sent them to.
         let at = window.url().ok().map(|url| site.place(&url));
+        let leaving = window.state::<Way>().now().leaving(Instant::now());
         let there = at == Some(Place::ThereAndBack) && window.state::<Way>().now().through();
-        let fine = there || page.is_some_and(|page| (page.ruken && !page.leaving) || matches!(place, Some((Place::App, _))));
+        let fine = there || page.is_some_and(|page| (page.ruken && !leaving) || matches!(place, Some((Place::App, _))));
         if patience.over(fine, Instant::now()) {
             patience.again();
             let next = window.state::<Way>().now().next();
@@ -284,6 +348,19 @@ mod tests {
         assert_eq!(free_name(folder, Path::new("may.csv"), taken), Path::new("/d/may.csv"));
         assert_eq!(free_name(folder, Path::new("june.csv"), taken), Path::new("/d/june (3).csv"));
         assert_eq!(free_name(folder, Path::new("notes"), taken), Path::new("/d/notes (2)"));
+    }
+
+    #[test]
+    fn a_file_waits_alone_and_moves_whole() {
+        let room = std::env::temp_dir().join(format!("ruken-room-{}", std::process::id()));
+        let (one, two) = (own_folder(&room).unwrap(), own_folder(&room).unwrap());
+        assert_ne!(one, two);
+        std::fs::write(one.join("june.csv"), "a,b").unwrap();
+        assert!(!move_file(&one.join("june.csv"), &room.join("nowhere/june.csv")));
+        assert!(move_file(&one.join("june.csv"), &two.join("june.csv")));
+        assert_eq!(std::fs::read_to_string(two.join("june.csv")).unwrap(), "a,b");
+        assert!(!one.join("june.csv").exists());
+        std::fs::remove_dir_all(room).unwrap();
     }
 
     #[test]
