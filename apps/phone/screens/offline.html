@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- The app with no connection (docs/mockups/player/site.html#offapp). It is kept inside the app, so it needs nothing from
+     the network, and it has none of the native parts: what it asks of the phone it asks by an address (RukenPlugin). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ruken</title>
+    <link rel="stylesheet" href="tokens.css" />
+    <style>
+      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: var(--space-6); background: var(--felt); color: var(--chalk); text-align: center; }
+      main { display: grid; justify-items: center; gap: var(--space-4); width: min(100%, 30rem); }
+      .mark { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 32px; background: var(--felt-raised); color: var(--pay-light); }
+      svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+      .mark svg { width: 48px; height: 48px; }
+      button svg { width: 30px; height: 30px; }
+      h1 { margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
+      p { margin: 0; text-wrap: balance; color: var(--sage); font: var(--weight-text) var(--text-lg) / var(--line-text) var(--font-text); }
+      .still { color: var(--wrong); font-weight: var(--weight-strong); }
+      button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-3); width: min(320px, 100%); min-height: 60px; padding: var(--space-2) var(--space-5); border: 0; border-radius: var(--radius-button); background: none; color: var(--chalk); font: var(--weight-strong) var(--text-lg) / 1.2 var(--font-text); }
+      #again { background: var(--pay); }
+      button:active { transform: scale(var(--press-scale)); }
+      button:focus-visible { outline: var(--ring-width) solid var(--ring); outline-offset: var(--ring-gap); box-shadow: 0 0 0 calc(var(--ring-width) * 3) var(--ring-glow); }
+      [aria-busy="true"] { opacity: 0.75; }
+      .spin { width: 22px; height: 22px; border: 3px solid var(--quiet-line); border-top-color: var(--chalk); border-radius: var(--radius-round); corner-shape: round; animation: spin 0.9s linear infinite; }
+      @keyframes spin { to { transform: rotate(1turn); } }
+      @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
+      [hidden] { display: none; }
+      @media (max-width: 600px) { button { width: 100%; } }
+      @media (max-height: 31.25rem) and (orientation: landscape) {
+        body { padding: var(--space-3) var(--space-6); }
+        main { gap: var(--space-2); }
+        .mark { width: 64px; height: 64px; border-radius: var(--radius-small); }
+        .mark svg { width: 34px; height: 34px; }
+        button { min-height: var(--target-small); }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <span class="mark"><svg viewBox="0 0 24 24" aria-hidden="true">%nowifi%</svg></span>
+      <h1 data-word="title"></h1>
+      <p data-word="line"></p>
+      <p class="still" data-word="still" role="alert" hidden></p>
+      <button id="again" type="button">
+        <svg viewBox="0 0 24 24" aria-hidden="true">%restart%</svg><span class="spin" hidden></span><span data-word="again"></span>
+      </button>
+      <button id="network" type="button" data-word="network" hidden></button>
+    </main>
+    <script id="words" type="application/json">%words%</script>
+    <script src="offline.js"></script>
+  </body>
+</html>

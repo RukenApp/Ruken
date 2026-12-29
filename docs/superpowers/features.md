@@ -1277,6 +1277,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 - Home, ruken.io's front page: `src/features/pages/home/`, on `src/routes/(public)/+page.svelte`. The page before it, `src/features/pages/landing/`, is in the catalogue only and goes in Unit 8.
 - `tests/journeys/home.pw.ts` › `a stranger reads what Ruken is, sees the game picked for today and presses Play`
 - `tests/journeys/home.pw.ts` › `the picked game's clip comes from the site's own files and plays without its sound`
+- `tests/journeys/home.pw.ts` › `Ruken's own apps never show Home: opening it and pressing Ruken's name both lead to the feed`
 - `tests/journeys/home.pw.ts` › `a signed-in person opening ruken.io lands on the feed`
 - `tests/journeys/home.pw.ts` › `a signed-in person presses Ruken in the feed's menu, sees Home, and plays from there without being asked to sign in`
 - `tests/journeys/home.pw.ts` › `Home stands with no game when the database is down or never answers`
