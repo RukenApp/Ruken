@@ -13,7 +13,7 @@
     facts?: Facts;
   } = $props();
 
-  const title = $derived(/^Ruken - | - Ruken$/.test(name) ? name : name + " - Ruken");
+  const title = $derived(/^Ruken [-—] | [-—] Ruken$/.test(name) ? name : name + " - Ruken");
   const canonical = $derived("https://ruken.io" + path.split(/[?#]/)[0]);
   const picture = $derived(new URL(image ?? "icon.png", "https://ruken.io").href);
 </script>
