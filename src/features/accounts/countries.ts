@@ -1,5 +1,6 @@
 // Coverage reviewed 2026-12-18. The owner opens a country (2026-12-27: only the ones that won't be a
-// headache, so Australia and New Zealand). One opened with `byEmail` takes email only, from 18, until somebody has looked at its texts and its rules for teens.
+// headache, so Australia and New Zealand; 2026-12-29: Japan). One opened with `byEmail` takes email only, from 18, until somebody
+// has looked at its texts and its rules for teens.
 // A country that opens needs its help line in src/lib/words/inbox/en.ts and its name in the Terms; tests say when one is missing.
 // https://docs.coinflow.cash/guides/checkout/payment-methods/supported-countries
 // https://www.twilio.com/docs/verify/verify-countries-and-regions-deliverability
@@ -14,6 +15,8 @@ export interface CountryEntry {
   open: boolean;
   /** We send no texts there, so people join with an email. */
   emailOnly?: true;
+  /** Nobody there sends or gets a private message here. A site that carries them has to name someone in that country first. */
+  noMessages?: true;
   /** The youngest age for the whole country, where it is older than MIN_AGE. */
   minAge?: number;
   subdivisionKind: "state" | "province" | "region" | null;
@@ -212,7 +215,9 @@ export const COUNTRIES: readonly CountryEntry[] = [
   closed("JE", "+44", ["en", "fr", "nrf"]),
   closed("JM", "+1876", ["en", "jam"]),
   closed("JO", "+962", ["ar"]),
-  closed("JP", "+81", ["ja"]),
+  // Its telecommunications law asks a site that carries messages between particular people for a notice and a representative there.
+  // https://www.soumu.go.jp/main_content/001060213.pdf (pages 13, 14 and 29, read 2026-12-29)
+  { ...byEmail("JP", "+81", ["ja"]), noMessages: true },
   closed("KE", "+254", ["en", "sw"]),
   closed("KG", "+996", ["ky", "ru"]),
   closed("KH", "+855", ["km"]),
@@ -355,6 +360,9 @@ export const OPEN_COUNTRIES = COUNTRIES.filter(country => country.open);
 export function countryOf(code: string): CountryEntry | null {
   return OPEN_COUNTRIES.find(country => country.code === code) ?? null;
 }
+
+/** The countries whose people send and get no private messages. */
+export const NO_MESSAGES: readonly string[] = COUNTRIES.filter(country => country.noMessages).map(country => country.code);
 
 /** Whether we text people there. Only then can a phone number from there be somebody's. */
 export const textsReach = (country: CountryEntry): boolean => country.open && !country.emailOnly;

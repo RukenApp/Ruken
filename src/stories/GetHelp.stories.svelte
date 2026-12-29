@@ -47,6 +47,7 @@
 <Story asChild name="HelpThread our AI checks">{@render thread(example("sent"), undefined, "all")}</Story>
 <Story asChild name="HelpThread our AI checks for harm">{@render thread(example("sent"), undefined, "harm")}</Story>
 <Story asChild name="HelpThread fixed">{@render thread(example("fixed"))}</Story>
+<Story asChild name="HelpThread nobody can write any more">{@render thread({ ...example("sent"), shut: true })}</Story>
 <Story asChild name="HelpThread taken down">{@render thread(example("answered", true))}</Story>
 
 <style>
@@ -58,9 +59,9 @@
   @media (min-width: 68.75rem) and (min-height: 37.5rem) { main { --menu-clear: var(--space-1); padding-left: calc(var(--rail-width) + 2 * var(--space-5) + var(--edge)); } }
 </style>
 
-{#snippet reply(initial: "ready" | "sending" | "failed" | "sent" | "closed", reporting?: import("svelte").ComponentProps<typeof HelpAnswer>["reporting"], hidden = false, checking?: true, aiChecks: MessageChecks | null = null)}
+{#snippet reply(initial: "ready" | "sending" | "failed" | "sent" | "closed", reporting?: import("svelte").ComponentProps<typeof HelpAnswer>["reporting"], hidden = false, checking?: true, aiChecks: MessageChecks | null = null, shut?: true)}
   <AppShell><main class="reply">
-    <HelpAnswer {reporting} {aiChecks} thread={{ ...example(initial === "closed" ? "fixed" : "sent"), ...hidden && { messages: [question, { ...question, id: "3", hidden, checking, words: null }] }, player: "Ava", studio: maker,
+    <HelpAnswer {reporting} {aiChecks} thread={{ ...example(initial === "closed" ? "fixed" : "sent"), shut, ...hidden && { messages: [question, { ...question, id: "3", hidden, checking, words: null }] }, player: "Ava", studio: maker,
       madeAt: question.madeAt, state: initial === "closed" ? "fixed" : "open" }}
       now={Date.parse("2026-12-18T13:00Z")} {initial} draft={initial === "ready" ? "" : "Try starting the game again."} />
   </main><MenuBar current="studio" /></AppShell>
@@ -72,6 +73,7 @@
 <Story asChild name="HelpAnswer our AI checks">{@render reply("ready", undefined, false, undefined, "all")}</Story>
 <Story asChild name="HelpAnswer our AI checks for harm">{@render reply("ready", undefined, false, undefined, "harm")}</Story>
 <Story asChild name="HelpAnswer closed">{@render reply("closed")}</Story>
+<Story asChild name="HelpAnswer nobody can write any more">{@render reply("ready", undefined, false, undefined, null, true)}</Story>
 <Story asChild name="HelpAnswer report">{@render reply("ready", "report")}</Story>
 <Story asChild name="HelpAnswer report failed">{@render reply("ready", "report-failed")}</Story>
 <Story asChild name="HelpAnswer reported">{@render reply("ready", "reported")}</Story>

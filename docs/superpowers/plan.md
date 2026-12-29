@@ -98,7 +98,7 @@ The checks below cover the merged implementation and preview flows (spec PR 111)
 
 - [x] V1 text code, "What should friends call you?" and About you with birthday, country and state (PR 118), name, phone and password changes (PR 120), and screenshot and video labels on thumbnails (owner, 2026-12-05 07:47 UTC, PR 117). A deleted maker's live games stay up under Ruken (owner, 2026-12-06 19:29 UTC, PR 115, PR 120). Slice 4 will prefer the studio when another owner remains.
 - [x] Sign up and sign in by phone and password, including existing accounts. Sign-up asks for a birth date and refuses under-13s (PR 113, PR 115, PR 118).
-- [x] One list opens sign-up only where Coinflow takes payments and Twilio Verify texts arrive. The US and Canada are open. Australia and New Zealand are open to people 18 and up, with an email (owner, 2026-12-27). Elsewhere, show "Ruken isn't open in your country yet" and "Tell me when" (owner, 2026-12-05 17:24 UTC, PR 115, PR 118).
+- [x] One list opens sign-up only where Coinflow takes payments and Twilio Verify texts arrive. The US and Canada are open. Australia and New Zealand (owner, 2026-12-27) and Japan (owner, 2026-12-29) are open to people 18 and up, with an email. In Japan nobody sends or gets a question to a maker or an Owner's note on a change, so any new private message stays off there too. Elsewhere, show "Ruken isn't open in your country yet" and "Tell me when" (owner, 2026-12-05 17:24 UTC, PR 115, PR 118).
 - [x] The 18+ check uses a Didit workflow for face age estimation, banned-face search and full ID fallback for borderline results. Live checks need the configured workflow and credentials (PR 115, PR 117). The owner chose the free plan first and kept Twilio Verify for sign-in codes (2026-12-11 19:19–19:23 UTC).
 - [x] The cookie notice saves choices and gates telemetry (PR 116).
 - [x] The clip grows into a sandboxed game from the games Worker. The R tab drags along either edge and opens the Play card (PR 114, PR 121).
@@ -181,7 +181,8 @@ PRs #203 to #276 and Unit M close Slice 8. No vendor is switched on. The AI, pic
 
 **Public pages** (owner, 2026-12-22: "make it the new landing page, do this at the same time as our plan"; its own track beside Slice 8, in small PRs; [spec](specs/2026-12-22-public-pages-design.md))
 - [ ] Units 1 to 8: one frame for every page read before signing in; How we choose, For makers, How makers are paid, About, News and Press kit; the new Home on `/` as one small last step; the old landing taken away
-- [ ] Units 9 to 11 and R: a smaller cookie notice, game links with their own title and picture, How we decide (after Slice 8 F and M), a truer `Ready in`
+- [x] Unit 9: a smaller cookie notice, on the public pages
+- [ ] Units 10, 11 and R: game links with their own title and picture, How we decide (after Slice 8 F and M), a truer `Ready in`
 - [ ] Units N1, N2, 12 and 13, before Ruken's own first game is out: play it with no sign-in, games by kind, and one of them leading Home
 
 **AI moderation** (owner, 2026-12-23: "can all posted text, picture, and video go through AI moderating?", then "yes to Gemini, $25 a month is fine"; its own track after Slice 8, off until the owner presses it; [spec](specs/2026-12-23-ai-moderation-design.md))
@@ -297,6 +298,8 @@ How a language is checked, since no fluent speaker will (owner, 2026-12-28 20:33
 Some mistakes will still get through. A wrong line someone tells Help about is fixed as any other bug. No language waits for a lawyer (owner, 2026-12-27 21:47 UTC).
 
 **Slice 12: Apps and public launch** (the website first; the carriers and the app stores come after, once there are users: owner, 2026-12-25 20:14 UTC)
+- [x] Invites and the wait list for the private beta, which comes before public launch (owner, 2026-12-29 15:43 UTC): [design](specs/2026-12-29-private-beta-invites-design.md). Built and off
+- [ ] The private beta open: [how to turn it on](private-beta.md)
 - [ ] Phone apps (Capacitor) and computer apps (Tauri) from the same screens; App Store, Google Play and Ruken's own download; buying through each store, 10% higher where a store takes a cut; restore purchases; push; links that open in the app; feature switches
 - [ ] Every V1 feature above live and checked
 - [ ] Slice 11.6's languages live

@@ -7,7 +7,7 @@ export const words = {
     name: "Menu principal", open: "Menu", close: "Fermer le menu",
     explore: "Explorer", home: "Accueil", choose: "Comment on choisit", makers: "Pour les auteurs", more: "Plus",
     help: "Aide", makerHelp: "Aide pour les auteurs",
-    ruken: "Ruken", about: "À propos", news: "Actualités", press: "Kit presse",
+    ruken: "Ruken", about: "À propos", news: "Actualités", press: "Kit presse", apps: "Télécharge les applis",
     smallPrint: "Les petites lignes", terms: "Conditions", privacy: "Confidentialité", cookies: "Cookies", agreement: "Contrat des auteurs",
   },
   join: {
@@ -24,7 +24,7 @@ export const words = {
     played: "Une personne joue à chaque jeu avant sa sortie.", none: "Rien de bâclé. Pas de pub. Rien à télécharger.",
     choose: "Comment on choisit", watch: "Regarder le fil",
     today: "Choisi pour aujourd'hui", pick: "Notre choix", by: (maker: string) => `par ${maker}`, play: "Jouer",
-    terms: "Connecte-toi pour jouer. Gratuit pendant la bêta publique, puis 9,99 $US par mois à partir du lancement.",
+    terms: "Connecte-toi pour jouer. Gratuit jusqu'au lancement, puis 9,99 $US par mois.",
     clip: (game: string) => `Un clip qui montre ${game} en action`, playClip: "Lire le clip",
     whyTitle: "Pourquoi on l'a choisi", whyBy: "Une personne de Ruken",
     // One text for each game's short name, in the owner's own words. With none, Home leaves the note out.
@@ -52,11 +52,12 @@ export const words = {
     cost: {
       title: "Ce que ça coûte",
       parts: [
-        { when: "Maintenant, pendant la bêta publique", price: "Gratuit", line: "Tous les jeux, avec un compte gratuit." },
+        { when: "Jusqu'au lancement", price: "Gratuit", line: "Tous les jeux, avec un compte gratuit." },
         { when: "À partir du lancement", price: "9,99 $US par mois", line: "Ouvre tous les jeux des autres auteurs. Rien ne te sera facturé tant que tu n'ajoutes pas de moyen de paiement." },
         { when: "Toujours", price: "Gratuit, sans connexion", line: "Les jeux que Ruken crée, quand ils sortiront. Sans compte ni abonnement, jamais." },
       ],
     },
+    apps: { title: "Télécharge les applis", line: "Ruken marche dans ton navigateur. Il y a aussi une appli, si tu préfères." },
     promises: {
       label: "Ce qu'on promet",
       list: [

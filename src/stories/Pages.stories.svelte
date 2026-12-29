@@ -1,5 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
+  import WaitingPage from "../features/pages/WaitingPage.svelte";
+  import PrivateBeta from "./PrivateBeta.svelte";
   import OpeningScreen from "../features/shell/OpeningScreen.svelte";
   import { loadLastPayLines } from "../features/money/money.browser.ts";
   import HeldPage from "../features/pages/HeldPage.svelte";
@@ -42,6 +44,12 @@
     { id: "2", who: "studio" as const, name: "Pixel Fern", text: "Sorry! Restart the game and it will be there.", when: "10:15" },
     { id: "3", who: "you" as const, text: "It's there now. Thanks!", when: "10:20" },
   ];
+  import { pickInviteWords } from "../lib/words/invites/index.ts";
+</script>
+
+<script lang="ts">
+  /** What the cookie card covers, which the frame tells the page. */
+  let room = $state(0);
 </script>
 
 <Story asChild name="MessagePage, game gone">
@@ -76,7 +84,9 @@
 
 <Story asChild name="CookiesNotice, with Language"><Stage clip><ConsentDialog onsaved={() => {}} onwhole={() => {}} /></Stage></Story>
 <Story asChild name="CookiesNotice, asked once more"><Stage clip><ConsentDialog errors onsaved={() => {}} onwhole={() => {}} /></Stage></Story>
+<Story asChild name="CookiesNotice, beside a public page"><main style:--notice-room="{room}px"><PublicFrame path="/no-such-place" next="/feed" signedIn={false}><ErrorPage status={404} onhome={() => {}} /></PublicFrame><ConsentDialog beside bind:room onsaved={() => {}} onwhole={() => {}} /></main></Story>
 <Story asChild name="OpeningScreen, opening" tags={["display"]}><OpeningScreen state="opening" /></Story>
+<Story asChild name="OpeningScreen, private beta" tags={["display"]}><OpeningScreen state="opening" beta={pickInviteWords().beta} /></Story>
 <Story asChild name="OpeningScreen, failed"><OpeningScreen state="failed" onretry={() => {}} /></Story>
 <Story asChild name="ParentAnswerPage, ask"><ParentAnswerPage details={teen} {answer} /></Story>
 <Story asChild name="ParentAnswerPage, said yes"><ParentAnswerPage details={{ ...teen, kind: "yes", answeredAt: new Date("2026-12-05T12:00Z") }} {answer} /></Story>
@@ -84,6 +94,8 @@
 <Story asChild name="ParentAnswerPage, no"><ParentAnswerPage details={teen} done={{ kind: "no" }} {answer} /></Story>
 <Story asChild name="ParentAnswerPage, gone"><ParentAnswerPage details={{ kind: "ended" }} {answer} /></Story>
 
+<Story asChild name="WaitingPage, by email"><WaitingPage name="Dana" byEmail date={new Date("2027-01-12T18:00Z")} /></Story>
+<Story asChild name="WaitingPage, by phone and no name yet"><WaitingPage name={null} byEmail={false} date={new Date("2027-01-12T18:00Z")} /></Story>
 <Story asChild name="HeldPage, paused"><HeldPage {leaving} until={new Date("2026-12-29T18:00Z")} reason="scam" onhelp={() => {}} /></Story>
 <Story asChild name="HeldPage, delete asking"><HeldPage leaving={{ ...leaving, asking: true }} until={new Date("2026-12-29T18:00Z")} reason="scam" onhelp={() => {}} /></Story>
 <Story asChild name="HeldPage, delete asking, owed money"><HeldPage {LastPayLines} leaving={{ ...leaving, asking: true, lastPay: { cents: 35304, way: "cant", sharers: false, late: false } }} until={new Date("2026-12-29T18:00Z")} reason="scam" onhelp={() => {}} /></Story>
@@ -99,4 +111,7 @@
   <Stage>
     <LongRead lang="en" {...reading} draft={site.draft} />
   </Stage>
+</Story>
+<Story asChild name="Page missing, private beta">
+  <main><PrivateBeta><PublicFrame path="/no-such-place" next="/feed" signedIn={false}><ErrorPage status={404} onhome={() => {}} /></PublicFrame></PrivateBeta></main>
 </Story>

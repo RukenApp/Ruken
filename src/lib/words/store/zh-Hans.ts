@@ -55,7 +55,7 @@ export const words = {
   membership: {
     title: "会员", member: "你是会员", cancelled: "已取消", not: "还不是会员",
     // Beside Membership in Settings, only while it is true.
-    now: "目前免费", free: "公开测试期间免费", freeLine: "正式上线后每月US$9.99。除非你同意，否则不会扣费。",
+    now: "目前免费", free: "正式上线前免费", freeLine: "正式上线后每月US$9.99。除非你同意，否则不会扣费。",
     paid: (price: string) => `每月${price}`, next: (day: string) => `下次付款：${day}`,
     until: (day: string) => `你的会员有效期到${day}`, untilLine: `不会再扣费。${keeps}`,
     none: "加入Ruken就能玩", join: "加入Ruken", again: "重新加入",

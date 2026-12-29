@@ -28,7 +28,7 @@ it("classifies every page and endpoint, including server-only routes", () => {
   for (const id of routes) {
     const expected = /^\/(privacy$|cookies$|parent\/|play\/|try\/)/.test(id) ? "defer"
       : id === "/studio/creator/streams/back/[place=place]" || id === "/studio/creator/streams/fake/[page]" ||
-        /^\/(api\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|studio\/money\/pay\/(?:done|test-form)$|media\/|errors-check$|robots\.txt$|sitemap\.xml$)/.test(id) ? "machine" : "show";
+        /^\/(api\/|apps\/get\/|i\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|studio\/money\/pay\/(?:done|test-form)$|media\/|errors-check$|robots\.txt$|sitemap\.xml$)/.test(id) ? "machine" : "show";
     // Frame never shows on a machine's address, so only the server's list has to know them all.
     expect(machineRoute(id) ? "machine" : consentRoute(id), id).toBe(expected);
   }
@@ -37,7 +37,7 @@ it("classifies every page and endpoint, including server-only routes", () => {
 it.each([
   ["/(public)", "show"], ["/(public)/about", "show"], ["/(public)/help/topic/[topic=topic]", "show"], ["/(public)/news/[article]", "show"],
   ["/(public)/how-we-choose", "show"], ["/(public)/for-makers", "show"], ["/(public)/how-makers-are-paid", "show"], ["/(public)/news", "show"],
-  ["/(public)/press", "show"], ["/(missing)/[...missing=stray]", "show"], ["/(missing)/[bare=bare]", "show"], ["/(public)/cookies", "defer"], ["/(public)/privacy", "defer"],
+  ["/(public)/press", "show"], ["/(public)/apps", "show"], ["/(public)/apps/get/[file]", "machine"], ["/(missing)/[...missing=stray]", "show"], ["/(missing)/[bare=bare]", "show"], ["/(public)/cookies", "defer"], ["/(public)/privacy", "defer"],
   ["/(public)/unknown", undefined], ["/unknown/(public)", undefined],
 ] as const)("answers %s as its address, whatever group it is in", (id, answer) => {
   expect(consentRoute(id)).toBe(answer);

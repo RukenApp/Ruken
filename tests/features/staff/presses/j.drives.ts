@@ -27,6 +27,17 @@ export const drives: Drive[] = [
     const day = (ahead: number) => chicagoDayOf(Date.now() + ahead * 86_400_000), body = { do: "away", from: day(0), until: day(7), cover: "joblead" };
     return { params: {}, body, stale: { ...body, cover: "jobchecker" }, detail: { on: true } };
   } },
+  { press: "PUT /api/staff/owner/invites", action: "owner.invite", room: "owner", again: true, make: async () => ({ params: {}, body: { do: "make", places: 5 }, detail: { on: true, places: 5 } }) },
+  { press: "PUT /api/staff/owner/invites", action: "owner.invite", room: "owner", make: async db => {
+    const token = Buffer.from(crypto.getRandomValues(new Uint8Array(16))).toString("base64url");
+    await db.invite.create({ data: { token, places: 1, madeAt: new Date() } });
+    return { params: {}, body: { do: "end", token }, detail: { on: false, places: 1 } };
+  } },
+  { press: "PUT /api/staff/owner/invites", action: "owner.let_in", room: "owner", make: async db => {
+    const id = "waits-" + crypto.randomUUID().slice(0, 8);
+    await db.user.create({ data: { id, name: "Fern", email: id + "@example.test", waitingSince: new Date() } });
+    return { params: {}, body: { do: "let_in", id }, subject: { kind: "account", id } };
+  } },
   { ...switches, action: "switch.off", make: async db => ({ ...await switched(db, "new_games", false), body: { off: true, reason: "flood" }, why: "Too much at once" }) },
   { ...switches, action: "switch.on", make: async db => ({ ...await switched(db, "ai_auto_hide", true), body: { off: false } }) },
   { ...looks, action: "switch.on", make: async db => ({ ...await looked(db, true), body: { off: false } }) },

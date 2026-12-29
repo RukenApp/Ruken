@@ -1542,6 +1542,8 @@ body.busy #s-c-say .tbox { box-shadow: inset 0 0 0 2px var(--felt-raised) !impor
     body.kmenu .kside a { min-height: 50px; }
   }
   body.owner #s-owner, body.onboard #s-onboard, body.practice #s-practice, body.howto #s-howto { display: block; }
+  .ans.inv { display: grid !important; grid-template-columns: minmax(0, 1fr) !important; } .ans.inv .hbtns { grid-area: auto; justify-self: start; margin-top: 8px; }
+  body.invq .rdim { display: block; } body.invq #invq { display: flex; }
   body.handq .rdim { display: block; } body.handq #handq { display: flex; }
   .card .ctop .stb, .stb.ai { display: inline-flex; }
   .stb.ai { background: rgb(185 132 175 / .2); color: #e6c3de; font-size: .85rem; padding: 5px 10px; }
@@ -3077,6 +3079,18 @@ body.busy #s-c-say .tbox { box-shadow: inset 0 0 0 2px var(--felt-raised) !impor
         <div class="card" data-on="solo"><div class="ctop"><h2>Every job is yours</h2></div><p class="quiet">Steps that need two people take only your yes until your first hire. Each asks "Sure?" and the record marks it "done alone".</p><button class="plain" onclick="location.hash='people.solo'">Add your first hire</button></div>
       </div>
       <div>
+        <!-- The wait list (owner, 2026-12-29 15:53 UTC: "I just have to approve them"). -->
+        <div class="card"><div class="ctop"><h2>Wait list</h2><span class="stb">3 waiting</span></div>
+          <p>They signed up without an invite. When you let someone in, we text or email them.</p>
+          <div class="ans inv"><b>Dana</b><small>@dana · signed up 29 December</small><span class="hbtns"><button class="plain kraised">Let Dana in</button></span></div>
+          <div class="ans inv"><b>Marco Silva</b><small>@marcos · signed up 29 December</small><span class="hbtns"><button class="plain kraised">Let Marco Silva in</button></span></div>
+          <div class="ans inv"><b>Jun</b><small>@jun7 · signed up 30 December</small><span class="hbtns"><button class="plain kraised">Let Jun in</button></span></div></div>
+        <!-- Invites for the private beta (owner, 2026-12-29 15:44 UTC). .invq asks how many, .invmade shows the new link. -->
+        <div class="card"><div class="ctop"><h2>Invites</h2></div>
+          <p>Ruken is invite only. Send someone a link and they can join.</p>
+          <div class="ans inv"><small>10 people can join · made 29 December</small><b>3 have joined</b><span class="hbtns"><button class="plain kraised">Copy the link</button><button class="plain kraised">Turn it off</button></span></div>
+          <div class="ans inv"><small>1 person can join · made 29 December</small><b>Nobody has joined yet</b><span class="hbtns"><button class="plain kraised">Copy the link</button><button class="plain kraised">Turn it off</button></span></div>
+          <button class="main solid" onclick="location.hash='owner.solo.invq'">Make an invite link</button></div>
         <div class="card" data-off="solo"><button class="sw" data-cl="!away:swoff" onclick="location.hash=document.body.classList.contains('away')?'owner':'owner.away'"><b>I'm away</b><small><span data-off="away">Sam answers day-to-day questions. Child safety, Leads and the AI limit still wait for you.</span><span data-on="away">On until 4 January · Sam covers</span></small><i></i></button></div>
         <div class="card"><div class="ctop"><h2>Where Ruken's money goes</h2><span class="stb">Only you · this month</span></div>
           <div class="ans"><small>Coinflow · payments · $32,960 held as USDC</small><b>$1,020 in fees</b></div>
@@ -3423,6 +3437,15 @@ body.busy #s-c-say .tbox { box-shadow: inset 0 0 0 2px var(--felt-raised) !impor
     <span class="stb ai" style="justify-self:start"><i data-icon="info"></i>Drafted by Ruken AI from Rules and reasons · change anything</span>
     <div class="area tbox kbox2"><span data-off="blank">Your studio isn't well known enough yet: most players found it through one link. You can ask again on 11 March.</span><span class="caret"></span></div></div>
   <div class="rbot"><button class="go pfo" data-cl="blank:dim" onclick="location.hash='ticks.tno'">Say no</button><button class="alt2" onclick="location.hash=location.hash.slice(1).replace('.tnoq','')">Go back</button></div>
+</section>
+<section id="invq" class="rpanel done" role="dialog" aria-labelledby="inh">
+  <div class="rtop"><h2 id="inh"><span data-off="invmade">How many people can join with it?</span><span data-on="invmade">Your invite link is ready</span></h2><button class="x" aria-label="Close" onclick="location.hash='owner.solo'"><i data-icon="close"></i></button></div>
+  <div class="rmid"><div class="choices" data-off="invmade"><button class="choice"><b>1 person</b></button><button class="choice on"><b>5 people</b></button><button class="choice"><b>10 people</b></button><button class="choice"><b>25 people</b></button></div>
+  <p data-off="invmade">Whoever has the link can use it, so make one for each group.</p>
+  <p data-on="invmade"><b>ruken.io/i/Qm7xT2vKp9LrWz4NbYd8Fg</b></p>
+  <p data-on="invmade">5 people can join with it. You can turn it off any time.</p>
+  </div>
+  <div class="rbot"><button class="go pfo" data-off="invmade" onclick="location.hash='owner.solo.invq.invmade'">Make the link</button><button class="go pfo" data-on="invmade">Copy the link</button><button class="alt2" onclick="location.hash='owner.solo'"><span data-off="invmade">Go back</span><span data-on="invmade">Done</span></button></div>
 </section>
 <section id="handq" class="rpanel done" role="dialog" aria-labelledby="hdh">
   <div class="rtop"><h2 id="hdh">Who takes Law?</h2><button class="x" aria-label="Close" onclick="location.hash=location.hash.slice(1).replace('.handq','')"><i data-icon="close"></i></button></div>

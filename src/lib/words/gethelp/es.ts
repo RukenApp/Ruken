@@ -9,6 +9,8 @@ export const words = {
   send: (name: string) => `Enviar a ${name}`, sending: "Enviando", retry: "Reintentar",
   failed: "No se envió. Revisa tu Wi‑Fi o tus datos e inténtalo de nuevo.",
   sent: (maker: string) => `Enviado a ${maker}`, sentHint: "La respuesta llegará a tu bandeja.", done: "Listo",
+  /** Under a question that nobody can write in any more. It doesn't say why, as that would tell where the other one lives. */
+  shut: "Aquí ya no se pueden enviar más mensajes.",
   thread: {
     title: "Tu pregunta", hint: (maker: string) => `Esto lo ven tú y el equipo de ${maker}. El equipo de Ruken lo ve si alguna de las dos partes lo denuncia.`,
     hidden: "Esta respuesta se retiró.", hiddenMessage: "Este mensaje se retiró.", checking: "Estamos revisando este mensaje.",

@@ -16,7 +16,8 @@ describe("error reports", () => {
 
   it("carry the environment and the release, and never personal data", () => {
     const options = sentryOptions({ dsn: "https://key@o1.ingest.de.sentry.io/1", environment: "preview", release: "abc123" });
-    expect(options).toEqual({
+    const { beforeBreadcrumb, ...rest } = options;
+    expect(rest).toEqual({
       dsn: "https://key@o1.ingest.de.sentry.io/1",
       environment: "preview",
       release: "abc123",
@@ -24,6 +25,11 @@ describe("error reports", () => {
       // Sentry 11 decides by this, not sendDefaultPii: no person, no cookies, no headers (which carry the address).
       dataCollection: { userInfo: false, cookies: false, httpHeaders: false, httpBodies: [] },
     });
+    // Twilio's own address for a code holds the number it went to.
+    for (const category of ["fetch", "xhr"])
+      expect(beforeBreadcrumb({ category, data: { url: "https://verify.twilio.com/v2/Services/VA1/Verifications/%2B13125551234" } })).toBeNull();
+    const other = { category: "console" };
+    expect(beforeBreadcrumb(other)).toBe(other);
   });
 
   it("load the browser's Sentry only by a dynamic import, with no replay", () => {

@@ -1,5 +1,6 @@
 // Home on ruken.io in the built app (public pages spec, Unit 7; public.html #home), at every layout. The stories cover
 // what a visitor can press; here the server draws it, with a game, with none, and with a database that is down or silent.
+import { readdirSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import { rukenGames } from "../../src/features/games/ruken-games.ts";
 import { words as makerPages } from "../../src/lib/words/makerpages/en.ts";
@@ -14,6 +15,8 @@ import { catchPostHog, toSentry } from "../support/stand-ins.ts";
 import { pageHasSettled, waitForState } from "../support/wait.ts";
 
 const w = site.home;
+/** Every language Home has its words in. */
+const LANGUAGES = readdirSync(new URL("../../src/lib/words/public/", import.meta.url)).map(file => file.replace(".ts", "")).filter(name => !["index", "shape"].includes(name));
 const DATABASE_DOWN = "http://localhost:4174/", DATABASE_SILENT = "http://localhost:4176/";
 const PLAY = "/play/" + HOME_GAME.slug;
 const home = (page: Page) => page.locator("[data-home]");
@@ -34,7 +37,7 @@ test("a stranger reads what Ruken is, sees the game picked for today and presses
   await open(page, "game");
   await expect(page).toHaveTitle("Ruken - The Everyday Console");
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(w.headline + " " + w.anywhere);
-  await expect(home(page).locator("h2:visible")).toHaveText([new RegExp(`^(${w.today}|${w.pick})$`), w.good, w.soon.title, w.cost.title]);
+  await expect(home(page).locator("h2:visible")).toHaveText([new RegExp(`^(${w.today}|${w.pick})$`), w.good, w.soon.title, w.cost.title, w.apps.title]);
   await expect(home(page).getByRole("heading", { level: 3, name: HOME_GAME.name })).toBeVisible();
   // The card Play opens says what it costs too, and it is in the page while it is shut.
   for (const line of [HOME_GAME.oneLine, w.by(HOME_GAME.maker), w.terms])
@@ -142,6 +145,16 @@ test("Home's blue button is on the first screen at every size, with a game and w
   }
 });
 
+test("Play is on the first screen, and nothing runs off the side, in every language", async ({ page, baseURL }) => {
+  for (const language of LANGUAGES) {
+    await page.context().addCookies([{ name: "rk_lang", value: language, url: baseURL! }]);
+    await open(page, "game");
+    await expect(page.locator("html")).toHaveAttribute("lang", language);
+    await expect(home(page).locator("[data-pad-first]:visible"), language).toBeInViewport({ ratio: 1 });
+    expect(await layoutProblems(page), language).toEqual([]);
+  }
+});
+
 test("keys reach everything on Home, and nothing hides under a bar", async ({ page }) => {
   // With less motion the clip waits for a press, so its controls don't come while the keys go round.
   await page.emulateMedia({ reducedMotion: "reduce" });
@@ -217,4 +230,14 @@ test("a new visitor is tracked by nothing until they choose", async ({ context }
     expect([...reports, ...posthog]).toEqual([]);
     await page.close();
   }
+});
+
+test("Home is there to read and press before its script comes", async ({ page, context }) => {
+  await context.route(/\.js(\?|$)/, () => { /* It never comes. */ });
+  await page.goto("/", { waitUntil: "commit" });
+  await expect(page.locator("[data-opening]")).toHaveCount(0);
+  await expect(pageRoot(page)).toHaveAttribute("data-state", "loading");
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await link(page, w.play).click();
+  await expect(page).toHaveURL(/\/sign-in\?next=/);
 });

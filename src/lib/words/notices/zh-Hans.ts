@@ -37,6 +37,8 @@ export const words = {
       talks: (n: number, game: string) => `《${game}》有${n}个新讨论。`,
     },
     change: "选择我们给你发哪些邮件：",
+    look: "查看",
+    pick: "选择我们给你发哪些邮件",
   },
   cli: {
     noEmail: "请先在 ruken.io 的“设置”里添加邮箱。",

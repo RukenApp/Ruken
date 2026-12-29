@@ -4,7 +4,7 @@ import { words as common } from "../en.ts";
 const sessionDays = SESSION_SECONDS / 86400;
 const pendingMinutes = PENDING_MS / 60000;
 
-const openIn = "Sign-up is open in the United States, Canada, Australia and New Zealand.";
+const openIn = "Sign-up is open in the United States, Canada, Australia, New Zealand and Japan.";
 
 export const words = {
   locale: "en",
@@ -16,7 +16,7 @@ export const words = {
         "One account per person. Sign in with your phone number or email, and a password. Keep your code to yourself: Ruken never asks for it.",
         "Games run in your browser. Your saves stay with your account. A game can be taken down; if it is, your saves are kept.",
         "Extras and season passes are yours to keep, even if the maker takes them out of the store. They can't be refunded.",
-        `Free while Ruken is in public beta. ${common.join.price}`,
+        `Free until Ruken launches. ${common.join.price}`,
         "Reviews, talks, clips and your page are yours. You let Ruken show them on Ruken. We take down what breaks the rules.",
         "Makers own their games and agree to the maker deal in Studio. Every game is played by a person before it goes out.",
         "Tell us with Report a problem. We can pause an account that breaks the rules, and we tell you why. If it's about harm to a child, we may only say it was something we don't allow.",
@@ -51,7 +51,7 @@ export const words = {
     membership: {
       title: "Membership",
       bullets: [
-        "Free while Ruken is in public beta. You don't give a card or payment method to join.",
+        "Free until Ruken launches. You don't give a card or payment method to join.",
         common.join.price,
       ],
     },
@@ -109,7 +109,7 @@ export const words = {
         "You can watch the feed without an account.",
         "To make an account, we need your phone number or email, a password and your date of birth.",
         `We don't keep your birthday. We keep only the day you turn ${ADULT_AGE}.`,
-        "Membership is free during the public beta. We don't take a card or payment method.",
+        "Membership is free until Ruken launches. We don't take a card or payment method.",
         "We count how long members play each game, so we can pay the people who made it.",
         "Ruken has no ads, and no game on Ruken may have ads. We don't sell what we know about you.",
         `You can delete your account at any time. ${DELETION_WAIT_DAYS} days later, we remove your details, except the records listed under Deleting your account.`,
@@ -128,11 +128,13 @@ export const words = {
         `Where you're signed in. For each phone or computer you sign in on, we keep its internet address and the name of its browser. A sign-in lasts ${sessionDays} days after you last used Ruken, or until you sign out.`,
         `Your computers. If you let a computer use your Ruken (npx @ruken/cli sign-in), we keep its name, a scrambled copy of its key, and when it was let in and last used. A key stops working after ${KEY_UNUSED_DAYS} days unused, or when you remove it. Changing or resetting your password removes every computer.`,
         `While a computer asks to sign in. We keep the city and country it asked from, to show you before you say Yes. The code works for ${CODE_LIFETIME_MS / 60000} minutes, and old codes are cleared out as new ones come in.`,
+        // The owner said yes to this on 2026-12-29.
+        "The wait list. While Ruken is invite only, if you join without an invite we keep that you're waiting and since when. Staff see your name, your Ruken address and when you joined. We delete that you waited when we let you in, or with your account. We keep a note of who let you in and when.",
         "Your member page. We keep your name and member address, one line about you, any picture, banner and links you add, and the order of your sections. If you put your page up, anyone can see your name and address. The counts are plain totals.",
         "Pictures and banners. A new picture or banner shows at once. Nobody at Ruken looks at it first. Anyone can report a page, and then a person at Ruken looks. We send your pictures to no outside checker.",
         "Links. We check the address of a new link against our own rules before anyone else sees it. We send it to nobody. If it doesn't pass, a person at Ruken looks at it.",
         "Your inbox. We work out your inbox from things already on Ruken: answers to you, likes, follows, and games you follow or wishlisted. We keep when you last looked and which kinds you asked us to flag.",
-        "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker reports a message. Then they see that message and the ones before it. We delete it when you delete your account.",
+        "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker reports a message. Then they see that message and the ones before it. We delete it when you delete your account. People in Japan can't send or get these.",
         "You can report anyone's page. We keep which page, your reason, any words you wrote and when. Only staff read the report. You can choose to mute the person once the report goes through.",
         "Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.",
         "When Ruken acts. If we send a game back, take something down, give a warning or pause an account, we keep what we did, when and why. Staff can also write notes about an account. We keep these after an account is deleted. They name the account by a code, and we hide phone numbers, emails and birth dates that staff type in notes about an account.",
@@ -167,6 +169,11 @@ export const words = {
       keep: "If you make games, we email you when something happens with them or your studio, like a question, a review, a sale, someone joining your team or news from Ruken. You pick what we send in your Studio. We keep what you picked and when, and when we last sent you news. We delete all of it with your account.",
       resend: "Resend sends our emails: codes, notes about your account, news about games you make or your studio, and a teen's ask to their parent.",
     },
+    // The owner's own yes, word for word (2026-12-29). The page has them from the day of `PLAYER_EMAILS_SINCE`.
+    playerEmails: {
+      keep: "If you're 18 or older and have an email on your account, we email you when you get into a playtest or a game on your wishlist comes out. You can turn either off in Settings. We keep what you picked and when, and when we last sent you this news. We delete all of it with your account.",
+      resend: "Resend sends our emails: codes, notes about your account, news about your playtests and wishlist, news about games you make or your studio, and a teen's ask to their parent.",
+    },
     // Not read by the owner yet. The page has these only where someone can be paid, which is nowhere real.
     paid: [
       "How you're paid. Coinflow keeps your bank details and checks who you are. We keep the last 4 numbers and your bank's country, or your wallet address, until you delete your account.",
@@ -196,7 +203,7 @@ export const words = {
     membership: {
       title: "Your membership",
       bullets: [
-        "Joining is free during the public beta. We don't take a card or payment method, and nothing is sent to a payment company.",
+        "Joining is free until Ruken launches. We don't take a card or payment method, and nothing is sent to a payment company.",
         "We keep your plan, whether your membership is running, and when you joined. Before paid plans start, we'll update this page and ask you to add a payment method before any charge.",
       ],
     },

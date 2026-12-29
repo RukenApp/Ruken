@@ -9,6 +9,8 @@ export const words = {
   send: (name: string) => `${name}に送る`, sending: "送信しています", retry: "もう一度試す",
   failed: "送信できませんでした。Wi‑Fiやモバイル通信を確認して、もう一度お試しください。",
   sent: (maker: string) => `${maker}に送りました`, sentHint: "返信は受信箱に届きます。", done: "完了",
+  /** Under a question that nobody can write in any more. It doesn't say why, as that would tell where the other one lives. */
+  shut: "ここではもうメッセージを送れません。",
   thread: {
     title: "問い合わせ", hint: (maker: string) => `自分と${maker}のチームが見られます。どちらかが通報した場合は、Rukenのスタッフも見ます。`,
     hidden: "この返信は非表示になりました。", hiddenMessage: "このメッセージは非表示になりました。", checking: "このメッセージを確認しています。",

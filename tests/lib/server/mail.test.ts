@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "bun:test";
-import { createResendMailer, MailError, mailFailureCode } from "../../../src/lib/server/mail.ts";
+import { mailHtml } from "../../../src/lib/server/mail-look.ts";
+import { createResendMailer, MailError, mailFailureCode, watchedMailer } from "../../../src/lib/server/mail.ts";
 
 // `typeof fetch` is named once, here: inside a test a local called `fetch` would be its own type.
 type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -32,6 +33,8 @@ describe("createResendMailer", () => {
       to: ["a@b.test"],
       subject: "Hello",
       text: "Hi.",
+      // A mail nobody drew gets the look too.
+      html: mailHtml("https://ruken.io", "Hello", { lines: ["Hi."] }),
     });
   });
 
@@ -105,6 +108,50 @@ describe("createResendMailer", () => {
     );
 
     expect(receivers).toEqual([undefined]);
+  });
+});
+
+describe("watchedMailer", () => {
+  const watched = (status: number, report: (problem: Error) => void) =>
+    watchedMailer(createResendMailer({ apiKey: "k", from: "f", allowlist: undefined, fetch: answer(status) }), report);
+
+  it("tells when mail as a whole has stopped, without the address, and still fails for the sender", async () => {
+    for (const status of [400, 401, 403, 422, 429, 500, 503]) {
+      const report = vi.fn<(problem: Error) => void>();
+      const failure = await watched(status, report).send(message).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(MailError);
+      expect(report.mock.calls.map(([problem]) => problem.message)).toEqual([`Emails aren't going out: RESEND ${status}`]);
+    }
+  });
+
+  it("says which limit was reached, or that our key or sender was refused, but nothing else of the answer", async () => {
+    const report = vi.fn<(problem: Error) => void>();
+    const refusal = (status: number, name: string, said = "a@b.test") => watchedMailer(createResendMailer({
+      apiKey: "k", from: "f", allowlist: undefined, fetch: () => Promise.resolve(new Response(JSON.stringify({ name, message: said }), { status })),
+    }), report).send(message).catch(() => {});
+    await refusal(429, "daily_quota_exceeded");
+    await refusal(400, "validation_error", "API key is invalid");
+    await refusal(422, "validation_error", "Invalid `to` field: a@b.test");
+    await refusal(403, "a@b.test");
+    expect(report.mock.calls.map(([problem]) => problem.message)).toEqual([
+      "Emails aren't going out: RESEND 429 daily_quota_exceeded", "Emails aren't going out: RESEND 400 validation_error", "Emails aren't going out: RESEND 403",
+    ]);
+  });
+
+  it("says nothing of a mail that went, or of one address that was refused", async () => {
+    const report = vi.fn<(problem: Error) => void>();
+    expect(await watched(200, report).send(message)).toBe(true);
+    const refused = Response.json({ name: "validation_error", message: "Invalid `to` field." }, { status: 422 });
+    const one = createResendMailer({ apiKey: "k", from: "f", allowlist: undefined, fetch: () => Promise.resolve(refused) });
+    await expect(watchedMailer(one, report).send(message)).rejects.toBeInstanceOf(MailError);
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("tells when the mail service can't be reached, and never passes on the error's own words", async () => {
+    const report = vi.fn<(problem: Error) => void>();
+    const lost = { send: () => Promise.reject(new Error("no answer for a@b.test")) };
+    await expect(watchedMailer(lost, report).send(message)).rejects.toThrow("no answer");
+    expect(report.mock.calls.map(([problem]) => problem.message)).toEqual(["Emails aren't going out: unknown error"]);
   });
 });
 

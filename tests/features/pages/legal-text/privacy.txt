@@ -1,11 +1,11 @@
 Privacy
-Changed on December 28, 2026
+Changed on December 29, 2026
 This is a draft. A lawyer has not checked it yet. It says what Ruken does today, and it will change before Ruken's public launch.
 The short version
 You can watch the feed without an account.
 To make an account, we need your phone number or email, a password and your date of birth.
 We don't keep your birthday. We keep only the day you turn 18.
-Membership is free during the public beta. We don't take a card or payment method.
+Membership is free until Ruken launches. We don't take a card or payment method.
 We count how long members play each game, so we can pay the people who made it.
 Ruken has no ads, and no game on Ruken may have ads. We don't sell what we know about you.
 You can delete your account at any time. 14 days later, we remove your details, except the records listed under Deleting your account.
@@ -20,11 +20,12 @@ While you sign up. Until you type the code we texted, we keep your number, your 
 Where you're signed in. For each phone or computer you sign in on, we keep its internet address and the name of its browser. A sign-in lasts 30 days after you last used Ruken, or until you sign out.
 Your computers. If you let a computer use your Ruken (npx @ruken/cli sign-in), we keep its name, a scrambled copy of its key, and when it was let in and last used. A key stops working after 90 days unused, or when you remove it. Changing or resetting your password removes every computer.
 While a computer asks to sign in. We keep the city and country it asked from, to show you before you say Yes. The code works for 10 minutes, and old codes are cleared out as new ones come in.
+The wait list. While Ruken is invite only, if you join without an invite we keep that you're waiting and since when. Staff see your name, your Ruken address and when you joined. We delete that you waited when we let you in, or with your account. We keep a note of who let you in and when.
 Your member page. We keep your name and member address, one line about you, any picture, banner and links you add, and the order of your sections. If you put your page up, anyone can see your name and address. The counts are plain totals.
 Pictures and banners. A new picture or banner shows at once. Nobody at Ruken looks at it first. Anyone can report a page, and then a person at Ruken looks. We send your pictures to no outside checker.
 Links. We check the address of a new link against our own rules before anyone else sees it. We send it to nobody. If it doesn't pass, a person at Ruken looks at it.
 Your inbox. We work out your inbox from things already on Ruken: answers to you, likes, follows, and games you follow or wishlisted. We keep when you last looked and which kinds you asked us to flag.
-Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker reports a message. Then they see that message and the ones before it. We delete it when you delete your account.
+Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker reports a message. Then they see that message and the ones before it. We delete it when you delete your account. People in Japan can't send or get these.
 You can report anyone's page. We keep which page, your reason, any words you wrote and when. Only staff read the report. You can choose to mute the person once the report goes through.
 Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.
 When Ruken acts. If we send a game back, take something down, give a warning or pause an account, we keep what we did, when and why. Staff can also write notes about an account. We keep these after an account is deleted. They name the account by a code, and we hide phone numbers, emails and birth dates that staff type in notes about an account.
@@ -37,6 +38,7 @@ If you change a studio's game, we keep what you changed and when, and the team c
 When you or your team change a game, we keep what changed, when, and who did it. If it was done with a key made for a helper or a script, we keep the key's name too. If we sent new files from GitHub for them, we keep that. For words, answers, prices, colors and where the files came from, we also keep what was there before. We keep who sent it for a check, when players got it, if we checked it, and if it was undone, when and by whom. Each change stays for up to a year. In a studio, its Owners and the people who can edit can see the changes and who made them. When you leave a team, your name and your keys' names come off the changes there.
 If you make a key for an AI helper or a script, we keep its name, a scrambled copy of the key, which games it is for, what it can do, and when it was made and last used. We delete that when you remove the key, change your password, leave that team or delete your account. The key's name stays on the changes it made for up to a year, or until you leave that team. If you ask us to send new versions from GitHub, we keep who turned that on and when, the newest version we saw, and when we looked. We delete that when it's turned off.
 If you make games, we email you when something happens with them or your studio, like a question, a review, a sale, someone joining your team or news from Ruken. You pick what we send in your Studio. We keep what you picked and when, and when we last sent you news. We delete all of it with your account.
+If you're 18 or older and have an email on your account, we email you when you get into a playtest or a game on your wishlist comes out. You can turn either off in Settings. We keep what you picked and when, and when we last sent you this news. We delete all of it with your account.
 Keeping your account safe
 We count tries from each internet address for a short time, to slow down people who guess passwords.
 If someone types the wrong password for a number too many times, we pause sign-in for that number for an hour. We keep the number scrambled for this.
@@ -47,9 +49,9 @@ Texts
 Twilio sends our texts. We only text codes, notes about your account, and a teen's ask to their parent.
 Reply STOP to stop texts, or HELP for help. Message and data rates may apply.
 We keep a note that a text went out and when. That note doesn't hold your number.
-Sign-up is open in the United States, Canada, Australia and New Zealand.
+Sign-up is open in the United States, Canada, Australia, New Zealand and Japan.
 Your membership
-Joining is free during the public beta. We don't take a card or payment method, and nothing is sent to a payment company.
+Joining is free until Ruken launches. We don't take a card or payment method, and nothing is sent to a payment company.
 We keep your plan, whether your membership is running, and when you joined. Before paid plans start, we'll update this page and ask you to add a payment method before any charge.
 What you play
 Each time you press Play, we keep which game, when, and your account if you're signed in.
@@ -115,7 +117,7 @@ Cloudflare runs the website, keeps game files, clips and photos. Its network see
 Neon keeps our database.
 Didit checks ages.
 Twilio sends our texts and checks phone numbers.
-Resend sends our emails: codes, notes about your account, news about games you make or your studio, and a teen's ask to their parent.
+Resend sends our emails: codes, notes about your account, news about your playtests and wishlist, news about games you make or your studio, and a teen's ask to their parent.
 GitHub, for makers only, lets Ruken read the repositories they pick.
 Sentry helps us find errors.
 PostHog counts visits in the EU.

@@ -146,7 +146,7 @@
       {/if}
       {#if chat?.danger && chat.state !== "done"}
         {@const help = helpIn(inbox, chat.country)}
-        <div class="box care"><p>{help.line}</p><p>{inbox.care.more[0]}</p><span><a href="tel:{help.callTo}">{help.call}</a><a href="sms:{help.textTo}">{help.text}</a></span></div>
+        <div class="box care"><p>{help.line}</p><p>{inbox.care.more[0]}</p><span><a href="tel:{help.callTo}">{help.call}</a>{#if help.textTo}<a href="sms:{help.textTo}">{help.text}</a>{/if}</span></div>
       {/if}
       {#if composing}
         <div class="box">

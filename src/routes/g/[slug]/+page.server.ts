@@ -1,4 +1,4 @@
-import { openThreadId } from "../../../features/gethelp/gethelp.ts";
+import { helpShut, openThreadId } from "../../../features/gethelp/gethelp.ts";
 import { editsAs, ownsAs } from "../../../features/accounts/accounts.ts";
 import { gate } from "../../../features/creators/creators.ts";
 import { checksMessages } from "../../../features/looks/looks.ts";
@@ -26,13 +26,14 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, co
   const soon = game.state === "ready" && !!game.released && game.released > now;
   // By a try link they can't use. Its card says the game isn't out, so an old address says nothing once it is.
   const tried = url.searchParams.has("try") && game.state === "ready" && eligible({ state: "live", releasedAt: game.released }, now, locals.root.opensAt);
-  const [look, behind, actions, reviews, talks, thread, aiChecks, store] = await Promise.all([
+  const [look, behind, actions, reviews, talks, thread, noHelp, aiChecks, store] = await Promise.all([
     game.state === "ready" ? playtests(locals.root).viewOf(params.slug, locals.viewer) : null,
     game.state === "ready" && !editor && !adult ? first() : null,
     game.state === "ready" && !editor ? pageActions(params.slug, locals.viewer) : null,
     game.state === "ready" && !editor ? reviewsSlot(params.slug, locals) : null,
     game.state === "ready" && !editor ? talksSlot(params.slug, locals) : null,
     game.state === "ready" && !editor && locals.viewer ? openThreadId(locals.viewer, params.slug) : null,
+    game.state === "ready" && !editor ? helpShut(locals.viewer, params.slug) : false,
     game.state === "ready" && !editor && locals.viewer ? checksMessages(locals.root.looker) : null,
     game.state === "ready" && !editor ? storeSlot(tileOf, params.slug, game.maker, languages, { locals, request, cookies }) : null,
   ]);
@@ -40,5 +41,5 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, co
   const asks = !!actions && !actions.own;
   const fans = game.state === "ready" && !editor && !soon && gate(locals.root, "/api/games/[slug]/fan-clips");
   const counts = deeperOpen(locals.root);
-  return { counts, by: counts ? handedOn(request.headers.get("referer"), url.origin) : null, ...(fans && { fans: params.slug }), openHelpThreadId: asks ? thread : null, aiChecksHelp: asks ? aiChecks : null, editor, first: behind, unseenLabel, result, look, tried, soon, now, actions, reviews, talks, storeTile: store, staff: !!locals.viewer?.isStaff };
+  return { counts, by: counts ? handedOn(request.headers.get("referer"), url.origin) : null, ...(fans && { fans: params.slug }), openHelpThreadId: asks ? thread : null, noHelp, aiChecksHelp: asks ? aiChecks : null, editor, first: behind, unseenLabel, result, look, tried, soon, now, actions, reviews, talks, storeTile: store, staff: !!locals.viewer?.isStaff };
 };

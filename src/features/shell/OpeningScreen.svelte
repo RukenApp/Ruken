@@ -7,13 +7,13 @@
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
 
   const words = getWords();
-  let { state, onretry }: { state?: "opening" | "failed"; onretry?: () => void } = $props();
+  let { state, beta, onretry }: { /** "Private beta", while Ruken is invite only. */ beta?: string | null; state?: "opening" | "failed"; onretry?: () => void } = $props();
 </script>
 
 <section class="opening rk-solid" data-opening={WAIT_BUDGET_MS} data-state={state ?? "opening"} aria-label={words.opening.label}>
   {#if state !== "failed"}
     <div class="mark">
-      <Wordmark />
+      <div class="name"><Wordmark />{#if beta}<b>{beta}</b>{/if}</div>
       <div class="progress" class:filling={!state} style:--budget="{WAIT_BUDGET_MS}ms"><ProgressBar value={state ? 0.62 : 0} label={words.opening.label} /></div>
     </div>
   {/if}
@@ -30,6 +30,8 @@
   .opening { position: fixed; inset: 0; z-index: var(--layer-toast); display: grid; place-items: center; background: var(--felt); overflow: auto; }
   .mark { display: grid; justify-items: center; gap: var(--space-7); }
   .mark :global(.wordmark) { font-size: var(--opening-mark); }
+  .name { display: grid; justify-items: center; gap: var(--space-3); }
+  b { padding: var(--space-2) var(--space-4); border-radius: var(--radius-chip); background: var(--felt-raised); color: var(--chalk); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
   .progress { width: min(var(--opening-bar), 60vw); }
   .filling :global(.fill) { animation: fill var(--budget) ease-out forwards; }
   @keyframes fill { to { inline-size: 100%; } }

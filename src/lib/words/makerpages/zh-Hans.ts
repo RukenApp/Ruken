@@ -13,7 +13,7 @@ const decided = [
 ] as const;
 
 const extrasToday = "附加内容还没有开放。";
-const paysToday = "现在还没有人付费：Ruken在公开测试期间免费。";
+const paysToday = "现在还没有人付费：Ruken在正式上线前免费。";
 const feesFirst = "会先扣除税款和付款手续费。";
 const ownGames = "Ruken自己的游戏不从制作者分成池里拿钱。";
 

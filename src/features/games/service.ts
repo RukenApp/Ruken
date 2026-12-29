@@ -7,7 +7,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickVersionWords } from "../../lib/words/versions/index.ts";
-import { isAdultOn } from "../accounts/accounts.ts";
+import { isAdultOn, quietTeam } from "../accounts/accounts.ts";
 import { hasAgreed, recordAgreement } from "./agreement.ts";
 import { contentFrom, isOtherRating } from "./content.ts";
 import {
@@ -30,7 +30,15 @@ import { sameRating, versionsOf } from "./versions.ts";
 
 const words = inAsked(pickMakerWords), changesWords = inAsked(language => pickChangesWords(language).wrong);
 /** The most letters an Owner writes when they send a change back. */
-export const BACK_MAX = 300;
+const BACK_MAX = 300;
+/** Why an Owner sends a change back, as it is kept: empty from a team that sends no notes, for `noteIn` to read. */
+export async function whyBack(said: unknown, studioId: string) {
+  if (await quietTeam(studioId)) return "";
+  const why = text(said).trim();
+  if (!why) throw new GameError(changesWords.why);
+  if ([...why].length > BACK_MAX) throw new GameError(changesWords.long);
+  return why;
+}
 
 const w = inAsked(language => pickMakerWords(language).questions);
 /** What a game keeps is in English, for whoever reads it later (`refusalFor`). */
@@ -491,10 +499,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
     /** An Owner sends a change back to whoever asked, with why. What was changed stays, for them to go on with. */
     sendBackAsk: (slug: string, userId: string, said: unknown) => own(slug, userId, async (store, game) => {
       forOwner(game);
-      const why = text(said).trim();
-      if (!why) throw new GameError(changesWords.why);
-      if ([...why].length > BACK_MAX) throw new GameError(changesWords.long);
-      if (!await store.sendBackAsk(game.id, why, now(clock))) throw new GameError(changesWords.gone, 409);
+      if (!await store.sendBackAsk(game.id, await whyBack(said, game.makerUserId), now(clock))) throw new GameError(changesWords.gone, 409);
       // Another Owner who has it open says yes to what one just sent back, so that is an old page now.
       await store.save(game.id, { changedAt: changed(game, clock) });
     }),

@@ -15,7 +15,7 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { loadLookAgain } from "../actions/actions.browser.ts";
 
-  type Conversation = Pick<Thread, "game" | "topic" | "id" | "messages"> & {
+  type Conversation = Pick<Thread, "game" | "topic" | "id" | "messages" | "shut"> & {
     player: string; studio: string; state: "open" | "fixed"; madeAt: Date;
   };
   type Phase = "ready" | "sending" | "failed" | "sent" | "closed";
@@ -26,7 +26,8 @@
   const copy = getWords(), w = pickGetHelpWords(copy.locale), a = w.answer;
   const { ago } = pickTalkWords(copy.locale);
   const player = $derived(thread.player);
-  let phase = $state<Phase>(untrack(() => thread.state === "fixed" ? "closed" : initial ?? "ready"));
+  let phase = $state<Phase>(untrack(() => thread.state === "fixed" || thread.shut ? "closed" : initial ?? "ready"));
+  let shut = $state(untrack(() => !!thread.shut));
   const words = $derived(readWords(draft));
   let action: HTMLElement;
   let previous: { words: string; key: ReturnType<typeof crypto.randomUUID> } | undefined;
@@ -53,6 +54,9 @@
       if (response.status === 409) {
         previous = undefined;
         phase = "closed";
+      } else if (response.status === 403) {
+        shut = true;
+        phase = "closed";
       } else if (response.status === 201) {
         previous = undefined;
         phase = "sent";
@@ -65,7 +69,7 @@
 
 <section data-help-answer data-state={target ? reported ? "reported" : "report" : phase} inert={!!target}>
   <h1>{a.title(player)}</h1>
-  <p>{a.hint(player)}</p>
+  {#if !shut}<p>{a.hint(player)}</p>{/if}
   {#if aiChecks}<p>{w.checks[aiChecks]}</p>{/if}
   <article>
     <small>{a.details(thread.game.name, w.topics[thread.topic], ago(now - thread.madeAt.getTime()))}</small>
@@ -87,6 +91,7 @@
   <footer bind:this={action}>
     {#if phase === "sent" || phase === "closed"}
       {#if phase === "sent"}<Toast message={a.sent(player)} stays /><p>{a.sentHint(player)}</p>{/if}
+      {#if shut}<p role="status">{w.shut}</p>{/if}
       <a href={resolve(kept("/make/inbox"))}>{a.back}</a>
     {:else}
       {#if phase === "failed"}<p role="alert">{a.failed}</p>{/if}

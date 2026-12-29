@@ -46,7 +46,16 @@ export const WORDS = {
   tooManyKeys: cli.problem.too_many_keys,
   tooManyYes: cli.problem.limited,
   signInAgain: "Sign in again: npx @ruken/cli sign-in",
+  letInAgain: "This computer was let in before it could use your own Ruken, like your inbox and library. Let it in again: npx @ruken/cli sign-in",
 } as const;
+
+/**
+ * From when a computer that is let in may act for its person as a player: read their inbox, library and friends, and post as them. The page that
+ * lets one in says so from then on, and a code lives for ten minutes, so this is at least ten minutes after that page went live.
+ */
+export const PLAYER_KEYS_SINCE = "2026-12-31T00:00:00Z";
+/** Whether a computer that was let in then may. One from before was let in by a page that spoke of games alone, and its person lets it in again. */
+export const keyPlays = (production: boolean, letInAt: Date, since = PLAYER_KEYS_SINCE) => !production || letInAt >= new Date(since);
 
 // No I, O, 0 or 1: nobody mistakes one for another when reading a code off a screen.
 const CODE_LETTERS = "ABCDEFGHJKLMNPQRSTUVWXYZ";

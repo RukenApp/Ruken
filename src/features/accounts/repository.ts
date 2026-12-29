@@ -16,7 +16,7 @@ import type { Looker } from "../../lib/server/looker.ts";
 import { aboutAccount, appendRecord, everNamed, staysHid, takeFile, tell, wakeLooks, wantLabelLook, type Press } from "../record/record.ts";
 import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
-import { countryOf, minAgeIn } from "./countries.ts";
+import { countryOf, minAgeIn, NO_MESSAGES } from "./countries.ts";
 import { RESERVED_HANDLES, validHandle, suggestHandles } from "./handle.ts";
 import { keptRole, roleOf, type Team, type TeamRole } from "./teams.ts";
 import { MAX_HELPER_KEYS, mayGive, type HelperKeyRow, type Scope } from "./helper-keys.ts";
@@ -93,6 +93,11 @@ export const selvesOf = async (userId: string, db?: Pick<AccountDatabase, "studi
 /** Everyone who speaks for a maker: the maker, and whoever is on the team when it is a studio. */
 export const voicesOf = async (makerUserId: string, db: Pick<AccountDatabase, "studioMember"> = prisma()) =>
   [makerUserId, ...(await db.studioMember.findMany({ where: { studioId: makerUserId }, select: { userId: true } })).map(({ userId }) => userId)];
+
+/** Someone who lives where nobody sends or gets a private message. */
+export const livesQuiet = { countryCode: { in: [...NO_MESSAGES] } };
+/** Whether somebody on this studio's team lives there, so nobody on it sends another a note. */
+export const quietTeam = async (studioId: string) => await prisma().studioMember.count({ where: { studioId, user: livesQuiet } }) > 0;
 
 /** A banned number or inbox as it is kept: a keyed hash of the whole of it, so a copy of the table names nobody. */
 const bannedHash = (name: string, key: Uint8Array) => createHmac("sha256", key).update(isEmail(name) ? inboxOf(name) : name).digest("hex");
@@ -195,7 +200,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
       const row = await db.session.findFirst({
         where: { id: sessionId, userId, expiresAt: { gt: now } },
         select: { user: { select: {
-          status: true, name: true, adultOn: true, ageVerifiedAt: true, language: true,
+          status: true, name: true, adultOn: true, ageVerifiedAt: true, language: true, waitingSince: true,
           makerPage: { select: { handle: true } },
           staffAssignments: { take: 1, select: { id: true } },
           studios: teamRows(now),
@@ -212,9 +217,23 @@ export function repository(db: AccountDatabase, clock: Clock) {
       }
       const [hold] = user.holds;
       if (hold) return { userId, sessionId, language: user.language, held: { reason: saidReason(hold.reason), until: hold.until } };
-      return { userId, sessionId, language: user.language, name: user.name, handle: user.makerPage?.handle ?? null,
+      return { userId, sessionId, language: user.language, waiting: !!user.waitingSince, name: user.name, handle: user.makerPage?.handle ?? null,
         ageBand: ageBand(user.adultOn, clock), ageVerified: !!user.ageVerifiedAt,
         membership: user.premiumMembership, isStaff: user.staffAssignments.length > 0, teams: await named(db, user.studios) } as const;
+    },
+
+    /**
+     * The person a computer acts for as a player, as their own session would have them. Never staff: a key on a computer doesn't prove who is
+     * there, so nothing it asks for is done with a job at Ruken.
+     */
+    async playerOf(userId: string, keyId: string) {
+      const user = await db.user.findFirst({ where: { id: userId, status: "active" }, select: {
+        studios: teamRows(new Date(clock.epochMs())), name: true, adultOn: true, ageVerifiedAt: true, language: true, makerPage: { select: { handle: true } },
+        premiumMembership: { select: { state: true, currentPeriodEnd: true, isBetaFree: true, pastDueSince: true } },
+      } });
+      return user && { userId, sessionId: keyId, language: user.language, name: user.name, handle: user.makerPage?.handle ?? null,
+        ageBand: ageBand(user.adultOn, clock), ageVerified: !!user.ageVerifiedAt, membership: user.premiumMembership, isStaff: false,
+        teams: await named(db, user.studios) } as const;
     },
 
     /** Keeps the language someone picked, also while they are suspended or leaving. `first` only where they never picked one. */
@@ -261,7 +280,9 @@ export function repository(db: AccountDatabase, clock: Clock) {
           await (reserved
             ? tx.makerPage.update({ where: { userId, handle }, data: { name } })
             : tx.makerPage.upsert({ where: { userId }, update: { handle, name }, create: { userId, name, handle, listed: true } }));
-          await tx.user.update({ where: { id: userId, status: "active" }, data: { name } });
+          const { waitingSince } = await tx.user.update({ where: { id: userId, status: "active" }, data: { name }, select: { waitingSince: true } });
+          // The page of someone on the wait list opens for others when they are let in.
+          if (!before && waitingSince) await tx.makerPage.update({ where: { userId }, data: { listed: false } });
           const saved = { personId: userId, at: new Date(clock.epochMs()) };
           if (before?.name !== name) await wantLabelLook(tx, looker, { kind: "name", ...saved });
           if (before?.handle !== handle) await wantLabelLook(tx, looker, { kind: "handle", ...saved });
@@ -516,6 +537,45 @@ export async function forgetWaiting(db: AccountDatabase, waiting: CountryWaiting
   await db.countryWaitlist.deleteMany({ where: waiting });
 }
 
+/** The shape of an invite link's token (Invite_token_check). */
+export const INVITE_TOKEN = /^[\w-]{22}$/;
+
+/** Whether someone can still join with this link. */
+export async function inviteOpen(db: AccountDatabase, token: string): Promise<boolean> {
+  if (!INVITE_TOKEN.test(token)) return false;
+  const row = await db.invite.findUnique({ where: { token } });
+  return !!row && !row.offAt && row.used < row.places;
+}
+
+/** Takes one of the link's places, or answers false. One statement, so two people never get the last one. */
+async function takeInvite(db: Pick<AccountDatabase, "$executeRaw">, token: string): Promise<boolean> {
+  return INVITE_TOKEN.test(token) &&
+    !!await db.$executeRaw`UPDATE "Invite" SET "used" = "used" + 1 WHERE "token" = ${token} AND "offAt" IS NULL AND "used" < "places"`;
+}
+
+/**
+ * Lets someone in who waits, and lists their page, which nobody else could open until now. False when they don't wait. The page is
+ * locked before the account, the order `saveName` locks them in.
+ */
+export async function stopWaiting(tx: Prisma.TransactionClient, userId: string): Promise<boolean> {
+  await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+  const { count } = await tx.user.updateMany({ where: { id: userId, status: "active", waitingSince: { not: null } }, data: { waitingSince: null } });
+  if (count) await tx.makerPage.updateMany({ where: { userId }, data: { listed: true } });
+  return !!count;
+}
+
+/** Lets someone who waits in with a link they opened. False when they don't wait, or the link has no place left. */
+export const joinWithInvite = (db: AccountDatabase, userId: string, token: string) => db.$transaction(async tx => {
+  const came = await stopWaiting(tx, userId);
+  if (came && !await takeInvite(tx, token)) throw new NoPlace();
+  return came;
+}).catch((error: unknown) => { if (error instanceof NoPlace) return false; throw error; });
+class NoPlace extends Error {}
+
+/** Whether whoever signs in with this number or address waits to be let in. */
+export const isWaiting = async (db: AccountDatabase, name: string) =>
+  !!await db.user.count({ where: { ...isEmail(name) ? { email: name } : { phoneNumber: name }, waitingSince: { not: null } } });
+
 export function storePending(db: AccountDatabase, numberHash: string, browserHash: string, expiresAt: Date,
   { passwordHash, adultOn }: PendingSignUp) {
   return db.pendingSignUp.upsert({
@@ -550,15 +610,19 @@ async function forgetCodes(tx: Prisma.TransactionClient, person: { userId: strin
   await tx.verification.deleteMany({ where: { OR: kept } });
 }
 
-export async function saveCredential(db: AccountDatabase, input: PendingSignUp & { userId: string }, numberHash: string, now: Date) {
-  const { userId, passwordHash, adultOn } = input;
-  await db.$transaction(async tx => {
+export async function saveCredential(db: AccountDatabase, input: PendingSignUp & { userId: string; invite?: string | null }, numberHash: string, now: Date) {
+  const { userId, passwordHash, adultOn, invite } = input;
+  return await db.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
     if (await tx.account.count({ where: { userId, providerId: "credential" } })) throw new Error("Account already exists");
     await tx.account.create({ data: { userId, providerId: "credential", accountId: userId, password: passwordHash } });
     await tx.user.updateMany({ where: { id: userId, adultOn: null }, data: { adultOn } });
     await tx.user.updateMany({ where: { id: userId, phoneNumber: { not: null } }, data: { phoneConfirmedAt: now } });
     await dropPending(tx, numberHash);
+    // Last, so that a link used by many is held for as short as can be. A place taken here is free again if the account isn't kept.
+    const waits = invite != null && !await takeInvite(tx, invite);
+    if (waits) await tx.user.update({ where: { id: userId }, data: { waitingSince: now } });
+    return waits;
   });
 }
 
@@ -1556,6 +1620,7 @@ export function finishDeletion(
     await tx.textChoice.deleteMany({ where: { userId } });
     await tx.textStop.deleteMany({ where: { userId } });
     await tx.makerNotices.deleteMany({ where: { userId } });
+    await tx.playerNotices.deleteMany({ where: { userId } });
     await tx.makerFollow.deleteMany({ where: { OR: [{ followerId: userId }, { makerId: userId }] } });
     // The games the person sent and was sent: every row names the account.
     await tx.gameSend.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } });
@@ -1592,6 +1657,7 @@ export function finishDeletion(
         phoneConfirmedAt: null,
         paperEmail: null,
         language: null,
+        waitingSince: null,
         image: null,
         adultOn: null,
         ageVerifiedAt: null, ageCheckTier: null, countryCode: null, regionCode: null,

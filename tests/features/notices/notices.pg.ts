@@ -216,16 +216,22 @@ it("passes over a refused address, and lets the rest wait when so many in a row 
     const player = await person();
     const waiting = async (many: number) => { for (let i = 0; i < many; i++) await question((await game((await person()).id, "Moss Runner")).id, player.id, ago(5)); };
     await waiting(4);
-    refuse = () => new MailError("Resend answered 422", "RESEND", 422);
+    refuse = () => new MailError("Resend answered 422", "RESEND", 422, "validation_error to");
     expect(await run()).toBe(0);
     refuse = null;
     expect(await run()).toBe(0);
     await waiting(6);
-    refuse = () => new MailError("Resend answered 422", "RESEND", 422);
+    refuse = () => new MailError("Resend answered 422", "RESEND", 422, "validation_error to");
     expect(await run()).toBe(0);
     refuse = null;
     // The five aren't tried again, so they never stand in the way of whoever waits behind them.
     expect(await run()).toBe(1);
+    // Refused for our own sender, they lost nothing and are told once it's right.
+    await waiting(6);
+    refuse = () => new MailError("Resend answered 422", "RESEND", 422, "invalid_from_address");
+    expect(await run()).toBe(0);
+    refuse = null;
+    expect(await run()).toBe(6);
   } finally { quiet.mockRestore(); }
 }));
 

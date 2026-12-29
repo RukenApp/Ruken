@@ -1,5 +1,5 @@
 // The component library's own lint rules (spec 2026-12-12, criteria 1 and 9), run by `bun lint`:
-// 1. no raw colour, size, radius or glass value anywhere under src/ except the tokens file;
+// 1. no raw colour, size, radius or glass value anywhere under src/ except the tokens file and the emails;
 // 2. no English typed into a block, a route or a feature's screen: every visible word and spoken name comes from the
 //    words files (src/lib/words/<language>.ts) or a prop. Stories are left out: their words are sample data;
 // 3. a focus that waits for the page to change goes through giveFocus (src/lib/ui/give-focus.ts says why).
@@ -8,6 +8,8 @@ import { join, relative } from "node:path";
 import { slashed } from "./paths.ts";
 
 const TOKENS = "src/lib/ui/tokens.css";
+/** Mail apps read no variables, so emails carry the values. tests/lib/server/mail-look.test.ts holds them to the tokens. */
+const MAIL = "src/lib/server/mail-look.ts";
 
 /** Raw values in one file's text, each with what it is. */
 export function rawValues(text: string): { what: string }[] {
@@ -131,7 +133,7 @@ if (process.argv[1]?.endsWith("library-lint.ts")) {
   let bad = 0;
   for (const path of walk(join(root, "src"))) {
     const file = slashed(relative(root, path));
-    if (!/\.(svelte|css|ts)$/.test(file) || file === TOKENS) continue;
+    if (!/\.(svelte|css|ts)$/.test(file) || file === TOKENS || file === MAIL) continue;
     const text = readFileSync(path, "utf8");
     for (const { what } of rawValues(text)) {
       console.error(`${file}: ${what} belongs in ${TOKENS}`);

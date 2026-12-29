@@ -15,6 +15,7 @@ export * from "./rooms/desk.ts";
 export * from "./rooms/ai.ts";
 export * from "./rooms/set-up.ts";
 export * from "./rooms/owner.ts";
+export * from "./rooms/invites.ts";
 export * from "./rooms/people.ts";
 export * from "./rooms/first-week.ts";
 export * from "./rooms/how.ts";

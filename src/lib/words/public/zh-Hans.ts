@@ -7,7 +7,7 @@ export const words = {
     name: "主菜单", open: "菜单", close: "关闭菜单",
     explore: "探索", home: "首页", choose: "我们如何挑选", makers: "面向制作者", more: "更多",
     help: "帮助", makerHelp: "制作者帮助",
-    ruken: "Ruken", about: "关于", news: "新闻", press: "媒体资料",
+    ruken: "Ruken", about: "关于", news: "新闻", press: "媒体资料", apps: "获取应用",
     smallPrint: "条款与说明", terms: "服务条款", privacy: "隐私政策", cookies: "Cookie", agreement: "制作者协议",
   },
   join: {
@@ -24,7 +24,7 @@ export const words = {
     played: "每款游戏上线前都有真人玩过。", none: "拒绝粗制滥造。没有广告。无需下载。",
     choose: "我们如何挑选", watch: "去看推荐",
     today: "今日精选", pick: "我们的选择", by: (maker: string) => `制作者：${maker}`, play: "开始玩",
-    terms: "登录后即可玩。公开测试期间免费，正式上线后每月US$9.99。",
+    terms: "登录后即可玩。正式上线前免费，之后每月US$9.99。",
     clip: (game: string) => `《${game}》的游戏片段`, playClip: "播放片段",
     whyTitle: "我们为什么选它", whyBy: "Ruken工作人员",
     // One text for each game's short name, in the owner's own words. With none, Home leaves the note out.
@@ -53,11 +53,12 @@ export const words = {
     cost: {
       title: "价格",
       parts: [
-        { when: "现在，公开测试期间", price: "免费", line: "有免费账号，就能玩所有游戏。" },
+        { when: "正式上线前", price: "免费", line: "有免费账号，就能玩所有游戏。" },
         { when: "正式上线后", price: "每月US$9.99", line: "可以玩其他制作者的所有游戏。除非你添加付款方式，否则不会扣费。" },
         { when: "始终", price: "免费，无需登录", line: "Ruken自己制作的游戏，上线后就能玩。永远不需要账号，也不需要会员。" },
       ],
     },
+    apps: { title: "获取应用", line: "Ruken 可以在浏览器里用。你喜欢的话，也有应用。" },
     promises: {
       label: "我们的承诺",
       list: [

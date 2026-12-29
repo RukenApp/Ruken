@@ -1,7 +1,7 @@
 import type { Choices } from "../shell/consent.ts";
 import type { TeamRole } from "./teams.ts";
 
-export const sections = ["name", "phone", "email", "password", "devices", "membership", "cookies", "language", "delete", "feed", "video", "people", "friends", "texts"] as const;
+export const sections = ["name", "phone", "email", "password", "devices", "membership", "cookies", "language", "delete", "feed", "video", "people", "friends", "texts", "emails"] as const;
 export type Section = typeof sections[number];
 export type Device = "phone" | "tablet" | "computer";
 export interface Devices {

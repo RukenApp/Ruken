@@ -1,6 +1,6 @@
 # ruken
 
-Ruken from your computer. Sign in once, then send your games and videos from a terminal.
+Ruken from your computer. Sign in once, then find games, join in and send your own from a terminal.
 
 ```
 npx @ruken/cli sign-in
@@ -123,6 +123,29 @@ sending with `set moon-run address new-address`. For online play choose
 - If we send a game back or take it down and you think we got it wrong, run
   `look-again moon-run "Why you think so"`. We'll look at it again. You can ask once for each decision.
 
+## Find games and join in
+
+- `search moon` finds games, makers and people. `see moon-run` reads a game's page, and `see moon-run reviews` or
+  `see moon-run talks` what players say. `see @leo` reads someone's page. A name goes with an `@`, a game without.
+- `like moon-run`, `save`, `repost`, `wishlist` and `follow` do what the buttons do. Add `off` to take one back.
+  `follow @leo` follows a person.
+- `review moon-run 5 "Great jumps"` reviews a game you played, and `review delete moon-run` takes it back.
+- `talk start moon-run "Any tips?"` starts a talk. `talk read`, `talk answer`, `talk like`, `talk change` and `talk delete`
+  take the id that `see moon-run talks` shows.
+- `ask moon-run save "My progress is gone"` asks its maker, just between you two. The answer comes to `inbox`.
+- `share moon-run leo mia` sends a game to friends, and `friends` lists them.
+- `library` shows what you played and want to play, and `library saved`, `liked`, `reposts`, `sent` or `bought` the rest.
+- `taste` shows what you told your feed. `taste moon-run less maker` shows you less from that maker.
+- `playtest moon-run` asks to try a game before it's out. `report game moon-run scam` tells us about something wrong.
+- `people` shows who you blocked, muted or restricted, and `people block leo` blocks someone.
+- `settings` shows your settings, and `settings likes off` changes one. `membership` shows your membership, and
+  `membership cancel` cancels it. Keep one you canceled on ruken.io, as it costs money again. `computers` shows what can use your Ruken.
+
+Playing and the feed's clips need a screen, so they stay on ruken.io. So do your password, phone and email, age checks, a
+parent's answers, paying for anything and leaving Ruken: those need you, and a key on a computer doesn't prove it's you.
+Commands here only work with a computer that does everything you can, not with a key for one role. A computer you let in
+before it could do this asks you to run `sign-in` again.
+
 ## Work in a studio with others
 
 - Run `studios` to see the studios you can work in. `studios use pixelfern` works in that one from now on, here and on
@@ -181,6 +204,7 @@ The server exposes the command tools listed in the parity files.
 For `set_answer`, supply the game address in `game`, the answer name in
 `question` and its `value`. Content accepts an object and an optional `note`.
 
+The tools are for making games. Nothing under Find games and join in is one of them.
 You must run `npx @ruken/cli agree <game>`, `npx @ruken/cli throw-away <game>` and
 `npx @ruken/cli page take-down` yourself. The tools `take_off` and
 `delete_left_files` require `confirm` to match `game` exactly, and

@@ -32,5 +32,5 @@ it("leaves out what isn't true today", () => {
   for (const untrue of [/plays every game sent/i, /is a copy/i, /look again/i, /big stores/i, /every device/i, /we try each game/i, /bring a fan/i, /Ready in/])
     expect(said).not.toMatch(untrue);
   expect(said).toContain("Extras aren't open yet.");
-  expect(said).toContain("Nobody pays yet: Ruken is free in the public beta.");
+  expect(said).toContain("Nobody pays yet: Ruken is free until launch.");
 });

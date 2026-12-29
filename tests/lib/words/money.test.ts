@@ -84,12 +84,12 @@ it("says what to do about each thing the books couldn't take in, and never to fi
 it("speaks of no bank, wallet, tax form or Coinflow while nobody can be paid", () => {
   const shown = read({ off: money.page.off, none: money.page.none, pay: money.pay.off, ask: money.answer, home: money.home.none, fans: money.fans, join: money.join, split: money.split, desk: desk.off }, "off");
   for (const { at, text } of shown) expect(text, at).not.toMatch(/Coinflow|USDC|\bbank|wallet|tax form|shows up here/i);
-  expect(money.answer.today).toBe("Nobody pays yet: Ruken is free in the public beta.");
+  expect(money.answer.today).toBe("Nobody pays yet: Ruken is free until launch.");
   // Money shows both of these at once, so only the first says that nobody pays.
   expect(money.pay.off.line).toBe("From launch, you earn when members buy your extras or play your games.");
   expect([money.page.off("$25"), money.split.today, desk.off]).toEqual([
-    "Nobody pays yet: Ruken is free in the public beta. From launch, statements are final from the 10th, and we pay from the 15th, once you're owed $25. Only you, people with a share and the people at Ruken who need it see this.",
-    "Nobody pays yet: Ruken is free in the public beta. This is how it works from launch.",
+    "Nobody pays yet: Ruken is free until launch. From launch, statements are final from the 10th, and we pay from the 15th, once you're owed $25. Only you, people with a share and the people at Ruken who need it see this.",
+    "Nobody pays yet: Ruken is free until launch. This is how it works from launch.",
     "Nobody pays on Ruken yet, so there's nothing to press here.",
   ]);
 });

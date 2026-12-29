@@ -25,6 +25,8 @@ export const words = {
     line: (name: string | null) => name === null ? "変えてほしいところを書いてください。ゲームの画面でチームに表示されます。" : `${name}さんに、変えてほしいところを伝えてください。スタジオの受信箱に届きます。`,
     label: "どこを変えてほしいですか？", letters: (n: number, most: number) => `${n}/${most}文字`, yes: "差し戻す", busy: "送信しています",
     done: (name: string | null) => name === null ? "差し戻しました。" : `${name}さんに差し戻しました。理由はスタジオの受信箱に届きます。`,
+    /** In a team that sends no notes: for the Owner, and what whoever asked reads in place of one. */
+    quiet: "このチームではメモを送れません。変えてほしいところは直接伝えてください。", instead: "このチームではメモを送れません。どこを変えるかは、オーナーに聞いてください。",
   },
   sent: "審査に出しました。結果はスタジオの受信箱でお知らせします。",
   mine: {

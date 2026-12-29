@@ -30,6 +30,8 @@ export const words = {
     line: (name: string | null) => name === null ? "무엇을 바꿔야 하는지 적어 주세요. 팀이 게임에서 볼 수 있어요." : `${name} 님에게 무엇을 바꿔야 하는지 알려 주세요. ${name} 님의 스튜디오 알림함에 표시돼요.`,
     label: "무엇을 바꿔야 하나요?", letters: (n: number, most: number) => `${n}/${most}자`, yes: "돌려보내기", busy: "보내는 중",
     done: (name: string | null) => name === null ? "돌려보냈어요." : `${name} 님에게 돌려보냈어요. ${name} 님은 스튜디오 알림함에서 이유를 볼 수 있어요.`,
+    /** In a team that sends no notes: for the Owner, and what whoever asked reads in place of one. */
+    quiet: "이 팀에서는 메모를 보낼 수 없어요. 무엇을 바꿔야 하는지 직접 알려 주세요.", instead: "이 팀에서는 메모를 보낼 수 없어요. 무엇을 바꿔야 하는지 소유자에게 물어보세요.",
   },
   sent: "검토를 요청했어요. 스튜디오 알림함으로 알려 드릴게요.",
   /** For whoever changed it, on the game. */

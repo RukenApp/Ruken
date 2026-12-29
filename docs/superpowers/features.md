@@ -172,8 +172,10 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/accounts-email.pw.ts` › `a teen joins with an email, asks a parent by email, forgets the password and signs back in`
 - `tests/journeys/accounts-email.pw.ts` › `someone with a phone number adds an email in Settings, then signs in with it`
 - `tests/journeys/accounts-email.pw.ts` › `a closed country takes an email to tell, and China points to email`
-- `tests/journeys/accounts-email.pw.ts` › `an adult in Australia joins with an email, and someone of 17 can't`
+- `tests/journeys/accounts-email.pw.ts` › `an adult in Australia joins with an email, and someone of 17 can't`. New Zealand and Japan work the same: `tests/features/accounts/accounts.pg.ts`
 - `tests/stories/getting-in.pw.ts` › `someone from the United States signs in with their phone number while in Australia`
+- While `INVITE_ONLY` is `yes` (`private-beta.md`), an invite link lets someone straight in and whoever joins without one waits for the Owner: `tests/journeys/private-beta.pw.ts` › `the Owner's link lets someone in, and someone without one waits until the Owner lets them in`
+- Links that are made up, off or used up, the last place taken by two at once, and a place given back when a sign-up fails: `tests/features/accounts/invites.pg.ts`. What the Owner may press and what the Record keeps of it: `tests/features/staff/owner.pg.ts`. What the cards and pages say while it is on: `tests/stories/private-beta.pw.ts`
 - `tests/journeys/accounts-codes.pw.ts` › `a mistyped number is changed, a wrong code says so, and only the newest code joins`
 - `tests/journeys/accounts-codes.pw.ts` › `someone who already has an account is led from joining to signing in`
 - `tests/journeys/accounts-codes.pw.ts` › `three wrong codes stop a new password until another code is sent`
@@ -184,6 +186,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - The migration and its rollback are rehearsed in `tests/scripts/slice11-email-sign-in.pg.ts`
 
 - First-visit cookies notice saves choices, switches language, and gates telemetry: `tests/journeys/consent-notice.pw.ts` › `the first-visit cookie notice saves choices, preserves focus across What always stays, and gates telemetry`
+- On a public page the notice is a small card in the corner, and the page stays open to read and press: `tests/journeys/consent-notice.pw.ts` › `on a public page the notice waits in the corner while the page stays open to read and press`
 - Returning visitors can save both choices in the notice — `tests/journeys/consent-notice.pw.ts` › `Save replaces V1 HttpOnly consent and keeps both services on across reload`
 - Returning visitors can change their choices on Cookies — `tests/journeys/consent-notice.pw.ts` › `a direct Cookies visit can replace V1 HttpOnly consent`
 - Search files and machine requests leave consent alone — `tests/journeys/consent-notice.pw.ts` › `only page visits with stale consent expire the cookie`
@@ -304,7 +307,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - Asking for another look at a studio's page goes from the studio whose editor is open: `tests/journeys/studio/team.pw.ts` › `an Owner asks for another look at their studio's page from its own editor, and never about their own page`
 - A studio Ruken paused, why, and asking for another look: `tests/journeys/studio/team.pw.ts` › `an Owner of a studio Ruken paused hears why and asks for another look, and works there again once it is back`
 - Someone who can edit changes a game's page and asks, and an Owner sends it back, looks again when it changed meanwhile, and says yes: `tests/journeys/studio/owners-ok.pw.ts` › `someone who can edit changes a game page, and nothing goes for a check until an Owner says yes to it`
-- The same for an achievement: `tests/journeys/studio/owners-ok.pw.ts` › `someone who can edit writes an achievement, which an Owner sends back and then for a check`
+- The same for an achievement: `tests/journeys/studio/owners-ok.pw.ts` › `someone who can edit writes an achievement, which an Owner sends back and then for a check`. With someone in Japan on the team the Owner writes no note: `tests/features/studios/owners-ok.pg.ts`.
 - The same for a language: `tests/journeys/studio/owners-ok.pw.ts` › `someone who can edit writes a language, which an Owner reads and sends for a check`
 - What stays with an Owner, whose name stands beside a change, and what a yes covers: `tests/features/studios/owners-ok.pg.ts`. Its migration and rollback: `tests/scripts/slice4b-owners-ok.pg.ts`.
 - A maker moves a game they already have into their studio: `tests/journeys/studio/team.pw.ts` › `a maker moves a game they already have into their studio, and players find the same game under the studio's name`. Which games stay where they are, and who may move one: `tests/features/studios/move.pg.ts`.
@@ -314,6 +317,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - The migration and its rollback: `tests/scripts/slice4b-studios.pg.ts`.
 - A maker picks what Ruken emails them, is told when it didn't save, and finds it as they left it: `tests/journeys/studio/notices.pw.ts` › `a maker picks what Ruken emails them, is told when it didn't save, and finds it as they left it`
 - What is told, to whom, when and only once: `tests/features/notices/notices.pg.ts`. Its migration and rollback: `tests/scripts/slice4b-notices.pg.ts`.
+- The same for a player's two kinds, playtests and wishlist, on until they turn one off: `tests/journeys/player-emails.pw.ts` › `a player picks what Ruken emails them, is told when it didn't save, and hears once that they got into a playtest`. Who is told what: `tests/features/notices/player.pg.ts`. A wishlist game that leaves Ruken and comes back is told once. Its migration and rollback: `tests/scripts/player-notices.pg.ts`.
 
 ### History, undo and keys
 
@@ -469,6 +473,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - `tests/journeys/studio/studio-inbox.pw.ts` › `a maker finds what needs them`
 - `tests/journeys/inbox/get-help.pw.ts` › `the maker answers and the player is told`
 - `tests/journeys/inbox/get-help.pw.ts` › `a player asks a maker for help`
+- `tests/journeys/inbox/get-help.pw.ts` › `someone in Japan isn't offered a question to the maker`. One already asked stays to read and nobody can write in it, whichever side lives there: `tests/features/gethelp/gethelp.pg.ts`.
 - `tests/journeys/inbox/help-thread.pw.ts` › `a player writes back, says it is fixed, and reopens`
 - `tests/journeys/inbox/help-thread.pw.ts` › `after two days the player can add more and nothing leads nowhere`
 - `tests/journeys/inbox/help-report.pw.ts` › `a reported answer reaches staff without a name`
@@ -1282,12 +1287,14 @@ The gates are shut in production. The journeys use preview games, channels and m
 - `tests/journeys/home.pw.ts` › `a signed-in person presses Ruken in the feed's menu, sees Home, and plays from there without being asked to sign in`
 - `tests/journeys/home.pw.ts` › `Home stands with no game when the database is down or never answers`
 - `tests/journeys/home.pw.ts` › `Home's blue button is on the first screen at every size, with a game and with none`
+- `tests/journeys/home.pw.ts` › `Play is on the first screen, and nothing runs off the side, in every language`
 - `tests/journeys/home.pw.ts` › `keys reach everything on Home, and nothing hides under a bar`
 - `tests/journeys/home.pw.ts` › `a gamepad's first press on Home lands on Play, and Choose asks to sign in`
 - `tests/journeys/home.pw.ts` › `a stranger goes from Home to How we choose, and a maker to For makers`
 - `tests/journeys/home.pw.ts` › `every link on Home, in its menu and in its foot goes somewhere`
 - `tests/journeys/home.pw.ts` › `Home still fits a phone with words at twice their size`
 - `tests/journeys/home.pw.ts` › `a new visitor is tracked by nothing until they choose`
+- `tests/journeys/home.pw.ts` › `Home is there to read and press before its script comes`. No public page waits behind the opening screen.
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a phone stays under 105 KiB of script and 400 KB in all, and shows its headline and poster within 2.5 seconds on 4G`
 - `tests/journeys/site/landing-budget.pw.ts` › `Home on a computer stays under 600 KB with the maker's pictures, and nothing moves as it loads`
 - The game Home shows in the journeys: `tests/support/home-game.ts`.
@@ -1296,6 +1303,24 @@ The gates are shut in production. The journeys use preview games, channels and m
 - Ruken's own eight games: `tests/features/games/ruken-games.test.ts`.
 - What the server draws, and that each of the eight games has its two drawings and its line: `tests/features/pages/home.test.ts`.
 - Play on the first screen, the card that asks a visitor to sign in, the clip, keys and a gamepad: `tests/stories/home.pw.ts`.
+
+### Get the apps
+
+What it gives out and how: [app-downloads.md](app-downloads.md). The page is `src/features/pages/apps/`, on `src/routes/(public)/apps`.
+
+- `tests/journeys/apps.pw.ts` › `a stranger goes from Home to Get the apps, and picks another device`
+- `tests/journeys/apps.pw.ts` › `only a listed file has an address, and it comes as a file to keep`
+- `tests/journeys/apps.pw.ts` › `Get the apps fits every size, and a phone with words at twice their size`
+- Every device's button and steps, an iPad, Ruken's own apps and a device with no file yet: `tests/stories/apps.pw.ts`.
+- Which device a browser is on, and that each listed file says its version, size and SHA-256: `tests/features/pages/apps.test.ts`.
+
+## Playing from the terminal
+
+- No journey changes, as no page does. Someone finds games, likes, saves, reposts, follows, reviews, talks, asks a maker, shares with friends, reads their inbox and library, and changes their settings with `npx @ruken/cli`. Each runs the site's own address as that person, so its rules and limits are the site's: `tests/api/v1-player.pg.ts`.
+- Only a key that does everything may, and only from a computer let in since `/me/link` says that it can. A key with a role, a visitor and an older computer get a plain no at every address, and a job at Ruken gives a key nothing: the same file.
+- No AI helper has these as tools: `packages/ruken/parity/player.json` and `tests/packages/ruken-parity.test.ts`.
+- What others wrote is printed without anything that could touch the terminal, and never passes for a row: the same file.
+- Left to the site on purpose: signing in, passwords, email and phone, the age check, a parent's answers, paying, keeping a membership that was canceled, leaving Ruken, and watching or playing.
 
 ## Texts we send (slice 11a)
 
@@ -1311,6 +1336,8 @@ Built and shut: `NOTICE_TEXTS_SINCE` in `src/features/texts/gate.ts` is null, so
 - Which notices are texted, to whom and when, each at most once, and what Twilio must sign: `tests/features/texts/texts.pg.ts` and `tests/features/texts/texts.test.ts`.
 - The two tables go in and come out again: `tests/scripts/slice11-notice-texts.pg.ts`.
 - Each state of the card at the four layouts: the `snote` stories of `Accounts/Settings`, checked by the catalogue.
+- Every email has Ruken's look and the same words in plain text, in each language: `tests/lib/server/mail-look.test.ts`.
+- When emails or texts as a whole stop going out, Sentry says so, with a code and no address or number: `tests/lib/server/mail.test.ts` and `tests/lib/server/text.test.ts`.
 - `Answers from Ruken` texts when a person at Ruken answers a help chat (slice 11b), at once.
 - Not here yet: the public page about our texts and Twilio's own STOP, START and HELP words. They come with the carrier registration.
 

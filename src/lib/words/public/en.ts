@@ -5,7 +5,7 @@ export const words = {
     name: "Main", open: "Menu", close: "Close the menu",
     explore: "Explore", home: "Home", choose: "How we choose", makers: "For makers", more: "More",
     help: "Help", makerHelp: "Help for makers",
-    ruken: "Ruken", about: "About", news: "News", press: "Press kit",
+    ruken: "Ruken", about: "About", news: "News", press: "Press kit", apps: "Get the apps",
     smallPrint: "The small print", terms: "Terms", privacy: "Privacy", cookies: "Cookies", agreement: "Maker agreement",
   },
   join: {
@@ -22,7 +22,7 @@ export const words = {
     played: "A person plays every game before it goes out.", none: "No slop. No ads. Nothing to download.",
     choose: "How we choose", watch: "Watch the feed",
     today: "Picked for today", pick: "Our pick", by: (maker: string) => `by ${maker}`, play: "Play",
-    terms: "Sign in to play. Free in the public beta, then $9.99 a month from launch.",
+    terms: "Sign in to play. Free until launch, then $9.99 a month.",
     clip: (game: string) => `A clip of ${game} being played`, playClip: "Play the clip",
     whyTitle: "Why we picked it", whyBy: "A person at Ruken",
     // One text for each game's short name, in the owner's own words. With none, Home leaves the note out.
@@ -51,11 +51,12 @@ export const words = {
     cost: {
       title: "What it costs",
       parts: [
-        { when: "Now, in the public beta", price: "Free", line: "Every game, with a free account." },
+        { when: "Until launch", price: "Free", line: "Every game, with a free account." },
         { when: "From launch", price: "$9.99 a month", line: "Opens every game by other makers. You won't be charged unless you add a payment method." },
         { when: "Always", price: "Free, no sign-in", line: "The games Ruken makes, when they're out. No account and no membership, ever." },
       ],
     },
+    apps: { title: "Get the apps", line: "Ruken works in your browser. There's an app too, if you'd like one." },
     promises: {
       label: "What we promise",
       list: [

@@ -1,0 +1,4 @@
+import * as site from "../../../../../reviews/[review=id]/helpful/+server.ts";
+import { asPlayer, refusals } from "../../../player.server.ts";
+
+export const PUT = asPlayer(site.PUT, { 403: refusals.own });

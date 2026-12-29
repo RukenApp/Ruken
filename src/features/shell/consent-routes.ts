@@ -1,8 +1,8 @@
 // Match Kit route IDs, including dynamic segments. New page families need an explicit decision.
 const show = new Set([
-  "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/press", "/[...missing=stray]",
+  "/apps", "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/press", "/[...missing=stray]",
   "/about", "/terms", "/help", "/help/[...missing]", "/help/topic/[topic=topic]", "/help/[article=article]", "/[bare=bare]",
-  "/make/[game]/reviews", "/make/[game]/talks", "/held",
+  "/make/[game]/reviews", "/make/[game]/talks", "/held", "/waiting",
   "/make", "/make/new", "/make/[game]/playtesters", "/make/[game]/[question=question]",
   "/make/[game]/agreement", "/make/[game]", "/make/[game]/play", "/make/[game]/try", "/make/[game]/report",
   "/make/studio", "/make/studio/history", "/make/studio/keys", "/make/[game]/check", "/make/[game]/ok", "/make/[game]/page", "/make/[game]/page/post", "/make/[game]/clips", "/make/[game]/numbers", "/make/[game]/numbers/file",
@@ -22,6 +22,6 @@ export function consentRoute(routeId: string): "show" | "defer" | "machine" | un
   if (id === "/cookies" || id === "/privacy" || id === "/play/[slug]" || id === "/try/[token]" || id.startsWith("/parent/")) return "defer";
   if (id === "/robots.txt" || id === "/sitemap.xml") return "machine";
   if (id === "/make/github" || id === "/make/github/callback") return "machine";
-  if (id === "/out/[link]" || id === "/p/[token]" || id === "/errors-check" || /^\/(health|(?:api|jobs|webhooks|media)\/)/.test(id)) return "machine";
+  if (id === "/out/[link]" || id === "/p/[token]" || id === "/i/[token]" || id === "/errors-check" || /^\/(health|(?:api|apps\/get|jobs|webhooks|media)\/)/.test(id)) return "machine";
   return undefined;
 }

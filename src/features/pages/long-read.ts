@@ -28,20 +28,24 @@ export function termsSections({ terms }: LegalWordsShape): Part[] {
  * `pays` is whether anyone can be paid here. Until they can, the page says nothing of banks, wallets or tax. `shares` is whether a
  * studio's money can be shared, `fans` whether a maker's link can bring someone, `team` whether people can start studios, `editors` whether someone can be let edit a studio's games, and `history` whether changes to games are kept and helpers can have keys with a role. Until they can, the page says nothing of that.
  * `deeper` is whether what brought a play, and how clips do, is kept and shown to makers, and `notices` whether makers are emailed about their games.
+ * `playerEmails` is whether players are emailed about their playtests and wishlist.
  */
-export function privacyParts(words: LegalWordsShape, { pays = false, shares = false, fans = false, team = false, editors = false, history = false, deeper = false, notices = false } = {}): Part[] {
+export function privacyParts(words: LegalWordsShape, { pays = false, shares = false, fans = false, team = false, editors = false, history = false, deeper = false, notices = false, playerEmails = false } = {}): Part[] {
   const { privacy } = words;
   return (["keep", "safe", "age", "texts", "membership", "play", "feed", "clip", "friends", "wish", "reviews",
     "testing", "makers", "cookies", "share", "errors", "logs", "long", "choices", "under", "delete", "changes"] as const)
     .map((id): Part => {
       const part = { id, ...privacy[id], inContents: ["keep", "age", "share", "texts", "choices", "delete"].includes(id) };
-      if (id === "keep") return { ...part, bullets: [...privacy.keep.bullets, ...shares ? [privacy.shares] : [], ...fans ? [privacy.fans] : [], ...team ? [privacy.team, privacy.moved] : [], ...editors ? [privacy.editors] : [], ...history ? privacy.history : [], ...notices ? [privacy.notices.keep] : [], ...pays ? privacy.paid : []] };
+      if (id === "keep") return { ...part, bullets: [...privacy.keep.bullets, ...shares ? [privacy.shares] : [], ...fans ? [privacy.fans] : [], ...team ? [privacy.team, privacy.moved] : [], ...editors ? [privacy.editors] : [], ...history ? privacy.history : [], ...notices ? [privacy.notices.keep] : [], ...playerEmails ? [privacy.playerEmails.keep] : [], ...pays ? privacy.paid : []] };
       if (id === "play") {
         const [start, ...rest] = privacy.play.bullets;
         return { ...part, bullets: [start, privacy.play.beat(BEAT_EVERY_MS / 1000), ...rest, ...deeper ? privacy.deeper.play : []],
           links: [{ href: "/help/how-the-feed-works", label: privacy.feedLink }] };
       }
-      if (id === "share" && notices) return { ...part, bullets: privacy.share.bullets.map(line => line.startsWith("Resend ") ? privacy.notices.resend : line) };
+      if (id === "share" && (notices || playerEmails)) {
+        const { resend } = playerEmails ? privacy.playerEmails : privacy.notices;
+        return { ...part, bullets: privacy.share.bullets.map(line => line.startsWith("Resend ") ? resend : line) };
+      }
       if (id === "clip" && deeper) return { ...part, bullets: [...privacy.clip.bullets, privacy.deeper.clip] };
       if (id === "cookies") return { ...part, items: cookieList(words), links: [{ href: "/cookies", label: privacy.cookiesLink }] };
       if (id === "changes") return { ...part, links: [{ href: "/terms", label: privacy.termsLink }] };

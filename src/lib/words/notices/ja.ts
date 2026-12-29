@@ -37,6 +37,8 @@ export const words = {
       talks: (n: number, game: string) => `「${game}」に新しいトークが${n}件あります。`,
     },
     change: "メールで受け取るものを選ぶには：",
+    look: "見る",
+    pick: "メールで受け取るものを選ぶ",
   },
   cli: {
     noEmail: "先に、ruken.io の「設定」でメールアドレスを追加してください。",

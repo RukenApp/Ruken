@@ -6,7 +6,7 @@ export const words = {
     name: "주 메뉴", open: "메뉴", close: "메뉴 닫기",
     explore: "둘러보기", home: "홈", choose: "게임을 고르는 방법", makers: "제작자 안내", more: "더 보기",
     help: "도움말", makerHelp: "제작자 도움말",
-    ruken: "Ruken", about: "소개", news: "소식", press: "언론 자료",
+    ruken: "Ruken", about: "소개", news: "소식", press: "언론 자료", apps: "앱 받기",
     smallPrint: "약관과 정책", terms: "이용약관", privacy: "개인정보", cookies: "쿠키", agreement: "제작자 계약",
   },
   join: {
@@ -23,7 +23,7 @@ export const words = {
     played: "모든 게임은 공개하기 전에 사람이 플레이해 봐요.", none: "대충 만든 게임 없음. 광고 없음. 다운로드 없음.",
     choose: "게임을 고르는 방법", watch: "피드 보기",
     today: "오늘의 추천", pick: "Ruken의 추천", by: (maker: string) => `제작: ${maker}`, play: "플레이",
-    terms: "로그인하고 플레이하세요. 공개 베타 동안은 무료이고, 정식 출시부터 한 달에 $9.99예요.",
+    terms: "로그인하고 플레이하세요. 정식 출시 전까지 무료이고, 그 뒤로는 한 달에 $9.99예요.",
     clip: (game: string) => `${game} 플레이 클립`, playClip: "클립 재생",
     whyTitle: "추천하는 이유", whyBy: "Ruken 직원",
     // One text for each game's short name, in the owner's own words. With none, Home leaves the note out.
@@ -52,11 +52,12 @@ export const words = {
     cost: {
       title: "가격",
       parts: [
-        { when: "지금, 공개 베타 동안", price: "무료", line: "무료 계정으로 모든 게임을 할 수 있어요." },
+        { when: "정식 출시 전까지", price: "무료", line: "무료 계정으로 모든 게임을 할 수 있어요." },
         { when: "정식 출시부터", price: "한 달에 $9.99", line: "다른 제작자들의 모든 게임을 할 수 있어요. 결제 수단을 등록하지 않으면 요금이 청구되지 않아요." },
         { when: "언제나", price: "무료, 로그인 없음", line: "Ruken이 만드는 게임은 출시되면 계정도 멤버십도 영원히 필요 없어요." },
       ],
     },
+    apps: { title: "앱 받기", line: "Ruken은 브라우저에서 쓸 수 있어요. 원하면 앱도 있어요." },
     promises: {
       label: "Ruken의 약속",
       list: [

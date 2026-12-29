@@ -4,6 +4,7 @@
   import { loadMembershipSettings, type Mine } from "../features/membership/membership.browser.ts";
   import { loadLastPayLines } from "../features/money/money.browser.ts";
   import { FriendsSee as friendsSeeScreen } from "../features/people/people.browser.ts";
+  import { PlayerEmails as emailsScreen } from "../features/notices/notices.browser.ts";
   import { TextsWeSend as textsScreen } from "../features/texts/texts.browser.ts";
   import { VideoQuality, YourFeed } from "../features/you/you.browser.ts";
   import { pickMoneyPageWords } from "../lib/words/moneypages/index.ts";
@@ -20,6 +21,8 @@
   const Membership = await loadMembershipSettings();
   const FriendsSee = await friendsSeeScreen();
   const TextsWeSend = await textsScreen();
+  const PlayerEmails = await emailsScreen();
+  const emails = { on: { playtest: true, wishlist: true }, email: "da•••@example.com" };
   const texts = pickTextWords(), allTexts = { playtest: true, answer: true, extra: true, wishlist: true }, noTexts = { playtest: false, answer: false, extra: false, wishlist: false };
   const LastPayLines = await loadLastPayLines();
   const values = { playing: true, played: true, earned: true };
@@ -112,6 +115,9 @@
 <Story asChild name="snote failed"><AppShell><TextsWeSend choices={{ on: noTexts, stopped: null }} initial="failed" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
 <Story asChild name="snote rest, stopped"><AppShell><TextsWeSend choices={{ on: noTexts, stopped: "news" }} onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
 <Story asChild name="snote rest, account stopped"><AppShell><TextsWeSend choices={{ on: noTexts, stopped: "account" }} onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
+<Story asChild name="smail rest"><AppShell><PlayerEmails choices={emails} onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
+<Story asChild name="smail saving"><AppShell><PlayerEmails choices={emails} initial="saving" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
+<Story asChild name="smail failed"><AppShell><PlayerEmails choices={{ ...emails, on: { playtest: true, wishlist: false } }} initial="failed" onback={visit} onclose={visit} onlanguage={visit} /></AppShell></Story>
 <Story asChild name="smem free"><AppShell><Membership membership={free} {...leave} /></AppShell></Story>
 <Story asChild name="smem paid"><AppShell><Membership membership={paid} {...leave} /></AppShell></Story>
 <Story asChild name="smem paid no payment"><AppShell><Membership membership={failing} {...leave} /></AppShell></Story>

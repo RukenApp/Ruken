@@ -13,10 +13,10 @@ const decision = (thing: string) => {
 };
 
 /** One country's help line. */
-const help = (how: string, danger: string, call: string, text: string) => ({
+const help = (how: string, danger: string, call: string, text?: string) => ({
   line: `Você não precisa enfrentar isso sem apoio. Você pode falar agora mesmo com uma pessoa treinada, ${how}. Se você está em perigo agora, ligue para ${danger}.`,
   call: `Ligar para ${call}`, callTo: call.replaceAll(" ", ""),
-  text: `Mandar SMS para ${text}`, textTo: text.replaceAll(" ", ""),
+  text: text && `Mandar SMS para ${text}`, textTo: text?.replaceAll(" ", ""),
 });
 
 export const words = {
@@ -62,12 +62,15 @@ export const words = {
       US: help("de graça, de dia ou de noite: ligue ou mande um SMS para 988", "911", "988", "988"),
       AU: help("de dia ou de noite: ligue para a Lifeline no 13 11 14 ou mande um SMS para 0477 13 11 14", "000", "13 11 14", "0477 13 11 14"),
       NZ: help("de graça, de dia ou de noite: ligue ou mande um SMS para 1737", "111", "1737", "1737"),
+      JP: help("de graça: ligue para 0120-279-338, ou 0120-279-226 se estiver em Fukushima. O atendimento em japonês é de dia e de noite. Para pedir português, aperte 2 entre as 10h da manhã e as 10h da noite", "119", "0120-279-338"),
     },
     canada: "Se você é jovem, também pode ligar para o Kids Help Phone no 1-800-668-6868 ou mandar CONNECT por SMS para 686868.",
     more: [
       "Se puder, conte ao seu pai, à sua mãe ou a outro adulto em quem você confia.",
       "Esta mensagem vem das pessoas que trabalham no Ruken. Não conseguimos ler uma resposta aqui, então ligue ou mande um SMS para um dos números acima.",
     ],
+    /** The last of those where the line takes calls alone. */
+    callOnly: "Esta mensagem vem das pessoas que trabalham no Ruken. Não conseguimos ler uma resposta aqui, então ligue para o número acima.",
   },
   refund: (price: string) => `${price} está voltando para você`, refundLine: "O dinheiro volta para a forma de pagamento que você usou.",
   told: {

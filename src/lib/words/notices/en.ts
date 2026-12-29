@@ -37,6 +37,8 @@ export const words = {
       talks: (n: number, game: string) => `${game} has ${many(n, "new talk", "new talks")}.`,
     },
     change: "To pick what we email you:",
+    look: "Take a look",
+    pick: "Pick what we email you",
   },
   cli: {
     noEmail: "Add an email on ruken.io in Settings first.",

@@ -36,3 +36,16 @@ export function ahead(fetch: () => void, clock: Clock = realClock, busy: () => b
     end();
   };
 }
+
+const SIGNS = ["pointermove", "pointerdown", "keydown", "focusin", "scroll"] as const;
+
+/** Runs `fetch` at the first sign that someone is using the page: pointed at, scrolled or gone through by key. */
+export function atFirstSign(fetch: () => void, on: EventTarget = window): () => void {
+  const stop = () => { for (const sign of SIGNS) on.removeEventListener(sign, run, true); };
+  function run() {
+    stop();
+    fetch();
+  }
+  for (const sign of SIGNS) on.addEventListener(sign, run, { capture: true, passive: true });
+  return stop;
+}

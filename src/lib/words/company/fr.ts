@@ -57,7 +57,7 @@ export const words = {
           "Ruken est ouvert sur ruken.io. C'est l'endroit où trouver des jeux rapides et amusants et y jouer directement dans ton navigateur, sur ton téléphone, ta tablette ou ton ordinateur.",
           `${plays} Il n'y a pas de pub, et rien à télécharger.`,
           "Le premier jeu est Floor Fifty. Rebondis plus haut, fais la course avec les autres.",
-          "S'inscrire est gratuit pendant la bêta publique, et on ne demande pas de carte. À partir du lancement, c'est 9,99 $US par mois. Rien ne te sera facturé tant que tu n'ajoutes pas de moyen de paiement.",
+          "S'inscrire est gratuit jusqu'au lancement, et on ne demande pas de carte. À partir du lancement, c'est 9,99 $US par mois. Rien ne te sera facturé tant que tu n'ajoutes pas de moyen de paiement.",
         ],
       },
       studio: {
@@ -72,15 +72,15 @@ export const words = {
   press: {
     title: "Kit presse - Ruken", headline: "Kit presse", intro: "Notre nom, nos couleurs et nos écrans, prêts à l'emploi.",
     short: "Ruken en un paragraphe", copy: "Copier",
-    paragraph: `Ruken est un site de jeux rapides et amusants. On trouve un jeu et on y joue directement dans son navigateur, sur téléphone, tablette ou ordinateur. ${plays} Il n'y a pas de pub. Ruken est gratuit pendant la bêta publique et coûte 9,99 $US par mois à partir du lancement. Dès lors, la moitié de chaque abonnement va aux personnes qui font les jeux, après les taxes et les frais de paiement. Ruken crée aussi huit jeux à lui. Quand ils sortiront, ils seront gratuits pour toujours, sans connexion.`,
+    paragraph: `Ruken est un site de jeux rapides et amusants. On trouve un jeu et on y joue directement dans son navigateur, sur téléphone, tablette ou ordinateur. ${plays} Il n'y a pas de pub. Ruken est gratuit jusqu'au lancement, puis coûte 9,99 $US par mois. Dès lors, la moitié de chaque abonnement va aux personnes qui font les jeux, après les taxes et les frais de paiement. Ruken crée aussi huit jeux à lui. Quand ils sortiront, ils seront gratuits pour toujours, sans connexion.`,
     know: "Bon à savoir",
     facts: {
       name: { label: "Nom", text: "Ruken" },
       where: { label: "Où", text: "ruken.io" },
-      since: "En bêta publique depuis",
+      since: "Ouvert depuis",
       first: { label: "Premier jeu", text: "Floor Fifty" },
       getsIn: "Comment un jeu est accepté",
-      price: { label: "Prix", text: "Gratuit pendant la bêta publique, 9,99 $US par mois à partir du lancement" },
+      price: { label: "Prix", text: "Gratuit jusqu'au lancement, puis 9,99 $US par mois" },
     },
     logo: "Logo",
     logos: {

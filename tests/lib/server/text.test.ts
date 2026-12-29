@@ -5,6 +5,7 @@ import {
   TextError,
   TextNotSetUp,
   textFailureCode,
+  watchedTexter,
   type TwilioTexterOptions,
 } from "../../../src/lib/server/text.ts";
 
@@ -330,5 +331,45 @@ describe("Texter.changedHands", () => {
     expect(await texterWith(stub(json(500, {})).fetch).changedHands(REAL_LOOKING, since)).toBe("cannot_say");
     const broken = vi.fn<Fetch>(() => Promise.reject(new Error("offline")));
     expect(await texterWith(broken).changedHands(REAL_LOOKING, since)).toBe("cannot_say");
+  });
+});
+
+describe("watchedTexter", () => {
+  const news = { to: REAL_LOOKING, line: "news", body: "Ruken: hello" } as const;
+  const watch = (answer: () => Response, extra?: Partial<TwilioTexterOptions>) => {
+    const report = vi.fn<(problem: Error) => void>();
+    const texter = watchedTexter(texterWith(vi.fn<Fetch>(() => Promise.resolve(answer())), extra), report);
+    return { texter, heard: () => report.mock.calls.map(([problem]) => problem.message) };
+  };
+
+  it("tells when texts or codes as a whole have stopped, without the number or the code, and still fails for the sender", async () => {
+    const { texter, heard } = watch(() => json(401, { code: 20003, message: REAL_LOOKING + " 482913" }));
+    await expect(texter.send(news)).rejects.toBeInstanceOf(TextError);
+    await expect(texter.sendCode(REAL_LOOKING, "482913")).rejects.toBeInstanceOf(TextError);
+    expect(heard()).toEqual(["Texts aren't going out: TWILIO 401 20003", "Texts aren't going out: TWILIO 401 20003"]);
+  });
+
+  it("tells when there are no Twilio settings", async () => {
+    const { texter, heard } = watch(() => json(200, {}), { apiKey: "" });
+    await expect(texter.send(news)).rejects.toBeInstanceOf(TextNotSetUp);
+    expect(heard()).toEqual(["Texts aren't going out: TWILIO 503"]);
+  });
+
+  it("tells when Twilio refuses our own number or service, which is a 400 too", async () => {
+    for (const code of [21606, 21704, null]) {
+      const { texter, heard } = watch(() => json(400, { code }));
+      await texter.send(news).catch(() => {});
+      expect(heard()).toEqual([`Texts aren't going out: TWILIO 400${code ? ` ${code}` : ""}`]);
+    }
+  });
+
+  it("says nothing of a text that went, or of one number that was refused", async () => {
+    const good = watch(() => json(201, { sid: "SM1" }));
+    expect(await good.texter.send(news)).toEqual({ sent: true, providerId: "SM1" });
+    const stopped = watch(() => json(400, { code: 21610 })), often = watch(() => json(429, { code: 60203 })), blocked = watch(() => json(403, { code: 60410 }));
+    await stopped.texter.send(news).catch(() => {});
+    await often.texter.sendCode(REAL_LOOKING, "482913").catch(() => {});
+    await blocked.texter.sendCode(REAL_LOOKING, "482913").catch(() => {});
+    expect([...good.heard(), ...stopped.heard(), ...often.heard(), ...blocked.heard()]).toEqual([]);
   });
 });

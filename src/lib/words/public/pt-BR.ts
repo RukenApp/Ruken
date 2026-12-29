@@ -6,7 +6,7 @@ export const words = {
     name: "Principal", open: "Menu", close: "Fechar o menu",
     explore: "Explorar", home: "Início", choose: "Como escolhemos", makers: "Para autores", more: "Mais",
     help: "Ajuda", makerHelp: "Ajuda para autores",
-    ruken: "Ruken", about: "Sobre", news: "Notícias", press: "Kit de imprensa",
+    ruken: "Ruken", about: "Sobre", news: "Notícias", press: "Kit de imprensa", apps: "Baixe os apps",
     smallPrint: "Letras miúdas", terms: "Termos", privacy: "Privacidade", cookies: "Cookies", agreement: "Acordo do autor",
   },
   join: {
@@ -23,7 +23,7 @@ export const words = {
     played: "Uma pessoa joga cada jogo antes de ele sair.", none: "Sem porcaria. Sem anúncios. Nada para baixar.",
     choose: "Como escolhemos", watch: "Ver o feed",
     today: "Escolhido para hoje", pick: "Nossa escolha", by: (maker: string) => `de ${maker}`, play: "Jogar",
-    terms: "Entre para jogar. Grátis no beta público; a partir do lançamento, US$ 9,99 por mês.",
+    terms: "Entre para jogar. Grátis até o lançamento; depois, US$ 9,99 por mês.",
     clip: (game: string) => `Um clipe de alguém jogando ${game}`, playClip: "Ver o clipe",
     whyTitle: "Por que escolhemos", whyBy: "Uma pessoa do Ruken",
     // One text for each game's short name, in the owner's own words. With none, Home leaves the note out.
@@ -51,11 +51,12 @@ export const words = {
     cost: {
       title: "Quanto custa",
       parts: [
-        { when: "Agora, no beta público", price: "Grátis", line: "Todos os jogos, com uma conta grátis." },
+        { when: "Até o lançamento", price: "Grátis", line: "Todos os jogos, com uma conta grátis." },
         { when: "A partir do lançamento", price: "US$ 9,99 por mês", line: "Abre todos os jogos de outros autores. Nada será cobrado, a menos que você adicione uma forma de pagamento." },
         { when: "Sempre", price: "Grátis, sem entrar", line: "Os jogos que o Ruken faz, quando saírem. Nunca precisam de conta nem de assinatura." },
       ],
     },
+    apps: { title: "Baixe os apps", line: "O Ruken funciona no navegador. Também tem um app, se você preferir." },
     promises: {
       label: "O que prometemos",
       list: [

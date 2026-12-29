@@ -77,6 +77,7 @@
 <Story asChild name="InboxRow what Ruken decided">{@render frame({ state: "ready", inbox: { ...inbox, rows: told, next: null } })}</Story>
 <Story asChild name="InboxRow our message about help lines">{@render frame({ state: "ready", inbox: care("US") })}</Story>
 <Story asChild name="InboxRow our message about help lines, Canada">{@render frame({ state: "ready", inbox: care("CA") })}</Story>
+<Story asChild name="InboxRow our message about help lines, Japan">{@render frame({ state: "ready", inbox: care("JP") })}</Story>
 <Story asChild name="InboxRow long names, quotes, flat and linked followers">{@render frame({ state: "ready", inbox: { ...inbox, rows: long, next: null } })}</Story>
 
 {#snippet preferences(state: "ready" | "saving" | "failed" | "pad")}

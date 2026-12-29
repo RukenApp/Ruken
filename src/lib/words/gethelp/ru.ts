@@ -9,6 +9,8 @@ export const words = {
   send: (name) => `Отправить: ${name}`, sending: "Отправляем", retry: "Ещё раз",
   failed: "Не отправилось. Проверьте Wi‑Fi или мобильный интернет и попробуйте ещё раз.",
   sent: (maker) => `Отправлено: ${maker}`, sentHint: "Ответ придёт вам во «Входящие».", done: "Готово",
+  /** Under a question that nobody can write in any more. It doesn't say why, as that would tell where the other one lives. */
+  shut: "Здесь больше нельзя отправлять сообщения.",
   thread: {
     title: "Ваш вопрос", hint: (maker) => `Это видите вы и команда автора ${maker}. Сотрудники Ruken увидят это, если кто-то из вас пожалуется.`,
     hidden: "Этот ответ убрали.", hiddenMessage: "Это сообщение убрали.", checking: "Мы проверяем это сообщение.",

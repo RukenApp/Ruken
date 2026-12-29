@@ -3,13 +3,15 @@
 // a language that needs other letters gets two (src/features/accounts/text-words.ts). `site` is the site's address.
 export const words = {
   locale: "en",
-  already: { subject: "You already have a Ruken account", body: (site: string) => `Ruken: you already have a Ruken account. Sign in, or reset your password: ${site}/sign-in` },
-  passwordChanged: { subject: "Your Ruken password changed", body: (site: string) => `Ruken: your password was changed and we signed you out everywhere. Not you? Choose a new one: ${site}/forgot-password` },
-  signInPaused: { subject: "Sign-in to Ruken is paused", body: (site: string) => `Ruken: too many wrong passwords, so sign-in is paused for an hour. Not you? Choose a new password: ${site}/forgot-password` },
+  /** Someone from the wait list who is let in. */
+  letIn: { subject: "You're in", button: "Sign in", body: (site: string) => `Ruken: you're in. Sign in and start playing: ${site}/sign-in` },
+  already: { subject: "You already have a Ruken account", button: "Sign in", body: (site: string) => `Ruken: you already have a Ruken account. Sign in, or reset your password: ${site}/sign-in` },
+  passwordChanged: { subject: "Your Ruken password changed", button: "Choose a new password", body: (site: string) => `Ruken: your password was changed and we signed you out everywhere. Not you? Choose a new one: ${site}/forgot-password` },
+  signInPaused: { subject: "Sign-in to Ruken is paused", button: "Choose a new password", body: (site: string) => `Ruken: too many wrong passwords, so sign-in is paused for an hour. Not you? Choose a new password: ${site}/forgot-password` },
   phoneChanged: { subject: "Your Ruken phone number changed", body: (site: string) => `Your Ruken phone number changed. If this wasn't you, visit ${site} for help.` },
   emailChanged: { subject: "Your Ruken email changed", body: (site: string) => `Your Ruken email changed. If this wasn't you, visit ${site} for help.` },
   /** `name` is the teen's first name as they typed it. */
-  parent: { subject: (name: string) => `${name} asked you about Ruken`, body: (name: string, link: string) => `Your teen ${name} asked for a Ruken feed that learns what they like. Say yes or no: ${link}` },
+  parent: { button: "Answer", subject: (name: string) => `${name} asked you about Ruken`, body: (name: string, link: string) => `Your teen ${name} asked for a Ruken feed that learns what they like. Say yes or no: ${link}` },
   /** The code by email. By text it is in Twilio's own words. */
   code: {
     subject: "Your Ruken code",

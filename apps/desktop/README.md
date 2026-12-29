@@ -19,7 +19,8 @@ pnpm build:test && xvfb-run -a dbus-run-session pnpm test:app
 
 CI's `desktop` job does all of it on Linux, on `main` and by hand, and keeps the unsigned `.deb` for a week. There is
 no AppImage: it would need its own video parts, and Tauri fetches its builder unpinned. Mac and Windows
-are built on those computers. Both warn about an app that isn't signed, so those aren't offered to anyone yet.
+are built on those computers. Both warn about an app that isn't signed. How they are given out
+all the same is in `docs/superpowers/app-downloads.md`.
 
 A new version changes the number in `package.json`, `src-tauri/Cargo.toml` and `src-tauri/tauri.conf.json`.
 

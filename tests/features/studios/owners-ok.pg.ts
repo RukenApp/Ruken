@@ -346,6 +346,14 @@ it("takes a yes only to someone else's work, as it was on the screen", () => ins
     locals: { root: { files }, person: { userId: "mia" }, viewer: { userId: fern }, studio: { id: fern, role: "owner" } } } as never);
   for (const more of [{ language: 7 }, { language: null }, { award: 7 }]) expect((await answer(more)).status, JSON.stringify(more)).toBe(400);
   expect(await askedOf(await ofGame(mias()))).toMatchObject({ ask: { back: null } });
+  // With someone in Japan on the team nobody sends a note, so what was typed is not kept and nothing has to be.
+  await db.user.update({ where: { id: "leo" }, data: { countryCode: "JP" } });
+  await mias().sendBackAsk(slug, fern, "Secret");
+  expect(await askedOf(await ofGame(mias()))).toMatchObject({ ask: { back: { words: "Notes are off for this team. Ask an Owner what to change." } } });
+  await leos().askOwner(slug, fern);
+  await mias().sendBackAsk(slug, fern, undefined);
+  await leos().askOwner(slug, fern);
+  await db.user.update({ where: { id: "leo" }, data: { countryCode: null } });
   await mias().sendBackAsk(slug, fern, "Not yet.");
   // Another Owner had it open before it went back.
   await expect(yes(changedAt)).rejects.toMatchObject({ status: 409, message: "It changed while you were looking. Look at it again." });

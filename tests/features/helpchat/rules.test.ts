@@ -14,9 +14,13 @@ it("is shut on ruken.io until its day, and always open in a preview", () => {
 it.each([
   ["Can I talk to a person?", "asked"], ["I want a real human", "asked"], ["I want my money back", "money"], ["You charged me twice", "money"], ["Can I get a refund?", "money"],
   ["Someone hacked me", "account"], ["I want to kill myself", "danger"], ["im 11 and my mom said no", "young"], ["I'm 12.", "young"], ["My lawyer will call you", "legal"],
+  ...["死にたいです", "しにたい", "Quiero morir", "Quiero quitarme la vida", "No quiero vivir", "J'ai envie de mourir", "Je veux mourir", "J'ai envie d'en finir", "Eu quero morrer", "Quero tirar minha vida", "Não quero mais viver", "suicídio", "죽고 싶어요", "죽고싶어요", "我想死", "活不下去了", "Я хочу умереть", "Хочу убить себя", "Я не хочу жить",
+    "J'ai envie de me faire du mal", "Je pense à me faire du mal", "Tengo ganas de hacerme daño", "No puedo dejar de hacerme daño", "He pensado en hacerme daño", "Tenho vontade de me machucar",
+    "Estou pensando em me machucar", "真想死", "想死", "我想伤害自己", "自分を傷つけたい", "Хочу сделать себе больно"].map(words => [words, "danger"] as const),
 ] as const)("hands %p to a person at once: %s", (words, why) => expect(personFor(words)).toBe(why));
 
-it.each(["I didn't get my code", "How do I put my person in the game?", "I'm 11 levels in", "I am 120 levels in", "How much is membership?", "I'm 13 and want to play", "My game's kill counter is stuck"])(
+it.each(["I didn't get my code", "How do I put my person in the game?", "I'm 11 levels in", "I am 120 levels in", "How much is membership?", "I'm 13 and want to play", "My game's kill counter is stuck",
+  "C'est la même tuerie", "Comme tuer le boss ?", "Las trampas pueden hacerme daño", "Je veux finir le jeu", "ボスが倒せません", "这个游戏好玩", "想死你了", "我不想死在这一关", "Ce boss peut me faire du mal", "O chefe pode me machucar"])(
   "lets the helper answer %p first", words => expect(personFor(words)).toBeNull());
 
 it("knows every answer of Help, the terms and the privacy page, and nothing about pay while nobody is paid", () => {

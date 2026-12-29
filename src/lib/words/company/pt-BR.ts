@@ -57,7 +57,7 @@ export const words = {
           "O Ruken está aberto em ruken.io. É um lugar para encontrar jogos rápidos e divertidos e jogar direto no navegador, no celular, no tablet ou no computador.",
           `${plays} Não há anúncios nem nada para baixar.`,
           "O primeiro jogo é Floor Fifty. Quique mais alto, corram juntos.",
-          "Assinar é grátis no beta público, e não pedimos cartão. A partir do lançamento, custa US$ 9,99 por mês. Nada será cobrado, a menos que você adicione uma forma de pagamento.",
+          "Assinar é grátis até o lançamento, e não pedimos cartão. A partir do lançamento, custa US$ 9,99 por mês. Nada será cobrado, a menos que você adicione uma forma de pagamento.",
         ],
       },
       studio: {
@@ -72,15 +72,15 @@ export const words = {
   press: {
     title: "Kit de imprensa - Ruken", headline: "Kit de imprensa", intro: "Nosso nome, nossas cores e nossas telas, prontos para usar.",
     short: "O Ruken em um parágrafo", copy: "Copiar",
-    paragraph: `O Ruken é um site de jogos rápidos e divertidos. Você encontra um jogo e joga direto no navegador, no celular, no tablet ou no computador. ${plays} Não há anúncios. O Ruken é grátis no beta público e custa US$ 9,99 por mês a partir do lançamento. Daí em diante, metade de cada assinatura vai para as pessoas que fazem os jogos, depois dos impostos e das taxas de pagamento. O Ruken também está fazendo oito jogos próprios. Quando saírem, serão grátis para sempre, sem precisar entrar.`,
+    paragraph: `O Ruken é um site de jogos rápidos e divertidos. Você encontra um jogo e joga direto no navegador, no celular, no tablet ou no computador. ${plays} Não há anúncios. O Ruken é grátis até o lançamento e depois custa US$ 9,99 por mês. Daí em diante, metade de cada assinatura vai para as pessoas que fazem os jogos, depois dos impostos e das taxas de pagamento. O Ruken também está fazendo oito jogos próprios. Quando saírem, serão grátis para sempre, sem precisar entrar.`,
     know: "Bom saber",
     facts: {
       name: { label: "Nome", text: "Ruken" },
       where: { label: "Onde", text: "ruken.io" },
-      since: "Beta público desde",
+      since: "Aberto desde",
       first: { label: "Primeiro jogo", text: "Floor Fifty" },
       getsIn: "Como os jogos entram",
-      price: { label: "Preço", text: "Grátis no beta público, US$ 9,99 por mês a partir do lançamento" },
+      price: { label: "Preço", text: "Grátis até o lançamento; depois, US$ 9,99 por mês" },
     },
     logo: "Logo",
     logos: {

@@ -9,7 +9,7 @@ const teamMember = "A team member";
 // Only while payouts are on: in the free beta nothing shows up.
 const showsHere = "When members buy your extras or play your games, the money shows up here.";
 // The same words as How makers are paid, in ../makerpages. True while nobody pays.
-const nobodyPays = "Nobody pays yet: Ruken is free in the public beta.";
+const nobodyPays = "Nobody pays yet: Ruken is free until launch.";
 const isItYours = "Is this wallet yours?";
 const taxFirst = "We need it before we can pay you.";
 // Once a payday is over and it still wasn't sent, on Money and in a statement. No day is in it: nobody can promise one.

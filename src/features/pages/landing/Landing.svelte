@@ -1,6 +1,7 @@
 <!-- Linktree links and Xbox Game Pass cards in the approved site.html order. -->
 <script lang="ts">
   import { resolve } from "$app/paths";
+  import { page } from "$app/state";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickSiteWords } from "../../../lib/words/site/index.ts";
   import PageHead from "../PageHead.svelte";
@@ -35,7 +36,7 @@
           <strong>{join.zero}</strong>
           <span>{join.beta}</span>
           <p>{join.price}</p>
-          <a class="primary" href={resolve("/join")}>{foot.join}</a>
+          <a class="primary" href={resolve("/join")}>{page.data.beta?.join ?? foot.join}</a>
         </div>
         <ul>{#each w.benefits as point (point)}<li>{point}</li>{/each}</ul>
       </div>

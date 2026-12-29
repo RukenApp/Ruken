@@ -236,3 +236,25 @@ it("makes no key from an empty secret, and still builds the rest of the root", a
     else bindings.BETTER_AUTH_SECRET = before;
   }
 });
+
+it("leads every email to the site, also those the hourly job sends from its own address", async () => {
+  const { env } = await import("cloudflare:workers");
+  const bindings = env as Record<string, unknown>, mine = { SITE_ORIGIN: "https://ruken.test", RESEND_API_KEY: "made-up", MAIL_FROM: "Ruken <hi@ruken.test>" };
+  const before = Object.fromEntries(Object.keys(mine).map(key => [key, bindings[key]]));
+  Object.assign(bindings, mine);
+  const bodies: string[] = [];
+  const net = spyOn(globalThis, "fetch").mockImplementation(((_: unknown, init?: RequestInit) => {
+    bodies.push(init!.body as string);
+    return Promise.resolve(Response.json({ id: "1" }));
+  }) as unknown as typeof fetch);
+  try {
+    const { rootOf } = await import("../../../src/lib/server/root.ts");
+    await rootOf("http://ruken.internal", true).root.mailer.send({ to: "mia@example.com", subject: "News", text: "Hello." });
+    expect(bodies).toHaveLength(1);
+    expect(bodies[0]).toContain("https://ruken.test");
+    expect(bodies[0]).not.toContain("ruken.internal");
+  } finally {
+    net.mockRestore();
+    for (const [key, value] of Object.entries(before)) if (value === undefined) Reflect.deleteProperty(bindings, key); else bindings[key] = value;
+  }
+});

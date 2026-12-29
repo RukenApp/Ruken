@@ -13,7 +13,7 @@ const teamMember = "一位团队成员";
 // Only while payouts are on: in the free beta nothing shows up.
 const showsHere = "会员购买你的附加内容或玩你的游戏时，收入会显示在这里。";
 // The same words as How makers are paid, in ../makerpages. True while nobody pays.
-const nobodyPays = "现在还没有人付费：Ruken在公开测试期间免费。";
+const nobodyPays = "现在还没有人付费：Ruken在正式上线前免费。";
 const isItYours = "这个钱包是你的吗？";
 const taxFirst = "我们需要收到它，才能付款给你。";
 // Once a payday is over and it still wasn't sent, on Money and in a statement. No day is in it: nobody can promise one.

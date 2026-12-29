@@ -34,7 +34,7 @@ export const words = {
     membership: "会员", title: "加入Ruken就能玩", member: "你已经是会员了",
     intro: "独立小制作者的游戏，打开浏览器就能玩。", pick: "选择方案", monthly: "月付",
     quarterly: "季付", yearly: "年付", later: "以后，等付费方案推出时", zero: "US$0", period: "每月",
-    beta: "仅在公开测试期间免费。", price: "正式上线后每月US$9.99。除非你添加付款方式，否则不会扣费。",
+    beta: "仅在正式上线前免费。", price: "正式上线后每月US$9.99。除非你添加付款方式，否则不会扣费。",
     joinFailed: "没能加入。请稍后再试。",
     joinOffline: "没有网络连接。请检查Wi-Fi或移动数据，然后重试。",
     continue: "继续", notNow: "以后再说", return: "登录后会直接回到加入页面。",

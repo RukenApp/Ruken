@@ -28,6 +28,8 @@ export const words = {
     line: (name: string | null) => name === null ? "说明需要更改什么。你的团队会在这款游戏上看到。" : `告诉${name}需要更改什么。${name}会在工作室收件箱里看到。`,
     label: "需要更改什么？", letters: (n: number, most: number) => `${n}/${most}字`, yes: "退回", busy: "正在退回",
     done: (name: string | null) => name === null ? "已退回。" : `已退回给${name}。${name}会在工作室收件箱里看到原因。`,
+    /** In a team that sends no notes: for the Owner, and what whoever asked reads in place of one. */
+    quiet: "这个团队不能发送备注。请直接告诉对方需要更改什么。", instead: "这个团队不能发送备注。请问所有者需要更改什么。",
   },
   sent: "已提交审核。我们会在工作室收件箱里通知你。",
   /** For whoever changed it, on the game. */
