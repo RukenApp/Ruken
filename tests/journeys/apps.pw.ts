@@ -15,7 +15,7 @@ test("a stranger goes from Home to Get the apps, and picks another device", asyn
   await expect(page).toHaveURL("/apps");
   await expect(page).toHaveTitle(w.title);
   await expect(page.getByRole("heading", { level: 1, name: w.headline })).toBeVisible();
-  for (const system of ["windows", "iphone"] as const) {
+  for (const system of ["android", "iphone"] as const) {
     await body(page).getByRole("link", { name: w.systems[system].name, exact: true }).click();
     await expect(page).toHaveURL("/apps?for=" + system);
     await expect(body(page).getByRole("heading", { name: w.systems[system].name, exact: true })).toBeVisible();
