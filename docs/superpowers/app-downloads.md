@@ -8,7 +8,7 @@ None of them is signed by a paid account, so each device warns, and the page say
 |---|---|---|
 | Mac | `Ruken-mac.dmg`, for both kinds of Mac, with an ad-hoc signature | [Open Anyway](https://support.apple.com/en-us/102445) in System Settings |
 | Windows | `Ruken-windows.exe` | "Windows protected your PC". Where [Smart App Control](https://support.microsoft.com/en-us/topic/what-is-smart-app-control-285ea03d-fa88-4d56-882e-6698afdb7003) is on, the app can't be opened at all |
-| Linux | `Ruken-linux.deb` | Nothing |
+| Linux | `Ruken-linux.deb`, for Intel and AMD. Built on Ubuntu 24.04 it needs glibc 2.39, so nothing older than that or Debian 13 | Nothing |
 | Android | `Ruken-android.apk`, signed with Ruken's own key | A question about installing from the browser. From 2027 Google wants [every maker registered](https://developer.android.com/developer-verification) |
 | iPhone, iPad | None: Apple allows a website to give out apps [only in the EU, to approved makers](https://developer.apple.com/support/web-distribution-eu/) | The page shows how to add Ruken to the Home Screen |
 

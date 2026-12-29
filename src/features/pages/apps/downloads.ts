@@ -17,6 +17,7 @@ export const downloads: Partial<Record<Exclude<System, "iphone">, Download>> = {
   mac: { file: "Ruken-mac.dmg", version: "0.1.0", bytes: 5_260_533, sha256: "3954768445f558ea89df25dc6be16ae028098dbc3f4767f3bf05911400981256" },
   windows: { file: "Ruken-windows.exe", version: "0.1.0", bytes: 2_182_259, sha256: "f67f67a99ca8503a31f7845fa4be67a8288a7211d96c532bcfbd67ffc0e3b6a1" },
   linux: { file: "Ruken-linux.deb", version: "0.1.0", bytes: 3_956_802, sha256: "97040ae3b8154e787340454272780713c1416bd7ef9662485544f7b5fd22c28f" },
+  android: { file: "Ruken-android.apk", version: "0.1.0", bytes: 1_025_532, sha256: "792f372695353a3a230081b6f0ca44271e6b23cbc60b4a895db8536ab678d974" },
 };
 
 /** Where the file is kept. A new version is a new key, so a file that is out never changes. */

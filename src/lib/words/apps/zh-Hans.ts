@@ -33,7 +33,7 @@ export const words = {
       ],
     },
     linux: {
-      name: "Linux", own: "适用于 Linux 的 Ruken", about: "适用于 Ubuntu 和 Debian，.deb 文件",
+      name: "Linux", own: "适用于 Linux 的 Ruken", about: "适用于 Ubuntu 24.04、Debian 13 及更高版本，Intel 或 AMD 电脑",
       steps: [
         { title: "打开文件", detail: "电脑自带的应用商店会打开它。点“安装”。" },
         { title: "打开 Ruken", detail: "它和你的其他应用在一起。" },
