@@ -33,7 +33,7 @@ android {
     if (key) {
         signingConfigs {
             ruken {
-                storeFile = new File(key)
+                storeFile = rootProject.file(key)
                 storeType = "PKCS12"
                 storePassword = keyPassword
                 keyAlias = "ruken"

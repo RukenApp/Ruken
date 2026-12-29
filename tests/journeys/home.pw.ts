@@ -61,9 +61,12 @@ test("the picked game's clip comes from the site's own files and plays without i
 
 test("Ruken's own apps never show Home: opening it and pressing Ruken's name both lead to the feed", async ({ page }) => {
   await page.addInitScript(() => { Object.assign(window, { rukenApp: Object.freeze({ kind: "phone", system: "android", version: "0.1.0" }) }); });
+  await openApp(page, "/about");
   await openApp(page, "/");
   await expect(page).toHaveURL("/feed");
-  await openApp(page, "/about");
+  await pageHasSettled(page);
+  await page.goBack();
+  await expect(page).toHaveURL("/about");
   await pageHasSettled(page);
   await page.locator("[data-public-frame] :is(header.top .where a, a.mark)").filter({ visible: true }).first().click();
   await expect(page).toHaveURL("/feed");

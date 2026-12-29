@@ -33,7 +33,8 @@ The app people install is the release build, signed with Ruken's permanent key: 
 
 ```sh
 pnpm run sync android && cd android      # with no RUKEN_SITE, so it opens ruken.io
-RUKEN_ANDROID_KEY=<file> RUKEN_ANDROID_KEY_PASSWORD=<password> ./gradlew assembleRelease
+read -rs RUKEN_ANDROID_KEY_PASSWORD && export RUKEN_ANDROID_KEY_PASSWORD   # typed, so no history keeps it
+RUKEN_ANDROID_KEY=<file> ./gradlew assembleRelease
 ```
 
 That makes `app/build/outputs/apk/release/app-release.apk`. Without the key it is `app-release-unsigned.apk`, which no phone installs. Raise `versionCode` for every new one.
@@ -45,6 +46,6 @@ On a Mac, for iPhone: `pnpm run sync ios`, then `scripts/iphone-tests.sh`, or op
 ## What waits
 
 - **Alerts** need a Firebase account, and on iPhone a paid Apple one.
-- **`https://ruken.io` links opening by themselves on an iPhone** need the paid step. On Android they do in the signed app, because `static/.well-known/assetlinks.json` names its key; a store that signs again with a key of its own needs that one added.
+- **`https://ruken.io` links opening by themselves on an iPhone** need the paid step. On Android those of a maker, a game, a clip, an invite and the feed do in the signed app, because `static/.well-known/assetlinks.json` names its key; a store that signs again with a key of its own needs that one added.
 - **Downloads** (the money statement, press pictures, staff files) do nothing in either app yet: a web view leaves them to the app.
 - **Buying through the stores** is step 12c. **The stores** are the paid step.

@@ -32,12 +32,19 @@
             </intent-filter>
 
             <!-- These open here by themselves because ruken.io names the key the app is signed with
-                 (static/.well-known/assetlinks.json). In a build signed with another key they don't. -->
+                 (static/.well-known/assetlinks.json). In a build signed with another key they don't.
+                 Only pages people send each other: connecting GitHub in a browser comes back to an address of ruken.io
+                 too, and must end in the browser it began in. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" android:host="ruken.io" />
+                <data android:pathPrefix="/@" />
+                <data android:pathPrefix="/g/" />
+                <data android:pathPrefix="/c/" />
+                <data android:pathPrefix="/i/" />
+                <data android:pathPrefix="/feed" />
             </intent-filter>
 
         </activity>
