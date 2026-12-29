@@ -422,7 +422,7 @@
   .buttons p { text-align: center; }
   .buttons p :global(.button), .fields p :global(.button) { display: inline; padding: 0; font-size: inherit; min-height: 0; text-decoration: underline; }
   .about { display: grid; place-items: center; min-height: var(--target-small); grid-column: 1 / -1; }
-  a, strong { color: var(--chalk); }
+  p :global(a), a, strong { color: var(--chalk); }
   /* Beside the phone number and the birthday, it looks as they do. */
   .region.field { display: grid; gap: var(--space-2); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
   .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
