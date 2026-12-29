@@ -81,10 +81,13 @@ export function textFailureCode(error: unknown): string {
   return [error.code, error.responseCode, error.twilioCode].filter((part) => part !== null).join(" ");
 }
 
-/** Twilio's answers about one number that was asked for too many codes, or for two at once. */
-const ONLY_THIS_NUMBER = [60203, 60212];
+/**
+ * Twilio's answers about the one number (https://www.twilio.com/docs/api/errors): it isn't one, it can't get texts, it said STOP, it was
+ * asked for too many codes or two at once, or its country or its first digits are blocked. Every other answer, a 400 too, is about us.
+ */
+const ONLY_THIS_NUMBER = [21211, 21214, 21610, 21614, 60200, 60203, 60205, 60212, 60410, 60605];
 const onlyThisText = (error: unknown) =>
-  error instanceof TextError && (error.responseCode === 400 || error.twilioCode !== null && ONLY_THIS_NUMBER.includes(error.twilioCode));
+  error instanceof TextError && error.twilioCode !== null && ONLY_THIS_NUMBER.includes(error.twilioCode);
 
 /**
  * The same Texter, but `report` hears when texts as a whole have stopped: Twilio refuses our key, the account is out of money or the

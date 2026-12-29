@@ -355,12 +355,21 @@ describe("watchedTexter", () => {
     expect(heard()).toEqual(["Texts aren't going out: TWILIO 503"]);
   });
 
+  it("tells when Twilio refuses our own number or service, which is a 400 too", async () => {
+    for (const code of [21606, 21704, null]) {
+      const { texter, heard } = watch(() => json(400, { code }));
+      await texter.send(news).catch(() => {});
+      expect(heard()).toEqual([`Texts aren't going out: TWILIO 400${code ? ` ${code}` : ""}`]);
+    }
+  });
+
   it("says nothing of a text that went, or of one number that was refused", async () => {
     const good = watch(() => json(201, { sid: "SM1" }));
     expect(await good.texter.send(news)).toEqual({ sent: true, providerId: "SM1" });
-    const stopped = watch(() => json(400, { code: 21610 })), often = watch(() => json(429, { code: 60203 }));
+    const stopped = watch(() => json(400, { code: 21610 })), often = watch(() => json(429, { code: 60203 })), blocked = watch(() => json(403, { code: 60410 }));
     await stopped.texter.send(news).catch(() => {});
     await often.texter.sendCode(REAL_LOOKING, "482913").catch(() => {});
-    expect([...good.heard(), ...stopped.heard(), ...often.heard()]).toEqual([]);
+    await blocked.texter.sendCode(REAL_LOOKING, "482913").catch(() => {});
+    expect([...good.heard(), ...stopped.heard(), ...often.heard(), ...blocked.heard()]).toEqual([]);
   });
 });
