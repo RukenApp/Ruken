@@ -46,7 +46,7 @@ export async function themeEditor(slug: string, makers: readonly string[], owner
   if (!game) return null;
   const rejected = game.toFix.includes("page_look");
   const waits = (game.heldAnswers as MakerGame["heldAnswers"])?.page_look, look = gameLook(waits) ? waits : game.look;
-  return { sets: offeredSets, look: gameLook(look) ? readLook(look) : original,
+  return { sets: offeredSets(), look: gameLook(look) ? readLook(look) : original,
     held: !!game.heldBannerKey && !rejected, rejected, ...!owners.includes(game.makerUserId) && { edits: true as const } };
 }
 

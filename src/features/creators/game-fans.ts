@@ -2,7 +2,7 @@ import { systemClock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { ownsAs, type Viewer } from "../accounts/accounts.ts";
 import { apartOf } from "../people/people.ts";
-import { fileAddress } from "./files.ts";
+import { fileAddress } from "./addresses.ts";
 import { gate } from "./gates.ts";
 import type { FanSetting, GameFans } from "./ports.ts";
 import { postsOfGame } from "./posts.ts";

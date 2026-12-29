@@ -6,7 +6,7 @@ import { cleanLinkUrl, linkProblem, readLink, siteNameOf } from "../../../src/fe
 import { socialSiteOf } from "../../../src/features/profiles/social.ts";
 import { isPhotoKey, photoKeyFor, photoProblem, PHOTO_MAX_BYTES } from "../../../src/features/profiles/photo.ts";
 import previews from "../../../src/stories/wada-editor.json";
-import { contrast, offeredThemes, pageLook, THEMES } from "../../../src/features/profiles/themes.ts";
+import { contrast, offeredThemes, pageLook, themes } from "../../../src/features/profiles/themes.ts";
 import { readPageReport } from "../../../src/features/profiles/page-reports.ts";
 import icons from "../../../src/features/profiles/library/social-icons.json";
 import sample from "../../../src/stories/wada-2.json";
@@ -54,15 +54,15 @@ it("offers readable pairs and the catalogue shows a real server palette", () => 
   expect(pageLook(999)).toBeNull();
   expect(pageLook(2)).toEqual(sample);
   expect(offeredThemes().slice(0, 6)).toEqual(previews);
-  for (const theme of THEMES) {
+  for (const theme of themes()) {
     expect(contrast(theme.ground, theme.text)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(theme.button, theme.buttonText)).toBeGreaterThanOrEqual(4.5);
   }
 });
 
 it("keeps all five displayed colour pairs readable for every offered theme", () => {
-  expect(THEMES).toHaveLength(135);
-  for (const { id } of THEMES) {
+  expect(themes()).toHaveLength(135);
+  for (const { id } of themes()) {
     const { text, bg, card, soft, main } = pageLook(id)!;
     for (const [ink, ground] of [[text, bg], [text, card], [soft, bg], [soft, card], [bg, main]] as const)
       expect(contrast(ink, ground), `Theme ${id}: ${ink} on ${ground}`).toBeGreaterThanOrEqual(4.5);

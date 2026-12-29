@@ -2,7 +2,7 @@ import { systemClock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import type { Mark, Player } from "../actions/actions.ts";
 import { apartOf } from "../people/people.ts";
-import { fileAddress } from "./files.ts";
+import { fileAddress } from "./addresses.ts";
 import { gate } from "./gates.ts";
 import { cardsOf } from "./store/cards.ts";
 import { marksBy, setMark } from "./store/marks.ts";

@@ -3,7 +3,7 @@ import { STAFF_SESSION_SECONDS } from "../../../lib/account-rules.ts";
 import { systemClock } from "../../../lib/clock.ts";
 import type { AppRoot as Root } from "../../../lib/server/root.ts";
 import { accountsOf, cookiePolicy, typedNumber } from "../../accounts/accounts.ts";
-import { accessRows } from "../repository.ts";
+import { accessRows } from "../store/access.ts";
 import { toBase32 } from "../totp.ts";
 import type { Door } from "./sign-in.browser.ts";
 

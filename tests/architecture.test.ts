@@ -223,6 +223,7 @@ describe("the layer rule", () => {
       if (path.startsWith(dir)) continue;
       for (const from of imports(path)) {
         const to = target(path, from);
+        if (path === HOOK && to === dir + name + ".hook.ts") continue;
         if (to?.startsWith(dir) && ![dir + name + ".ts", dir + name + ".browser.ts", ...OWN_PATH].includes(to))
           wrong.push(`${path} -> ${to}`);
       }
@@ -279,6 +280,24 @@ describe("the layer rule", () => {
     expect(naming(/api\.openai\.com/i)).toEqual(["src/lib/server/openai.ts"]);
     expect(naming(/\bcreateOpenAiLooker\b/)).toEqual(["src/lib/server/openai.ts", "src/lib/server/root.ts"]);
   });
+});
+
+/** What Cloudflare loads before the Worker answers anything. It refuses an upload that takes about a second to start. */
+const HOOK = "src/hooks.server.ts";
+/** The files that one loads as it loads itself. What it takes only as types is gone by then. */
+const loads = (path: string, source = readFileSync(path, "utf8")) => parse(path, source).statements.flatMap(one =>
+  (ts.isImportDeclaration(one) && !one.importClause?.isTypeOnly || ts.isExportDeclaration(one) && !one.isTypeOnly) &&
+  one.moduleSpecifier && ts.isStringLiteral(one.moduleSpecifier) ? [one.moduleSpecifier.text] : []);
+const startStrays = (changed?: Source) => reach([HOOK], loads, changed).filter(path =>
+  !/^src\/(?:hooks\.server\.ts$|lib\/|features\/(?:shell|accounts|membership|studios|people|record)\/)/.test(path) &&
+  !/^src\/features\/(?:creators\/(?:creators\.hook|addresses|gates|limits|sign-in|ports)|staff\/(?:staff\.hook|jobs|seal|totp|rooms\/sign-in|store\/access))\.ts$/.test(path));
+
+it("the Worker starts with only what every request needs", () => {
+  expect(startStrays()).toEqual([]);
+  const added = ["./features/staff/staff.ts", "./features/creators/creators.ts", "./features/money/money.ts", "./features/games/games.ts"]
+    .map(from => plus(HOOK, `import * as one from "${from}";`));
+  const deeper = [plus("src/features/staff/staff.hook.ts", 'export * from "./rooms/desk.ts";'), plus("src/features/creators/addresses.ts", 'import { sendClip } from "./posts.ts";')];
+  proves(startStrays, [...added, ...deeper], [plus(HOOK, 'const later = () => import("./features/money/money.ts");')]);
 });
 
 it.each(["feed", "play"])("%s receives playtest state from routes only", name => {
@@ -1591,7 +1610,7 @@ describe("the store, the kit, the money and creators", () => {
     function goesRound(one: Source): string[] {
       const [path, source] = one, wrong: string[] = [];
       // Most files name none of these, and printing all of src/ is slow.
-      if (path !== creators + "files.ts" && !touches.test(read(one))) return wrong;
+      if (path !== creators + "addresses.ts" && !touches.test(read(one))) return wrong;
       const text = path.endsWith(".ts") ? code(path, source) : read(one);
       if (path !== creators + "states.ts") {
         if (forged.test(text)) wrong.push(path + " makes the answer of canSee by itself");
@@ -1600,14 +1619,14 @@ describe("the store, the kit, the money and creators", () => {
           ts.forEachChild(node, visit);
         })(parse(path, source));
       }
-      if (path === creators + "files.ts" && !/\bfileAddress\b[^;]*?\bseen: SignedPost\b/.test(text)) wrong.push(path + " gives an address to whoever has an id");
+      if (path === creators + "addresses.ts" && !/\bfileAddress\b[^;]*?\bseen: SignedPost\b/.test(text)) wrong.push(path + " gives an address to whoever has an id");
       if ((path.startsWith(creators) || /^src\/routes\/jobs\/(?:creators|look-clip)\//.test(path)) && /\bencoder\b[^;]*\.stream\(/.test(text)) wrong.push(path + " goes round the line");
       return wrong;
     }
 
     it("no address of a clip is made without asking who may see it, and no clip goes round the line", () => {
       expect(everything().flatMap(goesRound)).toEqual([]);
-      const address = "export const fileAddress = (root: Root, seen: SignedPost, file: string) => sign(root, seen.post, file);", keys = creators + "files.ts", page = "src/routes/c/[post=id]/+page.server.ts";
+      const address = "export const fileAddress = (root: Root, seen: SignedPost, file: string) => sign(root, seen.post, file);", keys = creators + "addresses.ts", page = "src/routes/c/[post=id]/+page.server.ts";
       proves(goesRound, [
         [keys, address.replace("seen: SignedPost", "post: string")], [keys, address.replace("SignedPost", "SeenPost")], [posts, 'const seen = { post: id, as: "anyone" } as SeenPost;'],
         [page, "const seen = row as unknown as SeenPost;"], [page, "const card = { seen: { post: id } } as unknown as PostCard;"], [page, "const cards = rows as Promise<PlacedPost[]>;"], [page, "const facts = row as PostFacts;"],
