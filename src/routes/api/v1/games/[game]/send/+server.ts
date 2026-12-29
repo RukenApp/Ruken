@@ -4,7 +4,7 @@ import { pickMakerWords } from "../../../../../../lib/words/maker/index.ts";
 import { newGamesOpen } from "../../../../new-games.server.ts";
 import { gameProblem, problem } from "../../../api.server.ts";
 import { onGame } from "../../game-call.server.ts";
-import { liveSend, readGame } from "../../game-view.server.ts";
+import { liveSend, readGame, unanswered } from "../../game-view.server.ts";
 
 const words = pickMakerWords("en").questions;
 
@@ -32,7 +32,7 @@ export const POST = onGame(async ({ service, game, userId, event }) => {
     if (!(error instanceof GameError)) throw error;
     return gameProblem(error, {
       ...(error.message === words.agreement && { agreement: true }),
-      ...(error.message === words.unfinished && { question: error.question }),
+      ...(error.message === words.unfinished && await unanswered(game.slug, userId)),
     });
   }
 });

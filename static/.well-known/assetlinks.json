@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "io.ruken.app",
+      "sha256_cert_fingerprints": ["06:D2:D9:79:6F:96:10:C3:F3:5F:7B:DA:DC:60:2C:1C:DD:D6:FF:71:34:BF:FD:35:6F:32:CB:3E:C3:5F:20:19"]
+    }
+  }
+]

@@ -11,8 +11,8 @@ final class NoConnection: InFront, WKNavigationDelegate {
 
     private let next: WKNavigationDelegate & NSObject
 
-    /// No page has come since the last one that failed, so the next failure says "Still no connection".
-    private var lost = false
+    /// How many pages in a row have failed. From the second on the screen says "Still no connection".
+    private var lost = 0
 
     init(before next: WKNavigationDelegate & NSObject) {
         self.next = next
@@ -44,14 +44,15 @@ final class NoConnection: InFront, WKNavigationDelegate {
         guard error.domain == NSURLErrorDomain, error.code != NSURLErrorCancelled,
               let address = error.userInfo[NSURLErrorFailingURLErrorKey] as? URL,
               let to = address.absoluteString.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
-              let url = URL(string: Self.screen + "#" + (lost ? "still&" : "") + "to=" + to) else { return }
-        lost = true
+              // The count makes each address a new one, as the screen hears nothing when it's opened at the one it has.
+              let url = URL(string: Self.screen + "#" + (lost > 0 ? "still=\(lost)&" : "") + "to=" + to) else { return }
+        lost += 1
         Self.opened = url
         Self.open(url, in: web)
     }
 
     func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {
         next.webView?(web, didFinish: navigation)
-        if !Self.isScreen(web.url) { lost = false }
+        if !Self.isScreen(web.url) { lost = 0 }
     }
 }

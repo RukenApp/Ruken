@@ -267,10 +267,13 @@ async function changeField(store: GameStore, game: MakerGame, key: SingleField, 
     await store.credit(game.id, ["facts"], now(clock));
     return;
   }
-  // A maker switching a live game to online play can choose its servers first.
-  if (key === "servers" && !fields.playerModes.includes("online") && !game.pendingSince) {
-    if (typeof current.playsOffline !== "boolean") throw new GameError(w.offline);
-    const facts = { ...fields, playsOffline: current.playsOffline };
+  const online = fields.playerModes.includes("online"), { playsOffline } = input;
+  if (online && !fields.serverAreas.length) throw new GameError(w.choose);
+  // A game from before these questions can go live with some of them blank, so each answer is kept until the rest are in. A maker
+  // switching a live game to online play can choose its servers first, too.
+  const waits = !fields.playerModes.length || typeof playsOffline !== "boolean" || (key === "servers" && !online);
+  if (waits && !game.pendingSince) {
+    const facts = { ...fields, playsOffline: typeof playsOffline === "boolean" ? playsOffline : null };
     await store.save(game.id, { changedAt: changed(game, clock), ...(game.state === "live"
       ? { heldAnswers: { ...game.heldAnswers, facts } } : facts) });
     await store.credit(game.id, ["facts"], now(clock));

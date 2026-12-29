@@ -1435,3 +1435,56 @@ it("refuses a suspended maker's key on every address, and takes the same key aga
   expect([await read(), await write()]).toEqual([200, 200]);
   expect(await db.prisma.makerPage.findUniqueOrThrow({ where: { userId: id } })).toMatchObject({ oneLine: "After" });
 }, 30_000);
+
+it("takes one answer at a time for a live game from before the questions, and says which is left", async () => {
+  const owner = await createUser(db.prisma), authorization = await computer(owner);
+  const { id: gameId } = await db.prisma.game.create({ data: { makerUserId: owner, slug: "old-floor", publicId: "oldfloorab", name: "Old Floor", ageRating: "age_3" } });
+  const pull = await db.prisma.gamePull.create({ data: { id: "old-floor", gameId, commitSha: "a".repeat(40), fileCount: 1, totalBytes: 1, pulledAt: new Date(), connectHosts: [] } });
+  await db.prisma.game.update({ where: { id: gameId }, data: { state: "live", livePullId: pull.id, oneLine: "Climb.", repoFullName: "games/test", playsOn: "computer_only" } });
+  const game = async (method = "GET", json?: object) => {
+    const url = apiUrl + "games/old-floor";
+    const answer = await dispatch(json ? jsonRequest(url, method, json, authorization) : new Request(url, { headers: { authorization } }));
+    return { status: answer.status, body: await answer.json() };
+  };
+  expect((await game()).body).toMatchObject({ plays: ["gamepad"], players: [], offline: null });
+  expect(await game("PATCH", { plays: ["touch", "keyboard_mouse"] })).toMatchObject({ status: 200,
+    body: { plays: ["gamepad", "touch", "keyboard_mouse"], players: [], offline: null, waitsForReview: false, missing: expect.arrayContaining(["players", "offline"]) } });
+  expect(await game("PATCH", { players: ["alone"] })).toMatchObject({ status: 200, body: { players: ["alone"], offline: null } });
+  const last = await game("PATCH", { offline: true });
+  expect(last).toMatchObject({ status: 200, body: { plays: ["gamepad", "touch", "keyboard_mouse"], players: ["alone"], offline: true } });
+  expect(last.body.missing).not.toContain("offline");
+  // Players keep what they had until a person has looked at it.
+  expect(await db.prisma.game.findUniqueOrThrow({ where: { id: gameId } })).toMatchObject({ controls: ["gamepad"], playerModes: [], playsOffline: null });
+  expect((await game("PATCH", { players: [] })).status).toBe(400);
+  // Online needs to say where, also while the rest is blank.
+  await db.prisma.game.update({ where: { id: gameId }, data: { heldAnswers: {} } });
+  expect((await game("PATCH", { players: ["online"] })).status).toBe(400);
+
+  // The same from the terminal, which says what is left as it goes.
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, fetch: dispatch });
+  const cli = async (...command: string[]) => {
+    const child = Bun.spawn(["node", "packages/ruken/bin.js", ...command], {
+      env: { PATH: process.env.PATH, RUKEN_URL: "http://localhost:" + server.port, RUKEN_KEY: authorization.slice("Bearer ".length) },
+      stdout: "pipe", stderr: "pipe", timeout: 12000,
+    });
+    const [out, err] = await Promise.all([new Response(child.stdout).text(), new Response(child.stderr).text()]);
+    return { code: await child.exited, out, err };
+  };
+  try {
+    expect((await cli("set", "old-floor", "plays")).out).toBe("Now: gamepad\nPick from: gamepad, touch, keyboard_mouse\n" +
+      "Name all you want, with commas between them: npx @ruken/cli set old-floor plays gamepad,touch\n");
+    const saved = "Saved. See Old Floor with: npx @ruken/cli game old-floor\nStill to answer before you can send it:\n";
+    const first = await cli("set", "old-floor", "plays", "touch,keyboard_mouse");
+    expect(first).toMatchObject({ code: 0, err: "" });
+    expect(first.out).toStartWith(saved);
+    expect(first.out).toContain("  npx @ruken/cli set old-floor players alone,one_device,online\n  npx @ruken/cli set old-floor offline yes or no\n");
+    expect((await cli("set", "old-floor", "players", "alone")).out).not.toContain("old-floor players");
+    expect((await cli("set", "old-floor", "offline", "yes")).out).not.toContain("old-floor offline");
+    expect((await cli("set", "old-floor", "content", "fighting=cartoon")).out).toEndWith("Who it is for: 3+\n");
+    expect((await cli("set", "old-floor", "content", "fighting=lots")).err).toContain("  fighting: none, cartoon, realistic, blood\n");
+    expect((await game()).body).toMatchObject({ plays: ["gamepad", "touch", "keyboard_mouse"], players: ["alone"], offline: true, content: { fighting: "cartoon", scary: "none" } });
+    expect((await cli("game", "old-floor")).out).toContain('  npx @ruken/cli set old-floor about "What players do in it"\n');
+  } finally {
+    await server.stop(true);
+  }
+}, 30_000);
