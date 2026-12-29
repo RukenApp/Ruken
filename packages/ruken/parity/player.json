@@ -1,0 +1,191 @@
+[
+  {
+    "id": "search",
+    "browser": "find games, makers and people",
+    "command": "search",
+    "mcp": null,
+    "endpoint": "GET /api/v1/player/search",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "see",
+    "browser": "read a game's page, its reviews and its talks, or someone's page",
+    "command": "see",
+    "mcp": null,
+    "endpoint": "GET /api/v1/player/games/[slug], GET /api/v1/player/games/[slug]/reviews, GET /api/v1/player/games/[slug]/talks, GET /api/v1/player/makers/[handle]",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "like",
+    "browser": "like a game",
+    "command": "like",
+    "mcp": null,
+    "endpoint": "PUT /api/v1/player/games/[slug]/marks/[kind]",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "save",
+    "browser": "save a game",
+    "command": "save",
+    "mcp": null,
+    "endpoint": "PUT /api/v1/player/games/[slug]/marks/[kind]",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "repost",
+    "browser": "repost a game",
+    "command": "repost",
+    "mcp": null,
+    "endpoint": "PUT /api/v1/player/games/[slug]/marks/[kind]",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "wishlist",
+    "browser": "put a game on your wishlist",
+    "command": "wishlist",
+    "mcp": null,
+    "endpoint": "PUT /api/v1/player/games/[slug]/wishlist",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "follow",
+    "browser": "follow a game or a person",
+    "command": "follow",
+    "mcp": null,
+    "endpoint": "PUT /api/v1/player/games/[slug]/follow, PUT /api/v1/player/makers/[handle]/follow",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "taste",
+    "browser": "see and change what your feed shows you",
+    "command": "taste",
+    "mcp": null,
+    "endpoint": "GET /api/v1/player/taste, PUT /api/v1/player/taste, DELETE /api/v1/player/taste/[chip=id], POST /api/v1/player/taste/fresh",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "review",
+    "browser": "review a game, delete your review or say one was useful",
+    "command": "review",
+    "mcp": null,
+    "endpoint": "PUT /api/v1/player/games/[slug]/review, DELETE /api/v1/player/games/[slug]/review, PUT /api/v1/player/reviews/[review=id]/helpful",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "talk",
+    "browser": "read a talk, start one, answer, like, change and delete",
+    "command": "talk",
+    "mcp": null,
+    "endpoint": "GET /api/v1/player/talks/[talk=id], GET /api/v1/player/talks/[talk=id]/replies, POST /api/v1/player/games/[slug]/talks, POST /api/v1/player/talks/[talk=id]/replies, PUT /api/v1/player/talks/[talk=id], DELETE /api/v1/player/talks/[talk=id], PUT /api/v1/player/talks/[talk=id]/like, PUT /api/v1/player/replies/[reply=id], DELETE /api/v1/player/replies/[reply=id], PUT /api/v1/player/replies/[reply=id]/like",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "ask",
+    "browser": "ask a maker for help",
+    "command": "ask",
+    "mcp": null,
+    "endpoint": "POST /api/v1/player/games/[slug]/help, GET /api/v1/player/help/[thread=id], POST /api/v1/player/help/[thread=id]/messages, PUT /api/v1/player/help/[thread=id]/state",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "share",
+    "browser": "send a game or a talk to friends",
+    "command": "share",
+    "mcp": null,
+    "endpoint": "POST /api/v1/player/sends, POST /api/v1/player/talks/[talk=id]/sends",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "playtest",
+    "browser": "ask to playtest a game, or stop",
+    "command": "playtest",
+    "mcp": null,
+    "endpoint": "POST /api/v1/player/games/[slug]/playtest, DELETE /api/v1/player/games/[slug]/playtest",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "report",
+    "browser": "report something, or take a report back",
+    "command": "report",
+    "mcp": null,
+    "endpoint": "POST /api/v1/player/games/[slug]/report, DELETE /api/v1/player/games/[slug]/report, POST /api/v1/player/makers/[handle]/report, DELETE /api/v1/player/makers/[handle]/report, PUT /api/v1/player/talks/[talk=id]/report, DELETE /api/v1/player/talks/[talk=id]/report, PUT /api/v1/player/replies/[reply=id]/report, DELETE /api/v1/player/replies/[reply=id]/report, PUT /api/v1/player/reviews/[review=id]/report, DELETE /api/v1/player/reviews/[review=id]/report",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "library",
+    "browser": "see your games",
+    "command": "library",
+    "mcp": null,
+    "endpoint": "GET /api/v1/player/library, GET /api/v1/player/library/[collection]",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "own-inbox",
+    "browser": "read your own inbox",
+    "command": "inbox",
+    "mcp": null,
+    "endpoint": "GET /api/v1/player/inbox, POST /api/v1/player/inbox/seen",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "friends",
+    "browser": "see your friends",
+    "command": "friends",
+    "mcp": null,
+    "endpoint": "GET /api/v1/player/friends",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "people",
+    "browser": "see and change who you blocked, muted or restricted",
+    "command": "people",
+    "mcp": null,
+    "endpoint": "GET /api/v1/player/people, PUT /api/v1/player/people/[handle]/[kind=limit]",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "settings",
+    "browser": "see and change your settings",
+    "command": "settings",
+    "mcp": null,
+    "endpoint": "GET /api/v1/player/settings, PUT /api/v1/player/settings/alerts, PUT /api/v1/player/settings/friends-see, PUT /api/v1/player/settings/learning, PUT /api/v1/player/settings/language",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "membership",
+    "browser": "see or cancel your membership",
+    "command": "membership",
+    "mcp": null,
+    "endpoint": "GET /api/v1/player/membership, POST /api/v1/player/membership/cancel",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "computers",
+    "browser": "see, rename and remove the computers that can use your Ruken",
+    "command": "computers",
+    "mcp": null,
+    "endpoint": "GET /api/v1/player/computers, PUT /api/v1/player/computers, DELETE /api/v1/player/computers",
+    "actions": [],
+    "built": true
+  }
+]

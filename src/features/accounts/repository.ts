@@ -217,6 +217,20 @@ export function repository(db: AccountDatabase, clock: Clock) {
         membership: user.premiumMembership, isStaff: user.staffAssignments.length > 0, teams: await named(db, user.studios) } as const;
     },
 
+    /**
+     * The person a computer acts for as a player, as their own session would have them. Never staff: a key on a computer doesn't prove who is
+     * there, so nothing it asks for is done with a job at Ruken.
+     */
+    async playerOf(userId: string, keyId: string) {
+      const user = await db.user.findFirst({ where: { id: userId, status: "active" }, select: {
+        studios: teamRows(new Date(clock.epochMs())), name: true, adultOn: true, ageVerifiedAt: true, language: true, makerPage: { select: { handle: true } },
+        premiumMembership: { select: { state: true, currentPeriodEnd: true, isBetaFree: true, pastDueSince: true } },
+      } });
+      return user && { userId, sessionId: keyId, language: user.language, name: user.name, handle: user.makerPage?.handle ?? null,
+        ageBand: ageBand(user.adultOn, clock), ageVerified: !!user.ageVerifiedAt, membership: user.premiumMembership, isStaff: false,
+        teams: await named(db, user.studios) } as const;
+    },
+
     /** Keeps the language someone picked, also while they are suspended or leaving. `first` only where they never picked one. */
     async saveLanguage(id: string, language: string, first = false) {
       return (await db.user.updateMany({ where: { id, status: { not: "deleted" }, ...first && { language: null } }, data: { language } })).count === 1;

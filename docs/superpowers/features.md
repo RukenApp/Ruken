@@ -1295,6 +1295,14 @@ The gates are shut in production. The journeys use preview games, channels and m
 - What the server draws, and that each of the eight games has its two drawings and its line: `tests/features/pages/home.test.ts`.
 - Play on the first screen, the card that asks a visitor to sign in, the clip, keys and a gamepad: `tests/stories/home.pw.ts`.
 
+## Playing from the terminal
+
+- No journey changes, as no page does. Someone finds games, likes, saves, reposts, follows, reviews, talks, asks a maker, shares with friends, reads their inbox and library, and changes their settings with `npx @ruken/cli`. Each runs the site's own address as that person, so its rules and limits are the site's: `tests/api/v1-player.pg.ts`.
+- Only a key that does everything may, and only from a computer let in since `/me/link` says that it can. A key with a role, a visitor and an older computer get a plain no at every address, and a job at Ruken gives a key nothing: the same file.
+- No AI helper has these as tools: `packages/ruken/parity/player.json` and `tests/packages/ruken-parity.test.ts`.
+- What others wrote is printed without anything that could touch the terminal, and never passes for a row: the same file.
+- Left to the site on purpose: signing in, passwords, email and phone, the age check, a parent's answers, paying, keeping a membership that was canceled, leaving Ruken, and watching or playing.
+
 ## Texts we send (slice 11a)
 
 Built and shut: `NOTICE_TEXTS_SINCE` in `src/features/texts/gate.ts` is null, so ruken.io doesn't offer the card and texts no notice. Previews have it, and their texts go nowhere. A STOP is heard, shut or open, from the day `TWILIO_AUTH_TOKEN` is set.

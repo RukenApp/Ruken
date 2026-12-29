@@ -1,5 +1,5 @@
 export { ALERT_KINDS, type AlertKind, type AlertChoices, alerts, setAlert, inboxLimit, inboxNew, inboxPage, markSeen } from "./repository.ts";
-export { decodeCursor, isoDate, type Cursor, type InboxFilter, type InboxRow, type NoticeKind } from "./rows.ts";
+export { decodeCursor, isoDate, notice, type Cursor, type InboxFilter, type InboxPage, type InboxRow, type NoticeKind } from "./rows.ts";
 
 export const noStore = { "cache-control": "private, no-store" };
 
