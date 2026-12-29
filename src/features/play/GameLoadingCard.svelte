@@ -78,10 +78,10 @@
   </section>
 </div>
 <style>
-  .loading { position: absolute; inset: 0; display: grid; place-items: center; background: var(--felt); overflow: hidden; }
-  video { position: absolute; width: 100%; height: 100%; object-fit: cover; filter: var(--play-blur); transform: scale(var(--clip-blur-scale)); }
+  .loading { position: absolute; inset: 0; display: grid; place-items: center; padding-top: var(--window-top); background: var(--felt); overflow: hidden; }
+  video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: var(--play-blur); transform: scale(var(--clip-blur-scale)); }
   .back { position: absolute; left: var(--space-4); top: calc(var(--space-4) + var(--window-top)); }
-  section { position: relative; width: min(var(--card-width-upright), 100% - 2 * var(--space-4)); max-height: calc(100dvh - 2 * var(--space-3) - 2 * var(--window-top));
+  section { position: relative; width: min(var(--card-width-upright), 100% - 2 * var(--space-4)); max-height: calc(100dvh - 2 * var(--space-3) - var(--window-top));
     overflow: auto; background: var(--felt); border-radius: var(--radius-card); box-shadow: var(--play-shadow);
     display: grid; gap: var(--space-4); padding: var(--space-6); overflow-wrap: anywhere; }
   h1, strong { display: flex; align-items: center; gap: var(--space-3); margin: 0; }

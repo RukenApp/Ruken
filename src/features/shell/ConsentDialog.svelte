@@ -62,7 +62,7 @@
 <LanguagePicker bind:open={language} />
 
 <style>
-  dialog { border: 0; padding: 0; width: min(var(--card-width-upright), 100% - var(--space-6)); max-height: calc(100dvh - var(--space-5) - 2 * var(--window-top)); background: transparent; border-radius: var(--radius-card); }
+  dialog { inset-block: var(--window-top) 0; border: 0; padding: 0; width: min(var(--card-width-upright), 100% - var(--space-6)); max-height: calc(100dvh - var(--space-5) - var(--window-top)); background: transparent; border-radius: var(--radius-card); }
   dialog:focus { outline: none; box-shadow: none; }
   dialog::backdrop { background: transparent; }
   @media (max-height: 31.25rem) and (orientation: landscape) {

@@ -20,6 +20,7 @@ final class RukenPlugin: CAPInstancePlugin, CAPBridgedPlugin {
         web.configuration.userContentController.addUserScript(WKUserScript(
             source: "if (location.origin === '\(origin)') window.rukenApp = Object.freeze({ kind: 'phone', system: 'ios', version: '\(version)', behindClock: true })",
             injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        if let script = TopBar.firstPage(origin: origin) { web.configuration.userContentController.addUserScript(script) }
 
         for name in [Notification.Name.capacitorOpenURL, .capacitorOpenUniversalLink] {
             NotificationCenter.default.addObserver(self, selector: #selector(opened(_:)), name: name, object: nil)

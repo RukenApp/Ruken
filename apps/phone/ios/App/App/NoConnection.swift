@@ -53,10 +53,9 @@ final class NoConnection: InFront, WKNavigationDelegate {
         Self.open(url, in: web)
     }
 
-    /// A page of ours keeps clear of the clock itself. One that isn't, as the age check, starts under it.
     func webView(_ web: WKWebView, didCommit navigation: WKNavigation!) {
         next.webView?(web, didCommit: navigation)
-        web.scrollView.contentInsetAdjustmentBehavior = Self.isScreen(web.url) || links.isOwn(web.url) ? .never : .always
+        TopBar.shared.isClear = Self.isScreen(web.url) || links.isOwn(web.url)
     }
 
     func webView(_ web: WKWebView, didFinish navigation: WKNavigation!) {

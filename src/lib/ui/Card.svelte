@@ -335,7 +335,7 @@
   .card:not(.glass) .actions { background: var(--felt); }
   .glass .actions { box-shadow: none; }
   @media not ((max-width: 37.5rem) and (orientation: portrait)) {
-    .card { inset: 50% auto auto 50%; transform: translate(-50%, -50%); width: min(var(--card-width-tablet), 100% - var(--space-6)); max-height: calc(100vh - var(--space-6) - 2 * var(--window-top)); border-radius: var(--radius-card); padding: var(--space-6) var(--space-7); animation-name: appear; }
+    .card { inset: calc(50% + var(--window-top) / 2) auto auto 50%; transform: translate(-50%, -50%); width: min(var(--card-width-tablet), 100% - var(--space-6)); max-height: calc(100vh - var(--space-6) - var(--window-top)); border-radius: var(--radius-card); padding: var(--space-6) var(--space-7); animation-name: appear; }
     .card::before { display: none; }
   }
   @media (max-width: 37.5rem) and (orientation: portrait) {
