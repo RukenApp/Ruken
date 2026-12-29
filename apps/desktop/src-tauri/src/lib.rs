@@ -4,10 +4,11 @@ mod outside;
 mod site;
 mod watch;
 
-use site::{may_open_outside, Place, Site};
+use site::{may_open_outside, Place, Site, Trail, THERE_AND_BACK};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
-use std::sync::{mpsc, Mutex};
+use std::hash::{BuildHasher, Hasher, RandomState};
+use std::sync::{mpsc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewWindowBuilder};
 use tauri::window::Color;
@@ -15,22 +16,21 @@ use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_window_state::StateFlags;
-use watch::{Ask, Page, Patience};
+use watch::{Ask, Patience};
 
 const WINDOW: &str = "main";
 const TICK: Duration = Duration::from_millis(500);
+/// How long a busy page may take to answer. What it asked for waits with it.
+const BUSY: Duration = Duration::from_secs(20);
 /// `--felt`, so the window is Ruken's green before its first page comes.
 const FELT: Color = Color(0x11, 0x2f, 0x2c, 0xff);
 
-/// The last page of Ruken's that stood in the window, to go back to.
-struct Last(Mutex<Url>);
+/// Where the window has been, shared by the page's events and the watch.
+struct Way(Mutex<Trail>);
 
-impl Last {
-    fn get(&self) -> Url {
-        self.0.lock().unwrap_or_else(|broken| broken.into_inner()).clone()
-    }
-    fn set(&self, url: Url) {
-        *self.0.lock().unwrap_or_else(|broken| broken.into_inner()) = url;
+impl Way {
+    fn now(&self) -> MutexGuard<'_, Trail> {
+        self.0.lock().unwrap_or_else(|broken| broken.into_inner())
     }
 }
 
@@ -61,22 +61,34 @@ fn start(app: &AppHandle) -> tauri::Result<()> {
 
     let linked = |links: Vec<Url>, site: &Site| links.iter().find_map(|link| site.linked(link.as_str()));
     let first = app.deep_link().get_current().ok().flatten().and_then(|links| linked(links, &site)).unwrap_or_else(|| site.home());
-    app.manage(Last(Mutex::new(first.clone())));
+    let mut trail = Trail::new(site.home());
+    trail.want(first.clone());
+    app.manage(Way(Mutex::new(trail)));
 
-    let window = open_window(app, &site, first)?;
+    let key = secret();
+    let window = open_window(app, &site, first, &key)?;
     let (at, view) = (site.clone(), window.clone());
     app.deep_link().on_open_url(move |event| {
         if let Some(url) = linked(event.urls(), &at) {
+            view.state::<Way>().now().want(url.clone());
             let _ = view.navigate(url);
             to_front(view.app_handle());
         }
     });
-    std::thread::spawn(move || watch_page(window, site));
+    std::thread::spawn(move || watch_page(window, site, key));
     Ok(())
 }
 
-fn open_window(app: &AppHandle, site: &Site, first: Url) -> tauri::Result<WebviewWindow> {
+/// A word that only this run knows. The page's script signs its answers with it, so another site's page can't answer in Ruken's name.
+fn secret() -> String {
+    // The standard library seeds each of these from the computer's own random numbers.
+    (0..4).map(|_| format!("{:016x}", RandomState::new().build_hasher().finish())).collect()
+}
+
+fn open_window(app: &AppHandle, site: &Site, first: Url, key: &str) -> tauri::Result<WebviewWindow> {
     let about = serde_json::json!({
+        "key": key,
+        "thereAndBack": THERE_AND_BACK,
         "site": site.home().origin().ascii_serialization(),
         "version": app.package_info().version.to_string(),
         "system": match std::env::consts::OS { "macos" => "mac", other => other },
@@ -99,8 +111,11 @@ fn open_window(app: &AppHandle, site: &Site, first: Url) -> tauri::Result<Webvie
         // A page has begun in the window itself. A frame's page never comes through here, so a game or a stream isn't stopped.
         .on_page_load(move |window, page| {
             if page.event() == PageLoadEvent::Started && at.place(page.url()) == Place::Elsewhere {
-                open_outside(page.url().as_str());
-                let _ = window.navigate(window.state::<Last>().get());
+                let (open, back) = window.state::<Way>().now().left();
+                if open {
+                    open_outside(page.url().as_str());
+                }
+                let _ = window.navigate(back);
             }
         })
         .on_download(|webview, event| downloaded(webview.app_handle(), event))
@@ -172,45 +187,62 @@ fn free_name(folder: &Path, name: &Path, taken: impl Fn(&Path) -> bool) -> PathB
 }
 
 /// Asks the page what it wants, twice a second, and shows No connection when there is no page and no way to Ruken.
-fn watch_page(window: WebviewWindow, site: Site) {
+fn watch_page(window: WebviewWindow, site: Site, key: String) {
     let mut patience = Patience::default();
     loop {
         std::thread::sleep(TICK);
         if window.app_handle().get_webview_window(WINDOW).is_none() {
             return;
         }
-        let page = ask_page(&window);
-        let place = Url::parse(&page.address).ok().map(|url| (site.place(&url), url));
-        if let (true, Some((Place::Ruken, url))) = (page.ruken, &place) {
-            window.state::<Last>().set(url.clone());
-        }
-        for ask in &page.asks {
-            answer(&window, ask);
+        // A game that is loading can hold its page for a while. That page is there, so it is left alone.
+        let Some(said) = ask_page(&window) else { continue };
+        let page = watch::read(&said, &key);
+        let place = page.as_ref().and_then(|page| Url::parse(&page.address).ok()).map(|url| (site.place(&url), url));
+        if let (Some(page), Some((place, url))) = (&page, &place) {
+            if page.ruken && *place == Place::Ruken {
+                window.state::<Way>().now().stands(url.clone());
+            }
+            for ask in &page.asks {
+                answer(&window, place, ask);
+            }
         }
         // Another site's page answers nothing, so the window says whether it is one Ruken sent them to.
-        let there = window.url().is_ok_and(|url| site.place(&url) == Place::ThereAndBack);
-        let fine = page.ruken || there || matches!(&place, Some((Place::App, url)) if url.scheme() != "about");
+        let at = window.url().ok().map(|url| site.place(&url));
+        if at == Some(Place::Elsewhere) {
+            // It was sent back already and something stopped that.
+            let next = window.state::<Way>().now().next();
+            let _ = window.navigate(next);
+            continue;
+        }
+        let there = at == Some(Place::ThereAndBack);
+        let fine = there || page.is_some_and(|page| page.ruken || matches!(place, Some((Place::App, _))));
         if patience.over(fine, Instant::now()) {
             patience.again();
             if !reaches(&site) {
-                let _ = window.navigate(offline_page(&window.state::<Last>().get()));
+                let next = window.state::<Way>().now().next();
+                let _ = window.navigate(offline_page(&next));
             }
         }
     }
 }
 
-fn ask_page(window: &WebviewWindow) -> Page {
+/// What the page's script answers, or nothing when the page is too busy to.
+fn ask_page(window: &WebviewWindow) -> Option<String> {
     let (tell, hear) = mpsc::channel();
     let asked = window.eval_with_callback("window.__rukenTake ? window.__rukenTake() : null", move |answer| {
         let _ = tell.send(answer);
     });
     if asked.is_err() {
-        return Page::default();
+        return Some(String::new());
     }
-    watch::read(&hear.recv_timeout(Duration::from_secs(2)).unwrap_or_default())
+    match hear.recv_timeout(BUSY) {
+        Ok(answer) => Some(answer),
+        Err(mpsc::RecvTimeoutError::Timeout) => None,
+        Err(mpsc::RecvTimeoutError::Disconnected) => Some(String::new()),
+    }
 }
 
-fn answer(window: &WebviewWindow, ask: &Ask) {
+fn answer(window: &WebviewWindow, place: &Place, ask: &Ask) {
     match ask {
         Ask::Notify { title, body } => {
             let title = watch::short(title, 80);
@@ -222,9 +254,10 @@ fn answer(window: &WebviewWindow, ask: &Ask) {
             let _ = window.is_fullscreen().and_then(|full| window.set_fullscreen(!full));
         }
         Ask::Open { address } => open_outside(address),
-        Ask::Wifi => {
+        Ask::Wifi if *place == Place::App => {
             outside::open_wifi();
         }
+        Ask::Wifi => {}
     }
 }
 

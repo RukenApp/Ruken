@@ -4,10 +4,10 @@ use tauri::Url;
 const RUKEN: &str = "https://ruken.io";
 
 /// Pages of others that Ruken sends someone to and gets them back from, with their sign-in. In another browser they would come back signed out.
-const THERE_AND_BACK: [&str; 2] = ["didit.me", "github.com"];
+pub const THERE_AND_BACK: [&str; 2] = ["didit.me", "github.com"];
 
 /// What the person's own computer may be asked to open.
-const OUTSIDE: [&str; 4] = ["https", "http", "mailto", "sms"];
+const OUTSIDE: [&str; 5] = ["https", "http", "mailto", "sms", "tel"];
 
 /// Longer than any address of Ruken's.
 const LONGEST: usize = 2_000;
@@ -75,6 +75,46 @@ impl Site {
         }
         let url = Url::parse(&format!("{}/{path}", self.home.origin().ascii_serialization())).ok()?;
         (self.place(&url) == Place::Ruken).then_some(url)
+    }
+}
+
+/// Where the window has been, and where it goes when it can't stay.
+pub struct Trail {
+    home: Url,
+    /// The last page of Ruken's that really stood in the window.
+    last: Url,
+    /// A page a link asked for that hasn't come yet.
+    wanted: Option<Url>,
+    /// How often the window has left Ruken since a page of Ruken's stood in it.
+    left: u32,
+}
+
+impl Trail {
+    pub fn new(home: Url) -> Self {
+        Self { last: home.clone(), home, wanted: None, left: 0 }
+    }
+
+    pub fn want(&mut self, url: Url) {
+        self.wanted = Some(url);
+    }
+
+    pub fn stands(&mut self, url: Url) {
+        self.last = url;
+        self.wanted = None;
+        self.left = 0;
+    }
+
+    /// The window is at another site: whether that opens in the person's own browser, and where the window goes instead. Only the first
+    /// opens. A page that sends the window away again each time it comes back would otherwise open one after another without end.
+    pub fn left(&mut self) -> (bool, Url) {
+        self.wanted = None;
+        self.left = self.left.saturating_add(1);
+        if self.left == 1 { (true, self.last.clone()) } else { (false, self.home.clone()) }
+    }
+
+    /// The page to come back to once there is a connection.
+    pub fn next(&self) -> Url {
+        self.wanted.as_ref().unwrap_or(&self.last).clone()
     }
 }
 
@@ -151,8 +191,31 @@ mod tests {
     }
 
     #[test]
+    fn a_page_that_sends_the_window_away_again_opens_once() {
+        let url = |path: &str| Url::parse(RUKEN).unwrap().join(path).unwrap();
+        let mut trail = Trail::new(url("/"));
+        trail.want(url("/out/x"));
+        assert_eq!(trail.left(), (true, url("/")), "a link that only leads away isn't come back to");
+        assert_eq!(trail.left(), (false, url("/")));
+        trail.stands(url("/@fern"));
+        assert_eq!(trail.left(), (true, url("/@fern")));
+        assert_eq!(trail.left(), (false, url("/")));
+    }
+
+    #[test]
+    fn a_link_that_did_not_come_is_the_page_to_try_again() {
+        let url = |path: &str| Url::parse(RUKEN).unwrap().join(path).unwrap();
+        let mut trail = Trail::new(url("/"));
+        trail.want(url("/g/moss-runner"));
+        assert_eq!(trail.next(), url("/g/moss-runner"));
+        trail.stands(url("/g/moss-runner"));
+        trail.stands(url("/feed"));
+        assert_eq!(trail.next(), url("/feed"));
+    }
+
+    #[test]
     fn only_web_mail_and_text_addresses_go_outside() {
-        for fine in ["https://example.org/a?b=c", "http://example.org/", "mailto:?body=hi", "sms:?&body=hi"] {
+        for fine in ["https://example.org/a?b=c", "http://example.org/", "mailto:?body=hi", "sms:?&body=hi", "tel:988"] {
             assert!(may_open_outside(fine).is_some(), "{fine}");
         }
         for bad in ["file:///etc/passwd", "javascript:alert(1)", "ruken://feed", "ms-settings:network", "-a Calculator", "", "https://me:secret@example.org/"] {

@@ -160,7 +160,7 @@ describe("ci.yml: the computer app", () => {
   const job = jobOf(ci, "desktop");
 
   test("it is tested, driven and built, and handed no secret", () => {
-    expect(job.steps.filter(s => s.run).map(s => s.run).slice(1)).toEqual([
+    expect(job.steps.filter(s => s.run).map(s => s.run).slice(2)).toEqual([
       "pnpm install --frozen-lockfile", "pnpm test", "pnpm build:test",
       'xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session pnpm test:app', "pnpm build --bundles deb",
     ]);

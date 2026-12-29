@@ -14,6 +14,7 @@ const MOST: usize = 5;
 #[derive(Debug, Default, Deserialize, PartialEq)]
 #[serde(default)]
 pub struct Page {
+    key: String,
     pub address: String,
     /// Whether Ruken's own page stands there, not the browser's own words about an error.
     pub ruken: bool,
@@ -33,11 +34,12 @@ pub enum Ask {
     Wifi,
 }
 
-/// Reads the page's answer. What isn't one, such as another site's page, says nothing.
-pub fn read(answer: &str) -> Page {
-    let mut page: Page = serde_json::from_str(answer).unwrap_or_default();
+/// Reads the page's answer. Only the app's own script knows the key, so another site's page can't answer, even in the moment before the
+/// window leaves it.
+pub fn read(answer: &str, key: &str) -> Option<Page> {
+    let mut page: Page = serde_json::from_str(answer).ok()?;
     page.asks.truncate(MOST);
-    page
+    (!key.is_empty() && page.key == key).then_some(page)
 }
 
 /// A notice's words, on one line and not too long.
@@ -72,22 +74,31 @@ mod tests {
 
     #[test]
     fn reads_what_the_page_says() {
-        let page = read(r#"{"address":"https://ruken.io/feed","ruken":true,"asks":[{"kind":"notify","title":"A","body":"B"},{"kind":"open","address":"https://x.com/"},{"kind":"wifi"}]}"#);
+        let page = read(r#"{"key":"k","address":"https://ruken.io/feed","ruken":true,"asks":[{"kind":"notify","title":"A","body":"B"},{"kind":"open","address":"https://x.com/"},{"kind":"wifi"}]}"#, "k").unwrap();
         assert!(page.ruken);
         assert_eq!(page.asks, [Ask::Notify { title: "A".into(), body: "B".into() }, Ask::Open { address: "https://x.com/".into() }, Ask::Wifi]);
     }
 
     #[test]
     fn anything_else_says_nothing() {
-        for answer in ["", "null", "7", "\"hi\"", r#"{"asks":[{"kind":"run","command":"ls"}]}"#, r#"{"ruken":"yes"}"#] {
-            assert_eq!(read(answer), Page::default(), "{answer}");
+        for answer in ["", "null", "7", "\"hi\"", "{}", r#"{"key":"k","asks":[{"kind":"run","command":"ls"}]}"#, r#"{"key":"k","ruken":"yes"}"#] {
+            assert_eq!(read(answer, "k"), None, "{answer}");
         }
+    }
+
+    #[test]
+    fn a_page_without_the_key_is_not_heard() {
+        let forged = |key: &str| format!(r#"{{"key":"{key}","address":"https://ruken.io/","ruken":true,"asks":[{{"kind":"wifi"}}]}}"#);
+        assert!(read(&forged("k"), "k").is_some());
+        assert_eq!(read(&forged("guess"), "k"), None);
+        assert_eq!(read(&forged(""), ""), None);
+        assert_eq!(read(r#"{"address":"https://ruken.io/","ruken":true}"#, "k"), None);
     }
 
     #[test]
     fn a_page_that_asks_too_much_is_cut_short() {
         let many = vec![r#"{"kind":"wifi"}"#; 50].join(",");
-        assert_eq!(read(&format!(r#"{{"asks":[{many}]}}"#)).asks.len(), MOST);
+        assert_eq!(read(&format!(r#"{{"key":"k","asks":[{many}]}}"#), "k").unwrap().asks.len(), MOST);
     }
 
     #[test]

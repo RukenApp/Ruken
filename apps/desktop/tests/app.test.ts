@@ -32,6 +32,7 @@ async function until<T>(what: string, look: () => T | undefined | false | null |
 
 const PAGE = `<!doctype html><html lang="en"><head><link rel="manifest" href="/site.webmanifest"><title>Stand-in</title></head>
 <body style="background:#112f2c;color:#fff"><h1>Ruken</h1><script>
+window.faults = []; addEventListener("unhandledrejection", event => faults.push(String(event.reason)));
 addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
 (async () => { for (;;) {
   const todo = await (await fetch("/next?at=" + encodeURIComponent(location.pathname + location.search))).text();
@@ -47,6 +48,12 @@ const GAME = `<!doctype html><script>(async () => {
   parent.postMessage(seen, "*");
 })()</script>`;
 
+/** Another site's page that answers the app in Ruken's name, and holds the window with a slow page of Ruken's so it's heard for longer. */
+const HOSTILE = `<!doctype html><link rel="manifest" href="/site.webmanifest"><script>
+  window.__rukenTake = () => ({ key: "", address: "SITE/away", ruken: true, asks: [{ kind: "open", address: "https://example.org/forged" }, { kind: "wifi" }] });
+  location.href = "SITE/slow";
+</script>`;
+
 let waiting: { at: string; answer: ServerResponse } | undefined;
 let told: ((what: unknown) => void) | undefined;
 let asked: string[] = [];
@@ -59,7 +66,10 @@ function serve(port = 0): Promise<Server> {
     } else if (url.pathname === "/told") {
       let body = "";
       request.on("data", piece => (body += piece)).on("end", () => { answer.end(); told?.(JSON.parse(body)); });
-    } else if (url.pathname === "/game") answer.setHeader("content-type", "text/html").end(GAME);
+    } else if (url.pathname === "/away") answer.writeHead(303, { location: `http://127.0.0.1:${portOf(server)}/elsewhere?from=away` }).end();
+    else if (url.pathname === "/slow") setTimeout(() => answer.setHeader("content-type", "text/html").end(PAGE), 2_500);
+    else if (url.pathname === "/hostile") answer.setHeader("content-type", "text/html").end(HOSTILE.replaceAll("SITE", `http://localhost:${portOf(server)}`));
+    else if (url.pathname === "/game") answer.setHeader("content-type", "text/html").end(GAME);
     else if (url.pathname === "/file") answer.setHeader("content-disposition", 'attachment; filename="june.csv"').end("a,b\n");
     else answer.setHeader("content-type", "text/html").end(PAGE);
   });
@@ -96,9 +106,9 @@ async function press(code: string) {
 }
 const at = (address: string) => until("the page at " + address, () => waiting?.at === address);
 
-let site: Server, app: ChildProcess, said = "";
+let site: Server, address = "", app: ChildProcess, said = "";
 const env = () => ({ ...process.env, HOME: home, XDG_DATA_HOME: join(home, "data"), XDG_CONFIG_HOME: join(home, "config"), XDG_CACHE_HOME: join(home, "cache"), LANG: "en_US.UTF-8",
-  PATH: bin + ":" + process.env.PATH, RUKEN_APP_SITE: `http://localhost:${portOf(site)}` });
+  PATH: bin + ":" + process.env.PATH, RUKEN_APP_SITE: address });
 function open(...links: string[]) {
   const one = spawn(APP, links, { env: env(), stdio: ["ignore", "pipe", "pipe"] });
   for (const out of [one.stdout, one.stderr]) out.on("data", piece => (said += piece));
@@ -119,6 +129,7 @@ function picture(name: string) {
 before(async () => {
   assert.ok(existsSync(APP), "build the app first: " + APP);
   site = await serve();
+  address = `http://localhost:${portOf(site)}`;
   app = open();
 });
 after(async () => {
@@ -159,6 +170,41 @@ test("other sites open in the person's own browser, and Ruken stays where it was
   await until("the other site", () => outside().some(address => address.endsWith("/elsewhere")));
   await at("/feed?tab=fresh");
   assert.ok(!outside().some(address => address.startsWith("file:")));
+});
+
+test("another site can't answer in Ruken's name", { timeout: LONG }, async () => {
+  // The app must have seen that the page before is back.
+  await new Promise(done => setTimeout(done, 1_500));
+  await leave(`location.assign("http://127.0.0.1:${portOf(site)}/hostile")`);
+  await until("the other site", () => outside().some(address => address.endsWith("/hostile")));
+  await until("a page of Ruken's", () => waiting);
+  await new Promise(done => setTimeout(done, 3_000));
+  assert.ok(!outside().some(address => address.includes("forged") || address.includes("away")), outside().join());
+  await at("/feed?tab=fresh");
+});
+
+test("a call, a text, a mail and a maker's link go outside, and the page stays", { timeout: LONG }, async () => {
+  await inPage("window.stayed = true");
+  for (const address of ["tel:988", "sms:741741?&body=HOME", "mailto:?body=hi", `http://localhost:${portOf(site)}/out/abc`]) {
+    await press(`const link = document.createElement("a"); link.href = ${JSON.stringify(address)}; document.body.append(link); link.click()`);
+    await until(address, () => outside().includes(address));
+  }
+  assert.equal(await inPage("return window.stayed"), true);
+  assert.ok(!asked.some(address => address.startsWith("/out/")));
+});
+
+test("the app's own refusals aren't reported as faults of the site", { timeout: LONG }, async () => {
+  await leave(`location.assign("/faults")`);
+  await at("/faults");
+  assert.deepEqual(await inPage("return window.faults"), []);
+  await leave(`location.assign("/feed?tab=fresh")`);
+  await at("/feed?tab=fresh");
+});
+
+test("a page that is busy is left alone", { timeout: LONG }, async () => {
+  await inPage("window.busy = true; setTimeout(() => { const end = Date.now() + 8000; while (Date.now() < end); }, 0)");
+  await new Promise(done => setTimeout(done, 9_000));
+  assert.equal(await inPage("return window.busy"), true);
 });
 
 test("a second Ruken hands its link to the first and ends", { timeout: LONG }, async () => {
@@ -233,4 +279,25 @@ test("it is still signed in the next time, and opens at the link it was started 
   app = open("ruken://ruken.io/@fern");
   await at("/@fern");
   assert.match(await inPage("return document.cookie"), /kept=yes/);
+});
+
+test("a link that only leads away opens once, also when it starts the app", { timeout: LONG }, async () => {
+  await quit(app);
+  waiting = undefined;
+  app = open("ruken://ruken.io/away");
+  await at("/");
+  await new Promise(done => setTimeout(done, 3_000));
+  assert.equal(outside().filter(address => address.endsWith("from=away")).length, 1);
+});
+
+test("a link opened with no connection is the page Try again goes to", { timeout: LONG }, async () => {
+  const port = portOf(site);
+  await stop(site);
+  const second = open("ruken://ruken.io/g/wanted");
+  await until("the second to end", () => second.exitCode !== null);
+  await new Promise(done => setTimeout(done, 8_000));
+  site = await serve(port);
+  spawnSync("sh", ["-c", "xdotool search --name '^Ruken$' windowfocus"]);
+  key("Return");
+  await at("/g/wanted");
 });

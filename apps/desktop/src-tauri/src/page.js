@@ -1,15 +1,22 @@
-// Runs before each page's own code, in the window's own page and never in a frame, so a game has none of this.
+// Runs before each page's own code. Windows also runs it in frames, where it ends at once, so a game has none of this.
 // Ruken's pages learn from `rukenApp` that they are in the computer app, and leave what they ask for in a list that the app collects.
 (() => {
+  "use strict";
+  if (window !== top) return;
   const app = __APP__;
-  const mine = location.origin === app.site, own = /^tauri:$|^http:$/.test(location.protocol) && /^(?:tauri\.)?localhost$/.test(location.hostname) && !location.port;
+  const mine = location.origin === app.site, own = /^(?:tauri:\/\/localhost|http:\/\/tauri\.localhost)$/.test(location.protocol + "//" + location.host);
+  // Another site's page ends here, before any code of its own. The app opens it in the person's own browser and takes the window back.
+  // Without this it could start for a slow page of Ruken's at once, and hold a window that shows no address.
+  const known = location.protocol === "https:" && app.thereAndBack.some(name => location.hostname === name || location.hostname.endsWith("." + name));
+  if (!mine && !own && !known && location.protocol !== "about:") return stop();
+
   let asks = [];
   const ask = one => { if (asks.length < 20) asks.push(one); };
 
   // The keys a browser has. Without Back, a person could not leave the age check's pages. A Mac has them in its menu.
   if (app.system !== "mac") addEventListener("keydown", event => {
     const key = (event.ctrlKey ? "Ctrl+" : "") + (event.altKey ? "Alt+" : "") + (event.shiftKey ? "Shift+" : "") + event.key;
-    const does = { "Alt+ArrowLeft": () => history.back(), F5: () => location.reload(), "Ctrl+r": () => location.reload(), F11: () => ask({ kind: "full" }) }[key];
+    const does = { "Alt+ArrowLeft": () => history.back(), F5: () => location.reload(), "Ctrl+r": () => location.reload(), ...(mine || own) && { F11: () => ask({ kind: "full" }) } }[key];
     if (!does || event.defaultPrevented) return;
     event.preventDefault();
     if (!event.repeat) does();
@@ -28,12 +35,30 @@
   Object.defineProperty(window, "__rukenTake", { value: () => {
     const taken = asks;
     asks = [];
-    return { address: location.href, ruken: mine && !!document.querySelector('link[rel="manifest"][href="/site.webmanifest"]'), asks: taken };
+    // The key says that this script answers, and not a page that made its own `__rukenTake`. It never leaves here any other way.
+    return { key: app.key, address: location.href, ruken: mine && !!document.querySelector('link[rel="manifest"][href="/site.webmanifest"]'), asks: taken };
   } });
 
   // Ruken opens an empty window first and gives it its address later (src/features/feed/ways.ts). Here that address goes to the
   // person's own browser when it comes.
   if (mine) {
+    // The notice plugin asks for a permission on every page and is refused. That isn't a fault of the site's, so its fault reports don't get it.
+    addEventListener("unhandledrejection", event => {
+      if (!/^notification\.is_permission_granted not allowed/.test(String(event.reason))) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    });
+
+    // A call, a text, a mail and a maker's own link go outside without the window ever leaving its page.
+    addEventListener("click", event => {
+      const link = event.target instanceof Element && event.target.closest("a[href]");
+      if (!link) return;
+      const to = new URL(link.href, location.href);
+      if (!/^(?:tel|sms|mailto):$/.test(to.protocol) && !(to.origin === app.site && to.pathname.startsWith("/out/"))) return;
+      event.preventDefault();
+      ask({ kind: "open", address: to.href });
+    }, true);
+
     const open = window.open.bind(window);
     window.open = (address = "", ...rest) => {
       if (address && address !== "about:blank") return open(address, ...rest);
