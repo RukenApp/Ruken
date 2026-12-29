@@ -30,7 +30,7 @@ export const words = {
   },
   /** The page that lets a computer in, where someone picks what it may do. */
   let: {
-    can: "它能做什么", all: "你能做的一切", allLine: "和你一样，可以操作你自己的游戏和你加入的每个工作室。", for: (maker: string) => `其他选项只适用于${maker}。你可以随时在“AI助手和密钥”里移除它。`,
+    can: "它能做什么", all: "你能做的一切", allLine: "和你一样，可以操作你自己的游戏和你加入的每个工作室，也可以像你一样当玩家。它能查看你的收件箱和游戏库，并以你的名义发帖。", for: (maker: string) => `其他选项只适用于${maker}。你可以随时在“AI助手和密钥”里移除它。`,
     done: "你可以关闭此页面，回到终端。", see: "查看你的密钥",
   },
   wrong: {

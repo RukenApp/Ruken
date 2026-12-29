@@ -29,7 +29,7 @@ export const words = {
   },
   /** The page that lets a computer in, where someone picks what it may do. */
   let: {
-    can: "할 수 있는 일", all: "내가 할 수 있는 모든 일", allLine: "내 게임과 내가 속한 모든 스튜디오에서 나와 똑같이 할 수 있어요.", for: (maker: string) => `다른 선택지는 ${maker}에만 적용돼요. ‘AI 도우미와 키’에서 언제든 삭제할 수 있어요.`,
+    can: "할 수 있는 일", all: "내가 할 수 있는 모든 일", allLine: "내 게임과 내가 속한 모든 스튜디오에서, 그리고 플레이어로서 나와 똑같이 할 수 있어요. 알림함과 게임 라이브러리를 보고 내 이름으로 글을 올릴 수 있어요.", for: (maker: string) => `다른 선택지는 ${maker}에만 적용돼요. ‘AI 도우미와 키’에서 언제든 삭제할 수 있어요.`,
     done: "이 페이지를 닫고 터미널로 돌아가도 돼요.", see: "내 키 보기",
   },
   wrong: {
