@@ -1,5 +1,5 @@
 import { makerWords, partTitle } from "../../../../features/checks/checks.ts";
-import { counterOf, firstUnanswered, GameError, hasFiles, isAnswered, mergedAnswers, QUESTIONS, v1MakerGames, liveSendOf, slugProblem, type HeldAnswers } from "../../../../features/games/games.ts";
+import { addedTo, contentFrom, counterOf, firstUnanswered, GameError, hasFiles, isAnswered, isOtherRating, mergedAnswers, QUESTIONS, v1MakerGames, liveSendOf, slugProblem, type HeldAnswers } from "../../../../features/games/games.ts";
 
 type Game = Awaited<ReturnType<typeof v1MakerGames>>[number];
 
@@ -9,12 +9,13 @@ const states = {
 };
 
 function answers(game: Game) {
+  const live = game.state === "live";
   const { rightAway, ...content } = (game.contentAnswers ?? {}) as Record<string, unknown>;
   return {
     contentAnswers: Object.keys(content).length ? content : null,
     releaseAnswered: !!rightAway || !!game.releasedAt || game.state !== "draft",
     hasFiles: hasFiles(game, game.pulls.length > 0),
-    encodedClips: game._count.clips, pictures: game._count.pictures,
+    encodedClips: game._count.clips + (live ? game._count.heldClips : 0), pictures: game.pictures.length + (live ? addedTo(game.pictures, game.heldPictures) : 0),
   };
 }
 
@@ -26,7 +27,10 @@ function stillToAnswer(game: Game) {
     facts: [...now.playerModes.length ? [] : ["players"], ...now.playsOffline === null ? ["offline"] : []],
     clips: [...now.encodedClips ? [] : ["upright"], ...now.pictures < 3 ? ["pictures"] : []], "whats-in": ["content"], when: ["release"],
   };
-  return { next: firstUnanswered(now), missing: QUESTIONS.filter(question => !isAnswered(question, now))
+  // A rating they set by itself can say something else than their answers do.
+  const off = game.heldAgeRating && now.contentAnswers && isOtherRating(game, contentFrom(now.contentAnswers, now.contentNote ?? ""));
+  const left = QUESTIONS.filter(question => !isAnswered(question, now) || question === "whats-in" && off);
+  return { next: left[0] ?? null, missing: left
     .flatMap(question => question in names ? names[question as keyof typeof names] : [question]) };
 }
 

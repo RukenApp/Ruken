@@ -9,7 +9,7 @@ import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickVersionWords } from "../../lib/words/versions/index.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
 import { hasAgreed, recordAgreement } from "./agreement.ts";
-import { contentFrom } from "./content.ts";
+import { contentFrom, isOtherRating } from "./content.ts";
 import {
   aboutProblem, factFields, factsFrom, hasFiles, MADE_WITH, filesFrom, freeSlug, GameError, nameProblem, oneLineProblem,
   playsOnFromControls, slugOf, text, websites,
@@ -161,10 +161,16 @@ async function answer(store: GameStore, game: MakerGame, body: Record<string, un
 /** Looks whether a game is whole, so it can go to a person. Answers what is written down with it as it goes. */
 function whole(game: MakerGame, clock: Clock, live: boolean) {
   const preview = { ...game, ...mergedAnswers(game) };
+  // Only a live game's yes puts its waiting clips and pictures where players see them.
+  if (live) {
+    preview.clipCount += game.heldClipCount ?? 0;
+    preview.encodedClips += game.heldEncodedClips ?? 0;
+    preview.pictures += game.addedPictures ?? 0;
+  }
   preview.hasFiles = hasFiles(preview, !!preview.newestPullId);
   const missing = firstUnanswered(preview);
   if (missing === "files") checkFiles(game);
-  if (missing === "clips") checkClips(game);
+  if (missing === "clips") checkClips(preview);
   if (missing) throw new GameError(w.unfinished, 400, missing);
   check(nameProblem(preview.name));
   if (!live || game.heldAnswers?.one_line !== undefined) check(oneLineProblem(preview.oneLine!));
@@ -173,10 +179,7 @@ function whole(game: MakerGame, clock: Clock, live: boolean) {
   filesFrom({ ...preview, repoBranch: preview.repoBranch ?? "main" }, preview.zipName);
   const facts = factsFrom(preview);
   const content = contentFrom(preview.contentAnswers, preview.contentNote ?? "");
-  if (game.heldAgeRating && (game.heldAgeRating !== content.ageRating ||
-      game.heldContentMarks.length !== content.contentMarks.length ||
-      game.heldContentMarks.some(mark => !content.contentMarks.includes(mark))))
-    throw new GameError(w.unfinished, 400, "whats-in");
+  if (isOtherRating(game, content)) throw new GameError(w.unfinished, 400, "whats-in");
   if (content.ageRating === "age_18" && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
   if (game.toFix.length) throw new GameError(w.fix);
   return { ...content, ...facts };
@@ -240,6 +243,9 @@ const factKeys = {
 } as const;
 type SingleField = keyof typeof factKeys | "address" | "madeWith";
 
+/** Whether some of a game's facts still wait for an answer. */
+const isHalf = (facts: HeldAnswers["facts"]) => !!facts && (!facts.playerModes.length || facts.playsOffline === null);
+
 // Read sibling answers under the same lock as the write. A draft can answer the facts in any order.
 async function changeField(store: GameStore, game: MakerGame, key: SingleField, value: unknown, clock: Clock) {
   if (game.state === "taken_down") throw new GameError(w.locked);
@@ -271,9 +277,9 @@ async function changeField(store: GameStore, game: MakerGame, key: SingleField, 
   if (online && !fields.serverAreas.length) throw new GameError(w.choose);
   // A game from before these questions can go live with some of them blank, so each answer is kept until the rest are in. A maker
   // switching a live game to online play can choose its servers first, too.
-  const waits = !fields.playerModes.length || typeof playsOffline !== "boolean" || (key === "servers" && !online);
+  const facts = { ...fields, playsOffline: typeof playsOffline === "boolean" ? playsOffline : null };
+  const waits = isHalf(facts) || (key === "servers" && !online);
   if (waits && !game.pendingSince) {
-    const facts = { ...fields, playsOffline: typeof playsOffline === "boolean" ? playsOffline : null };
     await store.save(game.id, { changedAt: changed(game, clock), ...(game.state === "live"
       ? { heldAnswers: { ...game.heldAnswers, facts } } : facts) });
     await store.credit(game.id, ["facts"], now(clock));
@@ -362,7 +368,8 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
           : { look, ...game.heldAnswers?.page_look && { heldAnswers: rest, ...clean } };
         if (key && edits) Object.assign(data, { heldBannerKey: key, ...clean });
         // A check takes all that waits in a game. In a studio the rest waits for an Owner who looked at it, and this waits with it.
-        else if (key && game.hand && !game.hand.own && !game.pendingSince && hasChanges(game)) Object.assign(data, { heldBannerKey: key, ...clean });
+        // Facts that are only half answered wait too, until the maker sends them with the rest.
+        else if (key && !game.pendingSince && (game.hand && !game.hand.own && hasChanges(game) || isHalf(game.heldAnswers?.facts))) Object.assign(data, { heldBannerKey: key, ...clean });
         else if (key) {
           await stillOpen?.(tx);
           if (clean.toFix.length || game.pullProblem || !game.livePullId) throw new GameError(w.fix);
