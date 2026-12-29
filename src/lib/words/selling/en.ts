@@ -108,8 +108,13 @@ export const words = {
   },
   // The check by a person at Ruken, and one game's store turned off.
   check: {
-    extra: "Extra", achievement: "Achievement", locked: "Locked", unlocked: "Unlocked", now: "In the store now", waiting: "Waiting",
+    extra: "Extra", achievement: "Achievement", language: "Language", edition: "Version", locked: "Locked", unlocked: "Unlocked", now: "In the store now", waiting: "Waiting",
     play: "Play it with the extra locked, then unlocked.", earn: "Earn it in the game. A note shows when the game sends the code.",
+    editionPlay: "Play this version from the start. Look for anything its answers leave out.",
+    editionRows: { says: "What players read", age: "Age", files: "Its files", content: "What they said is in it", scan: "What our scan found" },
+    editionPlays: { live: "Its files are the ones players have now. Only its words or answers changed.", waiting: "Players don't have these files yet." },
+    editionBytes: (size: string) => `${size} in all`, newFiles: "Its files",
+    letInVersion: { new: (name: string) => `Let ${name} in? Players can pick it right away.`, change: (name: string) => `Let the changes to ${name} in? Players have them right away.` },
     plays: { live: "This is the version players have now.", waiting: "This is the version that waits for a check. The game isn't out yet." },
     // True of one that players can't see yet, too: its game may not be out, or its maker took it out of the store.
     letIn: { new: (name: string) => `Let ${name} in? Your yes counts right away.`, change: (name: string) => `Let the changes to ${name} in? Your yes counts right away.` },

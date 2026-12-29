@@ -1,24 +1,32 @@
-<!-- Linktree account page, with the V1 terminal approval. -->
+<!-- Linktree account page, with the V1 terminal approval and studio.html#agent.askp -->
 <script lang="ts">
   import Button from "../../lib/ui/Button.svelte";
+  import { untrack } from "svelte";
   import Card from "../../lib/ui/Card.svelte";
+  import ChoiceList from "../../lib/ui/ChoiceList.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickHelperWords } from "../../lib/words/helpers/index.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import type { ComputerAsk } from "./settings.ts";
 
   const words = getWords();
   const w = words.linkComputer;
-  let { ask, result = null }: {
-    ask: ComputerAsk | null; result?: "yes" | "no" | keyof typeof w.problem | null;
+  let { ask, result = null, key = false, picked = "all" }: {
+    ask: ComputerAsk | null; result?: "yes" | "no" | keyof typeof w.problem | null; /** It got a key with a role. */ key?: boolean; /** For the catalogue. */ picked?: string;
   } = $props();
+  const h = pickHelperWords(words.locale);
+  let can = $state(untrack(() => picked));
+  const roles = $derived(ask?.for ? [{ value: "all", title: h.let.all, line: h.let.allLine }, ...(["edit", "numbers", "owner"] as const)
+    .filter(role => ask.for!.role === "owner" || role === "numbers" || role === ask.for!.role)
+    .map(role => ({ value: role, title: h.role[role], line: ask.for!.own && role === "edit" ? h.editOwn : ask.for!.own && role === "owner" ? h.ownerOwn : h.roleLine[role] }))] : []);
   let language = $state(false);
   let busy = $state(false);
   const done = $derived(result === "yes" || result === "no");
   const title = $derived(result === "yes" ? words.common.done : result === "no" ? w.refused : ask ? w.title : w.type);
   const back = () => location.assign("/settings");
-  const devices = () => location.assign("/settings/devices");
+  const devices = () => location.assign(key || result === "too_many_keys" ? "/make/studio/keys" : "/settings/devices");
 </script>
 
 <Card open lightFields look="solid" {title} onclose={back} onlanguage={() => language = true}>
@@ -31,7 +39,11 @@
         <p>{w.from(ask.from, ask.seconds)}</p>
         <p>{w.named(ask.name)}</p>
         {#if ask.warning}<FieldError text={ask.warning} />{/if}
-        {#if ask.reads}<p>{ask.reads}</p>{/if}
+        {#if ask.for}
+          <ChoiceList choices={roles} bind:value={can} label={h.let.can} />
+          <p>{h.let.for(ask.for.own ? h.page.own : ask.for.name)}</p>
+        {/if}
+        {#if ask.reads && (can === "all" || can === "owner" && ask.for?.own)}<p>{ask.reads}</p>{/if}
         <p>{w.caution}</p>
       {:else}
         <p>{w.instructions}</p>
@@ -43,10 +55,11 @@
     {/if}
   </div>
   {#snippet actions()}
-    {#if done || result === "too_many_computers"}
-      <Button wide onclick={result === "no" ? back : devices}>{result === "no" ? w.back : w.see}</Button>
+    {#if done || result === "too_many_computers" || result === "too_many_keys"}
+      <Button wide onclick={result === "no" ? back : devices}>{result === "no" ? w.back : key || result === "too_many_keys" ? h.let.see : w.see}</Button>
     {:else if ask}
       <form method="post" onsubmit={() => busy = true}>
+        {#if ask.for}<input type="hidden" name="can" value={can} /><input type="hidden" name="for" value={ask.for.id} />{/if}
         {#each (ask.warning ? ["no", "yes"] : ["yes", "no"]) as answer, i (answer)}
           <Button wide variant={i ? "quiet" : "main"} type="submit" name="answer" value={answer}
             state={busy ? "busy" : "rest"}>{answer === "yes" ? w.yes : w.no}</Button>

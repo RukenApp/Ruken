@@ -152,8 +152,19 @@ export const words = {
     },
     // The owner's own yes, word for word (2026-12-27). The page has it from the day of `STUDIOS_SINCE`.
     team: "If you join a studio's team, we keep that you're on it, what you can do there and when you joined. The team can see your name, photo and what you can do, and so can visitors to the studio's page unless you hide yourself there. An invite is kept until you answer it or it's taken back. When you leave, we delete your place on the team.",
+    // The owner's own yes, word for word (2026-12-28). The page has it wherever people can start studios.
+    moved: "If you move a game to a studio, we keep that you had it before and when you moved it.",
     // The owner's own yes, word for word (2026-12-28). The page has it from the day of `EDITORS_SINCE`.
     editors: "If you change a studio's game, we keep what you changed and when, and the team can see it was you. If an Owner sends a change back, we keep what they wrote until you send it again. When you leave the team, your name comes off what you changed.",
+    /** As the owner approved them on 2026-12-28. They show from the day in `HISTORY_SINCE` in features/studios/gate.ts. */
+    history: [
+      "When you or your team change a game, we keep what changed, when, and who did it. If it was done with a key made for a helper or a script, we keep the key's name too. If we sent new files from GitHub for them, we keep that. For words, answers, prices, colors and where the files came from, we also keep what was there before. We keep who sent it for a check, when players got it, if we checked it, and if it was undone, when and by whom. Each change stays for up to a year. In a studio, its Owners and the people who can edit can see the changes and who made them. When you leave a team, your name and your keys' names come off the changes there.",
+      "If you make a key for an AI helper or a script, we keep its name, a scrambled copy of the key, which games it is for, what it can do, and when it was made and last used. We delete that when you remove the key, change your password, leave that team or delete your account. The key's name stays on the changes it made for up to a year, or until you leave that team. If you ask us to send new versions from GitHub, we keep who turned that on and when, the newest version we saw, and when we looked. We delete that when it's turned off.",
+    ],
+    notices: {
+      keep: "If you make games, we email you when something happens with them or your studio, like a question, a review, a sale, someone joining your team or news from Ruken. You pick what we send in your Studio. We keep what you picked and when, and when we last sent you news. We delete all of it with your account.",
+      resend: "Resend sends our emails: codes, notes about your account, news about games you make or your studio, and a teen's ask to their parent.",
+    },
     // Not read by the owner yet. The page has these only where someone can be paid, which is nowhere real.
     paid: [
       "How you're paid. Coinflow keeps your bank details and checks who you are. We keep the last 4 numbers and your bank's country, or your wallet address, until you delete your account.",

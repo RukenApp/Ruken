@@ -21,8 +21,8 @@
   <div class="art">{#if row.picture}<img src={row.picture} alt="" loading="lazy" />{:else}<Icon name="bag" size="big" />{/if}</div>
   <div class="words">
     {#if row.kicker}<small>{row.kicker}</small>{/if}
-    <b {id}>{row.name}</b>
-    <p class="says">{row.says}</p>
+    <b {id} lang={row.in} dir={row.in ? "auto" : undefined}>{row.name}</b>
+    <p class="says" lang={row.in} dir={row.in ? "auto" : undefined}>{row.says}</p>
     {#if row.note}<p>{row.note}</p>{/if}
     {@render children?.()}
   </div>

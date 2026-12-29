@@ -10,8 +10,8 @@
 {#each game.updates.slice(0, preview ? 1 : undefined) as post, i (i)}
   <article class:preview>
     <small>{format.date(post.date)}</small>
-    <strong>{post.title}</strong>
-    <p>{post.body}</p>
+    <strong lang={post.in} dir={post.in ? "auto" : undefined}>{post.title}</strong>
+    <p lang={post.in} dir={post.in ? "auto" : undefined}>{post.body}</p>
     {#if post.picture}<img src={post.picture} alt={post.title} loading="lazy" />{/if}
   </article>
 {:else}

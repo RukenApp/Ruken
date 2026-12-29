@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
   import { loadFanTile, type GameFans } from "../features/creators/creators.browser.ts";
-  import { previewLook, type EditorState, loadThemeEditor, GamePageScreen, loadGrownUpGate, type Gate, type GamePage } from "../features/games/games.browser.ts";
+  import { previewLook, type EditorState, loadThemeEditor, GamePageScreen, loadGrownUpGate, loadVersionPick, type Gate, type GamePage } from "../features/games/games.browser.ts";
   import { PlaytestNotes } from "../features/playtest/playtest.browser.ts";
   import { loadPostReport } from "../features/actions/actions.browser.ts";
   import Button from "../lib/ui/Button.svelte";
@@ -32,23 +32,29 @@
       { earned: true, retired: false, title: "Early bird", description: "Play in the first week.", percent: null },
       { earned: false, retired: false, title: "Night owl", description: "Play at midnight.", percent: null },
     ],
-    more: [{ name: "Moss Runner", slug: "moss-runner", poster }],
+    versions: [], more: [{ name: "Moss Runner", slug: "moss-runner", poster }],
   };
   import sets from "./game-sets.json";
   const look = { set: 263, order: [0, 1, 2, 3], font: "young" as const };
   const custom = { ...game, media: game.media.slice(1), look: previewLook(look, sets), banner };
+  /** Its maker added Arabic, which runs from the right, and hasn't written the second achievement in it. */
+  const arabic: GamePage = { ...game, about: "وجّه صحنك الطائر بين النجوم المتساقطة. هل تلتقط عشرًا متتالية؟", aboutIn: "ar",
+    updates: [{ ...game.updates[0]!, title: "سقوط أسرع", body: "كل نجمة تلتقطها تجعل التالية تسقط أسرع.", in: "ar" }],
+    achievements: game.achievements.map((award, at) => at ? award : { ...award, title: "أول ضوء", description: "التقط نجمة.", in: "ar" } as typeof award) };
   const release = new Date(2027, 0, 30, 12);
   const soonGame = { ...game, signedIn: true, released: new Date("2027-03-12T18:00Z") };
   const live = [{ name: "Rosa", post: "live".padEnd(24, "x"), watching: 1200, place: "twitch" as const }];
   const fans: GameFans = { slug: game.slug, kind: "both", mine: false, on: true,
     clips: ["Rosa", "Kai", "Ana", "Someone with a very long name"].map((name, i) => ({ name, post: "c" + String(i).padStart(23, "0"), poster })) };
-  const FanTile = await loadFanTile();
+  const FanTile = await loadFanTile(), VersionPick = await loadVersionPick();
+  const picks = { ...game, versions: [{ code: "classic", name: "Classic version", line: "The first ten levels, as they were in 2024." }, { code: "uncensored", name: "Uncensored version", line: "More blood and scarier bosses." }] };
 </script>
 {#snippet fanPage(tile: GameFans)}
   <GamePageScreen game={tile.mine ? custom : game} own={tile.mine}>
     {#snippet fansSlot()}<div class="fans"><FanTile {poster} fans={tile} visit={() => {}} /></div>{/snippet}
   </GamePageScreen>
 {/snippet}
+<Story asChild name="GamePageScreen in Arabic"><GamePageScreen game={arabic} /></Story>
 <Story asChild name="Fans live">{@render fanPage({ ...fans, live })}</Story>
 <Story asChild name="Fans live maker">{@render fanPage({ ...fans, live, mine: true })}</Story>
 <Story asChild name="Streams alone">{@render fanPage({ ...fans, live, kind: "streams", clips: [] })}</Story>
@@ -176,3 +182,6 @@
 <Story asChild name="PostReport failed">{@render report(false, "failed")}</Story>
 <Story asChild name="PostReport thanks Wada">{@render report(true, "thanks")}</Story>
 <Story asChild name="PostReport saved answer Wada">{@render report(true, "rest", true)}</Story>
+<Story asChild name="VersionPick"><VersionPick game={picks} onclose={() => {}} onpick={() => {}} /></Story>
+<Story asChild name="VersionPick picked"><VersionPick game={{ ...picks, age: "age_18" }} picked="uncensored" onclose={() => {}} onpick={() => {}} /></Story>
+<Story asChild name="VersionPick many"><VersionPick game={{ ...picks, versions: Array.from({ length: 20 }, (_, at) => ({ code: "v" + String(at), name: "Version from the year " + String(2000 + at), line: "Thunderstorm".repeat(5) })) }} onclose={() => {}} onpick={() => {}} /></Story>

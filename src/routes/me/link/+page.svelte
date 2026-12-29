@@ -5,5 +5,5 @@
 </script>
 
 {#await linkComputerPage() then screen}
-  <screen.default ask={data.ask} result={form?.result ?? data.problem} />
+  <screen.default ask={data.ask} result={form?.result ?? data.problem} key={form && "key" in form ? form.key : false} />
 {/await}

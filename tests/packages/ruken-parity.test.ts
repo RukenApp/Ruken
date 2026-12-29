@@ -339,6 +339,40 @@ it("makes achievements and sends them for a check through the CLI and MCP with t
   } finally { server.stop(true); }
 });
 
+it("writes a game's languages and sends them for a check through the CLI and MCP with the same requests", async () => {
+  const requests: object[] = [], base = "/api/v1/games/pond/languages", one = base + "/fr";
+  const row = { code: "fr", name: "Fran\u001b[31mçais", live: true, state: "draft", seen: "2026-12-28T01:00:00.000Z", translating: false, ask: null, why: null, lines: [{ from: "Hop.", to: "Saute.", by: "maker", seen: true }, { from: "Wet", to: "Mouillé", by: "ai", seen: false }, { from: "Hats", to: null, by: "maker", seen: false }] };
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    const path = new URL(request.url).pathname, { method } = request, body = await request.text();
+    requests.push({ method, path, body: body ? JSON.parse(body) : null });
+    return Response.json(method === "GET" ? { ai: true, languages: [row] } : path.endsWith("/send") ? { ...row, state: "waiting", live: false, lines: row.lines.slice(0, 1) } : row);
+  } });
+  const shown = "fr · Français · Not finished\n  1 line to write, 1 line to look at\n  Players still read the one from before.", read = { method: "GET", path: base, body: null };
+  const said = "1. Hop.\n   Saute.\n2. Wet\n   Mouillé (our AI wrote it, look at it)\n3. Hats\n   (nothing yet)";
+  try {
+    const cases = [
+      ["languages pond", "list_languages", {}, [read], shown],
+      ["languages show pond fr", "show_language", { language: "fr" }, [read], `${shown}\n${said}`],
+      ["languages add pond fr", "add_language", { language: "fr" }, [{ method: "POST", path: base, body: { language: "fr" } }], shown],
+      ["languages translate pond fr", "translate_language", { language: "fr" }, [{ method: "POST", path: one + "/translate", body: {} }], shown],
+      ["languages say pond fr 3 Chapeaux", "write_language_line", { language: "fr", line: 3, words: "Chapeaux" }, [read, { method: "PATCH", path: one, body: { from: "Hats", to: "Chapeaux" } }], "Hats\n  Chapeaux\n" + shown],
+      ["languages looks-right pond fr 2", "approve_language_line", { language: "fr", line: 2 }, [read, { method: "PATCH", path: one, body: { from: "Wet" } }], "Wet\n  Mouillé\n" + shown],
+      ["languages send pond fr", "send_language", { language: "fr" }, [read, { method: "POST", path: one + "/send", body: { seen: row.seen } }], `${shown}\n${said}\nNow: Waiting for a check${asked}`],
+      ["languages take-off pond fr", "take_language_off", { language: "fr" }, [{ method: "POST", path: one + "/take-off", body: {} }], shown],
+      ["languages remove pond fr", "remove_language", { language: "fr" }, [{ method: "DELETE", path: one, body: {} }], "Deleted. What players read stays."],
+    ] as const;
+    for (const [command, , , wanted, text] of cases) {
+      expect(await cli(server.port!, command), command).toBe(text + "\n");
+      expect(requests.splice(0), command).toEqual([...wanted]);
+    }
+    const wrong = [["add_language", {}], ["show_language", { language: "de" }], ["write_language_line", { language: "fr", line: 4, words: "Non" }], ["approve_language_line", { language: "fr", line: 0 }]] as const;
+    const replies = await tools(server.port!, [...cases.map(([, name, args]) => [name, args] as const), ...wrong]);
+    expect(replies.splice(0, cases.length).map(reply => [reply.isError, reply.content[0].text])).toEqual(cases.map(one => [false, one[4]]));
+    expect(replies.map(reply => reply.isError)).toEqual(wrong.map(() => true));
+    expect(requests.filter(one => (one as { method: string }).method !== "GET")).toEqual(cases.flatMap(([, , , wanted]) => wanted.filter(({ method }) => method !== "GET")));
+  } finally { server.stop(true); }
+});
+
 it("lists, adds and stops stats and events through the CLI and MCP with the same requests, and asks before it stops one", async () => {
   const requests: object[] = [];
   const base = "/api/v1/games/pond/signals", code = "best-time";
@@ -439,10 +473,38 @@ it("sees studios, a team and invites through the CLI and MCP, and changes them w
   } finally { server.stop(true); }
 });
 
+it("shows a game's history and a helper's keys through the CLI and MCP, undoes a change, and makes a key only by hand", async () => {
+  const requests: string[] = [], keys = "/api/v1/keys", past = "/api/v1/history";
+  const changes = [{ id: 7, title: "Leo changed Moss Run's About", line: "Checked by Ruken · 2 hours ago", undo: true }, { id: null, title: "Leo joined the team", line: "Can edit · 3 days ago", undo: false }];
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    const { pathname, search } = new URL(request.url), body = request.method === "GET" ? "" : await request.text();
+    requests.push([request.method, pathname + search, body].join(" ").trim());
+    if (body) return Response.json(body.includes('"make"') ? { key: "rk_new", said: "Key made." } : { said: "Done." });
+    return Response.json(pathname === keys ? { keys: [{ name: "Build", role: "Can edit", used: "used 1 minute ago" }], none: "No keys yet." } : { changes, more: search ? null : 7, none: "No changes yet." });
+  } });
+  const list = "#7 Leo changed Moss Run's About\n    Checked by Ruken · 2 hours ago\nLeo joined the team\n    Can edit · 3 days ago\nUndo one with npx @ruken/cli history undo and its number.";
+  try {
+    for (const [command, name, args, request, text] of [
+      ["keys", "list_keys", {}, `GET ${keys}`, "Build · Can edit · used 1 minute ago"], ["keys remove Build", "remove_key", { name: "Build" }, `POST ${keys} {"do":"remove","name":"Build"}`, "Done."],
+      ["history", "list_history", {}, `GET ${past}`, list + "\nSee older ones with npx @ruken/cli history --before 7"], ["history moss-run --before 7", "list_history", { game: "moss-run", before: "7" }, `GET ${past}?game=moss-run&before=7`, list],
+      ["history undo #7", "undo_change", { change: "7" }, `POST ${past} {"undo":7}`, "Done."],
+    ] as const) {
+      expect(await cli(server.port!, command)).toBe(text + "\n");
+      const reply = JSON.parse(await cli(server.port!, "mcp", JSON.stringify({ id: 1, method: "tools/call", params: { name, arguments: args } }) + "\n")).result;
+      expect(reply, name).toEqual({ content: [{ type: "text", text }], isError: false });
+      expect(requests.splice(0), command).toEqual([request, request]);
+    }
+    expect(await cli(server.port!, "keys make Build --role edit")).toBe("rk_new\nKey made.\n");
+    expect(requests.splice(0)).toEqual([`POST ${keys} {"do":"make","name":"Build","role":"edit"}`]);
+    for (const wrong of ["keys make", "keys lend Build", "history undo", "history undo soon"]) await expect(cli(server.port!, wrong), wrong).rejects.toThrow("npx @ruken/cli");
+    expect(requests).toEqual([]);
+  } finally { server.stop(true); }
+});
+
 it("reads what needs an Owner's OK through the CLI and MCP, and says yes only to what it just showed", async () => {
   const requests: string[] = [], path = "/api/v1/studios/changes", seen = "2026-12-28T01:00:00.000Z", none = "Nothing in this studio needs an Owner's OK.";
   const detail = { title: "Leo changed Moss Run's page", seen, lines: [{ label: "What it's about", before: "Moss.", after: "Windy moss." }, { label: "Pictures", before: null, after: "2 new pictures" }] };
-  let changes: object[] = [{ title: detail.title, game: "moss-run", achievement: null, back: null }, { title: 'Leo wrote "Dry feet" for Moss Run', game: "moss-run", achievement: "dry-feet", back: null }, { title: 'Mia sent back "Fog"', game: "moss-run", achievement: "fog", back: "Which fog?" }];
+  let changes: object[] = [{ title: detail.title, game: "moss-run", achievement: null, back: null }, { title: 'Leo wrote "Dry feet" for Moss Run', game: "moss-run", achievement: "dry-feet", back: null }, { title: "Leo wrote Français for Moss Run", game: "moss-run", achievement: null, language: "fr", back: null }, { title: 'Mia sent back "Fog"', game: "moss-run", achievement: "fog", back: "Which fog?" }];
   const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
     const { pathname, search } = new URL(request.url), body = request.method === "GET" ? "" : await request.text();
     requests.push([request.method, pathname + search, body].join(" ").trim());
@@ -450,11 +512,12 @@ it("reads what needs an Owner's OK through the CLI and MCP, and says yes only to
   } });
   const run = "npx @ruken/cli", shown = `${detail.title}\n  What it's about\n    before: Moss.\n    now:    Windy moss.\n  Pictures: 2 new pictures`;
   const cases = [
-    ["changes", "list_changes", {}, [`GET ${path}`], `${detail.title} · see it with ${run} changes moss-run\nLeo wrote "Dry feet" for Moss Run · see it with ${run} achievements moss-run, then send it with ${run} achievements send moss-run dry-feet\nMia sent back "Fog" · Which fog?`],
+    ["changes", "list_changes", {}, [`GET ${path}`], `${detail.title} · see it with ${run} changes moss-run\nLeo wrote "Dry feet" for Moss Run · see it with ${run} achievements moss-run, then send it with ${run} achievements send moss-run dry-feet\nLeo wrote Français for Moss Run · read it with ${run} languages show moss-run fr, then send it with ${run} languages send moss-run fr\nMia sent back "Fog" · Which fog?`],
     ["changes moss-run", "list_changes", { game: "moss-run" }, [`GET ${path}?game=moss-run`], `${shown}\nSay yes with ${run} changes ok moss-run, or ${run} changes send-back moss-run "what to change".`],
     ["changes ok moss-run", "ok_change", { game: "moss-run" }, [`GET ${path}?game=moss-run`, `POST ${path} {"do":"ok","game":"moss-run","seen":"${seen}"}`], `${shown}\nSent Moss Run for a check.`],
     ["changes send-back moss-run Why?", "send_change_back", { game: "moss-run", words: "Why?" }, [`POST ${path} {"do":"send-back","game":"moss-run","words":"Why?"}`], "Sent back."],
     ["changes send-back moss-run Why? --achievement dry-feet", "send_change_back", { game: "moss-run", words: "Why?", achievement: "dry-feet" }, [`POST ${path} {"do":"send-back","game":"moss-run","words":"Why?","achievement":"dry-feet"}`], "Sent back."],
+    ["changes send-back moss-run Why? --language fr", "send_change_back", { game: "moss-run", words: "Why?", language: "fr" }, [`POST ${path} {"do":"send-back","game":"moss-run","words":"Why?","language":"fr"}`], "Sent back."],
   ] as const;
   try {
     for (const [command, name, args, asked, text] of cases) {
@@ -465,5 +528,26 @@ it("reads what needs an Owner's OK through the CLI and MCP, and says yes only to
     }
     changes = [];
     expect(await cli(server.port!, "changes")).toBe(none + "\n");
+  } finally { server.stop(true); }
+});
+
+it("sees what Ruken emails about and turns one off through the CLI and MCP, with the same requests", async () => {
+  const requests: string[] = [], path = "/api/v1/notices", rows = [{ kind: "help", title: "A player needs help", on: true }, { kind: "talks", title: "New talks", on: false }];
+  const server = Bun.serve({ hostname: "127.0.0.1", port: 0, async fetch(request) {
+    requests.push([request.method, new URL(request.url).pathname, request.method === "GET" ? "" : await request.text()].join(" ").trim());
+    return Response.json({ email: "mi•••@example.com", notices: rows });
+  } });
+  const list = "What we email to mi•••@example.com. It all stays in your Studio too.\nhelp · A player needs help · on\ntalks · New talks · off";
+  const cases = [
+    ["notices", "list_notices", {}, `GET ${path}`], ["notices set talks off", "set_notice", { kind: "talks", on: false }, `PUT ${path} {"kind":"talks","on":false}`],
+    ["notices set help on", "set_notice", { kind: "help", on: true }, `PUT ${path} {"kind":"help","on":true}`],
+  ] as const;
+  try {
+    for (const [command, name, args, request] of cases) {
+      expect(await cli(server.port!, command)).toBe(list + "\n");
+      const reply = JSON.parse(await cli(server.port!, "mcp", JSON.stringify({ id: 1, method: "tools/call", params: { name, arguments: args } }) + "\n")).result;
+      expect(reply).toEqual({ content: [{ type: "text", text: list }], isError: false });
+      expect(requests.splice(0), command).toEqual([request, request]);
+    }
   } finally { server.stop(true); }
 });

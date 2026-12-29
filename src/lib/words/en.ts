@@ -124,6 +124,7 @@ export const words = {
       answered: "That code has already been answered. Run npx @ruken/cli sign-in again.",
       too_many_wrong: "Too many wrong codes. Wait 10 minutes and try again.",
       too_many_computers: "You have 20 computers. Remove one first.",
+      too_many_keys: "You have 20 keys. Remove one first.", no_role: "You can't give that any more. Pick what it can do again.",
       limited: "Too many tries. Wait a while and try again.",
     },
   },

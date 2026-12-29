@@ -1,0 +1,77 @@
+[
+  {
+    "id": "picks",
+    "browser": "List the versions of a game that players pick from, beside the one for everyone: how each stands with a check, and what it still needs",
+    "command": "picks",
+    "mcp": "list_picks",
+    "endpoint": "GET /api/v1/games/<game>/picks",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "picks-add",
+    "browser": "Add a version players can pick, with its name and what's different in up to 60 letters. One for grown-ups only shows to people who have shown their age, and that can't change later. Its code comes from its name",
+    "command": "picks add",
+    "mcp": "add_pick",
+    "endpoint": "POST /api/v1/games/<game>/picks",
+    "actions": [
+      "api/make/[game]/editions#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "picks-change",
+    "browser": "Change a version's name or what's different. Players keep what they have, and it is sent for a check again",
+    "command": "picks change",
+    "mcp": "change_pick",
+    "endpoint": "PATCH /api/v1/games/<game>/picks/<version>",
+    "actions": [
+      "api/make/[game]/editions/[edition]#PATCH"
+    ],
+    "built": true
+  },
+  {
+    "id": "picks-files",
+    "browser": "A version's own files: a GitHub repository with its branch and folder, or the path of a .zip on this computer",
+    "command": "picks files",
+    "mcp": "set_pick_files",
+    "endpoint": "PATCH /api/v1/games/<game>/picks/<version>",
+    "actions": [
+      "api/make/[game]/editions/[edition]/files#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "picks-content",
+    "browser": "Say what's in a version, with the same answers as for a game. One for grown-ups must come out 18+",
+    "command": "picks content",
+    "mcp": "set_pick_content",
+    "endpoint": "PATCH /api/v1/games/<game>/picks/<version>",
+    "actions": [
+      "api/make/[game]/editions/[edition]#PATCH"
+    ],
+    "built": true
+  },
+  {
+    "id": "picks-send",
+    "browser": "Send a version for a check by a person at Ruken. It needs its files, what's in it, and its game on Ruken",
+    "command": "picks send",
+    "mcp": "send_pick",
+    "endpoint": "POST /api/v1/games/<game>/picks/<version>/send",
+    "actions": [
+      "api/make/[game]/editions/[edition]/send#POST"
+    ],
+    "built": true
+  },
+  {
+    "id": "picks-throw-away",
+    "browser": "Throw a version away for good, with its files. Set confirm to its code",
+    "command": "picks throw-away",
+    "mcp": "throw_away_pick",
+    "endpoint": "DELETE /api/v1/games/<game>/picks/<version>",
+    "actions": [
+      "api/make/[game]/editions/[edition]#DELETE"
+    ],
+    "built": true
+  }
+]

@@ -1,0 +1,51 @@
+[
+  {
+    "id": "keys",
+    "browser": "List your keys for the studio you work in, and when each was last used",
+    "command": "keys",
+    "mcp": "list_keys",
+    "endpoint": "GET /api/v1/keys",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "keys-make",
+    "browser": "Make a key with a role. It is shown once",
+    "command": "keys make",
+    "mcp": null,
+    "endpoint": "POST /api/v1/keys",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "keys-remove",
+    "browser": "Remove a key by its name. Whatever uses it stops working right away",
+    "command": "keys remove",
+    "mcp": "remove_key",
+    "endpoint": "POST /api/v1/keys",
+    "actions": [],
+    "built": true
+  },
+  {
+    "id": "history",
+    "browser": "See what was changed in your games, by whom, the newest first. Each one that can be undone has a number",
+    "command": "history",
+    "mcp": "list_history",
+    "endpoint": "GET /api/v1/history",
+    "actions": [
+      "api/make/history#GET"
+    ],
+    "built": true
+  },
+  {
+    "id": "history-undo",
+    "browser": "Undo one change by its number. What was there before shows at once when players had it, and else waits to be sent",
+    "command": "history undo",
+    "mcp": "undo_change",
+    "endpoint": "POST /api/v1/history",
+    "actions": [
+      "api/make/history#POST"
+    ],
+    "built": true
+  }
+]

@@ -16,6 +16,8 @@ export interface GamePage {
   /** The game's one line, when it isn't already what About says. */
   line?: string | null;
   about: string;
+  /** The language it is in, when its maker added this person's: "fr". English says nothing. */
+  aboutIn?: string;
   age: Age;
   marks: Mark[];
   tags: string[];
@@ -27,9 +29,11 @@ export interface GamePage {
   week: number | string | null;
   signedIn: boolean;
   needsCheck: boolean;
+  /** The versions this person can pick beside the one for everyone. */
+  versions: { code: string; name: string; line: string }[];
   media: Media[];
-  updates: { title: string; body: string; date: Date; picture: string | null }[];
-  achievements: { title: string | null; description: string | null; earned: boolean; retired: boolean; percent: Rarity }[];
+  updates: { title: string; body: string; date: Date; picture: string | null; in?: string }[];
+  achievements: { title: string | null; description: string | null; earned: boolean; retired: boolean; percent: Rarity; in?: string }[];
   more: { name: string; slug: string; poster: string | null }[];
 }
 

@@ -15,7 +15,7 @@ import { feedOf } from "../../../features/feed/feed.ts";
 import { checkResult, deeperOpen, handedOn, themeEditor } from "../../../features/games/games.ts";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = async ({ locals, params, parent, request, url }) => {
+export const load: PageServerLoad = async ({ locals, params, parent, request, cookies, url }) => {
   const { game, languages } = await parent();
   const adult = game.state === "ready" && game.age === "age_18";
   const result = adult && locals.viewer && url.searchParams.has("checked") ? await checkResult(locals.viewer) : undefined;
@@ -34,7 +34,7 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, ur
     game.state === "ready" && !editor ? talksSlot(params.slug, locals) : null,
     game.state === "ready" && !editor && locals.viewer ? openThreadId(locals.viewer, params.slug) : null,
     game.state === "ready" && !editor && locals.viewer ? checksMessages(locals.root.looker) : null,
-    game.state === "ready" && !editor ? storeSlot(tileOf, params.slug, game.maker, languages, locals) : null,
+    game.state === "ready" && !editor ? storeSlot(tileOf, params.slug, game.maker, languages, { locals, request, cookies }) : null,
   ]);
   const unseenLabel = behind?.unseen ? pickSendWords(languages).yourTurn.unseenLabel : undefined;
   const asks = !!actions && !actions.own;

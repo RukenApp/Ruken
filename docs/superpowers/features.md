@@ -241,6 +241,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/settings-edits.pw.ts` › `keys alone can change a name in Settings`
 - `tests/journeys/settings-edits.pw.ts` › `a gamepad alone can change a name in Settings`
 - A deletion whose files can't all be deleted, or that staff's take-down or its undoing meets, leaves no file and no empty game: `tests/features/accounts/purge-leftovers.pg.ts`.
+- Deleting an account keeps only the files players have of each live game that passes to Ruken. Older versions, unsent ones and half finished copies go, and one that somebody is still playing goes the next day: `tests/features/accounts/purge-leftovers.pg.ts`.
 - Deleting an account also deletes its number from "Tell me when" and its wrong password tries: `tests/features/accounts/purge.pg.ts`.
 - Changing your number deletes the old one from "Tell me when": `tests/features/accounts/accounts.pg.ts`.
 - Wrong password tries are forgotten a day after the last one, by the hourly sweep: `tests/features/accounts/sign-in-guards.pg.ts` › `forgets a number a day after its last wrong guess, and not a moment sooner`
@@ -296,11 +297,36 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - A studio Ruken paused, why, and asking for another look: `tests/journeys/studio/team.pw.ts` › `an Owner of a studio Ruken paused hears why and asks for another look, and works there again once it is back`
 - Someone who can edit changes a game's page and asks, and an Owner sends it back, looks again when it changed meanwhile, and says yes: `tests/journeys/studio/owners-ok.pw.ts` › `someone who can edit changes a game page, and nothing goes for a check until an Owner says yes to it`
 - The same for an achievement: `tests/journeys/studio/owners-ok.pw.ts` › `someone who can edit writes an achievement, which an Owner sends back and then for a check`
+- The same for a language: `tests/journeys/studio/owners-ok.pw.ts` › `someone who can edit writes a language, which an Owner reads and sends for a check`
 - What stays with an Owner, whose name stands beside a change, and what a yes covers: `tests/features/studios/owners-ok.pg.ts`. Its migration and rollback: `tests/scripts/slice4b-owners-ok.pg.ts`.
+- A maker moves a game they already have into their studio: `tests/journeys/studio/team.pw.ts` › `a maker moves a game they already have into their studio, and players find the same game under the studio's name`. Which games stay where they are, and who may move one: `tests/features/studios/move.pg.ts`.
 - Who can be asked and by whom, who may change what, what each may open, and what happens to a studio when its only Owner's account goes: `tests/features/studios/studios.pg.ts`.
 - Open in production from the day in `STUDIOS_SINCE`, the owner's day, and shut before it: `tests/routes/studios-gate.test.ts`.
 - Nobody on staff decides about a studio they are on the team of, while someone else could: `tests/features/staff/own-case.pg.ts`, `look-again.pg.ts` and `standing.pg.ts` beside it.
 - The migration and its rollback: `tests/scripts/slice4b-studios.pg.ts`.
+- A maker picks what Ruken emails them, is told when it didn't save, and finds it as they left it: `tests/journeys/studio/notices.pw.ts` › `a maker picks what Ruken emails them, is told when it didn't save, and finds it as they left it`
+- What is told, to whom, when and only once: `tests/features/notices/notices.pg.ts`. Its migration and rollback: `tests/scripts/slice4b-notices.pg.ts`.
+
+### History, undo and keys
+
+- An Owner sees what someone changed, looks at it and undoes it, and players have the old words again: `tests/journeys/studio/history.pw.ts` › `an Owner sees in History what someone changed, looks at it and undoes it, and players have the old words again`
+- A key made on the site changes a game for its studio, and stops when it is removed: `tests/journeys/studio/history.pw.ts` › `a key made on the site changes a game for its studio, shows in History, and stops when it is removed`
+- A computer is let in with a role: `tests/journeys/studio/history.pw.ts` › `a computer is let in to edit a studio's games and nothing else`
+- What is written down, what an undo does to what players have, what it leaves alone, and what stays of someone who left: `tests/features/studios/history.pg.ts`. How each line reads: `tests/features/studio/history.test.ts`. What an undo, a take-down and GitHub may not pass on or claim: `tests/features/studios/history-holds.pg.ts`.
+- What each key may do, what ends one, and what GitHub sends by itself: `tests/features/studios/helper-keys.pg.ts`.
+- Open in production from the day in `HISTORY_SINCE`, with the Privacy lines the owner approved, and shut before it: `tests/features/studios/open.test.ts`.
+- A game that moves to a studio takes its history along, its maker's own keys stop opening it, and only files from after the move are sent by themselves: `tests/features/studios/helper-keys.pg.ts` › `moves a game to a studio with its history, away from the keys for its maker's own games, and sends only files from after the move`.
+- The migration and its rollback: `tests/scripts/slice4b-history-keys.pg.ts`.
+
+## A game's page in other languages (slice 4b)
+
+- A maker adds one, our AI writes a first try, they look at each line, send it for a check, and take it off again: `tests/journeys/studio/languages.pw.ts` › `a maker adds a language, looks over what our AI wrote, sends it for a check, and takes one off their page`
+- A person at Ruken reads it beside the English, and then players whose browser asks for it read it: `tests/journeys/staff/listings.pw.ts` › `a checker reads a language beside its English and lets it in, and players who use it read it`
+- What a line may say, that a changed English line has no translation until its maker writes one, that nothing goes for a check before every line was looked at, what our AI may write and how often, the answer in the Studio inbox, and an Owner's OK: `tests/features/languages/making.pg.ts`. Which language someone reads, and that two lines that belong together are in one language: `names.test.ts` and `lines.test.ts` beside it.
+- What gets translated is what the game is about, its three newest updates, its achievements and what it sells. Its name, its one line in the feed and older updates stay in English, and so does what is said elsewhere, such as an achievement on a profile or in the note a game shows. The store over a running game says the same as the store's page: `tests/features/store/store.pg.ts` › `says what a game sells in the player's language, over the game too, and in English when that can't be read`.
+- Our AI is off in production until the owner's Gate 3 yes (`src/lib/server/translator.ts`), so makers write each line there. Previews have a made-up one that puts the language's name before the English.
+- Every state at the four layouts, with one main button at most: the stories of `Studio/Languages`, checked by `tests/stories/studio-languages.pw.ts`.
+- `languages` in the terminal and its AI tools, which send the same requests: `tests/packages/ruken-parity.test.ts`. The migration and its rollback: `tests/scripts/slice4b-languages.pg.ts`.
 
 ## A live game (slice 4)
 
@@ -309,6 +335,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - A change that was sent back, and every change taken back at once: `tests/journeys/studio/changes.pw.ts` › `a live game's change is sent back, fixed and sent again, and another is taken back whole`
 - New files: `tests/journeys/studio/changes.pw.ts` › `a live game's new files wait for a check, and players get them after a staff yes`
 - New versions with their news, and an older one again: `tests/journeys/studio/versions.pw.ts` › `a maker sends new versions with their news, and gives players an older one again and back`. Its rules: `tests/features/games/versions.test.ts` and `tests/features/games/versions.pg.ts`
+- Versions players pick from, from the maker's first word to a grown-up's press of Play: `tests/journeys/studio/picks.pw.ts` › `a maker adds a version for grown-ups, a checker lets it in, and only a grown-up player gets to pick it`. Its rules, its files, and what happens when its game or maker goes: `tests/features/games/editions.pg.ts`. The same in the terminal: `tests/api/v1-cli.pg.ts`. The migration and its rollback: `tests/scripts/slice4b-editions.pg.ts`
 - Take off, put back, and the off-Ruken page: `tests/journeys/studio-live.pw.ts` › `a maker takes a game off Ruken, players see it is off, and Put it back returns it`
 - Numbers and the played-this-week switch: `tests/journeys/studio-numbers.pw.ts` › `Numbers shows people played by period and the switch shows the week's count on the game page`
 - A clip watched and played from is counted, and what brought the play is kept: `tests/journeys/studio/deeper-numbers.pw.ts` › `a clip that is watched and played from is counted, and what brought the play is kept`

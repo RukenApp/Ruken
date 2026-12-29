@@ -17,8 +17,8 @@ it("classifies every page and endpoint, including server-only routes", () => {
   expect(consentRoute("/p/[token]")).toBe("machine");
   for (const id of ["/staff", "/staff/games", "/staff/games/[slug]", "/staff/reports", "/staff/reports/[slug]",
     "/studio", "/studio/money", "/studio/money/statements/[statement=id]", "/make", "/make/new", "/make/[game]/[question=question]", "/make/[game]/agreement", "/make/[game]", "/make/[game]/play", "/make/[game]/try", "/make/[game]/report",
-    "/make/[game]/check", "/make/[game]/ok", "/make/[game]/page", "/make/[game]/page/post", "/make/[game]/clips", "/make/[game]/numbers", "/make/[game]/numbers/file", "/make/[game]/store", "/make/[game]/store/new", "/make/[game]/store/[extra=id]", "/make/[game]/store/[extra=id]/[step=extrastep]",
-    "/make/[game]/achievements", "/make/[game]/achievements/new", "/make/[game]/achievements/[award=id]", "/make/[game]/achievements/[award=id]/[step=awardstep]", "/make/[game]/kit", "/make/[game]/versions", "/make/[game]/versions/new", "/legal/maker-agreement",
+    "/make/studio", "/make/studio/history", "/make/studio/keys", "/make/[game]/check", "/make/[game]/ok", "/make/[game]/page", "/make/[game]/page/post", "/make/[game]/clips", "/make/[game]/numbers", "/make/[game]/numbers/file", "/make/[game]/store", "/make/[game]/store/new", "/make/[game]/store/[extra=id]", "/make/[game]/store/[extra=id]/[step=extrastep]",
+    "/make/[game]/achievements", "/make/[game]/achievements/new", "/make/[game]/achievements/[award=id]", "/make/[game]/achievements/[award=id]/[step=awardstep]", "/make/[game]/languages", "/make/[game]/languages/[language=language]", "/make/[game]/kit", "/make/[game]/versions", "/make/[game]/versions/new", "/legal/maker-agreement",
     "/make/page", "/make/page/[room]", "/make/page/links", "/make/page/links/[link]",
     "/make/page/links/[link]/where", "/make/page/take-down"]) {
     expect(routes.has(id), id).toBe(true);
@@ -101,7 +101,7 @@ it.each([
   "/api/v1/games/[game]/appeal", "/api/make/[game]/help/[thread=id]/messages/[message=id]/report", "/jobs/staff-code-reset",
 ])("keeps the consent UI out of %s", id => expect(consentRoute(id)).toBe("machine"));
 
-it.each(["/api/people/[handle]/[kind=limit]", "/api/people/limits", "/api/people/friends-see", "/api/texts", "/webhooks/twilio", "/jobs/texts", "/jobs/help-chats", "/api/ruken/[chat=id]/answer",
+it.each(["/api/people/[handle]/[kind=limit]", "/api/people/limits", "/api/people/friends-see", "/api/texts", "/webhooks/twilio", "/jobs/texts", "/api/notices", "/jobs/notices", "/jobs/help-chats", "/api/ruken/[chat=id]/answer",
   "/api/pages/[handle]/follows", "/api/make/page/banner", "/api/v1/page/banner"])(
   "keeps the consent UI out of %s", id => expect(consentRoute(id)).toBe("machine"),
 );

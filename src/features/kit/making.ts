@@ -1,8 +1,9 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
+import { pickHistoryWords } from "../../lib/words/history/index.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
-import { BACK_MAX, codeFrom, GameError, isCode, percentOf, playersOf, text, type MakerGame } from "../games/games.ts";
-import { achievementsFor, changingAchievements, type AchievementAnswers, type AchievementStore, type WhichAchievement } from "./repository.ts";
+import { BACK_MAX, codeFrom, GameError, hasUndo, isCode, percentOf, playersOf, same, text, undoneAtOnce, type MakerGame } from "../games/games.ts";
+import { achievementsFor, changingAchievements, saidOf, type AchievementAnswers, type AchievementStore, type WhichAchievement } from "./repository.ts";
 
 const w = pickSellingWords("en"), changesWords = pickChangesWords("en").wrong;
 /** The most a game has at once. Retired ones don't count. */
@@ -99,7 +100,7 @@ export function makingAchievements(owner: MakerGame, { open = false, clock = sys
   /** What Ruken checks is what an Owner said yes to, so someone who can edit leaves it alone until then. */
   const notWaiting = (draft: { state: string } | null) => { if (edits && draft?.state === "waiting") throw new GameError(changesWords.checking, 409); };
   /** A game that is off is an Owner's alone. */
-  const changing = <T>(work: (kept: AchievementStore) => Promise<T>) => changingAchievements(owner, async kept => {
+  const changing = <T>(work: (kept: AchievementStore) => Promise<T>) => changingAchievements(owner, now(), async kept => {
     if (edits && await kept.gameIsOff()) throw new GameError(changesWords.off, 403);
     return work(kept);
   });
@@ -153,12 +154,16 @@ export function makingAchievements(owner: MakerGame, { open = false, clock = sys
           throw new GameError(w.wrong.changed, 409);
         if (draft.state !== "waiting") {
           // Nothing says who on a studio's team wrote it, so an Owner's send always says what they read.
-          if (seen === undefined && owner.hand && !edits) throw new GameError(changesWords.award, 409);
+          if (seen === undefined && owner.hand && !owner.hand.own && !edits) throw new GameError(changesWords.award, 409);
           if (draft.description === null) throw new GameError(w.wrong.unfinished);
           if (await kept.gameIsOff()) throw new GameError(w.achievements.gameOff, 409);
           if (!await kept.canPlay()) throw new GameError(w.wrong.notSent, 409);
+          if (edits && owner.hand!.own) throw new GameError(pickHistoryWords("en").wrong.sendYourself, 403);
           if (edits) await kept.askOwner(draft.id, owner.hand!.personId, now());
-          else await kept.sendDraft(draft.id, now());
+          else {
+            await kept.sendDraft(draft.id, now());
+            await kept.saidYes(owner, listed?.id ?? draft.id);
+          }
         }
         return listed?.id ?? draft.id;
       });
@@ -181,5 +186,23 @@ export function makingAchievements(owner: MakerGame, { open = false, clock = sys
       if (!listed.retired) await kept.retire(listed.id);
       return listed.id;
     }),
+    /** An Owner puts one back to what it said before a line of the game's history, at once when players had that before. */
+    undo: (id: number) => changingAchievements(owner, now(), async (kept, games) => {
+      forOwner();
+      const newer = () => new GameError(pickHistoryWords("en").wrong.newer, 409), found = await games.lineOf(owner.id, id);
+      if (!found?.newest || !hasUndo(found.line)) throw newer();
+      const { line } = found, { listed, draft } = await kept.achievementBy({ id: line.subjectId! }), row = (await kept.things()).find(thing => thing.id === line.subjectId);
+      const { off, ...said } = row?.said ?? {}, before = line.before as unknown as ReturnType<typeof saidOf>;
+      if (!row || off || !same(line.after, said)) throw newer();
+      const back = { title: before.name, description: before.how!, hidden: before.secret };
+      if (draft && listed && same(before, saidOf(listed))) {
+        await kept.dropDraft(draft.id);
+        return { atOnce: true };
+      }
+      if (draft) await kept.saveDraft(draft.id, back);
+      else if (undoneAtOnce(line, true)) await kept.putBack(listed!.id, back);
+      else await kept.addDraft({ achievementId: listed!.id, code: listed!.code, ...back });
+      return { atOnce: !draft && undoneAtOnce(line, true) };
+    }, id),
   };
 }

@@ -10,12 +10,14 @@
   import makerArt from "./art/maker.svg?no-inline";
   import "./studio.css";
 
-  let { visit = (path: string) => location.assign(path), count, name, picture = null, inboxCount = 0, money, creator, looks = false, studios = null }: {
+  let { visit = (path: string) => location.assign(path), count, name, picture = null, inboxCount = 0, money, creator, looks = false, studios = null, notices = null }: {
     /** They only see numbers in the studio they work in. */ looks?: boolean; /** The way to their studios, already written. None for someone on no team. */ studios?: string | null;
     inboxCount?: number; visit?: (path: string) => void; count: number | null; name?: string;
     /** Of their newest game that is out. */ picture?: string | null;
     /** The way to Money and what is under it, already written. None for someone it doesn't open for. */
     money?: { title: string; line: string } | null;
+    /** The way to what Ruken emails them about, already written. None for someone it isn't for. */
+    notices?: { title: string; line: string } | null;
     /** The same for the Creator studio, with what waits there for a check, and what someone with nothing there yet can do first. */
     creator?: { title: string; line: string; waiting: { count: number; words: string } | null; post?: string | null; link?: string | null } | null;
   } = $props();
@@ -65,6 +67,11 @@
   {#if money}
     <a class="panel tile" href={resolve("/studio/money")} data-money="row">
       <Icon name="coin" /><span class="group"><b>{money.title}</b><span class="hint">{money.line}</span></span><Icon name="next" size="small" />
+    </a>
+  {/if}
+  {#if notices}
+    <a class="panel tile" href={resolve("/studio/notices")} data-notices="row">
+      <Icon name="bell" /><span class="group"><b>{notices.title}</b><span class="hint">{notices.line}</span></span><Icon name="next" size="small" />
     </a>
   {/if}
 </section>

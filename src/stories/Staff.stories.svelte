@@ -15,6 +15,7 @@
     listings: [
       { id: "s".repeat(24), kind: "extra", name: "Sky levels", change: false, version: 1, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", since: "2026-12-16T18:00Z" },
       { id: "d".repeat(24), kind: "achievement", name: "Dry feet", change: true, version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", since: "2026-12-17T16:00Z" },
+      { id: "l".repeat(24), kind: "language", name: "Arabic (العربية)", change: false, version: 1, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", since: "2026-12-17T17:00Z" },
     ],
   };
   const listed = { id: "s".repeat(24), version: 2, game: { slug: "frog-hop", name: "Frog Hop" }, maker: "Pixel Fern", plays: "live", stop: null, own: null, off: false, lock: null, locks: true } as const;
@@ -25,7 +26,11 @@
   const besidePictures: Listing = { ...change, lock: "yes", pictures: [{ key: "new.jpg", src: poster, held: true, ai: { say: "owner" } }, { key: "sky.jpg", src: shot, held: false, ai: { say: "fine" } }] };
   const samePicture: Listing = { ...extra, asked: { ...clouds, priceCents: 499 }, out: clouds, lock: "owner", pictures: [{ key: "sky.jpg", src: shot, held: false, ai: null }] };
   const season: Listing = { ...extra, code: "season-2-pass", stop: "over", asked: { ...clouds, kind: "pass", name: "Season 2 pass", says: "Every level added this season.", lastDay: "2026-12-14" } };
+  const version = { ...listed, plays: "waiting" as const, kind: "edition" as const, off: false as const, findings: [] as string[], code: "uncensored", asked: { name: "Uncensored version", says: "More blood and scarier bosses.", age: "18+" }, out: null, pictures: [],
+    files: { from: "uncensored.zip", bytes: 52_000_000, flags: [], outside: [], unlisted: [], fresh: true, content: "Realistic violence, strong language" } } satisfies Listing;
   const award: Listing = { ...listed, kind: "achievement", code: "dry-feet", asked: { name: "Dry feet", how: "Finish a level and never touch the water.", secret: true }, out: null, pictures: [] };
+  const arabic: Listing = { ...listed, kind: "language", code: "ar", plays: null, out: null, pictures: [], asked: { name: "Arabic (العربية)", lines: [
+    { from: "Hop across the pond.", to: "اقفز عبر البركة.", was: null }, { from: "Party hats", to: "قبعات الحفلة", was: null }, { from: "Six hats for your frog. They change how it looks, not how it jumps.", to: "ست قبعات لضفدعك. تغيّر شكله لا قفزته.", was: null }] } };
   const view: Review = {
     slug: "hop-lab", name: "Hop Lab", maker: "Pixel Fern", kind: "update", admitted: 2, version: "sample", ai: null, asked: null, lock: null, locks: true, store: null,
     waiting: true, decision: null, own: null, rest: null, canRemove: true, canPlay: true, parts: ["name", "one_line", "files", "about", "pictures"],
@@ -119,6 +124,13 @@
 <Story asChild name="ListingCase game not out"><ListingCase onback={() => {}} view={{ ...extra, plays: "waiting" }} /></Story>
 <Story asChild name="ListingCase achievement"><ListingCase onback={() => {}} view={award} /></Story>
 <Story asChild name="ListingCase achievement change"><ListingCase onback={() => {}} view={{ ...award, out: { name: "Dry feet", how: "Keep dry.", secret: false } } as Listing} /></Story>
+<Story asChild name="ListingCase language"><ListingCase onback={() => {}} view={arabic} /></Story>
+<Story asChild name="ListingCase language change"><ListingCase onback={() => {}} view={{ ...arabic, out: { name: "Arabic (العربية)" }, asked: { name: "Arabic (العربية)", lines: [{ from: "Party hats", to: "قبعات الحفلة", was: "قبعات" }] } } as Listing} /></Story>
+<Story asChild name="ListingCase version"><ListingCase onback={() => {}} view={version} /></Story>
+<Story asChild name="ListingCase version change"><ListingCase onback={() => {}} view={{ ...version, out: { name: "Uncensored version", says: "More blood.", age: "18+" }, findings: undefined, files: { ...version.files, flags: null, fresh: false } } as Listing} /></Story>
+<Story asChild name="ListingCase version with things found"><ListingCase onback={() => {}} view={{ ...version, findings: ["A website it didn't list · cdn.example"], files: { ...version.files, flags: ["unlisted_host"], outside: ["scores.example"], unlisted: ["cdn.example"] } } as Listing} /></Story>
+<Story asChild name="ListingCase version send back"><ListingCase onback={() => {}} view={version} initial="sent_back" /></Story>
+<Story asChild name="ListingCase version let in"><ListingCase onback={() => {}} view={version} initial="accepted" /></Story>
 <Story asChild name="ListingCase our AI beside pictures"><ListingCase onback={() => {}} view={besidePictures} /></Story>
 <Story asChild name="ListingCase same picture"><ListingCase onback={() => {}} view={samePicture} /></Story>
 <Story asChild name="ListingCase no lock yet"><ListingCase onback={() => {}} view={{ ...besidePictures, locks: false }} /></Story>

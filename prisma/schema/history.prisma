@@ -1,0 +1,119 @@
+// What was changed in a game and by whom, so an Owner can undo it (slice 4b), and the keys that let an AI helper or GitHub act for a maker.
+
+/// What a line of the history is about. The first eleven are answers on a game's page.
+enum ChangeKind {
+  name
+  one_line
+  about
+  kind
+  facts
+  other_websites
+  files
+  age_rating
+  release
+  page_look
+  banner
+  clips
+  pictures
+  updates
+  extra
+  achievement
+  /// The game was sent for a check, with a version's number when it had new files.
+  sent
+  /// Players got an older or a newer version of it again.
+  used
+  /// It was added, taken off, put back or thrown away.
+  state
+}
+
+/// One change to a game, for its maker's or its studio's history. It goes a year after the change (the hourly job).
+/// SQL: CHECKs "GameChange_undone_check", "GameChange_undo_check", "GameChange_helper_check".
+model GameChange {
+  /// Goes up, so two in the same moment keep their order.
+  id        Int        @id @default(autoincrement())
+  gameId    String
+  what      ChangeKind
+  /// Which update, extra or achievement, and what it was called.
+  subjectId String?
+  subject   String?
+  /// What it was, and what it became. Null where there is nothing to show or to go back to.
+  before    Json?
+  after     Json?
+  /// Null once they are off the team.
+  byId      String?
+  /// The name of the key that did it for them, as "Claude on Mia's laptop". Null when they did it on Ruken or from their own computer.
+  helper    String?
+  at        DateTime   @db.Timestamptz
+  /// Players had what it was before, so going back to it needs no check.
+  wasOut    Boolean    @default(false)
+  /// Who sent it for a check, until they are off the team.
+  okById    String?
+  /// When players got it.
+  outAt     DateTime?  @db.Timestamptz
+  /// A person at Ruken let it in.
+  checked   Boolean    @default(false)
+  undoneAt  DateTime?  @db.Timestamptz
+  /// This line is itself an undo, of `undoesId` until that one is a year old and gone.
+  isUndo    Boolean    @default(false)
+  undoesId  Int?       @unique
+
+  game   Game        @relation(fields: [gameId], references: [id], onDelete: Cascade)
+  by     User?       @relation("GameChangeBy", fields: [byId], references: [id], onDelete: SetNull)
+  okBy   User?       @relation("GameChangeOk", fields: [okById], references: [id], onDelete: SetNull)
+  undoes GameChange? @relation("GameChangeUndo", fields: [undoesId], references: [id], onDelete: SetNull)
+  undo   GameChange? @relation("GameChangeUndo")
+
+  @@index([gameId, at])
+  @@index([byId])
+  @@index([okById])
+  @@index([at])
+}
+
+/// A key that lets an AI helper or a script act for one person, for one maker and no more than its role. A table of its own, because the
+/// Worker before it reads every ComputerKey as one that may do everything.
+/// SQL: CHECKs "HelperKey_owner_check", "HelperKey_name_check".
+model HelperKey {
+  id         String     @id @default(cuid(2))
+  userId     String
+  /// Who it acts for: the person's own games, or one studio they are on the team of.
+  makerId    String
+  /// What it is for, or what its computer called itself.
+  name       String
+  keyHash    String     @unique
+  /// The most it may do. It never does more than its person may now.
+  role       StudioRole
+  edits      Boolean    @default(false)
+  createdAt  DateTime   @db.Timestamptz
+  /// Null until it is used.
+  lastUsedAt DateTime?  @db.Timestamptz
+
+  user  User @relation("HelperKeyOf", fields: [userId], references: [id], onDelete: Cascade)
+  maker User @relation("HelperKeyFor", fields: [makerId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([makerId])
+}
+
+/// A maker's new files on GitHub are sent for a check by themselves. No row: they wait until someone sends them.
+model GitHubSend {
+  makerId String   @id
+  /// Who turned it on. It stops when they are no Owner any more.
+  byId    String
+  since   DateTime @db.Timestamptz
+
+  maker User @relation("GitHubSendFor", fields: [makerId], references: [id], onDelete: Cascade)
+  by    User @relation("GitHubSendBy", fields: [byId], references: [id], onDelete: Cascade)
+
+  @@index([byId])
+}
+
+/// The newest commit that was looked at for a game while its maker's files are sent by themselves, so each is sent at most once, and none from before it was turned on.
+model GitHubSeen {
+  gameId    String   @id
+  commitSha String
+  at        DateTime @db.Timestamptz
+  /// When the game moved to a studio that has this on already. What was on GitHub before then waits for someone to send it.
+  movedAt   DateTime? @db.Timestamptz
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+}

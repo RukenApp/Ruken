@@ -6,10 +6,10 @@ import type { TestDatabase } from "../features/accounts/database.ts";
 export const pressBy = (actorId: string): Decider => ({ actorId, job: "checker", doneAlone: false, still: async () => true, alone: async () => false });
 
 /**
- * Says that people opened something to play it, as a yes to it needs: a game, or an extra or an achievement in one that is out.
+ * Says that people opened something to play it, as a yes to it needs: a game, a version of one that players pick, or an extra or an achievement in one that is out.
  * Everyone on staff did when nobody is named.
  */
-export async function played(db: TestDatabase["prisma"], subject: { kind: "game" | "extra" | "achievement"; id: string }, people?: string[], at = new Date()) {
+export async function played(db: TestDatabase["prisma"], subject: { kind: "game" | "extra" | "achievement" | "edition"; id: string }, people?: string[], at = new Date()) {
   const who = people ?? (await db.staffMember.findMany({ select: { userId: true } })).map(({ userId }) => userId);
   await db.staffRecord.createMany({ data: who.map(actorId => ({ at, actor: "person" as const, actorId, job: "checker" as const,
     action: subject.kind === "game" ? "game.look" : "listing.look", room: "games", subjectKind: subject.kind, subjectId: subject.id })) });

@@ -52,6 +52,8 @@
   post: { kind: "extra", game: "Rain Cats", title: "Umbrella levels", words: "Ten levels with an umbrella.", note: "Level 3 opens for everyone. Lock it too." } }] }} sample={{ open: "7" }} /></Story>
 <Story asChild name="LookOver of an achievement let in"><FirstWeek onback={() => {}} view={{ ...week, calls: [{ id: "8", href: null, look: null, line: line("8", "listing.accept", "achievement", "Rain Cats", { room: "games" }),
   post: { kind: "achievement", game: "Rain Cats", title: "Dry paws", words: "Finish a level and never touch the water." } }] }} sample={{ open: "8" }} /></Story>
+<Story asChild name="LookOver of a language let in"><FirstWeek onback={() => {}} view={{ ...week, calls: [{ id: "9", href: null, look: null, line: line("9", "listing.accept", "language", "Rain Cats", { room: "games" }),
+  post: { kind: "language", game: "Rain Cats", title: "Français", words: "Garde tes pattes au sec.\nPluie" } }] }} sample={{ open: "9" }} /></Story>
 <Story asChild name="LookOver not agreed"><FirstWeek onback={() => {}} view={week} sample={{ open: "1", not: true, typed: "It has ads in it." }} /></Story>
 <Story asChild name="LookOver saving"><FirstWeek onback={() => {}} view={week} sample={{ open: "1", saving: true }} /></Story>
 <Story asChild name="LookOver failed"><FirstWeek onback={() => {}} view={week} sample={{ open: "2", not: true, typed: "It has ads in it.", says: "We couldn’t confirm your decision. Try again." }} /></Story>

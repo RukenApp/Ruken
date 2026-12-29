@@ -112,9 +112,10 @@ async function onPost(tx: Tx, viewer: Player, change: Exclude<ReviewChange, { ki
   const visibleAnswer = answer && !answer.hiddenAt && answer.user.status === "active" ? answer : null;
   if (change.kind === "answer") {
     if (review.game.slug !== change.game || review.game.makerUserId !== userId ||
-      (answer && (!visibleAnswer || answer.userId !== userId))) return 404;
+      (answer && !visibleAnswer)) return 404;
+    // The answer is the maker's. One from before the game moved into a studio becomes the studio's once it changes it.
     const data = { words: change.words, changedAt: revision(now, answer) };
-    await tx.reviewAnswer.upsert({ where: { reviewId }, create: { ...data, reviewId, userId, madeAt: now }, update: data });
+    await tx.reviewAnswer.upsert({ where: { reviewId }, create: { ...data, reviewId, userId, madeAt: now }, update: { ...data, userId } });
     await wantLook(tx, looker, { kind: "answer", thingId: reviewId, personId: userId, at: now });
     return { result: { id: reviewId } };
   }

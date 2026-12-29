@@ -1,3 +1,4 @@
+import type { ContentAnswers } from "./content.ts";
 import type { AskedOwner, MediaToOk } from "./asked.ts";
 import type { Part } from "./questions.ts";
 import { createHmac } from "node:crypto";
@@ -10,12 +11,14 @@ import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { GameError, hasFiles, languages, freeSlug, slugProblem } from "./fields.ts";
 import type { GameStore, GamesRepository, Hand, MakerGame } from "./ports.ts";
 import { hasChanges } from "./held.ts";
+import { linesOfGame, linesOfThings, same, type Line, type Thing, type ThingKind } from "./history.ts";
+import type { ChangeKind } from "./history-rows.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { ReportInput } from "./reports.ts";
 import { tens } from "../../lib/tens.ts";
-import { prisma } from "../../lib/server/db.ts";
+import { keepsHistory, prisma } from "../../lib/server/db.ts";
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
-import { editsAs, isAdultOn, type Viewer } from "../accounts/accounts.ts";
+import { editsAs, emptyEditions, heldParts, isAdultOn, NEWS_WAITS, noFiles, notLive, unsendEditions, type Viewer } from "../accounts/accounts.ts";
 import { deleteLadderOf, isClipKey, ladderFolderOf, type LadderRepository } from "./ladders.ts";
 import { CLIPS_MOST, PICTURES_MOST } from "./media.ts";
 import { fileIdOf } from "../../lib/files/file-id.ts";
@@ -106,6 +109,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
       id: true, look: true, bannerKey: true, name: true, state: true, makerUserId: true, oneLine: true, about: true, releasedAt: true,
       ageRating: true, contentMarks: true, controls: true, playerModes: true, languages: true, genres: true,
       moods: true, showsPlayerCount: true, livePull: { select: { totalBytes: true } },
+      editions: { where: openEditions(viewer), orderBy: [{ createdAt: "asc" }, { id: "asc" }], select: { code: true, liveName: true, liveLine: true } },
       maker: { select: { name: true, status: true, adultOn: true, makerPage: { select: { name: true, photoKey: true, listed: true } } } },
       clips: clip, pictures: { orderBy: { position: "asc" }, select: { key: true, alt: true } },
       updates: { orderBy: [{ publishedAt: "desc" }, { id: "asc" }],
@@ -139,6 +143,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
     state: "ready", slug, name, maker, age, marks: game.contentMarks, signedIn: !!viewer,
     look: gameLook(game.look), banner: game.bannerKey && "/media/" + game.bannerKey,
     needsCheck: age === "age_18" && !viewer?.ageVerified,
+    versions: game.editions.map(({ code, liveName, liveLine }) => ({ code, name: liveName!, line: liveLine! })),
     makerPhoto: photo && "/media/" + photo, line: game.about && game.about !== game.oneLine ? game.oneLine : null,
     about: [...(game.about ?? game.oneLine ?? "")].slice(0, 280).join(""),
     controls: game.controls,
@@ -199,20 +204,31 @@ export function reportRepository(clock: Clock, db = prisma()) {
 
 /** The parts of a game that an Owner's change writes anew. The others hold more than one answer, and a change can leave the rest as it was. */
 const WHOLE: readonly Part[] = ["one_line", "about", "kind", "release", "files", "other_websites"];
-/** News, or a change to it, that players don't have yet. */
-const WAITS = { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } }, { heldPictureKey: { not: null } }] };
 
 function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
-  const theirs = (gameId: string) => ({ gameId, awardId: null });
+  const theirs = (gameId: string) => ({ gameId, awardId: null, languageId: null });
   return {
     async credit(gameId, parts, at) {
-      if (!hand) return;
+      if (!hand || hand.own) return;
       const data = { byId: hand.personId, at };
       for (const part of new Set(parts)) {
-        // What someone else changed in the others is still in there after an Owner's change, so it stays theirs until an Owner looked at it.
-        const update = hand.edits || WHOLE.includes(part) ? data : {};
-        await db.gameEdit.upsert({ where: { gameId_part: { gameId, part } }, create: { gameId, part, ...data }, update });
+        const where = { gameId_part: { gameId, part } }, kept = hand.edits || WHOLE.includes(part) ? null : await db.gameEdit.findUnique({ where, select: { byId: true, game: { select: { makerUserId: true } } } });
+        // What someone else changed in the others is still in there after an Owner's change, so it stays theirs until an Owner looked at it. Another
+        // Owner could pass it all then, so the studio's name stands for both, and nobody does without looking.
+        if (!kept) await db.gameEdit.upsert({ where, create: { gameId, part, ...data }, update: data });
+        else if (kept.byId !== hand.personId && await db.studioMember.count({ where: { studioId: kept.game.makerUserId, userId: kept.byId, role: "owner" } }))
+          await db.gameEdit.update({ where, data: { byId: kept.game.makerUserId, at } });
       }
+    },
+    async creditBack({ id: gameId, makerUserId }, { id, what, before, wasOut }, part, at) {
+      if (!hand || hand.own) return;
+      // Words that players had were let in once. Others are whose they were, and the studio's when nothing says whose.
+      const older = wasOut ? [] : await db.gameChange.findMany({ where: { gameId, what, id: { lt: id }, isUndo: false }, orderBy: { id: "desc" }, select: { after: true, byId: true, okById: true } });
+      const from = older.find(({ after }) => same(after, before)), byId = wasOut || from?.okById ? hand.personId : from?.byId ?? makerUserId;
+      if (byId === hand.personId) return this.credit(gameId, [part], at);
+      // The other parts hold more than one answer, and more than one person can have words in there. Then nobody passes it without looking.
+      const kept = WHOLE.includes(part) ? null : await db.gameEdit.findUnique({ where: { gameId_part: { gameId, part } }, select: { byId: true } }), whose = kept && kept.byId !== byId ? makerUserId : byId;
+      await db.gameEdit.upsert({ where: { gameId_part: { gameId, part } }, create: { gameId, part, byId: whose, at }, update: { byId: whose, at } });
     },
     async uncredit(gameId, parts) { await db.gameEdit.deleteMany({ where: { gameId, ...parts && { part: { in: [...parts] } } } }); },
     async askOwner(gameId, at) {
@@ -221,18 +237,34 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
     },
     sendBackAsk: async (gameId, words, backAt) =>
       (await db.ownerAsk.updateMany({ where: { ...theirs(gameId), words: null }, data: { words, backAt, backBy: hand?.personId } })).count > 0,
+    noted: (was, now, at, how) => noteGame(db, was, now, hand, at, how),
+    notedLines: (game, lines, at) => noteLines(db, game, hand, lines, at),
+    async notedSent(game, newPullId, at) {
+      const version = newPullId && await db.gameVersion.findUnique({ where: { pullId: newPullId }, select: { number: true } });
+      await noteYes(db, game, hand);
+      await noteLines(db, game, hand, [{ what: "sent", after: version ? { version: version.number } : null, out: true }], at);
+    },
+    // A change to an extra or an achievement waits apart from its game, so a take-down leaves it.
+    notedThrown: (id, at) => noteTakenBack(db, id, { what: { notIn: ITSELF } }, at),
+    notedOut: (id, at) => noteOut(db, id, at),
+    async lineOf(gameId, id) {
+      const line = await db.gameChange.findFirst({ where: { id, gameId }, select: undoSelect });
+      if (!line) return null;
+      // What takes an extra out of the store stands apart from what it says, and an undo is no newer change.
+      const since = await db.gameChange.findMany({ where: { gameId, what: line.what, subjectId: line.subjectId, id: { gt: id }, undoneAt: null, isUndo: false }, select: { after: true } });
+      const off = (after: unknown) => !!after && typeof after === "object" && "off" in after;
+      return { line, newest: !since.some(({ after }) => off(after) === off(line.after)) };
+    },
+    async undid(id, undoneAt) { await db.gameChange.update({ where: { id }, data: { undoneAt } }); },
     async dropAsk(gameId) { await db.ownerAsk.deleteMany({ where: theirs(gameId) }); },
     async othersWork(gameId) {
-      if (!hand) return false;
+      if (!hand || hand.own) return false;
       // While Ruken checks a game, an Owner has said yes to what is in it, and only Owners change it.
       if (await db.game.count({ where: { id: gameId, pendingSince: { not: null } } })) return false;
       if (await db.ownerAsk.count({ where: { ...theirs(gameId), words: null } })) return true;
-      const game = await db.game.findUniqueOrThrow({ where: { id: gameId }, select: { state: true, heldAnswers: true, heldAgeRating: true, heldBannerKey: true, heldClips: { select: { shape: true } },
-        heldPictures: { select: { id: true }, take: 1 }, updates: { where: WAITS, select: { id: true }, take: 1 } } });
+      const parts = await heldParts(db, gameId);
       // In a game that isn't live nothing is held apart, so what was changed since it was last sent is all there is to go by.
-      if (game.state !== "live") return !!await db.gameEdit.count({ where: { gameId, byId: { not: hand.personId } } });
-      const parts = [...Object.keys(game.heldAnswers ?? {}), ...game.heldAgeRating ? ["age_rating"] : [], ...game.heldBannerKey ? ["page_look"] : [], ...game.heldPictures.length ? ["pictures"] : [],
-        ...game.updates.length ? ["updates"] : [], ...game.heldClips.map(({ shape }) => shape === "wide" ? "wide_video" : "upright_video")];
+      if (!parts) return !!await db.gameEdit.count({ where: { gameId, byId: { not: hand.personId } } });
       // The studio's name stands beside what someone changed who left since, so that counts as theirs too. What an Owner said yes to is nobody's.
       const theirsIn = new Set<string>((await db.gameEdit.findMany({ where: { gameId, byId: { not: hand.personId } }, select: { part: true } })).map(({ part }) => part));
       return parts.some(part => theirsIn.has(part));
@@ -242,7 +274,7 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
         where: { slug, makerUserId, state: { not: "thrown_away" } },
         include: {
           maker: { select: { adultOn: true } },
-          pulls: { select: { id: true }, orderBy: [{ pulledAt: "desc" }, { id: "desc" }], take: 1 },
+          pulls: { where: { editionId: null }, select: { id: true }, orderBy: [{ pulledAt: "desc" }, { id: "desc" }], take: 1 },
           clips: { select: { key: true, encodedAt: true, ladder: true }, orderBy: [{ shape: "desc" }, { position: "asc" }] },
           _count: { select: {
             pictures: true, heldPictures: true, heldClips: true,
@@ -283,7 +315,7 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
     },
     async save(id, { heldAnswers, contentAnswers, look, ...data }) {
       await db.game.update({ where: { id }, data: {
-        ...data, ...(look && { look: { ...look } }), ...(heldAnswers !== undefined && { heldAnswers: heldAnswers ?? values.DbNull }),
+        ...data, ...(look !== undefined && { look: look === null ? values.DbNull : { ...look } }), ...(heldAnswers !== undefined && { heldAnswers: heldAnswers ?? values.DbNull }),
         ...(contentAnswers !== undefined && { contentAnswers: contentAnswers ?? values.DbNull }),
       } });
     },
@@ -295,7 +327,7 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       const pulls = await db.gamePull.findMany({ where: { gameId }, select: { id: true } });
       return pulls.map(pull => pull.id);
     },
-    async ownsPull(gameId, id) { return !!await db.gamePull.count({ where: { gameId, id } }); },
+    async ownsPull(gameId, id) { return !!await db.gamePull.count({ where: { gameId, id, editionId: null } }); },
     async versionSent(gameId, pullId, sentAt) {
       if (await db.gameVersion.count({ where: { pullId } })) return;
       const { _max } = await db.gameVersion.aggregate({ where: { gameId }, _max: { number: true } });
@@ -307,7 +339,11 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
       await db.gameVersionLive.create({ data: { gameId, pullId, at, ageRating, contentMarks } });
     },
     async versionNamed(gameId, pullId, name) { await db.gameVersion.updateMany({ where: { gameId, pullId }, data: { name } }); },
-    async versionsGone(gameId, goneAt) { await db.gameVersion.updateMany({ where: { gameId, goneAt: null }, data: { goneAt } }); },
+    async versionsGone(gameId, goneAt) {
+      await db.gameVersion.updateMany({ where: { gameId, goneAt: null }, data: { goneAt } });
+      await emptyEditions(db, { id: gameId });
+    },
+    versionsUnsent: async gameId => { await unsendEditions(db, { id: gameId }); },
     async versions(gameId) {
       const rows = await db.gameVersion.findMany({ where: { gameId }, orderBy: { number: "desc" }, select: {
         pullId: true, number: true, name: true, sentAt: true, goneAt: true,
@@ -381,7 +417,8 @@ export type StillOpen = (tx: Prisma.TransactionClient) => Promise<void>;
  * Whether someone may still do what they could when their request began. It holds their place on the team, and whoever lets them go takes that
  * place away before their name goes off what they changed. So a slow upload can't leave a name behind.
  */
-async function stillMay(tx: Prisma.TransactionClient, studioId: string, { personId, edits }: Hand) {
+async function stillMay(tx: Prisma.TransactionClient, studioId: string, { personId, edits, own }: Hand) {
+  if (own) return personId === studioId;
   const [now] = await tx.$queryRaw<{ role: string; edits: boolean }[]>`SELECT role::text, edits FROM "StudioMember"
     WHERE "studioId" = ${studioId} AND "userId" = ${personId} FOR SHARE`;
   return !!now && (now.role === "owner" || edits && now.edits);
@@ -498,6 +535,8 @@ function mediaStore(db: Prisma.TransactionClient, gameId: string) {
       await saveTell(id, tellFollowers, now);
       return { ...row, tellFollowers };
     },
+    /** The news says again what players have of it. */
+    async dropHeld(id: string) { await db.gameUpdate.update({ where: { gameId, id }, data: { heldTitle: null, heldBody: null, heldPictureKey: null } }); },
     async deletePost(id: string) {
       if (!(await db.gameUpdate.deleteMany({ where: { gameId, id } })).count) throw new GameError(words.questions.missing, 404);
     },
@@ -622,6 +661,13 @@ export function mayTakeOut(game: MakerGame, up: boolean) {
   if (game.hand?.edits && up && game.state === "live") throw new GameError(changesWords.wrong.up, 403);
 }
 
+/** A game's news for its history. In a game that isn't live nobody has it yet. */
+const newsIn = ({ state }: MakerGame, posts: Awaited<ReturnType<ReturnType<typeof mediaStore>["updates"]>>): Thing[] => posts.map(post => {
+  const changed = post.heldTitle !== null || post.heldBody !== null || post.heldPictureKey !== null;
+  const said = { title: post.heldTitle ?? post.title, body: post.heldBody ?? post.body, picture: changed ? post.heldPictureKey : post.pictureKey };
+  return { id: post.id, name: said.title, said, out: state === "live" && !post.waiting ? { title: post.title, body: post.body, picture: post.pictureKey } : null };
+});
+
 export function mediaRepository(client = prisma()) {
   return {
     forGame: (id: string) => mediaStore(client, id),
@@ -633,13 +679,17 @@ export function mediaRepository(client = prisma()) {
         await tx.gameUpdate.count({ where: { gameId, OR: [{ pictureKey: key }, { heldPictureKey: key }] } }));
     }),
     edit<T>(owner: MakerGame, part: MakerGame["toFix"][number], clock: Clock,
-      work: (store: ReturnType<typeof mediaStore>, game: MakerGame) => Promise<T>) {
+      work: (store: ReturnType<typeof mediaStore>, game: MakerGame, games: GameStore) => Promise<T>, undoesId?: number) {
       return client.$transaction(tx => gamesRepository(client, tx, owner.hand).locked(owner.slug, owner.makerUserId, async store => {
         const game = await store.gameForMaker(owner.slug, owner.makerUserId);
         if (!game || game.id !== owner.id) throw new GameError(words.questions.missing, 404);
         if (game.state === "taken_down") throw new GameError(words.questions.locked);
         mayEditNow(game);
-        const result = await work(mediaStore(tx, game.id), game), at = new Date(clock.epochMs());
+        const media = mediaStore(tx, game.id), at = new Date(clock.epochMs()), news = part === "updates";
+        const was = news ? newsIn(game, await media.updates()) : [], result = await work(media, game, store);
+        if (undoesId) await store.undid(undoesId, at);
+        if (news) await noteThings(tx, game, owner.hand, part, was, newsIn(game, await media.updates()), at, undoesId);
+        else await noteLines(tx, game, owner.hand, [{ what: part === "pictures" ? part : "clips" }], at);
         await store.save(game.id, {
           changedAt: new Date(Math.max(clock.epochMs(), Number(game.changedAt) + 1)),
           toFix: game.toFix.filter(p => p !== part),
@@ -650,6 +700,7 @@ export function mediaRepository(client = prisma()) {
           if (!hasChanges((await store.gameForMaker(owner.slug, owner.makerUserId))!)) {
             await store.dropAsk(game.id);
             await store.uncredit(game.id);
+            if (game.pendingSince) await store.save(game.id, { pendingSince: null, pendingPullId: null, toFix: [] });
           }
         }
         return result;
@@ -725,7 +776,7 @@ export function v1MakerGames(makerUserId: string, slug?: string) {
       _count: { select: { pictures: true, clips: { where: clip.where } } },
       heldAgeRating: true, heldContentMarks: true, showsPlayerCount: true, repoFullName: true, zipName: true, repoBranch: true,
       repoFolder: true, connectHosts: true, pullProblem: true, pendingSince: true, toFix: true,
-      clips: first, heldClips: first, pulls: { take: 1, select: { id: true } },
+      clips: first, heldClips: first, pulls: { where: { editionId: null }, take: 1, select: { id: true } },
       reviews: {
         where: { OR: [{ goesOutOn: null }, { outcome: { result: "applied" } }] },
         orderBy: [{ decidedAt: "desc" }, { createdAt: "desc" }], take: 1,
@@ -768,7 +819,7 @@ export async function makerGames(makerUserId: string) {
       id: true, slug: true, name: true, state: true, releasedAt: true, pendingSince: true, toFix: true,
       clips: { ...clip, take: 1 }, oneLine: true, about: true, genres: true, moods: true, playerModes: true, playsOffline: true,
       contentAnswers: true, repoFullName: true, zipName: true, madeWith: true, pullProblem: true,
-      _count: { select: { pictures: true, pulls: true, clips: { where: clip.where } } },
+      _count: { select: { pictures: true, pulls: { where: { editionId: null } }, clips: { where: clip.where } } },
     },
   });
   return games.map(({ _count, contentAnswers, clips, ...game }) => {
@@ -804,9 +855,9 @@ const askIn = ({ at, words, by, back }: AskRow) => ({ by: askerName(by), at, bac
 
 /** What an Owner is asked about a game, and who changed which part. Null for a maker's own game, where nobody asks. */
 export async function askedOf({ id, hand, makerUserId }: MakerGame): Promise<AskedOwner | null> {
-  if (!hand) return null;
+  if (!hand || hand.own) return null;
   const [row, edits, waits] = await Promise.all([
-    prisma().ownerAsk.findFirst({ where: { gameId: id, awardId: null }, select: askSelect }),
+    prisma().ownerAsk.findFirst({ where: { gameId: id, awardId: null, languageId: null }, select: askSelect }),
     prisma().gameEdit.findMany({ where: { gameId: id, byId: { not: makerUserId } }, select: { part: true, by: askerNamed } }),
     !hand.edits && gameStore(prisma(), hand).othersWork(id),
   ]);
@@ -821,7 +872,7 @@ export async function mediaToOk(game: MakerGame): Promise<MediaToOk> {
   const still = { where: { gameId }, orderBy: byPlace, select: { key: true, position: true, alt: true } };
   const [clips, pictures, posts, outClips, outPictures] = await Promise.all([
     live ? db.gameHeldClip.findMany(clip) : db.gameClip.findMany(clip), live ? db.gameHeldPicture.findMany(still) : db.gamePicture.findMany(still),
-    db.gameUpdate.findMany({ where: { gameId, ...live && WAITS },
+    db.gameUpdate.findMany({ where: { gameId, ...live && NEWS_WAITS },
       orderBy: { publishedAt: "desc" }, select: { id: true, title: true, body: true, pictureKey: true, heldTitle: true, heldBody: true, heldPictureKey: true, waiting: true, tell: { select: { updateId: true } } } }),
     live ? db.gameClip.findMany(clip) : [], live ? db.gamePicture.findMany(still) : [],
   ]);
@@ -846,19 +897,66 @@ export async function mediaToOk(game: MakerGame): Promise<MediaToOk> {
   };
 }
 
-/** Everything a studio's team asked an Owner about, or had sent back, the newest first. An achievement is asked about by itself. */
+/** Everything a studio's team asked an Owner about, or had sent back, the newest first. An achievement and a language are each asked about by themselves. */
 export async function asksIn(studioId: string) {
   const rows = await prisma().ownerAsk.findMany({ where: { game: { makerUserId: studioId, state: { in: ["draft", "sent_back", "live", "waiting", "taken_off"] } } }, orderBy: [{ at: "desc" }, { id: "desc" }],
-    select: { id: true, ...askSelect, byId: true, backAt: true, game: { select: { slug: true, name: true, state: true } }, award: { select: { id: true, code: true, title: true, achievementId: true } } } });
-  return rows.map(({ id, byId, backAt, game, award, ...row }) => ({ id, byId, backAt, game, ...askIn(row),
+    select: { id: true, ...askSelect, byId: true, backAt: true, game: { select: { slug: true, name: true, state: true } }, award: { select: { id: true, code: true, title: true, achievementId: true } }, language: { select: { code: true } } } });
+  return rows.map(({ id, byId, backAt, game, award, language, ...row }) => ({ id, byId, backAt, game, ...askIn(row),
     // The change to one that is out has that one's address.
-    award: award && { id: award.achievementId ?? award.id, code: award.code, name: award.title } }));
+    award: award && { id: award.achievementId ?? award.id, code: award.code, name: award.title }, language: language && language.code }));
 }
 export type AskIn = Awaited<ReturnType<typeof asksIn>>[number];
 
 /** What waits for this person: an Owner has each ask that nobody answered, and someone who can edit has theirs that came back. */
 export const asksFor = async (studioId: string, { personId, edits }: { personId: string; edits: boolean }) =>
   (await asksIn(studioId)).filter(one => edits ? one.back && one.byId === personId : !one.back);
+
+// The versions of a game that players pick from (editions.ts).
+
+const editionPull = { select: { totalBytes: true, title: true, commitSha: true, connectHosts: true, pulledAt: true } } as const;
+
+/** Every version of a game beside the one for everyone, the oldest first, as its maker works on them. */
+export async function editionRows(gameId: string, db: Prisma.TransactionClient = prisma()) {
+  const rows = await db.gameEdition.findMany({ where: { gameId, goneAt: null }, orderBy: [{ createdAt: "asc" }, { id: "asc" }], include: { newPull: editionPull, livePull: editionPull } });
+  return rows.map(({ contentAnswers, ...row }) => ({ ...row, contentAnswers: contentAnswers as ContentAnswers | null }));
+}
+export type EditionRow = Awaited<ReturnType<typeof editionRows>>[number];
+
+/**
+ * Which versions someone sees: those players have, for an age that is theirs. One for grown-ups only shows to someone who has shown
+ * their age, so nobody else is told that there is one.
+ */
+export const openEditions = (viewer: Pick<Viewer, "ageBand" | "ageVerified"> | null) =>
+  ({ livePullId: { not: null }, goneAt: null, liveAge: { in: visibleAges(viewer).filter(age => age !== "age_18" || viewer?.ageVerified) } }) satisfies Prisma.GameEditionWhereInput;
+
+export function editionStore(tx: Prisma.TransactionClient, gameId: string) {
+  return {
+    rows: () => editionRows(gameId, tx),
+    add: (data: { code: string; name: string; line: string; adults: boolean }, at: Date) => tx.gameEdition.create({ data: { ...data, gameId, createdAt: at, changedAt: at } }),
+    save: (id: string, data: Omit<Prisma.GameEditionUncheckedUpdateInput, "contentAnswers"> & { contentAnswers?: ContentAnswers }) => tx.gameEdition.update({ where: { id }, data }),
+    /** Throws one away, and answers the folders of its files. What was played and what staff answered keep pointing at it. */
+    async drop(id: string, publicId: string, at: Date) {
+      const pulls = await tx.gamePull.findMany({ where: { editionId: id }, select: { id: true } });
+      await tx.gameEdition.update({ where: { id }, data: { ...notLive, ...noFiles, code: id, goneAt: at } });
+      return pulls.map(one => `files/${publicId}/${one.id}/`);
+    },
+  };
+}
+
+/** Puts a version out as its maker sent it, for whoever may see one of its age. A person at Ruken said yes. */
+export async function acceptEdition(tx: Prisma.TransactionClient, id: string, at: Date, clock: Clock) {
+  const { name, line, adults, ageRating, contentMarks, newPullId, livePullId, game } = await tx.gameEdition.findUniqueOrThrow({ where: { id }, include: { game: { select: { maker: { select: { adultOn: true } } } } } });
+  // Asked again, as for a game: a maker's age can be put right while theirs waits.
+  if (adults && !isAdultOn(game.maker.adultOn, clock)) throw new GameError(words.content.adult);
+  await tx.gameEdition.update({ where: { id }, data: {
+    ...noFiles, livePullId: newPullId ?? livePullId, liveName: name, liveLine: line, liveAge: ageRating, liveMarks: contentMarks, liveAt: at, changedAt: at,
+  } });
+}
+
+/** Files that came for a version take the place of what its maker had. One that waited for a check is theirs to send again. */
+export async function editionLanded(tx: Prisma.TransactionClient, id: string, newPullId: string, from: Pick<EditionRow, "repoFullName" | "repoBranch" | "repoFolder" | "zipName">, at: Date) {
+  await tx.gameEdition.update({ where: { id }, data: { ...from, newPullId, state: "draft", sentAt: null, changedAt: at } });
+}
 
 export interface ClipSeen { publicId: string; name: string; shown: boolean; watched: boolean; played: boolean }
 /** Its own bucket, so that watching the feed can't spend anything else someone may do. The address is kept scrambled. */
@@ -949,4 +1047,120 @@ export async function nextDayOfGamesLike(gameId: string, start: Date, end: Date)
     SELECT count(DISTINCT j."gameId")::int AS games, count(*)::int AS eligible, count(d.day)::int AS returned
     FROM joined j LEFT JOIN days d ON d."gameId" = j."gameId" AND d."userId" = j."userId" AND d.day = j.day + 1`;
   return row!;
+}
+
+// ---- Writing a maker's history down (history.ts) --------------------------------------------------------------------
+
+type Db = Pick<Prisma.TransactionClient, "gameChange">;
+type Whose = Pick<MakerGame, "id" | "makerUserId">;
+const jsonOf = (value: unknown) => value === undefined || value === null ? values.DbNull : value;
+
+/** Writes these lines down, by whoever acts now: `hand`, or the maker with a game of their own. */
+export async function noteLines(db: Db, { id: gameId, makerUserId }: Whose, hand: Hand | undefined, lines: readonly Line[], at: Date) {
+  if (!keepsHistory()) return;
+  const who = { byId: hand?.personId ?? makerUserId, helper: hand?.helper ?? null };
+  for (const { what, subjectId = null, subject = null, before, after, wasOut = false, out = false, undoesId } of lines) {
+    const last = out || undoesId ? null : await db.gameChange.findFirst({ where: { gameId, what, subjectId, undoneAt: null }, orderBy: { id: "desc" } });
+    if (last && !last.outAt && !last.okById && !last.isUndo && last.byId === who.byId && last.helper === who.helper && same(last.after, before)) {
+      // Changed back before anybody had it, it is no change any more.
+      if (before !== undefined && same(last.before, after)) await db.gameChange.delete({ where: { id: last.id } });
+      else await db.gameChange.update({ where: { id: last.id }, data: { after: jsonOf(after), subject, at } });
+    } else await db.gameChange.create({ data: { gameId, what, subjectId, subject, before: jsonOf(before), after: jsonOf(after), at, wasOut, outAt: out ? at : null, undoesId, isUndo: undoesId !== undefined, ...who } });
+  }
+}
+
+/** What makes two lines about the same thing: an extra's place in the store stands apart from what it says. */
+const aboutLine = (row: { gameId: string; what: string; subjectId: string | null; after: unknown }) =>
+  [row.gameId, row.what, row.subjectId, !!row.after && typeof row.after === "object" && "off" in row.after].join();
+/**
+ * The lines that say what waits in these now. One that somebody wrote over goes nowhere, so nobody said yes to it and nobody checked it. It has
+ * its turn again when the line over it is undone, as an undo then says the same.
+ */
+async function waitingNow(db: Db, gameId: string, which: Prisma.GameChangeWhereInput) {
+  const newest = new Map<string, { outAt: Date | null; after: unknown }>(), ids: number[] = [];
+  for (const line of await db.gameChange.findMany({ where: { AND: [{ gameId, undoneAt: null }, which] }, orderBy: { id: "desc" }, select: { id: true, gameId: true, what: true, subjectId: true, after: true, outAt: true } })) {
+    const last = newest.get(aboutLine(line)) ?? line;
+    newest.set(aboutLine(line), last);
+    if (!last.outAt && !line.outAt && same(line.after, last.after)) ids.push(line.id);
+  }
+  return ids;
+}
+/** What waited in these was taken back, by whoever. It says so, and there is nothing in it to undo any more. */
+async function noteTakenBack(db: Db, gameId: string, which: Prisma.GameChangeWhereInput, undoneAt: Date) {
+  if (!keepsHistory()) return;
+  // What was written over before the last that players got was over by then.
+  const got = new Set<string>(), over: { id: number; isUndo: boolean; undoesId: number | null }[] = [];
+  for (const line of await db.gameChange.findMany({ where: { AND: [{ gameId }, which] }, orderBy: { id: "desc" }, select: { id: true, gameId: true, what: true, subjectId: true, after: true, outAt: true, undoneAt: true, isUndo: true, undoesId: true } })) {
+    if (line.outAt) got.add(aboutLine(line));
+    else if (!line.undoneAt && !got.has(aboutLine(line))) over.push(line);
+  }
+  const undos = over.filter(({ isUndo }) => isUndo), kept = undos.flatMap(({ undoesId }) => undoesId ?? []);
+  await db.gameChange.deleteMany({ where: { id: { in: undos.map(({ id }) => id) } } });
+  await db.gameChange.updateMany({ where: { id: { in: over.filter(({ isUndo }) => !isUndo).map(({ id }) => id) } }, data: { undoneAt } });
+  // Players go on having what such an undo was to take away, so it can be undone again.
+  await db.gameChange.updateMany({ where: { id: { in: kept }, outAt: { not: null } }, data: { undoneAt: null } });
+}
+/** An extra and an achievement are checked by themselves. All else goes out with its game. */
+const ITSELF: ChangeKind[] = ["extra", "achievement"];
+const inIt = (subjectId?: string): Prisma.GameChangeWhereInput => subjectId ? { subjectId } : { what: { notIn: ITSELF } };
+/** Players got what waited: all of a game, or one extra or achievement. A person let it in. */
+export async function noteOut(db: Db, gameId: string, outAt: Date, subjectId?: string) {
+  if (keepsHistory()) await db.gameChange.updateMany({ where: { id: { in: await waitingNow(db, gameId, inIt(subjectId)) } }, data: { outAt, checked: true } });
+}
+/** Someone sends what waits for a check, so they said yes to it, and nothing is written over it from here on. */
+export async function noteYes(db: Db, { id: gameId, makerUserId }: Whose, hand: Hand | undefined, subjectId?: string) {
+  if (keepsHistory()) await db.gameChange.updateMany({ where: { okById: null, id: { in: await waitingNow(db, gameId, inIt(subjectId)) } }, data: { okById: hand?.personId ?? makerUserId } });
+}
+/** Writes down what differs in a game after one thing was done to it. */
+async function noteGame(db: Db, was: MakerGame, now: MakerGame, hand: Hand | undefined, at: Date, how?: Parameters<typeof linesOfGame>[2]) {
+  if (!keepsHistory()) return;
+  const { lines, back } = linesOfGame(was, now, how);
+  if (back.length) await noteTakenBack(db, was.id, { what: { in: back } }, at);
+  await noteLines(db, was, hand, lines, at);
+}
+/** The same for a game's updates, extras or achievements. */
+export async function noteThings(db: Db, game: Whose, hand: Hand | undefined, what: ThingKind, was: readonly Thing[], now: readonly Thing[], at: Date, undoesId?: number) {
+  if (!keepsHistory()) return;
+  const { lines, back } = linesOfThings(what, was, now, undoesId);
+  if (back.length) await noteTakenBack(db, game.id, { what, subjectId: { in: back } }, at);
+  await noteLines(db, game, hand, lines, at);
+}
+const undoSelect = { id: true, what: true, subjectId: true, before: true, after: true, wasOut: true, outAt: true, undoneAt: true, isUndo: true } as const;
+
+// ---- A maker's history (history.ts, history-read.ts) ----------------------------------------------------------------
+
+const lineBy = { select: { id: true, name: true, adultOn: true, makerPage: { select: { name: true, photoKey: true, listed: true } } } } as const;
+const lineChange = { what: true, subject: true, subjectId: true, before: true, after: true, helper: true, by: lineBy } as const;
+const lineSelect = { id: true, at: true, gameId: true, wasOut: true, outAt: true, checked: true, undoneAt: true, isUndo: true, okBy: lineBy, ...lineChange,
+  undoes: { select: lineChange }, game: { select: { slug: true, name: true, state: true } } } as const;
+
+/** One page of a maker's history as it is kept, the newest first, which of its lines are the newest about their thing, and who joined in between. */
+export async function historyRows(makerId: string, most: number, { game, before, undoes }: { game?: string; before?: number; undoes: boolean }) {
+  const db = prisma(), where = { game: { makerUserId: makerId, slug: game } }, byTime = [{ at: "desc" as const }, { id: "desc" as const }];
+  const from = before === undefined ? null : await db.gameChange.findFirst({ where: { ...where, id: before }, select: { id: true, at: true } });
+  if (before !== undefined && !from) return { rows: [], joined: [], more: null, newest: new Set<number>(), last: new Set<number>() };
+  const older = from && { OR: [{ at: { lt: from.at } }, { at: from.at, id: { lt: from.id } }] };
+  const found = await db.gameChange.findMany({ where: { AND: [where, older ?? {}] }, orderBy: byTime, take: most + 1, select: lineSelect });
+  const rows = found.slice(0, most), more = found.length > rows.length ? rows.at(-1)!.id : null;
+  // Only the newest line about one thing can be undone, and only the last one, an undo too, says what waits.
+  const newest = new Map<string, number>(), last = new Map<string, number>(), ids = [...new Set(rows.map(row => row.gameId))];
+  if (ids.length) for (const row of await db.gameChange.findMany({ where: { gameId: { in: ids }, id: { gte: Math.min(...rows.map(row => row.id)) }, undoneAt: null },
+    orderBy: { id: "asc" }, select: { id: true, gameId: true, what: true, subjectId: true, after: true, isUndo: true } })) {
+    last.set(aboutLine(row), row.id);
+    if (undoes && !row.isUndo) newest.set(aboutLine(row), row.id);
+  }
+  const joined = game ? [] : await db.studioMember.findMany({ where: { studioId: makerId, joinedAt: { ...from && { lt: from.at }, ...more !== null && { gte: rows.at(-1)!.at } } }, orderBy: { joinedAt: "desc" },
+    select: { joinedAt: true, role: true, edits: true, user: lineBy, studio: { select: { startedAt: true } } } });
+  return { rows, joined, more, newest: new Set(newest.values()), last: new Set(last.values()) };
+}
+
+/** Every line older than this many days goes. */
+export async function sweepHistory(now: Date, days: number) {
+  await prisma().gameChange.deleteMany({ where: { at: { lt: new Date(+now - days * 86_400_000) } } });
+}
+
+/** Which game a line of this maker's history is about, and what of it. */
+export async function lineIn(makerId: string, id: number) {
+  const row = await prisma().gameChange.findFirst({ where: { id, game: { makerUserId: makerId } }, select: { id: true, what: true, game: { select: { slug: true } } } });
+  return row && { id: row.id, what: row.what, slug: row.game.slug };
 }

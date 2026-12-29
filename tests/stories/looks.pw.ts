@@ -424,7 +424,7 @@ test("Let it in asks once, and sends nothing until then", async ({ page }) => {
 });
 
 for (const [name, asks] of [["ListingCase extra", "Let Sky levels in? Your yes counts right away."], ["ListingCase change", "Let the changes to Sky levels in? Your yes counts right away."],
-  ["ListingCase achievement", "Let Dry feet in? Your yes counts right away."]] as const)
+  ["ListingCase achievement", "Let Dry feet in? Your yes counts right away."], ["ListingCase version", "Let Uncensored version in? Players can pick it right away."]] as const)
   test(`letting in what a maker adds asks once too, and sends nothing until then: ${name}`, async ({ page }) => {
     const sent: unknown[] = [];
     await page.route("**/api/staff/listings/*", route => { sent.push(route.request().postDataJSON()); return route.fulfill({ json: { says: "Accepted." } }); });

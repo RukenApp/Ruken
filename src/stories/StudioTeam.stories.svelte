@@ -1,7 +1,7 @@
 <script module lang="ts">
   import { defineMeta } from "@storybook/sveltekit";
-  import { HeldStudio, JoinStudio, StartStudio, StudioSwitch, TeamPage } from "../features/studio/studio.browser.ts";
-  import type { HeldTeam, TeamPerson, TeamView } from "../features/studios/studios.browser.ts";
+  import { HeldStudio, JoinStudio, MoveGame, StartStudio, StudioSwitch, TeamPage } from "../features/studio/studio.browser.ts";
+  import type { HeldTeam, MoveView, TeamPerson, TeamView } from "../features/studios/studios.browser.ts";
 
   const { Story } = defineMeta({ title: "Studio/Team" });
   const page = { visit: () => undefined }, team = { ...page, reload: () => Promise.resolve() };
@@ -22,6 +22,11 @@
   const paused: HeldTeam = { id: fern.id, name: "Pixel Fern", until: new Date("2027-01-31T18:00:00Z"), reason: "copied", last: false };
   const editors: TeamView = { ...fern, people: [...fern.people.slice(0, 1), person("leo", "Leo", "edit"), fern.people[2]!] };
   const teen: TeamView = { ...looks, people: [person("leo", "Leo", "numbers", { you: true, shown: false, young: true }), person("mia", "Mia", "owner")] };
+  const moves: MoveView = {
+    games: [{ slug: "pond", name: "Pond Hopper", stays: null }, { slug: "moss", name: "Moss Runner", stays: null }, { slug: "fog", name: "Fog", stays: "waiting" }, { slug: "rain", name: "Rain Cats", stays: "money" }, { slug: "owl", name: "Owl Post", stays: "down" }],
+    studios: [{ id: fern.id, name: "Pixel Fern", now: false }, { id: "b".repeat(24), name: "Frog Friends", now: true }],
+  };
+  const one: MoveView = { games: moves.games.slice(0, 1), studios: moves.studios.slice(0, 1) };
 </script>
 
 <Story asChild name="your studios"><StudioSwitch {...page} studios={rows} adult /></Story>
@@ -63,3 +68,12 @@
 <Story asChild name="asked to join, under 18"><JoinStudio {...page} invitation={{ ...invitation, young: true }} /></Story>
 <Story asChild name="asked to be an Owner"><JoinStudio {...page} invitation={{ ...invitation, role: "owner", studio: long, by: long, people: [] }} /></Story>
 <Story asChild name="an invite that was taken back"><JoinStudio {...page} invitation={null} /></Story>
+<Story asChild name="moving a game"><MoveGame {...page} {...moves} /></Story>
+<Story asChild name="moving the only game to the only studio"><MoveGame {...page} {...one} /></Story>
+<Story asChild name="moving a game with long names"><MoveGame {...page} games={moves.games.map(game => ({ ...game, name: long }))} studios={moves.studios.map(studio => ({ ...studio, name: long }))} /></Story>
+<Story asChild name="moving a game, when none can"><MoveGame {...page} {...moves} games={moves.games.slice(2)} /></Story>
+<Story asChild name="moving a game, with no game"><MoveGame {...page} {...moves} games={[]} /></Story>
+<Story asChild name="moving a game, with no studio"><MoveGame {...page} {...moves} studios={[]} /></Story>
+<Story asChild name="moving a game, asked once more"><MoveGame {...page} {...one} sample={{ open: true }} /></Story>
+<Story asChild name="moving a game that just went for a check"><MoveGame {...page} {...one} sample={{ open: true, problem: "waiting" }} /></Story>
+<Story asChild name="moving a game that didn't go through"><MoveGame {...page} {...one} sample={{ open: true, problem: "failed" }} /></Story>

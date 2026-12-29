@@ -10,6 +10,7 @@ import type { ParentPage, ParentChoice } from "./parent-asks.ts";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { prisma, type PrismaClient } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { GamePart } from "../../lib/server/generated/prisma/enums.ts";
 import { chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { aboutAccount, appendRecord, everNamed, staysHid, takeFile, tell, wakeLooks, wantLabelLook, type Press } from "../record/record.ts";
@@ -17,7 +18,9 @@ import { ageBand, hasTurned, isAdultOn } from "./age.ts";
 import type { AgeResult } from "./age-check.ts";
 import { countryOf, minAgeIn } from "./countries.ts";
 import { RESERVED_HANDLES, validHandle, suggestHandles } from "./handle.ts";
-import { keptRole, roleOf, type Team } from "./teams.ts";
+import { keptRole, roleOf, type Team, type TeamRole } from "./teams.ts";
+import { MAX_HELPER_KEYS, mayGive, type HelperKeyRow, type Scope } from "./helper-keys.ts";
+import { KEY_UNUSED_DAYS } from "../../lib/account-rules.ts";
 import { DAYS_OFF, daysAfter, fadesAfter, nextStep, saidReason, strikeState, type Step, type StrikeReason } from "./standing.ts";
 
 export type AccountDatabase = PrismaClient;
@@ -75,7 +78,7 @@ async function named(db: Pick<AccountDatabase, "user">, rows: Prisma.StudioMembe
   });
 }
 /** The same for someone whose session isn't read: the terminal's key names only them. */
-export async function teamsOf(userId: string, clock: Clock, db: AccountDatabase = prisma()): Promise<Team[]> {
+export async function teamsOf(userId: string, clock: Clock, db: Pick<AccountDatabase, "studioMember" | "user"> = prisma()): Promise<Team[]> {
   const { where, ...rows } = teamRows(new Date(clock.epochMs()));
   return named(db, await db.studioMember.findMany({ ...rows, where: { userId, ...where } }));
 }
@@ -183,6 +186,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
         await tx.session.deleteMany({ where: { userId, id: { not: sessionId } } });
         await tx.computerKey.deleteMany({ where: { userId } });
         await tx.computerSignIn.deleteMany({ where: { userId } });
+        await dropHelperKeys(tx, userId);
         return true;
       });
     },
@@ -580,7 +584,7 @@ export async function removeNewAccount(db: AccountDatabase, userId: string, secr
         id: userId, status: "active", countryCode: null, paperEmail: null, image: null,
         OR: [{ makerPage: null }, { makerPage: { oneLine: "", themeId: 0, photoKey: null, extra: null, links: none } }],
         accounts: { every: { providerId: "credential" } },
-        ageCheckAttempts: none, computerKeys: none, computerSignIns: none, parentAsks: none, playerAchievements: none, gameMarks: none,
+        ageCheckAttempts: none, computerKeys: none, computerSignIns: none, helperKeys: none, helperSignIns: none, githubSendsSet: none, parentAsks: none, playerAchievements: none, gameMarks: none,
         feedTastes: none, feedTastesOfMe: none, goodPicksAsked: none,
         hiddenPlayerReviews: none, hiddenReviewAnswers: none, hiddenTalks: none, hiddenTalkReplies: none, hiddenHelpMessages: none,
         rukenChatsTaken: none, rukenChatsClosed: none, rukenChatAnswers: none,
@@ -672,6 +676,28 @@ export function saveComputerRequest(db: AccountDatabase, data: {
   return db.computerSignIn.create({ data });
 }
 
+/** A Yes that lets a computer in for one maker with a role. Only the first answer to a code counts, as for the other Yes. */
+export function saveHelperAnswer(db: AccountDatabase, clock: Clock, id: string, { userId, makerId, role }: { userId: string; makerId: string; role: TeamRole }) {
+  return db.$transaction(async (tx): Promise<AnswerResult> => {
+    await lockComputers(tx, userId);
+    const now = new Date(clock.epochMs());
+    if (!await tx.user.count({ where: { id: userId, status: "active", holds: { none: heldAt(now) } } })) return "wrong";
+    if (!mayGive(await roleFor(tx, clock, userId, makerId), role)) return "no_role";
+    const coming = await tx.computerSignIn.count({ where: { helperOfId: userId, expiresAt: { gt: now } } });
+    if (coming + await tx.helperKey.count({ where: { userId } }) >= MAX_HELPER_KEYS) return "too_many_keys";
+    const { count } = await tx.computerSignIn.updateMany({ where: { id, answer: null, expiresAt: { gt: now } }, data: { answer: "role", helperOfId: userId, makerId, ...keptRole(role) } });
+    return count ? "yes" : "answered";
+  });
+}
+/** Collects the key of such a Yes, once. */
+export function exchangeHelperKey(db: AccountDatabase, clock: Clock, row: { id: string; name: string; helperOfId: string; makerId: string; role: "owner" | "numbers"; edits: boolean }, keyHash: string) {
+  return db.$transaction(async tx => {
+    await lockComputers(tx, row.helperOfId);
+    const { count } = await tx.computerSignIn.deleteMany({ where: { id: row.id, helperOfId: row.helperOfId, answer: "role", expiresAt: { gt: new Date(clock.epochMs()) } } });
+    return count ? saveHelperKey(tx, clock, { userId: row.helperOfId, makerId: row.makerId, role: roleOf(row), name: row.name, keyHash }) : "gone" as const;
+  });
+}
+
 export function exchangeComputerKey(db: AccountDatabase, id: string, userId: string, name: string,
   keyHash: string, clock: Clock, cap: number) {
   return db.$transaction(async tx => {
@@ -710,6 +736,84 @@ export function computersOf(deps: ComputerDeps, userId: string) {
   });
 }
 
+// ---- Keys with a role (helper-keys.ts) -----------------------------------------------------------------------------
+
+/** What someone is for a maker now, their own games included. Null when they can't act for it. */
+export async function roleFor(db: Parameters<typeof teamsOf>[2], clock: Clock, userId: string, makerId: string): Promise<TeamRole | null> {
+  return makerId === userId ? "owner" : (await teamsOf(userId, clock, db)).find(({ id }) => id === makerId)?.role ?? null;
+}
+
+/** Keeps one key, inside the lock of its person's computers. The studio's row is held too, so nobody is taken off its team in between. */
+export async function saveHelperKey(tx: AccountTx, clock: Clock, { userId, makerId, role, name, keyHash }: { userId: string; makerId: string; role: TeamRole; name: string; keyHash: string }): Promise<"saved" | "full" | "gone"> {
+  const now = new Date(clock.epochMs());
+  if (makerId !== userId) await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${makerId} FOR SHARE`;
+  if (!await tx.user.count({ where: { id: userId, status: "active", holds: { none: heldAt(now) } } })) return "gone";
+  if (!mayGive(await roleFor(tx, clock, userId, makerId), role)) return "gone";
+  if (await tx.helperKey.count({ where: { userId } }) >= MAX_HELPER_KEYS) return "full";
+  await tx.helperKey.create({ data: { userId, makerId, name, keyHash, ...keptRole(role), createdAt: now } });
+  return "saved";
+}
+
+const unusedSince = (clock: Clock) => clock.epochMs() - KEY_UNUSED_DAYS * 86_400_000;
+/** Someone's own keys for one maker, the newest first. Nobody sees another's, an Owner included. */
+export async function helperKeysOf(db: AccountDatabase, clock: Clock, userId: string, makerId: string): Promise<HelperKeyRow[]> {
+  const rows = await db.helperKey.findMany({ where: { userId, makerId }, orderBy: [{ createdAt: "desc" }, { id: "desc" }], select: { id: true, name: true, role: true, edits: true, createdAt: true, lastUsedAt: true } });
+  return rows.map(({ id, name, createdAt, lastUsedAt, ...role }) => ({ id, name, createdAt, lastUsedAt, role: roleOf(role), stopped: +(lastUsedAt ?? createdAt) < unusedSince(clock) }));
+}
+export const removeHelperKey = async (db: AccountDatabase, userId: string, id: string) => (await db.helperKey.deleteMany({ where: { id, userId } })).count > 0;
+
+/** The key with this hash, when it works: its person is here and not on hold, and it was used in the last 90 days. */
+export async function helperByHash(db: AccountDatabase, clock: Clock, keyHash: string) {
+  const now = new Date(clock.epochMs());
+  const row = await db.helperKey.findFirst({ where: { keyHash, user: { status: "active", holds: { none: heldAt(now) } } },
+    select: { id: true, userId: true, makerId: true, name: true, role: true, edits: true, createdAt: true, lastUsedAt: true } });
+  if (!row || +(row.lastUsedAt ?? row.createdAt) < unusedSince(clock)) return null;
+  // Written at most once an hour, as for a computer.
+  if (!row.lastUsedAt || +now - +row.lastUsedAt > 3_600_000) await db.helperKey.updateMany({ where: { id: row.id }, data: { lastUsedAt: now } });
+  return { userId: row.userId, keyId: row.id, letInAt: row.createdAt, scope: { makerId: row.makerId, role: roleOf(row), name: row.name } satisfies Scope };
+}
+
+/** All of someone's keys and the ones on their way, wherever their computers go too. */
+export async function dropHelperKeys(tx: Pick<AccountTx, "helperKey" | "computerSignIn">, userId: string, makerId?: string) {
+  await tx.helperKey.deleteMany({ where: { userId, makerId } });
+  await tx.computerSignIn.deleteMany({ where: { helperOfId: userId, makerId } });
+}
+
+/** Turns off sending from GitHub for these makers, and forgets what was seen there. The setting goes first: whoever notes what they saw holds it. */
+export async function stopSends(tx: Pick<AccountTx, "gitHubSend" | "gitHubSeen">, where: Prisma.GitHubSendWhereInput) {
+  const makers = (await tx.gitHubSend.findMany({ where, select: { makerId: true } })).map(({ makerId }) => makerId);
+  if (!makers.length) return;
+  await tx.gitHubSend.deleteMany({ where: { AND: [where, { makerId: { in: makers } }] } });
+  await tx.gitHubSeen.deleteMany({ where: { game: { makerUserId: { in: makers } } } });
+}
+/** A game moves to a studio: what was seen for whoever had it is forgotten, and only files from after the move are sent for the studio by themselves. */
+export async function moveSends(tx: Pick<AccountTx, "gitHubSend" | "gitHubSeen">, gameId: string, studioId: string, at: Date) {
+  await tx.gitHubSeen.deleteMany({ where: { gameId } });
+  if (await tx.gitHubSend.count({ where: { makerId: studioId } })) await tx.gitHubSeen.create({ data: { gameId, commitSha: "", at, movedAt: at } });
+}
+/** News, or a change to it, that players don't have yet. */
+export const NEWS_WAITS = { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } }, { heldPictureKey: { not: null } }] };
+/** The parts of a live game that hold something players don't have yet. Null for one that isn't live, where nothing is held apart. */
+export async function heldParts(tx: Pick<AccountTx, "game">, gameId: string): Promise<GamePart[] | null> {
+  const game = await tx.game.findUniqueOrThrow({ where: { id: gameId }, select: { state: true, heldAnswers: true, heldAgeRating: true, heldBannerKey: true, heldClips: { select: { shape: true } },
+    heldPictures: { select: { id: true }, take: 1 }, updates: { where: NEWS_WAITS, select: { id: true }, take: 1 } } });
+  return game.state !== "live" ? null : [...new Set([...Object.keys(game.heldAnswers ?? {}) as GamePart[], ...game.heldAgeRating ? ["age_rating" as const] : [], ...game.heldBannerKey ? ["page_look" as const] : [], ...game.heldPictures.length ? ["pictures" as const] : [],
+    ...game.updates.length ? ["updates" as const] : [], ...game.heldClips.map(({ shape }) => shape === "wide" ? "wide_video" as const : "upright_video" as const)])];
+}
+/** A game moves to a studio: what waits in it is its maker's, so another Owner looks at it before they send it. Of one that isn't live, that is all of it, but
+ *  for one that was only taken off: nothing in it is new. */
+export async function moveEdits(tx: Pick<AccountTx, "game" | "gameEdit">, gameId: string, byId: string, at: Date) {
+  if (await tx.game.count({ where: { id: gameId, state: "taken_off", livePullId: { not: null }, changedAt: null } })) return;
+  const parts = await heldParts(tx, gameId) ?? Object.values(GamePart);
+  await tx.gameEdit.createMany({ data: parts.map(part => ({ gameId, part, byId, at })), skipDuplicates: true });
+}
+/** Whether someone's say still sends new files for a maker: never once they are no Owner, and not now while either is on hold. */
+export async function maySendFor(clock: Clock, userId: string, makerId: string, db: Pick<AccountDatabase, "user" | "studioMember"> = prisma()): Promise<"yes" | "later" | "never"> {
+  if (userId !== makerId && !await db.studioMember.count({ where: { studioId: makerId, userId, role: "owner" } })) return "never";
+  const both = [...new Set([userId, makerId])];
+  return await db.user.count({ where: { id: { in: both }, status: "active", holds: { none: heldAt(new Date(clock.epochMs())) } } }) === both.length ? "yes" : "later";
+}
+
 /** Removes one of the maker's own computers. It stops working on its next request. */
 export async function removeComputer(deps: ComputerDeps, userId: string, id: string): Promise<boolean> {
   const done = await deps.prisma.computerKey.deleteMany({ where: { id, userId } });
@@ -726,6 +830,7 @@ export async function removeAllComputers(
     await tx.computerKey.deleteMany({ where: { userId } });
     // A Yes given before this is no way to collect a key after it.
     await tx.computerSignIn.deleteMany({ where: { userId } });
+    await dropHelperKeys(tx, userId);
   });
 }
 
@@ -794,6 +899,8 @@ export async function closeForGood(tx: StandingTx, userId: string, { reason, cal
   await tx.session.deleteMany({ where: { userId } });
   await tx.computerKey.deleteMany({ where: { userId } });
   await tx.computerSignIn.deleteMany({ where: { userId } });
+  await dropHelperKeys(tx, userId);
+  await stopSends(tx, { byId: userId });
   await tell(tx, { userId, kind: "hold", reason: saidReason(reason), at });
   return null;
 }
@@ -1019,6 +1126,8 @@ export async function beginDeletion(prisma: AccountDatabase, userId: string, kee
       // And every computer's key: a key stops working with the sessions.
       await tx.computerKey.deleteMany({ where: { userId } });
       await tx.computerSignIn.deleteMany({ where: { userId } });
+      await dropHelperKeys(tx, userId);
+      await stopSends(tx, { byId: userId });
       return { purgeAfter };
     });
   } catch (error) {
@@ -1051,6 +1160,14 @@ export async function closeStudio(tx: AccountTx, studioId: string, now: Date) {
 async function unsignAll(tx: AccountTx, studioId: string) {
   await tx.ownerAsk.deleteMany({ where: { game: { makerUserId: studioId } } });
   await tx.gameEdit.deleteMany({ where: { game: { makerUserId: studioId } } });
+  await dropHistory(tx, studioId);
+}
+/** Its history, the keys for it and its sends from GitHub go with a maker: nobody is left to read or use them. */
+async function dropHistory(tx: AccountTx, makerId: string) {
+  await tx.gameChange.deleteMany({ where: { game: { makerUserId: makerId } } });
+  await tx.helperKey.deleteMany({ where: { makerId } });
+  await tx.computerSignIn.deleteMany({ where: { makerId } });
+  await stopSends(tx, { OR: [{ makerId }, { byId: makerId }] });
 }
 /** Takes someone's name off what they changed in a studio's games, as they leave its team. What they changed, and asked an Owner about, stays. */
 export async function unsign(tx: AccountTx, studioId: string, userId: string) {
@@ -1059,6 +1176,10 @@ export async function unsign(tx: AccountTx, studioId: string, userId: string) {
   await tx.gameEdit.updateMany({ where: { game, byId: userId }, data: { byId: studioId } });
   await tx.ownerAsk.updateMany({ where: { game, byId: userId }, data: { byId: null } });
   await tx.ownerAsk.updateMany({ where: { game, backBy: userId }, data: { backBy: null } });
+  await tx.gameChange.updateMany({ where: { game, byId: userId }, data: { byId: null, helper: null } });
+  await tx.gameChange.updateMany({ where: { game, okById: userId }, data: { okById: null } });
+  await dropHelperKeys(tx, userId, studioId);
+  await stopSends(tx, { makerId: studioId, byId: userId });
 }
 
 /** Not on hold for good. An Owner on a hold that ends keeps their studio through it. */
@@ -1116,17 +1237,42 @@ export async function startPurge(tx: Prisma.TransactionClient, id: string, now: 
     WHERE id = ${id} AND "cancelledAt" IS NULL AND "purgedAt" IS NULL AND "purgeAfter" <= ${now}` === 1;
 }
 
+/** How many copies of files this person's games ever had. No row of one is ever deleted. */
+const copiesOf = (tx: Prisma.TransactionClient, makerUserId: string) => tx.gamePull.count({ where: { game: { makerUserId } } });
+
 function removedGames(makerUserId: string) {
   return { makerUserId, state: { not: "live" as const } };
 }
+
+// What becomes of the versions players pick from (`GameEdition`) when their game, or whoever made it, leaves Ruken.
+
+export const notLive = { livePullId: null, liveName: null, liveLine: null, liveAge: null, liveMarks: [], liveAt: null };
+export const noFiles = { newPullId: null, state: "draft" as const, sentAt: null };
+
+/** The files of these games are gone, or are about to be: no version of them has any, and none waits for a check. */
+export const emptyEditions = (tx: Pick<Prisma.TransactionClient, "gameEdition">, game: Prisma.GameWhereInput) =>
+  tx.gameEdition.updateMany({ where: { game }, data: { ...notLive, ...noFiles } });
+/** Nothing waits for a check in these games any more. Players keep what they have. */
+export const unsendEditions = (tx: Pick<Prisma.TransactionClient, "gameEdition">, game: Prisma.GameWhereInput) =>
+  tx.gameEdition.updateMany({ where: { game, state: { not: "draft" } }, data: { state: "draft", sentAt: null } });
+
+/**
+ * What stays of the versions of someone's games once they are gone: those players have, as they have them. What their maker still
+ * worked on goes, and so does each version nobody ever had.
+ */
+export const settleEditions = (tx: Pick<Prisma.TransactionClient, "$executeRaw">, makerUserId: string, at: Date) => tx.$executeRaw`
+  UPDATE "GameEdition" e SET "newPullId" = NULL, state = 'draft', "sentAt" = NULL, name = coalesce(e."liveName", e.name), line = coalesce(e."liveLine", e.line),
+    "goneAt" = CASE WHEN e."livePullId" IS NULL THEN coalesce(e."goneAt", ${at}) END, code = CASE WHEN e."livePullId" IS NULL THEN e.id ELSE e.code END
+  FROM "Game" g WHERE g.id = e."gameId" AND g."makerUserId" = ${makerUserId}`;
 
 /**
  * Marks this person's games as leaving, under their locks and before any file is deleted, and answers the public id of each that is
  * off Ruken. One of those has no live files from now on, so taking back its take-down can't put it up again. Its clips and pictures are
  * out of it and of its store, so nobody can lock one as possible harm to a child while its folder is emptied. And nothing that waits for
- * staff, an extra or an achievement included, can be let in, so `waiting` answers the folder of each version that only waits on a live game.
+ * staff, an extra, an achievement or a language included, can be let in, and nobody is left to go back to an older version. So of each live game's
+ * files only those players have stay (`clearVersions`): `live` answers its id and public id.
  */
-export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
+export async function leaveGames(tx: Prisma.TransactionClient, userId: string, now: Date) {
   // In the order a decision day takes them.
   await tx.$queryRaw`SELECT id FROM "Game" WHERE "makerUserId" = ${userId} ORDER BY id FOR UPDATE`;
   const removed = removedGames(userId);
@@ -1142,14 +1288,53 @@ export async function leaveGames(tx: Prisma.TransactionClient, userId: string) {
   const back = { where: { state: "waiting" as const, game: { makerUserId: userId } }, data: { state: "draft" as const } };
   await tx.extraDraft.updateMany(back);
   await tx.achievementDraft.updateMany(back);
-  const games = await tx.game.findMany({
-    where: { makerUserId: userId }, select: { state: true, publicId: true, livePullId: true, pendingPullId: true },
-  });
+  await tx.languageDraft.updateMany(back);
+  await emptyEditions(tx, removed);
+  await unsendEditions(tx, { makerUserId: userId });
+  await tx.gameVersion.updateMany({ where: { game: { makerUserId: userId }, goneAt: null, pull: { liveFor: null, liveForEdition: null } }, data: { goneAt: now } });
+  const games = await tx.game.findMany({ where: { makerUserId: userId }, select: { id: true, state: true, publicId: true } });
   return {
     removed: games.filter(game => game.state !== "live").map(game => game.publicId),
-    waiting: games.filter(game => game.state === "live" && game.pendingPullId && game.pendingPullId !== game.livePullId)
-      .map(game => `files/${game.publicId}/${game.pendingPullId}/`),
+    live: games.filter(game => game.state === "live"),
+    copies: await copiesOf(tx, userId),
   };
+}
+
+const CUSTODIAN = "ruken-custodian";
+/** Someone may be in the middle of a game on files that were replaced since they pressed Play. Their pass opens those for a day. */
+const stillPlayed = (now: Date) => ({ some: { expiresAt: { gt: now } } }) satisfies Prisma.PlayPassListRelationFilter;
+const LEFT_MS = 7 * 86_400_000;
+
+/**
+ * Hands `clear` the folders to keep of a leaving maker's game that stays up: the files players have, those of each version they can pick
+ * included, and those someone still plays, which `leftVersions` finds later. The game is held until `clear` ends, so no other version becomes the one players have meanwhile, and Play
+ * goes on working. A game that
+ * came off Ruken since is left for `finishDeletion`, which sends it to the next run.
+ */
+export const clearVersions = (prisma: AccountDatabase, { id, publicId }: { id: string; publicId: string }, now: Date, clear: (keep: ReadonlySet<string>) => Promise<void>) => prisma.$transaction(async tx => {
+  // A new pass names the game, so FOR UPDATE would make everyone who presses Play wait for the bucket.
+  await tx.$queryRaw`SELECT id FROM "Game" WHERE id = ${id} FOR NO KEY UPDATE`;
+  const game = await tx.game.findUniqueOrThrow({ where: { id }, select: { state: true, livePullId: true,
+    pulls: { where: { OR: [{ liveForEdition: { isNot: null } }, { OR: [{ version: { isNot: null } }, { editionId: { not: null } }], playPasses: stillPlayed(now) }] }, select: { id: true } } } });
+  if (game.state !== "live" || !game.livePullId) return;
+  const others = game.pulls.map(pull => pull.id).filter(pull => pull !== game.livePullId);
+  // `leftVersions` looks for a week from here. An earlier run may have marked them long ago, or not at all.
+  await tx.gameVersion.updateMany({ where: { pullId: { in: others } }, data: { goneAt: now } });
+  await clear(new Set([game.livePullId, ...others].map(pull => `files/${publicId}/${pull}/`)));
+}, { maxWait: 10_000, timeout: 60_000 });
+
+/**
+ * The folders of versions that went with their maker while someone still played them, now that nobody does. Each is answered for a week, so
+ * a run that fails is made up for. Only a version marked as gone is, so none that an account left behind before that was kept here. The files
+ * of one players pick from have no such mark: the last pass to play them says when somebody was done with them.
+ */
+export async function leftVersions(prisma: AccountDatabase, now: Date): Promise<string[]> {
+  const pulls = await prisma.gamePull.findMany({
+    where: { liveFor: null, liveForEdition: null, game: { makerUserId: CUSTODIAN }, NOT: { playPasses: stillPlayed(now) },
+      OR: [{ version: { goneAt: { gte: new Date(+now - LEFT_MS) } } }, { editionId: { not: null }, playPasses: { some: { expiresAt: { gte: new Date(+now - LEFT_MS) } } } }] },
+    select: { id: true, game: { select: { publicId: true } } },
+  });
+  return pulls.map(({ id, game }) => `files/${game.publicId}/${id}/`);
 }
 
 /**
@@ -1233,11 +1418,12 @@ class HarmWaits extends Error {}
 /**
  * Finishes one deletion. Answers false when another run claimed it first, or if `closeMoney` says they have to wait for money after all, and "waits" on
  * `HarmWaits`: the hourly job opens that case, and the next run goes on. Neither keeps anything. Someone who waits for both answers false.
- * `cleared` is the removed games `leaveGames` answered, whose files are gone. It throws, and keeps nothing, if another game is off Ruken by now.
+ * `cleared` is the removed games `leaveGames` answered, whose files are gone. It throws, and keeps nothing, if another game is off Ruken by
+ * now, or more copies of files have landed than the `copies` there were then.
  */
 export function finishDeletion(
   prisma: AccountDatabase, id: string, userId: string, now: Date, secret: string, cleared: readonly string[],
-  closeMoney: (tx: AccountTx, userId: string) => Promise<boolean>,
+  closeMoney: (tx: AccountTx, userId: string) => Promise<boolean>, copies?: number,
 ): Promise<boolean | "waits"> {
   const removed = removedGames(userId);
   return prisma.$transaction(async (tx) => {
@@ -1274,6 +1460,8 @@ export function finishDeletion(
     // Staff can take a live game down after the games were marked, and then its files are still there. The next run deletes them.
     const off = await tx.game.findMany({ where: removed, select: { publicId: true } });
     if (off.some(({ publicId }) => !cleared.includes(publicId))) throw new Error("A game came off Ruken during its maker's purge");
+    // A copy that was under way can land after the game's folder was emptied. The next run deletes it.
+    if (copies !== undefined && await copiesOf(tx, userId) !== copies) throw new Error("New files came during their maker's purge");
     // What staff decided about the person, and their own time on staff. A hold names its strike, so it goes first.
     // BannedPhone, StaffRecord, AiCall, StaffNote, StaffAsk and StaffLookOver stay: they hold opaque ids at most, and
     // the ban and the record must outlive the account.
@@ -1326,6 +1514,7 @@ export function finishDeletion(
     await tx.session.deleteMany({ where: { userId } });
     await tx.computerKey.deleteMany({ where: { userId } });
     await tx.computerSignIn.deleteMany({ where: { userId } });
+    await dropHelperKeys(tx, userId);
     await tx.ageCheckAttempt.deleteMany({ where: { userId } });
     await tx.playerAchievement.deleteMany({ where: { userId } });
     await tx.playerStat.deleteMany({ where: { userId } });
@@ -1361,6 +1550,7 @@ export function finishDeletion(
     // Which texts they asked for, and where they said STOP. What we texted (`TextSent`) stays: it holds no number.
     await tx.textChoice.deleteMany({ where: { userId } });
     await tx.textStop.deleteMany({ where: { userId } });
+    await tx.makerNotices.deleteMany({ where: { userId } });
     await tx.makerFollow.deleteMany({ where: { OR: [{ followerId: userId }, { makerId: userId }] } });
     // The games the person sent and was sent: every row names the account.
     await tx.gameSend.deleteMany({ where: { OR: [{ fromId: userId }, { toId: userId }] } });
@@ -1377,8 +1567,10 @@ export function finishDeletion(
     const theirs = { game: { makerUserId: userId } };
     await tx.extraDraft.deleteMany({ where: theirs });
     await tx.achievementDraft.deleteMany({ where: theirs });
+    await tx.languageDraft.deleteMany({ where: theirs });
     await stopSelling(tx, userId, now);
     await tx.gameSignal.updateMany({ where: theirs, data: { stopped: true } });
+    await settleEditions(tx, userId, now);
     await takeGamesOff(tx, userId);
     await forgetCodes(tx, { userId, email, phoneNumber }, secret);
     await tx.user.update({
@@ -1415,7 +1607,7 @@ async function takeGamesOff(
 ): Promise<void> {
   const live = { makerUserId: userId, state: "live" as const };
   if (await tx.game.count({ where: live })) {
-    const id = "ruken-custodian";
+    const id = CUSTODIAN;
     await tx.user.upsert({
       where: { id }, update: {}, create: { id, name: "Ruken", email: "custodian@test.ruken.invalid" },
     });

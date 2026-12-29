@@ -66,8 +66,9 @@ model User {
   textsSent        TextSent[]
   textChoices      TextChoice[]
   textStops        TextStop[]
+  makerNotices     MakerNotices?
   computerKeys     ComputerKey[]
-  computerSignIns  ComputerSignIn[]
+  computerSignIns  ComputerSignIn[] @relation("ComputerSignInUser")
 
   // The membership feature's tables point at a person; they are declared in membership.prisma.
   billingCustomer         BillingCustomer?
@@ -94,6 +95,16 @@ model User {
   gameEdits     GameEdit[]     @relation("GameEditBy")
   ownerAsks     OwnerAsk[]     @relation("OwnerAskBy")
   ownerAnswers  OwnerAsk[]     @relation("OwnerAskBack")
+
+  // What they changed in games, and the keys that act for them; declared in history.prisma.
+  gameChanges    GameChange[]     @relation("GameChangeBy")
+  gameChangeOks  GameChange[]     @relation("GameChangeOk")
+  helperKeys     HelperKey[]      @relation("HelperKeyOf")
+  helpersFor     HelperKey[]      @relation("HelperKeyFor")
+  helperSignIns  ComputerSignIn[] @relation("HelperSignIn")
+  helperSignFor  ComputerSignIn[] @relation("HelperSignInFor")
+  githubSend     GitHubSend?      @relation("GitHubSendFor")
+  githubSendsSet GitHubSend[]     @relation("GitHubSendBy")
 
   // What GitHub said this person can reach; declared in games.prisma.
   githubInstallations GitHubInstallation[]
@@ -396,10 +407,19 @@ model ComputerSignIn {
   answer           String?
   expiresAt        DateTime @db.Timestamptz
   createdAt        DateTime @default(now()) @db.Timestamptz
+  /// A Yes with a role makes a key that does only that (`HelperKey`): who said it, for which maker, and the role. `answer` is "role" then and
+  /// `userId` stays null, so the Worker before it gives out no key that may do everything. SQL: CHECK "ComputerSignIn_role_check".
+  helperOfId       String?
+  makerId          String?
+  role             StudioRole?
+  edits            Boolean  @default(false)
 
-  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user     User? @relation("ComputerSignInUser", fields: [userId], references: [id], onDelete: Cascade)
+  helperOf User? @relation("HelperSignIn", fields: [helperOfId], references: [id], onDelete: Cascade)
+  maker    User? @relation("HelperSignInFor", fields: [makerId], references: [id], onDelete: Cascade)
 
   @@index([expiresAt])
+  @@index([helperOfId])
 }
 
 /// SQL checks the two-letter country code, the E.164 number and the address, and that a row has one of the two. A row goes once its one text or email has been sent, and when

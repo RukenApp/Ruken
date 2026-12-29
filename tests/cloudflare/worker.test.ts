@@ -78,6 +78,8 @@ describe("cloudflare/worker.ts", () => {
       ["http://ruken.internal/jobs/payouts", "POST", "Bearer example"],
       ["http://ruken.internal/jobs/creators", "POST", "Bearer example"],
       ["http://ruken.internal/jobs/texts", "POST", "Bearer example"],
+      ["http://ruken.internal/jobs/notices", "POST", "Bearer example"],
+      ["http://ruken.internal/jobs/github", "POST", "Bearer example"],
       ["http://ruken.internal/jobs/help-chats", "POST", "Bearer example"],
       ["http://ruken.internal/jobs/staff-ai", "POST", "Bearer example"],
       ["http://ruken.internal/jobs/look-posts", "POST", "Bearer example"],

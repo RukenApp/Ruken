@@ -11,6 +11,7 @@ import { setLimit } from "../../../src/features/people/people.ts";
 import { ownedCodes, storeOf, tileOf } from "../../../src/features/store/store.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { words as w } from "../../../src/lib/words/store/en.ts";
+import * as languages from "../../../src/features/languages/languages.ts";
 import { GET as extras } from "../../../src/routes/api/games/[slug]/extras/+server.ts";
 import * as buying from "../../../src/routes/api/buying.server.ts";
 import { load as gameLoad } from "../../../src/routes/g/[slug]/+page.server.ts";
@@ -238,6 +239,31 @@ it("says the store didn't load, and the rest of the game page is as it was", () 
     expect(page.reviews).not.toBeNull();
     expect(await storeLoad(event)).toMatchObject({ store: { state: "failed" } });
     expect(broken).toHaveBeenCalledTimes(2);
+  } finally { broken.mockRestore(); }
+}));
+
+it("says what a game sells in the player's language, over the game too, and in English when that can't be read", () => inside(async () => {
+  const over = async (accept: string, cookie?: string) => {
+    const request = new Request("https://ruken.test/api/games/" + slug + "/extras", { headers: { "accept-language": accept } });
+    const answer = await extras({ request, params: { slug }, cookies: { get: () => cookie }, locals: { viewer, root: { auth: { production: false } } } } as never);
+    return (await answer.json()).pass as object;
+  };
+  const says = { name: "Pass de la saison 2", in: "fr" };
+  expect(await over("fr-CA,en;q=0.5")).toMatchObject(says);
+  expect(await over("en", "fr")).toMatchObject(says);
+  // Ruken's own words stay English, which is all it has.
+  const page = async () => (await storeLoad({ url: new URL("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game: await gamePage(slug, viewer), languages: ["en"] }),
+    request: new Request("https://ruken.test/g/" + slug, { headers: { "accept-language": "fr" } }), cookies: { get: () => undefined },
+    locals: { viewer, root: { auth: { production: false } } } } as never) as { store: object }).store;
+  expect(await page()).toMatchObject({ pass: says });
+  const english = await over("en");
+  expect(english).toMatchObject({ name: "Season 2 pass" });
+  expect(english).not.toHaveProperty("in");
+
+  const broken = spyOn(languages, "spokenFor").mockRejectedValue(new Error("no answer"));
+  try {
+    expect(await over("fr")).toMatchObject({ name: "Season 2 pass" });
+    expect(await page()).toMatchObject({ state: "ready", pass: { name: "Season 2 pass" } });
   } finally { broken.mockRestore(); }
 }));
 

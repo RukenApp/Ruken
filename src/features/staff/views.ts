@@ -19,7 +19,7 @@ type Kind = "game" | "back" | "update";
 export interface Queue {
   now: number;
   waiting: { game: string; name: string; maker: string; kind: Kind; since: string; flagged: boolean; seen?: Seen }[];
-  /** The extras and achievements that wait too, after the games. */
+  /** The extras, achievements and versions that wait too, after the games. */
   listings: WaitingListing[];
   week: { day: string; taken: number; seats: number };
 }
@@ -34,8 +34,8 @@ export interface Media {
 }
 /** A game on its case, where this person may lock a clip or a picture of it, or not. `locks`: staff can lock those at all. */
 interface InGame extends Media { lock: MayLock; locks: boolean }
-/** An extra or an achievement that waits. `pictures` has each picture of the extra once, though a change can keep the one it has. */
-export type Listing = ListingToCheck & Omit<InGame, "clips"> & { own: Own };
+/** An extra, an achievement or a version that waits. `pictures` has each picture of the extra once, though a change can keep the one it has. */
+export type Listing = ListingToCheck & Omit<InGame, "clips"> & { own: Own; /** What a machine found in the files of a version. */ findings?: string[] };
 /** One clip or picture that somebody is about to lock, for the card that asks. `go` locks it, and `back` is the card closed. */
 export interface LockAsk { about: string; go: () => void; back: () => void }
 export interface Review extends InGame {

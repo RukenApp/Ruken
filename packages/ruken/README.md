@@ -54,6 +54,11 @@ sending with `set moon-run address new-address`. For online play choose
   be up to 500 MB. For a live game, `update moon-run` then sends it for review.
 - `versions moon-run` lists every version you sent. `versions use moon-run 1.3` gives players that one again, or a newer
   one they had, right away.
+- Run `picks moon-run` to see the versions players pick from, beside the one for everyone. Add one with
+  `picks add moon-run "Uncensored version" --says "More blood and scarier bosses" --grown-ups yes`. The code it answers
+  with names it from then on: give it files with `picks files moon-run uncensored-version maker/moon --branch uncensored`
+  or a .zip, say what's in it with `picks content`, then `picks send moon-run uncensored-version`. A person at Ruken looks at
+  each one before players get it, and again when you change it. `picks throw-away` asks for its code first.
 - Run `clips moon-run upright` or `pictures moon-run` to see positions, starting
   at 0. Use `clips remove moon-run upright 1` or `pictures remove moon-run 2`.
   The original `video moon-run wide movie.mp4` replaces the first wide clip.
@@ -99,6 +104,13 @@ sending with `set moon-run address new-address`. For online play choose
   have it keep it, nobody new can earn it, and you can't bring it back. If you have a
   change to it, that is deleted too.
 
+- Run `languages moon-run` to see which languages your game's page is in. `languages add moon-run fr` adds French. Where
+  our AI can, it writes a first try. `languages show moon-run fr` gives each line a number. Write one with
+  `languages say moon-run fr 3 "Attrape 100 pièces"`, and say that lines you read are right with
+  `languages looks-right moon-run fr 1 2`. Once every line was looked at, `languages send moon-run fr` sends it for a
+  check. When you write an update, an extra or an achievement, players read it in English until you add its line and
+  send the language again. `languages take-off moon-run fr` takes it off your page and keeps what you wrote.
+
 - Run `kit moon-run` to see the stats and events your game reports for Numbers in Studio. A stat is a player's best
   score or time: `kit add moon-run stat "Best time" --better lower`. Without `--better lower`, higher is better. An
   event is something that happens: `kit add moon-run event "Level 3 done"`. Its code works as an extra's does, but it
@@ -117,7 +129,21 @@ sending with `set moon-run address new-address`. For online play choose
   `team invite leo edit` so Leo can change your game pages too, `team take-back leo` before Leo says yes, and `team remove leo`. Start a studio, make someone an Owner or leave on ruken.io.
 - What someone who can edit changes waits for an Owner. They run `send moon-run` to ask. An Owner runs `changes` to see
   what waits, `changes moon-run` to read it, then `changes ok moon-run`, or `changes send-back moon-run "Say why"`.
+- `notices` shows what Ruken emails you about, and `notices set reviews off` turns one off.
 - Run `invites` to see which studios asked you onto their team. Answer with `invites yes pixelfern` or `invites no pixelfern`.
+
+- Run `history` to see what changed in your games and who did it, or `history moon-run` for one game. Lines that can be
+  undone start with a number: an Owner runs `history undo 12`. We keep each change for a year.
+
+## Let an AI helper or a script act for you
+
+- Run `npx @ruken/cli sign-in` on the computer it's on. On the page where you press Yes you pick what it can do: everything you
+  can, or one role for the studio you work in. Then paste `npx @ruken/cli mcp` where your AI helper adds tools.
+- Run `keys` to see your keys for the studio you work in. `keys make "Build computer" --role edit` makes one and shows it once.
+  The role is `edit` or `numbers`. Make a key that can do everything an Owner can on ruken.io/make/studio/keys.
+  Put the key in `RUKEN_KEY` where your script runs. `keys remove "Build computer"` ends it right away.
+- A key with a role works for one studio, or for your own games. In your own games a key that can edit changes them, and
+  you send the change for a check yourself.
 
 ## See your money
 

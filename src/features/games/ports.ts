@@ -73,6 +73,8 @@ export interface GameStore extends AgreementStore {
   discardHeld(id: string, keepWho?: boolean): Promise<string[]>;
   /** Writes down who changed these parts of a live game, when a studio made it. */
   credit(id: string, parts: readonly Part[], at: Date): Promise<void>;
+  /** An undo put back what this part said before a line. It counts as changed by whoever wrote that then. */
+  creditBack(game: Pick<MakerGame, "id" | "makerUserId">, line: import("./history.ts").Undoing, part: Part, at: Date): Promise<void>;
   /** Forgets who changed these parts, or all of them, as nothing in them waits any more. */
   uncredit(id: string, parts?: readonly Part[]): Promise<void>;
   /** Asks an Owner to say yes to what waits in a game. The newest ask stands. */
@@ -80,6 +82,19 @@ export interface GameStore extends AgreementStore {
   /** An Owner sends it back with why. False when nobody asks now. */
   sendBackAsk(id: string, words: string, at: Date): Promise<boolean>;
   dropAsk(id: string): Promise<void>;
+  /** Writes down what differs in a game after one thing was done to it, for its history (`noteGame`). */
+  noted(was: MakerGame, now: MakerGame, at: Date, how?: { threw?: boolean; undoesId?: number }): Promise<void>;
+  /** Writes these lines down as they are. */
+  notedLines(game: Pick<MakerGame, "id" | "makerUserId">, lines: readonly import("./history.ts").Line[], at: Date): Promise<void>;
+  /** It was sent for a check, with these files when they are new. Whoever sent it said yes to what others changed. */
+  notedSent(game: Pick<MakerGame, "id" | "makerUserId">, newPullId: string | null, at: Date): Promise<void>;
+  /** What waited in it was thrown away. */
+  notedThrown(id: string, at: Date): Promise<void>;
+  /** Players got all that waited in it. */
+  notedOut(id: string, at: Date): Promise<void>;
+  /** A line of its history, and whether nothing has been changed there since. */
+  lineOf(gameId: string, id: number): Promise<{ line: import("./history.ts").Undoing; newest: boolean } | null>;
+  undid(id: number, at: Date): Promise<void>;
   /** Whether an Owner is asked about a game, or something waits in it that they didn't change themselves. Never for a maker's own game. */
   othersWork(id: string): Promise<boolean>;
   pullIds(gameId: string): Promise<string[]>;
@@ -89,6 +104,8 @@ export interface GameStore extends AgreementStore {
   versionLive(gameId: string, pullId: string, at: Date, rated: import("./versions.ts").Rated): Promise<void>;
   versionNamed(gameId: string, pullId: string, name: string): Promise<void>;
   versionsGone(gameId: string, at: Date): Promise<void>;
+  /** No version players pick from waits for a check any more, as the game is off Ruken. */
+  versionsUnsent(gameId: string): Promise<void>;
   versions(gameId: string): Promise<import("./versions.ts").Sent>;
 }
 

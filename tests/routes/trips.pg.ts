@@ -48,10 +48,10 @@ const root = {
 type Load = (event: never) => unknown;
 
 /** Opens a page as SvelteKit does: who is asking first, then every part of the page side by side. */
-async function open(path: string, signedIn: boolean, frames: Load[], page: Load, params = {}) {
+async function open(path: string, signedIn: boolean, frames: Load[], page: Load, params = {}, language = "en") {
   const jar = new Map<string, string>();
   if (signedIn) jar.set(cookiePolicy(baseURL).sessionCookieName, encodeURIComponent(token + "." + await makeSignature(token, secret)));
-  const headers = new Headers({ cookie: [...jar].map((pair) => pair.join("=")).join("; "), "accept-language": "en" });
+  const headers = new Headers({ cookie: [...jar].map((pair) => pair.join("=")).join("; "), "accept-language": language });
   const cookies = { get: (name: string) => jar.get(name), set() {}, delete() {} };
   const closing: Promise<unknown>[] = [];
   let answer: Record<string, unknown> = {};
@@ -64,7 +64,11 @@ async function open(path: string, signedIn: boolean, frames: Load[], page: Load,
       locals.staff = await staffOf(locals.viewer as never, cookies, false) as never;
       const event = { locals, params, cookies, request: new Request(baseURL + path, { headers }), url: new URL(baseURL + path),
         depends() {}, setHeaders() {}, isDataRequest: true };
-      const above = frames.map((frame) => Promise.resolve(frame(event as never)));
+      const above: Promise<unknown>[] = [];
+      for (const frame of frames) {
+        const over = [...above];
+        above.push(Promise.resolve(frame({ ...event, parent: async () => Object.assign({}, ...await Promise.all(over)) } as never)));
+      }
       const parent = async () => Object.assign({}, ...await Promise.all(above));
       answer = { ...await parent(), ...await page({ ...event, parent } as never) as object };
       return new Response();
@@ -75,8 +79,8 @@ async function open(path: string, signedIn: boolean, frames: Load[], page: Load,
 }
 
 const openFeed = (signedIn: boolean) => open("/feed", signedIn, [everyPage as Load], feed as Load);
-const openGame = (signedIn: boolean, slug = "test-bloom") =>
-  open("/g/" + slug, signedIn, [everyPage as Load, gameFrame as Load], gamePage as Load, { slug });
+const openGame = (signedIn: boolean, slug = "test-bloom", language?: string) =>
+  open("/g/" + slug, signedIn, [everyPage as Load, gameFrame as Load], gamePage as Load, { slug }, language);
 
 test.each([["signed out", false, 4], ["signed in", true, 16]] as const)("the feed, %s", async (_, signedIn, most) => {
   const { trips, answer } = await openFeed(signedIn);
@@ -93,5 +97,11 @@ test.each([["signed out", false, 18], ["signed in", true, 27]] as const)("a game
 test.each([["signed out", false, 18], ["signed in", true, 27]] as const)("the page of a game with a store, %s", async (_, signedIn, most) => {
   const { trips, answer } = await openGame(signedIn, "test-store-frog");
   expect(answer).toMatchObject({ signedIn, game: { state: "ready" }, storeTile: { state: "ready", pass: { code: "season-2-pass" } } });
+  expect(trips).toBe(most);
+});
+
+test.each([["signed out", false, 18], ["signed in", true, 27]] as const)("the same page in the language its maker added, %s", async (_, signedIn, most) => {
+  const { trips, answer } = await openGame(signedIn, "test-store-frog", "fr");
+  expect(answer).toMatchObject({ signedIn, game: { state: "ready", about: expect.stringContaining("Traverse la mare en sautant."), aboutIn: "fr" }, storeTile: { state: "ready", pass: { code: "season-2-pass", name: "Pass de la saison 2" } } });
   expect(trips).toBe(most);
 });
