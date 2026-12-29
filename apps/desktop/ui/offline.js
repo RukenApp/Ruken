@@ -15,10 +15,10 @@ function show(state) {
   still.textContent = state === "still" ? words.still : "";
 }
 
-/** The page they were on, if it is Ruken's. Anything else goes to the front page. */
+/** The page they were on, if it is Ruken's. Anything else goes to the feed. */
 function back() {
   const last = new URLSearchParams(location.search).get("last") ?? "";
-  return URL.canParse(last) && new URL(last).origin === app.site ? last : app.site + "/";
+  return URL.canParse(last) && new URL(last).origin === app.site ? last : app.site + "/feed";
 }
 
 let trying = false;
