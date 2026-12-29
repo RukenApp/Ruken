@@ -2,7 +2,7 @@
 // this run asks for. It signs in to nothing. Run it on Windows, after `pnpm build --bundles nsis`.
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
 const HERE = resolve(import.meta.dirname, ".."), PORT = 9333, SITE = "https://ruken.io";
@@ -97,13 +97,16 @@ try {
   assert.equal(ended, false, "the first app ended");
   await picture("search");
 
-  // A file goes to Downloads, and a second one never over the first.
+  // A file goes to Downloads, and a second one never over the first. Windows picks the second name itself, "robots (1).txt".
   const downloads = join(process.env.USERPROFILE!, "Downloads");
-  for (const names of [["robots.txt"], ["robots (2).txt", "robots.txt"]]) {
+  for (const count of [1, 2]) {
     // A real press at the page's edge first: the web view asks before a page that nobody touched downloads a second file.
     for (const type of ["mousePressed", "mouseReleased"]) await ask("Input.dispatchMouseEvent", { type, x: 5, y: 300, button: "left", clickCount: 1 });
     await run(`(() => { const link = document.createElement("a"); link.href = "/robots.txt"; link.download = ""; document.body.append(link); link.click(); })()`);
-    await until(names.join(" and "), async () => readdirSync(downloads).filter(name => name.startsWith("robots")).sort().join() === names.join());
+    await until(`file ${count} in Downloads`, async () => {
+      const files = readdirSync(downloads).filter(name => name.startsWith("robots"));
+      return files.length === count && files.includes("robots.txt") && files.every(name => statSync(join(downloads, name)).size > 0);
+    });
   }
   assert.equal(await run("location.pathname"), "/search", "the page went away with the download");
 
