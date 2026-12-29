@@ -2,7 +2,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import Icon from "../../../lib/ui/Icon.svelte";
-  import SignInAskCard, { signInAhead } from "../../../lib/ui/SignInAskCard.svelte";
+  import SignInAskCard, { signInAtFirstSign } from "../../../lib/ui/SignInAskCard.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickPublicWords } from "../../../lib/words/public/index.ts";
   import LinkButton from "../LinkButton.svelte";
@@ -12,8 +12,8 @@
   let { pick, signedIn = false, why }: { pick: HomePick; signedIn?: boolean; why?: string } = $props();
   const words = getWords(), w = pickPublicWords(words.locale).home;
   let ask = $state(false);
-  // For a visitor, Play's card comes once the page is in.
-  $effect(() => { if (!signedIn) return signInAhead(); });
+  // For a visitor, Play's card comes at the first move on the page.
+  $effect(() => { if (!signedIn) return signInAtFirstSign(); });
 
   const play = $derived(resolve("/play/[slug]", { slug: pick.slug }));
   const back = $derived("next=" + encodeURIComponent(play));
