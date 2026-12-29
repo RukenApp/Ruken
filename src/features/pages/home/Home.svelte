@@ -142,4 +142,10 @@
   @media (max-width: 37.5rem) and (max-height: 46rem) and (orientation: portrait) {
     .none, .go { display: none; }
   }
+  /* Longer words take a line more, so they are smaller where Play would go off the first screen. */
+  @media (max-width: 37.5rem) and (max-height: 46rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+    header:not(:lang(en)) { gap: var(--space-2) var(--space-5); margin-bottom: calc(var(--space-4) - var(--site-gap)); }
+    h1:not(:lang(en)) { font-size: 1.625rem; }
+    .big:not(:lang(en)) { font-size: var(--text-md); }
+  }
 </style>

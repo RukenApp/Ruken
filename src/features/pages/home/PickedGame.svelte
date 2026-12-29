@@ -18,7 +18,7 @@
   const play = $derived(resolve("/play/[slug]", { slug: pick.slug }));
   const back = $derived("next=" + encodeURIComponent(play));
   // In the game page's own words, which always name the gamepad.
-  const plays = $derived(new Intl.ListFormat(words.locale).format([
+  const plays = $derived(new Intl.ListFormat(words.locale, { style: "narrow" }).format([
     words.gamePage.gamepad,
     ...(pick.controls.includes("touch") ? [words.gamePage.touch] : []),
     ...(pick.controls.includes("keyboard_mouse") ? [words.gamePage.keyboard] : []),

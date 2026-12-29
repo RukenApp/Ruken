@@ -98,6 +98,7 @@
   /* The small card. Its rows are lower, and Save and the link share one, so most of the page stays in sight. */
   .beside { width: 100%; max-height: calc(100dvh - 2 * var(--space-3)); gap: 0.625rem; padding: 1.25rem; border: var(--line) solid var(--felt-raised); border-radius: var(--radius-card-beside); }
   .beside h2 { font-size: var(--title-sm); }
+  .beside p { text-wrap: pretty; }
   .beside .switches { grid-template-columns: minmax(0, 1fr); }
   .beside .switches :global([role="switch"]) { min-height: var(--target); }
   .beside .switches :global(small) { text-wrap: balance; }
