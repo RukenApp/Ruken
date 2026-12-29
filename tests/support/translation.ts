@@ -78,7 +78,7 @@ const numbers = (line: string) => (line.match(/\d+(?:[.,'’\s\u00a0\u202f]\d+)*
   const parts = whole.replace(/[.,'’\s\u00a0\u202f](?=\d{3}(?!\d))/g, "").match(/\d+/g) ?? [];
   return parts.map((part, i) => String(Number(cents && i === parts.length - 1 ? `${part}.${cents}` : part)));
 });
-const DOLLARS = /\$|dollar|dólar|долл|ドル|달러|美元/i, OTHER_MONEY = /[€£¥₽₩円]|(?<!美)元|\d\s?원|\b(?:euros?|reais|pesos?)\b|руб/i;
+const DOLLARS = /\$|dollar|dólar|долл|ドル|달러|美元/i, OTHER_MONEY = /[€£¥₽₩円]|\b(?!US)[A-Z]{1,2}\$|\d\s?(?:元|원|euros?\b|reais\b|pesos?\b|руб)/i;
 /** English that says a small number without its digits. */
 const SMALL = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|once|twice|first|second|third|both|half|double|every|an? (?:second|minute|hour|day|week|month|year|time))\b/i;
 const TRADITIONAL = /[們說對時會過還這裡麼變儲遊戲開關點擊選擇請檔連結設]/, SIMPLIFIED = /[们这么说时变戏开关击选择请设为]/;
@@ -98,7 +98,7 @@ function wrongWith(english: string, line: string, given: readonly unknown[], lan
   const counted = given.filter(one => typeof one === "number"), small = counted.some(one => one <= 2 || one >= 3600) ? ["0", "1", "2"] : [], said = numbers(line), first = numbers(english);
   for (const number of new Set(first)) if (!said.includes(number) && !small.includes(number)) wrong.push(`leaves out the number ${number}`);
   // English spells small numbers out ("two days") where others write them.
-  for (const number of new Set(said)) if (!first.includes(number) && !(Number(number) <= 12 && SMALL.test(english)) && !small.includes(number)) wrong.push(`has a number English doesn't, ${number}`);
+  for (const number of new Set(said)) if (!first.includes(number) && !(Number(number) <= 12 && SMALL.test(english)) && !(number === "1" && /\ban?\b/i.test(english)) && !small.includes(number)) wrong.push(`has a number English doesn't, ${number}`);
   if (/\$\d/.test(english) && (!DOLLARS.test(line) || OTHER_MONEY.test(line))) wrong.push("doesn't say dollars");
   if (language.code === "zh-Hans" && TRADITIONAL.test(line)) wrong.push("is in traditional letters");
   if (language.code === "ja" && SIMPLIFIED.test(line)) wrong.push("is in Chinese letters");

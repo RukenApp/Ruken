@@ -68,6 +68,7 @@ describe("the checks", () => {
     ["another price", { price: "Ça coûte 1 234,00 $." }, "x:price leaves out the number 1234.5 (\"Ça coûte 1 234,00 $.\")"],
     ["a price without its point", { nine: "Ça coûte 999 $" }, "x:nine leaves out the number 9.99 (\"Ça coûte 999 $\")"],
     ["another currency", { nine: "Ça coûte 9,99 €" }, "x:nine doesn't say dollars (\"Ça coûte 9,99 €\")"],
+    ["Brazil's currency", { nine: "Ça coûte R$ 9,99" }, "x:nine doesn't say dollars (\"Ça coûte R$ 9,99\")"],
     ["a number made up", { save: "Enregistrer 10" }, "x:save has a number English doesn't, 10 (\"Enregistrer 10\")"],
     ["a number that isn't there", { save: "Enregistrer 30" }, "x:save has a number English doesn't, 30 (\"Enregistrer 30\")"],
     ["a link left out", { link: "Lis d'abord l'aide." }, "x:link leaves out https://ruken.io/help (\"Lis d'abord l'aide.\")"],
@@ -105,12 +106,16 @@ describe("the checks", () => {
     expect([
       said("fr", "Back to the feed", "Retour au fil"), said("fr", "Makers and players", "Les autrices et les joueuses"), said("ru", "Play with your friends", "Играйте с друзьями"),
       said("ru", "Makers", "Авторам"), said("es", "Makers", "Autores"), said("pt-BR", "Reviews", "Avaliações"), said("fr", "Clips", "Clips"), said("es", "Feed", "Feed"),
-    ]).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+      said("pt-BR", "Repost", "Repostar"), said("es", "It costs $9.99", "Cuesta US$ 9.99"),
+    ]).toEqual([0, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   });
 
   it("read an address up to where it ends, and names of programs as they are", () => {
     const ja = (from: string, line: string) => wrongIn("x", { a: from }, { a: line }, new Map(), { code: "ja", terms: termsIn(doc, "ja") });
     expect(ja("Your page is now ruken.io/@leo.", "ruken.io/@leoがあなたのページになりました。")).toEqual([]);
+    expect(ja("Your $5 goes back to your card", "5ドルは元のカードに戻ります")).toEqual([]);
+    expect(ja("LIVE", "ライブ")).toEqual([]);
+    expect(ja("Pick a game", "ゲームを1つ選んでください")).toEqual([]);
     expect(ja("Open Build Settings in Unreal Engine on Windows", "WindowsのUnreal Engineで「Build Settings」を開きます")).toEqual([]);
   });
 

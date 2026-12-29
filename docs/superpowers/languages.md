@@ -40,7 +40,7 @@ One word for one thing, everywhere. The test reads this table: a line whose Engl
 | review | reseña | avaliaç(ão) | レビュー | 리뷰 | 评价 | avis | отзыв() |
 | achievement | logro | conquista | 実績 | 업적 | 成就 | succès | достижени(е) |
 | wishlist | lista de deseos | lista de desejos | ほしいものリスト | 위시리스트 | 愿望单 | liste de souhaits | спис(ок) желаний |
-| repost | repost | repost | リポスト | 리포스트 | 转发 | repost | репост() |
+| repost | repost() | repost() | リポスト | 리포스트 | 转发 | repost() | репост() |
 | playtester | tester | testador() | テストプレイヤー | 플레이테스터 | 测试者 | testeu(r) | тестировщик() |
 | membership | membresía | assinatura | メンバーシップ | 멤버십 | 会员 | abonnement | подписк(а) / подписок |
 | payday | día de pago | dia de pagamento | 支払日 | 지급일 | 付款日 | jour de paiement | день выплат(ы) / дн(я) выплат(ы) |

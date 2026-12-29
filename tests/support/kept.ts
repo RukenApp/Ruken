@@ -5,5 +5,5 @@ const NAMES = "Ruken|Coinflow|Twilio|Didit|Discord|GitHub Desktop|GitHub|Git|Ste
 export const KEPT = new RegExp([
   String.raw`https?:\/\/[\w\-./@#?=&%:~]+`, String.raw`\bruken\.io(?:\/[\w\-./@#?=&%]*)?`, String.raw`[\w.+-]+@[\w-]+\.[\w.]+`,
   String.raw`npx @ruken\/cli(?: [a-z]+)*`, String.raw`\/[a-z]+\/[a-z/]+`, String.raw`\B\.[a-z]{2,5}\b`, String.raw`\b[\w-]+\.(?:html|zip|exe|json|png)\b`,
-  String.raw`\b(?:${NAMES})\b`, String.raw`\b[A-Z][A-Z0-9]{2,}\b`,
+  String.raw`\b(?:${NAMES})\b`, String.raw`\b(?!LIVE\b)[A-Z][A-Z0-9]{2,}\b`,
 ].join("|"), "g");

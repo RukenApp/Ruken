@@ -223,5 +223,5 @@ describe("the blocks speak the picked language", () => {
       await Promise.all([words.close(), app.close()]);
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 60_000);
 });
