@@ -1471,6 +1471,19 @@ it("takes one answer at a time for a live game from before the questions, and sa
   expect((await game()).body.missing).toContain("pictures");
   await added(2);
   expect((await game()).body.missing).not.toContain("pictures");
+  // Once sent, what waits stays whole until a person has looked at it.
+  const clip = (at: string, encodedAt: Date | null) => ({ gameId, shape: "wide" as const, position: 0, key: `clips/oldfloorab/wide-${at.repeat(16)}.mp4`, contentType: "video/mp4", bytes: 1, durationMs: 20_000, ladder: encodedAt ? [360] : [], encodedAt });
+  await db.prisma.gameHeldClip.create({ data: clip("b", new Date()) });
+  await db.prisma.game.update({ where: { id: gameId }, data: { pendingSince: new Date() } });
+  const drop = async (path: string) => (await dispatch(new Request(url + path, { method: "DELETE", headers: { authorization } }))).status;
+  expect(await drop("/pictures/1")).toBe(400);
+  expect(await drop("/waiting/wide")).toBe(400);
+  await added(3);
+  expect(await drop("/pictures/1")).toBe(200);
+  await db.prisma.gameClip.create({ data: clip("c", new Date()) });
+  expect(await drop("/waiting/wide")).toBe(200);
+  expect(await db.prisma.game.findUniqueOrThrow({ where: { id: gameId } })).toMatchObject({ pendingSince: expect.any(Date) });
+  await db.prisma.game.update({ where: { id: gameId }, data: { pendingSince: null } });
   // A rating that says something else than the answers leaves the content to answer again.
   expect((await game("PATCH", { content: Object.fromEntries(Object.keys(CONTENT).map(topic => [topic, "none"])) })).status).toBe(200);
   expect((await game()).body.missing).not.toContain("content");

@@ -160,8 +160,13 @@ async function answer(store: GameStore, game: MakerGame, body: Record<string, un
 
 /** Looks whether a game is whole, so it can go to a person. Answers what is written down with it as it goes. */
 function whole(game: MakerGame, clock: Clock, live: boolean) {
-  const preview = { ...game, ...mergedAnswers(game), clipCount: game.clipCount + (game.heldClipCount ?? 0),
-    encodedClips: game.encodedClips + (game.heldEncodedClips ?? 0), pictures: game.pictures + (game.addedPictures ?? 0) };
+  const preview = { ...game, ...mergedAnswers(game) };
+  // Only a live game's yes puts its waiting clips and pictures where players see them.
+  if (live) {
+    preview.clipCount += game.heldClipCount ?? 0;
+    preview.encodedClips += game.heldEncodedClips ?? 0;
+    preview.pictures += game.addedPictures ?? 0;
+  }
   preview.hasFiles = hasFiles(preview, !!preview.newestPullId);
   const missing = firstUnanswered(preview);
   if (missing === "files") checkFiles(game);

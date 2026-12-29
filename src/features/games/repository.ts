@@ -671,6 +671,9 @@ const newsIn = ({ state }: MakerGame, posts: Awaited<ReturnType<ReturnType<typeo
   return { id: post.id, name: said.title, said, out: state === "live" && !post.waiting ? { title: post.title, body: post.body, picture: post.pictureKey } : null };
 });
 
+/** Whether a live game has the pictures and the clip it needs, counting those that wait. */
+const isPictured = (game: MakerGame) => game.pictures + (game.addedPictures ?? 0) >= 3 && game.encodedClips + (game.heldEncodedClips ?? 0) > 0;
+
 export function mediaRepository(client = prisma()) {
   return {
     forGame: (id: string) => mediaStore(client, id),
@@ -699,11 +702,15 @@ export function mediaRepository(client = prisma()) {
         });
         await store.credit(game.id, [part], at);
         if (game.state === "live") {
+          const after = (await store.gameForMaker(owner.slug, owner.makerUserId))!;
           // The last thing that waited can have been taken out just now.
-          if (!hasChanges((await store.gameForMaker(owner.slug, owner.makerUserId))!)) {
+          if (!hasChanges(after)) {
             await store.dropAsk(game.id);
             await store.uncredit(game.id);
             if (game.pendingSince) await store.save(game.id, { pendingSince: null, pendingPullId: null, toFix: [] });
+          } else if (game.pendingSince && isPictured(game) && !isPictured(after)) {
+            // What waits was sent as a whole, so it stays one until a person has looked at it.
+            throw new GameError(part === "pictures" ? words.media.keepPictures : words.media.keepClip);
           }
         }
         return result;
@@ -765,11 +772,11 @@ export async function hasPlayable(tx: Prisma.TransactionClient, id: string) {
   return !!await tx.game.count({ where: { id, OR: [{ livePullId: { not: null } }, waiting] } });
 }
 
-// The maker's list and single-game read use the same effective review, never a decision held for Friday.
 type Placed = readonly { position: number }[];
 /** How many of the pictures that wait go where a game has none now. The others take the place of one. */
 export const addedTo = (pictures: Placed, held: Placed) => held.filter(({ position }) => !pictures.some(one => one.position === position)).length;
 
+// The maker's list and single-game read use the same effective review, never a decision held for Friday.
 export function v1MakerGames(makerUserId: string, slug?: string) {
   const first = { where: { position: 0 }, select: { shape: true, bytes: true } };
   return prisma().game.findMany({

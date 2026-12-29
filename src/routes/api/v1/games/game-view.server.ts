@@ -9,12 +9,13 @@ const states = {
 };
 
 function answers(game: Game) {
+  const live = game.state === "live";
   const { rightAway, ...content } = (game.contentAnswers ?? {}) as Record<string, unknown>;
   return {
     contentAnswers: Object.keys(content).length ? content : null,
     releaseAnswered: !!rightAway || !!game.releasedAt || game.state !== "draft",
     hasFiles: hasFiles(game, game.pulls.length > 0),
-    encodedClips: game._count.clips + game._count.heldClips, pictures: game.pictures.length + addedTo(game.pictures, game.heldPictures),
+    encodedClips: game._count.clips + (live ? game._count.heldClips : 0), pictures: game.pictures.length + (live ? addedTo(game.pictures, game.heldPictures) : 0),
   };
 }
 
