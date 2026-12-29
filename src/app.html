@@ -3,6 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <!-- Ruken's own apps never show the front page. Gone before it is drawn, and with no "/" left behind for Back. -->
+    <script>
+      if (window.rukenApp && location.pathname === "/") location.replace("/feed");
+    </script>
     <link rel="icon" href="/icon-32.png" sizes="32x32" type="image/png" />
     <link rel="icon" href="/icon.png" sizes="460x460" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
