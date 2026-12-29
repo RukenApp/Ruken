@@ -2,7 +2,7 @@ import type { RequestEvent } from "@sveltejs/kit";
 import { COMPUTER_WORDS, keyPlays, type Viewer } from "../../../../features/accounts/accounts.ts";
 import { premiumAccess } from "../../../../features/membership/membership.ts";
 import { systemClock } from "../../../../lib/clock.ts";
-import { api, maker, problem, readJson } from "../api.server.ts";
+import { Answered, api, maker, problem, readJson } from "../api.server.ts";
 
 /** Why an answer was no, where the number alone would leave someone guessing. */
 export const refusals = {
@@ -25,18 +25,23 @@ const plain: Record<number, string> = {
   409: "That changed while you were busy. Try again.", 413: "That's too long.", 429: "Please wait and try again.",
 };
 
+/** The person a computer's own key is for, signed in as on the site, and the key. A key with a role never gets here (`keyMay`). */
+export async function signedIn(event: RequestEvent) {
+  const { service, personId, keyId, letInAt, scope } = await maker(event);
+  if (scope || !keyPlays(event.locals.root.auth.production, letInAt)) throw new Answered(problem(403, COMPUTER_WORDS.letInAgain));
+  const person = await service.playerOf(personId, keyId);
+  if (!person) throw new Answered(problem(401, COMPUTER_WORDS.signInAgain));
+  const viewer: Viewer = { ...person, isMember: premiumAccess(person.membership, systemClock.epochMs()) };
+  return { viewer, keyId };
+}
+
 /**
  * What a computer asks for its person as a player. It runs the site's own address with that person signed in, so each rule and limit is the
- * site's, and says a refusal in words. A key with a role never gets here (`keyMay`).
+ * site's, and says a refusal in words.
  */
 export function asPlayer(run: (event: never) => Response | Promise<Response>, says: Partial<Record<number, string>> = {}) {
   return api(async (event: RequestEvent) => {
-    const { service, personId, keyId, letInAt } = await maker(event);
-    const { locals, url } = event;
-    if (!keyPlays(locals.root.auth.production, letInAt)) return problem(403, COMPUTER_WORDS.letInAgain);
-    const person = await service.playerOf(personId, keyId);
-    if (!person) return problem(401, COMPUTER_WORDS.signInAgain);
-    const viewer: Viewer = { ...person, isMember: premiumAccess(person.membership, systemClock.epochMs()) };
+    const { viewer } = await signedIn(event), { locals, url } = event;
     // The site refuses a press from another page. A key is no cookie, so no other page can send one.
     const headers = new Headers(event.request.headers);
     headers.set("origin", url.origin);

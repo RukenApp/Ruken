@@ -85,6 +85,20 @@ export function staffDoor(root: Root, clock = systemClock) {
     /** The six numbers: the first ones finish set-up, and later ones sign in. */
     setUp: (viewer: Member, code: string) => rows.finishSetUp(viewer.userId, viewer.sessionId, code, root.staff.sealKey),
     code: (viewer: Member, code: string) => rows.signIn(viewer.userId, viewer.sessionId, code, root.staff.sealKey),
+    /**
+     * Runs one command typed on a computer that carries the person's own key, with six numbers of its own. Its staff session is over when
+     * the command is, so the key by itself never opens anything here.
+     */
+    async once<T>(member: { userId: string; sessionId: string }, code: string, run: (staff: Staff) => Promise<T>) {
+      const made = await rows.signIn(member.userId, member.sessionId, code, root.staff.sealKey, "sign_in.terminal");
+      if (made.outcome !== "in") return { no: made.outcome } as const;
+      try {
+        const staff = await rows.session(made.token, member, false);
+        return staff ? { done: await run(staff) } as const : { no: "refused" } as const;
+      } finally {
+        await rows.end(made.token);
+      }
+    },
     lostPhone: (userId: string) => rows.askLostPhone(userId),
     signOut: (staff: Staff) => rows.signOut(staff),
     resetOwner: () => rows.resetOwner(),
