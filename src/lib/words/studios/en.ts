@@ -90,8 +90,8 @@ export const words = {
     failed: "That didn't go through. Check your Wi-Fi or data, then try again.", signedOut: "You're signed out. Sign in and try again.",
   },
   cli: {
-    ownStudio: "You're working in your own studio, which has no team. Run npx ruken studios to see the others.", noStudio: "You can't work in a studio by that name. Run npx ruken studios to see yours.",
-    noInvite: "There's no invite from that studio. Run npx ruken invites to see yours.", noMember: "There's nobody by that name on the team, or you can't change them here.",
+    ownStudio: "You're working in your own studio, which has no team. Run npx @ruken/cli studios to see the others.", noStudio: "You can't work in a studio by that name. Run npx @ruken/cli studios to see yours.",
+    noInvite: "There's no invite from that studio. Run npx @ruken/cli invites to see yours.", noMember: "There's nobody by that name on the team, or you can't change them here.",
     badRole: "Someone you ask can see numbers, or edit. Make someone an Owner on ruken.io.",
     numbersOnly: "You can only see numbers in this studio. Ask an Owner to change something.", ownerOnly: "You can't do that in this studio. Ask an Owner.",
   },

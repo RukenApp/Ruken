@@ -3,7 +3,6 @@ import { historyOpen, isRole, mayPress } from "../../../../features/studios/stud
 import { systemClock } from "../../../../lib/clock.ts";
 import { pickHelperWords } from "../../../../lib/words/helpers/index.ts";
 import { pickHistoryWords } from "../../../../lib/words/history/index.ts";
-import { ago } from "../../../../lib/words/relative-time.ts";
 import { api, Answered, maker, problem, readJson } from "../api.server.ts";
 
 const w = pickHelperWords("en");
@@ -17,7 +16,7 @@ async function keysOf(event: RequestEvent) {
 }
 const said = (keys: Awaited<ReturnType<typeof keysOf>>["keys"]) => ({ none: w.cli.none, keys: keys.map(({ name, role, stopped, createdAt, lastUsedAt }) => {
   const now = systemClock.epochMs();
-  return { name, role: w.role[role], used: stopped ? w.page.stopped : lastUsedAt ? w.page.used(ago(now - +lastUsedAt)) : w.page.unused(ago(now - +createdAt)) };
+  return { name, role: w.role[role], used: stopped ? w.page.stopped : lastUsedAt ? w.page.used(w.ago(now - +lastUsedAt)) : w.page.unused(w.ago(now - +createdAt)) };
 }) });
 
 export const GET = api(async event => Response.json(said((await keysOf(event)).keys)));

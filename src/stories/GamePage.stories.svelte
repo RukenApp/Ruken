@@ -16,7 +16,7 @@
 
   const { Story } = defineMeta({ title: "Games/Game page" });
   const game: GamePage = {
-    state: "ready", name: "Orbit Hop", slug: "orbit-hop", maker: "Pixel Fern", signedIn: false, needsCheck: false,
+    state: "ready", name: "Orbit Hop", slug: "orbit-hop", maker: "Pixel Fern", signedIn: true, needsCheck: false, line: "Fall, catch, fall again.",
     about: "Guide your flying saucer through the falling stars. Can you catch ten in a row?",
     age: "age_7", marks: [], tags: ["Arcade", "Relaxing"], controls: ["gamepad", "touch", "keyboard_mouse"],
     players: ["Single player"], languages: ["English"], released: new Date("2026-12-01T18:00Z"), bytes: 6250000, week: 528,
@@ -73,7 +73,11 @@
 <Story asChild name="GamePageScreen out soon can-ask">{@render playtest("ask")}</Story>
 <Story asChild name="GamePageScreen asked">{@render playtest("asked")}</Story>
 <Story asChild name="GamePageScreen picked">{@render playtest("play")}</Story>
-<Story asChild name="GamePageScreen ready"><GamePageScreen {game} onback={() => {}} /></Story>
+<Story asChild name="GamePageScreen ready"><GamePageScreen {game} now={new Date("2026-12-11T12:00Z")} handle="pixelfern" onback={() => {}} /></Story>
+<Story asChild name="GamePageScreen signed out"><GamePageScreen game={{ ...game, signedIn: false }} handle="pixelfern" onback={() => {}} /></Story>
+<Story asChild name="GamePageScreen own"><GamePageScreen {game} own handle="pixelfern" onback={() => {}} /></Story>
+<Story asChild name="GamePageScreen own Wada"><GamePageScreen game={custom} own handle="pixelfern" onback={() => {}} /></Story>
+<Story asChild name="GamePageScreen hidden players"><GamePageScreen game={{ ...game, week: null }} handle="pixelfern" onback={() => {}} /></Story>
 <Story asChild name="GamePageScreen get help">
   <GamePageScreen game={{ ...game, signedIn: true }} onback={() => {}}>
     {#snippet help()}<Button variant="quiet">{pickGamePageWords("en").help(game.maker)}</Button>{/snippet}
@@ -117,7 +121,7 @@
 <Story asChild name="GamePageScreen report"><GamePageScreen game={{ ...game, signedIn: true }} initialReport={{ phase: "rest" }} /></Story>
 <Story asChild name="GamePageScreen custom report"><GamePageScreen game={{ ...custom, signedIn: true }}
   initialReport={{ phase: "rest", saved: { reason: "ads", note: "An ad after every level." } }} /></Story>
-<Story asChild name="GamePageScreen report signed out"><GamePageScreen {game} initialReport={{ phase: "signedOut" }} /></Story>
+<Story asChild name="GamePageScreen report signed out"><GamePageScreen game={{ ...game, signedIn: false }} initialReport={{ phase: "signedOut" }} /></Story>
 <Story asChild name="GamePageScreen report own game"><GamePageScreen {game} initialReport={{ phase: "own" }} /></Story>
 <Story asChild name="GamePageScreen report limited"><GamePageScreen {game} initialReport={{ phase: "limited" }} /></Story>
 <Story asChild name="GamePageScreen report failed"><GamePageScreen {game} initialReport={{ phase: "failed" }} /></Story>

@@ -1,6 +1,6 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { CALENDAR_ZONE, systemClock } from "../../lib/clock.ts";
-import { firstUnanswered, mergedAnswers, type MakerGame, type makerGames } from "../games/games.ts";
+import { firstUnanswered, mergedAnswers, type MakerGame, type makerGames, type Week } from "../games/games.ts";
 import type { GameRow } from "./answers.ts";
 
 export { changesIn, changeTitle, type Change } from "./said.ts";
@@ -19,15 +19,17 @@ export { moneyTold, sharesTold, statementTold } from "./money/told.ts";
 export { earnedFile, statementFile } from "./money/statement-file.ts";
 export { numbersFile } from "./numbers-file.ts";
 
-export function gameRows(games: Awaited<ReturnType<typeof makerGames>>, clock = systemClock): GameRow[] {
+export function gameRows(games: Awaited<ReturnType<typeof makerGames>>, weeks: ReadonlyMap<string, Week> = new Map(), clock = systemClock): GameRow[] {
   return games.map(game => {
-    const { slug, name, state, releasedAt } = game;
+    const { slug, name, state, releasedAt, poster, pendingSince, toFix } = game, week = weeks.get(game.id);
     const next = state === "draft" ? firstUnanswered(game) : null;
     const mark = state === "draft" ? "draft" : state === "waiting" ? "waiting" : state === "sent_back" ? "sentBack"
       : state === "live" ? game.pendingSince ? "held" : game.toFix.length ? "sentBack" : "live"
       : state === "taken_down" ? "refused" : "off";
-    return { slug, name, mark, next, update: state === "live",
-      soon: releasedAt && +releasedAt > clock.epochMs() ? releasedAt : null };
+    const soon = releasedAt && +releasedAt > clock.epochMs() ? releasedAt : null;
+    return { slug, name, mark, next, update: state === "live", soon, poster, fixes: toFix.length,
+      ...mark === "live" && week && { people: soon ? week.wished : week.played },
+      ...pendingSince && { waited: Math.max(0, clock.epochMs() - +pendingSince) } };
   });
 }
 

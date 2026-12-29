@@ -1,10 +1,11 @@
+import { agoIn } from "../relative-time.ts";
 // The words about keys that let an AI helper, a script or GitHub act for a maker (slice 4b).
 export const words = {
-  locale: "en",
+  locale: "en", ago: agoIn("en", "just now"),
   page: {
     title: "AI helpers and keys", line: "Anything you can do here, your AI helper can do too: add a game, answer the questions, send it, read your numbers.", back: "Your studio",
     set: {
-      signIn: "npx ruken sign-in", mcp: "npx ruken mcp", copy: "Copy",
+      signIn: "npx @ruken/cli sign-in", mcp: "npx @ruken/cli mcp", copy: "Copy",
       title: "Set up your AI helper", one: "1. Type this once on the computer your AI helper is on. You press Yes on Ruken, and pick what it can do:", two: "2. Paste this where your AI helper adds tools:",
       three: "3. Say what you want, like \"Send Moss Runner's newest version and post what's new.\"",
     },

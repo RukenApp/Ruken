@@ -80,7 +80,9 @@ test("a held picture is blurred until tapped", async ({ page, browser }, info) =
     // One that didn't load is asked for again, and comes back blurred.
     await page.route("**" + picture, route => route.abort());
     await open();
+    // Far down a long list it isn't asked for until someone gets near it.
     const again = card(held).getByRole("button", { name: "Try again" });
+    await card(held).scrollIntoViewIfNeeded();
     await again.scrollIntoViewIfNeeded();
     await expect(again).toContainText("This didn't load");
     await expect(card(held).getByText("Show the picture")).toHaveCount(0);

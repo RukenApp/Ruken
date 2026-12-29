@@ -1,3 +1,6 @@
+import { agoIn } from "../relative-time.ts";
+import type { Counted } from "../counts.ts";
+
 // Every word people read about fan clips and live streams (spec 2026-12-22 slice 10a): the Creator studio, the three steps of a post,
 // linking Twitch or Kick, a post in the feed and on its own address, a game's page, a profile, a maker's switch and the inbox.
 // The staff's are in ../creatordesk, what creators earn is in ../money, and how many play now is in ../en.ts. Each starts from what the mockups draw.
@@ -12,7 +15,8 @@ const looks = "Our AI looks at every fan clip before others see it.";
 const length = "Fan clips are 15 to 60 seconds.";
 const nobodyElse = "Nobody else can see it right now.";
 const some = (n: number, one: string, more: string) => n === 1 ? `1 ${one}` : `${n} ${more}`;
-const times = (n: string) => n === "1" ? "once" : `${n} times`;
+// A count comes twice where its words change with it: as it is written, and as the number.
+const times = (shown: string, n: number) => n === 1 ? "once" : `${shown} times`;
 
 export const words = {
   locale: "en",
@@ -23,7 +27,7 @@ export const words = {
   // The tile on the Studio's home. `clips` and `streams` are for while only one of the two is open.
   tile: {
     title: "Creator studio", count: (n: number) => some(n, "fan clip", "fan clips"), linked: (places: string) => `${places} linked`,
-    both: "Twitch and Kick", waiting: (n: number) => `${n} waiting for a check`,
+    both: "Twitch and Kick", /** After how many there are. */ waiting: "waiting for a check",
     empty: {
       both: "Post clips of games you love, and show your Twitch or Kick streams.", clips: "Post clips of games you love.",
       streams: "Show your Twitch or Kick streams.",
@@ -32,7 +36,7 @@ export const words = {
   },
 
   home: {
-    title: "Creator studio", studio: "Back to Studio", studioName: "Studio", back: "Back to the Creator studio", post: "Post a fan clip", clips: "Your fan clips", streams: "Your streams",
+    title: "Creator studio", studio: "Back to Studio", studioName: "Studio", back: "Back to the Creator studio", post: "Post a fan clip", clips: "Your fan clips", streams: "Your streams", /** Links one. */ link: "Link",
     none: "No fan clips yet", noneLine: "Post a clip of a game you love. It shows in the feed with your name on it.",
     streamsLine: "Go live on Twitch or Kick while you play a Ruken game, and people see your stream in the feed.",
     live: (place: string) => `You're live on ${place}`, liveLine: (game: string) => `Playing ${game}. People see your stream in the feed and on the game's page.`, see: "See it",
@@ -86,7 +90,7 @@ export const words = {
       ready: "Getting your clip ready again. " + nobodyElse, else: nobodyElse,
     },
     // How often, and never who.
-    watched: (n: string) => `Watched ${times(n)}`, tapped: (n: string) => `Play tapped ${times(n)}`, likes: (n: string) => n === "1" ? "1 like" : `${n} likes`,
+    watched: (shown: string, n: number) => `Watched ${times(shown, n)}`, tapped: (shown: string, n: number) => `Play tapped ${times(shown, n)}`, likes: (shown: string, n: number) => n === 1 ? "1 like" : `${shown} likes`,
     see: "See it in the feed", share: "Share", remove: "Delete clip", removed: "Clip deleted", notRemoved: "It didn't delete. " + connection,
     // The shared appeal card opens for a sent-back upload or a takedown.
     askAgain: "Ask to look again",
@@ -168,8 +172,8 @@ export const words = {
   feed: {
     fanClip: "Fan clip", live: "LIVE", liveNow: "Live now", more: "more", less: "less",
     who: (name: string) => `${name}'s page. ${name} made this. It isn't from the game's maker.`,
-    watching: (n: string) => `${n} watching`, watchingSaid: (n: string) => `Live now, ${n} watching`,
-    was: (name: string, place: string) => `${name} was live on ${place}`, ended: (ago: string) => `ended ${ago}`,
+    watching: ((shown) => `${shown} watching`) as Counted, watchingSaid: ((shown) => `Live now, ${shown} watching`) as Counted,
+    ago: agoIn("en", "just now"), was: (name: string, place: string) => `${name} was live on ${place}`, ended: (ago: string) => `ended ${ago}`,
     watch: "Watch here", watchOn: (place: string) => `Watch on ${place}`, openOn: (place: string) => `Open on ${place}`,
     // What a shared link shows. Never whose it is.
     preview: { clip: "A fan clip on Ruken", stream: "A live stream on Ruken" },

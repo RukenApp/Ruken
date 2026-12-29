@@ -281,6 +281,8 @@
 <Story asChild name="CaseScreen store no why"><CaseScreen onback={() => {}} view={selling} store={{ asking: true, says: "Say why first." }} /></Story>
 <Story asChild name="CaseScreen store saving"><CaseScreen onback={() => {}} view={selling} store={{ asking: true, typed: storeOff.why, saving: true }} /></Story>
 <Story asChild name="CaseScreen store failed"><CaseScreen onback={() => {}} view={{ ...selling, store: { maker: view.maker, off: storeOff, can: true } }} store={{ says: "We couldn’t confirm your decision. Try again." }} /></Story>
+<Story asChild name="StaffShell what waits"><StaffShell view={shell("owner")} waiting={{ games: 17, reports: 4, held: 120, people: 1 }} current="games"><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
+<Story asChild name="StaffShell open what waits"><StaffShell view={shell("owner")} waiting={{ games: 17, reports: 4, held: 120, people: 1 }} current="games" sample={{ open: true }}><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
 <Story asChild name="StaffShell case"><StaffShell view={shell("checker", "Theo")} current="games"><CaseScreen onback={() => {}} {view} /></StaffShell></Story>
 <Story asChild name="StaffShell open owner"><StaffShell view={shell("owner")} current="games" sample={{ open: true }}><ToCheck onback={() => {}} view={queue} /></StaffShell></Story>
 <Story asChild name="StaffShell open long name"><StaffShell view={shell("checker", "Bartholomew Featherstonehaugh-Cholmondeley", true)} current="first_week" sample={{ open: true }}><Desk view={shell("checker")} desk={calm} /></StaffShell></Story>

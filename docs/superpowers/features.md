@@ -32,6 +32,9 @@ One line per journey: what a person does, and the test that proves it, written `
 - The browser's language picks the words, and a language Ruken lacks gets English: `tests/lib/words/languages.test.ts` › `gives English when nothing is asked for or nothing matches`
 - A new language is one new file, picked with no other change: `tests/lib/words/languages.test.ts` › `is picked by the app's own index with no other change`
 - A language file that misses a word fails the type check: `tests/lib/words/languages.test.ts` › `fails a language file that misses a key en.ts has`
+- A browser downloads English and the page's own language, never the others: `tests/lib/words/languages.test.ts` › `brings English with the page, and another language only when the page is in it`
+- A person gets the language they asked for as another country writes it, and Traditional Chinese readers get their next language: `tests/lib/words/languages.test.ts` › `gives %p the words in %p`
+- A number takes the form its language has for it, and "2 days ago" and country names come in that language: `tests/lib/words/grammar.test.ts` › `gives a Russian number the form it takes`
 - The Language card lists installed translations. Only English ships today.
 
 ## No connection (slice 1)
@@ -193,6 +196,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/feed.pw.ts` › `Back to Followed after Search still loads Fresh`
 - `tests/journeys/feed.pw.ts` › `Back during route resolution reveals the shared game instead of Fresh`
 - `tests/journeys/feed.pw.ts` › `Back restores the visible clip after swiping through a shared game feed`
+- `tests/journeys/game-page.pw.ts` › `the top row signs a visitor in and brings them back to the game`
 - `tests/journeys/game-page.pw.ts` › `sign-in keeps the interrupted Play or Share destination`
 - `tests/journeys/age-check.pw.ts` › `the age check goes back to the game or the extra it was asked for, and nowhere else`
 - `tests/journeys/age-check.pw.ts` › `the waiting age check keeps keyboard focus across a poll and shows the result in place`
@@ -349,6 +353,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Staff review and game reports (slice 4)
 
+- A game to check opens with its picture, Play it yourself and the call. What players see and its files come after: `tests/stories/staff-names.pw.ts`
 - `tests/journeys/staff-review.pw.ts` › `staff addresses answer 404 to members, makers, and signed-out visitors`
 - `tests/journeys/staff-review.pw.ts` › `a curator checks flagged files and sends back three parts with different reasons`
 - `tests/journeys/staff-review.pw.ts` › `a moderator sees anonymous reports and takes the game down for players`
@@ -393,6 +398,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - Keep playing and the library: `tests/journeys/you-page.pw.ts` › `the You page shows Keep playing with hours and the library's Played, Wishlist, and Playtests tabs`
 - Saved, Liked, Reposts, and Sent: `tests/journeys/you-page.pw.ts` › `saved, liked, reposted, and sent games are listed and each empty state shows`
 - Your feed: `tests/journeys/you-page.pw.ts` › `Your feed shows what it learned, takes a chip off, turns learning off, and starts fresh with Undo`
+- Your own page is one page, `/me` and your address alike, with Library, Saved and Liked that only you see: `tests/journeys/you-page.pw.ts` › `You opens your own page at Library, with Saved and Liked beside what others see`
 - Wishlist Undo restores the original row: `tests/journeys/you-page.pw.ts` › `wishlist Undo restores the original row and focus before and after release`
 
 ## Reviews (slice 5)
@@ -502,6 +508,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ### E. Members’ pages
 
 - a member's page: `tests/journeys/people/page.pw.ts` › `a member's page shows their reposts and reviews`
+- the menu, the details beside the lists, the Member, Maker and Creator switch, Share, and your own tabs, as drawn at four sizes: `tests/stories/drawn-shapes.pw.ts`; a creator's clips and streams: `tests/stories/profile-clips.pw.ts`. Contact, Open to work, Work and a studio's name on a maker's page wait for the features they belong to.
 - your own page before it is up: `tests/journeys/people/page.pw.ts` › `only you see your page until you put it up`
 - under 18: `tests/journeys/people/page-teen.pw.ts` › `a stranger sees only the name of an under-18 member`
 - `tests/journeys/people/page-teen.pw.ts` › `a friend sees more`
@@ -576,6 +583,8 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - Each job's powers are one table, `src/features/staff/jobs.ts`, held cell by cell by `tests/features/staff/jobs.test.ts`. `tests/features/staff/powers.pg.ts` opens every staff address as every job.
 - The room list stands on the left from 1000 px wide and slides in from a Rooms button below that. The Desk lists the same rooms.
+- Each room in the list has how many things wait in it for this person, as the Desk counts them. Money and Held payouts count the yeses that are theirs to give, and Money its disputes, questions, close and payday too. Set up counts its switches. It counts again after a press, and no page waits for it: `tests/features/staff/desk.pg.ts`, `tests/features/staff/send.test.ts` and `tests/stories/staff-names.pw.ts`
+- Every room says its name in large letters at the top, and a page inside a room says its whole name there, with the page above it in the top row: `tests/stories/staff-names.pw.ts`
 - A job sees and opens only its rooms: `tests/journeys/staff/rooms.pw.ts` › `each job sees only its rooms`
 - Keys, the gamepad and a press beside it work the slid-in list: `tests/journeys/staff/rooms.pw.ts` › `the room list opens on a phone`
 - Back returns to the staff page you came from, and the tab names the room: `tests/journeys/staff/rooms.pw.ts` › `Back goes to the page you came from, and each room names its tab`
@@ -730,7 +739,7 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 - While our own data doesn't answer, Set up doesn't say that a report or a new picture still gets through: `tests/stories/set-up.pw.ts`.
 - Set up turns joining, sending games, the AI game checker, the AI's send-backs and its hiding of reported posts off for everyone with a reason, and back on with one more press. Joining, and buying since Slice 9, come back only with a second yes, asked for in Set up and answered there or on the Desk: `tests/features/staff/switches.pg.ts` and `tests/stories/set-up.pw.ts`.
 - The four switches for new posts start off and are the Owner's alone. Each says what it still waits for, and refuses until that is there. Hiding before 28 days are over, or before staff agreed with 48 of the last 50, takes a reason, and turning off the checks turns off the others: `tests/features/staff/switches.pg.ts` and `tests/stories/set-up.pw.ts`.
-- With joining off, the sign-up card says so, for someone who has their code too. With new games off, nobody sends a game or a new version from Studio, the API, `npx ruken` or an AI tool, and a send that is still fetching files stops too: `tests/features/staff/switches.pg.ts`, `tests/features/gamefiles/pull.pg.ts` and `tests/api/v1-cli.pg.ts`. An unchanged game can still be put back, and a maker can still ask us to look again.
+- With joining off, the sign-up card says so, for someone who has their code too. With new games off, nobody sends a game or a new version from Studio, the API, `npx @ruken/cli` or an AI tool, and a send that is still fetching files stops too: `tests/features/staff/switches.pg.ts`, `tests/features/gamefiles/pull.pg.ts` and `tests/api/v1-cli.pg.ts`. An unchanged game can still be put back, and a maker can still ask us to look again.
 - Is everything working says how each part of Ruken is by the kind of service that answers, and never a key: `tests/features/staff/ask-rooms.test.ts`.
 
 ### K. The team
@@ -803,13 +812,13 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 ### K1. Making extras in the terminal and the API
 
-- No journey changes: Studio's room comes with K2. A maker lists, adds, changes, takes out, puts back and deletes extras, and sends them for a check, with `npx ruken extras`, its AI tools and the API: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- No journey changes: Studio's room comes with K2. A maker lists, adds, changes, takes out, puts back and deletes extras, and sends them for a check, with `npx @ruken/cli extras`, its AI tools and the API: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
 - Only for their own game, 20 at most, one code each also when two are added at once, and a change stays beside what players see: `tests/features/store/making.pg.ts`.
 - Every picture is cleaned. One that waits is for its maker and staff only, and an accepted one is for all. The same file.
 
 ### L1. Making achievements in the terminal and the API
 
-- No journey changes: Studio's room comes with L2. A maker lists, adds, changes, retires and deletes achievements, and sends them for a check, with `npx ruken achievements`, its AI tools and the API. Retiring asks for its code first. In production none is sent until Privacy covers what players earn, and Ruken says so: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
+- No journey changes: Studio's room comes with L2. A maker lists, adds, changes, retires and deletes achievements, and sends them for a check, with `npx @ruken/cli achievements`, its AI tools and the API. Retiring asks for its code first. In production none is sent until Privacy covers what players earn, and Ruken says so: `tests/api/v1-cli.pg.ts` and `tests/packages/ruken-parity.test.ts`.
 - Only for their own game, 100 at most besides retired ones, one code each among new, live and retired ones, and a change stays beside what players see. An answer that is what is there already saves nothing, so one that waits keeps its place. Whoever earned a retired one keeps it, and nobody new can earn it: `tests/features/kit/making.pg.ts`.
 
 ### M1a. The answer about an extra or an achievement
@@ -1108,7 +1117,7 @@ These would change the books that every other journey reads, so their journeys r
 
 ### K2. Money in the terminal and the API
 
-- No journey changes. Whoever's key it is reads their own money, a statement and who shares, with `npx ruken money`, its AI tools and the API, and never anyone else's: `tests/api/v1-money.pg.ts`. The commands and the tools ask the same, and none of them, nor a route, changes who gets money or where it goes: `tests/packages/ruken-parity.test.ts`.
+- No journey changes. Whoever's key it is reads their own money, a statement and who shares, with `npx @ruken/cli money`, its AI tools and the API, and never anyone else's: `tests/api/v1-money.pg.ts`. The commands and the tools ask the same, and none of them, nor a route, changes who gets money or where it goes: `tests/packages/ruken-parity.test.ts`.
 - What it says in each state, from the same words as the pages, why someone's share waits, and that it is shut while the pages are: `tests/features/studio/money-told.test.ts` and `tests/features/money/money-routes.test.ts`.
 - A computer that was let in before money opened reads none of it, and the page that lets one in says that it can: `tests/features/money/adapters.test.ts`, `tests/features/accounts/computer-keys.pg.ts` and `tests/stories/looks.pw.ts`.
 - `page set address` says that the Bring a fan link changes with it: `tests/api/v1-cli.pg.ts`.

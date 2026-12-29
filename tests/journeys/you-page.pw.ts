@@ -27,8 +27,8 @@ test("the You page shows Keep playing with hours and the library's Played, Wishl
     await openApp(page, "/feed");
     await page.getByRole("button", { name: "You", exact: true }).click();
     await waitForState(page.locator('[data-you="home"]'), "ready");
-    await expect(page.getByRole("link", { name: /Orbit Hop/ })).toContainText("Played 2 hours");
-    await expect(page.getByRole("link", { name: /Orbit Hop/ })).toHaveAttribute("href", "/play/test-orbit-hop");
+    await expect(page.locator('[data-you="home"]').getByRole("link", { name: /Orbit Hop/ })).toContainText("Played 2 hours");
+    await expect(page.locator('[data-you="home"]').getByRole("link", { name: /Orbit Hop/ })).toHaveAttribute("href", "/play/test-orbit-hop");
     await page.getByRole("button", { name: /Game library/ }).click();
     const library = page.locator('[data-you="library"]');
     await waitForState(library, "ready");
@@ -50,6 +50,33 @@ test("the You page shows Keep playing with hours and the library's Played, Wishl
     await db.session.deleteMany({ where: { token } });
     await cleanup();
   }
+});
+
+test("You opens your own page at Library, with Saved and Liked beside what others see", async ({ page }, info) => {
+  const { db, id, finish } = await player(page, info, "700");
+  const handle = "fern-" + id.slice(0, 8), gameId = "seed-game-orbit";
+  try {
+    await db.makerPage.create({ data: { userId: id, name: "Fern", handle, listed: true } });
+    for (const kind of ["save", "like"] as const) await db.gameMark.create({ data: { userId: id, gameId, kind, madeAt: new Date() } });
+    for (const path of ["/me", "/@" + handle]) {
+      await openApp(page, path);
+      await expect(page.getByRole("heading", { name: "Fern" })).toBeVisible();
+      await expect(page.locator("main")).toContainText("ruken.io/@" + handle);
+      await waitForState(page.locator('[data-you="home"]'), "empty");
+      for (const [tab, count] of [["Saved", 1], ["Liked", 1], ["Reposts", 0]] as const) {
+        await page.getByRole("tab", { name: tab }).click();
+        await waitForState(page.locator('[data-person-tab="' + tab.toLowerCase() + '"]'), count ? "ready" : "empty");
+        await expect(page.locator("main").getByRole("link", { name: "Test Orbit Hop" })).toHaveCount(count);
+      }
+    }
+    // Nobody else gets the lists, in the page or in what it loads.
+    await page.context().clearCookies({ name: "rk_session" });
+    for (const path of ["/@" + handle, "/@" + handle + "/__data.json"]) {
+      const body = await (await page.request.get(path)).text();
+      expect(body, path).toContain(handle);
+      expect(body, path).not.toContain("test-orbit-hop");
+    }
+  } finally { await finish(); }
 });
 
 test("saved, liked, reposted, and sent games are listed and each empty state shows", async ({ page }, info) => {
@@ -162,8 +189,9 @@ test("Your feed shows what it learned, takes a chip off, turns learning off, and
     await db.user.update({ where: { id }, data: { adultOn: new Date("2029-01-01") } });
     await openApp(page, "/me/feed");
     await waitForState(feed, "waiting-for-parent");
-    const locked = feed.locator('[inert] [role="switch"]');
-    await expect(locked).toBeVisible();
+    // It can't be pressed, and a screen reader still reads what it waits for.
+    const locked = feed.getByRole("switch", { name: "A parent says yes first" });
+    await expect(locked).toBeDisabled();
     await expect(locked).toHaveAttribute("aria-checked", "false");
     await expect(chip("Cute")).toHaveCount(0);
   } finally { await finish(); }

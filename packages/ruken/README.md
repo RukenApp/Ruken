@@ -3,44 +3,44 @@
 Ruken from your computer. Sign in once, then send your games and videos from a terminal.
 
 ```
-npx ruken sign-in
-npx ruken games
-npx ruken video my-game upright my-video.mp4
+npx @ruken/cli sign-in
+npx @ruken/cli games
+npx @ruken/cli video my-game upright my-video.mp4
 ```
 
-Type `npx ruken` to see the commands. You press **Yes** on ruken.io once; after that this computer can act for you,
+Type `npx @ruken/cli` to see the commands. You press **Yes** on ruken.io once; after that this computer can act for you,
 and you can remove it any time on ruken.io/me/computers.
 
 ## Send a game
 
-Use Node 22 or newer. Run `npx ruken help all` for the full list and
-`npx ruken help set` for the answer names. Replace the game address, GitHub
+Use Node 22 or newer. Run `npx @ruken/cli help all` for the full list and
+`npx @ruken/cli help set` for the answer names. Replace the game address, GitHub
 project, files and answers in this example with your own.
 
 ```sh
-npx ruken new "Moon Run"
-npx ruken set moon-run line "A race across the moon"
-npx ruken github connect
-npx ruken repos
-npx ruken files moon-run maker/moon --branch main --folder dist
-npx ruken files list moon-run
-npx ruken set moon-run madeWith godot
-npx ruken clips add moon-run upright race.mp4
-npx ruken pictures add moon-run start.png
-npx ruken pictures add moon-run race.png
-npx ruken pictures add moon-run finish.png
-npx ruken set moon-run about "Race a friend across three craters."
-npx ruken set moon-run kind racing,with_friends
-npx ruken set moon-run plays touch,keyboard_mouse
-npx ruken set moon-run players alone,one_device
-npx ruken set moon-run languages en,es
-npx ruken set moon-run offline yes
-npx ruken set moon-run alsoTrue subtitles
-npx ruken set moon-run content '{"fighting":"none","scary":"none","language":"none","drugs":"none","nudity":"none","gambling":"none","jokes":"none","lootBoxes":"none"}' --note "No chat"
-npx ruken set moon-run release now
-npx ruken agree moon-run
-npx ruken send moon-run
-npx ruken game moon-run
+npx @ruken/cli new "Moon Run"
+npx @ruken/cli set moon-run line "A race across the moon"
+npx @ruken/cli github connect
+npx @ruken/cli repos
+npx @ruken/cli files moon-run maker/moon --branch main --folder dist
+npx @ruken/cli files list moon-run
+npx @ruken/cli set moon-run madeWith godot
+npx @ruken/cli clips add moon-run upright race.mp4
+npx @ruken/cli pictures add moon-run start.png
+npx @ruken/cli pictures add moon-run race.png
+npx @ruken/cli pictures add moon-run finish.png
+npx @ruken/cli set moon-run about "Race a friend across three craters."
+npx @ruken/cli set moon-run kind racing,with_friends
+npx @ruken/cli set moon-run plays touch,keyboard_mouse
+npx @ruken/cli set moon-run players alone,one_device
+npx @ruken/cli set moon-run languages en,es
+npx @ruken/cli set moon-run offline yes
+npx @ruken/cli set moon-run alsoTrue subtitles
+npx @ruken/cli set moon-run content '{"fighting":"none","scary":"none","language":"none","drugs":"none","nudity":"none","gambling":"none","jokes":"none","lootBoxes":"none"}' --note "No chat"
+npx @ruken/cli set moon-run release now
+npx @ruken/cli agree moon-run
+npx @ruken/cli send moon-run
+npx @ruken/cli game moon-run
 ```
 
 The content answers determine the age shown after saving. Use `release now`
@@ -137,8 +137,8 @@ sending with `set moon-run address new-address`. For online play choose
 
 ## Let an AI helper or a script act for you
 
-- Run `npx ruken sign-in` on the computer it's on. On the page where you press Yes you pick what it can do: everything you
-  can, or one role for the studio you work in. Then paste `npx ruken mcp` where your AI helper adds tools.
+- Run `npx @ruken/cli sign-in` on the computer it's on. On the page where you press Yes you pick what it can do: everything you
+  can, or one role for the studio you work in. Then paste `npx @ruken/cli mcp` where your AI helper adds tools.
 - Run `keys` to see your keys for the studio you work in. `keys make "Build computer" --role edit` makes one and shows it once.
   The role is `edit` or `numbers`. Make a key that can do everything an Owner can on ruken.io/make/studio/keys.
   Put the key in `RUKEN_KEY` where your script runs. `keys remove "Build computer"` ends it right away.
@@ -173,13 +173,13 @@ Use `links hide ID`, `links show ID`, `links up ID`, `links down ID` or `links r
 ## Use an MCP client
 
 Sign in yourself first. Configure the client to run `npx` with arguments
-`["ruken", "mcp"]` over standard input and output. It uses this computer's key.
+`["@ruken/cli", "mcp"]` over standard input and output. It uses this computer's key.
 Only connect a client you trust to edit your games, read what you earn and send local media.
 The server exposes the command tools listed in the parity files.
 For `set_answer`, supply the game address in `game`, the answer name in
 `question` and its `value`. Content accepts an object and an optional `note`.
 
-You must run `npx ruken agree <game>`, `npx ruken throw-away <game>` and
-`npx ruken page take-down` yourself. The tools `take_off` and
+You must run `npx @ruken/cli agree <game>`, `npx @ruken/cli throw-away <game>` and
+`npx @ruken/cli page take-down` yourself. The tools `take_off` and
 `delete_left_files` require `confirm` to match `game` exactly, and
 `retire_achievement` and `stop_signal` require it to match `code`.

@@ -27,7 +27,7 @@ async function at(route: unknown, { body, who = "mia", from = origin, production
   const locals = { viewer: who && { userId: who, ageBand: "adult", isMember: false }, root: { helper: createFakeHelper(), auth: { production }, jobs: { secret: "the jobs secret" } } };
   return handle({ event: {} as never, resolve: async () => {
     try {
-      const said = await (route as (event: object) => Promise<unknown>)({ request, url, params, locals, setHeaders() {}, parent: async () => ({ languages: ["en"] }) });
+      const said = await (route as (event: object) => Promise<unknown>)({ request, url, params, locals, cookies: { get() {} }, setHeaders() {}, parent: async () => ({ languages: ["en"] }) });
       return said instanceof Response ? said : Response.json(said);
     } catch (cause) {
       const { status, location } = cause as { status?: number; location?: string };

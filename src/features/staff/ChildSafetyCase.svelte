@@ -13,7 +13,7 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickCreatorDeskWords } from "../../lib/words/creatordesk/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { send } from "../actions/actions.browser.ts";
+  import { send } from "./send.ts";
   import { STILLS, unpackStills } from "../childsafety/childsafety.browser.ts";
   import CloseForGood, { type Sample as CloseSample } from "./CloseForGood.svelte";
   import ReasonCard from "./ReasonCard.svelte";

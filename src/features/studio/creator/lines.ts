@@ -18,7 +18,7 @@ export const hiddenLine = ({ hidden, game }: Pick<OwnClip, "hidden" | "game">, {
 /** The one line under a clip in the list. None for one that is being checked: that is all its creator hears of it. */
 export function lineOf(clip: OwnClip, w: CreatorsWords, number: (n: number) => string): string | null {
   switch (clip.state) {
-    case "shown": return w.clip.watched(number(clip.watched));
+    case "shown": return w.clip.watched(number(clip.watched), clip.watched);
     case "making": case "waiting": case "asked-again": return w.clip.tell;
     case "sent-back": case "taken-down": return reasonOf(clip, w).what;
     case "failed": return brokeBy(clip, w);

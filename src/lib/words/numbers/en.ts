@@ -1,12 +1,14 @@
+import type { Counted } from "../counts.ts";
+
 /** Numbers in Studio: its cards, and the same rows as a spreadsheet. */
 export const words = {
   locale: "en",
   emptyLine: (game: string) => `Once people play ${game}, you'll see how many played and whether they came back.`,
   onLast: { "7d": (change: string) => `${change} on last week`, "28d": (change: string) => `${change} on the 28 days before`, "12m": (change: string) => `${change} on the year before` },
   ofPlayers: (percent: string) => `${percent} of players`,
-  best: (day: string, people: string) => `${day} was your best day: ${people} people.`,
+  best: ((day, people) => `${day} was your best day: ${people} people.`) as (day: string, people: string, n: number) => string,
   everyDay: "See every day",
-  people: (n: string) => `${n} people`,
+  people: ((shown) => `${shown} people`) as Counted,
   since: (day: string) => `We started counting these on ${day}.`,
   none: "Nothing to show yet.",
   feed: {
@@ -17,7 +19,7 @@ export const words = {
   clips: {
     title: "Your clips", lede: "Which clip gets people to tap Play.", best: "Best",
     upright: (n: number) => `Upright clip ${n}`, wide: (n: number) => `Wide clip ${n}`,
-    shown: (times: string) => `Shown ${times} times`, shownFew: "Shown fewer than 10 times",
+    shown: ((times) => `Shown ${times} times`) as Counted, shownFew: "Shown fewer than 10 times",
     tapped: (percent: string) => `${percent} tapped Play`, tappedFew: "Fewer than 10 tapped Play",
   },
   alike: (game: string, percent: string) => `Games like ${game}: about ${percent} come back the next day.`,

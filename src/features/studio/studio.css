@@ -26,6 +26,11 @@
 .studio .hint { color: var(--sage); }
 .studio .split { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2); }
 .studio a { display: inline-flex; min-width: var(--target-small); align-items: center; min-height: var(--target-small); color: var(--pay-light); font-weight: var(--weight-strong); }
+/* A link that is drawn as a button. */
+.studio a.act { justify-content: center; gap: var(--space-2); padding: 0 var(--space-4); border-radius: var(--radius-field); background: var(--felt-raised); color: var(--chalk); line-height: var(--line-tight); text-align: center; text-decoration: none; }
+.studio .panel a.act { background: var(--felt); }
+.studio a.act.main, .studio .panel a.act.main { background: var(--pay); }
+.studio a.act.big { min-height: var(--target); border-radius: var(--radius-button); font-size: var(--text-lg); }
 .studio .rk-chip { max-width: 100%; padding-block: var(--space-2); overflow-wrap: anywhere; }
 .studio .rk-pick-item, .studio .day { min-height: var(--target-small); }
 .studio .rk-choice .words { min-width: 0; }
@@ -38,7 +43,6 @@
   .studio .cal { width: min(100vw, calc(100% + 2 * var(--space-3))); justify-self: center; }
 }
 .studio .cover { width: 100%; aspect-ratio: 16/9; object-fit: cover; border-radius: var(--radius-box); }
-.studio .split .cover { max-width: 12rem; }
 .studio [data-talk] .button:disabled { cursor: not-allowed; }
 .studio [data-talk] .button[data-state="failed"] { box-shadow: none; }
 .studio .button[data-state="disabled"], .studio :where([data-talk]) .button:disabled { opacity: 1; color: var(--sage); background: var(--felt-raised); }

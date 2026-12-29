@@ -1,7 +1,6 @@
 // A game's history in words: who did what, what stands under it, and what a line says it was before and after.
 import type { HistoryWords } from "../../../lib/words/history/index.ts";
 import type { MakerWordsShape } from "../../../lib/words/maker/index.ts";
-import { ago } from "../../../lib/words/relative-time.ts";
 import { makeFormat } from "../../../lib/words/format.ts";
 import type { WordsShape } from "../../../lib/words/shape.ts";
 import { GITHUB, type Actor, type HistoryList, type HistoryRow, type Joined } from "../../games/games.browser.ts";
@@ -52,7 +51,7 @@ export const joinedTitle = ({ by }: Joined, w: HistoryWords) => `${nameOf(by, w)
 export function lineOf(row: HistoryRow, now: number, w: HistoryWords, locale: string) {
   const { what, before, after, game, okBy } = row, price = what === "extra" && onlyPrice(row) ? [before, after].map(side => priceOf((side as Said).priceCents, locale)) : null;
   const said = [["updates", "extra", "achievement", "used"].includes(what) || row.undid ? game.name : null, price && w.line.arrow(price[0]!, price[1]!), row.helper && row.helper !== GITHUB ? w.who.using(row.helper) : null,
-    okBy && w.line.ok(nameOf(okBy, w)), row.checked && w.line.checked, row.waits && w.line.waits, ago(now - +row.at)].filter(Boolean).join(" · ");
+    okBy && w.line.ok(nameOf(okBy, w)), row.checked && w.line.checked, row.waits && w.line.waits, w.ago(now - +row.at)].filter(Boolean).join(" · ");
   return said[0]!.toUpperCase() + said.slice(1);
 }
 const priceOf = (cents: unknown, locale: string) => typeof cents === "number" ? makeFormat({ language: locale, country: "US" }).price(cents, "USD") : "";
@@ -106,4 +105,4 @@ export const inOrder = ({ rows, joined }: HistoryList) => [...rows.map(row => ({
 /** The same for a terminal: each with its number, for undoing it. */
 export const typedLines = (list: HistoryList, now: number, w: HistoryWords, roles: Record<Joined["role"], string>, locale: string) => inOrder(list).map(({ row, joined }) => row
   ? { id: row.id, title: titleOf(row, w), line: lineOf(row, now, w, locale) + (row.undone ? " · " + w.page.undone : ""), undo: !!row.undo }
-  : { id: null, title: joinedTitle(joined, w), line: roles[joined.role] + " · " + ago(now - +joined.at), undo: false });
+  : { id: null, title: joinedTitle(joined, w), line: roles[joined.role] + " · " + w.ago(now - +joined.at), undo: false });

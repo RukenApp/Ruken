@@ -165,7 +165,7 @@ Unit H PR #189 (`77a24ca`) merged as `e98274e`. On `main`, [CI](https://github.c
 ### Post-switch checks
 
 - Didit’s webhook moved to `https://ruken.io/webhooks/didit` and RukenPrivate’s health URL moved to `https://ruken.io/healthz/feed`.
-- Floor Fifty loaded cleanly in the Play frame. CLI `sign-in`, `games` and `sign-out` passed at the default `https://ruken.io`. The npm publish of `packages/ruken` waits for the roadmap release (§15.8).
+- Floor Fifty loaded cleanly in the Play frame. CLI `sign-in`, `games` and `sign-out` passed at the default `https://ruken.io`. The npm publish of `packages/ruken` waits for the roadmap release (§15.8; replaced 2026-12-28, to publish as `@ruken/cli`).
 - The live walk exposed a returning V1 session bug with the `HttpOnly` cookie `rk_consent`. PR #191 merged the fix as `2fab79d`. At closeout, the live infinite scroll retest in a returning Safari session awaited that deploy.
 - PR #192 (`d09fed0`) updated the official RKN PNG icons and the title “Ruken - The Everyday Console”.
 - `RukenApp/RukenAppV1` was archived with #508, #512, #514, #515, #516 and #517 open. #513 merged before archive.

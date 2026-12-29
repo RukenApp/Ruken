@@ -152,7 +152,7 @@
   <Button wide variant="quiet" state={saving ? "disabled" : "rest"} onclick={close}>{desk.two.back}</Button>
 {/snippet}
 
-<StaffPage {onback} title={w.title} room="money" back="/staff/money" phase={saving ? "saving" : asking || answering || lostOpen ? "asking" : "ready"} blocked={!!asking}>
+<StaffPage {onback} title={w.title} over={desk.title} room="money" back="/staff/money" phase={saving ? "saving" : asking || answering || lostOpen ? "asking" : "ready"} blocked={!!asking}>
   <div class="tiles" data-cash-out={shown.ask ? "asked" : newest?.state ?? "none"} tabindex="-1" bind:this={top}>
     <p>{w.line(money(shown.sum.ready), money(shown.sum.owed))}{shown.alone ? "" : " " + w.two}</p>
     {#if shown.off}<p data-off><b>{desk.payday.off}</b></p>{/if}

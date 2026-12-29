@@ -24,7 +24,10 @@ export async function nothingAhead(page: Page): Promise<void> {
  * are waited on. WebKit moves a rising card on while a script still reads its boxes, so two of its buttons can seem to overlap.
  */
 export const movesHaveEnded = (page: Page): Promise<void> => page.evaluate(async () => {
-  const ending = document.getAnimations().filter((move) => move.playState === "running" && move.effect?.getComputedTiming().endTime !== Infinity);
+  // One that follows the scroll never ends by itself. It catches up with a jump as the page is next drawn.
+  if (document.getAnimations().some((move) => move.timeline !== document.timeline))
+    await new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done())));
+  const ending = document.getAnimations().filter((move) => move.timeline === document.timeline && move.playState === "running" && move.effect?.getComputedTiming().endTime !== Infinity);
   await Promise.all(ending.map((move) => move.finished.catch(() => undefined)));
 });
 

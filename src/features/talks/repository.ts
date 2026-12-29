@@ -5,7 +5,7 @@ import { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { whole } from "../../lib/whole.ts";
-import { isTheirs, isAdultOn, selvesOf, staffRolesOf } from "../accounts/accounts.ts";
+import { isTheirs, isAdultOn, selvesOf, staffRolesOf, voicesOf } from "../accounts/accounts.ts";
 import { actionLimit, decided, fingerprint, hiddenAs, holdTold, ownOf, receipted, recordOutcomes, reportedSince, waitingSince, type Decider, type HiddenResult, type Player, type Refusal, type Result, type Whose } from "../actions/actions.ts";
 import { mayReadReports } from "../checks/checks.ts";
 import { wordsLocked } from "../childsafety/childsafety.ts";
@@ -338,6 +338,16 @@ function show<T extends Row>({ user, userId, likes, hiddenAt, hiddenById, ...row
 const topic = { title: true, body: true, pinnedAt: true, closedAt: true, replyCount: true, lastReplyAt: true } as const;
 function next(offset: number, length: number) {
   return length > pageSize ? btoa(String(offset + pageSize)) : null;
+}
+
+/** What a game's room list says of its talks. `fresh` was started by a player since a moment, and neither its maker nor anyone on the maker's team said anything in it yet. */
+export async function makerTalkTally({ id: gameId, makerUserId }: { id: string; makerUserId: string }, since: Date) {
+  const team = { in: await voicesOf(makerUserId) };
+  const [count, fresh] = await Promise.all([
+    prisma().talk.count({ where: { gameId, ...visible } }),
+    prisma().talk.count({ where: { gameId, ...visible, madeAt: { gte: since }, NOT: { userId: team }, closedAt: null, replies: { none: { userId: team } } } }),
+  ]);
+  return { count, fresh };
 }
 
 export function makerTalks(viewer: Reader, slug: string, sort: Sort, offset = 0, clock = systemClock) {

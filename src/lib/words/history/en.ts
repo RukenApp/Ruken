@@ -1,8 +1,9 @@
+import { agoIn } from "../relative-time.ts";
 // The words of a studio's own rooms and of a game's history (slice 4b): who changed what, what it was before, and undoing it.
 const of = (name: string) => name + (/s$/i.test(name) ? "'" : "'s");
 
 export const words = {
-  locale: "en",
+  locale: "en", ago: agoIn("en", "just now"),
   /** The studio's own page, with its rooms beside Your games. */
   rooms: {
     back: "Your games", studio: (people: number, games: number) => `Your studio · ${people === 1 ? "just you" : `${people} people`} · ${games === 1 ? "1 game" : `${games} games`}`,

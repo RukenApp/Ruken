@@ -11,6 +11,10 @@ export interface GamePage {
   slug: string;
   name: string;
   maker: string;
+  /** Left out unless their page is listed and they are grown up, as everywhere else. */
+  makerPhoto?: string | null;
+  /** The game's one line, when it isn't already what About says. */
+  line?: string | null;
   about: string;
   /** The language it is in, when its maker added this person's: "fr". English says nothing. */
   aboutIn?: string;

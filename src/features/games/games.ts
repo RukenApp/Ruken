@@ -37,6 +37,6 @@ export { askedOf, asksFor, gamesRepository, hasPlayable, mediaToOk, mayChange, v
 export * from "./numbers.ts";
 export type { Deeper } from "./deeper-shape.ts";
 export { CLIPS_AT_ONCE, clipCountLimit, countClipDays, DEEPER_SINCE, deeperNumbers, deeperOpen, gamesLike, handedOn, keepWhatBrought, playedOnTablet, readClipCounts, sourceOfPlay } from "./deeper.ts";
-export { makerGameCount, makerGames, lineIn, noteOut, noteThings, noteYes, sweepHistory } from "./repository.ts";
+export { makerGameCount, makerGames, makerPicture, lineIn, noteOut, noteThings, noteYes, sweepHistory } from "./repository.ts";
 export { deleteRemoved, finishRemovals, undoRemoval } from "./undo.ts";
 export { fileById, gameCards, gameOfFile, holdGame, holdGameOf, newFiles, roomFor } from "./repository.ts";

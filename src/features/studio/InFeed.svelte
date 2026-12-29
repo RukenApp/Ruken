@@ -22,7 +22,7 @@
   let now = $state<Pulse>(untrack(() => pulse === undefined ? "off" : pulse));
   let checked = $state(untrack(() => pulse !== "off"));
   let status = $state<"rest" | "saving" | "failed">("rest");
-  const line = $derived(now === "off" ? w.off : now === "few" ? w.few : now === null ? w.unknown : w.on(now.toLocaleString(locale)));
+  const line = $derived(now === "off" ? w.off : now === "few" ? w.few : now === null ? w.unknown : w.on(now.toLocaleString(locale), now));
   const mark = $derived(typeof now === "number" ? "shown" : now === "few" ? "few" : "hidden");
   async function toggle(on: boolean) {
     status = "saving";

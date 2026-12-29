@@ -218,10 +218,10 @@ it("reads money and asks about it through the CLI and MCP with the same requests
   const change = `\nTo change something, go to http://localhost:${server.port}/studio/money.`;
   const cases = [
     ["money", "show_money", {}, base, `Payday is paused. Your money is safe.\nWaiting · $82.25\n\nFern\n  October so far · $62.23\n  Statements\n    September 2026 · final · $66.84 · ${id}\n\nMoss\n  No statements yet\n\n` +
-      "To read one, type npx ruken money statement and the code at the end of its line." + change],
+      "To read one, type npx @ruken/cli money statement and the code at the end of its line." + change],
     ["money shares", "show_shares", {}, base + "/shares", "Moss wants to change shares · You said yes\nFern\n  You · 60%\n  Mia · 40%\n  Everyone said yes.\n" + change],
     ["money statement " + id, "show_statement", { statement: id }, base + "/statements/" + id, "September 2026 · Fern\nFinal on October 10.\n\nWhat Fern made\n  1. Extras sold · 1 sale · $4.99\n  2. A fix to August 2026 · −$5.04\n    Counted twice\n    You asked: Why?\n    Asked · waiting for an answer\n" +
-      "  Fern's money · −$0.05\n\nShared out\nIt comes off later.\n  3. You (Fern) · 100% · −$0.05\n$1.00 went back.\n\nHeld money\n  You asked: Which plays?\n  Ruken answered · October 15\n  Those of October 3.\n\nTo ask about a line, type npx ruken money ask " + id + ", the line's number and your question."],
+      "  Fern's money · −$0.05\n\nShared out\nIt comes off later.\n  3. You (Fern) · 100% · −$0.05\n$1.00 went back.\n\nHeld money\n  You asked: Which plays?\n  Ruken answered · October 15\n  Those of October 3.\n\nTo ask about a line, type npx @ruken/cli money ask " + id + ", the line's number and your question."],
     // Once nobody may ask about it any more, its lines have no numbers.
     ["money statement " + late, "show_statement", { statement: late }, base + "/statements/" + late, "May 2026 · Fern\n\nWhat Fern made\n  Extras sold · 1 sale · $4.99\n  Fern's money · $4.99\n\nShared out"],
     ["money ask " + id + " 3 Why so few?", "ask_about_money", { statement: id, line: 3, words: "Why so few?" }, base + "/questions", "Sent. A person answers in your Studio inbox."],
@@ -482,11 +482,11 @@ it("shows a game's history and a helper's keys through the CLI and MCP, undoes a
     if (body) return Response.json(body.includes('"make"') ? { key: "rk_new", said: "Key made." } : { said: "Done." });
     return Response.json(pathname === keys ? { keys: [{ name: "Build", role: "Can edit", used: "used 1 minute ago" }], none: "No keys yet." } : { changes, more: search ? null : 7, none: "No changes yet." });
   } });
-  const list = "#7 Leo changed Moss Run's About\n    Checked by Ruken · 2 hours ago\nLeo joined the team\n    Can edit · 3 days ago\nUndo one with npx ruken history undo and its number.";
+  const list = "#7 Leo changed Moss Run's About\n    Checked by Ruken · 2 hours ago\nLeo joined the team\n    Can edit · 3 days ago\nUndo one with npx @ruken/cli history undo and its number.";
   try {
     for (const [command, name, args, request, text] of [
       ["keys", "list_keys", {}, `GET ${keys}`, "Build · Can edit · used 1 minute ago"], ["keys remove Build", "remove_key", { name: "Build" }, `POST ${keys} {"do":"remove","name":"Build"}`, "Done."],
-      ["history", "list_history", {}, `GET ${past}`, list + "\nSee older ones with npx ruken history --before 7"], ["history moss-run --before 7", "list_history", { game: "moss-run", before: "7" }, `GET ${past}?game=moss-run&before=7`, list],
+      ["history", "list_history", {}, `GET ${past}`, list + "\nSee older ones with npx @ruken/cli history --before 7"], ["history moss-run --before 7", "list_history", { game: "moss-run", before: "7" }, `GET ${past}?game=moss-run&before=7`, list],
       ["history undo #7", "undo_change", { change: "7" }, `POST ${past} {"undo":7}`, "Done."],
     ] as const) {
       expect(await cli(server.port!, command)).toBe(text + "\n");
@@ -496,7 +496,7 @@ it("shows a game's history and a helper's keys through the CLI and MCP, undoes a
     }
     expect(await cli(server.port!, "keys make Build --role edit")).toBe("rk_new\nKey made.\n");
     expect(requests.splice(0)).toEqual([`POST ${keys} {"do":"make","name":"Build","role":"edit"}`]);
-    for (const wrong of ["keys make", "keys lend Build", "history undo", "history undo soon"]) await expect(cli(server.port!, wrong), wrong).rejects.toThrow("npx ruken");
+    for (const wrong of ["keys make", "keys lend Build", "history undo", "history undo soon"]) await expect(cli(server.port!, wrong), wrong).rejects.toThrow("npx @ruken/cli");
     expect(requests).toEqual([]);
   } finally { server.stop(true); }
 });
@@ -510,7 +510,7 @@ it("reads what needs an Owner's OK through the CLI and MCP, and says yes only to
     requests.push([request.method, pathname + search, body].join(" ").trim());
     return Response.json(body ? { said: body.includes("send-back") ? "Sent back." : "Sent Moss Run for a check." } : search ? detail : { changes, none });
   } });
-  const run = "npx ruken", shown = `${detail.title}\n  What it's about\n    before: Moss.\n    now:    Windy moss.\n  Pictures: 2 new pictures`;
+  const run = "npx @ruken/cli", shown = `${detail.title}\n  What it's about\n    before: Moss.\n    now:    Windy moss.\n  Pictures: 2 new pictures`;
   const cases = [
     ["changes", "list_changes", {}, [`GET ${path}`], `${detail.title} · see it with ${run} changes moss-run\nLeo wrote "Dry feet" for Moss Run · see it with ${run} achievements moss-run, then send it with ${run} achievements send moss-run dry-feet\nLeo wrote Français for Moss Run · read it with ${run} languages show moss-run fr, then send it with ${run} languages send moss-run fr\nMia sent back "Fog" · Which fog?`],
     ["changes moss-run", "list_changes", { game: "moss-run" }, [`GET ${path}?game=moss-run`], `${shown}\nSay yes with ${run} changes ok moss-run, or ${run} changes send-back moss-run "what to change".`],

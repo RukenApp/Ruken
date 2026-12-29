@@ -5,18 +5,21 @@
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import CodeBoxes from "../../lib/ui/CodeBoxes.svelte";
+  import Icon from "../../lib/ui/Icon.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
   import PasswordField from "../../lib/ui/PasswordField.svelte";
   import PhoneField from "../../lib/ui/PhoneField.svelte";
   import PickerList from "../../lib/ui/PickerList.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
+  import SwitchList from "../../lib/ui/SwitchList.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
   import TwoWays from "../../lib/ui/TwoWays.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickEmailWords } from "../../lib/words/email/index.ts";
+  import { pickYouWords } from "../../lib/words/you/index.ts";
   import { change, type Settings } from "./settings.ts";
   import { dialedNumber } from "./getting-in.ts";
-  import { COUNTRIES, textsReach } from "./countries.ts";
+  import { COUNTRIES, countriesIn, countryName, textsReach } from "./countries.ts";
   import { validHandle } from "./handle.ts";
 
   type Edit = "name" | "phone" | "email" | "password" | "feed";
@@ -25,7 +28,7 @@
     settings: Settings; section: Edit; sample?: "phone" | "email" | "confirm" | "ask";
     onback: () => void; onclose: () => void; onlanguage: () => void;
   } = $props();
-  const words = getWords(), w = words.settings, a = words.gettingIn, e = pickEmailWords(words.locale);
+  const words = getWords(), w = words.settings, a = words.gettingIn, e = pickEmailWords(words.locale), feed = pickYouWords(words.locale);
   const initial = untrack(() => settings);
   const formId = $props.id();
   let step = $state<Step>(untrack(() => sample ?? (section === "phone" || section === "email" ? "current" : section)));
@@ -43,8 +46,8 @@
   const adds = $derived(way === "email" ? !initial.email : phoneless);
   let country = $state(COUNTRIES.find(c => textsReach(c) && c.code === initial.country) ?? COUNTRIES[0]!);
   let picking = $state(false);
-  const choices = COUNTRIES.map(c => ({ value: c.code, label: c.name, aside: textsReach(c) ? c.dialing : c.dialing + " · " + (c.open ? e.emailOnly : a.closed) }));
-  let parent = $state(initial.parent), learning = $state(initial.learning);
+  const choices = countriesIn(words.locale).map(c => ({ value: c.code, label: c.name, aside: textsReach(c) ? c.dialing : c.dialing + " · " + (c.open ? e.emailOnly : a.closed) }));
+  let parent = $state(initial.parent);
   let busy = $state(false), saved = $state(false), reason = $state("");
   const checking = $derived(step === "check" || step === "confirm");
   const number = $derived(way === "email" ? email.trim() : dialedNumber(country.dialing, phone));
@@ -56,7 +59,7 @@
   const title = $derived(!saved ? titles[step] : step === "name" ? w.savedName : step === "confirm" ? way === "email" ? adds ? e.settings.added : e.settings.changed : adds ? e.settings.addedPhone : w.savedPhone : w.savedPassword);
   const status = $derived(busy ? "saving" : reason ? "failed" : saved ? "saved" : checking ? "code" : "rest");
   const error = $derived(({ wrongpw: a.wrongpw, locked: a.locked, short: a.short, many: a.many, old: words.code.tooOld,
-    wrong: codeWords.wrong, shortph: badName, usedph: way === "email" ? e.settings.used : w.usedph, shutph: country.open ? e.noTexts(country.name) : w.shutph,
+    wrong: codeWords.wrong, shortph: badName, usedph: way === "email" ? e.settings.used : w.usedph, shutph: country.open ? e.noTexts(countryName(country.code, words.locale)) : w.shutph,
     own: by.own, invalid: w.invalid, badaddr: w.badaddr, expired: w.expired, noconn: a.noconn,
     "bad-phone": badName, "too-many": a.many, "not-sent": by.parentFailed } as Record<string, string>)[reason] ?? words.common.didntSave);
   const primary = $derived(checking ? words.code.check : step === "current" ? a.next : step === "phone" || step === "email" ? by.text : step === "forgot" ? phoneless ? e.gettingIn.text : a.text :
@@ -105,13 +108,15 @@
     if (cancel) { parent = "none"; return; }
     const { outcome } = await response.json();
     if (["texted", "waiting", "has-yes"].includes(outcome)) {
-      parent = outcome === "has-yes" ? "yes" : "waiting";
+      // Their yes came meanwhile, so the page's own feed card takes this one's place.
+      if (outcome === "has-yes") return location.assign("/settings/feed");
+      parent = "waiting";
       step = "feed";
       phone = email = "";
     } else reason = outcome;
   }
 
-  async function submit(action: Step | "learning" = step) {
+  async function submit(action: Step = step) {
     if (busy) return;
     if ((action === "password" || action === "reset") && (fresh.length < 8 || fresh.length > 128)) {
       reason = "short";
@@ -124,8 +129,7 @@
     busy = true;
     try {
       if (action === "feed" || action === "ask") return await askParent(action === "feed");
-      const values: Record<string, string> = action === "name" ? { name, handle } :
-        action === "learning" ? { on: String(learning) } : { country: country.code, ...(way === "email" ? { email } : { phone }), password, fresh, code, proof };
+      const values: Record<string, string> = action === "name" ? { name, handle } : { country: country.code, ...(way === "email" ? { email } : { phone }), password, fresh, code, proof };
       const result = await change(action === "email" ? "phone" : action, values, controller.signal);
       if (controller.signal.aborted) return;
       if (result.proof) proof = result.proof;
@@ -133,7 +137,7 @@
       else if (result.outcome === "sent") { step = action === "phone" || action === "email" ? "confirm" : "check"; code = ""; }
       else if (result.outcome === "saved") {
         password = fresh = code = proof = "";
-        saved = action !== "learning";
+        saved = true;
       } else {
         reason = result.outcome;
         suggestions = result.suggestions ?? [];
@@ -141,10 +145,7 @@
         if (checking) code = "";
       }
     } catch { reason = "noconn"; }
-    finally {
-      if (action === "learning" && reason) learning = !learning;
-      busy = false;
-    }
+    finally { busy = false; }
   }
 </script>
 
@@ -190,15 +191,15 @@
         {#if step === "password"}<PasswordField label={w.current} bind:value={password} />{/if}
         <PasswordField fresh label={a.newPassword} bind:value={fresh} hint={a.passwordHint} />
       {:else}
-        {#if parent === "yes"}
-          <Switch title={w.learn} line={w.parent.yes} bind:checked={learning} state={busy ? "saving" : "rest"} onchange={on => { learning = on; void submit("learning"); }} />
-        {:else}<strong>{w.learn}</strong><p>{w.parent[parent]}</p>{/if}
+        <p class="private"><Icon name="lock" size="small" />{feed.private}</p>
+        <p>{feed.parent}</p>
+        <div class="locked" aria-live="polite"><SwitchList><Switch state="locked" title={w.learn} checked={false} line={w.parent[parent]} /></SwitchList></div>
       {/if}
       {#if reason && reason !== "taken"}<FieldError text={error} />{/if}
     </form>
     {#snippet actions()}
       <div class="buttons">
-        {#if saved || (step === "feed" && parent === "yes")}
+        {#if saved}
           <Button wide onclick={onback}>{words.common.done}</Button>
         {:else}
           <Button wide form={formId} type="submit" busyWord={checking ? words.code.checking : words.common.saving}
@@ -216,6 +217,9 @@
 
 <style>
   form, .buttons { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); min-width: 0; overflow-wrap: anywhere; }
+  form > p { margin: 0; }
+  .private { display: flex; align-items: center; gap: var(--space-2); color: var(--sage); font-size: var(--text-sm); }
+  .locked :global(.track) { opacity: 0.5; }
   @media (orientation: landscape) and (max-height: 31.25rem) {
     .buttons:has(> :global(:nth-child(2))) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }

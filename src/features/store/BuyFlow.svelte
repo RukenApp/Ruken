@@ -237,7 +237,7 @@
     }} />
 {:else if turn === "unread"}
   <Card open title={extra?.name ?? store.title} {onclose}>
-    <p role="alert" data-state={turn}>{store.page.failed}. {store.page.failedLine}</p>
+    <p role="alert" data-state={turn}>{words.common.sentence(store.page.failed)} {store.page.failedLine}</p>
     {#snippet actions()}<Button wide state={sending ? "busy" : "rest"} busyWord={words.common.loading} onclick={renew}>{store.page.retry}</Button>{/snippet}
   </Card>
 {:else if turn === "gone" || turn === "paused" || turn === "store-off"}

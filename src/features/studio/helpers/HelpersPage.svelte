@@ -15,7 +15,6 @@
   import { giveLostFocus } from "../../../lib/ui/give-focus.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickHelperWords } from "../../../lib/words/helpers/index.ts";
-  import { ago } from "../../../lib/words/relative-time.ts";
   import type { TeamRole } from "../../accounts/accounts.browser.ts";
   import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
@@ -35,7 +34,7 @@
   let told = $state(untrack(() => sample.made ? p.made : "")), on = $state(untrack(() => github.on)), saving = $state<"rest" | "saving" | "failed">("rest"), heading = $state<HTMLElement>();
   const choices = $derived((["edit", "numbers", "owner"] as const).filter(value => role === "owner" || value === "numbers" || value === role)
     .map(value => ({ value, title: w.role[value], line: own && value === "edit" ? w.editOwn : own && value === "owner" ? w.ownerOwn : w.roleLine[value] })));
-  const lineOf = ({ role, stopped, createdAt, lastUsedAt }: Key) => `${w.role[role]} · ${stopped ? p.stopped : lastUsedAt ? p.used(ago(now - +lastUsedAt)) : p.unused(ago(now - +createdAt))}`;
+  const lineOf = ({ role, stopped, createdAt, lastUsedAt }: Key) => `${w.role[role]} · ${stopped ? p.stopped : lastUsedAt ? p.used(w.ago(now - +lastUsedAt)) : p.unused(w.ago(now - +createdAt))}`;
 
   async function send(body: object): Promise<{ key?: string } | null> {
     problem = "";

@@ -1,13 +1,13 @@
 import { error, fail, redirect, type RequestEvent } from "@sveltejs/kit";
 import { lookSoon } from "../../../features/looks/looks.ts";
 import { pageEditor, type EditorProblem } from "../../../features/profiles/profiles.ts";
-import { wantedLanguages } from "../../../features/shell/languages.ts";
+import { languageOfRequest } from "../../../features/shell/languages.ts";
 import { pickProfileWords } from "../../../lib/words/profiles/index.ts";
 
 export function owner({ locals, url, request, cookies }: RequestEvent) {
   if (!locals.viewer) redirect(303, "/sign-in?next=" + encodeURIComponent(url.pathname));
   if (!locals.viewer.handle) redirect(303, "/settings/name");
-  const languages = [cookies.get("rk_lang") ?? "", ...wantedLanguages(request.headers.get("accept-language"))];
+  const languages = [languageOfRequest(request, cookies)];
   return {
     edit: pageEditor(locals.viewer.userId, locals.root.files, locals.root, undefined, languages),
     words: pickProfileWords(languages).makerPage,

@@ -8,6 +8,13 @@ export interface GameRow {
   mark: Exclude<CheckState, "appealAsked">;
   soon?: Date | null;
   update?: boolean;
+  poster?: string | null;
+  /** How many people played it this week, or wishlisted one that isn't out. Null under 10, and nothing when it isn't known. */
+  people?: number | null;
+  /** How long it has waited for a check, in milliseconds. */
+  waited?: number;
+  /** How many things there are to fix. */
+  fixes?: number;
 }
 /** A .zip that is here and passed our checks. How big it is isn't known of one from before. */
 export type Zip = { name: string; bytes?: number };

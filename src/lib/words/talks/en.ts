@@ -1,4 +1,4 @@
-import { ago } from "../relative-time.ts";
+import { agoIn } from "../relative-time.ts";
 
 export const words = {
   title: "Talk about it", start: "Start a talk", all: (count: number) => count === 1 ? "All 1 talk" : `All ${count} talks`,
@@ -23,5 +23,5 @@ export const words = {
   playFirst: (game: string) => `Play ${game} first to start a talk.`,
   write: "Write a reply", changing: "Changing your reply", send: "Post reply", share: "Share",
   actionFailed: "That didn't work. Try again.",
-  ago,
+  ago: agoIn("en", "just now"),
 };

@@ -1,3 +1,5 @@
+import { agoIn } from "../relative-time.ts";
+
 // Every word a maker reads about sending a .zip and about the versions of a game (Slice 4b). How long ago comes in as whole days.
 const connection = "Check your Wi-Fi or data, then try again.";
 const didntSend = "It didn't send. " + connection;
@@ -27,7 +29,7 @@ export const words = {
   },
   send: {
     title: "New version", line: "Send your newest files. Players keep the version they have until we've checked the new one.",
-    have: "Players have", newest: (label: string) => `Newest on GitHub, becomes ${label}`,
+    have: "Players have", newest: (label: string) => `Newest on GitHub, becomes ${label}`, ago: agoIn("en", "just now"),
     noGit: (label: string) => `No GitHub linked. Drop in a .zip with an index.html inside. It becomes ${label}.`,
     git: "GitHub isn't answering right now. You can still send your newest files.",
     post: "Post it in What's new", postLine: "When it goes out, your game page says:", change: "Change the words",

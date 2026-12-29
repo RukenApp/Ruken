@@ -1,3 +1,4 @@
+import { pickWords } from "../../lib/words/index.ts";
 import { cleanPicture } from "../../lib/files/picture.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { askCheck } from "../../lib/server/picture-check.ts";
@@ -130,6 +131,6 @@ export function pageEditor(userId: string, files: FileStore, checkers: Checkers,
       return await rows.update({ listed: false }, handle) ? null : { problem: words.confirm };
     },
     /** Changes nothing while Ruken has the page down. */
-    putBack: async (): Promise<Result> => await rows.putBack() ? null : { problem: takenDown.title + "." },
+    putBack: async (): Promise<Result> => await rows.putBack() ? null : { problem: pickWords(languages).common.sentence(takenDown.title) },
   };
 }

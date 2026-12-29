@@ -16,6 +16,6 @@ describe("the root layout's words", () => {
   });
 
   it("reads the languages from the request", () => {
-    expect(server).toMatch(/wantedLanguages\(\s*request\.headers\.get\(\s*"accept-language"\s*\)\s*\)/);
+    expect(server).toContain("languages: [languageOfRequest(request, cookies)]");
   });
 });

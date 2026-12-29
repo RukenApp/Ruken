@@ -21,7 +21,7 @@
   import { dialedNumber, rejectedCode } from "./getting-in.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { resolve } from "$app/paths";
-  import { COUNTRIES, minAgeIn, regionSetsAge, textsReach } from "./countries.ts";
+  import { COUNTRIES, countriesIn, countryName, minAgeIn, regionSetsAge, textsReach } from "./countries.ts";
   import { validHandle } from "./handle.ts";
 
   const formId = $props.id();
@@ -79,7 +79,7 @@
   const regions = $derived(selected.subdivisions?.map(r => ({ value: r.code, label: r.name })) ?? []);
   const asksRegion = $derived(sheet === "about" ? !!selected.subdivisionKind : sheet === "signup" && regionSetsAge(selected));
   const minAge = $derived(minAgeIn(selected.code, subdivision));
-  const places = $derived(COUNTRIES.filter(c => sheet !== "about" || c.open).map(c => ({
+  const places = $derived(countriesIn(words.locale).filter(c => sheet !== "about" || c.open).map(c => ({
     value: c.code, label: c.name, aside: sheet === "about" ? undefined :
       [way === "phone" && c.dialing, way === "phone" && c.emailOnly && e.emailOnly, !c.open && w.closed].filter(Boolean).join(" · ") || undefined,
   })));
@@ -116,7 +116,7 @@
     drawn === "wrong" || drawn === "resent" || drawn === "checking" ? drawn : $challenge);
   const fresh = $derived(sheet === "signup" || sheet === "newpw");
   const badName = $derived(way === "email" ? e.wrong : words.field.phoneTooShort);
-  const nameError = $derived(reason === "badphone" ? badName : reason === "notexts" ? e.noTexts(place.name) :
+  const nameError = $derived(reason === "badphone" ? badName : reason === "notexts" ? e.noTexts(countryName(place.code, words.locale)) :
     reason === "taken" || reason === "own" || reason === "nophone" ? by[reason] : undefined);
 
   function list(part: Part, choices: Choice[]) {
@@ -352,7 +352,7 @@
           {/if}
           {#if asksRegion}{@render regionPick()}{/if}
           {#if way === "phone" && (selected.emailOnly || selected.code === "CN")}
-            <p>{selected.emailOnly ? e.noTexts(selected.name) : e.texts} <Button variant="link" onclick={useEmail}>{e.useEmail}</Button></p>
+            <p>{selected.emailOnly ? e.noTexts(countryName(selected.code, words.locale)) : e.texts} <Button variant="link" onclick={useEmail}>{e.useEmail}</Button></p>
           {:else if !reason || reason === "blank"}<p class="explain">{by.hint(minAge)}</p>{/if}
         {:else if sheet === "name"}
           <TextField label={w.display} bind:value={name} most={40} />

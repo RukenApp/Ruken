@@ -6,6 +6,7 @@ import { gate } from "../../../features/creators/creators.ts";
 import { fansOpen, lastPayOf, moneyOn } from "../../../features/money/money.ts";
 import { pickProfileWords } from "../../../lib/words/profiles/index.ts";
 import { choicesOf, noticeTextsOpen } from "../../../features/texts/texts.ts";
+import { preferences } from "../../../features/you/you.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async ({ locals, params, parent, request, setHeaders }) => {
@@ -29,6 +30,7 @@ export const load: PageServerLoad = async ({ locals, params, parent, request, se
   };
   const membership = section === "membership" ? await membershipOf(root).mine(viewer.userId) : undefined;
   const lastPay = section === "delete" ? await lastPayOf(moneyOn(root), viewer.userId, undefined, undefined, gate(locals.root, "pool")) : null;
+  const chips = section === "feed" && settings.parent === "yes" ? await preferences(viewer, (await parent()).languages) : null;
   const texts = section === "texts" ? await choicesOf(viewer.userId) : null;
-  return { settings, section, membership, texts, lastPay };
+  return { settings, section, membership, texts, lastPay, chips };
 };

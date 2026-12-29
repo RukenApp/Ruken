@@ -67,6 +67,8 @@
 <Story asChild name="glance scored">{@render previewGlance(sample(3))}</Story>
 <Story asChild name="PlayCard open"><ReviewsPlayStage data={scored} initial="open" /></Story>
 <Story asChild name="PlayCard reviews"><ReviewsPlayStage data={scored} initial="reviews" /></Story>
+<Story asChild name="PlayCard write"><ReviewsPlayStage data={scored} initial="reviews" startWriting /></Story>
+<Story asChild name="PlayCard change"><ReviewsPlayStage data={{ ...scored, mine: changing.mine }} initial="reviews" startWriting /></Story>
 {#snippet reviews()}<ReviewsTile data={scored} />{/snippet}
 <Story asChild name="GamePageScreen felt reviews" beforeEach={withScore}>
   <GamePageScreen {game} {reviews} onback={noop} />
@@ -80,6 +82,15 @@
 <Story asChild name="ReviewShell Wada paused">
   <ReviewShell {...shell} heading="3 reviews" fromPlay><ReviewsTile full data={scored} /></ReviewShell>
 </Story>
+<Story asChild name="ReviewShell write">
+  <ReviewShell {...shell} look={null} heading="Write a review"><ReviewForm data={scored} ondone={noop} /></ReviewShell>
+</Story>
+<Story asChild name="ReviewShell write starred">
+  <ReviewShell {...shell} look={null} heading="Write a review"><ReviewForm data={scored} initial="starred" ondone={noop} /></ReviewShell>
+</Story>
+<Story asChild name="ReviewShell changing">
+  <ReviewShell {...shell} look={null} heading="Change your review"><ReviewForm data={changing} ondone={noop} /></ReviewShell>
+</Story>
 <Story asChild name="ReviewShell Wada write">
-  <ReviewShell {...shell} heading="Write a review"><ReviewForm embedded data={scored} ondone={noop} /></ReviewShell>
+  <ReviewShell {...shell} heading="Write a review"><ReviewForm data={scored} ondone={noop} /></ReviewShell>
 </Story>

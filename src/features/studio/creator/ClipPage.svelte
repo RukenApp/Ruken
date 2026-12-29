@@ -25,7 +25,7 @@
     /** The clip isn't there any more, and whether they just deleted it. */ onleave: (deleted: boolean) => void;
     /** For the catalogue. */ sample?: { failed?: boolean; sharing?: boolean; appeal?: string };
   } = $props();
-  const { locale } = getWords(), words = pickCreatorsWords(locale), { clip: w } = words, { ago } = pickTalkWords(locale), counts = new Intl.NumberFormat(localeOf({ language: locale, country: "US" }));
+  const { locale, common } = getWords(), words = pickCreatorsWords(locale), { clip: w } = words, { ago } = pickTalkWords(locale), counts = new Intl.NumberFormat(localeOf({ language: locale, country: "US" }));
   let playing = $state(false), busy = $state(false), failed = $state(untrack(() => !!sample?.failed)), sharing = $state(untrack(() => !!sample?.sharing)), frame = $state<HTMLElement>();
   const title = $derived(w.of(clip.game.name)), link = $derived(`${origin}/c/${clip.id}`), sentBack = $derived(clip.state === "sent-back");
 
@@ -67,7 +67,7 @@
       {/if}
       {#if clip.says}<p class="quote">“{clip.says}”</p>{/if}
       {#if clip.state === "making" || clip.state === "waiting"}
-        <p class="hint">{#if clip.sentAt}{w.sent(ago(asOf - Date.parse(clip.sentAt)))}. {/if}{w.looks} {w.tell}</p>
+        <p class="hint">{#if clip.sentAt}{common.sentence(w.sent(ago(asOf - Date.parse(clip.sentAt))))} {/if}{w.looks} {w.tell}</p>
       {:else if clip.state === "failed"}
         <p class="panel">{brokeBy(clip, words)}</p>
       {:else if clip.state === "hidden"}
@@ -82,9 +82,9 @@
         {#if clip.state === "asked-again"}<p class="hint">{w.tell}</p>{/if}
       {:else if clip.state === "shown"}
         <ul>
-          <li>{w.watched(counts.format(clip.watched))}</li>
-          <li>{w.tapped(counts.format(clip.played))}</li>
-          <li>{w.likes(counts.format(clip.likes))}</li>
+          <li>{w.watched(counts.format(clip.watched), clip.watched)}</li>
+          <li>{w.tapped(counts.format(clip.played), clip.played)}</li>
+          <li>{w.likes(counts.format(clip.likes), clip.likes)}</li>
         </ul>
       {/if}
       {#if failed}<p class="issue" role="alert">{w.notRemoved}</p>{/if}

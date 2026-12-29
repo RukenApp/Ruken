@@ -3,7 +3,7 @@ import { afterAll, beforeAll, expect, it } from "bun:test";
 import { GAMES, MAKERS, MEMBERS, REVIEWS, STAFF, seed } from "../../../scripts/seed-preview.ts";
 import { beginDeletion, cancelDeletion } from "../../../src/features/accounts/repository.ts";
 import {
-  answerReview, makerReviews, moderateReview, readDecision, reportedReviews, reviewCase, reviewRepository, reviewsOf,
+  answerReview, makerReviews, makerReviewTally, moderateReview, readDecision, reportedReviews, reviewCase, reviewRepository, reviewsOf,
 } from "../../../src/features/reviews/reviews.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { PUT, DELETE } from "../../../src/routes/api/games/[slug]/review/+server.ts";
@@ -125,7 +125,11 @@ it("counts beats at 900, remembers the original playtest, protects faces and cas
   await db().makerPage.create({ data: { userId: writer, name: "Test", handle: "test-writer", listed: true, photoKey: "photos/5eed000000000002.jpg" } });
   expect((await page("playtest"))?.reviews[0]).toMatchObject({ ...where, stars: 5, photo: null, playedSeconds: null });
   await call(helpful, one, 200, { vote: "yes" }, result.id);
+  expect((await makerReviewTally(gameId, edited.madeAt)).fresh).toBe(1);
   await answerReview(repo, viewer(maker), key(), slug, result.id, { words: "Hi" });
+  // Answered, so it is counted and no longer new.
+  const tally = await makerReviewTally(gameId, edited.madeAt);
+  expect(tally).toMatchObject({ count: (await page())!.score.count, fresh: 0 });
   await call(report.PUT, one, 200, { reason: "other" }, result.id);
   await call(answer.PUT, two, 200, { reason: "scam" }, result.id);
   const reported = await reviewCase(STAFF.id, "answer", result.id);

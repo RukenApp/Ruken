@@ -65,7 +65,7 @@ export function deeperRows(deeper: Deeper, w: NumbersWords, locale: string) {
     clips: clips.map(({ shape, n, shown, tapped, poster, best }) => ({
       name: w.clips[shape](n), poster, wide: shape === "wide", best, shown, tapped,
       line: typeof shown === "string" ? w.clips.shownFew
-        : w.clips.shown(shown.toLocaleString(locale)) + " · " + (tapped === null ? w.clips.tappedFew : w.clips.tapped(percent(tapped))),
+        : w.clips.shown(shown.toLocaleString(locale), shown) + " · " + (tapped === null ? w.clips.tappedFew : w.clips.tapped(percent(tapped))),
     })),
     sources: named(deeper.sources, w.sources), devices: named(deeper.devices, w.devices),
     places: deeper.places.map(({ key, share }) => ({ key: key === "other" ? w.places.other : country.of(key) ?? key, share })),

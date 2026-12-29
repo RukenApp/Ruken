@@ -25,7 +25,7 @@
   } = $props();
   const copy = getWords();
   const { follows: words } = pickPeopleWords(copy.locale);
-  const tabs = $derived((["followers", "following"] as const).map(value => ({ value, label: counts[value] + " " + words[value] })));
+  const tabs = $derived((["followers", "following"] as const).map(value => ({ value, label: words.counted[value](counts[value].toLocaleString(copy.locale), counts[value]) })));
   const preview = untrack(() => sample);
   let tab = $state(untrack(() => initial));
   let status = $state<State>(preview?.state ?? "loading");

@@ -1,7 +1,7 @@
 // The languages a person's browser asks for, best first, from its Accept-Language header. The root layout hands this
 // list to pickWords(), which falls back to English.
 import { describe, expect, it } from "bun:test";
-import { wantedLanguages } from "../../../src/features/shell/languages.ts";
+import { languageOfRequest, wantedLanguages } from "../../../src/features/shell/languages.ts";
 
 describe("the languages a browser asks for", () => {
   it("is empty with no header", () => {
@@ -20,4 +20,9 @@ describe("the languages a browser asks for", () => {
   it("drops the wildcard, a zero weight, an unreadable weight and junk", () => {
     expect(wantedLanguages("*, es;q=0, ;q=1, it;q=abc, nl")).toEqual(["nl"]);
   });
+});
+
+it("answers in English while Ruken has none of the languages asked for", () => {
+  const request = new Request("https://ruken.test/", { headers: { "accept-language": "xx, qq;q=0.5" } });
+  expect(languageOfRequest(request, { get: () => "zz" })).toBe("en");
 });
