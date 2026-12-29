@@ -43,6 +43,6 @@
   li { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-1); align-content: start; padding-top: 0.875rem; border-top: var(--space-1) solid var(--pay-light); font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); overflow-wrap: break-word; }
   b { font: var(--weight-text) 1.5rem / var(--line-tight) var(--font-display); }
   /* Three beside each other leave a longer word no room on a tablet or a sideways phone. */
-  @media (max-width: 60rem) { ol:not(:lang(en)) b { font-size: 1.125rem; } }
+  @media (max-width: 60rem) { ol:not(:lang(en)) b { font-size: 1rem; } }
   @media (max-width: 37.5rem) and (orientation: portrait) { ol { grid-template-columns: minmax(0, 1fr); } }
 </style>
