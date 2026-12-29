@@ -2,9 +2,10 @@
 <script lang="ts">
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { gapIn } from "../../lib/words/together.ts";
   import GameWall, { type WallClip } from "./GameWall.svelte";
   let { clips }: { clips: WallClip[] } = $props();
-  const w = getWords().join;
+  const { join: w, locale } = getWords();
 </script>
 
 <aside data-state="monthly">
@@ -13,7 +14,7 @@
     <div class="total">{w.total}<strong>{w.zero}</strong></div>
     <p>{w.noCharge}</p>
   </Tile>
-  <p><b>{w.beta}</b> {w.price}</p>
+  <p><b>{w.beta}</b>{gapIn(locale)}{w.price}</p>
   <GameWall {clips} />
 </aside>
 

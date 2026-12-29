@@ -3,7 +3,8 @@ export const MIN_AGE = 13;
 /** Quebec asks for an older age to make an account (owner 2026-12-23). */
 export const MIN_AGE_QUEBEC = 14;
 export const ADULT_AGE = 18;
-/** How the Terms, Privacy, About and Help say where under-18s can join. */
+/** How the Terms, Privacy, About and Help say where under-18s can join. In English: the other languages write these
+ * places out in `words/company` and `words/site`, so change them there too. */
 export const YOUNGER_PLACES = "the United States and Canada";
 export const DELETION_WAIT_DAYS = 14;
 export const PENDING_MS = 10 * 60 * 1000;

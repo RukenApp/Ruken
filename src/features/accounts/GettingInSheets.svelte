@@ -23,6 +23,7 @@
   import { resolve } from "$app/paths";
   import { COUNTRIES, countriesIn, countryName, minAgeIn, regionSetsAge, textsReach } from "./countries.ts";
   import { validHandle } from "./handle.ts";
+  import TermsLine from "../../lib/ui/TermsLine.svelte";
 
   const formId = $props.id();
   const words = getWords();
@@ -391,7 +392,7 @@
               <a class="about" href={resolve("/(public)/about")}>{words.settings.about}</a>
             {/if}
           {:else if sheet === "signup"}
-            <p>{w.terms} <a href={resolve("/(public)/terms")} target="_blank" rel="noopener">{w.termsLink}</a> {w.and} <a href={resolve("/(public)/privacy")} target="_blank" rel="noopener">{w.privacy}</a>.</p>
+            <p><TermsLine /></p>
             {#if reason !== "taken"}<Button variant="link" onclick={() => turn("signin")}>{w.swap}</Button>{/if}
           {:else if sheet === "forgot"}<Button variant="link" onclick={() => turn("signin")}>{w.back}</Button>
           {:else if sheet === "parent"}<Button variant="quiet" onclick={ondone}>{w.skip}</Button>
@@ -421,7 +422,7 @@
   .buttons p { text-align: center; }
   .buttons p :global(.button), .fields p :global(.button) { display: inline; padding: 0; font-size: inherit; min-height: 0; text-decoration: underline; }
   .about { display: grid; place-items: center; min-height: var(--target-small); grid-column: 1 / -1; }
-  a, strong { color: var(--chalk); }
+  p :global(a), a, strong { color: var(--chalk); }
   /* Beside the phone number and the birthday, it looks as they do. */
   .region.field { display: grid; gap: var(--space-2); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
   .pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
@@ -440,6 +441,8 @@
     .fields { gap: var(--space-2); }
     .buttons p { font-size: var(--text-xs); }
     .fields :global(.three) { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1.2fr); }
+    /* "Day" is a longer word elsewhere. */
+    .fields :global(.three:not(:lang(en))) { grid-template-columns: minmax(0, 1.5fr) minmax(max-content, 1fr) minmax(0, 1.2fr); }
     .fields :global(.three > :first-child) { grid-column: auto; }
     .fields :global(.rk-pick) { padding-inline: var(--space-2); gap: var(--space-1); }
   }

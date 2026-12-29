@@ -88,6 +88,8 @@ const wordsOf = (line: string): string[] => unkept(line).match(/[A-Za-zÀ-ÿ’'
 function wrongWith(english: string, line: string, given: readonly unknown[], language: Language): string[] {
   const wrong: string[] = [], bare = unkept(line), letters = LETTERS[language.code];
   if (english.trim() && !line.trim()) return ["is empty"];
+  // A place on Ruken, such as /settings/devices, is no word.
+  if (/^\/[\w/#?=&-]*$/.test(english)) return line === english ? [] : [`goes somewhere else than ${english}`];
   if (/\b(?:undefined|null|NaN)\b|\[object|=>|Invalid Date/.test(line)) wrong.push("shows code");
   for (const name of NAMES) if (english.includes(name) && !line.includes(name)) wrong.push(`leaves out what it is given, ${name}`);
   for (const kept of new Set(english.match(KEPT))) {

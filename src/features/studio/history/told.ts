@@ -6,6 +6,7 @@ import type { WordsShape } from "../../../lib/words/shape.ts";
 import { GITHUB, type Actor, type HistoryList, type HistoryRow, type Joined } from "../../games/games.browser.ts";
 import { release, type Summary } from "../rooms.ts";
 import { saidOf } from "../said.ts";
+import { together } from "../../../lib/words/together.ts";
 
 type Said = Record<string, unknown>;
 type Change = Pick<HistoryRow, "by" | "helper" | "what" | "subject" | "before" | "after">;
@@ -27,7 +28,7 @@ export function changeOf(change: Change, w: HistoryWords) {
   const { what, subject } = change, { change: c } = w.did, name = subject ?? "";
   const whose = change.helper || !change.by ? w.did.nobodys : change.by.me ? w.did.yourOwn : w.did.their(change.by.name);
   const said = what === "extra" ? (onlyPrice(change) ? c.price : c.extra)(name) : what === "achievement" ? c.award(name) : what === "updates" ? c.news(name) : c.part(w.parts[what as keyof typeof w.parts] ?? "");
-  return `${whose} ${said}`;
+  return together(whose, said);
 }
 
 function did(row: HistoryRow, w: HistoryWords): string {
@@ -44,8 +45,8 @@ function did(row: HistoryRow, w: HistoryWords): string {
   return d.part(game.name, w.parts[what]);
 }
 /** "Leo changed Moss Runner's About" */
-export const titleOf = (row: HistoryRow, w: HistoryWords) => `${whoOf(row, w)} ${did(row, w)}`;
-export const joinedTitle = ({ by }: Joined, w: HistoryWords) => `${nameOf(by, w)} ${w.did.joined}`;
+export const titleOf = (row: HistoryRow, w: HistoryWords) => together(whoOf(row, w), did(row, w));
+export const joinedTitle = ({ by }: Joined, w: HistoryWords) => together(nameOf(by, w), w.did.joined);
 
 /** What stands under a line: the game when its title leaves that out, a price, who said yes and when. */
 export function lineOf(row: HistoryRow, now: number, w: HistoryWords, locale: string) {

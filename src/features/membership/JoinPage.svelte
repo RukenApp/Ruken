@@ -16,13 +16,14 @@
   import PlanPicker from "./PlanPicker.svelte";
   import WhatYouGet from "./WhatYouGet.svelte";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import TermsLine from "../../lib/ui/TermsLine.svelte";
 
   let { next, clips, onback, signedOut = false, member = false, game = null, asking = false, from = null, sample }: {
     next: string; onback: () => void; clips: WallClip[]; signedOut?: boolean; member?: boolean; game?: Game; asking?: boolean;
     /** The maker whose link this is: their Ruken address, and what the page says of it. */ from?: { handle: string; line: string; pays: string } | null;
     sample?: "joining" | "failed" | "offline";
   } = $props();
-  const { join: w, gettingIn: legal, settings } = getWords();
+  const { join: w, settings } = getWords();
   /** The maker stays in the address while someone signs in. */
   const here = $derived((from ? "/join/@" + from.handle : "/join") + "?next=" + encodeURIComponent(next));
   let ask = $state(untrack(() => asking));
@@ -92,7 +93,7 @@
           <Button variant="quiet" state={phase === "joining" ? "disabled" : "rest"} onclick={onback}>{w.notNow}</Button>
         </div>
         {#if from}<Note>{from.pays}</Note>{/if}
-        <div class="legal"><Note>{legal.terms} <a href={resolve("/(public)/terms")} target="_blank" rel="noopener">{legal.termsLink}</a> {legal.and} <a href={resolve("/(public)/privacy")} target="_blank" rel="noopener">{legal.privacy}</a>.</Note></div>
+        <div class="legal"><Note><TermsLine /></Note></div>
       </Tile>
       <WhatYouGet />
     {/if}
@@ -105,14 +106,16 @@
 
 <style>
   .intro { display: grid; gap: var(--space-3); }
+  /* A capital with an accent stands taller, clear of the top row. */
+  h1:not(:lang(en)) { padding-top: var(--space-1); }
   strong { color: var(--pay-light); text-transform: uppercase; font-size: var(--text-xs); }
   p { color: var(--sage); font-size: var(--text-lg); }
   .actions { display: grid; grid-template-columns: 1fr auto; gap: var(--space-3); }
   .actions :global(p) { grid-column: 1 / -1; }
   .actions :global(.quiet) { background: var(--felt); }
   .legal { text-align: center; }
-  .legal :global(.link), a { font-size: inherit; font-weight: var(--weight-strong); padding-inline: 0; }
-  a { display: inline-flex; align-items: center; min-height: var(--target-small); }
+  .legal :global(:is(.link, a)) { font-size: inherit; font-weight: var(--weight-strong); padding-inline: 0; }
+  .legal :global(a) { display: inline-flex; align-items: center; min-height: var(--target-small); }
   main { grid-template-columns: minmax(0, 1fr); overflow-wrap: anywhere; }
   @media (orientation: landscape) {
     main { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }

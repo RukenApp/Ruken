@@ -4,6 +4,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
+import { WAIT_BUDGET_MS } from "../../src/lib/machines/budget.ts";
 import { waitForState } from "../support/wait.ts";
 
 const entries = Object.values(
@@ -65,6 +66,16 @@ test("ClipPlayer preloads at zero and loops only the active clip without a secon
   await open(page, "ClipPlayer, custom failure");
   await waitForState(clip, "failed");
   await expect(clip.getByRole("img", { name: "Clip failed" })).toBeVisible();
+});
+
+test("ClipPlayer never fails the next clip for waiting, as an iPhone can't say that one is ready until it plays", async ({ page }) => {
+  await page.addInitScript(() => addEventListener("canplay", (event) => event.stopImmediatePropagation(), true));
+  await page.clock.install();
+  await open(page, "ClipPlayer, next clip");
+  const clip = page.locator("#storybook-root .clip");
+  await expect.poll(() => clip.locator("video").evaluate((v: HTMLVideoElement) => v.readyState)).toBe(4);
+  await page.clock.runFor(WAIT_BUDGET_MS * 2);
+  await expect(clip).toHaveAttribute("data-state", "loading");
 });
 
 test("SoundCue leaves a still ring with reduced motion and stays off after tapping twice", async ({ page }) => {

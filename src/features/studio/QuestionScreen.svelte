@@ -22,6 +22,7 @@
   import type { MyEdition } from "./versions/edition.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
+  import { together } from "../../lib/words/together.ts";
 
   let {
     visit = (path: string) => location.assign(path), question, initial = {}, projects = [], editions, today = "",
@@ -129,13 +130,13 @@
     {#if question === "name"}
       <NameQuestion bind:form {slug} {as} bind:checking />
     {:else if question === "line"}
-      <TextField label={w.line} bind:value={form.oneLine} hint={w.under + " " + w.letters([...form.oneLine].length, 60)} />
+      <TextField label={w.line} bind:value={form.oneLine} hint={together(w.under, w.letters([...form.oneLine].length, 60))} />
     {:else if question === "files"}
       <FilesQuestion bind:form {projects} {editions} {saving} copied={!needsCopy} problem={copyProblem} bind:sending={uploading} />
     {:else if question === "clips"}
       <ClipsQuestion {slug} bind:busy={uploading} />
     {:else if question === "about"}
-      <TextArea label={w.about} bind:value={form.about} hint={w.onPage + " " + w.letters([...form.about].length, 280)} />
+      <TextArea label={w.about} bind:value={form.about} hint={together(w.onPage, w.letters([...form.about].length, 280))} />
     {:else if question === "kind"}
       <p>{w.kinds}</p>
       <Chips many label={q.kind} chips={chips(q.kinds)} bind:value={form.kind} />

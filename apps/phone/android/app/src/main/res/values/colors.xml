@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Felt in src/lib/ui/tokens.css: behind the page, the phone's bars and the icon. -->
+    <color name="felt">#112F2C</color>
+</resources>

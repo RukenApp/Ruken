@@ -1,0 +1,98 @@
+import type { SiteWordsShape } from "./shape.ts";
+
+export const words = {
+  locale: "zh-Hans",
+  // The reading pages (site.html #privacy and #cookiep): a short version first, then parts the chips jump to.
+  longRead: {
+    onThisPage: "本页内容",
+    shortVersion: "简短版",
+    changed: (day: string) => `更新于${day}`,
+  },
+  // What Set up's switches tell the people they stop.
+  closed: { signUps: "暂时不能加入。请稍后再试。", newGames: "暂时不能提交游戏。" },
+  draft: "这是草稿，还没有经过律师审阅。",
+  landing: {
+    title: "Ruken - 每天都能玩的游戏机",
+    skip: "Ruken — 跳到“开始玩”", signIn: "登录", back: "回到推荐",
+    headline: "轻快有趣的游戏。", anywhere: "在哪里都能玩。",
+    intro: "Ruken为你推荐简短的游戏片段。点“开始玩”，直接在浏览器里玩起来。",
+    download: "无需下载。", news: "新功能：在工作室里一步一步提交你的游戏",
+    players: {
+      label: "面向玩家", title: "不是游戏迷也没关系。",
+      intro: "短小好玩的游戏，适合坐公交、窝沙发或休息时玩。先看几秒，喜欢再玩。",
+      points: [
+        "在哪里都能玩：手机、平板或电脑。无需安装。",
+        "玩五分钟或一小时都行。随时可以停。",
+        "拒绝粗制滥造。每款游戏上线前都有真人玩过。",
+        "没有广告。玩之前没有，玩的时候也没有。",
+        "有手柄吗？每款游戏都支持手柄。",
+        "知道想玩什么？按名字搜索游戏或制作者。",
+        "喜欢一款游戏，可以点赞、收藏以后再玩，或转发。",
+      ],
+    },
+    makers: {
+      label: "面向制作者", title: "用AI做的？欢迎。粗制滥造？这里不收。",
+      intro: "大型商店每个月都有几千款新游戏，大多数几乎没有玩家。Ruken很挑剔：每款游戏都有真人玩过，所以你的游戏会和好游戏放在一起。",
+      points: [
+        "用什么工具都行。我们评判的是游戏，不是制作方式。",
+        "推荐会给你带来玩家：新游戏会推给可能喜欢它的人。",
+        "每卖出一份附加内容，你得70%。",
+        "每份会员费的一半归制作者，按大家玩的时长分配。",
+        "你已经在做的游戏就能上线：Three.js、PixiJS、Godot、Unity、Unreal、GameMaker或Bevy。",
+        "不要求独家。你的游戏也可以继续放在itch.io或其他任何地方。",
+      ],
+    },
+    selective: "不是每款游戏都能通过。能通过，本身就是一种认可。",
+    rate: (percent: number) => `今年提交给Ruken的游戏中，有${percent}%通过了审核。`,
+    seePrice: "查看价格", price: "一个价格，玩所有游戏。",
+    benefits: ["玩Ruken上的所有游戏", "你付的钱会支持你所玩游戏的制作者"],
+    how: "Ruken怎么运作",
+    steps: [
+      { title: "制作者提交游戏", detail: "从工作室提交，附上一个简短的游戏片段。" },
+      { title: "真人逐一试玩", detail: "只有好游戏才会上线。" },
+      { title: "滑动，点“开始玩”，马上就能玩", detail: "推荐会了解你喜欢什么，你也可以调整它。" },
+    ],
+    safety: "由真人挑选。放心玩。",
+    safe: "每款游戏上线前都有真人玩过。没有山寨，没有广告，没有小动作。",
+    protections: [
+      "游戏与Ruken分开运行。游戏绝不会看到你的登录信息。",
+      "Ruken供13岁及以上的人使用，在魁北克是14岁及以上。在美国和加拿大以外，只供18岁及以上的人使用。标有18+的游戏仅限成年人。",
+      "任何游戏都不能有色情内容、赌博或广告。",
+      "发现问题？举报游戏，我们会查看。",
+      "把游戏发给好友。它会出现在对方的“轮到你了”里。",
+      "看看哪些好友赞了一款游戏：他们的头像会显示在片段上。",
+    ],
+    page: "你的片段有人看了。现在把他们带到这里。",
+    pageIntro: "人们看到你的片段，会问在哪里能玩。你的Ruken页面就是答案：你的游戏和链接都在这里，点一下就能玩。",
+    makePage: "创建你的页面",
+    pay: "制作者的收入，公开透明",
+    formula: "制作者的收入怎么算，都写得清清楚楚，谁都能看。没有秘密公式。",
+    dates: "对账单在每月10日最终确定。应付给你的金额达到US$25后，会在15日付款。",
+    read: "阅读制作者协议",
+    extra: "有人购买附加内容", share: "你得70%", rest: "Ruken得30%",
+    member: "会员付的钱", half: "一半按游玩时长分给制作者", runs: "一半用于Ruken的运营",
+    fees: "会先扣除税款和付款手续费。",
+    play: "想玩吗？", made: "做了游戏？", open: "公开开发。",
+    code: "Ruken的大部分代码都在GitHub上，谁都可以看。决定你的推荐内容和防止作弊的部分不公开。",
+    seeCode: "在GitHub上查看代码", github: "https://github.com/RukenApp/Ruken",
+  },
+  // The one page a suspended person sees. The keys of `reasons` are what `saidReason` answers.
+  held: {
+    title: "你的账号已暂停使用", until: (day: string) => `直到${day}。`, why: "原因",
+    closed: "你的账号已关闭", forGood: "它已被永久关闭。",
+    reasons: {
+      hateful: "恶意攻击他人或散布仇恨", sexual: "性内容", scam: "诈骗，或获取他人信息", copied: "抄袭他人作品",
+      harassment: "针对、骚扰他人", fraud: "欺诈", threats: "威胁", other: "违反我们的规则",
+    },
+    stays: "你制作的内容会保留在原处。你的账号会自动恢复使用。",
+    asked: "我们会重新审核。我们很快会通知你。", kept: "我们重新审核了。决定不变。",
+    help: "获取帮助", signOut: "退出登录",
+  },
+  foot: {
+    help: "帮助", makerHelp: "制作者帮助", terms: "服务条款",
+    players: "玩家", play: "开始玩", join: "加入Ruken",
+    makers: "制作者", add: "添加你的游戏", agreement: "制作者协议",
+    smallPrint: "条款与说明", privacy: "隐私政策", cookies: "Cookie",
+    closing: "Ruken，2026。短信只会由Ruken发送。我们绝不会向你索要验证码。",
+  },
+} satisfies SiteWordsShape;

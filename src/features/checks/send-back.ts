@@ -3,6 +3,7 @@ import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSentBackWords } from "../../lib/words/sentback/index.ts";
 import reasons from "./library/send-back-reasons.json" with { type: "json" };
+import { together } from "../../lib/words/together.ts";
 
 const words = inAsked(language => pickMakerWords(language).checks);
 
@@ -51,7 +52,7 @@ export function asksForNote(part: GamePart, code: string): boolean {
 export function makerWords(part: GamePart, code: string, note: string | null, gameName: string): string {
   const reason = reasonsFor(part).find((one) => one.code === code);
   const own = (reason?.maker ?? "").replaceAll("{name}", () => gameName);
-  return [own, reason?.asks ? note : ""].filter(Boolean).join(" ");
+  return together(own, reason?.asks && note);
 }
 
 /** The heading of a card for a part sent back: "Name: Floor Fifty", "Upright video". */

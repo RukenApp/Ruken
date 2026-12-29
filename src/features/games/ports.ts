@@ -41,6 +41,10 @@ export interface MakerGame extends Answers, Held {
   poster?: string;
   everLive: boolean;
   hasHeldMedia: boolean;
+  /** What waits to join a live game's clips and pictures: its new videos, those of them that can play, and pictures in places that are empty now. */
+  heldClipCount?: number;
+  heldEncodedClips?: number;
+  addedPictures?: number;
   showsPlayerCount: boolean;
   clipCount: number;
   /** Who opened it, when they act for a studio. */

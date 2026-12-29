@@ -23,6 +23,7 @@
   import { moneyFormat, moneyLede, moneyNotes, moneyState, nothingYet, ownPart, payCard, shareWaits, statementSays, wayIn } from "./written.ts";
   import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
+  import { together } from "../../../lib/words/together.ts";
 
   let { page, visit = (path: string) => location.assign(path), pay = "", open = false, fans = null, pools, trying = false, onretry, onasked = async () => {} }: {
     pools?: PoolsOnMoney;
@@ -96,7 +97,7 @@
     <ShareAsks {asks} />
     {#if empty}
       {@const add = canPay && !young && !own?.way}
-      <EmptyState icon="coin" title={off ? w.pay.off.title : w.page.none} line={off ? w.pay.off.line : add ? `${w.page.noneLine} ${w.page.noneBank}` : w.page.noneLine}
+      <EmptyState icon="coin" title={off ? w.pay.off.title : w.page.none} line={off ? w.pay.off.line : add ? together(w.page.noneLine, w.page.noneBank) : w.page.noneLine}
         action={add ? w.pay["no-way"].go : undefined} onaction={() => visit(pay)} />
     {/if}
     {#each moneyNotes(page, w, f) as { says, late } (says)}<p class="note" data-statement={late ? "late" : undefined}><Icon name="info" /><span>{says}</span></p>{/each}
@@ -195,6 +196,13 @@
   ul { display: grid; margin: 0; padding: 0; list-style: none; }
   .line { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-4); padding-block: var(--space-2); }
   .opens { grid-template-columns: minmax(0, 1fr) auto auto; }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .opens:not(:lang(en)) { grid-template-columns: minmax(0, 1fr) auto; }
+    .opens:not(:lang(en)) > span { grid-column: 1 / -1; }
+    .opens:not(:lang(en)) > strong { text-align: left; }
+  }
+  /* A month's name starts small in some languages. */
+  .opens > span::first-letter { text-transform: uppercase; }
   li + li { border-top: var(--thin-line) solid var(--wash); }
   .line strong { font-variant-numeric: tabular-nums; }
   li > strong { text-align: right; }

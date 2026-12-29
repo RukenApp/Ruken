@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
 import { words } from "../../src/lib/words/en.ts";
+import { words as spanish } from "../../src/lib/words/es.ts";
 import { clip, player } from "../support/feed-actions.ts";
 import { hold } from "../support/hold.ts";
 import { pageHasSettled, waitForState } from "../support/wait.ts";
@@ -139,6 +140,29 @@ test("a signed-out visitor tapping Like is asked to sign in and the like is kept
     await button(words.gettingIn.signIn).click();
     await waitForState(like, "on");
     expect(await db.gameMark.findFirst({ where: { userId: id } })).toMatchObject({ kind: "like", gameId: "seed-game-orbit" });
+  } finally { await finish(); }
+});
+
+test("signing in brings the language of the account, and a Like pressed in English is still kept", async ({ page }, info) => {
+  const { finish, db, id, phone, password, button } = await player(page, info, "716");
+  try {
+    await db.user.update({ where: { id }, data: { language: "es" } });
+    await page.context().clearCookies();
+    await clip(page, "test-orbit-hop");
+    await expect(page.locator("html")).toHaveAttribute("lang", /^en/);
+    const like = page.locator('[data-action="like"]');
+    await like.click();
+    await button(words.common.signIn).click();
+    await page.getByLabel(words.field.phone, { exact: true }).fill(phone);
+    await page.getByLabel(words.gettingIn.password).and(page.locator("input")).fill(password);
+    await button(words.gettingIn.signIn).click();
+    await waitForState(like, "on");
+    await expect(page.locator("html")).toHaveAttribute("lang", /^es/);
+    await expect(page.getByRole("tab", { name: spanish.feed.tabs.fresh })).toBeVisible();
+    expect(await db.gameMark.findFirst({ where: { userId: id } })).toMatchObject({ kind: "like", gameId: "seed-game-orbit" });
+    // The next page comes in it too.
+    await page.reload();
+    await expect(page.getByRole("tab", { name: spanish.feed.tabs.fresh })).toBeVisible();
   } finally { await finish(); }
 });
 

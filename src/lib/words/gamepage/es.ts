@@ -1,0 +1,30 @@
+import { countsIn } from "../counts.ts";
+import { agoIn } from "../relative-time.ts";
+import type { GamePageWords } from "./shape.ts";
+
+const counts = countsIn("es");
+
+export const words = {
+  help: (maker: string) => `Pedir ayuda a ${maker}`,
+  bell: (game: string) => `Recibir novedades de ${game}`,
+  unreposted: "Repost quitado",
+  comesOut: (date: string, time: string) => `Sale el ${date}, ${time}`,
+  today: (time: string, hours: number, minutes: number) =>
+    `Sale hoy, ${time} · en ` + [
+      hours && counts(hours, { one: "# hora", other: "# horas" }),
+      (minutes || !hours) && counts(minutes, { one: "# minuto", other: "# minutos" }),
+    ].filter(Boolean).join(" y "),
+  under: (size: string) => `Menos de ${size}`,
+  updated: (when: string) => `Actualizado ${when}`, ago: agoIn("es", "hace un momento"), comes: "Sale en", played: "personas jugaron", noDownload: "Sin descargas",
+  own: { title: "Este juego es tuyo", line: "Ves lo mismo que los jugadores.", edit: "Editar en Estudio" },
+  retired: "Retirado", few: "Menos de 10 lo tienen",
+  outNow: "¡Ya salió! Estaba en tu lista de deseos.",
+  report: {
+    review: "Denunciar esta reseña", answer: "Denunciar esta respuesta", talk: "Denunciar esta conversación", reply: "Denunciar esta respuesta",
+    change: "Guardar cambios", withdraw: "Retirar mi denuncia",
+    reasons: {
+      not_for_kids: "No es apto para niños", hateful: "Es cruel o incita al odio",
+      scam: "Es una estafa o pide contraseñas", private_info: "Comparte datos privados de alguien",
+    },
+  },
+} satisfies GamePageWords;

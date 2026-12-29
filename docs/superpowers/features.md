@@ -43,7 +43,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - What the server answers someone, such as why a game can't be sent, is in their language, however many ask at once: `tests/lib/words/asked.test.ts` › `answers each request in its own language, however many run at once, and in English where nobody asked`
 - Why a game or a listing was sent back is in the maker's language: `tests/features/checks/send-back.test.ts` › `tells a maker why in their language, and staff in English`. Why its files were refused is kept in English and said in the language of whoever reads it: `tests/features/gamefiles/files-check.test.ts` › `is kept in English, and said in their language`
 - Staff rooms and the programs' address answer in English: `tests/features/accounts/language.pg.ts` › `answers in English in staff rooms and to programs, whatever the browser is in`
-- The Language card lists installed translations. Only English ships today.
+- The Language card lists installed translations: English, Spanish, Brazilian Portuguese, Japanese, Korean, Simplified Chinese, French and Russian.
 
 ## No connection (slice 1)
 
@@ -280,7 +280,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 
 ## Studio and adding a game (slice 4)
 
-The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission and live game flow from a computer. The [parity test](../../tests/packages/ruken-parity.test.ts) checks maker actions against the command list.
+The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission and live game flow from a computer. An older live game with blank answers takes them one at a time, and `set`, `game` and `update` say what is still to answer. The [parity test](../../tests/packages/ruken-parity.test.ts) checks maker actions against the command list.
 
 - A new maker sees the three steps and starts a game: `tests/journeys/studio-start.pw.ts` › `a new maker opens Studio from the plus button, sees the three steps, and starts a first game`
 - The nine questions save one at a time and Finish later keeps them: `tests/journeys/studio-questions.pw.ts` › `a maker answers the nine questions with each rule refused in its own words and Finish later keeps every answer`
@@ -375,6 +375,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - A tap made offline goes through when the connection is back: `tests/journeys/feed-actions.pw.ts` › `a like made with no connection waits and is saved once when the connection returns`
 - More or less like this, and Report this game: `tests/journeys/feed-actions.pw.ts` › `the taste card keeps more and less of a game and its maker and reports the game`
 - A signed-out tap asks to sign in: `tests/journeys/feed-actions.pw.ts` › `a signed-out visitor tapping Like is asked to sign in and the like is kept after`
+- Signing in shows Ruken in the account's language, and keeps the Like: `tests/journeys/feed-actions.pw.ts` › `signing in brings the language of the account, and a Like pressed in English is still kept`
 - `tests/journeys/feed-actions.pw.ts` › `a Like tapped while a tab is on its way is kept after signing in`
 - `tests/journeys/feed-edges.pw.ts` › `More or less like this that doesn't load offers Try again, and a choice that didn't save can be made again`
 
@@ -1276,6 +1277,7 @@ The gates are shut in production. The journeys use preview games, channels and m
 - Home, ruken.io's front page: `src/features/pages/home/`, on `src/routes/(public)/+page.svelte`. The page before it, `src/features/pages/landing/`, is in the catalogue only and goes in Unit 8.
 - `tests/journeys/home.pw.ts` › `a stranger reads what Ruken is, sees the game picked for today and presses Play`
 - `tests/journeys/home.pw.ts` › `the picked game's clip comes from the site's own files and plays without its sound`
+- `tests/journeys/home.pw.ts` › `Ruken's own apps never show Home: opening it and pressing Ruken's name both lead to the feed`
 - `tests/journeys/home.pw.ts` › `a signed-in person opening ruken.io lands on the feed`
 - `tests/journeys/home.pw.ts` › `a signed-in person presses Ruken in the feed's menu, sees Home, and plays from there without being asked to sign in`
 - `tests/journeys/home.pw.ts` › `Home stands with no game when the database is down or never answers`
@@ -1337,3 +1339,11 @@ Built and shut: `HELP_CHAT_SINCE` in `src/features/helpchat/gate.ts` is null, so
 - The three tables go in and come out again: `tests/scripts/slice11-help-chat.pg.ts`.
 - Each state of the chat, the Help room and the Ask Ruken card at the four layouts: the stories `HelpChat`, `Staff` (Chats and Chat) and `Pages/Help`, checked by the catalogue.
 - Not here yet: handing a question for a studio on to Ruken with what was said, and an editor for saved answers.
+
+## The computer app (slice 12b)
+
+ruken.io in a window of its own, for Linux, Mac and Windows: `apps/desktop`, whose README says how it's built and tested. Nothing on ruken.io offers it yet.
+
+- The real app on Linux: it opens on the feed, never the front page, and says which app it is, no game can call it, other sites open in the person's own browser, `ruken://` links open in the window that is there, a page that stays because the next one can't come gives way to No connection, Back works from the keys, files go to Downloads, a notice is the computer's own, No connection goes back to the same page, and it keeps the sign-in: `apps/desktop/tests/app.test.ts`, run by CI's `desktop` job.
+- Which addresses stay in the window, what a link may open, and what a page may ask of the app: the tests in `apps/desktop/src-tauri/src/`.
+- Not here yet: "A new version is ready" and "This version is too old" on the website, updates by itself (its key is made in the paid step), and signed Mac and Windows apps.

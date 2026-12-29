@@ -8,20 +8,29 @@
   import type { Snippet } from "svelte";
   import "../lib/ui/tokens.css";
   import "../lib/ui/letters.css";
-  import { setWords } from "../lib/ui/words.ts";
+  import Spinner from "../lib/ui/Spinner.svelte";
+  import Speaking from "../lib/ui/Speaking.svelte";
   import { pickWords } from "../lib/words/index.ts";
   import Frame from "../features/shell/Frame.svelte";
   import type { LayoutData } from "./$types";
 
   let { children, data }: { children: Snippet; data: LayoutData } = $props();
 
-  // Set once per page load: the context lives as long as this layout.
+  // Signing in without a new page brings the language of their account. Only a spinner is drawn until its words are here, so a Like
+  // or a Save pressed before signing in still waits for the page it was for. Without them, a new page brings them.
+  const language = $derived(data.languages[0]!);
   // svelte-ignore state_referenced_locally
-  const words = setWords(pickWords(data.languages));
-  // Signing in without a new page brings the language of their account, and its words come only with a page.
-  // svelte-ignore state_referenced_locally
-  const [spoken] = data.languages;
-  $effect(() => { if (data.languages[0] !== spoken) location.reload(); });
+  let spoken = $state(language);
+  const words = $derived(pickWords(spoken));
+  $effect(() => {
+    const next = language;
+    if (next === spoken) return;
+    void (next === "en" ? Promise.resolve() : import("../lib/words/loading.ts").then(({ loadWords }) => loadWords(next))).then(() => {
+      if (next !== language) return;
+      document.documentElement.lang = next;
+      spoken = next;
+    }, () => { if (next === language) location.reload(); });
+  });
   const address = $derived(page.shallow?.url ?? page.url);
   const path = $derived(address.pathname);
   const entry = $derived(path === "/sign-in" ? "signin" : path === "/sign-up" ? "signup" : path === "/forgot-password" ? "forgot" : null);
@@ -30,41 +39,53 @@
 
 <svelte:head><title>{words.wordmark.title}</title></svelte:head>
 
-<Frame signingIn={!!entry}>
-  {@render children()}
-  {#snippet account()}
-    {#if entry}
-      {#await import("../features/accounts/accounts.browser.ts") then accounts}
-        {#await accounts.gettingIn() then sheets}
-        <sheets.default start={entry} country={data.country} region={data.regionCode}
-          adult={data.adult} signedIn={data.signedIn}
-          resume={address.searchParams.get("step")}
-          onstep={(route, step) => {
-            const url = new URL(route, location.origin);
-            url.searchParams.set("next", accounts.safeNext(address.searchParams.get("next")));
-            if (step) url.searchParams.set("step", step);
-            void goto(resolve(`${route}?${url.searchParams}`), { shallow: true, replace: true, reset: false, state: page.state });
-          }}
-          onclose={() => {
-            // Verification created a session. Refresh the viewer even if they close before finishing the profile.
-            if (page.state.account && page.shallow && !address.searchParams.has("step")) history.back();
-            else location.replace(resolve("/feed"));
-          }}
-          ondone={() => {
-            const next = accounts.safeNext(address.searchParams.get("next"));
-            // A game or maker page, a search, or a same-page return to the feed, keeps its in-memory press through sign-in. A copied address has no press.
-            if (/^\/(g\/|@|search\?)/.test(next) || (page.state.account && next === page.url.pathname + page.url.search && next.startsWith("/feed"))) {
-              // eslint-disable-next-line svelte/no-navigation-without-resolve
-              void goto(next, {
-                replace: true, invalidateAll: true,
-                state: page.state.revealed ? { revealed: true } : {},
-              });
-            } else location.replace(next);
-          }} />
-        {/await}
-      {/await}
-    {:else if data.welcome && !welcomed}
-      <Toast message={words.gettingIn.welcome} ongone={() => (welcomed = true)} />
-    {/if}
-  {/snippet}
-</Frame>
+{#if spoken === language}
+  {#key spoken}
+    <Speaking language={spoken}>
+      <Frame signingIn={!!entry}>
+        {@render children()}
+        {#snippet account()}
+          {#if entry}
+            {#await import("../features/accounts/accounts.browser.ts") then accounts}
+              {#await accounts.gettingIn() then sheets}
+              <sheets.default start={entry} country={data.country} region={data.regionCode}
+                adult={data.adult} signedIn={data.signedIn}
+                resume={address.searchParams.get("step")}
+                onstep={(route, step) => {
+                  const url = new URL(route, location.origin);
+                  url.searchParams.set("next", accounts.safeNext(address.searchParams.get("next")));
+                  if (step) url.searchParams.set("step", step);
+                  void goto(resolve(`${route}?${url.searchParams}`), { shallow: true, replace: true, reset: false, state: page.state });
+                }}
+                onclose={() => {
+                  // Verification created a session. Refresh the viewer even if they close before finishing the profile.
+                  if (page.state.account && page.shallow && !address.searchParams.has("step")) history.back();
+                  else location.replace(resolve("/feed"));
+                }}
+                ondone={() => {
+                  const next = accounts.safeNext(address.searchParams.get("next"));
+                  // A game or maker page, a search, or a same-page return to the feed, keeps its in-memory press through sign-in. A copied address has no press.
+                  if (/^\/(g\/|@|search\?)/.test(next) || (page.state.account && next === page.url.pathname + page.url.search && next.startsWith("/feed"))) {
+                    // eslint-disable-next-line svelte/no-navigation-without-resolve
+                    void goto(next, {
+                      replace: true, invalidateAll: true,
+                      state: page.state.revealed ? { revealed: true } : {},
+                    });
+                  } else location.replace(next);
+                }} />
+              {/await}
+            {/await}
+          {:else if data.welcome && !welcomed}
+            <Toast message={words.gettingIn.welcome} ongone={() => (welcomed = true)} />
+          {/if}
+        {/snippet}
+      </Frame>
+    </Speaking>
+  {/key}
+{:else}
+  <Speaking language={spoken}><p class="changing"><Spinner /></p></Speaking>
+{/if}
+
+<style>
+  .changing { display: grid; place-content: center; min-height: 100dvh; margin: 0; }
+</style>

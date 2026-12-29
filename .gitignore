@@ -7,3 +7,6 @@ playwright-report/
 .dev.vars*
 src/lib/server/generated/
 tests/support/generated/
+*.p12
+*.jks
+*.keystore

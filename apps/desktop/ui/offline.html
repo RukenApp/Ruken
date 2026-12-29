@@ -1,0 +1,28 @@
+<!doctype html>
+<!-- No connection, in the app (docs/mockups/player/site.html#offapp). The app carries it, as the website can't be reached. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Ruken</title>
+    <link rel="stylesheet" href="offline.css" />
+    <script src="words.js"></script>
+    <script src="offline.js" defer></script>
+  </head>
+  <body data-state="off">
+    <main>
+      <span class="mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24"><path d="M2 8.5a15 15 0 0 1 20 0" /><path d="M5.5 12a10 10 0 0 1 13 0" /><path d="M9 15.5a5 5 0 0 1 6 0" /><path d="M12 19h.01" /><path d="M3 3l18 18" /></svg>
+      </span>
+      <h1 data-word="title"></h1>
+      <p data-word="line"></p>
+      <p class="still" role="status"></p>
+      <button class="main" id="again">
+        <svg class="rest" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12a8 8 0 1 0 2.4-5.7" /><path d="M4 4v5h5" /></svg>
+        <span class="spin" aria-hidden="true"></span>
+        <span id="does"></span>
+      </button>
+      <button class="plain" id="wifi" data-word="wifi" hidden></button>
+    </main>
+  </body>
+</html>

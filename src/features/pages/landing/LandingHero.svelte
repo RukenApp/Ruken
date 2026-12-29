@@ -6,6 +6,7 @@
   import Wordmark from "../../../lib/ui/Wordmark.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickSiteWords } from "../../../lib/words/site/index.ts";
+  import { together } from "../../../lib/words/together.ts";
   import LanguagePicker from "../../shell/LanguagePicker.svelte";
   import Wall from "./Wall.svelte";
   import type { Poster } from "./wall.ts";
@@ -38,7 +39,7 @@
       <div class="plate">
         <h1 elementtiming="hero">{w.headline}<br />{w.anywhere}</h1>
         <p>{w.intro}</p>
-        <p>{w.download} {words.join.beta}</p>
+        <p>{together(w.download, words.join.beta)}</p>
       </div>
       <a class="primary" id="start" data-pad-first="" href={resolve("/feed")}><Icon name="play" />{foot.play}</a>
       <a class="news" href={resolve("/(public)/help/[article=article]", { article: "get-your-game-on-ruken" })}>{w.news}<Icon name="next" size="small" /></a>

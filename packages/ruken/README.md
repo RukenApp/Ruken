@@ -36,14 +36,16 @@ npx @ruken/cli set moon-run players alone,one_device
 npx @ruken/cli set moon-run languages en,es
 npx @ruken/cli set moon-run offline yes
 npx @ruken/cli set moon-run alsoTrue subtitles
-npx @ruken/cli set moon-run content '{"fighting":"none","scary":"none","language":"none","drugs":"none","nudity":"none","gambling":"none","jokes":"none","lootBoxes":"none"}' --note "No chat"
+npx @ruken/cli set moon-run content fighting=cartoon,scary=little --note "No chat"
 npx @ruken/cli set moon-run release now
 npx @ruken/cli agree moon-run
 npx @ruken/cli send moon-run
 npx @ruken/cli game moon-run
 ```
 
-The content answers determine the age shown after saving. Use `release now`
+Leave the value out to see what you can pick: `set moon-run plays` lists it, with what your game has now. What you set takes
+the place of all that was there, so name every one you want. Under `content`, what you don't name is `none`, and
+`content none` says your game has none of it. The content answers determine the age shown after saving. Use `release now`
 or a Central time in the form `YYYY-MM-DDTHH:mm`. Change the address before
 sending with `set moon-run address new-address`. For online play choose
 `servers anywhere` or the server areas first, then add `online` to `players`.

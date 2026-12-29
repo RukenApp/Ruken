@@ -53,6 +53,8 @@
 <style>
   section { justify-items: center; text-align: center; }
   .group { width: 100%; }
+  /* A name too long for the button breaks. */
+  .group:not(:lang(en)) :global(.button) { overflow-wrap: anywhere; }
   .faces { display: flex; }
   .faces :global(.face + .face) { margin-left: calc(-1 * var(--space-3)); }
 </style>
