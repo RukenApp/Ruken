@@ -54,7 +54,7 @@ it("sends a .zip in parts, tries a lost part again, and says what comes next", a
   expect(new Uint8Array(await new Blob(parts as BlobPart[]).arrayBuffer())).toEqual(bytes);
   expect(asked).toEqual(["POST pond/zip", "PUT pond/zip/one/0", "PUT pond/zip/one/1", "PUT pond/zip/one/1", "POST pond/zip/one"]);
   expect(said.at(-2)).toContain("Sent. It starts.");
-  expect(said.at(-1)).toContain("ruken update pond");
+  expect(said.at(-1)).toContain("npx @ruken/cli update pond");
   expect(ZIP_MAX_BYTES).toBe(MAX_GAME_BYTES);
 });
 

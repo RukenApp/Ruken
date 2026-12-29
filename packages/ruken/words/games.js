@@ -101,7 +101,7 @@ export const games = {
   deleteFilesUsage: `${PREFIX} delete-files <game>`,
   throwAwayUsage: `${PREFIX} throw-away <game>`,
   needsName: `Say the game's name, like: ${PREFIX} new "Floor Fifty"`,
-  badQuestion: "Choose a question with npx ruken help set.",
+  badQuestion: `Choose a question with ${PREFIX} help set.`,
   needsValue: "Say what to set it to.",
   badAge: "Who is it for? Say 3, 7, 12, 16 or 18.",
   /** @param {string} word */

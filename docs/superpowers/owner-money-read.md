@@ -342,7 +342,7 @@ On the delete card in Settings. Never while nobody can be paid.
 | New shares are agreed | Everyone said yes to the new shares<br>Pixel Fern · from December 1 |
 | Ruken answered a question | Ruken answered your money question<br>October statement · Makers' pool |
 | On the Studio's home | Money<br>No money yet<br>October so far: $38.20<br>Shares wait for your answer |
-| In the terminal, from an older sign-in | This computer can't see your money yet. Type npx ruken sign-in and press Yes, so it can. |
+| In the terminal, from an older sign-in | This computer can't see your money yet. Type npx @ruken/cli sign-in and press Yes, so it can. |
 | Where someone lets a computer use their Ruken | It can see what you earn too. |
 
 ### Small lines on other pages

@@ -602,7 +602,7 @@ V1 was read from `RukenApp/RukenAppV1` at `main` (archived): its last roadmap (`
 | Look after talks: reply as the maker, hide, report (owner, 2026-12-05 16:32 UTC) | 5 | Drawn: `studio.html` (2026-12-05) |
 | Make store extras (DLC and season passes) and achievements (owner, 2026-12-05 16:32 UTC; makers' sales 5.5) | 9 | Drawn: `studio.html` (2026-12-05) |
 | Achievements and stats a game reports; anonymous player analytics (apps spec, Ruken hooks) | 9 | Built from the library without a drawing: the kit page's guide lines, and three cards in Numbers. Opus looks at them |
-| Everything from the terminal or an AI agent: `npx ruken`, `npx ruken mcp`, full parity (Ruken from your computer) | 4 | No screen beyond the sign-in Yes; needs drawing |
+| Everything from the terminal or an AI agent: `npx @ruken/cli`, `npx @ruken/cli mcp`, full parity (Ruken from your computer) | 4 | No screen beyond the sign-in Yes; needs drawing |
 | Plays with: Gamepad is always ticked and can't be unticked; Touch is optional; Keyboard and mouse are one option (owner, 2026-12-11 19:07 UTC, replacing the 2026-12-06 05:00 rule) | 4 | Drawn: studio `#q-facts` (2026-12-11) |
 | Versions: as many as the maker likes, each on its own branch or zip with its own name and age answers; the Uncensored version (called that, not 18+, owner 19:04 UTC) must come out 18+; a staff check; only makers 18+ may send a grown-ups version; clips stay safe for everyone (owner, 2026-12-11 15:26 and 19:05 UTC) | 4 | Drawn: studio `#q-files.edition`, `#versions.editions` (`.adult`, `.classic`), `#live.editions`; game page `#ruken.editions` |
 | A live game's "In the feed" card: the Fan clips switch (on to start; turning it off asks first) and the Playing now switch (off to start) | 10a | Drawn: studio `#live` `#live.fanq` `#live.fanoff` `#live.pulseon` (2026-12-11) |
@@ -742,7 +742,7 @@ Already in V1's database: drafts and where the maker stopped, the agreement (`Ma
 
 ## 5a. The Maker studio from the command line
 
-Owner, 2026-12-05 16:58 UTC: everything in the Maker studio works from `npx ruken` (and the same tools in `npx ruken mcp`). Checked against V1's `packages/ruken/parity/*.json`: V1 built sign-in, `games`, `new`, `game`, `set` (name, one line, age, marks, websites), `files` (GitHub), `video` (one upright, one wide), `keep-old`, `agree`, `send`, `update`, `player-count`, `take-off`, `put-back`, `delete-files`, `throw-away`, `github`, `repos`, `branches`. V1 designed `page` and `links` but never built them, and left playtesters out on purpose. That choice is now overruled.
+Owner, 2026-12-05 16:58 UTC: everything in the Maker studio works from `npx @ruken/cli` (and the same tools in `npx @ruken/cli mcp`). Checked against V1's `packages/ruken/parity/*.json`: V1 built sign-in, `games`, `new`, `game`, `set` (name, one line, age, marks, websites), `files` (GitHub), `video` (one upright, one wide), `keep-old`, `agree`, `send`, `update`, `player-count`, `take-off`, `put-back`, `delete-files`, `throw-away`, `github`, `repos`, `branches`. V1 designed `page` and `links` but never built them, and left playtesters out on purpose. That choice is now overruled.
 
 | Studio feature with no command yet | Proposed command | Slice |
 |---|---|---|

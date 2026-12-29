@@ -357,22 +357,22 @@ async function picturesWith(folder: string, words: string) {
 
 async function makerJourney(cli: (command: string, input?: string, exit?: number) => Promise<string>, origin: string, key: string, dir: string) {
   const slug = "moon-run";
-  const saved = "Saved. See Moon Run with: npx ruken game moon-run\n";
+  const saved = "Saved. See Moon Run with: npx @ruken/cli game moon-run\n";
   const state = async () => {
     const response = await dispatch(new Request(origin + "/api/v1/games/" + slug, { headers: { authorization: "Bearer " + key } }));
     expect(response.status).toBe(200);
     return response.json();
   };
-  expect(await cli("new Moon Run")).toBe('Started Moon Run. Its address is moon-run. Next: npx ruken set moon-run line "<what it is, in one line>"\n');
+  expect(await cli("new Moon Run")).toBe('Started Moon Run. Its address is moon-run. Next: npx @ruken/cli set moon-run line "<what it is, in one line>"\n');
   expect(await cli("games")).toBe("Moon Run (moon-run): Not finished. Go on from question 2.\n");
   expect(await cli("set moon-run line Run home")).toBe(saved);
   expect(await cli("set moon-run websites example.org")).toBe(saved);
   expect(await cli("set moon-run age 18 --marks gore")).toBe(saved);
   expect(await cli("set moon-run marks none")).toBe(saved);
   expect(await cli("set moon-run age 3")).toBe(saved);
-  expect(await cli("github")).toBe("GitHub is not connected yet. Connect it with: npx ruken github connect\n");
+  expect(await cli("github")).toBe("GitHub is not connected yet. Connect it with: npx @ruken/cli github connect\n");
   expect(await cli("github connect")).toBe(`Open ${origin}/make/github and follow GitHub's steps. I'll wait here.
-Connected. Ruken can see 3 game folders on GitHub. See them with: npx ruken repos
+Connected. Ruken can see 3 game folders on GitHub. See them with: npx @ruken/cli repos
 `);
   expect(await cli("repos")).toBe(`preview-maker/sample-game (main branch: main)
 preview-maker/star-quest (main branch: main)
@@ -384,7 +384,7 @@ preview-maker/unfinished (main branch: main)
   // The files can come from this computer instead, and GitHub takes their place again.
   const zip = join(dir, "moon.zip");
   writeFileSync(zip, await zipOf([{ path: "moon/index.html", content: "<h1>Moon</h1>", deflate: true }]));
-  expect(await cli("files moon-run " + zip)).toBe("Sent. It starts. See Moon Run with: npx ruken game moon-run\n");
+  expect(await cli("files moon-run " + zip)).toBe("Sent. It starts. See Moon Run with: npx @ruken/cli game moon-run\n");
   expect((await state()).files).toEqual({ repo: null, zip: "moon.zip", branch: null, folder: "" });
   expect(await cli("game moon-run")).toContain("Files: moon.zip\n");
   expect(await cli("files list moon-run")).toBe("index.html (13 bytes)\n1 files, 13 bytes. Unlisted websites: none.\n");
@@ -403,7 +403,7 @@ preview-maker/unfinished (main branch: main)
   writeFileSync(file, movie);
   for (const shape of ["upright", "wide", "upright"]) {
     expect(await cli(`video moon-run ${shape} ${file}`))
-      .toBe(`Added. Moon Run's ${shape} video is in. See it with: npx ruken game moon-run\n`);
+      .toBe(`Added. Moon Run's ${shape} video is in. See it with: npx @ruken/cli game moon-run\n`);
   }
   expect(await db.prisma.gameClip.count()).toBe(2);
   expect(await cli("clips add moon-run upright " + file)).toContain("position 1");
@@ -444,9 +444,9 @@ preview-maker/unfinished (main branch: main)
 4. You get paid when members play. Half of every membership goes into a pool, shared by how long members play each game.
 5. Players can't get refunds on extras, so they must work as you say.
 6. We can take a game off if it breaks the rules. We always tell you why.
-Thank you. You have agreed. Now send it: npx ruken send moon-run
+Thank you. You have agreed. Now send it: npx @ruken/cli send moon-run
 `);
-  expect(await cli("send moon-run")).toBe("Sent. Moon Run waits for review. See it with: npx ruken game moon-run\n");
+  expect(await cli("send moon-run")).toBe("Sent. Moon Run waits for review. See it with: npx @ruken/cli game moon-run\n");
   expect(await cli("game moon-run")).toBe(`Moon Run (moon-run)
 Where it is: Waiting for review
 One line: Run home
@@ -525,7 +525,7 @@ It is waiting for review.
   expect(await cli("links show " + linkId)).not.toContain("hidden");
   expect(await cli("links remove " + linkId)).toContain("No links");
   expect(await cli("video moon-run upright " + file))
-    .toBe("Sent. Moon Run's new upright video waits for review. See it with: npx ruken game moon-run\n");
+    .toBe("Sent. Moon Run's new upright video waits for review. See it with: npx @ruken/cli game moon-run\n");
   expect((await state()).videos.upright.waitsForReview).toBe(true);
   expect(await cli("keep-old moon-run upright")).toBe("Kept the old one. Players of Moon Run still see what they saw.\n");
   expect((await state()).videos.upright.waitsForReview).toBe(false);
@@ -545,7 +545,7 @@ It is waiting for review.
   expect(await state()).toEqual(before);
   const turn = (off: boolean) => db.prisma.staffSwitch.update({ where: { name: "new_games" }, data: { off } });
   await turn(false);
-  expect(await cli("update moon-run")).toBe("Sent. Moon Run's new version waits for review. See it with: npx ruken game moon-run\n");
+  expect(await cli("update moon-run")).toBe("Sent. Moon Run's new version waits for review. See it with: npx @ruken/cli game moon-run\n");
   // What waits stays as it is too: new files would go to a person in its place.
   await turn(true);
   const waiting = await state();
@@ -559,19 +559,19 @@ It is waiting for review.
   expect((await state()).playerCount).toBe(true);
   expect(await cli("player-count moon-run off")).toBe("Done. Moon Run no longer shows its player count.\n");
   expect((await state()).playerCount).toBe(false);
-  const takeOff = "Moon Run is off Ruken. Put it back with: npx ruken put-back moon-run\n";
+  const takeOff = "Moon Run is off Ruken. Put it back with: npx @ruken/cli put-back moon-run\n";
   expect(await cli("versions moon-run")).toMatch(/^1\.1 · .* · waiting for review · today · .*\n1\.0 · .* · players have this · .*\n$/);
   expect(await cli("versions use moon-run 1.1", "", 1)).toContain("can't have that version again without a check");
   expect(await cli("versions use moon-run 1.0")).toBe("Players have 1.0 again.\n");
   expect(await cli("take-off moon-run", slug)).toBe(takeOff);
-  expect(await cli("put-back moon-run")).toBe("Put back. Moon Run waits for review. See it with: npx ruken game moon-run\n");
+  expect(await cli("put-back moon-run")).toBe("Put back. Moon Run waits for review. See it with: npx @ruken/cli game moon-run\n");
   expect((await state()).state).toBe("live");
   expect(await cli("take-off moon-run", slug)).toBe(takeOff);
   expect(await cli("delete-files moon-run", slug)).toBe("Deleted the files Moon Run left behind.\n");
   // The encoder has published the facts in storage, but the database has not recorded them yet.
   const { id: gameId } = await db.prisma.game.findUniqueOrThrow({ where: { slug } });
   await db.prisma.gameClip.updateMany({ where: { gameId }, data: { encodedAt: null, ladder: [] } });
-  expect(await cli("put-back moon-run")).toBe("Put back. Moon Run waits for review. See it with: npx ruken game moon-run\n");
+  expect(await cli("put-back moon-run")).toBe("Put back. Moon Run waits for review. See it with: npx @ruken/cli game moon-run\n");
   expect((await state()).state).toBe("waiting");
   expect(await db.prisma.gameClip.count({ where: { gameId, encodedAt: { not: null } } })).toBe(2);
   const again = await staff({ do: "look" });
@@ -594,7 +594,7 @@ It is waiting for review.
   expect((await state()).state).toBe("live");
   expect(await cli("take-off moon-run", slug)).toBe(takeOff);
   expect(await cli("throw-away moon-run", slug)).toBe("Moon Run is thrown away.\n");
-  expect(await cli("games")).toBe('You have no games yet. Start one with: npx ruken new "<name>"\n');
+  expect(await cli("games")).toBe('You have no games yet. Start one with: npx @ruken/cli new "<name>"\n');
 }
 
 async function computer(owner: string) {
@@ -616,7 +616,7 @@ it("checks the key and ownership before parsing changes, then enforces one answe
   const authorization = await computer(owner);
   const cookie = "session=ignored";
   for (const key of ["", "Bearer rk_" + "a".repeat(52)]) {
-    await refusal(new Request(games, { headers: { authorization: key, cookie } }), 401, "Sign in again: npx ruken sign-in");
+    await refusal(new Request(games, { headers: { authorization: key, cookie } }), 401, "Sign in again: npx @ruken/cli sign-in");
   }
   const created = await dispatch(jsonRequest(games, "POST", { name: "Ice Cave" }, authorization));
   expect(created.status).toBe(201);
@@ -741,7 +741,7 @@ it("deletes only committed pulls after clearing the game, preserving files on da
   }
 });
 
-it("runs npx ruken mcp over stdio from draft to live, keeping personal actions in the terminal", async () => {
+it("runs npx @ruken/cli mcp over stdio from draft to live, keeping personal actions in the terminal", async () => {
   const dir = mkdtempSync(join(tmpdir(), "ruken-mcp-"));
   const owner = await createUser(db.prisma);
   const key = (await computer(owner)).slice(7);
@@ -756,7 +756,7 @@ it("runs npx ruken mcp over stdio from draft to live, keeping personal actions i
   const origin = "http://localhost:" + server.port;
   const env = { PATH: process.env.PATH, RUKEN_URL: origin, RUKEN_NO_BROWSER: "1", RUKEN_KEY_FILE: keyFile,
     npm_config_offline: "true", npm_config_cache: join(dir, "cache") };
-  const child = Bun.spawn(["npx", "--no-install", "ruken", "mcp"], {
+  const child = Bun.spawn(["npx", "--no-install", "@ruken/cli", "mcp"], {
     cwd: dir, env, stdin: "pipe", stdout: "pipe", stderr: "pipe", timeout: 45000,
   });
   const stderr = new Response(child.stderr).text();
@@ -798,7 +798,7 @@ it("runs npx ruken mcp over stdio from draft to live, keeping personal actions i
     const names = (await rpc("tools/list")).tools.map((tool: { name: string }) => tool.name);
     for (const [name, command] of [["agree", "agree"], ["throw_away", "throw-away"], ["take_page_down", "page take-down"]] as const) {
       expect(names).not.toContain(name);
-      expect(await call(name, { game }, true)).toContain("npx ruken " + command);
+      expect(await call(name, { game }, true)).toContain("npx @ruken/cli " + command);
     }
     for (const name of ["take_off", "delete_left_files"]) {
       expect(await call(name, { game }, true)).toContain("confirm");
@@ -806,7 +806,7 @@ it("runs npx ruken mcp over stdio from draft to live, keeping personal actions i
     }
     expect(await call("start_game", { name: "Sun Run" })).toContain("Started Sun Run");
     expect(await call("list_games", {})).toContain(game);
-    expect(await call("send_for_review", { game }, true)).toContain("npx ruken agree");
+    expect(await call("send_for_review", { game }, true)).toContain("npx @ruken/cli agree");
     for (const [question, value] of Object.entries({ ...fields, line: "Race home", address: game, content })) {
       const answer = await call("set_answer", { game, question, value });
       expect(answer).toContain(question === "content" ? "3+" : "Saved.");
