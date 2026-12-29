@@ -119,6 +119,7 @@
   .note :global(.play) { min-width: 0; padding-inline: var(--space-3); font-size: var(--text-xl); }
   .notes :global(.button.quiet) { min-height: var(--target); background: var(--pg-bg); color: var(--pg-text); }
   .asked { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
+  .asked:not(:lang(en)) { grid-template-columns: minmax(0, 1fr); justify-items: start; }
   .asked b { display: block; margin-bottom: var(--space-1); }
   .asked :global(.button) { min-height: var(--target-small); padding-inline: var(--space-1); font-size: var(--text-md); color: var(--pg-accent); }
   .note { background: var(--pg-bg); border-radius: var(--radius-field); padding: var(--space-3); color: var(--pg-soft); }

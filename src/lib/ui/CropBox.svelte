@@ -5,6 +5,7 @@
 <script lang="ts">
   import Button from "./Button.svelte";
   import { getWords } from "./words.ts";
+  import { together } from "../words/together.ts";
 
   const words = getWords();
 
@@ -53,7 +54,7 @@
   <button
     type="button"
     class="frame" class:wide
-    aria-label="{words.common.sentence(words.crop.label)} {words.crop.move}"
+    aria-label={together(words.common.sentence(words.crop.label), words.crop.move)}
     aria-pressed={moving}
     data-pad-scope={moving ? "" : undefined}
     onkeydown={nudge}

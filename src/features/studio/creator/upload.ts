@@ -1,5 +1,6 @@
 import type { ClipGame } from "../../creators/creators.browser.ts";
 import type { CreatorsWords } from "../../../lib/words/creators/index.ts";
+import { together } from "../../../lib/words/together.ts";
 
 export interface Start {
   games: ClipGame[];
@@ -73,8 +74,8 @@ export function explain(code: string, game: string, { post: w, changed, locale }
     case "age": return w.young;
     case "game": return w.game.no;
     case "off": return w.game.isOff(game);
-    case "size": return sentence(w.file.tooBig) + " " + w.file.tooBigLine(new Intl.NumberFormat(locale, { style: "unit", unit: "megabyte", unitDisplay: "short" }).format(bounds.bytes / 1_000_000));
-    case "type": return sentence(w.file.unreadable) + " " + w.file.unreadableLine;
+    case "size": return together(sentence(w.file.tooBig), w.file.tooBigLine(new Intl.NumberFormat(locale, { style: "unit", unit: "megabyte", unitDisplay: "short" }).format(bounds.bytes / 1_000_000)));
+    case "type": return together(sentence(w.file.unreadable), w.file.unreadableLine);
     case "sample": return w.file.sample;
     case "most": return w.file.total;
     case "day": return file ? w.file.daily : w.limit.day(bounds.aDay);

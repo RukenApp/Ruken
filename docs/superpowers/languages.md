@@ -18,7 +18,7 @@ For anyone who writes or reads a translation (plan, Slice 11.6). One language is
 | Spanish `es` | `tú`, in words all of Latin America and Spain know | `¿…?` and `¡…!` |
 | Brazilian Portuguese `pt-BR` | `você` | Brazil's words, not Portugal's (`tela`, `celular`) |
 | Japanese `ja` | です・ます, plain and friendly. Leave out あなた | 。and 、; no space between words |
-| Korean `ko` | 해요체 | the particle after a name: write it so that it fits any name, as `이(가)` or another wording |
+| Korean `ko` | 해요체 | the particle after a name: `님`, a noun or a colon after the name, never `이(가)`; a code someone types to sign in is 인증번호 |
 | Simplified Chinese `zh-Hans` | 你, not 您 | ，。？！ full width; no space between words |
 | French `fr` | `tu` | a narrow space that doesn't break before `?`, `!`, `:` and `;` |
 | Russian `ru` | `вы`, with a small letter | the forms after a number: one, few, many |
@@ -35,7 +35,7 @@ One word for one thing, everywhere. The test reads this table: a line whose Engl
 | creator | creador() | criador() | クリエイター | 크리에이터 | 创作者 | créat(eur) | блогер() |
 | player | jugador() | jogador() | プレイヤー | 플레이어 | 玩家 | joueu(r) | игрок() |
 | studio | estudio | estúdio | スタジオ | 스튜디오 | 工作室 | studio | студи(я) |
-| fan | fan | fã | ファン | 팬 | 粉丝 | fan | фанат() |
+| fan | fan | fã | ファン | 팬 | 粉丝 | fan | фанат() / фан-клип() |
 | friend | amig(o) | amig(o) | フレンド | 친구 | 好友 | ami / amie | друг / друга / другу / другом / друге / друз(ья) |
 | review | reseña | avaliaç(ão) | レビュー | 리뷰 | 评价 | avis | отзыв() |
 | achievement | logro | conquista | 実績 | 업적 | 成就 | succès | достижени(е) |
@@ -43,18 +43,18 @@ One word for one thing, everywhere. The test reads this table: a line whose Engl
 | repost | repost() | repost() | リポスト | 리포스트 | 转发 | repost() | репост() |
 | playtester | tester | testador() | テストプレイヤー | 플레이테스터 | 测试者 | testeu(r) | тестировщик() |
 | membership | membresía | assinatura | メンバーシップ | 멤버십 | 会员 | abonnement | подписк(а) / подписок |
-| payday | día de pago | dia de pagamento | 支払日 | 지급일 | 付款日 | jour de paiement | день выплат(ы) / дн(я) выплат(ы) |
+| payday | día de pago | dia de pagamento | 支払日 | 지급일 / 지급 | 付款日 | jour de paiement | день выплат(ы) / дн(я) выплат(ы) |
 
 These too, but English uses the same words for other things, so the test leaves them to the readers.
 
 | English | es | pt-BR | ja | ko | zh-Hans | fr | ru |
 |---|---|---|---|---|---|---|---|
 | Your turn (games friends sent you) | Te toca | Sua vez | あなたの番 | 내 차례 | 轮到你了 | À toi | Ваш ход |
-| Fresh (the newest clips) | Nuevo | Novidades | 新着 | 새로운 | 最新 | Nouveau | Новое |
+| Fresh (the newest clips) | Nuevo | Novidades | 新着 | 최신 | 最新 | Nouveau | Новое |
 | follow | seguir | seguir | フォロー | 팔로우 | 关注 | suivre | отслеживать (подписка is what someone pays for) |
 | like | me gusta | curtir | いいね | 좋아요 | 赞 | j'aime | нравится |
 | talk (about a game) | conversación | conversa | トーク | 토론 | 讨论 | discussion | обсуждение |
-| member | miembro | membro | メンバー | 회원 | 会员 | membre | участник |
+| member (anyone with an account) | miembro | membro | メンバー | 회원 | 用户 | membre | участник |
 | playtest (before a game is out) | prueba | teste | テストプレイ | 플레이테스트 | 测试 | test | тест |
 | try (a game, before buying) | probar | experimentar | おためし | 체험 | 试玩 | essayer | попробовать |
 | store | tienda | loja | ストア | 스토어 | 商店 | boutique | магазин |

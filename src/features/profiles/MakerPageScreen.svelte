@@ -40,6 +40,7 @@
   import PageReportCard from "./PageReport.svelte";
   import type { FollowTab, MakerScreen, OwnTabs, PageReport, PersonTab, PersonList } from "./ports.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { together } from "../../lib/words/together.ts";
 
   type Sheet = "menu" | "ask" | "report" | "share" | null;
   type View = "member" | "maker" | "creator";
@@ -132,7 +133,7 @@
     const maker = kinds.includes("maker");
     const { toast, menu } = people;
     const message = kind === "mute"
-      ? on ? toast.muted(name) + " " + (maker ? menu.makerMute : menu.memberMute) : maker ? toast.makerUnmuted : toast.unmuted
+      ? on ? together(toast.muted(name), maker ? menu.makerMute : menu.memberMute) : maker ? toast.makerUnmuted : toast.unmuted
       : kind === "restrict" ? on ? toast.restricted(name) : toast.unrestricted(name)
       : on ? toast.blocked(name) : toast.unblocked(name);
     await invalidateAll();
@@ -296,7 +297,7 @@
                     <div class="link" data-check={link.check.state}>
                       <b>{link.title}</b>
                       {#if link.check.state === "held"}{@render held()}
-                      {:else}<small>{words.common.sentence(copy.checks.link)} {copy.checks.linkReasons[link.check.reason]}</small>{/if}
+                      {:else}<small>{together(words.common.sentence(copy.checks.link), copy.checks.linkReasons[link.check.reason])}</small>{/if}
                     </div>
                   {:else}
                     <a class="link" href={resolve("/out/[link]", { link: link.id })} data-sveltekit-reload>
@@ -422,6 +423,7 @@
   p { margin: 0; font-size: var(--text-lg); }
   .kinds { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--space-1); padding: var(--space-1); border-radius: var(--radius-field); background: var(--pg-card); }
   .kinds button { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: calc(var(--target) * 1.7); min-height: var(--target-small); padding: 0 var(--space-2); border: 0; border-radius: var(--radius-chip); background: none; color: var(--pg-text); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); cursor: pointer; }
+  .kinds:not(:lang(en)) button { gap: var(--space-1); padding-inline: var(--space-1); font-size: var(--text-sm); }
   .kinds [aria-pressed="true"] { background: var(--felt-deep); color: var(--pay-light); }
   [data-themed="true"] .kinds [aria-pressed="true"], [data-themed="true"] .top a { background: var(--pg-text); color: var(--pg-card); }
   .acts { display: grid; gap: var(--space-3); width: min(100%, calc(var(--target) * 3.6)); }

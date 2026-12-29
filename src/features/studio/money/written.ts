@@ -1,6 +1,7 @@
 import { localeOf, makeFormat } from "../../../lib/words/format.ts";
 import type { MoneyWords } from "../../../lib/words/money/index.ts";
 import type { EarnedLine, AskedLine, MoneyPage, SharesOnMoney, StatementPage, StudioMoney, Waits, WayEnd } from "../../money/money.browser.ts";
+import { together } from "../../../lib/words/together.ts";
 
 /** Amounts, days and months as the money pages write them. A payday is a day already, so no time zone may move it. */
 export function moneyFormat(language: string) {
@@ -14,7 +15,7 @@ export function moneyFormat(language: string) {
   return {
     price: dollars,
     /** A round amount: "$25". */
-    round: (cents: number) => dollars(cents).replace(/\.00$/, ""),
+    round: (cents: number) => dollars(cents).replace(/[.,]00(?=\D*$)/, ""),
     day: date({ month: "long", day: "numeric" }), dayYear: date({ dateStyle: "long" }), month: date({ month: "long" }), monthYear: date({ month: "long", year: "numeric" }),
     percent: (percent: number) => new Intl.NumberFormat(locale, { style: "percent" }).format(percent / 100),
     list: (names: readonly string[]) => new Intl.ListFormat(locale).format(names),
@@ -102,7 +103,7 @@ export const statementSays = ({ month, mine, paidOn }: StudioMoney["statements"]
 
 /** When a statement was final, and when the reader's part of it came or comes. */
 export const statementLede = ({ finalOn, paid, coming, overdue }: StatementPage, { statement: w }: MoneyWords, { day }: MoneyFormat) =>
-  [finalOn && w.final(day(finalOn)), paid ? w.paid(day(paid)) : coming && w.coming(day(coming)), overdue && w.overdue].filter(Boolean).join(" ");
+  together(finalOn && w.final(day(finalOn)), paid ? w.paid(day(paid)) : coming && w.coming(day(coming)), overdue && w.overdue);
 
 /** Why the share of someone else waits. */
 export const shareWaits = (why: NonNullable<Waits>, name: string | null, { others, statement: { left } }: MoneyWords) => (why === "no-way" ? others.noWay : others.waits)(name ?? left);

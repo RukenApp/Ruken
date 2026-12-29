@@ -27,5 +27,7 @@
   b { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-2); font: var(--weight-text) var(--title-md) / 1 var(--pg-font); }
   span { color: var(--sage); font: var(--weight-text) var(--text-sm) / var(--line-tight) var(--font-text); text-wrap: balance; }
   .stars { display: inline-flex; }
+  /* "2 568,55 $US" stays on one line. */
+  b:where(:not(:lang(en))) { font-size: var(--text-xl); }
   @media (max-width: 30rem) { b { font-size: var(--title-sm); } .stars { display: none; } }
 </style>

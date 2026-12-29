@@ -229,6 +229,7 @@
     .two { grid-template-columns: 1fr; }
   }
   .two :global(button) { justify-content: center; padding-inline: var(--space-1); }
+  .two:not(:lang(en), .out) :global(button) { gap: var(--space-1); font-size: var(--text-sm); }
   .ways { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3) var(--space-2); }
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .ways { grid-template-columns: repeat(8, minmax(0, 1fr)); }

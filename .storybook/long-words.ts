@@ -13,6 +13,8 @@ const longer = (length: number) => length <= 4 ? 1.9 : length <= 10 ? 1.6 : leng
 export function long(line: string, given: readonly unknown[] = []): string {
   // Some files are made of another's words, which are long already.
   if (/[äéïöü]{2}/i.test(line)) return line;
+  // A place on Ruken is no word.
+  if (/^\/[\w/#?=&-]*$/.test(line)) return line;
   const same = [...given.flat().filter(one => typeof one === "string" && one !== "") as string[], ...line.match(KEPT) ?? []]
     .sort((a, b) => b.length - a.length).map(one => one.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
   const parts = line.split(new RegExp(`(${[...same, "[^\\p{L}\\s]+"].join("|")})`, "u"));

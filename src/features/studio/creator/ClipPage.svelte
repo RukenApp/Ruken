@@ -19,6 +19,7 @@
   import { brokeBy, hiddenLine, PILL, reasonOf, takeBack } from "./lines.ts";
   import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
+  import { together } from "../../../lib/words/together.ts";
 
   let { clip, asOf, origin, onleave, sample }: {
     clip: OwnClipPage; /** When the page was read. */ asOf: number; /** Where Ruken is, as a link starts. */ origin: string;
@@ -67,7 +68,7 @@
       {/if}
       {#if clip.says}<p class="quote">“{clip.says}”</p>{/if}
       {#if clip.state === "making" || clip.state === "waiting"}
-        <p class="hint">{#if clip.sentAt}{common.sentence(w.sent(ago(asOf - Date.parse(clip.sentAt))))} {/if}{w.looks} {w.tell}</p>
+        <p class="hint">{together(clip.sentAt && common.sentence(w.sent(ago(asOf - Date.parse(clip.sentAt)))), w.looks, w.tell)}</p>
       {:else if clip.state === "failed"}
         <p class="panel">{brokeBy(clip, words)}</p>
       {:else if clip.state === "hidden"}
@@ -120,9 +121,10 @@
   h1 a { color: var(--chalk); font-weight: inherit; }
   .quote { font-size: var(--text-lg); }
   ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); width: 100%; margin: 0; padding: 0; list-style: none; }
+  ul:not(:lang(en)) { grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
   li { padding: var(--space-4); border-radius: var(--radius-field); background: var(--felt-raised); font-weight: var(--weight-strong); }
   .presses { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
-  @media (max-width: 37.5rem) and (orientation: portrait) { ul { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); } li { padding: var(--space-3) var(--space-4); } }
+  @media (max-width: 37.5rem) and (orientation: portrait) { ul, ul:not(:lang(en)) { grid-template-columns: minmax(0, 1fr); gap: var(--space-2); } li { padding: var(--space-3) var(--space-4); } }
   @media (max-width: 37.5rem) and (orientation: portrait) {
     .presses { display: grid; width: 100%; }
     .presses > :global(*) { width: 100%; justify-content: center; }

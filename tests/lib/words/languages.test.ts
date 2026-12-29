@@ -32,7 +32,7 @@ function fixtureLanguage(code: string, back: string): string {
 function typeErrors(file: string, text: string): string[] {
   const dir = mkdtempSync(join(tmpdir(), "words-types-"));
   try {
-    cpSync(FOLDER, dir, { recursive: true });
+    copyEnglish(dir);
     writeFileSync(join(dir, file), text);
     const program = ts.createProgram([join(dir, file)], {
       strict: true,
@@ -132,11 +132,14 @@ it("picks English maker words by default and keeps them out of the shared words"
   expect(pickWords()).not.toHaveProperty("content");
 });
 
+/** The words folder with English alone, so a made-up language is the only other one. */
+const copyEnglish = (dir: string) => cpSync(FOLDER, dir, { recursive: true, filter: from => !/\/(?!en\.)[a-z]{2}(?:-\w+)?\.ts$/.test(from) });
+
 describe("a second language is one new file", () => {
   it("is picked by the app's own index with no other change", async () => {
     // A copy of the real folder, so the real index.ts runs under Vite (as the app does) and finds the new file.
     const dir = mkdtempSync(join(tmpdir(), "words-folder-"));
-    cpSync(FOLDER, dir, { recursive: true });
+    copyEnglish(dir);
     writeFileSync(join(dir, "zz.ts"), fixtureLanguage("zz", "Zback"));
     writeFileSync(join(dir, "pt-BR.ts"), fixtureLanguage("pt-BR", "Voltar"));
     writeFileSync(join(dir, "maker/zz.ts"), readFileSync(join(FOLDER, "maker/en.ts"), "utf8")
@@ -171,7 +174,7 @@ describe("a second language is one new file", () => {
 describe("a browser", () => {
   it("brings English with the page, and another language only when the page is in it", async () => {
     const dir = mkdtempSync(join(tmpdir(), "words-folder-"));
-    cpSync(FOLDER, dir, { recursive: true });
+    copyEnglish(dir);
     writeFileSync(join(dir, "zz.ts"), fixtureLanguage("zz", "Zback"));
     writeFileSync(join(dir, "yy.ts"), fixtureLanguage("yy", "Yback"));
     writeFileSync(join(dir, "page.ts"), `import { pickWords } from "./index.ts";
@@ -200,7 +203,7 @@ describe("a browser", () => {
 describe("the blocks speak the picked language", () => {
   it("renders a library block with the fixture language's word, and English with none set", async () => {
     const dir = mkdtempSync(join(tmpdir(), "words-folder-"));
-    cpSync(FOLDER, dir, { recursive: true });
+    copyEnglish(dir);
     writeFileSync(join(dir, "zz.ts"), fixtureLanguage("zz", "Zback"));
     const words = await createServer({ root: dir, configFile: false, logLevel: "silent", server: { middlewareMode: true, hmr: false }, appType: "custom" });
     const repo = join(import.meta.dir, "../../..");

@@ -12,6 +12,7 @@
   import { shareVia } from "../feed/feed.browser.ts";
   import { readPage, writer, type Thread, type Replies, type Answer, type Access } from "./talks.browser.ts";
   import ReplyBox from "./ReplyBox.svelte";
+  import { together } from "../../lib/words/together.ts";
 
   let { talk, replies, maker, access, now, link, onrefresh, ondelete, onchange, onsignin, onlanguage, phase, posted }: {
     talk: Thread | null; replies: Replies; maker: string; access: Access; now: number; link: string;
@@ -50,8 +51,7 @@
     else report = { kind, id };
   }
   function when(item: Thread | Answer) {
-    return w.ago(now - new Date(item.madeAt).getTime()) +
-      (new Date(item.changedAt) > new Date(item.madeAt) ? " " + w.changed : "");
+    return together(w.ago(now - new Date(item.madeAt).getTime()), new Date(item.changedAt) > new Date(item.madeAt) && w.changed);
   }
   async function more(parent?: Replies["replies"][number]) {
     const key = parent?.id ?? "";

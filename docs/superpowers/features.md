@@ -43,7 +43,7 @@ One line per journey: what a person does, and the test that proves it, written `
 - What the server answers someone, such as why a game can't be sent, is in their language, however many ask at once: `tests/lib/words/asked.test.ts` › `answers each request in its own language, however many run at once, and in English where nobody asked`
 - Why a game or a listing was sent back is in the maker's language: `tests/features/checks/send-back.test.ts` › `tells a maker why in their language, and staff in English`. Why its files were refused is kept in English and said in the language of whoever reads it: `tests/features/gamefiles/files-check.test.ts` › `is kept in English, and said in their language`
 - Staff rooms and the programs' address answer in English: `tests/features/accounts/language.pg.ts` › `answers in English in staff rooms and to programs, whatever the browser is in`
-- The Language card lists installed translations. Only English ships today.
+- The Language card lists installed translations: English, Spanish, Brazilian Portuguese, Japanese, Korean, Simplified Chinese, French and Russian.
 
 ## No connection (slice 1)
 
@@ -375,6 +375,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - A tap made offline goes through when the connection is back: `tests/journeys/feed-actions.pw.ts` › `a like made with no connection waits and is saved once when the connection returns`
 - More or less like this, and Report this game: `tests/journeys/feed-actions.pw.ts` › `the taste card keeps more and less of a game and its maker and reports the game`
 - A signed-out tap asks to sign in: `tests/journeys/feed-actions.pw.ts` › `a signed-out visitor tapping Like is asked to sign in and the like is kept after`
+- Signing in shows Ruken in the account's language, and keeps the Like: `tests/journeys/feed-actions.pw.ts` › `signing in brings the language of the account, and a Like pressed in English is still kept`
 - `tests/journeys/feed-actions.pw.ts` › `a Like tapped while a tab is on its way is kept after signing in`
 - `tests/journeys/feed-edges.pw.ts` › `More or less like this that doesn't load offers Try again, and a choice that didn't save can be made again`
 

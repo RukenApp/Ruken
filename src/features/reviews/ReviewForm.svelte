@@ -15,6 +15,7 @@
   import { pickReviewWords } from "../../lib/words/reviews/index.ts";
   import { LookAgainRoom } from "../actions/actions.browser.ts";
   import { minimumSeconds, mutation, save, type Summary } from "./reviews.browser.ts";
+  import { together } from "../../lib/words/together.ts";
 
   let { data, ondone, initial, onkeep }: { data: Summary; /** In Play: goes back to the game. */ onkeep?: () => void; ondone: (message: string) => void;
     initial?: "posting" | "deleting" | "failed" | "no-stars" | "starred" } = $props();
@@ -96,7 +97,7 @@
   <!-- Over the pinned row, so the gamepad reads down through the page and ends on Save. -->
   {#if !onkeep}{@render remove()}{/if}
   <div class="foot">
-    {#if phase === "failed"}<strong role="alert">{mine ? w.saveFailed : w.failed} {w.checkConnection}</strong>{/if}
+    {#if phase === "failed"}<strong role="alert">{together(mine ? w.saveFailed : w.failed, w.checkConnection)}</strong>{/if}
     {#if !(data.maker || wait > 0 || mine?.hidden)}
       <Button wide data-waiting={!stars && !busy && phase !== "failed"}
         state={phase === "failed" ? "failed" : phase === "posting" ? "busy" : busy ? "disabled" : "rest"} onclick={() => submit()}>{mine ? w.save : w.post}</Button>

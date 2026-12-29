@@ -70,6 +70,9 @@
     font: var(--weight-strong) var(--text-lg) / 1 var(--font-text); color: var(--chalk); text-decoration: none;
     cursor: pointer; transition: transform var(--move-press) var(--move-ease), background var(--move-quick);
   }
+  /* Other languages' words are longer: a button never breaks one in half, and gives them more of itself on a small phone. */
+  .button:where(:not(:lang(en))) { overflow-wrap: break-word; }
+  @media (max-width: 25rem) { .button:where(:not(:lang(en))) { padding-inline: var(--space-4); } }
   .button:active:not([aria-disabled="true"]) { transform: scale(var(--press-scale)); }
   .wide { width: 100%; }
   .main:not(.rk-glass-pay) { background: var(--pay); }
