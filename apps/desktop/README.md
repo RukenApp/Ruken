@@ -1,7 +1,7 @@
 # Ruken's computer app
 
 ruken.io in a window of its own, built with Tauri for Linux, Mac and Windows. Every screen is the website's, so a change there shows here at
-once. The app draws one page itself: No connection.
+once. The app draws one page itself: No connection. Its words come from the website's, in every language, with each build (`scripts/words.ts`).
 
 ## Build and test
 
@@ -41,5 +41,6 @@ A link that opens the app is the page's address with `ruken` for `https`: `ruken
 - **No page from the web can call the app.** The app asks the page twice a second what it wants (`src/watch.rs`), and `capabilities` stays
   empty. Its script signs each answer with a word that only that run knows, so another site's page can't answer either. On Linux, Tauri can't tell a game's frame from the page around it, so a permission given to ruken.io would be given to every game.
 - **Only Ruken stays in the window.** Other sites open in the person's own browser. The age check and connecting GitHub stay, as they lead back to a
-  page that must know who is signed in (`THERE_AND_BACK` in `src/site.rs`). A plain link to GitHub opens outside.
+  page that must know who is signed in (`THERE_AND_BACK` in `src/site.rs`). Any other page of GitHub's opens outside, such as a maker's link to
+  their own.
 - **The updater isn't here yet.** It needs a key that is made in the paid step of the spec. Until then a new version is downloaded by hand.
