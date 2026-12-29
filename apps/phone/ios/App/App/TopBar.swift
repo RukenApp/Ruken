@@ -10,13 +10,14 @@ final class TopBar: ObservableObject {
     @Published var isClear = true
 
     /// A new web view tells its first page that the clock has no height, and puts that right a moment later, so the page would
-    /// jump. This says the height from the start, for that moment. Sideways an iPhone hides the clock.
+    /// jump. This says the height from the start. It is let go when the phone is turned, as sideways an iPhone hides the clock,
+    /// and by then the web view knows.
     static func firstPage(origin: String, top: CGFloat) -> WKUserScript {
         WKUserScript(source: """
             if (location.origin === '\(origin)' && innerHeight > innerWidth) {
               const style = document.documentElement.style;
               style.setProperty('--window-top', '\(Int(top.rounded(.up)))px');
-              setTimeout(() => style.removeProperty('--window-top'), 2000);
+              matchMedia('(orientation: landscape)').addEventListener('change', () => style.removeProperty('--window-top'), { once: true });
             }
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
     }
