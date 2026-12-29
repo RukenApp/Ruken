@@ -237,17 +237,24 @@ jobs:
       - name: Start a phone
         env:
           IMAGE: system-images;android-36;google_apis;x86_64
+          # The tool that makes a phone and the one that starts it look in different places here unless told.
+          ANDROID_AVD_HOME: ${{ runner.temp }}/avd
         run: |
           # The runner's computer can run a phone at full speed, once it lets us.
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin" adb="$ANDROID_HOME/platform-tools/adb"
           yes | "$tools/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          mkdir -p "$ANDROID_AVD_HOME"
           echo no | "$tools/avdmanager" create avd --force --name phone --package "$IMAGE" --device pixel_6
           nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > "$RUNNER_TEMP/phone.log" 2>&1 &
-          "$ANDROID_HOME/platform-tools/adb" wait-for-device
-          timeout 300 "$ANDROID_HOME/platform-tools/adb" shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done'
+          if ! timeout 60 "$adb" wait-for-device || ! timeout 300 "$adb" shell 'until [ "$(getprop sys.boot_completed)" = 1 ]; do sleep 1; done'; then
+            cat "$RUNNER_TEMP/phone.log"
+            exit 1
+          fi
+          # A busy phone's own "isn't responding" window would take the taps meant for the app.
+          "$adb" shell settings put global hide_error_dialogs 1
       - name: Run the app's tests on it
         run: |
           export JAVA_HOME="$JAVA_HOME_21_X64" PATH="$ANDROID_HOME/platform-tools:$PATH"
