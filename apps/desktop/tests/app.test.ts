@@ -34,11 +34,11 @@ const PAGE = `<!doctype html><html lang="en"><head><link rel="manifest" href="/s
 <body style="background:#112f2c;color:#fff"><h1>Ruken</h1><script>
 window.faults = []; addEventListener("unhandledrejection", event => faults.push(String(event.reason)));
 addEventListener("pageshow", event => { if (event.persisted) location.reload(); });
-(async () => { for (;;) {
+(async () => { for (;;) try {
   const todo = await (await fetch("/next?at=" + encodeURIComponent(location.pathname + location.search))).text();
   let told; try { told = await (0, eval)("(async () => {" + todo + "})()"); } catch (error) { told = "threw " + error; }
   await fetch("/told", { method: "POST", body: JSON.stringify(told ?? null) });
-} })();
+} catch { await new Promise(done => setTimeout(done, 200)); } })(); // A page told to make way loses what it was fetching.
 </script></body></html>`;
 /** A game's page, on another address. It says everything it can reach. */
 const GAME = `<!doctype html><script>(async () => {
@@ -62,11 +62,14 @@ function serve(port = 0): Promise<Server> {
     const url = new URL(request.url ?? "/", "http://localhost");
     asked.push(url.pathname + url.search);
     if (url.pathname === "/next") {
-      waiting = { at: url.searchParams.get("at") ?? "", answer };
+      const one = (waiting = { at: url.searchParams.get("at") ?? "", answer });
+      answer.on("close", () => { if (waiting === one) waiting = undefined; });
     } else if (url.pathname === "/told") {
       let body = "";
       request.on("data", piece => (body += piece)).on("end", () => { answer.end(); told?.(JSON.parse(body)); });
     } else if (url.pathname === "/away") answer.writeHead(303, { location: `http://127.0.0.1:${portOf(server)}/elsewhere?from=away` }).end();
+    // The window keeps its page, as a Mac's does when the next one can't be fetched.
+    else if (url.pathname === "/nothing") answer.writeHead(204).end();
     else if (url.pathname === "/slow") setTimeout(() => answer.setHeader("content-type", "text/html").end(PAGE), 2_500);
     else if (url.pathname === "/hostile") answer.setHeader("content-type", "text/html").end(HOSTILE.replaceAll("SITE", `http://localhost:${portOf(server)}`));
     else if (url.pathname === "/game") answer.setHeader("content-type", "text/html").end(GAME);
@@ -192,6 +195,12 @@ test("a call, a text and a mail go outside, and the page stays", { timeout: LONG
   assert.equal(await inPage("return window.stayed"), true);
 });
 
+test("a link to GitHub opens outside, and the page stays", { timeout: LONG }, async () => {
+  await press(`const link = document.createElement("a"); link.href = "https://github.com/RukenApp/Ruken"; document.body.append(link); link.click()`);
+  await until("GitHub", () => outside().includes("https://github.com/RukenApp/Ruken"));
+  assert.equal(await inPage("return window.stayed"), true);
+});
+
 test("the app's own refusals aren't reported as faults of the site", { timeout: LONG }, async () => {
   await leave(`location.assign("/faults")`);
   await at("/faults");
@@ -210,6 +219,8 @@ test("a second Ruken hands its link to the first and ends", { timeout: LONG }, a
   const second = open("ruken://g/moss-runner?from=link");
   await until("the second to end", () => second.exitCode !== null);
   await at("/g/moss-runner?from=link");
+  // The app must have seen that the link's page came, or it would come back to it later.
+  await new Promise(done => setTimeout(done, 1_500));
   assert.equal(app.exitCode, null);
 });
 
@@ -246,6 +257,26 @@ test("a notice is the computer's own, and only when Ruken isn't in use", { timeo
       assert.ok(!heard.includes("While it is in use"));
     } finally { other.kill(); }
   } finally { listen.kill(); }
+});
+
+test("a page that stays because nothing came in its place is left alone while Ruken answers", { timeout: LONG }, async () => {
+  await inPage(`window.stayed = "here"; setTimeout(() => location.assign("/nothing"), 100)`);
+  await new Promise(done => setTimeout(done, 9_000));
+  assert.equal(await inPage("return window.stayed"), "here");
+});
+
+test("a page that stays because nothing came in its place gives way to No connection", { timeout: 2 * LONG }, async () => {
+  await inPage(`setTimeout(() => location.assign("/nothing"), 100)`);
+  await until("the address to be asked for", () => asked.filter(path => path === "/nothing").length === 2);
+  const port = portOf(site);
+  await stop(site);
+  await new Promise(done => setTimeout(done, 9_000));
+  site = await serve(port);
+  spawnSync("sh", ["-c", "xdotool search --name '^Ruken$' windowfocus"]);
+  asked = [];
+  key("Return");
+  await at("/feed?tab=fresh");
+  assert.equal(asked[0], "/healthz");
 });
 
 test("with no connection it says so, and Try again goes back to the same page", { timeout: 2 * LONG }, async () => {
