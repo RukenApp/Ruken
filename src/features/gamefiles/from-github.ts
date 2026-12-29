@@ -2,6 +2,7 @@ import { systemClock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { maySendFor } from "../accounts/accounts.ts";
 import { GITHUB, GameError, gamesBy, gamesRepository, hasAgreed, hasChanges, isWhole, recordClips, type Hand, type StillOpen } from "../games/games.ts";
+import { refusalFor } from "./files-check.ts";
 import { gameFilesOf } from "./gamefiles.ts";
 import { endGitHubSend, gameFilesRepository, githubGames, holdsGitHubSend, sawCommit } from "./repository.ts";
 
@@ -51,7 +52,7 @@ export async function sendFromGitHub(root: Pick<AppRoot, "auth" | "github" | "fi
         sha = newest.sha;
       } catch (error) {
         // Files that can't be used are said on the game's own page, and aren't tried again until there are newer ones. Anything else can be put right.
-        if (!(error instanceof GameError) || error.status !== 400 || (await games.gameForMaker(slug, makerId))?.pullProblem !== error.message) throw error;
+        if (!(error instanceof GameError) || error.status !== 400 || refusalFor((await games.gameForMaker(slug, makerId))?.pullProblem ?? "") !== error.message) throw error;
         sha = newest.sha;
       }
     } catch (error) {

@@ -1,6 +1,6 @@
 import { expect, it } from "bun:test";
-import { reasonsFor } from "../../../src/features/checks/checks.browser.ts";
 import { sentBackNotes, type SentBackNotes } from "../../../src/features/pages/makerpages/notes.ts";
+import { words as sentBack } from "../../../src/lib/words/sentback/en.ts";
 import { words } from "../../../src/lib/words/makerpages/en.ts";
 import { load as choose } from "../../../src/routes/(public)/how-we-choose/+page.server.ts";
 import { load as makers } from "../../../src/routes/(public)/for-makers/+page.server.ts";
@@ -8,12 +8,8 @@ import { load as makers } from "../../../src/routes/(public)/for-makers/+page.se
 it("shows each send-back note word for word, with Your game as the name", async () => {
   const notes = sentBackNotes(words.yourGame);
   expect(Object.keys(notes)).toEqual(["not_good_enough", "breaks", "wont_start", "ads", "not_listed"]);
-  // `ads` is a reason for two parts, with a note for each, so the part is checked too.
-  for (const [code, part] of [["not_good_enough", "files"], ["breaks", "files"], ["wont_start", "files"], ["ads", "files"], ["not_listed", "other_websites"]] as const) {
-    const real = reasonsFor(part).find(reason => reason.code === code);
-    expect(real, code).toBeDefined();
-    expect(notes[code]).toBe(real!.maker.replaceAll("{name}", "Your game"));
-  }
+  const { files, other_websites: websites } = sentBack.game;
+  expect(notes).toEqual({ not_good_enough: files.not_good_enough("Your game"), breaks: files.breaks, wont_start: files.wont_start, ads: files.ads, not_listed: websites.not_listed });
   expect(notes.not_good_enough).toBe("Your game works, but it isn't good enough for Ruken yet. Change this first:");
   for (const load of [choose, makers]) {
     const data = await load({ parent: async () => ({ languages: ["en"] }), locals: { root: { auth: { production: true } } } } as never) as { notes: SentBackNotes };

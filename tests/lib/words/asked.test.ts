@@ -6,7 +6,7 @@ import { dayWords } from "../../../src/features/checks/seats.ts";
 import { answering } from "../../../src/lib/server/answering.ts";
 import { addWords, languageOf } from "../../../src/lib/words/languages.ts";
 import { languages } from "../../../src/lib/words/index.ts";
-import { asked } from "../../../src/lib/words/asked.ts";
+import { asked, onPage } from "../../../src/lib/words/asked.ts";
 import { words as maker } from "../../../src/lib/words/maker/en.ts";
 import { files } from "../../support/source.ts";
 
@@ -30,6 +30,10 @@ it("follows a language that is only known on the way", () => {
   expect(asked()).toBe("en");
 });
 
+it("goes by a page's own language in a browser, but English in a staff room", () => {
+  expect(["/staff", "/staff/ai", "/staffing", "/make"].map(path => onPage(path, "fr"))).toEqual(["en", "en", "fr", "fr"]);
+});
+
 it("writes a decision day as the language does", () => {
   expect(dayWords("2026-11-27")).toBe("Friday, November 27");
   expect(answering({ language: "fr" }, () => dayWords("2026-11-27"))).toBe("vendredi 27 novembre");
@@ -37,7 +41,7 @@ it("writes a decision day as the language does", () => {
 
 /** Every place that picks English on purpose, and how often: what is kept for others to read, what only staff or a program reads, and names our AI knows things by. */
 const ENGLISH = {
-  "src/features/accounts/computer-keys.ts": 1, "src/features/checks/acceptance.ts": 1, "src/features/checks/decision-day.ts": 1, "src/features/checks/listings.ts": 2,
+  "src/features/accounts/computer-keys.ts": 1, "src/features/checks/decision-day.ts": 1, "src/features/checks/listings.ts": 2,
   "src/features/checks/repository.ts": 1, "src/features/checks/review.ts": 1, "src/features/checks/review-order.ts": 1, "src/features/gamefiles/files-check.ts": 1,
   "src/features/games/editions.ts": 1, "src/features/games/pictures.ts": 1, "src/features/games/reports.ts": 1, "src/features/games/service.ts": 1, "src/features/helpchat/pages.ts": 3,
   "src/features/profiles/repository.ts": 1, "src/features/record/repository.ts": 1,
@@ -53,7 +57,8 @@ it("has no answer fixed to English outside the rooms that are in English", () =>
 /** The lines that take a word out as a file loads: on a line of its own, or in a list or an object at the top of the file. */
 function taken(source: string) {
   const names = [...source.matchAll(/(\w+) = inAsked\(/g)].map(([, name]) => name), use = new RegExp(`(?<![.\\w])(?:${names.join("|")})\\.\\w`);
-  const early = (line: string) => names.length > 0 && use.test(line.split("=>")[0]!) || /pick\w*Words\(asked\(\)\)/.test(line.split("=>")[0]!);
+  const whole = new RegExp(`= (?:${names.join("|")});|(?<![.\\w])\\w+\\((?:[^()]*, )?(?:${names.join("|")})[,)]`);
+  const early = (line: string) => names.length > 0 && (use.test(line.split("=>")[0]!) || whole.test(line.split("=>")[0]!)) || /pick\w*Words\(asked\(\)\)/.test(line.split("=>")[0]!);
   const top = [...source.matchAll(/^(?:export )?(?:const|let) .*$/gm)].map(([line]) => line);
   const inside = [...source.matchAll(/^(?:export )?(?:const|let) [^\n]*[[{(]\n([^]*?)^[\]})]/gm)].filter(([all]) => !all.split("\n")[0]!.includes("=>")).flatMap(([, body]) => body!.split("\n"));
   return names.length || source.includes("asked()") ? [...top, ...inside].filter(early) : [];
@@ -61,7 +66,7 @@ function taken(source: string) {
 
 it("takes no word out before anyone asks, which would keep it in English for everybody", () => {
   const w = "const w = inAsked(pick);\n";
-  for (const bad of ["const a = w.b;", "const A = [w.b, w.c];", "export const A = {\n  a: w.b,\n};", "const w2 = pickMakerWords(asked());"]) expect(taken(w + bad), bad).toHaveLength(1);
+  for (const bad of ["const a = w.b;", "const A = [w.b, w.c];", "const { b } = w;", "const a = use(w);", "export const A = {\n  a: w.b,\n};", "const w2 = pickMakerWords(asked());"]) expect(taken(w + bad), bad).toHaveLength(1);
   for (const good of ["const a = () => w.b;", "const A = {\n  a: () => w.b,\n};", "function a() {\n  const b = w.c;\n}"]) expect(taken(w + good), good).toEqual([]);
   for (const path of files("src", /\.ts$/)) {
     const source = readFileSync(path, "utf8");

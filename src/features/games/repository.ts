@@ -140,6 +140,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
   }));
   for (const { alt, key } of game.pictures)
     media.push({ kind: "picture", label: alt, poster: "/media/" + key, src: "/media/" + key });
+  const inTheirs = languageNames(asked());
   return {
     state: "ready", slug, name, maker, age, marks: game.contentMarks, signedIn: !!viewer,
     look: gameLook(game.look), banner: game.bannerKey && "/media/" + game.bannerKey,
@@ -149,7 +150,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
     about: [...(game.about ?? game.oneLine ?? "")].slice(0, 280).join(""),
     controls: game.controls,
     players: game.playerModes.map(code => words.questions.playerModes[code as keyof typeof words.questions.playerModes] ?? code),
-    languages: game.languages.map(code => languageNames(asked())[code] ?? code),
+    languages: game.languages.map(code => inTheirs[code] ?? code),
     tags: [...new Set([...game.genres, ...game.moods])], released: game.releasedAt,
     bytes: Number(game.livePull?.totalBytes ?? 0),
     week: !game.showsPlayerCount ? null : tens(counts.week) ?? words.numbers.few,

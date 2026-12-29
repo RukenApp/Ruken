@@ -1,8 +1,10 @@
 // The language of whoever an answer goes to, for the rules that answer in words: the same rules run on the server for everybody and in
 // the browser for one person. The server says whose request it is (src/lib/server/answering.ts), and a browser has its page's language.
 // Nobody asked where a job or a test runs, and what is kept for others to read is written in English, whoever caused it.
-// A staff room is in English whatever the page's language is, as its words are.
-let read = () => typeof document === "undefined" || /^\/staff(?:\/|$)/.test(location.pathname) ? "en" : document.documentElement.lang;
+/** What a page's own rules answer in: its language, but English in a staff room, as the words there are. */
+export const onPage = (path: string, language: string) => /^\/staff(?:\/|$)/.test(path) ? "en" : language;
+
+let read = () => typeof document === "undefined" ? "en" : onPage(location.pathname, document.documentElement.lang);
 
 export const asked = () => read();
 

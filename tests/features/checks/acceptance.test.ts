@@ -1,4 +1,8 @@
 import { describe, expect, it } from "bun:test";
+import { answering } from "../../../src/lib/server/answering.ts";
+import { languages } from "../../../src/lib/words/index.ts";
+import { addWords } from "../../../src/lib/words/languages.ts";
+import { words } from "../../../src/lib/words/maker/en.ts";
 import { acceptancePercent, acceptanceWords } from "../../../src/features/checks/acceptance.ts";
 
 // The label at the top of Your games: a plain line until enough games are decided, then the measured share that got in.
@@ -21,6 +25,12 @@ describe("acceptanceWords", () => {
   it("says 0% only when none got in", () => {
     expect(acceptanceWords({ decided: 25, accepted: 0 })).toBe("0% of games get in.");
   });
+});
+
+it("says it in the maker's language", () => {
+  addWords({ "./maker/zz.ts": { ...words, checks: { ...words.checks, rate: (percent: number) => "zz " + percent } } });
+  expect(answering({ language: "zz" }, () => acceptanceWords({ decided: 40, accepted: 10 }))).toBe("zz 25");
+  languages.delete("zz");
 });
 
 describe("acceptancePercent", () => {

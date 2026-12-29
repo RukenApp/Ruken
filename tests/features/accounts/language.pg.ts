@@ -116,7 +116,7 @@ it("answers in English in staff rooms and to programs, whatever the browser is i
     const tracing = { record_span: ({ fn }: { fn: (span: unknown) => unknown }) => fn({}) };
     return (await address.run(database.url, () => withRequest({ event, state: { tracing } }, () => handle({ event, resolve: async () => new Response(asked()) } as never)))).text();
   };
-  expect(await Promise.all([said("/settings", "/settings"), said("/staff/sign-in", "/staff/sign-in"), said("/api/v1/games", "/api/v1/games")])).toEqual(["zz", "en", "en"]);
+  expect(await Promise.all([said("/settings", "/settings"), said("/staff/sign-in", "/staff/sign-in"), said("/api/v1/games", "/api/v1/games"), said("/jobs/github", "/jobs/github")])).toEqual(["zz", "en", "en", "en"]);
 });
 
 it("follows someone who is suspended or leaving, and hands their pages nothing new", async () => {
