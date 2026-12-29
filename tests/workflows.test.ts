@@ -85,7 +85,7 @@ function fakeBin(dir: string, commands: Record<string, string>) {
   return bin;
 }
 
-const heavy = ["postgres", "stories", "journeys", "phone"];
+const heavy = ["postgres", "stories", "journeys", "phone", "desktop"];
 const prTypes = ["opened", "synchronize", "reopened"];
 
 describe("ci.yml: fast PR checks and full main builds", () => {
@@ -163,6 +163,26 @@ describe("ci.yml: the phone app", () => {
     expect(step(phone, "Run the app's tests on it").run).toContain("apps/phone/scripts/android-tests.sh");
     expect(JSON.stringify(phone)).not.toContain("secrets.");
     for (const one of phone.steps) expect(one["continue-on-error"]).toBeUndefined();
+  });
+});
+
+describe("ci.yml: the computer app", () => {
+  const job = jobOf(ci, "desktop");
+
+  test("it is tested, driven and built, and handed no secret", () => {
+    expect(job.steps.filter(s => s.run).map(s => s.run).slice(2)).toEqual([
+      "pnpm install --frozen-lockfile", "pnpm test", "pnpm build:test",
+      'xvfb-run -a -s "-screen 0 1280x800x24" dbus-run-session pnpm test:app', "pnpm build --bundles deb",
+    ]);
+    expect(JSON.stringify(job)).not.toMatch(/secrets\.|github\.token|"environment"|"permissions"/);
+    for (const s of job.steps) expect(s["continue-on-error"]).toBeUndefined();
+  });
+
+  test("its version is the same in all three places", () => {
+    const at = (file: string) => readFileSync(join(ROOT, "apps/desktop", file), "utf8");
+    const { version } = JSON.parse(at("package.json"));
+    expect(JSON.parse(at("src-tauri/tauri.conf.json")).version).toBe(version);
+    expect(at("src-tauri/Cargo.toml")).toContain(`\nversion = "${version}"\n`);
   });
 });
 
