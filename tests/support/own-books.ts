@@ -36,7 +36,7 @@ async function crewOf(db: PrismaClient, page: Page, info: TestInfo) {
 }
 
 /**
- * Does `work` again when Postgres stops it for a deadlock, which leaves nothing half done. The app may still be reading for the page that the journey
+ * Does `work` again when Postgres stops it for a deadlock, which is safe because emptying twice does no harm. The app may still be reading for the page that the journey
  * before closed, and emptying the tables it reads can cross with that. Those reads end by themselves; anything else that goes wrong is thrown.
  */
 async function onceReadsEnd(work: () => Promise<void>, tries = 5): Promise<void> {
