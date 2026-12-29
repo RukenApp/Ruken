@@ -4,6 +4,7 @@ import { getPlatformProxy } from "wrangler";
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "./generated/prisma/client.ts";
 import { seedHomeGame, uploadHomeGame } from "./seed-home-game.ts";
+import { downloads, keyOf } from "../../src/features/pages/apps/downloads.ts";
 import { checkTarget, seed, uploadSamples } from "../../scripts/seed-preview.ts";
 
 interface Bindings {
@@ -40,6 +41,8 @@ try {
   };
   await uploadSamples((_, key, file, contentType) => put(key, readFileSync(file), contentType));
   await uploadHomeGame(put);
+  // Something in the place of each of Ruken's own apps, which are only in the live bucket.
+  for (const one of Object.values(downloads)) await put(keyOf(one), new TextEncoder().encode("a stand-in for " + one.file), "application/octet-stream");
 } finally {
   await proxy.dispose();
 }

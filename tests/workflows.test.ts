@@ -520,6 +520,22 @@ describe("uptime.yml", () => {
   });
 });
 
+describe("windows-app.yml", () => {
+  const app = load("windows-app.yml");
+  test("runs only by hand, reads only the code, holds no secret and publishes nothing", () => {
+    expect(Object.keys(app.on)).toEqual(["workflow_dispatch"]);
+    expect(app.permissions).toEqual({ contents: "read" });
+    const text = readFileSync(join(WORKFLOWS, "windows-app.yml"), "utf8");
+    expect(text).not.toMatch(/secrets\.|github\.token|environment:|gh release/);
+  });
+  test("keeps an installer only after it was installed and driven", () => {
+    const steps = jobOf(app, "windows").steps.map((s) => s.run ?? s.name ?? "");
+    expect(steps.indexOf("node tests/windows.ts")).toBeGreaterThan(steps.indexOf("pnpm build --bundles nsis"));
+    expect(steps.indexOf("Keep the installer")).toBeGreaterThan(steps.indexOf("node tests/windows.ts"));
+    expect(jobOf(app, "windows").steps.find((s) => s.name === "Keep the installer")?.if).toBeUndefined();
+  });
+});
+
 describe("every workflow", () => {
   const files = readdirSync(WORKFLOWS).filter((f) => f.endsWith(".yml"));
   test("only deploy and uptime may name the public health endpoint", () => {

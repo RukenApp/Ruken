@@ -6,7 +6,7 @@ export const words = {
     name: "Principal", open: "Menu", close: "Fechar o menu",
     explore: "Explorar", home: "Início", choose: "Como escolhemos", makers: "Para autores", more: "Mais",
     help: "Ajuda", makerHelp: "Ajuda para autores",
-    ruken: "Ruken", about: "Sobre", news: "Notícias", press: "Kit de imprensa",
+    ruken: "Ruken", about: "Sobre", news: "Notícias", press: "Kit de imprensa", apps: "Baixe os apps",
     smallPrint: "Letras miúdas", terms: "Termos", privacy: "Privacidade", cookies: "Cookies", agreement: "Acordo do autor",
   },
   join: {
@@ -56,6 +56,7 @@ export const words = {
         { when: "Sempre", price: "Grátis, sem entrar", line: "Os jogos que o Ruken faz, quando saírem. Nunca precisam de conta nem de assinatura." },
       ],
     },
+    apps: { title: "Baixe os apps", line: "O Ruken funciona no navegador. Também tem um app, se você preferir." },
     promises: {
       label: "O que prometemos",
       list: [
