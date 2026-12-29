@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import {
-  aboutProblem, connectHostsFrom, factsFrom, filesFrom, freeSlug, languages, MADE_WITH, nameProblem, oneLineProblem,
+  aboutProblem, connectHostsFrom, factsFrom, filesFrom, freeSlug, languageNames, MADE_WITH, nameProblem, oneLineProblem,
   playsOnFromControls, RESERVED_GAME_SLUGS, serverAreas, slugOf, slugProblem,
 } from "../../../src/features/games/fields.ts";
 import { QUESTIONS, counterOf, firstUnanswered, isAnswered, partOf, questionBefore } from "../../../src/features/games/questions.ts";
@@ -36,6 +36,9 @@ it("resumes at the first unanswered question, accepting an empty About and a no 
   expect(QUESTIONS.map(partOf)).toEqual(["name", "one_line", "files", "pictures", "about", "kind", "facts", "age_rating", "release"]);
   expect(partOf("websites")).toBe("other_websites");
 });
+import { words } from "../../../src/lib/words/maker/en.ts";
+
+const { areas } = words.studio;
 
 describe("fields", () => {
   it("counts letters and numbers and offers a free, bounded address", async () => {
@@ -73,10 +76,13 @@ describe("fields", () => {
     const online = { playerModes: ["online"], playsOffline: false };
     expect(() => factsFrom(online)).toThrow("Choose at least one.");
     expect(() => factsFrom({ ...online, serverAreas: ["anywhere", "africa"] })).toThrow("Not both.");
-    for (const area of Object.keys(serverAreas))
+    for (const area of serverAreas)
       expect(factsFrom({ ...online, serverAreas: [area] }).serverAreas).toEqual([area]);
-    expect(Object.keys(languages)).toHaveLength(20);
-    expect(Object.keys(serverAreas)).toHaveLength(13);
+    expect(Object.keys(languageNames("en"))).toHaveLength(20);
+    expect(languageNames("en")).toMatchObject({ de: "German", "pt-BR": "Portuguese (Brazil)" });
+    expect(languageNames("fr")).toMatchObject({ de: "Allemand", en: "Anglais" });
+    expect(serverAreas).toEqual(Object.keys(areas));
+    expect(serverAreas).toHaveLength(13);
     const facts = { playerModes: ["alone"], serverAreas: ["africa"], languages: ["zh-Hant", "en"], playsOffline: true };
     expect(factsFrom(facts)).toMatchObject({ controls: ["gamepad"], languages: ["en", "zh-Hant"], serverAreas: [], playsOn: "computer_only" });
     expect(playsOnFromControls(["touch"])).toBe("phone_and_computer");

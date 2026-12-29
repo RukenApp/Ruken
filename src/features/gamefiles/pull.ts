@@ -2,6 +2,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { servedTypeFor } from "../../lib/files/content-types.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { tarEntries } from "../../lib/files/tar.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, mergedAnswers, type Held, type MakerGame } from "../games/games.ts";
 import { checkGameFiles, MAX_GAME_BYTES, MAX_GAME_FILES, MAX_UNREAL_FILE_BYTES, safePath, type PulledFile } from "./files-check.ts";
@@ -9,7 +10,7 @@ import { lfsPointer } from "./github.ts";
 import type { GameFile, GameFilesRepository, GitHub, Target } from "./ports.ts";
 import { fileScanner } from "./scan.ts";
 
-const { gameFiles: w, questions } = pickMakerWords("en");
+const w = inAsked(language => pickMakerWords(language).gameFiles), questions = inAsked(language => pickMakerWords(language).questions);
 const BUFFER_LIMIT = 8_000_000;
 type Archive = Awaited<ReturnType<GitHub["tarball"]>>;
 
@@ -103,7 +104,7 @@ export async function pullGame({ github, files, repository, clock = systemClock 
     const checked = await checkArchive(target, await download());
     const { verdict } = checked;
     if (!verdict.ok) {
-      await repository.withPull(target, clock, store => store.refuse(verdict.problem));
+      await repository.withPull(target, clock, store => store.refuse(verdict.kept));
       throw new GameError(verdict.problem, 400, "files");
     }
     writing = true;

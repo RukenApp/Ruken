@@ -1,0 +1,25 @@
+// Every text and email Ruken words itself, but the maker news (notices). Each is said in the language of the person it goes to.
+// A text starts "Ruken:", and an email drops that. In English each is plain GSM-7 (straight apostrophes only) and fits one text;
+// a language that needs other letters gets two (src/features/accounts/text-words.ts). `site` is the site's address.
+export const words = {
+  locale: "en",
+  already: { subject: "You already have a Ruken account", body: (site: string) => `Ruken: you already have a Ruken account. Sign in, or reset your password: ${site}/sign-in` },
+  passwordChanged: { subject: "Your Ruken password changed", body: (site: string) => `Ruken: your password was changed and we signed you out everywhere. Not you? Choose a new one: ${site}/forgot-password` },
+  signInPaused: { subject: "Sign-in to Ruken is paused", body: (site: string) => `Ruken: too many wrong passwords, so sign-in is paused for an hour. Not you? Choose a new password: ${site}/forgot-password` },
+  phoneChanged: { subject: "Your Ruken phone number changed", body: (site: string) => `Your Ruken phone number changed. If this wasn't you, visit ${site} for help.` },
+  emailChanged: { subject: "Your Ruken email changed", body: (site: string) => `Your Ruken email changed. If this wasn't you, visit ${site} for help.` },
+  /** `name` is the teen's first name as they typed it. */
+  parent: { subject: (name: string) => `${name} asked you about Ruken`, body: (name: string, link: string) => `Your teen ${name} asked for a Ruken feed that learns what they like. Say yes or no: ${link}` },
+  /** The code by email. By text it is in Twilio's own words. */
+  code: {
+    subject: "Your Ruken code",
+    body: (code: string) => `Your Ruken code is ${code}. It shows us it's you, and it works for 10 minutes. Don't give it to anyone. If you didn't ask for it, you don't have to do anything.`,
+  },
+  /** The notices someone asks for under "Texts we send" (site.html#texts). STOP is what Twilio listens for, in every language. */
+  texts: {
+    playtest: (game: string, link: string) => `Ruken: You're in the ${game} playtest. ${link} Reply STOP to stop.`,
+    extra: (maker: string, extra: string, game: string, link: string) => `Ruken: ${maker} added ${extra} to ${game}. ${link} Reply STOP to stop.`,
+    wishlist: (game: string, link: string) => `Ruken: ${game} from your wishlist is out. ${link} Reply STOP to stop.`,
+    answer: (link: string) => `Ruken: A person at Ruken answered you. ${link} Reply STOP to stop.`,
+  },
+};

@@ -1,8 +1,15 @@
-{
-  "eastern_us_canada": "Eastern US and Canada", "western_us_canada": "Western US and Canada",
-  "mexico_central_america": "Mexico and Central America", "south_america": "South America",
-  "western_europe": "Western Europe", "eastern_europe": "Eastern Europe", "middle_east": "Middle East",
-  "africa": "Africa", "india_south_asia": "India and South Asia", "east_asia": "East Asia",
-  "southeast_asia": "Southeast Asia", "australia_new_zealand": "Australia and New Zealand",
-  "anywhere": "Players anywhere join their nearest server"
-}
+[
+  "eastern_us_canada",
+  "western_us_canada",
+  "mexico_central_america",
+  "south_america",
+  "western_europe",
+  "eastern_europe",
+  "middle_east",
+  "africa",
+  "india_south_asia",
+  "east_asia",
+  "southeast_asia",
+  "australia_new_zealand",
+  "anywhere"
+]

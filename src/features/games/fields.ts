@@ -1,11 +1,20 @@
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import languages from "./library/languages.json" with { type: "json" };
 import serverAreas from "./library/server-areas.json" with { type: "json" };
 
-const words = pickMakerWords("en");
 
-export { languages, serverAreas };
-const w = words.questions;
+export { serverAreas };
+/** What a game can be in, each by its name in `language`. In English they are ours. */
+export function languageNames(language: string): Record<string, string> {
+  if (language === "en") return languages;
+  const names = new Intl.DisplayNames(language, { type: "language" });
+  return Object.fromEntries(Object.entries(languages).map(([code, english]) => {
+    const [first = "", ...rest] = names.of(code) ?? english;
+    return [code, first.toLocaleUpperCase(language) + rest.join("")];
+  }));
+}
+const w = inAsked(language => pickMakerWords(language).questions);
 export const SLUG_MAX = 40;
 export const RESERVED_GAME_SLUGS = new Set(["new", "github", "page", "inbox", "people", "held", "studio"]);
 export const MADE_WITH = ["custom_web", "godot", "unity", "unreal", "gamemaker", "bevy", "other"];
@@ -114,7 +123,7 @@ export const playsOnFromControls = (controls: readonly string[]) =>
 export function factFields(input: Record<string, unknown>) {
   const controls = picks(input.controls ?? [], ["gamepad", "touch", "keyboard_mouse"]);
   const playerModes = picks(input.playerModes, ["alone", "one_device", "online"]);
-  const areas = picks(input.serverAreas ?? [], Object.keys(serverAreas));
+  const areas = picks(input.serverAreas ?? [], serverAreas);
   if (areas.includes("anywhere") && areas.length > 1) throw new GameError(w.areas);
   const codes = picks(input.languages ?? [], Object.keys(languages));
   const goodToKnow = picks(input.goodToKnow ?? [], ["one_hand", "needs_sound", "subtitles", "flashing_lights"]);

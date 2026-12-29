@@ -1,4 +1,5 @@
 import { slugProblem } from "../games/games.ts";
+import { asked } from "../../lib/words/asked.ts";
 import { pickActionWords } from "../../lib/words/actions/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import type { ActionRepository, Player, Target, Taste, TasteKind, Direction } from "./ports.ts";
@@ -18,8 +19,8 @@ export function valueOf(game: Target, kind: TasteKind) {
 }
 
 export function tasteRows(game: Target, chips: { kind: TasteKind; value: string; direction: Direction }[]) {
-  const labels = pickActionWords().taste;
-  const names: Record<string, string> = pickMakerWords().questions.kinds;
+  const labels = pickActionWords(asked()).taste;
+  const names: Record<string, string> = pickMakerWords(asked()).questions.kinds;
   return kinds.flatMap(kind => {
     const value = valueOf(game, kind);
     if (!value) return [];

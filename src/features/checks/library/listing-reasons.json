@@ -2,91 +2,76 @@
   {
     "kinds": ["extra", "achievement", "language", "edition"],
     "code": "rude",
-    "staff": "It's rude.",
-    "maker": "We can't show this on Ruken. It's rude. Change it."
+    "staff": "It's rude."
   },
   {
     "kinds": ["extra", "achievement"],
     "code": "not_this_game",
-    "staff": "It's not about this game.",
-    "maker": "This isn't about {name}. Say what it is in your game."
+    "staff": "It's not about this game."
   },
   {
     "kinds": ["extra"],
     "code": "stays_locked",
-    "staff": "It doesn't unlock.",
-    "maker": "We tried it and it stayed locked. Fix your game, then send it again."
+    "staff": "It doesn't unlock."
   },
   {
     "kinds": ["extra"],
     "code": "never_locked",
-    "staff": "It's open without buying it.",
-    "maker": "Players can use this without buying it. Lock it in your game, then send it again."
+    "staff": "It's open without buying it."
   },
   {
     "kinds": ["extra", "edition"],
     "code": "not_as_said",
-    "staff": "It isn't what the words say.",
-    "maker": "What players get isn't what you wrote. Change the words or your game."
+    "staff": "It isn't what the words say."
   },
   {
     "kinds": ["extra"],
     "code": "wrong_picture",
-    "staff": "The picture doesn't show it.",
-    "maker": "The picture doesn't show what players get. Pick another."
+    "staff": "The picture doesn't show it."
   },
   {
     "kinds": ["achievement"],
     "code": "never_comes",
-    "staff": "The game doesn't send it.",
-    "maker": "We did it and your game didn't tell us. Check the code in your game, then send it again."
+    "staff": "The game doesn't send it."
   },
   {
     "kinds": ["achievement"],
     "code": "cant_be_earned",
-    "staff": "Nobody can earn it.",
-    "maker": "We couldn't earn this one. Make sure players can, then send it again."
+    "staff": "Nobody can earn it."
   },
   {
     "kinds": ["achievement"],
     "code": "not_how",
-    "staff": "It doesn't say how to earn it.",
-    "maker": "Your words don't say how to earn it. Say what a player has to do."
+    "staff": "It doesn't say how to earn it."
   },
   {
     "kinds": ["language"],
     "code": "says_other",
-    "staff": "It doesn't say the same as the English.",
-    "maker": "Some of it doesn't say the same as your English. Read each line again and fix it."
+    "staff": "It doesn't say the same as the English."
   },
   {
     "kinds": ["language"],
     "code": "hard_to_read",
-    "staff": "It's hard to read in that language.",
-    "maker": "Some of it is hard to read. Ask someone who speaks it to read it with you, then send it again."
+    "staff": "It's hard to read in that language."
   },
   {
     "kinds": ["language"],
     "code": "other_language",
-    "staff": "It's in another language.",
-    "maker": "Some of it is in another language. Write every line in the one you added."
+    "staff": "It's in another language."
   },
   {
     "kinds": ["edition"],
     "code": "wont_play",
-    "staff": "It doesn't start, or it breaks.",
-    "maker": "We couldn't play this version. Fix its files, then send it again."
+    "staff": "It doesn't start, or it breaks."
   },
   {
     "kinds": ["edition"],
     "code": "other_game",
-    "staff": "It's another game.",
-    "maker": "This isn't {name}. A version is the same game made another way. Add another game on its own."
+    "staff": "It's another game."
   },
   {
     "kinds": ["edition"],
     "code": "wrong_age",
-    "staff": "There's more in it than they said.",
-    "maker": "This version has things in it that you didn't tell us about. Answer what's in it again."
+    "staff": "There's more in it than they said."
   }
 ]

@@ -1,5 +1,6 @@
 import { gameFilesOf } from "../../features/gamefiles/gamefiles.ts";
 import { askedOf, GameError, recordClips, type gamesBy, type MakerGame } from "../../features/games/games.ts";
+import { asked as theirs } from "../../lib/words/asked.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { newGamesOpen } from "./new-games.server.ts";
 
@@ -13,9 +14,9 @@ export async function sendGame(root: App.Locals["root"], games: ReturnType<typeo
   const { slug, makerUserId: userId } = game, files = root?.files;
   if (game.hand?.edits) return games.askOwner(slug, userId, files);
   await newGamesOpen();
-  if (seen !== undefined && +(seen ?? 0) !== +(game.changedAt ?? 0)) throw new GameError(pickChangesWords("en").wrong.changed, 409);
+  if (seen !== undefined && +(seen ?? 0) !== +(game.changedAt ?? 0)) throw new GameError(pickChangesWords(theirs()).wrong.changed, 409);
   if (asked) {
-    if (!(await askedOf(game))?.waits) throw new GameError(pickChangesWords("en").wrong.gone, 409);
+    if (!(await askedOf(game))?.waits) throw new GameError(pickChangesWords(theirs()).wrong.gone, 409);
   } else if (game.hand) {
     await games.mustLook(game);
     seen = game.changedAt;

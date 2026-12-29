@@ -150,7 +150,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
     }),
     /** Null for an account that isn't active any more. */
     credentials: (id: string) => db.user.findUnique({ where: { id, status: "active" }, select: {
-      ...waysIn, accounts: { where: { providerId: "credential" }, select: { password: true } },
+      ...waysIn, language: true, accounts: { where: { providerId: "credential" }, select: { password: true } },
     } }),
     /** Saves a new number or address, in place of the one of its kind they had, if they had one. */
     async replaceName(viewer: Viewer, old: SignsInWith, hash: string, next: string) {
@@ -195,7 +195,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
       const row = await db.session.findFirst({
         where: { id: sessionId, userId, expiresAt: { gt: now } },
         select: { user: { select: {
-          status: true, name: true, adultOn: true, ageVerifiedAt: true,
+          status: true, name: true, adultOn: true, ageVerifiedAt: true, language: true,
           makerPage: { select: { handle: true } },
           staffAssignments: { take: 1, select: { id: true } },
           studios: teamRows(now),
@@ -208,13 +208,18 @@ export function repository(db: AccountDatabase, clock: Clock) {
       if (!user) return null;
       if (user.status !== "active") {
         const wait = user.deletionRequests[0];
-        return user.status === "pending_deletion" && wait ? { userId, sessionId, purgeAfter: wait.purgeAfter } : null;
+        return user.status === "pending_deletion" && wait ? { userId, sessionId, language: user.language, purgeAfter: wait.purgeAfter } : null;
       }
       const [hold] = user.holds;
-      if (hold) return { userId, sessionId, held: { reason: saidReason(hold.reason), until: hold.until } };
-      return { userId, sessionId, name: user.name, handle: user.makerPage?.handle ?? null,
+      if (hold) return { userId, sessionId, language: user.language, held: { reason: saidReason(hold.reason), until: hold.until } };
+      return { userId, sessionId, language: user.language, name: user.name, handle: user.makerPage?.handle ?? null,
         ageBand: ageBand(user.adultOn, clock), ageVerified: !!user.ageVerifiedAt,
         membership: user.premiumMembership, isStaff: user.staffAssignments.length > 0, teams: await named(db, user.studios) } as const;
+    },
+
+    /** Keeps the language someone picked, also while they are suspended or leaving. `first` only where they never picked one. */
+    async saveLanguage(id: string, language: string, first = false) {
+      return (await db.user.updateMany({ where: { id, status: { not: "deleted" }, ...first && { language: null } }, data: { language } })).count === 1;
     },
 
     async learnerOf(id: string) {
@@ -331,7 +336,7 @@ export function repository(db: AccountDatabase, clock: Clock) {
 
 /** The account that signs in with this number or address. */
 export function accountBy(db: AccountDatabase, name: string) {
-  return db.user.findFirst({ where: signsInAs(name), select: { id: true, ...waysIn, paperEmail: true } });
+  return db.user.findFirst({ where: signsInAs(name), select: { id: true, ...waysIn, paperEmail: true, language: true } });
 }
 
 export function recordBirthday(db: AccountDatabase, id: string, adultOn: Date) {
@@ -1586,6 +1591,7 @@ export function finishDeletion(
         phoneNumberVerified: false,
         phoneConfirmedAt: null,
         paperEmail: null,
+        language: null,
         image: null,
         adultOn: null,
         ageVerifiedAt: null, ageCheckTier: null, countryCode: null, regionCode: null,

@@ -1,3 +1,9 @@
+import gameReasons from "../../../src/features/checks/library/send-back-reasons.json" with { type: "json" };
+import listings from "../../../src/features/checks/library/listing-reasons.json" with { type: "json" };
+import { answering } from "../../../src/lib/server/answering.ts";
+import { languages } from "../../../src/lib/words/index.ts";
+import { addWords } from "../../../src/lib/words/languages.ts";
+import { words as sentBack } from "../../../src/lib/words/sentback/en.ts";
 import { describe, expect, it } from "bun:test";
 import {
   isReasonFor,
@@ -229,4 +235,20 @@ describe("what staff typed, as the record keeps it", () => {
     // The cut would fall inside the number.
     for (let before = 470; before < 500; before++) expect(kept([typed("about", "a".repeat(before - 7) + " 312-555-0101")])).not.toMatch(/\d/);
   });
+});
+
+it("has the maker's words for every reason staff can choose, and no others", () => {
+  const codes = (list: { code: string }[], abouts: (string[] | undefined)[]) => list.map(({ code }, n) => `${abouts[n]![0]} ${code}`).sort();
+  const worded = (all: Record<string, object>) => Object.entries(all).flatMap(([about, says]) => Object.keys(says).map(code => `${about} ${code}`)).sort();
+  expect(worded(sentBack.game)).toEqual(codes(gameReasons, gameReasons.map(({ parts }) => parts)));
+  expect(worded(sentBack.listing)).toEqual(codes(listings, listings.map(({ kinds }) => kinds)));
+});
+
+it("tells a maker why in their language, and staff in English", () => {
+  addWords({ "./sentback/zz.ts": { ...sentBack, game: { ...sentBack.game, files: { ...sentBack.game.files, not_good_enough: (name: string) => "zz " + name } } } });
+  answering({ language: "zz" }, () => {
+    expect(makerWords("files", "not_good_enough", "Louder.", "$& Golf")).toBe("zz $& Golf Louder.");
+    expect(reasonsFor("files").find(({ code }) => code === "not_good_enough")?.staff).toBe("It isn't good enough yet.");
+  });
+  languages.delete("zz");
 });

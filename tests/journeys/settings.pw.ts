@@ -68,12 +68,13 @@ test("Settings updates name, handle, phone with old-number notice, password, lan
 
     await row(words.languageCard.title).click();
     await button(words.language.name).click();
+    await expect.poll(async () => (await db.user.findUniqueOrThrow({ where: { id }, select: { language: true } })).language).toBe("en");
     await row(words.cookies.title).click();
     await page.getByRole("switch").first().click();
     await button(words.cookies.save).click();
     await expect(row(words.cookies.title)).toContainText(w.cookies(1));
     const cookies = await page.context().cookies();
-    expect(cookies.find(c => c.name === "rk_lang")?.value).toBe("en");
+    expect(cookies.find(c => c.name === "rk_lang")?.value).toBe("en.account");
     expect(cookies.find(c => c.name === "rk_consent")?.value).toMatch(/\.10$/);
     await button(w.signOut).click();
     await expect(page).toHaveURL("/feed");

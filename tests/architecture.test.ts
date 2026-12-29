@@ -606,8 +606,7 @@ it("checks address shapes before queries and requires a strict Origin check on e
       if (!guard || !ts.isIfStatement(guard)) throw new Error(`${path} ${method} needs an Origin guard`);
       const condition = guard.expression.getText(file);
       const response = guard.thenStatement.getText(file);
-      expect(route === "api/accounts/settings" && method === "POST" ? condition.replace(/^!viewer \|\| /, "") : condition, path)
-        .toMatch(strict);
+      expect(condition, path).toMatch(strict);
       expect(uncachedForbidden.test(response) || (legacy && forbidden.test(response)), `${path} ${method}`).toBe(true);
     }
     for (const { name, value } of exportsOf(path, source)) {

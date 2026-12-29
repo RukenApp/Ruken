@@ -4,7 +4,7 @@ import { accountsOf, closable, closeForGood, lockComputers, newBrowserValue } fr
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { exchangeComputerKey, isTaken, repository } from "../../../src/features/accounts/repository.ts";
-import { alreadyText } from "../../../src/features/accounts/text-words.ts";
+import { words as messages } from "../../../src/lib/words/messages/en.ts";
 import type { AccountView, SafetyView, Standing } from "../../../src/features/staff/staff.browser.ts";
 import { systemClock } from "../../../src/lib/clock.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
@@ -348,7 +348,7 @@ it("tells a banned number what it tells one that has an account, and sends it no
   for (const number of [phone, taken.phoneNumber]) {
     expect(await service.beginSignUp({ ...input, phone: number })).toBe("taken");
     await Promise.all(tasks);
-    expect(texter.sent.filter(({ to }) => to === number)).toEqual([{ to: number, line: "account", body: alreadyText(origin) }]);
+    expect(texter.sent.filter(({ to }) => to === number)).toEqual([{ to: number, line: "account", body: messages.already.body(origin) }]);
     expect(texter.codes.filter(({ to }) => to === number)).toEqual([]);
     expect(await service.checkSignUp(number, browser, "123456", address)).toBe("old");
   }

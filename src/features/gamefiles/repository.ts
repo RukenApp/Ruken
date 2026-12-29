@@ -1,11 +1,12 @@
 import { prisma } from "../../lib/server/db.ts";
 import { systemClock } from "../../lib/clock.ts";
 import { roleFor, stopSends } from "../accounts/accounts.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { createGames, editionLanded, editionRows, forOwner, GameError, gamesRepository, pullLanded, pullRefused, zipLanded, type StillOpen } from "../games/games.ts";
 import type { GameFilesRepository } from "./ports.ts";
 
-const words = pickMakerWords("en");
+const words = inAsked(pickMakerWords);
 
 export function gameFilesRepository(db = prisma(), stillOpen?: StillOpen): GameFilesRepository {
   return {

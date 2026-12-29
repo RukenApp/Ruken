@@ -35,6 +35,14 @@ One line per journey: what a person does, and the test that proves it, written `
 - A browser downloads English and the page's own language, never the others: `tests/lib/words/languages.test.ts` › `brings English with the page, and another language only when the page is in it`
 - A person gets the language they asked for as another country writes it, and Traditional Chinese readers get their next language: `tests/lib/words/languages.test.ts` › `gives %p the words in %p`
 - A number takes the form its language has for it, and "2 days ago" and country names come in that language: `tests/lib/words/grammar.test.ts` › `gives a Russian number the form it takes`
+- The language someone picked is kept with their account, and answers them in every browser they sign in on: `tests/features/accounts/language.pg.ts` › `answers in the account's language on a browser that has another or none`
+- One picked before signing in becomes the account's, if it had none: `tests/features/accounts/language.pg.ts` › `gives an account with none the one picked in this browser, and only then`
+- Texts are in the language of the person who gets them: `tests/features/texts/texts.pg.ts` › `words each text in the language its reader picked, and in English for one Ruken doesn't have`
+- Codes and notes about the account are in the language the person picked, else in the page's: `tests/features/accounts/email-sign-in.pg.ts` › `says every code and note in the language the person picked, whoever's page asked`
+- On a shared browser, the next person never gets the last one's language: `tests/features/accounts/language.pg.ts` › `never gives one person's language to the next one on the same browser`
+- What the server answers someone, such as why a game can't be sent, is in their language, however many ask at once: `tests/lib/words/asked.test.ts` › `answers each request in its own language, however many run at once, and in English where nobody asked`
+- Why a game or a listing was sent back is in the maker's language: `tests/features/checks/send-back.test.ts` › `tells a maker why in their language, and staff in English`. Why its files were refused is kept in English and said in the language of whoever reads it: `tests/features/gamefiles/files-check.test.ts` › `is kept in English, and said in their language`
+- Staff rooms and the programs' address answer in English: `tests/features/accounts/language.pg.ts` › `answers in English in staff rooms and to programs, whatever the browser is in`
 - The Language card lists installed translations. Only English ships today.
 
 ## No connection (slice 1)

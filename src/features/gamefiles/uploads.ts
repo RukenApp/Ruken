@@ -1,6 +1,7 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import type { Ranged } from "../../lib/files/zip.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickVersionWords } from "../../lib/words/versions/index.ts";
 import { checkedLength, GameError, randomKey, text, type MakerGame } from "../games/games.ts";
 import { MAX_GAME_BYTES, megabytes } from "./files-check.ts";
@@ -11,7 +12,7 @@ import { MAX_GAME_BYTES, megabytes } from "./files-check.ts";
 /** The most one request carries. */
 export const PART_BYTES = 10_000_000;
 const DAY = 24 * 60 * 60 * 1000;
-const { zip: w } = pickVersionWords("en");
+const w = inAsked(language => pickVersionWords(language).zip);
 const home = "uploads/";
 const gone = () => new GameError(w.expired, 409, "files");
 

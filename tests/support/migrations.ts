@@ -99,6 +99,10 @@ export function audit(source: string) {
 export const values = async (db: pg.Client, query: string, params: unknown[] = []) =>
   (await db.query({ text: query, values: params, rowMode: "array" })).rows.map(row => row[0] as string);
 
+/** Without the columns' numbers: one that was dropped keeps its number, so the same column added again has the next. */
+export const unnumbered = (all: unknown): unknown =>
+  JSON.parse(JSON.stringify(all, (key, value: unknown) => ["ordinal_position", "dtd_identifier"].includes(key) ? undefined : value));
+
 /** Every table's columns (without the database's own name), constraints, indexes, triggers and rows. */
 export async function fingerprint(db: pg.Client, exclude: string[] = []) {
   const found = (await db.query(`

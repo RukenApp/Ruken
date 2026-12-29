@@ -15,9 +15,11 @@ import { COOKIES_CHANGED, PRIVACY_CHANGED, TERMS_CHANGED } from '../../../../src
 registerHooks({ load: (url, context, next) => url.endsWith('.svelte') ? { format: 'module', source: 'export default 0', shortCircuit: true } : next(url, context) });
 const { cookieParts, privacyParts, termsSections } = await import('../../../../src/features/pages/long-read.ts');
 
+const { sentBackSays } = await import('../../../../src/features/checks/send-back.ts');
+
 const day = (at) => new Intl.DateTimeFormat('en-US', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(at));
 const agreement = readFileSync(new URL('../../../../src/features/games/library/maker-agreement-v4.txt', import.meta.url), 'utf8').trim().split('\n');
-const reasons = JSON.parse(readFileSync(new URL('../../../../src/features/checks/library/send-back-reasons.json', import.meta.url), 'utf8')).map(({ code, maker }) => ({ code, maker }));
+const reasons = JSON.parse(readFileSync(new URL('../../../../src/features/checks/library/send-back-reasons.json', import.meta.url), 'utf8')).map(({ parts: [part], code }) => ({ code, maker: sentBackSays('game', part, code) }));
 
 const W = {
   site: { short: site.longRead.shortVersion, on: site.longRead.onThisPage, closing: site.foot.closing },

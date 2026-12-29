@@ -1,5 +1,6 @@
 import { isTheirs } from "../accounts/accounts.ts";
 import { systemClock } from "../../lib/clock.ts";
+import { asked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, ownGameOr404, setPlaytestAsking, visibleAges } from "../games/games.ts";
 import { friendsOf } from "../sends/sends.ts";
@@ -28,7 +29,7 @@ export function playtests({ opensAt }: { opensAt: Date | null }, store: Playtest
 
   async function own(slug: string, userId: string) {
     const game = await ownGameOr404({ gameForMaker: name => store.game(name) }, slug, userId);
-    if (!eligible(game, now, opensAt)) throw new GameError(pickMakerWords().questions.missing, 404);
+    if (!eligible(game, now, opensAt)) throw new GameError(pickMakerWords(asked()).questions.missing, 404);
     return game;
   }
 

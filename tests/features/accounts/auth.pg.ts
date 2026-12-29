@@ -13,11 +13,9 @@ import {
   SIGN_IN_PAUSE_MS,
   SIGN_IN_WINDOW_MS,
 } from "../../../src/features/accounts/sign-in-guard.ts";
-import {
-  alreadyText,
-  passwordChangedText,
-  signInPausedText,
-} from "../../../src/features/accounts/text-words.ts";
+import { spoken } from "../../../src/lib/words/every.ts";
+import { addWords } from "../../../src/lib/words/languages.ts";
+import { words as messages } from "../../../src/lib/words/messages/en.ts";
 import type { PrismaClient } from "../../../src/lib/server/db.ts";
 import type { MailMessage, Mailer } from "../../../src/lib/server/mail.ts";
 import { createRateLimiter, RATE_LIMIT_ROWS_KEPT_MS } from "../../../src/lib/server/rate-limit.ts";
@@ -264,6 +262,24 @@ describe("a code to sign up", () => {
     expect(texter.codes.filter((code) => !code.to.startsWith("+13125"))).toEqual([]);
   });
 
+  it("texts in the language the person picked, else in the one of the page that asked", async () => {
+    spoken.push("zz", "yy");
+    const worded = (locale: string) => ({ ...messages, locale, already: { ...messages.already, body: (site: string) => `Ruken: ${locale} ${site}` } });
+    addWords({ "./messages/zz.ts": worded("zz"), "./messages/yy.ts": worded("yy") });
+    const zz = createAuth({
+      prisma: db(), hasMoney: async () => false, secret: SECRET, production: true, baseURL: ORIGIN, mailer: capture, texter, cookies, clock,
+      log: (line) => logged.push(line), runInBackground, language: "yy",
+    });
+    try {
+      const picked = nextNumber(), none = nextNumber();
+      const id = await accountWith(picked);
+      await accountWith(none);
+      await db().user.update({ where: { id }, data: { language: "zz" } });
+      for (const phoneNumber of [picked, none]) await post("/phone-number/send-otp", { phoneNumber }, { auth: zz });
+      expect([textsTo(picked), textsTo(none)].map(texts => texts.map(({ body }) => body))).toEqual([[`Ruken: zz ${ORIGIN}`], [`Ruken: yy ${ORIGIN}`]]);
+    } finally { spoken.splice(1); }
+  });
+
   it("sends a number that has an account no code, one text that says so, and writes the same row", async () => {
     const taken = nextNumber();
     const free = nextNumber();
@@ -275,7 +291,7 @@ describe("a code to sign up", () => {
     expect(first.status).toBe(second.status);
     expect(await first.json()).toEqual(await second.json());
     expect(codesTo(taken)).toEqual([]);
-    expect(textsTo(taken)).toEqual([{ to: taken, line: "account", body: alreadyText(ORIGIN) }]);
+    expect(textsTo(taken)).toEqual([{ to: taken, line: "account", body: messages.already.body(ORIGIN) }]);
     expect(codesTo(free)).toHaveLength(1);
     // Both leave a code for better-auth to check, so the form can check a typed code the same way for both.
     for (const identifier of [taken, free])
@@ -568,7 +584,7 @@ describe("forgot password", () => {
     expect(
       (await post("/sign-in/phone-number", { phoneNumber: number, password: "a brand new horse" })).status,
     ).toBe(200);
-    expect(textsTo(number)).toEqual([{ to: number, line: "account", body: passwordChangedText(ORIGIN) }]);
+    expect(textsTo(number)).toEqual([{ to: number, line: "account", body: messages.passwordChanged.body(ORIGIN) }]);
     // The code works once.
     expect((await finish(number, code, "yet another horse")).status).toBe(400);
   });
@@ -722,7 +738,7 @@ describe("account sign-in pause", () => {
   }
 
   const noticesTo = (number: string) =>
-    pauseTexter.sent.filter((text) => text.to === number && text.body === signInPausedText(ORIGIN));
+    pauseTexter.sent.filter((text) => text.to === number && text.body === messages.signInPaused.body(ORIGIN));
 
   it("refuses the right password too, for an hour, after ten wrong ones", async () => {
     const number = await accountWithPassword();

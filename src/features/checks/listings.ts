@@ -1,7 +1,7 @@
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import reasons from "./library/listing-reasons.json" with { type: "json" };
-import { noteProblem, SOMETHING_ELSE, type SendBackReason } from "./send-back.ts";
+import { noteProblem, sentBackSays, SOMETHING_ELSE, type SendBackReason } from "./send-back.ts";
 
 // An extra, an achievement, a language of a game's page or a version players pick (an edition) that a maker sent for a check (spec slice 9, section 6.3). Either answer works at once.
 
@@ -44,7 +44,7 @@ export type ListingToCheck = {
 
 /** The reasons to send one back, in the order staff see them, always ending with Something else, as a game's do. */
 export function listingReasons(kind: ListingKind): Omit<SendBackReason, "part">[] {
-  return [...reasons.filter(({ kinds }) => kinds.includes(kind)).map(({ code, staff, maker }) => ({ code, staff, maker, asks: false })),
+  return [...reasons.filter(({ kinds }) => kinds.includes(kind)).map(({ kinds: [first], code, staff }) => ({ code, staff, maker: sentBackSays("listing", first!, code), asks: false })),
     { code: SOMETHING_ELSE, staff: pickMakerWords("en").checks.other, maker: "", asks: true }];
 }
 

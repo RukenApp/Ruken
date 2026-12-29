@@ -1,12 +1,13 @@
 import { createChecks } from "../../../../../features/checks/checks.ts";
 import { canPutBack, deleteRemoved, forOwner, GameError, setShowsPlayerCount, text, undoRemoval } from "../../../../../features/games/games.ts";
 import { gameFilesOf } from "../../../../../features/gamefiles/gamefiles.ts";
+import { inAsked } from "../../../../../lib/words/asked.ts";
 import { pickMakerWords } from "../../../../../lib/words/maker/index.ts";
 import type { RequestHandler } from "./$types";
 import { newGamesOpen } from "../../../new-games.server.ts";
 import { bodyOf, makerRequest } from "../maker.server.ts";
 
-const words = pickMakerWords("en");
+const words = inAsked(pickMakerWords);
 
 export const POST: RequestHandler = async ({ request, url, locals, params }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
