@@ -30,10 +30,13 @@ for (const code of codes)
 
 it("excuses only lines that are there", async () => {
   for (const [code, lines] of Object.entries(FINE))
-    for (const [line, reason] of Object.entries(lines)) {
+    for (const [line, parts] of Object.entries(lines)) {
       const [folder = "", path = ""] = line.split(":");
       expect(codes, line).toContain(code);
-      expect(reason.length, line).toBeGreaterThan(10);
+      for (const [part, reason] of Object.entries(parts)) {
+        expect(part.length, line).toBeGreaterThan(3);
+        expect(reason.length, line).toBeGreaterThan(10);
+      }
       const words = await wordsOf(join(folder, "en.ts"));
       expect(path.split(".").reduce<unknown>((at, key) => (at as Record<string, unknown> | undefined)?.[key], words), line).toBeDefined();
     }
@@ -47,12 +50,12 @@ it.each(english)("reads every line of %s, and the made-up long language keeps al
 describe("the checks", () => {
   const SAID = {
     hello: (name: string) => `Hello ${name}`, days: (n: number) => n === 1 ? "1 day left" : `${n} days left`, none: (at: string | null) => at ? `Until ${at}` : "Always",
-    price: "It costs $1,234.50.", link: "Read https://ruken.io/help first.", type: "Reply STOP to Ruken.", save: "Save", list: ["One", "Two"], clips: "Your clips are here",
+    price: "It costs $1,234.50.", link: "Read https://ruken.io/help first.", type: "Reply STOP to Ruken.", nine: "It's $9.99", save: "Save", list: ["One", "Two"], clips: "Your clips are here",
   };
-  const INPUTS: Inputs = new Map([["hello", [["ZoëQuill"]]], ["days", [[0, 1, 2, 5]]], ["none", [["ZoëQuill", null]]]]);
+  const INPUTS: Inputs = new Map([["hello", [["Zqoell"]]], ["days", [[0, 1, 2, 5]]], ["none", [["Zqoell", null]]]]);
   const FRENCH: typeof SAID = {
     hello: name => `Bonjour ${name}`, days: n => n === 2 ? "Encore deux jours" : `Encore ${n} jours`, none: at => at ? `Jusqu'à ${at}` : "Toujours",
-    price: "Ça coûte 1 234,50 $.", link: "Lis d'abord https://ruken.io/help.", type: "Réponds STOP à Ruken.", save: "Enregistrer", list: ["Un", "Deux"], clips: "Tes clips sont ici",
+    price: "Ça coûte 1 234,50 $.", link: "Lis d'abord https://ruken.io/help.", type: "Réponds STOP à Ruken.", nine: "C'est 9,99 $", save: "Enregistrer", list: ["Un", "Deux"], clips: "Tes clips sont ici",
   };
   const fr: Language = { code: "fr", terms: termsIn(doc, "fr") };
   const wrong = (changed: Partial<Record<keyof typeof SAID, unknown>>, language = fr) => wrongIn("x", SAID, { ...FRENCH, ...changed }, INPUTS, language);
@@ -60,9 +63,12 @@ describe("the checks", () => {
   it("pass a good translation", () => expect(wrong({})).toEqual([]));
 
   it.each<[string, Partial<Record<keyof typeof SAID, unknown>>, string]>([
-    ["a name left out", { hello: () => "Bonjour" }, "x:hello leaves out what it is given, ZoëQuill (\"Bonjour\")"],
+    ["a name left out", { hello: () => "Bonjour" }, "x:hello leaves out what it is given, Zqoell (\"Bonjour\")"],
     ["a number left out", { days: () => "Encore des jours" }, "x:days leaves out the number 5 (\"Encore des jours\")"],
-    ["another price", { price: "Ça coûte 1 234,00 $." }, "x:price leaves out the number 123450 (\"Ça coûte 1 234,00 $.\")"],
+    ["another price", { price: "Ça coûte 1 234,00 $." }, "x:price leaves out the number 1234.5 (\"Ça coûte 1 234,00 $.\")"],
+    ["a price without its point", { nine: "Ça coûte 999 $" }, "x:nine leaves out the number 9.99 (\"Ça coûte 999 $\")"],
+    ["another currency", { nine: "Ça coûte 9,99 €" }, "x:nine doesn't say dollars (\"Ça coûte 9,99 €\")"],
+    ["a number made up", { save: "Enregistrer 10" }, "x:save has a number English doesn't, 10 (\"Enregistrer 10\")"],
     ["a number that isn't there", { save: "Enregistrer 30" }, "x:save has a number English doesn't, 30 (\"Enregistrer 30\")"],
     ["a link left out", { link: "Lis d'abord l'aide." }, "x:link leaves out https://ruken.io/help (\"Lis d'abord l'aide.\")"],
     ["a word to type changed", { type: "Réponds ARRÊT à Ruken." }, "x:type leaves out STOP (\"Réponds ARRÊT à Ruken.\")"],
@@ -70,7 +76,7 @@ describe("the checks", () => {
     ["a line partly in English", { clips: "Ici : your clips are here" }, "x:clips has English in it: your clips are here (\"Ici : your clips are here\")"],
     ["another word than the list's", { clips: "Tes vidéos sont ici" }, "x:clips doesn't use the word list's word for \\bclips?\\b (\"Tes vidéos sont ici\")"],
     ["an empty line", { save: "" }, "x:save is empty (\"\")"],
-    ["code shown to someone", { hello: (name: string) => `Bonjour ${name} ${undefined}` }, "x:hello shows code (\"Bonjour ZoëQuill undefined\")"],
+    ["code shown to someone", { hello: (name: string) => `Bonjour ${name} ${undefined}` }, "x:hello shows code (\"Bonjour Zqoell undefined\")"],
     ["a list cut short", { list: ["Un"] }, "x:list.1 isn't the same kind of thing as in English (\"undefined\")"],
   ])("find %s", (_, changed, found) => expect(wrong(changed)).toContain(found));
 
@@ -79,6 +85,7 @@ describe("the checks", () => {
     const says = (line: string) => wrongIn("x", { a: "Your clips are saved on Ruken" }, { a: line }, new Map(), ja);
     expect(says("クリップをRukenに保存しました")).toEqual([]);
     expect(says("クリップをRukenにsavedしました")[0]).toContain("has English in it: saved");
+    expect(says("クリップをRukenにUpdateしました")[0]).toContain("has English in it: Update");
     expect(says("Your clips are on Ruken")[0]).toContain("is left in English");
   });
 
@@ -88,6 +95,25 @@ describe("the checks", () => {
     expect(ru("In your feed", "В вашем потоке")).toHaveLength(1);
   });
 
+  it("don't take another word that starts or ends like the list's", () => {
+    const said = (code: string, from: string, line: string) => wrongIn("x", { a: from }, { a: line }, new Map(), { code, terms: termsIn(doc, code) }).length;
+    expect([
+      said("fr", "Back to the feed", "Retour au profil"), said("fr", "No fans yet", "Pas encore d'enfants"), said("fr", "See your friends", "Voir ta famille"),
+      said("fr", "Players love it", "On adore jouer"), said("ru", "Play with your friends", "Играйте с другими"), said("ru", "The maker pays", "Оплачивается автоматически"),
+      said("es", "The maker pays", "Se paga automáticamente"),
+    ]).toEqual([1, 1, 1, 1, 1, 1, 1]);
+    expect([
+      said("fr", "Back to the feed", "Retour au fil"), said("fr", "Makers and players", "Les autrices et les joueuses"), said("ru", "Play with your friends", "Играйте с друзьями"),
+      said("ru", "Makers", "Авторам"), said("es", "Makers", "Autores"), said("pt-BR", "Reviews", "Avaliações"), said("fr", "Clips", "Clips"), said("es", "Feed", "Feed"),
+    ]).toEqual([0, 0, 0, 0, 0, 0, 0, 0]);
+  });
+
+  it("read an address up to where it ends, and names of programs as they are", () => {
+    const ja = (from: string, line: string) => wrongIn("x", { a: from }, { a: line }, new Map(), { code: "ja", terms: termsIn(doc, "ja") });
+    expect(ja("Your page is now ruken.io/@leo.", "ruken.io/@leoがあなたのページになりました。")).toEqual([]);
+    expect(ja("Open Build Settings in Unreal Engine on Windows", "WindowsのUnreal Engineで「Build Settings」を開きます")).toEqual([]);
+  });
+
   it("have a word for each of the list's in all seven languages", () => {
     for (const code of ["es", "pt-BR", "ja", "ko", "zh-Hans", "fr", "ru"]) {
       expect(termsIn(doc, code)).toHaveLength(15);
@@ -95,5 +121,8 @@ describe("the checks", () => {
     }
   });
 
-  it("let a line be right for a reason", () => expect(wrong({ save: "Save" }, { ...fr, fine: { "x:save": "French says it too" } })).toEqual([]));
+  it("let past only the part of a complaint there is a reason for", () => {
+    const fine = { "x:save": { "left in English": "French says it too" }, "x:nine": { "left in English": "It isn't, so this lets nothing past" } };
+    expect(wrong({ save: "Save", nine: "C'est 9,99 €" }, { ...fr, fine })).toEqual(["x:nine doesn't say dollars (\"C'est 9,99 €\")"]);
+  });
 });

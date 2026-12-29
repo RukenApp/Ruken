@@ -25,6 +25,10 @@ async function problems(page: Page, story: StoryEntry, long: boolean) {
   return found;
 }
 
+// What English has wrong too, by kind: a new fault of another kind isn't hidden by it.
+const kind = (problem: string) => /px wide|spills past|overlap$|cut short|out of its button|past the screen|over each other/.exec(problem)?.[0];
+const worse = (long: string[], english: string[]) => long.some(one => long.filter(other => kind(other) === kind(one)).length > english.filter(other => kind(other) === kind(one)).length);
+
 // One page walks several stories: a new one for each would fetch the catalogue again every time.
 for (let at = 0; at < stories.length; at += TOGETHER) {
   const some = stories.slice(at, at + TOGETHER);
@@ -34,7 +38,7 @@ for (let at = 0; at < stories.length; at += TOGETHER) {
       if (!long.flat().length) continue;
       const english = await problems(page, story, false);
       for (const [i, { width, height }] of SIZES.entries())
-        if (long[i]!.length > english[i]!.length)
+        if (worse(long[i]!, english[i]!))
           expect.soft(long[i], `${story.title} / ${story.name} at ${width}x${height}, where English has ${english[i]!.length}`).toEqual([]);
     }
   });

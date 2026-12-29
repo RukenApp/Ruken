@@ -264,6 +264,8 @@ body { margin: 0; font-family: var(--font-text); color: var(--chalk); background
    the page's own colour as `--field-bg`, so the box still stands out. A maker's page brings its own colours. */
 .rk-field { background: var(--field-bg, var(--pg-card)); color: var(--field-ink, var(--pg-text)); box-shadow: inset 0 0 0 var(--line) var(--field-edge); }
 .rk-field::placeholder, .rk-field ::placeholder, .rk-field .quiet { color: var(--field-quiet, var(--pg-soft)); opacity: 1; }
+/* Longer in most languages, and the browser cuts what does not fit. What is typed keeps its size. */
+.rk-field:not(:lang(en))::placeholder, .rk-field :not(:lang(en))::placeholder { font-size: min(.78em, 13px); }
 /* The mockups draw these boxes white: signing in, the settings cards, a member's page editor, a card payment, and the
    searches for a friend, a language and help. */
 /* A card starts again from its own felt, whatever it was opened from. */

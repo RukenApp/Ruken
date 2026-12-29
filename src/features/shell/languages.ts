@@ -1,9 +1,9 @@
-import "../../lib/words/every.ts";
+import { spoken } from "../../lib/words/every.ts";
 import { languageFor } from "../../lib/words/languages.ts";
 
 /** The language a request is answered in: the one picked on the Language card, else the first the browser asks for that Ruken has. */
 export function languageOfRequest(request: Request, cookies: { get(name: string): string | undefined }): string {
-  return languageFor([cookies.get("rk_lang") ?? "", ...wantedLanguages(request.headers.get("accept-language"))]);
+  return languageFor([cookies.get("rk_lang") ?? "", ...wantedLanguages(request.headers.get("accept-language"))], spoken);
 }
 
 // The languages a person's browser asks for, best first, read from its Accept-Language header. Ties keep the

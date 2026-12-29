@@ -4,8 +4,8 @@
 import { KEPT } from "../tests/support/kept.ts";
 
 const ACCENTS: Record<string, string> = { a: "ä", e: "é", i: "ï", o: "ö", u: "ü", A: "Ä", E: "É", I: "Ï", O: "Ö", U: "Ü" };
-// As short in every one of the seven languages (Mes, Jour, 日, Год, Lun), and drawn side by side in small boxes.
-const SHORT = /^(?:Month|Day|Year|Mon|Tue|Wed|Thu|Fri|Sat|Sun)$/;
+// As short in every one of the seven languages (Mes, Jour, 日, Год, Lun; Al menos 8 caracteres, Не менее 8 символов), and drawn in small boxes.
+const SHORT = /^(?:Month|Day|Year|Mon|Tue|Wed|Thu|Fri|Sat|Sun|At least 8 characters)$/;
 // How much longer other languages run (the short words grow most: "Save" is "Enregistrer").
 const longer = (length: number) => length <= 4 ? 1.9 : length <= 10 ? 1.6 : length <= 20 ? 1.5 : length <= 50 ? 1.4 : 1.3;
 

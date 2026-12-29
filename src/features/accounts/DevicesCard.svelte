@@ -16,11 +16,11 @@
   const w = words.settings;
   const date = new Intl.DateTimeFormat(words.locale, {
     timeZone: "America/Chicago", year: "numeric", month: "short", day: "numeric",
-    hour: "numeric", minute: "2-digit", hourCycle: "h12",
+    hour: "numeric", minute: "2-digit",
   });
   function timestamp(at: Date) {
     const parts = Object.fromEntries(date.formatToParts(at).map(({ type, value }) => [type, value]));
-    return w.timestamp(parts.month!, parts.day!, parts.year!, parts.hour!, parts.minute!, parts.dayPeriod!);
+    return w.timestamp(parts.month!, parts.day!, parts.year!, parts.hour!, parts.minute!, parts.dayPeriod ?? "");
   }
   let list = $state(untrack(() => ({ sessions: devices.sessions, computers: devices.computers })));
   let busy = $state(false);

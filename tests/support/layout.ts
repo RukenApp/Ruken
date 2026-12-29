@@ -100,6 +100,15 @@ export async function wordsThatDontFit(page: Page): Promise<string[]> {
   return page.evaluate((controls) => {
     const found = new Set<string>(), card = [...document.querySelectorAll("dialog:modal")].at(-1);
     const lines: { el: HTMLElement; text: string; boxes: DOMRect[] }[] = [];
+    // A field's own words, before anyone types: the browser cuts them and tells nobody.
+    const pen = document.createElement("canvas").getContext("2d")!;
+    for (const field of (card ?? document).querySelectorAll("input")) {
+      if (!field.placeholder || field.value || !field.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      const look = getComputedStyle(field), quiet = getComputedStyle(field, "::placeholder");
+      pen.font = `${quiet.fontWeight} ${quiet.fontSize} ${quiet.fontFamily}`;
+      if (pen.measureText(field.placeholder).width > field.clientWidth - parseFloat(look.paddingLeft) - parseFloat(look.paddingRight) + 1)
+        found.add(`"${field.placeholder.slice(0, 40)}" is cut short`);
+    }
     const walk = document.createTreeWalker(card ?? document.body, NodeFilter.SHOW_TEXT);
     while (walk.nextNode()) {
       const node = walk.currentNode, el = node.parentElement!, text = node.textContent!.trim();
@@ -142,7 +151,7 @@ export async function wordsThatDontFit(page: Page): Promise<string[]> {
           found.add(`${a.text} and ${b.text} are over each other`);
       }
     return [...found];
-  }, CONTROLS);
+  }, CONTROLS.replaceAll(":not([disabled])", ""));
 }
 
 /** How far in from what its tile holds each tile's title starts, in pixels. 0 is lined up. */

@@ -10,7 +10,7 @@ export const WORDS_FOLDER = join(import.meta.dir, "../../src/lib/words");
 /** Folders no language translates (plan, Slice 11.6: the staff rooms and the legal pages stay in English). */
 export const ENGLISH_ONLY = ["staff", "moneydesk", "creatordesk", "helpdesk", "legal"];
 
-/** What to hand each input of each word that takes one, by the word's path: `counts.clips` → `[["ZoëQuill"], [0, 1, …]]`. */
+/** What to hand each input of each word that takes one, by the word's path: `counts.clips` → `[["Zqoell"], [0, 1, …]]`. */
 export type Inputs = Map<string, unknown[][]>;
 
 /** One of Ruken's own words: how English says it, and what a line that says it must hold in the language. */
@@ -19,13 +19,14 @@ export interface Term { english: RegExp; must: RegExp }
 export interface Language {
   code: string;
   terms?: readonly Term[];
-  /** Lines a rule is wrong about, by `folder:path` (`:path` for the shared file), each with the reason. */
-  fine?: Readonly<Record<string, string>>;
+  /** What to let past, by line (`folder:path`, `:path` for the shared file) and then by a part of the complaint, each with the reason. */
+  fine?: Readonly<Record<string, Readonly<Record<string, string>>>>;
 }
 
-// Made-up names, no word of any language. One word each, as some of them end up in an address.
-const NAMES = ["ZoëQuill", "MôxVyrn", "KĩpÆlfwyn", "JûnÞorax", "WĩmØxley", "VëgaŦull"];
-const NUMBERS = [0, 1, 2, 5, 21, 1234];
+// Made-up names, no word of any language. One plain word each, as some of them end up in an address.
+const NAMES = ["Zqoell", "Mvyrn", "Kpaelfw", "Jthorx", "Wmoxl", "Vtullq"];
+// Counts, then seconds and milliseconds: some words turn into minutes or hours above a point.
+const NUMBERS = [0, 1, 2, 5, 21, 90, 1234, 3600, 7200, 61_000, 125_000];
 const LETTERS: Record<string, RegExp> = {
   ja: /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u, ko: /\p{Script=Hangul}/u, "zh-Hans": /\p{Script=Han}/u, ru: /\p{Script=Cyrillic}/u,
 };
@@ -70,10 +71,17 @@ const every = (lists: unknown[][]): unknown[][] =>
   lists.reduce<unknown[][]>((sets, list) => sets.flatMap(set => list.map(one => [...set, one])), [[]]);
 
 const unkept = (line: string) => [...line.match(KEPT) ?? [], ...NAMES].reduce((left, kept) => left.replaceAll(kept, " "), line);
-/** The numbers in a line, without what groups or splits their digits: "$1,234.50" and "1 234,50 $" are both 123450. */
-const numbers = (line: string) => (line.match(/\d+(?:[.,'’\s\u00a0\u202f]\d+)*/g) ?? []).flatMap(one =>
-  // "5, 10" and "2 3" are two numbers; what stays joined is a separator with two or three digits after it.
-  one.replace(/[.,'’\s\u00a0\u202f](?=\d{2,3}(?!\d))/g, "").match(/\d+/g) ?? []);
+/** The numbers in a line, however its language writes them: "$1,234.50" and "1 234,50 $" are both 1234.5, and 9.99 isn't 999. */
+const numbers = (line: string) => (line.match(/\d+(?:[.,'’\s\u00a0\u202f]\d+)*/g) ?? []).flatMap(one => {
+  const [, whole = one, cents] = /^(.*?)(?:[.,](\d{1,2}))?$/.exec(one)!;
+  // A separator with three digits after it groups them. Any other stands between two numbers.
+  const parts = whole.replace(/[.,'’\s\u00a0\u202f](?=\d{3}(?!\d))/g, "").match(/\d+/g) ?? [];
+  return parts.map((part, i) => String(Number(cents && i === parts.length - 1 ? `${part}.${cents}` : part)));
+});
+const DOLLARS = /\$|dollar|dólar|долл|ドル|달러|美元/i, OTHER_MONEY = /[€£¥₽₩円]|(?<!美)元|\d\s?원|\b(?:euros?|reais|pesos?)\b|руб/i;
+/** English that says a small number without its digits. */
+const SMALL = /\b(?:one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|once|twice|first|second|third|both|half|double|every|an? (?:second|minute|hour|day|week|month|year|time))\b/i;
+const TRADITIONAL = /[們說對時會過還這裡麼變儲遊戲開關點擊選擇請檔連結設]/, SIMPLIFIED = /[们这么说时变戏开关击选择请设为]/;
 const wordsOf = (line: string): string[] => unkept(line).match(/[A-Za-zÀ-ÿ’']+/g) ?? [];
 
 /** What is wrong with one line, given what English says there. `given` is what the line was handed. */
@@ -87,17 +95,25 @@ function wrongWith(english: string, line: string, given: readonly unknown[], lan
     if (!line.includes(plain)) wrong.push(`leaves out ${plain}`);
   }
   // A language may have a word for none, one or two ("yesterday" in English, "позавчера" in Russian).
-  const small = given.filter(one => typeof one === "number" && one <= 2).map(String), said = numbers(line), first = numbers(english);
+  const counted = given.filter(one => typeof one === "number"), small = counted.some(one => one <= 2 || one >= 3600) ? ["0", "1", "2"] : [], said = numbers(line), first = numbers(english);
   for (const number of new Set(first)) if (!said.includes(number) && !small.includes(number)) wrong.push(`leaves out the number ${number}`);
   // English spells small numbers out ("two days") where others write them.
-  for (const number of new Set(said)) if (Number(number) > 12 && !first.includes(number)) wrong.push(`has a number English doesn't, ${number}`);
+  for (const number of new Set(said)) if (!first.includes(number) && !(Number(number) <= 12 && SMALL.test(english)) && !small.includes(number)) wrong.push(`has a number English doesn't, ${number}`);
+  if (/\$\d/.test(english) && (!DOLLARS.test(line) || OTHER_MONEY.test(line))) wrong.push("doesn't say dollars");
+  if (language.code === "zh-Hans" && TRADITIONAL.test(line)) wrong.push("is in traditional letters");
+  if (language.code === "ja" && SIMPLIFIED.test(line)) wrong.push("is in Chinese letters");
   if (/ $/.test(english) && !/\s$/.test(line) && !/^(ja|zh)/.test(language.code)) wrong.push("loses the space it ends with");
   const from = wordsOf(english), left = wordsOf(line);
-  if (from.join("").length > 1) {
-    if (letters && !letters.test(bare)) wrong.push("is left in English");
-    else if (line === english) wrong.push("is left in English");
+  // "Clips" is French too: the word list says so.
+  const same = !letters && left.length > 0 && left.every(word => language.terms?.some(({ english: says, must }) => says.test(word) && must.test(word)));
+  if (from.join("").length > 1 && !same) {
+    if (letters ? !letters.test(bare) : line.toLowerCase() === english.toLowerCase()) wrong.push("is left in English");
     else if (letters) {
-      const words = left.filter(word => word.length > 2 && from.includes(word));
+      // Another program's menus ("Build Settings") have two names or more in a row, and may stay as that program shows them.
+      const menus = (unkept(english).match(/\b[A-Z][a-z]+(?:[ -][A-Z][a-z]+)+\b/g) ?? []).map(menu => menu.split(/[ -]/));
+      // "Open Build Settings": the first word of the line has its capital from there.
+      const theirs = menus.flatMap(menu => menu.length > 2 && english.startsWith(menu[0]!) ? menu.slice(1) : menu);
+      const words = left.filter(word => /^[A-Za-z]{3,}$/.test(word) && !theirs.includes(word));
       if (words.length) wrong.push(`has English in it: ${[...new Set(words)].join(", ")}`);
     } else {
       const run = left.findIndex((_, i) => i + 4 <= left.length && ` ${from.join(" ")} `.toLowerCase().includes(` ${left.slice(i, i + 4).join(" ")} `.toLowerCase()));
@@ -112,7 +128,8 @@ function wrongWith(english: string, line: string, given: readonly unknown[], lan
 export function wrongIn(folder: string, english: unknown, translated: unknown, inputs: Inputs, language: Language): string[] {
   const found = new Map<string, string>();
   const tell = (at: string, what: string, line: string) => {
-    if (language.fine?.[`${folder}:${at}`] === undefined && !found.has(at + what)) found.set(at + what, `${folder}:${at} ${what} (${JSON.stringify(line)})`);
+    const fine = Object.keys(language.fine?.[`${folder}:${at}`] ?? {});
+    if (!fine.some(part => what.includes(part)) && !found.has(at + what)) found.set(at + what, `${folder}:${at} ${what} (${JSON.stringify(line)})`);
   };
   const compare = (from: unknown, to: unknown, at: string, given: readonly unknown[] = []) => {
     if (typeof from !== typeof to || Array.isArray(from) !== Array.isArray(to)) return tell(at, "isn't the same kind of thing as in English", String(to));
@@ -135,10 +152,13 @@ export function termsIn(doc: string, code: string): Term[] {
   const rows = doc.slice(doc.indexOf("| English | es |")).split("\n\n")[0]!.split("\n").map(row => row.split("|").slice(1, -1).map(cell => cell.trim()));
   const column = rows[0]!.indexOf(code);
   if (column < 1) return [];
-  // The start of a word, as its ending changes: лента, ленту, лент.
-  const start = (word: string) => /^[\p{Script=Latin}\p{Script=Cyrillic}]+$/u.test(word) && word.length > 4 ? word.slice(0, word.length > 5 ? -2 : -1) : word;
+  // A word, or its plural. A bracket holds an ending that changes, and stands for any: лент(а) is лента, ленту and лент.
+  const form = (word: string) => {
+    const [, start = word, ending] = /^(.*?)\((.*)\)$/.exec(word) ?? [];
+    return /^[\p{Script=Latin}\p{Script=Cyrillic}]+$/u.test(start) ? `(?<!\\p{L})${start}${ending === undefined ? "(?:e?s|x)?(?!\\p{L})" : ""}` : start;
+  };
   return rows.slice(2).map(row => ({
     english: new RegExp(`\\b${row[0]}s?\\b`, "i"),
-    must: new RegExp(row[column]!.split(" / ").map(words => words.split(" ").map(word => `(?=.*${start(word)})`).join("")).join("|"), "isu"),
+    must: new RegExp(row[column]!.split(" / ").map(words => words.split(" ").map(word => `(?=.*${form(word)})`).join("")).join("|"), "isu"),
   }));
 }

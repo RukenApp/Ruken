@@ -143,8 +143,15 @@ describe("a second language is one new file", () => {
       .replace('locale: "en"', 'locale: "zz"').replace('now: "Right away"', 'now: "Znow"'));
     const vite = await createServer({ root: dir, configFile: false, logLevel: "silent", server: { middlewareMode: true, hmr: false }, appType: "custom" });
     try {
-      await vite.ssrLoadModule("/every.ts");
+      const { speak, spoken } = await vite.ssrLoadModule("/every.ts") as typeof import("../../../src/lib/words/every.ts");
       const index = (await vite.ssrLoadModule("/index.ts")) as typeof import("../../../src/lib/words/index.ts");
+      // All are known at once, and each is read when someone first asks for it.
+      expect(spoken.toSorted()).toEqual(["en", "pt-BR", "zz"]);
+      expect([...index.languages.keys()]).toEqual(["en"]);
+      await speak("zz");
+      await speak("zz");
+      expect([...index.languages.keys()]).toEqual(["en", "zz"]);
+      await speak("pt-BR");
       const { languageFor } = (await vite.ssrLoadModule("/languages.ts")) as typeof import("../../../src/lib/words/languages.ts");
       expect([...index.languages.keys()].sort()).toEqual(["en", "pt-BR", "zz"]);
       expect(index.pickWords(["zz"]).common.back).toBe("Zback");
@@ -202,7 +209,7 @@ describe("the blocks speak the picked language", () => {
     expect(Bun.spawnSync([join(repo, "node_modules/.bin/svelte-kit"), "sync"], { cwd: repo }).exitCode).toBe(0);
     const app = await createServer({ root: repo, configFile: false, logLevel: "silent", plugins: [svelte()], server: { middlewareMode: true, hmr: false }, appType: "custom" });
     try {
-      await words.ssrLoadModule("/every.ts");
+      await (await words.ssrLoadModule("/every.ts") as typeof import("../../../src/lib/words/every.ts")).speak("zz");
       const index = (await words.ssrLoadModule("/index.ts")) as typeof import("../../../src/lib/words/index.ts");
       const zz = index.pickWords("zz");
       const { WORDS } = (await app.ssrLoadModule("/src/lib/ui/words.ts")) as typeof import("../../../src/lib/ui/words.ts");
