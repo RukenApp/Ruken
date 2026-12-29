@@ -45,6 +45,6 @@ On a Mac, for iPhone: `pnpm run sync ios`, then `scripts/iphone-tests.sh`, or op
 ## What waits
 
 - **Alerts** need a Firebase account, and on iPhone a paid Apple one.
-- **`https://ruken.io` links opening by themselves** need ruken.io to name the key the app is signed with. Until then a person can turn it on in Android's settings for Ruken, and `ruken://` links work.
+- **`https://ruken.io` links opening by themselves on an iPhone** need the paid step. On Android they do in the signed app, because `static/.well-known/assetlinks.json` names its key; a store that signs again with a key of its own needs that one added.
 - **Downloads** (the money statement, press pictures, staff files) do nothing in either app yet: a web view leaves them to the app.
 - **Buying through the stores** is step 12c. **The stores** are the paid step.

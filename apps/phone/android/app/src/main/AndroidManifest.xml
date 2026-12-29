@@ -31,8 +31,8 @@
                 <data android:scheme="ruken" />
             </intent-filter>
 
-            <!-- These open here by themselves only once ruken.io names the key the app is signed with, in the paid step.
-                 Until then a person can turn it on in the phone's settings for Ruken. -->
+            <!-- These open here by themselves because ruken.io names the key the app is signed with
+                 (static/.well-known/assetlinks.json). In a build signed with another key they don't. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
