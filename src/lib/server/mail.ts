@@ -96,6 +96,27 @@ export function mailFailureCode(error: unknown): string {
   return parts.length === 0 ? "unknown error" : parts.join(" ");
 }
 
+/** Refused because of its own address or words. Another mail may still go. */
+const ONLY_THIS_MAIL = [400, 422];
+
+/**
+ * The same Mailer, but `report` hears when mail as a whole has stopped: the day's mails are used up, the key is refused or the service
+ * is down. It gets a sentence with the failure's code, never an address. Whoever sent the mail still gets the error.
+ */
+export function watchedMailer(mailer: Mailer, report: (problem: Error) => void): Mailer {
+  return {
+    async send(message) {
+      try {
+        return await mailer.send(message);
+      } catch (error) {
+        if (!(error instanceof MailError && ONLY_THIS_MAIL.includes(error.responseCode)))
+          report(new Error(`Emails aren't going out: ${mailFailureCode(error)}`));
+        throw error;
+      }
+    },
+  };
+}
+
 function parseAllowlist(value: string | undefined): Set<string> | null {
   const addresses = (value ?? "")
     .split(",")

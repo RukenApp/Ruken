@@ -1309,6 +1309,7 @@ Built and shut: `NOTICE_TEXTS_SINCE` in `src/features/texts/gate.ts` is null, so
 - Which notices are texted, to whom and when, each at most once, and what Twilio must sign: `tests/features/texts/texts.pg.ts` and `tests/features/texts/texts.test.ts`.
 - The two tables go in and come out again: `tests/scripts/slice11-notice-texts.pg.ts`.
 - Each state of the card at the four layouts: the `snote` stories of `Accounts/Settings`, checked by the catalogue.
+- When emails or texts as a whole stop going out, Sentry says so, with a code and no address or number: `tests/lib/server/mail.test.ts` and `tests/lib/server/text.test.ts`.
 - `Answers from Ruken` texts when a person at Ruken answers a help chat (slice 11b), at once.
 - Not here yet: the public page about our texts and Twilio's own STOP, START and HELP words. They come with the carrier registration.
 

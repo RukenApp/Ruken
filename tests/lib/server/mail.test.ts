@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "bun:test";
-import { createResendMailer, MailError, mailFailureCode } from "../../../src/lib/server/mail.ts";
+import { createResendMailer, MailError, mailFailureCode, watchedMailer } from "../../../src/lib/server/mail.ts";
 
 // `typeof fetch` is named once, here: inside a test a local called `fetch` would be its own type.
 type Fetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
@@ -105,6 +105,34 @@ describe("createResendMailer", () => {
     );
 
     expect(receivers).toEqual([undefined]);
+  });
+});
+
+describe("watchedMailer", () => {
+  const watched = (status: number, report: (problem: Error) => void) =>
+    watchedMailer(createResendMailer({ apiKey: "k", from: "f", allowlist: undefined, fetch: answer(status) }), report);
+
+  it("tells when mail as a whole has stopped, without the address, and still fails for the sender", async () => {
+    for (const status of [401, 403, 429, 500, 503]) {
+      const report = vi.fn<(problem: Error) => void>();
+      const failure = await watched(status, report).send(message).catch((error: unknown) => error);
+      expect(failure).toBeInstanceOf(MailError);
+      expect(report.mock.calls.map(([problem]) => problem.message)).toEqual([`Emails aren't going out: RESEND ${status}`]);
+    }
+  });
+
+  it("says nothing of a mail that went, or of one address that was refused", async () => {
+    const report = vi.fn<(problem: Error) => void>();
+    expect(await watched(200, report).send(message)).toBe(true);
+    for (const status of [400, 422]) await watched(status, report).send(message).catch(() => {});
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("tells when the mail service can't be reached, and never passes on the error's own words", async () => {
+    const report = vi.fn<(problem: Error) => void>();
+    const lost = { send: () => Promise.reject(new Error("no answer for a@b.test")) };
+    await expect(watchedMailer(lost, report).send(message)).rejects.toThrow("no answer");
+    expect(report.mock.calls.map(([problem]) => problem.message)).toEqual(["Emails aren't going out: unknown error"]);
   });
 });
 
