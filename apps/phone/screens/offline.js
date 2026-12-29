@@ -19,10 +19,7 @@ document.documentElement.lang = language;
 for (const spot of document.querySelectorAll("[data-word]")) spot.textContent = words[spot.dataset.word];
 
 network.hidden = !says.has("network");
-if (says.has("still")) {
-  main.dataset.state = "still";
-  document.querySelector(".still").hidden = false;
-}
+document.querySelector(".still").hidden = !says.has("still");
 again.focus({ focusVisible: false });
 
 again.onclick = () => {
@@ -37,6 +34,8 @@ again.onclick = () => {
   else location.replace(says.get("to"));
 };
 network.onclick = () => { location.href = "ruken-app://network-settings"; };
+// Said only now that the buttons work.
+main.dataset.state = says.has("still") ? "still" : "off";
 
 // A gamepad: up and down move, the bottom button presses.
 let held = "";

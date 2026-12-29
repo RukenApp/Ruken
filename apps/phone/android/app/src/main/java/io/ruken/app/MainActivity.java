@@ -57,8 +57,7 @@ public class MainActivity extends BridgeActivity {
 
     /** Always one step back, and from the first page out to the phone, with Ruken kept as it was. */
     private void leave(WebView web) {
-        // The page before No connection is the one that failed, and would only lead here again.
-        int steps = NoConnection.isAfterItsPage(web) ? -2 : -1;
+        int steps = NoConnection.stepsBack(web);
         if (web.canGoBackOrForward(steps)) web.goBackOrForward(steps);
         else moveTaskToBack(true);
     }

@@ -16,6 +16,9 @@ final class RukenWebViewClient extends BridgeWebViewClient {
     /** The page now loading hasn't failed. Android says a page "finished" even when it never came. */
     private boolean coming;
 
+    /** The page that failed and hasn't "finished" yet. */
+    private String failed;
+
     RukenWebViewClient(Bridge bridge) {
         super(bridge);
     }
@@ -31,6 +34,7 @@ final class RukenWebViewClient extends BridgeWebViewClient {
     public void onPageStarted(WebView view, String url, Bitmap favicon) {
         super.onPageStarted(view, url, favicon);
         coming = !NoConnection.isScreen(url);
+        failed = null;
     }
 
     @Override
@@ -38,13 +42,17 @@ final class RukenWebViewClient extends BridgeWebViewClient {
         super.onReceivedError(view, request, error);
         if (!request.isForMainFrame()) return;
         coming = false;
-        NoConnection.show(view, request.getUrl().toString(), lost);
-        lost = true;
+        failed = request.getUrl().toString();
     }
 
     @Override
     public void onPageFinished(WebView view, String url) {
         super.onPageFinished(view, url);
         if (coming) lost = false;
+        if (failed == null) return;
+        // Only now: Android puts an error page of its own up first, which would take the place of a screen asked for before it.
+        NoConnection.show(view, failed, lost);
+        failed = null;
+        lost = true;
     }
 }

@@ -97,6 +97,21 @@ public class AppTest {
         waitFor("location.pathname", "\"/feed\"");
     }
 
+    /** In airplane mode a page fails at once, and Android's own error page comes at the same moment as ours. */
+    @Test
+    public void noConnectionShowsEveryTimeWhenThePhoneIsOffline() {
+        start(null);
+        waitFor("location.pathname", "\"/feed\"");
+        for (int time = 1; time <= 8; time++) {
+            offline(true);
+            link("ruken://g/" + time);
+            waitFor("!!document.querySelector('main')?.dataset.state && location.hash.endsWith('" + time + "')", "true");
+            offline(false);
+            run("document.querySelector('#again').click()");
+            waitFor("location.pathname", "\"/g/" + time + "\"");
+        }
+    }
+
     @Test
     public void backLeavesNoConnectionForThePageBefore() {
         start(null);
@@ -105,6 +120,9 @@ public class AppTest {
         waitFor("document.querySelector('main')?.dataset.state", "\"off\"");
         run("document.querySelector('#again').click()");
         waitFor("document.querySelector('main')?.dataset.state", "\"still\"");
+        // And past the one before it, for someone who tried a second link.
+        link("ruken://drops?times=99&second=" + SystemClock.elapsedRealtime());
+        waitFor("!!document.querySelector('main')?.dataset.state && location.hash.includes('second')", "true");
         back();
         waitFor("location.pathname", "\"/feed\"");
     }
@@ -196,6 +214,10 @@ public class AppTest {
     private void link(String address) {
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(address));
         app.onActivity(activity -> phone.callActivityOnNewIntent(activity, intent));
+    }
+
+    private void offline(boolean on) {
+        app.onActivity(activity -> activity.getBridge().getWebView().getSettings().setBlockNetworkLoads(on));
     }
 
     private void back() {

@@ -18,19 +18,26 @@ final class NoConnection {
 
     /** Try again. Back to the page where it is the one before this screen, as asking for it anew would keep it twice. */
     static void again(WebView web) {
-        if (isAfterItsPage(web)) web.goBack();
+        WebBackForwardList been = web.copyBackForwardList();
+        if (isAfterItsPage(been, been.getCurrentIndex())) web.goBack();
         else web.evaluateJavascript("location.replace(says.get('to'))", null);
+    }
+
+    /** How far back the last page that came is, past every one of these screens and the page each was for. */
+    static int stepsBack(WebView web) {
+        WebBackForwardList been = web.copyBackForwardList();
+        int now = been.getCurrentIndex(), to = now - 1;
+        while (to >= 0 && (isScreen(been.getItemAtIndex(to).getUrl()) || isAfterItsPage(been, to + 1))) to--;
+        return to - now;
     }
 
     /**
      * Whether the page that didn't come is the one before this screen. Android's web view keeps it there, but only after it
      * has said the page failed, so this holds once the screen has come.
      */
-    static boolean isAfterItsPage(WebView web) {
-        WebBackForwardList been = web.copyBackForwardList();
-        int now = been.getCurrentIndex();
-        if (now < 1 || !isScreen(been.getItemAtIndex(now).getUrl())) return false;
-        return been.getItemAtIndex(now).getUrl().endsWith("to=" + Uri.encode(been.getItemAtIndex(now - 1).getUrl()));
+    private static boolean isAfterItsPage(WebBackForwardList been, int at) {
+        if (at < 1 || !isScreen(been.getItemAtIndex(at).getUrl())) return false;
+        return been.getItemAtIndex(at).getUrl().endsWith("to=" + Uri.encode(been.getItemAtIndex(at - 1).getUrl()));
     }
 
     static boolean isShown(WebView web) {
