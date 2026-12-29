@@ -294,6 +294,8 @@ public class AppTest {
 
     /** A finger, as a page may only go full screen after a real press. */
     private void tapTheMiddle() {
+        // A page can be read before it's drawn, and the web view drops a press on what nobody can see yet.
+        waitFor("performance.getEntriesByName('first-contentful-paint').length", "1");
         int[] middle = new int[2];
         app.onActivity(activity -> {
             WebView web = activity.getBridge().getWebView();
@@ -301,12 +303,25 @@ public class AppTest {
             middle[0] += web.getWidth() / 2;
             middle[1] += web.getHeight() / 3;
         });
-        long now = SystemClock.uptimeMillis();
-        for (int action : new int[] { MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP }) {
-            MotionEvent event = MotionEvent.obtain(now, SystemClock.uptimeMillis(), action, middle[0], middle[1], 0);
-            phone.sendPointerSync(event);
-            event.recycle();
-        }
+        long[] pressed = { 0 };
+        // A slow phone may still be moving the app's window in when its page has come. The press goes to whatever is on top
+        // there, and Android turns it down if that isn't ours, so nothing has been pressed yet.
+        until("the app's window was in front", () -> {
+            try {
+                pressed[0] = SystemClock.uptimeMillis();
+                touch(pressed[0], MotionEvent.ACTION_DOWN, middle);
+                return true;
+            } catch (IllegalArgumentException notOurs) {
+                return false;
+            }
+        });
+        touch(pressed[0], MotionEvent.ACTION_UP, middle);
+    }
+
+    private void touch(long since, int action, int[] at) {
+        MotionEvent event = MotionEvent.obtain(since, SystemClock.uptimeMillis(), action, at[0], at[1], 0);
+        phone.sendPointerSync(event);
+        event.recycle();
     }
 
     private void run(String script) {
