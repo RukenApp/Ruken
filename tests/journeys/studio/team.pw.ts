@@ -168,6 +168,8 @@ test("someone starts a studio and asks a friend on, who sees its numbers and not
     await page.getByRole("dialog").getByRole("button", { name: "Leave", exact: true }).click();
     await expect(page.getByRole("link", { name: "Mia Your own studio" })).toBeVisible();
     expect((await page.goto(`/make/${slug}`))?.status()).toBe(404);
+    // A page left while it still starts can bring WebKit back to it.
+    await pageHasSettled(page);
     expect((await page.goto(`/studio/team/${studioId}`))?.status()).toBe(404);
   } finally { await finish(mia, jo); }
 });
