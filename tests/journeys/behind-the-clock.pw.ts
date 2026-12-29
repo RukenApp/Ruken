@@ -23,7 +23,7 @@ async function inTheApp(page: Page) {
 const inTheStrip = (page: Page) => page.evaluate(strip => {
   const stays = (el: Element | null): boolean => !!el && (["fixed", "sticky"].includes(getComputedStyle(el).position) || stays(el.parentElement));
   const top = document.querySelector("dialog:modal") ?? document.body, found: string[] = [];
-  for (const el of top.querySelectorAll("button, a[href], input, h1, h2, p, b, strong, small, span, svg")) {
+  for (const el of top.querySelectorAll("button, a[href], input, textarea, h1, h2, h3, p, b, strong, small, span, div, li, dt, dd, label, summary, svg")) {
     const box = el.getBoundingClientRect(), words = el.matches("button, a, input, svg") || [...el.childNodes].some(one => one.nodeType === 3 && one.textContent!.trim());
     if (!words || getComputedStyle(el).clipPath !== "none" || box.width < 2 || box.height < 2 || box.bottom <= 0 || box.top >= strip - 0.5 || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
     if (scrollY > 0 && !stays(el)) continue;
@@ -78,4 +78,8 @@ test("in a browser there is no strip", async ({ page }) => {
   await openApp(page, "/feed");
   await expect(page.locator("meta[name=viewport]")).toHaveAttribute("content", "width=device-width, initial-scale=1");
   expect(await page.evaluate(() => getComputedStyle(document.body, "::before").height)).toBe("0px");
+  // Where the size comes from in the phone apps, as the tests above set their own.
+  const said = await page.evaluate(() => [...document.styleSheets].flatMap(sheet => [...sheet.cssRules])
+    .flatMap(rule => rule instanceof CSSStyleRule && rule.selectorText === ":root" ? [rule.style.getPropertyValue("--window-top").trim()] : []).filter(Boolean));
+  expect(said).toEqual([expect.stringMatching(/^env\(safe-area-inset-top, ?0(px)?\)$/)]);
 });
