@@ -11,10 +11,9 @@ import { repository, type AccountDatabase } from "./repository.ts";
 import { type Viewer } from "./ports.ts";
 import { countryOf, textsReach } from "./countries.ts";
 import { hashNumber, typedNumber, isMadeUpNumber } from "./phone.ts";
-import { isEmail, namesOf, signsInWith, typedEmail } from "./email.ts";
-import { sendNotice, type Notice } from "./notices.ts";
-import { passwordChangedText, SUBJECTS } from "./text-words.ts";
-import { pickWords } from "../../lib/words/index.ts";
+import { isEmail, namesOf, signsInWith, typedEmail, type SignsInWith } from "./email.ts";
+import { said, sendNotice } from "./notices.ts";
+import { messagesIn } from "./text-words.ts";
 
 /** What a proof is good for, and nothing else: a new phone or email, a new password, how you're paid, or the bank from one form. */
 type Purpose = "phone" | "reset" | "pay" | "bank";
@@ -43,9 +42,9 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
   const guards = { db, clock, secret };
   const limits = { limiter, secret };
   /** Tells every number and address given, so somebody who has one of them can't hide the change from the other. */
-  function notice(names: string[], said: Notice) {
-    for (const to of names) root.runInBackground(async () => {
-      try { await sendNotice(root, to, said); }
+  function notice({ names, language }: { names: SignsInWith; language: string | null }, what: "phoneChanged" | "emailChanged" | "passwordChanged") {
+    for (const to of namesOf(names)) root.runInBackground(async () => {
+      try { await sendNotice(root, to, said((await messagesIn(language, root.language))[what], baseURL)); }
       catch { console.warn("Account change notice failed"); }
     });
   }
@@ -78,7 +77,7 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
       .update(JSON.stringify([purpose, until, userId, sessionId, names.phoneNumber, names.email, hash])).digest("hex");
     return {
       /** Where their codes go and what their tries count against: the phone, or the email of someone who has none. */
-      number, names, hash,
+      number, names, hash, language: user.language,
       grant(purpose: Purpose, forMs = TEN_MINUTES) {
         const until = String(clock.epochMs() + forMs);
         return { outcome: "ok", proof: until + "." + sign(purpose, until) };
@@ -177,8 +176,7 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
       const outcome = await consume(next, field("code"), false);
       if (outcome !== "ok") return { outcome };
       if (await rows.isTaken(next, bannedPhoneKey(secret)) || !await rows.replaceName(viewer, names, hash, next)) return { outcome: "usedph" };
-      const { changedText, emailChangedText } = pickWords().settings;
-      notice(namesOf(names), isEmail(next) ? { subject: SUBJECTS.emailChanged, body: emailChangedText(baseURL) } : { subject: SUBJECTS.phoneChanged, body: changedText(baseURL) });
+      notice(proofs, isEmail(next) ? "emailChanged" : "phoneChanged");
       return { outcome: "saved" };
     }
     if (step === "forgot") return textCode(number, address);
@@ -195,7 +193,7 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
       await clearSignInFailures(guards, name);
       await rows.clearPasswordAttempts(hashNumber(name, secret), address);
     }
-    notice(namesOf(names), { subject: SUBJECTS.passwordChanged, body: passwordChangedText(baseURL) });
+    notice(proofs, "passwordChanged");
     return { outcome: "saved" };
   }
   return Object.assign(change, { pay });

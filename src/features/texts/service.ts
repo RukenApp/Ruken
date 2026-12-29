@@ -3,6 +3,7 @@ import type { AppRoot } from "../../lib/server/root.ts";
 import { TextError, textFailureCode } from "../../lib/server/text.ts";
 import { pickTextWords } from "../../lib/words/texts/index.ts";
 import type { Player } from "../actions/actions.ts";
+import { messagesIn } from "../accounts/accounts.ts";
 import { noticeTextsOpen } from "./gate.ts";
 import { awake, isZone } from "./hours.ts";
 import { TEXT_KINDS, type TextKind } from "./kinds.ts";
@@ -38,9 +39,10 @@ export async function hearText(root: Pick<Root, "texts">, request: Request, cloc
   return true;
 }
 
-function bodyOf(host: string, { kind, game, slug, maker, extra }: Due) {
-  if (kind === "playtest") return playtestText(host, { game, slug });
-  return kind === "extra" ? extraText(host, { maker, extra: extra ?? "", game, slug }) : wishlistText(host, { game, slug });
+async function bodyOf(host: string, { kind, game, slug, maker, extra, language }: Due) {
+  const { texts } = await messagesIn(language);
+  if (kind === "playtest") return playtestText(texts, host, { game, slug });
+  return kind === "extra" ? extraText(texts, host, { maker, extra: extra ?? "", game, slug }) : wishlistText(texts, host, { game, slug });
 }
 
 /** Twilio's answer when the number said STOP and we never heard it. */
@@ -58,7 +60,7 @@ export async function sendNoticeTexts(root: Root, clock: Clock = systemClock, op
   for (const due of await dueTexts(zones, { opensAt: root.opensAt, clock })) {
     if (!await claimText(due, clock)) continue;
     try {
-      if ((await root.texter.send({ to: due.phoneNumber, line: "news", body: bodyOf(host, due) })).sent) sent += 1;
+      if ((await root.texter.send({ to: due.phoneNumber, line: "news", body: await bodyOf(host, due) })).sent) sent += 1;
       refused = 0;
     } catch (error) {
       console.error(`notice texts: one did not go: ${textFailureCode(error)}`);
@@ -74,10 +76,11 @@ export async function textAnswer(root: Root, userId: string, messageId: string, 
   const to = open ? await claimAnswer(userId, messageId, clock) : null;
   if (!to) return false;
   try {
-    return (await root.texter.send({ to, line: "account", body: answerText(new URL(root.play.siteOrigin).host) })).sent;
+    const { texts } = await messagesIn(to.language);
+    return (await root.texter.send({ to: to.phoneNumber, line: "account", body: answerText(texts, new URL(root.play.siteOrigin).host) })).sent;
   } catch (error) {
     console.error(`notice texts: an answer did not go: ${textFailureCode(error)}`);
-    if (error instanceof TextError && error.twilioCode === SAID_STOP) await heardStop(to, "account", clock);
+    if (error instanceof TextError && error.twilioCode === SAID_STOP) await heardStop(to.phoneNumber, "account", clock);
     return false;
   }
 }

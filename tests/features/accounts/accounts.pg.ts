@@ -192,7 +192,7 @@ it("requires the same browser and a code, accepts eight characters and narrows t
   if (!viewer) throw new Error("No viewer");
   const { sessionId, userId } = viewer;
   const deletion = await service.requestDeletion(userId, sessionId);
-  expect((await service.session(headers))?.identity).toEqual({ sessionId, userId, ...deletion as { purgeAfter: Date } });
+  expect((await service.session(headers))?.identity).toEqual({ sessionId, userId, language: null, ...deletion as { purgeAfter: Date } });
   expect(await db.session.count({ where: { userId } })).toBe(1);
   clock.advance(14 * 86400000);
   expect((await service.session(headers))?.identity).toBeNull();

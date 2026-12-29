@@ -1,8 +1,9 @@
 import { isUnrealEngine } from "../../lib/files/unreal.ts";
 import { normalizePath } from "../../lib/files/safe-path.ts";
-import { pickMakerWords } from "../../lib/words/maker/index.ts";
+import { asked, inAsked } from "../../lib/words/asked.ts";
+import { pickMakerWords, type MakerWordsShape } from "../../lib/words/maker/index.ts";
 
-const w = pickMakerWords("en").gameFiles;
+const w = inAsked(language => pickMakerWords(language).gameFiles);
 export const MAX_GAME_BYTES = 500_000_000;
 export const MAX_GAME_FILES = 1_500;
 export const MAX_FILE_BYTES = 50_000_000;
@@ -15,8 +16,8 @@ export interface PulledFile {
   kind: "file" | "link" | "lfs";
 }
 
-const count = (n: number) => n.toLocaleString("en-US");
-export const megabytes = (bytes: number) => `${count(Math.ceil(bytes / 1_000_000))} MB`;
+const count = (n: number, language = asked()) => n.toLocaleString(language === "en" ? "en-US" : language);
+export const megabytes = (bytes: number, language = asked()) => `${count(Math.ceil(bytes / 1_000_000), language)} MB`;
 export const isMissingIndexHtml = (problem: string) => problem === w.noIndex;
 
 export function safePath(raw: string) {
@@ -25,26 +26,54 @@ export function safePath(raw: string) {
 }
 
 export function checkGameFiles(files: readonly PulledFile[], indexHtml: string | null) {
-  const refuse = (problem: string) => ({ ok: false as const, problem });
-  if (!files.length) return refuse(w.noFolder);
-  if (indexHtml === null) return refuse(w.noIndex);
+  // Whoever asked reads it in their language. What the game keeps is in English, and `refusalFor` says it to whoever reads it there.
+  const refuse = (say: (words: MakerWordsShape["gameFiles"], language: string) => string) => {
+    const [problem, kept] = [asked(), "en"].map(language => say(pickMakerWords(language).gameFiles, language)) as [string, string];
+    return { ok: false as const, problem, kept };
+  };
+  if (!files.length) return refuse(w => w.noFolder);
+  if (indexHtml === null) return refuse(w => w.noIndex);
   const link = files.find(file => file.kind === "link");
-  if (link) return refuse(w.link(link.path));
+  if (link) return refuse(w => w.link(link.path));
   const lfs = files.find(file => file.kind === "lfs");
-  if (lfs) return refuse(w.lfs(lfs.path));
+  if (lfs) return refuse(w => w.lfs(lfs.path));
   const names = new Set<string>();
   for (const file of files) {
     const name = safePath(file.path);
-    if (!name || names.has(name)) return refuse(w.name(file.path.replaceAll("\0", "�")));
+    if (!name || names.has(name)) return refuse(w => w.name(file.path.replaceAll("\0", "�")));
     names.add(name);
   }
-  if (files.length > MAX_GAME_FILES) return refuse(w.count(count(files.length), count(MAX_GAME_FILES)));
+  if (files.length > MAX_GAME_FILES) return refuse((w, language) => w.count(count(files.length, language), count(MAX_GAME_FILES, language)));
   const most = files.some(file => isUnrealEngine(file.path)) ? MAX_UNREAL_FILE_BYTES : MAX_FILE_BYTES;
   const big = files.find(file => file.size > most);
-  if (big) return refuse(w.size(big.path, megabytes(big.size), megabytes(most)));
+  if (big) return refuse((w, language) => w.size(big.path, megabytes(big.size, language), megabytes(most, language)));
   const totalBytes = files.reduce((sum, file) => sum + file.size, 0);
-  if (totalBytes > MAX_GAME_BYTES) return refuse(w.total(megabytes(totalBytes), megabytes(MAX_GAME_BYTES)));
+  if (totalBytes > MAX_GAME_BYTES) return refuse((w, language) => w.total(megabytes(totalBytes, language), megabytes(MAX_GAME_BYTES, language)));
   const slash = /\b(?:src|href)\s*=\s*["'](\/(?!\/)[^"'\s>]+)["']/i.exec(indexHtml)?.[1];
-  if (slash) return refuse(w.slash(slash));
+  if (slash) return refuse(w => w.slash(slash));
   return { ok: true as const, fileCount: files.length, totalBytes };
+}
+
+const REFUSALS = ["noFolder", "noIndex", "link", "lfs", "name", "count", "size", "total", "slash"] as const;
+/** Letters no path has, to find where an English sentence says what. */
+const MARKS = ["\uE000", "\uE001", "\uE002"];
+
+/** Why a game's files were refused, which it keeps in English, as whoever asked reads it. A sentence we don't know stays as it is. */
+export function refusalFor(kept: string) {
+  const english = pickMakerWords("en"), theirs = pickMakerWords(asked());
+  if (kept === english.questions.noPull) return theirs.questions.noPull;
+  for (const which of REFUSALS) {
+    const say = english.gameFiles[which] as string | ((...said: string[]) => string), theirWords = theirs.gameFiles[which] as typeof say;
+    if (typeof say === "string" || typeof theirWords === "string") {
+      if (kept === say) return theirs.gameFiles[which] as string;
+      continue;
+    }
+    // Only this one says a path again without its first letter.
+    const start = which === "slash" ? "/" : "", shape = say(...MARKS.map(mark => start + mark)).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    const parts = MARKS.reduce((all, mark, n) => all.replace(mark, `(?<said${n}>.+)`).replaceAll(mark, `\\k<said${n}>`), shape);
+    const said = new RegExp(`^${parts}$`, "su").exec(kept)?.groups;
+    if (said) return theirWords(...Object.values(said).map((one, n) => which === "count" || which === "total" || which === "size" && n
+      ? one.replace(/^[\d,]+/, number => count(+number.replaceAll(",", ""))) : start + one));
+  }
+  return kept;
 }

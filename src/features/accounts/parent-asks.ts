@@ -7,6 +7,7 @@ import type { Mailer } from "../../lib/server/mail.ts";
 import { hashNumber, typedNumber } from "./phone.ts";
 import { inboxOf, isEmail, typedEmail } from "./email.ts";
 import { sendNotice } from "./notices.ts";
+import { messagesIn } from "./text-words.ts";
 export { holdsYes } from "./repository.ts";
 
 // A parent's yes (learned feed spec 6.5, unit I): a teen asks a parent, Ruken texts or emails the parent a link, and the parent's
@@ -75,7 +76,7 @@ export interface ParentAsksDeps {
   db: AccountDatabase;
   clock: Clock;
   /** What sends the link, and the server's secret for the keyed hash of the parent's number or address. */
-  texting: () => { texter: Texter; mailer: Mailer; secret: string; production: boolean };
+  texting: () => { texter: Texter; mailer: Mailer; secret: string; production: boolean; /** The language of the teen's page. Nobody knows the parent's. */ language?: string };
   /** FEED_PUBLIC's `teenPersonal`: off, a yes is kept but the feed stays calm. */
   teenPersonal: () => boolean;
   /** The private per-number limit (PARENT_ASK_LIMITS); left out, the stand-in. */
@@ -85,13 +86,6 @@ export interface ParentAsksDeps {
 export type ParentAsks = ReturnType<typeof createParentAsks>;
 
 const hashOf = (token: string): string => createHash("sha256").update(token).digest("hex");
-
-/** The text the parent gets. The name is the teen's own words, checked by `nameOf`. */
-export function parentText(name: string, link: string): string {
-  return `Your teen ${name} asked for a Ruken feed that learns what they like. Say yes or no: ${link}`;
-}
-
-export const parentSubject = (name: string): string => `${name} asked you about Ruken`;
 
 /**
  * The first name as typed, tidied, or null when it could not be one: letters, with spaces, dots, dashes and apostrophes
@@ -138,7 +132,7 @@ export function createParentAsks(deps: ParentAsksDeps) {
     ): Promise<AskOutcome> {
       const name = nameOf(typed.name);
       if (name === null) return "bad-name";
-      const { texter, mailer, secret, production } = deps.texting();
+      const { texter, mailer, secret, production, language } = deps.texting();
       const number = typed.email ? typedEmail(typed.email, production) : typedNumber(typed.country, typed.phone);
       if (number === null) return "bad-number";
       const token = randomBytes(32).toString("base64url");
@@ -149,7 +143,8 @@ export function createParentAsks(deps: ParentAsksDeps) {
 
       let sent = false;
       try {
-        sent = await sendNotice({ texter, mailer }, number, { subject: parentSubject(name), body: parentText(name, `${origin}/parent/${token}`) });
+        const { parent } = await messagesIn(null, language);
+        sent = await sendNotice({ texter, mailer }, number, { subject: parent.subject(name), body: parent.body(name, `${origin}/parent/${token}`) });
       } catch (error) {
         console.error(
           `parent's yes: the text did not go: ${error instanceof Error ? error.name : "unknown error"}`,

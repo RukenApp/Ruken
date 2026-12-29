@@ -1,10 +1,11 @@
 import { gameFilesOf } from "../../features/gamefiles/gamefiles.ts";
 import { GameError, gamesBy, mergedAnswers, recordClips, text, updatesOf, type MakerGame } from "../../features/games/games.ts";
+import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickVersionWords } from "../../lib/words/versions/index.ts";
 import { newGamesOpen } from "./new-games.server.ts";
 
-const { media } = pickMakerWords("en");
+const media = inAsked(language => pickMakerWords(language).media);
 
 /**
  * Sends a live game's newest files for a check: what is newest on GitHub, or the .zip that is already here. With `post`, the
@@ -27,7 +28,7 @@ export async function sendVersion({ root }: App.Locals, game: MakerGame, post?: 
   if ({ ...game, ...mergedAnswers(game) }.repoFullName) {
     if (!await files.sentAlready(game)) await files.pull(game, newGamesOpen, true);
   } else {
-    if (!game.pendingPullId || game.pendingPullId === game.livePullId) throw new GameError(pickVersionWords("en").send.needZip, 400, "files");
+    if (!game.pendingPullId || game.pendingPullId === game.livePullId) throw new GameError(pickVersionWords(asked()).send.needZip, 400, "files");
     if (!await files.settle(game, newGamesOpen, true)) await games.sendLiveChanges(slug, makerUserId, root.files, game.hand && game.changedAt);
   }
   if (!news) return;

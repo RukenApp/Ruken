@@ -18,6 +18,10 @@
   // Set once per page load: the context lives as long as this layout.
   // svelte-ignore state_referenced_locally
   const words = setWords(pickWords(data.languages));
+  // Signing in without a new page brings the language of their account, and its words come only with a page.
+  // svelte-ignore state_referenced_locally
+  const [spoken] = data.languages;
+  $effect(() => { if (data.languages[0] !== spoken) location.reload(); });
   const address = $derived(page.shallow?.url ?? page.url);
   const path = $derived(address.pathname);
   const entry = $derived(path === "/sign-in" ? "signin" : path === "/sign-up" ? "signup" : path === "/forgot-password" ? "forgot" : null);

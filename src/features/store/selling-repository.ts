@@ -1,12 +1,13 @@
 import { chicagoDayOf } from "../../lib/clock.ts";
 import { keepsHistory, prisma } from "../../lib/server/db.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
+import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { ownsAs, type Viewer } from "../accounts/accounts.ts";
 import { GameError, gamesRepository, hasPlayable, noteOut, noteThings, noteYes, type GameStore, type MakerGame, type Thing } from "../games/games.ts";
 
-const w = pickMakerWords("en").questions;
+const w = inAsked(language => pickMakerWords(language).questions);
 
 /** What a maker says about an extra. In a draft, what they haven't said yet is null. */
 export interface ExtraAnswers {
@@ -123,7 +124,7 @@ export async function changingExtras<T>(owner: MakerGame, at: Date, work: (extra
 export async function acceptExtra(tx: Prisma.TransactionClient, id: string, acceptedAt: Date): Promise<string | null> {
   const { gameId, extraId, code, kind, name, says, priceCents, pictureKey, lastDay, version } = await tx.extraDraft.findUniqueOrThrow({ where: { id } });
   if (code === null || name === null || says === null || priceCents === null) throw new Error("An extra that was sent is whole");
-  if (lastDay && lastDay.toISOString().slice(0, 10) < chicagoDayOf(+acceptedAt)) throw new GameError(pickSellingWords("en").check.over);
+  if (lastDay && lastDay.toISOString().slice(0, 10) < chicagoDayOf(+acceptedAt)) throw new GameError(pickSellingWords(asked()).check.over);
   const data = { kind, name, says, priceCents, pictureKey, lastDay, version, acceptedAt }, where = { gameId };
   await tx.extraDraft.delete({ where: { id } });
   await noteOut(tx, gameId, acceptedAt, extraId ?? id);

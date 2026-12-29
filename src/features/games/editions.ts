@@ -1,4 +1,5 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickEditionWords } from "../../lib/words/editions/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { isAdultOn } from "../accounts/accounts.ts";
@@ -12,7 +13,8 @@ import { editionRows, editionStore, gamesRepository, type EditionRow, type Still
 // The versions of a game that players pick from, beside the one for everyone (owner, 2026-12-11). Players read "version". Here one is
 // an edition, as a version of the game's own files has that name already (versions.ts).
 
-const w = pickEditionWords("en"), { questions, content } = pickMakerWords("en");
+const w = inAsked(pickEditionWords), { pick: english } = pickEditionWords("en");
+const questions = inAsked(language => pickMakerWords(language).questions), content = inAsked(language => pickMakerWords(language).content);
 export const EDITIONS_MAX = 20;
 /** Addresses in Studio that aren't a version's. */
 const TAKEN = ["add", "new"];
@@ -26,7 +28,7 @@ function line(value: unknown, most: number, problem: string) {
 function nameFrom(value: unknown, others: readonly Pick<EditionRow, "name">[]) {
   const name = line(value, 40, w.wrong.name), same = name.toLowerCase();
   if ((name.match(/[\p{L}\p{N}]/gu)?.length ?? 0) < 3) throw new GameError(w.wrong.name);
-  if ([w.pick.everyone, w.pick.usual, ...others.map(one => one.name)].some(other => other.toLowerCase() === same)) throw new GameError(w.wrong.same, 409);
+  if ([w.pick.everyone, w.pick.usual, english.everyone, english.usual, ...others.map(one => one.name)].some(other => other.toLowerCase() === same)) throw new GameError(w.wrong.same, 409);
   return name;
 }
 

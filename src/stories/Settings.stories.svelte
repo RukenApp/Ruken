@@ -12,7 +12,7 @@
   import { pickProfileWords } from "../lib/words/profiles/index.ts";
   import { pickTextWords } from "../lib/words/texts/index.ts";
   import { pickStoreWords } from "../lib/words/store/index.ts";
-  import { words } from "../lib/words/en.ts";
+  import { words as computers } from "../lib/words/computers/en.ts";
   import AppShell from "../lib/ui/AppShell.svelte";
   const { Story } = defineMeta({ title: "Accounts/Settings" });
   const SettingsScreen = (await settingsScreen()).default;
@@ -89,8 +89,8 @@
 <Story asChild name="feedme pyes"><AppShell><YourFeed personal parent="yes" {chips} onback={visit} onclose={visit} /></AppShell></Story>
 <Story asChild name="feedme pnope"><AppShell><SettingsScreen {visit} settings={{...settings, parent:"no"}} section="feed" /></AppShell></Story>
 <Story asChild name="LinkComputerPage"><AppShell><LinkComputerPage {ask} /></AppShell></Story>
-<Story asChild name="LinkComputerPage warning"><AppShell><LinkComputerPage ask={{...ask, warning: words.linkComputer.warning("Texas, US")}} /></AppShell></Story>
-<Story asChild name="LinkComputerPage reads money, warning"><AppShell><LinkComputerPage ask={{...ask, warning: words.linkComputer.warning("Texas, US"), reads: pickMoneyPageWords().computer.reads}} /></AppShell></Story>
+<Story asChild name="LinkComputerPage warning"><AppShell><LinkComputerPage ask={{...ask, warning: computers.warning("Texas, US")}} /></AppShell></Story>
+<Story asChild name="LinkComputerPage reads money, warning"><AppShell><LinkComputerPage ask={{...ask, warning: computers.warning("Texas, US"), reads: pickMoneyPageWords().computer.reads}} /></AppShell></Story>
 <Story asChild name="LinkComputerPage for a studio"><AppShell><LinkComputerPage ask={{...ask, for: { id: "a".repeat(24), name: "Pixel Fern", role: "owner", own: false }}} picked="edit" /></AppShell></Story>
 <Story asChild name="LinkComputerPage for their own games"><AppShell><LinkComputerPage ask={{...ask, for: { id: "mia", name: "Mia", role: "owner", own: true }}} /></AppShell></Story>
 <Story asChild name="LinkComputerPage where they see numbers"><AppShell><LinkComputerPage ask={{...ask, for: { id: "a".repeat(24), name: "Pixel Fern", role: "numbers", own: false }}} /></AppShell></Story>

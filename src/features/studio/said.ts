@@ -2,7 +2,7 @@
 import type { ChangesWords } from "../../lib/words/changes/index.ts";
 import type { MakerWordsShape } from "../../lib/words/maker/index.ts";
 import type { WordsShape } from "../../lib/words/shape.ts";
-import { languages, serverAreas, type Part } from "../games/games.browser.ts";
+import { languageNames, type Part } from "../games/games.browser.ts";
 import { release, type Summary } from "./rooms.ts";
 
 const labels = (keys: string[], names: Record<string, string>) => keys.map(key => names[key] ?? key).join(", ");
@@ -17,8 +17,8 @@ export function saidOf(a: Summary, words: WordsShape, { content, checks, questio
     ["pictures", r.clips, r.clipCount(a.clips, a.pictures)],
     ["about", checks.parts.about[0], a.about],
     ["kind", checks.parts.kind[0], labels(a.kind, q.kinds)],
-    ["facts", checks.parts.facts[0], [labels(a.controls, w.controls), labels(a.playerModes, q.playerModes), labels(a.languages, languages),
-      labels(a.serverAreas, serverAreas), labels(a.goodToKnow, w.good), a.playsOffline === null ? "" : a.playsOffline ? r.offline : r.online].filter(Boolean).join(" · ")],
+    ["facts", checks.parts.facts[0], [labels(a.controls, w.controls), labels(a.playerModes, q.playerModes), labels(a.languages, languageNames(words.locale)),
+      labels(a.serverAreas, w.areas), labels(a.goodToKnow, w.good), a.playsOffline === null ? "" : a.playsOffline ? r.offline : r.online].filter(Boolean).join(" · ")],
     ["age_rating", checks.parts.age_rating[0], [a.age && words.gamePage.ages[a.age], ...topics, a.contentNote].filter(Boolean).join(" · ")],
     ["release", checks.parts.release[0], a.releasedAt ? release(a.releasedAt, words.locale) : q.now],
     ["other_websites", r.sites, a.hosts.replaceAll("\n", ", ")],

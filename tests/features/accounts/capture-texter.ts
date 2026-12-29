@@ -5,12 +5,12 @@ type Hands = "yes" | "no" | "cannot_say";
 /** A Texter that sends nothing and keeps what it was given, so a test can read the texts and the codes. */
 export function createCaptureTexter(): Texter & {
   sent: TextMessage[];
-  codes: { to: string; code: string }[];
+  codes: { to: string; code: string; language?: string }[];
   used: string[];
   hands: Map<string, Hands>;
 } {
   const sent: TextMessage[] = [];
-  const codes: { to: string; code: string }[] = [];
+  const codes: { to: string; code: string; language?: string }[] = [];
   const used: string[] = [];
   const hands = new Map<string, Hands>();
   return {
@@ -22,8 +22,8 @@ export function createCaptureTexter(): Texter & {
       sent.push(message);
       return Promise.resolve({ sent: true, providerId: `SM-test-${String(sent.length)}` });
     },
-    sendCode(number, code) {
-      codes.push({ to: number, code });
+    sendCode(number, code, language = "en") {
+      codes.push({ to: number, code, ...language !== "en" && { language } });
       return Promise.resolve({ sent: true, providerId: `VE-test-${String(codes.length)}` });
     },
     codeUsed(number) {

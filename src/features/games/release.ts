@@ -1,9 +1,10 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { CALENDAR_ZONE, type Clock } from "../../lib/clock.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
 
-const words = pickMakerWords("en");
+const words = inAsked(pickMakerWords);
 
 export function releaseAt(value: unknown, clock: Clock): Date | null {
   if (value === null) return null;

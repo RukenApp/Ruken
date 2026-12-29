@@ -1,12 +1,13 @@
 import { json } from "@sveltejs/kit";
 import { GameError, gamesBy, mayChange, ownGameOr404, type MakerGame } from "../../../../features/games/games.ts";
 import { handOf } from "../../../../features/studios/studios.ts";
+import { asked, inAsked } from "../../../../lib/words/asked.ts";
 import { pickMakerWords } from "../../../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../../../lib/words/selling/index.ts";
 
 export const noStore = { "cache-control": "no-store" };
 export { noStore as makerHeaders };
-const words = pickMakerWords("en");
+const words = inAsked(pickMakerWords);
 
 export async function bodyOf(request: Request): Promise<Record<string, unknown>> {
   const data: unknown = await request.json().catch(() => null);
@@ -31,6 +32,6 @@ export async function makerRequest(slug: string, { viewer, person, studio }: App
 /** One change to what a maker's own game sells or gives, at most 60 a minute. */
 export const makerChange = (slug: string, locals: App.Locals, change: (game: MakerGame) => Promise<unknown>) =>
   makerRequest(slug, locals, async (_, game) => {
-    if (!await mayChange(locals.viewer!.userId)) throw new GameError(pickSellingWords("en").wait, 429);
+    if (!await mayChange(locals.viewer!.userId)) throw new GameError(pickSellingWords(asked()).wait, 429);
     return change(game);
   });

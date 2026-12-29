@@ -3,6 +3,7 @@ import { waitsToGo } from "../../lib/files/removals.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { looksOn } from "../record/record.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { clipLength } from "./clip-length.ts";
 import { fakeEncoder } from "./fake-encoder.ts";
@@ -13,8 +14,8 @@ import type { MakerGame } from "./ports.ts";
 import { partOf } from "./questions.ts";
 import { ladderRepository, mayTakeOut, mediaRepository } from "./repository.ts";
 
-const words = pickMakerWords("en");
-const w = words.media;
+const words = inAsked(pickMakerWords);
+const w = inAsked(language => pickMakerWords(language).media);
 export const CLIP_MAX_BYTES = 30_000_000;
 type Shape = "upright" | "wide";
 type Root = Pick<AppRoot, "files" | "encoder" | "auth" | "runInBackground"> & Partial<Pick<AppRoot, "looker">>;

@@ -1,8 +1,9 @@
 import type { FileStore } from "../../lib/files/store.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
 
-const words = pickMakerWords("en");
+const words = inAsked(pickMakerWords);
 /** How many clips of one shape a game can have, and how many pictures. The database holds to both. */
 export const CLIPS_MOST = 5, PICTURES_MOST = 10;
 

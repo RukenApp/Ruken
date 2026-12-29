@@ -1,5 +1,6 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
+import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { deleteRemoved, GameError, type Decision, type Hand, type StillOpen } from "../games/games.ts";
@@ -18,8 +19,8 @@ import { dayWords, decisionDaysDue, nextDecisionDay } from "./seats.ts";
 import { makerWords, noteProblem, NOTE_LETTERS, type ObviousNo, partsProblem, typedReasons } from "./send-back.ts";
 import { mayCheck, mayReadReports, ownerPhone } from "./staff.ts";
 
-const words = pickMakerWords("en").checks;
-const staff = pickMakerWords("en").staff;
+const words = inAsked(language => pickMakerWords(language).checks);
+const staff = inAsked(language => pickMakerWords(language).staff);
 
 type ReportCase = NonNullable<Awaited<ReturnType<ReturnType<typeof checksRepository>["reportCase"]>>>;
 async function reportVersion(game: ReportCase) {
@@ -180,7 +181,7 @@ export function createChecks(root: Pick<AppRoot, "play" | "files"> & Partial<Pic
   /** Accepts an extra or an achievement, which is out at once, or sends it back. No achievement is let in where none can be earned. */
   async function decideListing(by: Decider, id: string, call: ListingCall) {
     await requireStaff(by.actorId);
-    const { check } = pickSellingWords("en"), { auth } = root;
+    const { check } = pickSellingWords(asked()), { auth } = root;
     await dropPicture(root.files, await rows.decideListing(by, id, call, !!auth && reportsOpen({ auth })), clock);
     return { says: call.decision === "accepted" ? check.accepted : check.returned };
   }

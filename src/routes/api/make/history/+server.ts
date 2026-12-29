@@ -3,10 +3,11 @@ import type { RequestHandler } from "./$types";
 import { GameError, historyOf, mayChange } from "../../../../features/games/games.ts";
 import { undoLine } from "../../../../features/studio/studio.ts";
 import { handOf, historyOpen } from "../../../../features/studios/studios.ts";
+import { inAsked } from "../../../../lib/words/asked.ts";
 import { pickHistoryWords } from "../../../../lib/words/history/index.ts";
 import { bodyOf, noStore } from "../[game]/maker.server.ts";
 
-const { wrong } = pickHistoryWords("en"), empty = (status: number) => new Response(null, { status, headers: noStore });
+const wrong = inAsked(language => pickHistoryWords(language).wrong), empty = (status: number) => new Response(null, { status, headers: noStore });
 const readBy = ({ person, studio }: App.Locals) => ({ personId: person!.userId, edits: studio?.role === "edit" });
 
 /** What comes after a line of the history. */
