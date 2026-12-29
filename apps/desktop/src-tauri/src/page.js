@@ -23,6 +23,15 @@
   });
   if (!mine && !own) return;
 
+  // A Mac's page runs under its window's own buttons. The size is there before anything is drawn, so nothing jumps. The app changes it for
+  // full screen (bar.rs), and what it said first stands.
+  const makeRoom = () => {
+    const root = document.documentElement;
+    if (root && !root.style.getPropertyValue("--window-top")) root.style.setProperty("--window-top", app.bar + "px");
+    return !!root;
+  };
+  if (app.bar && !makeRoom()) new MutationObserver((_, watch) => { if (makeRoom()) watch.disconnect(); }).observe(document, { childList: true });
+
   const rukenApp = {
     kind: "computer",
     version: app.version,

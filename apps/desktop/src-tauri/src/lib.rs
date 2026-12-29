@@ -1,5 +1,6 @@
 //! Ruken's computer app: ruken.io in a window of its own, with what a browser tab can't do (docs/superpowers/specs/
 //! 2026-12-25-slice-11-texts-help-apps-design.md, 12b). Every screen is the website's, but for No connection.
+mod bar;
 mod outside;
 mod site;
 mod watch;
@@ -14,7 +15,7 @@ use std::sync::{mpsc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 use tauri::webview::{DownloadEvent, NewWindowResponse, PageLoadEvent, WebviewWindowBuilder};
 use tauri::window::Color;
-use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow};
+use tauri::{AppHandle, Manager, Url, WebviewUrl, WebviewWindow, WindowEvent};
 use tauri_plugin_deep_link::DeepLinkExt;
 use tauri_plugin_notification::NotificationExt;
 use tauri_plugin_window_state::StateFlags;
@@ -67,9 +68,10 @@ fn start(app: &AppHandle) -> tauri::Result<()> {
     trail.want(first.clone());
     app.manage(Way(Mutex::new(trail)));
     app.manage(Files::default());
-    // What an earlier run didn't finish. There is only one Ruken at a time.
-    if let Some(room) = waiting_room(app) {
-        let _ = std::fs::remove_dir_all(room);
+    // There is only one Ruken at a time, so nothing here is still on its way.
+    if let Some(files) = waiting_room(app).map(|room| left_over(&room)).filter(|files| !files.is_empty()) {
+        let app = app.clone();
+        std::thread::spawn(move || files.iter().for_each(|file| bring(&app, file, false)));
     }
 
     let key = secret();
@@ -100,9 +102,10 @@ fn open_window(app: &AppHandle, site: &Site, first: Url, key: &str) -> tauri::Re
         "version": app.package_info().version.to_string(),
         "system": match std::env::consts::OS { "macos" => "mac", other => other },
         "hasWifi": outside::has_wifi(),
+        "bar": bar::height(),
     });
     let (at, going, way) = (site.clone(), site.clone(), app.clone());
-    let window = WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(first))
+    let window = bar::dress(WebviewWindowBuilder::new(app, WINDOW, WebviewUrl::External(first)))
         .title("Ruken")
         .inner_size(1280.0, 800.0)
         // The smallest layout Ruken is drawn for.
@@ -125,7 +128,14 @@ fn open_window(app: &AppHandle, site: &Site, first: Url, key: &str) -> tauri::Re
         })
         // A page has begun in the window itself. A frame's page never comes through here, so a game or a stream isn't stopped.
         .on_page_load(move |window, page| {
-            if page.event() == PageLoadEvent::Started && !window.state::<Way>().now().may_stay(&at.place(page.url()), page.url()) {
+            let place = at.place(page.url());
+            if page.event() != PageLoadEvent::Started {
+                // It may have had no root yet when it began.
+                return bar::page(&window, matches!(place, Place::Ruken | Place::App));
+            }
+            if window.state::<Way>().now().may_stay(&place, page.url()) {
+                bar::page(&window, matches!(place, Place::Ruken | Place::App));
+            } else {
                 let (open, back) = window.state::<Way>().now().left();
                 if open {
                     open_outside(page.url().as_str());
@@ -135,6 +145,13 @@ fn open_window(app: &AppHandle, site: &Site, first: Url, key: &str) -> tauri::Re
         })
         .on_download(|webview, event| downloaded(webview.app_handle(), event))
         .build()?;
+    bar::lay(&window);
+    let view = window.clone();
+    window.on_window_event(move |event| {
+        if matches!(event, WindowEvent::Resized(_)) {
+            bar::look(&view);
+        }
+    });
     #[cfg(target_os = "macos")]
     {
         app.set_menu(menu(app)?)?;
@@ -180,10 +197,12 @@ fn downloads(app: &AppHandle) -> Option<PathBuf> {
 #[derive(Default)]
 struct Files(Mutex<Vec<(Url, PathBuf)>>);
 
-/// The folder that is emptied at each start, and the one that never is. On Windows both stand in the same folder of the app's, where
+/// The folder that files on their way are in, and the one that keeps them when Downloads can't. On Windows both stand in the same folder of the app's, where
 /// `downloads` and `Downloads` would be one.
 const WAITING: &str = "waiting";
 const KEPT: &str = "Downloads";
+/// How the folder of a file that came whole begins its name.
+const WHOLE: &str = "whole-";
 
 /// Where files wait until they are whole. A Mac asks the person before an app may use Downloads, and the app stands still until they
 /// answer if that happens in its window's own thread.
@@ -215,16 +234,36 @@ fn downloaded(app: &AppHandle, event: DownloadEvent<'_>) -> bool {
             let app = app.clone();
             std::thread::spawn(move || {
                 if success {
-                    bring(&app, &file);
+                    bring(&app, &whole(file), true);
+                } else {
+                    let _ = std::fs::remove_dir_all(file.parent().expect("its own folder"));
                 }
-                // Only an empty folder goes, or one with a file that didn't come whole.
-                let folder = file.parent().expect("its own folder");
-                let _ = if success { std::fs::remove_dir(folder) } else { std::fs::remove_dir_all(folder) };
             });
         }
         _ => {}
     }
     true
+}
+
+/// Marks a file that came whole, by its folder's name. One that no folder will have, or that waits for an answer about Downloads when
+/// Ruken ends, is then still there at the next start.
+fn whole(file: PathBuf) -> PathBuf {
+    let folder = file.parent().expect("its own folder");
+    let name = file.file_name().expect("a name");
+    // A folder never takes the place of one with a file in it.
+    let marked = (1..1_000).map(|at| folder.with_file_name(format!("{WHOLE}{at}"))).find(|to| !to.exists() && std::fs::rename(folder, to).is_ok());
+    marked.map_or(file.clone(), |to| to.join(name))
+}
+
+/// The whole files that an earlier run left. What it didn't finish goes.
+fn left_over(room: &Path) -> Vec<PathBuf> {
+    let inside = |folder: &Path| std::fs::read_dir(folder).into_iter().flatten().flatten().map(|one| one.path()).collect::<Vec<_>>();
+    let (kept, rest): (Vec<_>, Vec<_>) =
+        inside(room).into_iter().partition(|folder| folder.file_name().is_some_and(|name| name.to_string_lossy().starts_with(WHOLE)));
+    for folder in rest {
+        let _ = std::fs::remove_dir_all(folder);
+    }
+    kept.iter().flat_map(|folder| inside(folder)).collect()
 }
 
 /// The name a file is saved under. Without a dot before it: a hidden file isn't seen, and some of those are run.
@@ -235,13 +274,16 @@ fn plain_name(path: &Path) -> PathBuf {
 }
 
 /// Moves a whole file to Downloads and opens that folder. When Ruken may not use Downloads, a folder of the app's own keeps it.
-fn bring(app: &AppHandle, file: &Path) {
+/// `now` is a file that has just come. One from an earlier run opens nothing where it can't be moved, or it would at each start.
+fn bring(app: &AppHandle, file: &Path, now: bool) {
     let kept = || app.path().app_local_data_dir().ok().map(|data| data.join(KEPT)).filter(|kept| std::fs::create_dir_all(kept).is_ok());
     let there = downloads(app).filter(|folder| save(file, folder)).or_else(|| kept().filter(|folder| save(file, folder)));
-    // Neither would have it, so it opens where it is.
-    if let Some(folder) = there.as_deref().or(file.parent()) {
+    // Neither would have it, so it opens where it is, and is tried again at the next start.
+    if let Some(folder) = there.as_deref().or(file.parent().filter(|_| now)) {
         outside::open(folder);
     }
+    // Only an empty one goes.
+    let _ = std::fs::remove_dir(file.parent().expect("its own folder"));
 }
 
 /// Moves a file into a folder and never over another, also one that comes at the same moment.
@@ -284,6 +326,12 @@ fn watch_page(window: WebviewWindow, site: Site, key: String) {
         std::thread::sleep(TICK);
         if window.app_handle().get_webview_window(WINDOW).is_none() {
             return;
+        }
+        // The last change of size can come before full screen is quite over.
+        #[cfg(target_os = "macos")]
+        {
+            let view = window.clone();
+            let _ = window.run_on_main_thread(move || bar::look(&view));
         }
         // A game that is loading can hold its page for a while. That page is there, so it is left alone.
         let Some(said) = ask_page(&window) else { continue };
@@ -431,6 +479,26 @@ mod tests {
         assert_eq!(read(file.clone()), "a,b");
         assert!(!save(&room.join("nowhere/missing"), &room));
         assert!(!room.join("missing").exists(), "the empty file goes again");
+        std::fs::remove_dir_all(room).unwrap();
+    }
+
+    #[test]
+    fn a_whole_file_is_still_there_at_the_next_start() {
+        let room = room("left");
+        let file = |name: &str| {
+            let file = own_folder(&room).unwrap().join(name);
+            std::fs::write(&file, name).unwrap();
+            file
+        };
+        let (first, _half) = (whole(file("june.csv")), file("half.csv"));
+        let second = whole(file("june.csv"));
+        assert_ne!(first, second);
+        let mut left = left_over(&room);
+        left.sort();
+        assert_eq!(left, [first, second]);
+        assert!(left.into_iter().all(|file| read(file) == "june.csv"));
+        assert_eq!(std::fs::read_dir(&room).unwrap().count(), 2, "what didn't come whole is gone");
+        assert_eq!(left_over(&room.join("nowhere")), Vec::<PathBuf>::new());
         std::fs::remove_dir_all(room).unwrap();
     }
 
