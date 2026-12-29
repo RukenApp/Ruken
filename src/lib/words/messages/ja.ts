@@ -1,0 +1,22 @@
+import type { MessageWords } from "./shape.ts";
+
+// Each text must fit two parts of 67 letters with its link (src/features/accounts/text-words.ts).
+export const words = {
+  locale: "ja",
+  already: { subject: "Rukenのアカウントはすでにあります", body: (site: string) => `Ruken: アカウントはすでにあります。ログインするか、パスワードを再設定してください：${site}/sign-in` },
+  passwordChanged: { subject: "Rukenのパスワードが変更されました", body: (site: string) => `Ruken: パスワードが変更され、すべての端末からログアウトしました。心当たりがない場合は、新しいパスワードを決めてください：${site}/forgot-password` },
+  signInPaused: { subject: "Rukenへのログインを一時停止しました", body: (site: string) => `Ruken: パスワードの間違いが多いため、ログインを1時間停止しました。心当たりがない場合は、新しいパスワードを決めてください：${site}/forgot-password` },
+  phoneChanged: { subject: "Rukenの電話番号が変更されました", body: (site: string) => `Rukenの電話番号が変更されました。心当たりがない場合は、${site} でヘルプをご覧ください。` },
+  emailChanged: { subject: "Rukenのメールアドレスが変更されました", body: (site: string) => `Rukenのメールアドレスが変更されました。心当たりがない場合は、${site} でヘルプをご覧ください。` },
+  parent: { subject: (name: string) => `${name}さんからRukenについてのお願いです`, body: (name: string, link: string) => `お子さんの${name}さんが、好みを学習するRukenのフィードを使いたいそうです。「はい」か「いいえ」でお答えください：${link}` },
+  code: {
+    subject: "Rukenのコード",
+    body: (code: string) => `Rukenのコードは${code}です。本人であることを確認するためのもので、10分間有効です。誰にも教えないでください。心当たりがない場合は、何もする必要はありません。`,
+  },
+  texts: {
+    playtest: (game: string, link: string) => `Ruken: 「${game}」のテストプレイに参加できます。${link} 停止するにはSTOPと返信。`,
+    extra: (maker: string, extra: string, game: string, link: string) => `Ruken: ${maker}が「${game}」に「${extra}」を追加しました。${link} 停止するにはSTOPと返信。`,
+    wishlist: (game: string, link: string) => `Ruken: ほしいものリストの「${game}」が公開されました。${link} 停止するにはSTOPと返信。`,
+    answer: (link: string) => `Ruken: Rukenの担当者から返信がありました。${link} 停止するにはSTOPと返信。`,
+  },
+} satisfies MessageWords;

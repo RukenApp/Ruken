@@ -1,0 +1,47 @@
+import type { NoticesWords } from "./shape.ts";
+
+export const words = {
+  locale: "zh-Hans",
+  title: "我们会通知你的事",
+  tile: "选择我们给你发哪些邮件",
+  back: "工作室",
+  line: (email: string) => `所有消息都会保留在你的工作室里。请选择哪些还要发到${email}。这只影响你自己，不影响你的团队。`,
+  change: "更改我的邮箱",
+  none: "请先添加你的邮箱。然后你可以选择我们给你发什么。",
+  add: "添加我的邮箱",
+  soon: "邮件，一小时内",
+  daily: "邮件，每天一次",
+  off: "只在你的工作室里",
+  failed: "没有保存成功。请检查Wi‑Fi或移动数据，然后重试。",
+  kinds: {
+    help: "有玩家需要帮助",
+    reports: "我们对举报的决定",
+    checks: "Ruken审核了你的内容",
+    oks: "有更改需要你同意",
+    reviews: "新评价",
+    sales: "销售",
+    team: "有人加入了你的团队",
+    talks: "新讨论",
+  },
+  mail: {
+    subject: "你的Ruken工作室有新消息",
+    hello: "以下是最新消息。",
+    lines: {
+      help: (n: number, game: string) => `${n}位玩家在《${game}》上需要帮助。`,
+      reports: (n: number) => `Ruken对举报有${n}条答复。`,
+      checks: (_n: number, name: string) => `Ruken有关于${name}的消息。`,
+      oks: (_n: number, game: string) => `有人更改了《${game}》，需要你同意。`,
+      reviews: (n: number, game: string) => `《${game}》有${n}条新评价。`,
+      sales: (n: number, game: string) => `你在《${game}》里卖出了${n}份附加内容。`,
+      team: (n: number, studio: string) => `${n}人加入了${studio}。`,
+      talks: (n: number, game: string) => `《${game}》有${n}个新讨论。`,
+    },
+    change: "选择我们给你发哪些邮件：",
+  },
+  cli: {
+    noEmail: "请先在 ruken.io 的“设置”里添加邮箱。",
+    young: "这项功能只供年满18岁的人使用。",
+    missing: "找不到。",
+    pick: "请说明是哪一项，以及on或off。",
+  },
+} satisfies NoticesWords;
