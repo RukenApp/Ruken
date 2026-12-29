@@ -7,10 +7,10 @@
   import Card from "./Card.svelte";
   import { page } from "$app/state";
   import { getWords } from "./words.ts";
-  import { pickInviteWords } from "../words/invites/index.ts";
-  import { together } from "../words/together.ts";
 
-  const words = getWords(), iv = pickInviteWords(words.locale);
+  const words = getWords();
+  /** While Ruken is invite only, and for someone on its wait list. */
+  const beta = $derived(page.data.beta), waiting = $derived(page.data.waiting ? beta?.waiting : undefined);
 
   let {
     open = $bindable(false),
@@ -22,18 +22,18 @@
   }: { open?: boolean; feed?:boolean; line?: string; onsignin?: () => void; onmake?: () => void; onclose?: () => void } = $props();
 </script>
 
-<Card bind:open title={page.data.waiting ? iv.waiting.title : words.signInAsk.title} look="card" {onclose}>
+<Card bind:open title={waiting ? waiting.title : words.signInAsk.title} look="card" {onclose}>
   {#if feed}<div class="marks">{#each ["heart","save","repost","you"] as name (name)}<Icon name={name as "heart"|"save"|"repost"|"you"}/>{/each}</div>{/if}
   <!-- Someone on the wait list has an account already, so there is nothing to sign in to yet. -->
-  <p data-state={page.data.waiting ? "waiting" : "ask"}>{page.data.waiting ? together(iv.waiting.few, iv.waiting.now) : feed?words.feed.ask:line}</p>
-  {#if page.data.inviteOnly && !page.data.waiting}<p>{together(iv.only, iv.sent)}</p>{/if}
+  <p data-state={waiting ? "waiting" : "ask"}>{waiting ? waiting.line : feed?words.feed.ask:line}</p>
+  {#if beta && !waiting}<p>{beta.ask}</p>{/if}
   {#snippet actions()}
-    {#if page.data.waiting}
+    {#if waiting}
       <Button wide onclick={() => { open = false; onclose?.(); }}>{words.gettingIn.clips}</Button>
     {:else}
       <div class="pair">
         <Button wide onclick={onsignin}>{words.common.signIn}</Button>
-        <Button wide variant="quiet" onclick={onmake}>{page.data.inviteOnly ? iv.join : words.signInAsk.make}</Button>
+        <Button wide variant="quiet" onclick={onmake}>{beta?.join ?? words.signInAsk.make}</Button>
       </div>
     {/if}
   {/snippet}

@@ -31,7 +31,7 @@ export const load: LayoutServerLoad = async ({ depends, request, locals, cookies
     signedIn: !!locals.viewer,
     inviteOnly: locals.root.inviteOnly,
     // Said here, so that no page waits for a file with these words before it opens.
-    beta: locals.root.inviteOnly ? betaWords(locals.root.language) : null,
+    beta: locals.root.inviteOnly ? betaWords(locals.root.language, !!locals.waiting) : null,
     // Their account keeps the language they pick, also while they are suspended or leaving.
     hasAccount: !!locals.choiceOf,
     // Whose events a no to "Shows what people like" deletes. While Ruken keeps none, no page asks.

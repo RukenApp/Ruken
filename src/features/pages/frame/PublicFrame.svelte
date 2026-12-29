@@ -27,7 +27,7 @@
     sample?: "menu" | "more";
   } = $props();
   /** What to say while Ruken is invite only. */
-  const beta = $derived(page.data.beta);
+  const beta = $derived(page.data.beta), box = $derived(beta?.box ?? { ...w.join, href: "/join" });
   const frame = getContext<FrameContext | undefined>(FRAME);
   const start = untrack(() => sample);
   let open = $state(start === "menu");
@@ -74,21 +74,10 @@
     {#snippet foot()}
       {#if signedIn}<a class="line" href="/feed">{w.back}</a>{:else}
         <div class="join">
-          {#if beta && page.data.waiting}
-            <b>{beta.waiting.title}</b>
-            <p>{beta.waiting.line}</p>
-            <a class="line" href="/feed">{w.back}</a>
-          {:else if beta}
-            <b>{beta.home.title}</b>
-            <p>{beta.home.line}</p>
-            <a class="line" href="/sign-up">{beta.join}</a>
-            <a class="in" href={signIn}>{w.join.signIn}</a>
-          {:else}
-            <b>{w.join.title}</b>
-            <p>{w.join.line}</p>
-            <a class="line" href="/join">{w.join.button}</a>
-            <a class="in" href={signIn}>{w.join.signIn}</a>
-          {/if}
+          <b>{box.title}</b>
+          <p>{box.line}</p>
+          <a class="line" href={box.href}>{box.button}</a>
+          {#if !page.data.waiting}<a class="in" href={signIn}>{w.join.signIn}</a>{/if}
         </div>
       {/if}
       <span class="language"><LanguageButton current onclick={language} /></span>

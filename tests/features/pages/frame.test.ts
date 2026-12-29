@@ -56,7 +56,7 @@ it("draws on the server, with the way in for a visitor and the way back for a me
     expect(draw(false)).toContain('href="/sign-up"');
     expect(draw(false)).not.toContain('href="/join"');
     // Someone who waits has an account already.
-    shown.data = { inviteOnly: true, beta: betaWords("en"), waiting: true };
+    shown.data = { inviteOnly: true, beta: betaWords("en", true), waiting: true };
     expect(draw(false)).not.toContain('href="/sign-up"');
     expect(draw(false)).toContain(betaWords("en").waiting.title);
   } finally {
