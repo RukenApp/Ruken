@@ -12,6 +12,8 @@ The Android and iPhone apps (Slice 12a, [the spec](../../docs/superpowers/specs/
 | Back closes an open sheet or takes it a step back, or goes back a page; from the first page it leaves Ruken as it was | `MainActivity` | a swipe from the edge |
 | Full screen; second windows; the camera, which only the age check may ask for | `RukenChromeClient` | `Windows`; full screen is the web view's own |
 
+Android 8 and later, with a web view (it updates with Chrome) of version 111 or later, which is what the site is built for. On an older one Ruken opens, but Back doesn't close sheets and No connection may not show.
+
 A game never reaches any of it: the way in answers only ruken.io's own page, never a frame in it. `AppTest.java` proves that on a phone.
 
 `links.tsv` holds the cases for `Links`, which both apps' tests read. `www` is made, not kept: `scripts/screens.ts` fills `screens/` with the site's words, colours, letters and icons.
