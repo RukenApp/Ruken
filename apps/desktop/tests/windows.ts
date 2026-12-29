@@ -90,9 +90,10 @@ try {
 
   // A Ruken link opens in the app that is already open, and the second one ends.
   const second = start("ruken://ruken.io/search");
-  const over = new Promise(done => second.on("exit", done));
+  let isOver = false;
+  second.on("exit", () => (isOver = true));
   await at("/search");
-  await until("the second app to end", async () => await Promise.race([over.then(() => true), Promise.resolve(false)]));
+  await until("the second app to end", async () => isOver);
   assert.equal(ended, false, "the first app ended");
   await picture("search");
 
