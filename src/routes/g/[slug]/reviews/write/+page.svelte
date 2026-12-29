@@ -19,6 +19,6 @@
 {#if data.game.state === "ready"}
   <ReviewShell look={data.game.look} name={data.game.name} heading={data.reviews.mine ? w.change : w.write} {fromPlay}
     onback={() => back()} onkeep={() => goto(resolve("/play/[slug]", params))}>
-    {#key data.reviews.slug}<ReviewForm embedded data={data.reviews} ondone={back} />{/key}
+    {#key data.reviews.slug}<ReviewForm data={data.reviews} ondone={back} />{/key}
   </ReviewShell>
 {/if}

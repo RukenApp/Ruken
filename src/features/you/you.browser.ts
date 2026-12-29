@@ -4,3 +4,7 @@ export { default as OwnedScreen } from "./OwnedScreen.svelte";
 export { default as MarkList } from "./MarkList.svelte";
 export { default as YourFeed } from "./YourFeed.svelte";
 export { default as VideoQuality } from "./VideoQuality.svelte";
+export { default as OwnLibrary } from "./OwnLibrary.svelte";
+export { default as MarkGrid } from "./MarkGrid.svelte";
+export { default as PrivateLine } from "./PrivateLine.svelte";
+export type { Home, Marked } from "./controls.svelte.ts";

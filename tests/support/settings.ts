@@ -20,6 +20,7 @@ export async function settingsFixture(page: Page, info: TestInfo, area: string, 
   const another = (userAgent: string) => db.session.create({ data: { userId: id, token: crypto.randomUUID(), expiresAt, userAgent } });
   return { ...fixture, id, sessionId, password, another,
     async finish() {
+      await db.commandReceipt.deleteMany({ where: { userId: id } });
       await db.deletionRequest.deleteMany({ where: { userId: id } });
       await db.mediaCheck.deleteMany({ where: { ownerId: id } });
       await db.makerPage.deleteMany({ where: { userId: id } });

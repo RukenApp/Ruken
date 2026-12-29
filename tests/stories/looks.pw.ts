@@ -658,10 +658,11 @@ test("Accounts/Settings gives the link location only once and shows the command 
 });
 
 async function checkCardPress(page: Page, input: "mouse" | "touch") {
-  await open(page, "settings", input === "touch" ? LAYOUTS.phone.viewport : LAYOUTS.computer.viewport);
+  // A phone, where the rows run past the buttons. On a computer the whole card fits.
+  await open(page, "settings", LAYOUTS.phone.viewport);
   const rows = page.locator("dialog[open] button.row");
   const cookies = rows.filter({ hasText: "Cookies" });
-  const privacy = rows.filter({ hasText: "Privacy" });
+  const next = rows.nth((await rows.allTextContents()).findIndex(text => text.includes("Cookies")) + 1);
   const actions = (await page.locator("dialog[open] .actions").boundingBox())!;
   // Leave just the top of the row exposed. Moving it on focus would put the release over another row.
   await cookies.evaluate((row, top) => {
@@ -687,8 +688,8 @@ async function checkCardPress(page: Page, input: "mouse" | "touch") {
   // WebKit does not focus a button on mouse press.
   await cookies.focus();
   await page.keyboard.press(tabKey(page));
-  await expect(privacy).toBeFocused();
-  const focused = (await privacy.boundingBox())!;
+  await expect(next).toBeFocused();
+  const focused = (await next.boundingBox())!;
   expect(focused.y + focused.height).toBeLessThanOrEqual(actions.y);
 }
 

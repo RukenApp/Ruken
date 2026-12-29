@@ -2,7 +2,7 @@ import { setLimit } from "../../../src/features/people/people.ts";
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { GAMES, MAKERS, MEMBERS, STAFF, seed } from "../../../scripts/seed-preview.ts";
 import { beginDeletion, cancelDeletion } from "../../../src/features/accounts/repository.ts";
-import { deletePost, editReply, editTalk, likePost, makerTalk, makerTalks, moderatePost, postCase, repliesOf,
+import { deletePost, editReply, editTalk, likePost, makerTalk, makerTalks, makerTalkTally, moderatePost, postCase, repliesOf,
   reply, reportedTalks, reportPost, startTalk, talkRepository, talksOf, thread } from "../../../src/features/talks/talks.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { createRateLimiter } from "../../../src/lib/server/rate-limit.ts";
@@ -195,6 +195,32 @@ it("withdraws reports, leaves a talk up, then removes the whole thread and its c
   const has = (page: Awaited<ReturnType<typeof talksOf>>) => page!.talks.some(talk => talk.id === own.talkId);
   expect([has(await talksOf(maker, game.slug, "maker")), has(await talksOf(one, game.slug, "maker")), has(await makerTalks(maker, game.slug, "newest"))]).toEqual([true, false, false]);
   await db().talk.delete({ where: { id: own.talkId } });
+}));
+
+it("counts a player's new talk for its maker until they answer, and never their own", () => inside(async () => {
+  const at = new Date("2026-12-18T12:00:00Z"), since = new Date("2026-12-17T12:00:00Z"), id = "v".repeat(24), own = "w".repeat(24);
+  const read = () => makerTalkTally({ id: game.id, makerUserId: maker.userId }, since), before = await read();
+  await db().talk.createMany({ data: [{ id, userId: one.userId }, { id: own, userId: maker.userId }].map(row => ({ ...row, gameId: game.id, ...topic, madeAt: at, changedAt: at })) });
+  expect(await read()).toEqual({ count: before.count + 2, fresh: before.fresh + 1 });
+  expect(await reply(repo, maker, key(), id, input)).toHaveProperty("result");
+  expect(await read()).toEqual({ count: before.count + 2, fresh: before.fresh });
+  await db().talk.deleteMany({ where: { id: { in: [id, own] } } });
+  expect(await read()).toEqual(before);
+
+  // For a studio, whoever is on its team speaks for it on the game's page.
+  const studioId = maker.userId;
+  await db().studio.create({ data: { userId: studioId, startedAt: at } });
+  await db().studioMember.create({ data: { studioId, userId: two.userId, role: "owner", joinedAt: at } });
+  try {
+    await db().talk.createMany({ data: [{ id, userId: one.userId }, { id: own, userId: two.userId }].map(row => ({ ...row, gameId: game.id, ...topic, madeAt: at, changedAt: at })) });
+    expect(await read()).toEqual({ count: before.count + 2, fresh: before.fresh + 1 });
+    expect(await reply(repo, two, key(), id, input)).toHaveProperty("result");
+    expect(await read()).toEqual({ count: before.count + 2, fresh: before.fresh });
+  } finally {
+    await db().talk.deleteMany({ where: { id: { in: [id, own] } } });
+    await db().studioMember.deleteMany({ where: { studioId } });
+    await db().studio.delete({ where: { userId: studioId } });
+  }
 }));
 
 it("lets staff resolve a reported reply after the game is taken off", () => inside(async () => {

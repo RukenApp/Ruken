@@ -30,7 +30,8 @@
     return result;
   }
   setContext("play-reviews", { body: glance, line: () => score?.count
-    ? [score.mean?.toFixed(1), w.count(score.count)].filter(Boolean).join(" · ") : w.none });
+    ? [score.mean?.toFixed(1), w.count(score.count)].filter(Boolean).join(" · ") : w.none,
+    short: () => score?.mean ? score.mean.toFixed(1) + " · " + score.count : undefined });
 
   let glanceTries = $state(0);
   let gateTries = $state(0);

@@ -16,6 +16,7 @@
   let { data }: PageProps = $props();
 
   const locale = getWords().locale;
+  const peopleWords = pickPeopleWords(locale).search;
   const actions = pickActionWords(locale);
   const people = $derived.by(() => {
     // Makers are found signed out too, and Follow then asks to sign in first.
@@ -34,5 +35,5 @@
 
 <svelte:head><title>{data.title}</title></svelte:head>
 <PageFeedback commands={people.commands} />
-<SearchPage signIn={pickPeopleWords(locale).search.signIn} follows={people.follows}
+<SearchPage signIn={peopleWords.signIn} madeGames={peopleWords.games} follows={people.follows}
   onperson={(handle) => goto(resolve("/@" + handle))} onback={frame.back} query={data.query} found={data.found} longest={data.longest} onsearch={search} />

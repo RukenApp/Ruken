@@ -1,5 +1,5 @@
 import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
-import { send } from "../actions/actions.browser.ts";
+import { send } from "./send.ts";
 import type { LabelKind, PostKind } from "./views.ts";
 
 /**

@@ -1,5 +1,5 @@
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
-import { send } from "../../actions/actions.browser.ts";
+import { send } from "../send.ts";
 import { MONEY_WAIT_MS, type CodeProblem, type GiveBackAsk, type RefundAsk } from "./asks.browser.ts";
 
 export { default as DisputeCase } from "../money/DisputeCase.svelte";

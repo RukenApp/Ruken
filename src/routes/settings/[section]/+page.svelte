@@ -4,7 +4,7 @@
   import { loadMembershipSettings } from "../../../features/membership/membership.browser.ts";
   import { FriendsSee, PeopleList } from "../../../features/people/people.browser.ts";
   import { TextsWeSend } from "../../../features/texts/texts.browser.ts";
-  import { VideoQuality } from "../../../features/you/you.browser.ts";
+  import { VideoQuality, YourFeed } from "../../../features/you/you.browser.ts";
   import { settingsScreen } from "../../../features/accounts/accounts.browser.ts";
   import { LazyLastPayLines } from "../../../features/money/money.browser.ts";
   import Button from "../../../lib/ui/Button.svelte";
@@ -55,6 +55,9 @@
     <Membership {membership} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
       onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))} onjoin={() => goto(resolve("/join"))} />
   {/await}
+{:else if data.chips}
+  <YourFeed chips={data.chips} personal={data.settings.learning} parent={data.settings.parent}
+    onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))} />
 {:else if data.section === "video"}
   <VideoQuality onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))} />
 {:else}

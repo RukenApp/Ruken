@@ -3,6 +3,15 @@ import { startCommand } from "../../lib/machines/command.ts";
 import { getWords } from "../../lib/ui/words.ts";
 import { pickYouWords } from "../../lib/words/you/index.ts";
 
+export type Home = {
+  load?: "loading" | "failed";
+  recent: { name: string; slug: string | null; poster: string | null; seconds: number }[];
+  count: number; maker: boolean;
+  /** Null is no row: nobody can buy, and this person owns nothing. A null count is a row that says no number. */
+  owned: { count: number | null } | null;
+};
+export type Marked = { name: string; slug: string; poster: string | null; friends: number; post?: string; creator?: string }[];
+
 export const visit = (path: string) => location.assign(path);
 export const words = () => pickYouWords(getWords().locale);
 

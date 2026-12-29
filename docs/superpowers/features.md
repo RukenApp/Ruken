@@ -196,6 +196,7 @@ Search coverage is listed above. The supporting checks cover the remaining feed 
 - `tests/journeys/feed.pw.ts` › `Back to Followed after Search still loads Fresh`
 - `tests/journeys/feed.pw.ts` › `Back during route resolution reveals the shared game instead of Fresh`
 - `tests/journeys/feed.pw.ts` › `Back restores the visible clip after swiping through a shared game feed`
+- `tests/journeys/game-page.pw.ts` › `the top row signs a visitor in and brings them back to the game`
 - `tests/journeys/game-page.pw.ts` › `sign-in keeps the interrupted Play or Share destination`
 - `tests/journeys/age-check.pw.ts` › `the age check goes back to the game or the extra it was asked for, and nowhere else`
 - `tests/journeys/age-check.pw.ts` › `the waiting age check keeps keyboard focus across a poll and shows the result in place`
@@ -325,6 +326,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 
 ## Staff review and game reports (slice 4)
 
+- A game to check opens with its picture, Play it yourself and the call. What players see and its files come after: `tests/stories/staff-names.pw.ts`
 - `tests/journeys/staff-review.pw.ts` › `staff addresses answer 404 to members, makers, and signed-out visitors`
 - `tests/journeys/staff-review.pw.ts` › `a curator checks flagged files and sends back three parts with different reasons`
 - `tests/journeys/staff-review.pw.ts` › `a moderator sees anonymous reports and takes the game down for players`
@@ -369,6 +371,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - Keep playing and the library: `tests/journeys/you-page.pw.ts` › `the You page shows Keep playing with hours and the library's Played, Wishlist, and Playtests tabs`
 - Saved, Liked, Reposts, and Sent: `tests/journeys/you-page.pw.ts` › `saved, liked, reposted, and sent games are listed and each empty state shows`
 - Your feed: `tests/journeys/you-page.pw.ts` › `Your feed shows what it learned, takes a chip off, turns learning off, and starts fresh with Undo`
+- Your own page is one page, `/me` and your address alike, with Library, Saved and Liked that only you see: `tests/journeys/you-page.pw.ts` › `You opens your own page at Library, with Saved and Liked beside what others see`
 - Wishlist Undo restores the original row: `tests/journeys/you-page.pw.ts` › `wishlist Undo restores the original row and focus before and after release`
 
 ## Reviews (slice 5)
@@ -478,6 +481,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 ### E. Members’ pages
 
 - a member's page: `tests/journeys/people/page.pw.ts` › `a member's page shows their reposts and reviews`
+- the menu, the details beside the lists, the Member, Maker and Creator switch, Share, and your own tabs, as drawn at four sizes: `tests/stories/drawn-shapes.pw.ts`; a creator's clips and streams: `tests/stories/profile-clips.pw.ts`. Contact, Open to work, Work and a studio's name on a maker's page wait for the features they belong to.
 - your own page before it is up: `tests/journeys/people/page.pw.ts` › `only you see your page until you put it up`
 - under 18: `tests/journeys/people/page-teen.pw.ts` › `a stranger sees only the name of an under-18 member`
 - `tests/journeys/people/page-teen.pw.ts` › `a friend sees more`
@@ -552,6 +556,8 @@ Every unit has its journeys under its own heading, with the tests that hold the 
 
 - Each job's powers are one table, `src/features/staff/jobs.ts`, held cell by cell by `tests/features/staff/jobs.test.ts`. `tests/features/staff/powers.pg.ts` opens every staff address as every job.
 - The room list stands on the left from 1000 px wide and slides in from a Rooms button below that. The Desk lists the same rooms.
+- Each room in the list has how many things wait in it for this person, as the Desk counts them. Money and Held payouts count the yeses that are theirs to give, and Money its disputes, questions, close and payday too. Set up counts its switches. It counts again after a press, and no page waits for it: `tests/features/staff/desk.pg.ts`, `tests/features/staff/send.test.ts` and `tests/stories/staff-names.pw.ts`
+- Every room says its name in large letters at the top, and a page inside a room says its whole name there, with the page above it in the top row: `tests/stories/staff-names.pw.ts`
 - A job sees and opens only its rooms: `tests/journeys/staff/rooms.pw.ts` › `each job sees only its rooms`
 - Keys, the gamepad and a press beside it work the slid-in list: `tests/journeys/staff/rooms.pw.ts` › `the room list opens on a phone`
 - Back returns to the staff page you came from, and the tab names the room: `tests/journeys/staff/rooms.pw.ts` › `Back goes to the page you came from, and each room names its tab`

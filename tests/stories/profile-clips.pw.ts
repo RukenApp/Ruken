@@ -79,15 +79,16 @@ for (const { viewport } of Object.values(LAYOUTS)) {
   });
 }
 
-test("keyboard and gamepad can leave the clips and return to them", async ({ page }) => {
+test("a creator's clips and their lists as a member are each one press away", async ({ page }) => {
   await plugInPad(page);
   await open(page, "fan clips");
   const tabs = page.locator("[data-pad-tabs]");
   await page.getByRole("tab", { name: "Fan clips" }).focus();
-  await page.keyboard.press("ArrowRight");
-  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "Member", exact: true }).press("Enter");
   await expect(tabs).toHaveAttribute("data-state", "reposts");
-  await pressPad(page, PAD.lb);
+  await pressPad(page, PAD.rb);
+  await expect(tabs).toHaveAttribute("data-state", "reviews");
+  await page.getByRole("button", { name: "Creator", exact: true }).press("Enter");
   await expect(tabs).toHaveAttribute("data-state", "clips");
   await expect(page.locator("[data-post] a").first()).toBeVisible();
 });

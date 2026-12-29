@@ -1,5 +1,5 @@
 import { error } from "@sveltejs/kit";
-import { creatorStudio, studioOpen } from "../../../features/creators/creators.ts";
+import { creatorStudio, studioOpen, studioStreams } from "../../../features/creators/creators.ts";
 import { fileReader } from "../../feed/viewer.server.ts";
 import { maker } from "../../make/studio.server.ts";
 import type { PageServerLoad } from "./$types";
@@ -14,5 +14,5 @@ export const load: PageServerLoad = async event => {
   const viewer = maker(event, "private, no-store");
   const studio = await creatorStudio(root, viewer, fileReader(locals, cookies).cookie());
   if (!studio) error(404);
-  return { menu: false, studio };
+  return { menu: false, studio, streams: await studioStreams(root, viewer) };
 };

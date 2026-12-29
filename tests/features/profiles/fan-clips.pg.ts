@@ -5,6 +5,7 @@ import { LIVE_FOR_MS, unlinkChannel } from "../../../src/features/creators/creat
 import { makerPage, type MakerPage } from "../../../src/features/profiles/profiles.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import { load } from "../../../src/routes/[handle=at]/+page.server.ts";
+import { load as loadMe } from "../../../src/routes/me/+page.server.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { grownUp, liveStream, shownClip, stopStream } from "../../support/posts.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
@@ -30,7 +31,7 @@ async function creator(handle: string, fifteen = false) {
   return { userId, handle };
 }
 
-async function read(handle: string, userId: string | null, production = false) {
+async function read(handle: string, userId: string | null, production = false, me = false) {
   const headers = new Headers();
   const event = {
     params: { handle: "@" + handle }, url: new URL("/@" + handle, baseURL),
@@ -38,14 +39,17 @@ async function read(handle: string, userId: string | null, production = false) {
     setHeaders: (values: Record<string, string>) => {
       for (const [key, value] of Object.entries(values)) headers.set(key, value);
     },
-    locals: { root: { auth: { production, baseURL, secret: "test" } }, viewer: userId && { userId, ageBand: "adult" } },
+    locals: { root: { auth: { production, baseURL, secret: "test" } }, viewer: userId && { userId, handle: me ? handle : undefined, ageBand: "adult" } },
   };
   let profile: MakerPage;
   await databasePerRequest(() => database.prisma, () => {})({ event: event as never, resolve: async () => {
-    ({ profile } = await load(event as never) as { profile: MakerPage });
+    const page = await (me ? loadMe : load)(event as never) as { profile: MakerPage; own?: object };
+    profile = page.profile;
+    // What only you see comes with your own page and with nobody else's.
+    expect(page.own !== undefined).toBe(profile.own);
     return new Response();
   } });
-  expect(headers.get("cache-control")).toBe("private, no-store");
+  expect(headers.get("cache-control")).toBe(me ? "no-store" : "private, no-store");
   return profile!;
 }
 
@@ -205,5 +209,9 @@ it("leaves the page unchanged for everybody with the uploads gate shut", async (
   for (const [index, who] of viewers.entries()) {
     expect((await read(handle, who)).fanClips?.clips).toHaveLength(1);
     expect(await read(handle, who, true)).toEqual(before[index]!);
+    if (who !== userId) continue;
+    // `/me` draws the same page, so its gate shuts the same part.
+    expect((await read(handle, who, false, true)).fanClips?.clips).toHaveLength(1);
+    expect(await read(handle, who, true, true)).toEqual(before[index]!);
   }
 });

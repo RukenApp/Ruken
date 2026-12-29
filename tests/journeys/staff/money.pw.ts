@@ -43,7 +43,8 @@ test("a Money person sees what came in and one payment", async ({ page }, info) 
     await page.getByRole("link", { name: "Open the payment" }).click();
     await expect(page).toHaveURL(/\/staff\/money\/payments\/[\w-]+$/);
     await waitForState(pageRoot(page), "ready");
-    await expect(page.locator("header.top .title")).toHaveText("$19.99 · Kite tails");
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("$19.99 · Kite tails");
+    await expect(page.locator("header.top .title")).toHaveText("Refunds and disputes");
     await expect(page.locator('[data-part="studio"]')).toHaveText(/Test Kite Loft gets\s*\$\d+\.\d\d · waits on the dispute/);
     await expect(page.locator('[data-part="ruken"]')).toHaveText(/Ruken keeps\s*\$\d+\.\d\d · waits on the dispute/);
     await expect(money).toContainText("Extras and season passes are never refunded. Only membership is.");

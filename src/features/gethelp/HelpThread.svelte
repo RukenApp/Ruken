@@ -3,11 +3,11 @@
   import HelpReport from "./HelpReport.svelte";
   import { untrack, tick } from "svelte";
   import { resolve } from "$app/paths";
-  import Face from "../../lib/ui/Face.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import { pickTalkWords } from "../../lib/words/talks/index.ts";
   import Button from "../../lib/ui/Button.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
+  import MessageBubble from "../../lib/ui/MessageBubble.svelte";
   import TextArea from "../../lib/ui/TextArea.svelte";
   import Skeleton from "../../lib/ui/Skeleton.svelte";
   import { getWords } from "../../lib/ui/words.ts";
@@ -37,6 +37,14 @@
     reported = false;
     void tick().then(() => giveFocus(trigger));
   }
+  let body = $state<HTMLElement>();
+  // It opens at the newest message, with what to press in view.
+  $effect(() => {
+    void thread?.messages.length;
+    if (body) body.scrollTop = body.scrollHeight;
+  });
+  /** The newest answer they can report. Its button sits under the others; an older answer carries its own. */
+  const latest = $derived(thread?.messages.findLast(m => m.fromMaker && !m.hidden)?.id);
   let writing = $state(start === "writing" || start === "sending");
   let busy = $state(start === "sending"), failure = $state("");
   let footer = $state<HTMLElement>();
@@ -89,7 +97,7 @@
     <IconButton icon="back" label={copy.common.back} data-pad-back="" onclick={onback} />
     <h1>{t.title}</h1>
   </header>
-  <div class="body" inert={!!target}>
+  <div class="body" bind:this={body} inert={!!target}>
     {#if thread}<p>{t.hint(maker)}</p>{#if aiChecks}<p>{w.checks[aiChecks]}</p>{/if}{/if}
     {#if shown === "loading"}<Skeleton />
     {:else if shown === "failed"}
@@ -101,16 +109,15 @@
         <Icon name="next" size="small" />
       </a>
       {#each thread.messages as message (message.id)}
-        <article class:mine={!message.fromMaker}>
-          {#if message.fromMaker && thread.photo}<Face src={thread.photo} name="" size="small" />{/if}
-          <small>{message.fromMaker ? maker : copy.chat.you} · <time datetime={message.madeAt.toISOString()}>{ago(now - message.madeAt.getTime())}</time></small>
+        <MessageBubble who={message.fromMaker ? "studio" : "you"} name={maker} face={thread.photo ?? undefined}
+          when={ago(now - message.madeAt.getTime())} at={message.madeAt.toISOString()}>
           {#if message.hidden}<p>{message.checking ? t.checking : message.fromMaker ? t.hidden : t.hiddenMessage}</p>{/if}
           {#if message.words !== null}<p>{message.words}</p>{/if}
           {#if message.hidden && !message.checking && !message.fromMaker}{#await loadLookAgain() then LookAgain}<LookAgain kind="message" id={message.id} />{/await}{/if}
-          {#if message.fromMaker && !message.hidden}
+          {#if message.fromMaker && !message.hidden && message.id !== latest}
             <Button variant="link" onclick={event => openReport(event, message.id)}>{t.report}</Button>
           {/if}
-        </article>
+        </MessageBubble>
       {/each}
       {#if writing}
         <div class="box">
@@ -126,6 +133,7 @@
         <p role="status">{t[thread.state](maker)}</p>
       {/if}
       {#if failure}<p role="alert">{failure}</p>{/if}
+      <div class="end">
       <footer bind:this={footer}>
         {#if writing}
           <Button state={busy ? "busy" : !words ? "disabled" : "rest"} busyWord={w.sending}
@@ -134,14 +142,16 @@
           <Button state={busy ? "busy" : "rest"} onclick={() => submit("open")}>{t.reopen}</Button>
         {:else if thread.state === "answered"}
           <Button state={busy ? "busy" : "rest"} onclick={() => submit("fixed")}>{t.fix}</Button>
-          <Button variant="quiet" onclick={() => !busy && compose(true)}>{t.reply}</Button>
+          <Button variant="quiet" onclick={() => !busy && compose(true)}><Icon name="reply" size="small" />{t.reply}</Button>
         {:else}
           <Button variant="quiet" onclick={() => compose(true)}>{t.add}</Button>
         {/if}
       </footer>
+      {#if latest && !writing}<Button variant="link" onclick={event => openReport(event, latest)}>{t.report}</Button>{/if}
       {#if !writing && thread.waiting}
         {#if chat}<a class="help" href={resolve("/inbox/ruken")}>{t.ask}</a>{:else}<a class="help" href={resolve("/(public)/help")}>{t.waitingHint}</a>{/if}
       {/if}
+      </div>
     {/if}
   </div>
   {#if target}
@@ -152,23 +162,24 @@
 <style>
   section { max-width: var(--talk-width); margin: auto; display: grid; grid-template-rows: auto minmax(0, 1fr); max-height: calc(100dvh - var(--menu-clear)); overflow-wrap: anywhere; }
   header, footer { display: flex; align-items: center; gap: var(--space-3); padding-block: var(--space-3); }
-  footer { flex-wrap: wrap; }
+  footer { display: grid; gap: var(--space-3); width: 100%; max-width: var(--talk-actions); margin: auto; padding: 0; }
+  .end { display: grid; gap: var(--space-2); justify-items: center; padding-top: var(--space-4); border-top: var(--thin-line) solid var(--quiet-line); }
+  .end :global(.link) { text-decoration: none; font-size: var(--text-md); }
   h1, h2, p { margin: 0; }
-  h1 { font: var(--weight-text) var(--title-lg) / var(--line-tight) var(--font-display); }
+  h1 { font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
   h2 { flex: 1; font-size: var(--title-sm); }
   .body { overflow: auto; padding: var(--space-3) var(--space-2) var(--space-6); display: grid; gap: var(--space-4); scroll-padding: var(--space-3); }
-  article, .game, .box { --field-bg: var(--felt); padding: var(--space-4); border-radius: var(--radius-card); background: var(--felt-raised); }
-  article { margin-right: var(--space-6); }
-  .mine { margin: 0 0 0 var(--space-6); background: var(--felt); border: var(--line) solid var(--quiet-line); }
-  article p { white-space: pre-wrap; margin-top: var(--space-2); }
-  small, .body > p, .game span { color: var(--sage); }
+  .game, .box { --field-bg: var(--felt); padding: var(--space-4); border-radius: var(--radius-field); background: var(--felt-raised); }
+  .body > p, .game span { color: var(--sage); }
   .body [role=alert] { color: var(--wrong); }
   .game { display: flex; align-items: center; color: var(--chalk); text-decoration: none; gap: var(--space-3); }
   .game div { display: grid; flex: 1; gap: var(--space-1); }
   .game img { width: var(--target); aspect-ratio: 1; object-fit: cover; border-radius: var(--radius-field); }
-  article :global(.face) { vertical-align: middle; margin-right: var(--space-2); }
   .help { display: flex; align-items: center; color: var(--pay-light); min-height: var(--target); }
   @media (max-height: 31.25rem) and (orientation: landscape) {
+    .body { padding-bottom: 0; }
+    .end { padding-top: var(--space-3); }
+    h1 { font-size: var(--title-sm); }
     section > header { padding-left: calc(4 * var(--target) + 5 * var(--space-1) + var(--space-3)); }
   }
 </style>

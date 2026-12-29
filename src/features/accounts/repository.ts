@@ -87,6 +87,10 @@ export async function selvesOfAll(userIds: readonly string[], db: Pick<AccountDa
 }
 export const selvesOf = async (userId: string, db?: Pick<AccountDatabase, "studioMember">) => (await selvesOfAll([userId], db)).get(userId)!;
 
+/** Everyone who speaks for a maker: the maker, and whoever is on the team when it is a studio. */
+export const voicesOf = async (makerUserId: string, db: Pick<AccountDatabase, "studioMember"> = prisma()) =>
+  [makerUserId, ...(await db.studioMember.findMany({ where: { studioId: makerUserId }, select: { userId: true } })).map(({ userId }) => userId)];
+
 /** A banned number or inbox as it is kept: a keyed hash of the whole of it, so a copy of the table names nobody. */
 const bannedHash = (name: string, key: Uint8Array) => createHmac("sha256", key).update(isEmail(name) ? inboxOf(name) : name).digest("hex");
 /** What a ban on this person keeps: a hash of each thing they sign in with. */
@@ -123,10 +127,6 @@ export function repository(db: AccountDatabase, clock: Clock) {
         maker: !!await db.game.count({ where: { makerUserId: id, state: "live" } }),
       };
     },
-    setLearning: (id: string, feedPersonal: boolean) => db.user.updateMany({
-      where: { id, status: "active", parentAsks: { some: { answer: "yes", revokedAt: null } } },
-      data: { feedPersonal },
-    }),
     async available(userId: string, handle: string) {
       const free = async (candidate: string) => !await db.makerPage.count({ where: { handle: candidate, userId: { not: userId } } });
       const open = RESERVED_HANDLES.has(handle)

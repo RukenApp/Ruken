@@ -229,7 +229,7 @@ test("someone with only an email changes it, forgets the password and adds a pho
 
 test("a teen whose parent said yes turns learning off, and a choice that doesn't save goes back", async ({ page }, info) => {
   const account = await settingsFixture(page, info, "839"), { db, id, finish } = account;
-  const learn = page.getByRole("switch", { name: w.learn }), form = page.locator('form[data-settings="feed"]');
+  const learn = page.getByRole("switch", { name: w.learn }), feed = page.locator('[data-you="feed"]');
   try {
     await teen(account);
     const at = new Date();
@@ -237,18 +237,18 @@ test("a teen whose parent said yes turns learning off, and a choice that doesn't
     await openApp(page, "/settings");
     await row(page, w.feed).click();
     await expect(learn).toBeChecked();
-    await page.route("**/api/accounts/settings", route => route.abort());
+    await page.route("**/api/me/feed/learning", route => route.abort());
     await learn.click();
-    await waitForState(form, "failed");
+    await waitForState(feed, "failed");
     await expect(learn).toBeChecked();
-    await page.unroute("**/api/accounts/settings");
+    await page.unroute("**/api/me/feed/learning");
     await learn.click();
-    await waitForState(form, "rest");
+    await waitForState(feed, "ready");
     await expect(learn).not.toBeChecked();
     await page.reload();
     await expect(learn).not.toBeChecked();
     await learn.click();
-    await waitForState(form, "rest");
+    await waitForState(feed, "ready");
     await page.reload();
     await expect(learn).toBeChecked();
   } finally {

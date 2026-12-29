@@ -33,7 +33,8 @@ test("search finds members for a signed-in member", async ({ page }, info) => {
     await openApp(page, url);
     const who = members.getByRole("button", { name: /@test-player-two/ });
     await who.focus();
-    const stacked = info.project.use.viewport?.width === 360;
+    // Follow is beside the name, or under it where the two don't fit.
+    const name = (await who.boundingBox())!, stacked = (await follow.boundingBox())!.y >= name.y + name.height;
     await pressPad(page, stacked ? PAD.down : PAD.right);
     await expect(follow).toBeFocused();
     await pressPad(page, PAD.a);

@@ -67,6 +67,14 @@ it("shows earnings only when the pool opens, independently of posting", async ()
   expect(await read("2020-01-01")).toMatchObject({ earnings: true });
 });
 
+it("the Creator studio has their channels to link while streams are open", async () => {
+  await db.creatorChannel.create({ data: { userId: "other", place: "kick", placeUserId: "77", name: "rosakick", linkedAt: now } });
+  const read = () => inside(async () => home(event("other", "", false)));
+  expect(await read()).toMatchObject({ streams: { channels: { twitch: null, kick: { name: "rosakick", gone: false } }, stopped: false, adult: true } });
+  expect((await inside(async () => unlink({ ...event("other", "", false) as object, params: { place: "kick" } } as never))).status).toBe(204);
+  expect(await read()).toMatchObject({ streams: { channels: { twitch: null, kick: null } } });
+});
+
 it("a closed studio's 404 stays private for guests and people with nothing left", async () => {
   for (const person of [null, viewer("other")]) {
     const headers: unknown[] = [];
@@ -90,7 +98,7 @@ it("with every gate shut the tile and home stay only for Delete and Unlink", asy
   await expect(inside(async () => home(event("other")))).rejects.toMatchObject({ status: 404 });
   await expect(inside(async () => page(event(userId, id)))).rejects.toMatchObject({ status: 404 });
   expect(await inside(async () => tile(event(userId)))).toMatchObject({ creator: { title: "Creator studio", line: "", waiting: null } });
-  expect(await inside(async () => home(event(userId)))).toEqual({ menu: false, studio: {
+  expect(await inside(async () => home(event(userId)))).toEqual({ menu: false, streams: null, studio: {
     tooYoung: false, clips: null, left: { clips: [{ id, game: game.name, day: expect.any(String) }], channels: [{ place: "twitch", name: "rosa" }] },
   } });
   for (const press of [drop, unlink]) {

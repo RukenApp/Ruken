@@ -7,7 +7,7 @@ import { shutOut } from "../../looks/looks.ts";
 import { blot, hidLately, looksOn, setAside, stoppedNow, type AiHold } from "../../record/record.ts";
 import { askOf, write } from "../ai/writer.ts";
 import { shutRoom } from "../ask-rooms.ts";
-import { may, roomsOf, type Power } from "../jobs.ts";
+import { may, roomsOf, type Power, type Room } from "../jobs.ts";
 import { askLimit, atWork, careWaiting, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, purgeWaits, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
 import { resting, restAfter, spotsLeft } from "./ai.ts";
 import { looksToAnswer } from "./appeals.ts";
@@ -17,37 +17,52 @@ import { looksLately, lostToOwner } from "./owner.ts";
 import { refusal } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
 
-const answers = <T extends { seat: string }>(asks: T[]) => asks.filter(({ seat }) => seat === "second" || seat === "alone");
+export const answers = <T extends { seat: string }>(asks: T[]) => asks.filter(({ seat }) => seat === "second" || seat === "alone");
 /** Everyone on staff now that this person may change, which is never themselves. */
 const mine = async ({ staff, userId }: Access) =>
   (await team()).filter(({ id, job, endedAt }) => !endedAt && may(staff.job, staff.ticks, "staff_room", { own: id === userId, job }));
 
 /** What Waiting now counts, in the order it shows, each for someone with its power. */
-const COUNTS: { id: DeskRow["id"]; power: Power; href: string; count: (access: Access, now: Date) => Promise<Omit<DeskRow, "id" | "href">> }[] = [
-  { id: "care", power: "reports", href: "/staff/held", count: careWaiting },
-  { id: "owner", power: "owner", href: "/staff/owner", count: async access =>
+const COUNTS: { id: DeskRow["id"]; /** The room it is in, whose number in the room list has it. */ room: Room; power: Power; href: string; count: (access: Access, now: Date) => Promise<Omit<DeskRow, "id" | "href">> }[] = [
+  { id: "care", room: "held", power: "reports", href: "/staff/held", count: careWaiting },
+  { id: "owner", room: "owner", power: "owner", href: "/staff/owner", count: async access =>
     ({ n: (await limitAsks(access)).length + lostToOwner(await team()).length, since: null }) },
-  { id: "asks", power: "ban_yes", href: "/staff/safety", count: async access => countOf(answers(await banAsks(access)).map(({ at }) => at)) },
-  { id: "games", power: "to_check", href: "/staff/games", count: async ({ checks, userId }): Promise<Count> => {
+  { id: "asks", room: "safety", power: "ban_yes", href: "/staff/safety", count: async access => countOf(answers(await banAsks(access)).map(({ at }) => at)) },
+  { id: "games", room: "games", power: "to_check", href: "/staff/games", count: async ({ checks, userId }): Promise<Count> => {
     const games = (await checks.list(userId)).waiting.filter(({ decided }) => !decided);
     return countOf([...games, ...await checks.listings(userId)].map(({ since }) => since));
   } },
-  { id: "reports", power: "reports", href: "/staff/reports", count: reportsWaiting },
-  { id: "held", power: "reports", href: "/staff/held", count: heldWaiting },
-  { id: "appeals", power: "reports", href: "/staff/reports/look-again", count: async access => ({ n: await looksToAnswer(access), since: null }) },
-  { id: "chats", power: "chats", href: "/staff/help", count: async ({ userId }) => {
+  { id: "reports", room: "reports", power: "reports", href: "/staff/reports", count: reportsWaiting },
+  { id: "held", room: "held", power: "reports", href: "/staff/held", count: heldWaiting },
+  { id: "appeals", room: "reports", power: "reports", href: "/staff/reports/look-again", count: async access => ({ n: await looksToAnswer(access), since: null }) },
+  { id: "chats", room: "help", power: "chats", href: "/staff/help", count: async ({ userId }) => {
     const { waiting, since } = await chatCounts(userId, (await atWork())("chats"));
     return { n: waiting, since: since?.toISOString() ?? null };
   } },
-  { id: "lookOver", power: "staff_room", href: "/staff/people", count: async access =>
+  { id: "lookOver", room: "people", power: "staff_room", href: "/staff/people", count: async access =>
     countOf((await notLookedOver((await mine(access)).filter(({ firstWeek }) => firstWeek).map(({ id }) => id))).map(({ at }) => at)) },
   // One that only the Owner can reset is counted with their own things.
-  { id: "lostPhones", power: "staff_room", href: "/staff/people", count: async access => {
+  { id: "lostPhones", room: "people", power: "staff_room", href: "/staff/people", count: async access => {
     const lost = (await mine(access)).filter(({ asked }) => asked), theirs = access.staff.job === "owner" ? lostToOwner(await team()).map(({ id }) => id) : [];
     return { n: lost.filter(({ id }) => !theirs.includes(id)).length, since: null };
   } },
-  { id: "ai", power: "spot_checks", href: "/staff/ai", count: async (_access, now) => ({ ...await spotsLeft(now), since: null }) },
+  { id: "ai", room: "ai", power: "spot_checks", href: "/staff/ai", count: async (_access, now) => ({ ...await spotsLeft(now), since: null }) },
 ];
+
+/** What waits for this person, by what it is. What has nothing waiting is left out. With `failed`, one that can't be counted is told there and left out too. */
+export async function countsFor(access: Access, now: Date, failed?: (room: Room, cause: unknown) => void): Promise<{ room: Room; row: DeskRow }[]> {
+  const { staff } = access;
+  const rows = await Promise.all(COUNTS.filter(({ power }) => access.open(power) && may(staff.job, staff.ticks, power))
+    .map(async ({ id, room, href, count }) => {
+      const counted = await count(access, now).catch((cause: unknown) => {
+        if (!failed) throw cause;
+        failed(room, cause);
+        return { n: 0, since: null };
+      });
+      return { room, row: { id, href, ...counted } };
+    }));
+  return rows.filter(({ row }) => row.n);
+}
 
 async function awayFor({ userId }: Access, now: Date): Promise<DeskView["away"]> {
   const away = await ownerAway(now);
@@ -86,9 +101,7 @@ async function askRests(access: Access, now: Date) {
 /** Everyone on staff has a Desk. Money has no Safety room, and Read only with the Money tick can't open an account either. */
 export async function deskRoom(access: Access): Promise<DeskView> {
   const { staff } = access, now = new Date(systemClock.epochMs());
-  const rows = await Promise.all(COUNTS.filter(({ power }) => access.open(power) && may(staff.job, staff.ticks, power))
-    .map(async ({ id, href, count }): Promise<DeskRow> => ({ id, href, ...await count(access, now) })));
-  return { now: now.getTime(), rows: rows.filter(({ n }) => n), asks: answers([...await switchAsks(access), ...await refundAsks(access), ...await finalAsks(access), ...await giveBackAsks(access), ...await fixAsks(access), ...await paydayAsks(access), ...await holdAsks(access), ...await saidAsks(access), ...await cashOutAsks(access), ...await wayAsks(access)]), rest: await askRests(access, now),
+  return { now: now.getTime(), rows: (await countsFor(access, now)).map(({ row }) => row), asks: answers([...await switchAsks(access), ...await refundAsks(access), ...await finalAsks(access), ...await giveBackAsks(access), ...await fixAsks(access), ...await paydayAsks(access), ...await holdAsks(access), ...await saidAsks(access), ...await cashOutAsks(access), ...await wayAsks(access)]), rest: await askRests(access, now),
     away: await awayFor(access, now), watch: await watchFor(access, now), solo: staff.solo };
 }
 

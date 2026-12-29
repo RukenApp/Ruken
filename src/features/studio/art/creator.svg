@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 820 1180" preserveAspectRatio="xMidYMid slice">
+<defs>
+<linearGradient id="air" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd3ff"/><stop offset=".55" stop-color="#ffe2a8"/><stop offset="1" stop-color="#ffb37a"/></linearGradient>
+<radialGradient id="sun" cx=".72" cy=".22" r=".2"><stop offset="0" stop-color="#fff7d6"/><stop offset="1" stop-color="#fff7d6" stop-opacity="0"/></radialGradient>
+</defs>
+<rect width="820" height="1180" fill="url(#air)"/>
+<rect width="820" height="1180" fill="url(#sun)"/>
+<circle cx="590" cy="260" r="70" fill="#fff4c9"/>
+<path d="M0 640 Q150 520 300 600 T620 560 T820 600 V1180 H0z" fill="#6fbf73"/>
+<path d="M0 760 Q200 660 420 740 T820 700 V1180 H0z" fill="#3f9a5b"/>
+<path d="M0 900 Q260 820 520 890 T820 860 V1180 H0z" fill="#23734a"/>
+<g fill="#8b5a2b"><rect x="120" y="800" width="160" height="36" rx="8"/><rect x="430" y="690" width="200" height="36" rx="8"/><rect x="250" y="560" width="140" height="36" rx="8"/></g>
+<g fill="#4caf50"><rect x="120" y="790" width="160" height="14" rx="7"/><rect x="430" y="680" width="200" height="14" rx="7"/><rect x="250" y="550" width="140" height="14" rx="7"/></g>
+<g fill="#ffd23f" stroke="#c98d00" stroke-width="4"><circle cx="300" cy="500" r="16"/><circle cx="345" cy="500" r="16"/><circle cx="480" cy="630" r="16"/><circle cx="525" cy="630" r="16"/><circle cx="570" cy="630" r="16"/></g>
+<g transform="translate(470 600)"><rect x="0" y="0" width="56" height="64" rx="16" fill="#e8455f"/><circle cx="18" cy="22" r="8" fill="#fff"/><circle cx="40" cy="22" r="8" fill="#fff"/><circle cx="20" cy="24" r="4" fill="#111"/><circle cx="42" cy="24" r="4" fill="#111"/><rect x="6" y="-14" width="44" height="18" rx="8" fill="#2a7de1"/></g>
+<g fill="#ffffff" opacity=".85"><ellipse cx="160" cy="200" rx="80" ry="26"/><ellipse cx="210" cy="180" rx="60" ry="30"/><ellipse cx="660" cy="420" rx="70" ry="22"/></g>
+<g fill="#1f5e3c"><circle cx="60" cy="980" r="70"/><circle cx="760" cy="1000" r="90"/></g>
+<g fill="#9b6bff" transform="translate(180 735)"><path d="M0 50 Q20 0 40 50z"/><circle cx="20" cy="30" r="6" fill="#fff"/></g>
+</svg>

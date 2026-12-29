@@ -6,6 +6,7 @@
   import Button from "../../lib/ui/Button.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import IconButton from "../../lib/ui/IconButton.svelte";
+  import MessageBubble from "../../lib/ui/MessageBubble.svelte";
   import Skeleton from "../../lib/ui/Skeleton.svelte";
   import TextArea from "../../lib/ui/TextArea.svelte";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
@@ -30,6 +31,14 @@
   let target = $state(untrack(() => start?.startsWith("report") ? chat?.messages.find(({ from }) => from !== "member")?.id : undefined));
   let reported = $state(start === "reported"), trigger: HTMLElement | undefined, footer = $state<HTMLElement>(), gone = false;
 
+  let body = $state<HTMLElement>();
+  // It opens at the newest message, with what to press in view.
+  $effect(() => {
+    void [chat?.messages.length, asks];
+    if (body) body.scrollTop = body.scrollHeight;
+  });
+  /** The newest answer, until it is reported. Its button sits under the others; an older answer carries its own. */
+  const answer = $derived(chat?.messages.findLast(m => m.from !== "member")), latest = $derived(answer?.reported ? undefined : answer?.id);
   const asks = $derived(!!chat?.asks), composing = $derived(!failed && (!chat || writing));
   const shown = $derived(start === "loading" ? "loading" : failed ? busy ? "loading" : "failed" : asks ? noAnswer ? "no-answer" : "thinking"
     : composing ? busy ? "sending" : "writing" : chat!.state);
@@ -110,15 +119,13 @@
   }
 </script>
 
-{#snippet helper()}<span class="who"><span class="mark" aria-hidden="true">{w.helper.slice(0, 1)}</span>{w.helper} <b>{w.ai}</b></span>{/snippet}
 {#snippet said(message: ChatMessage)}
-  <article class:mine={message.from === "member"} data-from={message.from}>
-    <small>{#if message.from === "member"}{w.you}{:else if message.from === "helper"}{@render helper()}{:else}{w.person(message.name)}{/if}
-      · <time datetime={message.at}>{ago(now - Date.parse(message.at))}</time></small>
-    <p>{message.words}</p>
+  <MessageBubble who={message.from === "member" ? "you" : message.from === "helper" ? "helper" : "staff"} from={message.from}
+    name={message.from === "helper" ? w.helper : w.person(message.name)} badge={message.from === "helper" ? w.ai : undefined}
+    text={message.words} when={ago(now - Date.parse(message.at))} at={message.at}>
     {#if message.page}<a href={resolve(message.page.href as PathnameWithSearchOrHash)}>{w.from(message.page.title)}<Icon name="next" size="small" /></a>{/if}
-    {#if message.from !== "member" && !message.reported}<Button variant="link" onclick={event => openReport(event, message.id)}>{w.report}</Button>{/if}
-  </article>
+    {#if message.from !== "member" && !message.reported && message.id !== latest}<Button variant="link" onclick={event => openReport(event, message.id)}>{w.report}</Button>{/if}
+  </MessageBubble>
 {/snippet}
 
 <section data-ruken-chat data-state={target ? reported ? "reported" : "report" : shown}>
@@ -126,14 +133,14 @@
     <IconButton icon="back" label={copy.common.back} data-pad-back="" onclick={onback} />
     <h1>{w.title}</h1>
   </header>
-  <div class="body" inert={!!target}>
+  <div class="body" bind:this={body} inert={!!target}>
     <p>{w.lede}</p>
     {#if shown === "loading"}<Skeleton />
     {:else if shown === "failed"}<h2>{w.loadFailed}</h2><p>{w.check}</p><Button onclick={retry}>{w.retry}</Button>
     {:else}
       {#each chat?.messages ?? [] as message (message.id)}{@render said(message)}{/each}
       {#if shown === "thinking"}
-        <article role="status"><small>{@render helper()}</small><p class="dots" role="img" aria-label={w.thinking}><i></i><i></i><i></i></p></article>
+        <div role="status"><MessageBubble who="helper" name={w.helper} badge={w.ai} when=""><p class="dots" role="img" aria-label={w.thinking}><i></i><i></i><i></i></p></MessageBubble></div>
       {:else if shown === "no-answer"}
         <div class="box" role="alert"><h2>{w.failed}</h2><p>{w.check}</p></div>
       {/if}
@@ -153,6 +160,7 @@
       {:else if chat?.state === "done"}<p class="note" role="status"><Icon name={chat.closed ? "info" : "check"} size="small" />{chat.closed ? w.closed : w.fixed}</p>
       {/if}
       {#if failure}<p role="alert">{failure}</p>{/if}
+      <div class="end">
       <footer bind:this={footer}>
         {#if shown === "no-answer"}<Button onclick={askHelper}>{w.retry}</Button>
         {:else if shown === "thinking"}<!-- Nothing to press until it answers. -->
@@ -168,6 +176,8 @@
           <Button variant={chat?.state === "helper" ? "link" : "quiet"} onclick={() => !busy && compose(true)}>{w.reply}</Button>
         {/if}
       </footer>
+      {#if latest && !composing && !asks}<Button variant="link" onclick={event => openReport(event, latest)}>{w.report}</Button>{/if}
+      </div>
     {/if}
   </div>
   {#if target}
@@ -178,22 +188,19 @@
 <style>
   section { max-width: var(--talk-width); margin: auto; display: grid; grid-template-rows: auto minmax(0, 1fr); max-height: calc(100dvh - var(--menu-clear)); overflow-wrap: anywhere; }
   header, footer { display: flex; align-items: center; gap: var(--space-3); padding-block: var(--space-3); }
-  footer { flex-wrap: wrap; }
+  footer { display: grid; gap: var(--space-3); width: 100%; max-width: var(--talk-actions); margin: auto; padding: 0; }
+  .end:not(:has(button)) { display: none; }
+  .end { display: grid; gap: var(--space-2); justify-items: center; padding-top: var(--space-4); border-top: var(--thin-line) solid var(--quiet-line); }
+  .end :global(.link) { text-decoration: none; font-size: var(--text-md); }
   footer:not(:has(*)) { display: none; }
   h1, h2, p { margin: 0; }
-  h1 { font: var(--weight-text) var(--title-lg) / var(--line-tight) var(--font-display); }
+  h1 { font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
   h2 { flex: 1; font-size: var(--title-sm); }
   .body { overflow: auto; padding: var(--space-3) var(--space-2) var(--space-6); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-content: start; scroll-padding: var(--space-3); }
-  article, .box { --field-bg: var(--felt); padding: var(--space-4); border-radius: var(--radius-card); background: var(--felt-raised); }
-  article { margin-right: var(--space-6); }
-  .mine { margin: 0 0 0 var(--space-6); background: var(--felt); border: var(--line) solid var(--quiet-line); }
-  article p { white-space: pre-wrap; margin-top: var(--space-2); }
-  small, .body > p, .box > p { color: var(--sage); }
+  .box { --field-bg: var(--felt); padding: var(--space-4); border-radius: var(--radius-field); background: var(--felt-raised); }
+  .body > p, .box > p { color: var(--sage); }
   .body [role=alert]:is(p) { color: var(--wrong); }
-  .who { display: inline-flex; align-items: center; gap: var(--space-2); }
-  .mark { display: grid; place-items: center; width: var(--space-6); height: var(--space-6); border-radius: var(--radius-round); background: var(--pay); color: var(--chalk); font-weight: var(--weight-strong); }
-  .who b { padding: 0 var(--space-2); border-radius: var(--radius-chip); background: var(--wash); color: var(--chalk); }
-  article a { display: flex; align-items: center; gap: var(--space-2); min-height: var(--target); color: var(--pay-light); }
+  .body a { display: flex; align-items: center; gap: var(--space-2); min-height: var(--target); color: var(--pay-light); }
   .box { display: grid; gap: var(--space-3); }
   .box header { padding: 0; }
   .care p { color: var(--chalk); }
@@ -207,6 +214,10 @@
   @keyframes wait { to { opacity: .25; } }
   @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
   @media (max-height: 31.25rem) and (orientation: landscape) {
+    .body { padding-bottom: var(--space-3); }
+    .end:has(footer > :global(:nth-child(2))) { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: stretch; }
+    .end:has(footer > :global(:nth-child(2))) footer { display: contents; }
+    h1 { font-size: var(--title-sm); }
     section > header { padding-left: calc(4 * var(--target) + 5 * var(--space-1) + var(--space-3)); }
   }
 </style>

@@ -5,7 +5,7 @@
   import { loadLastPayLines } from "../features/money/money.browser.ts";
   import { FriendsSee as friendsSeeScreen } from "../features/people/people.browser.ts";
   import { TextsWeSend as textsScreen } from "../features/texts/texts.browser.ts";
-  import { VideoQuality } from "../features/you/you.browser.ts";
+  import { VideoQuality, YourFeed } from "../features/you/you.browser.ts";
   import { pickMoneyPageWords } from "../lib/words/moneypages/index.ts";
   import { pickPeopleWords } from "../lib/words/people/index.ts";
   import { pickMakerWords } from "../lib/words/maker/index.ts";
@@ -28,6 +28,7 @@
   const { membership } = pickStoreWords();
   const visit = () => undefined;
   const leave = { onback: visit, onclose: visit, onlanguage: visit, onjoin: visit };
+  const chips = [["1", "Jumping games", "more"], ["2", "Cute", "more"], ["3", "Lumi", "more"], ["4", "Short games", "more"], ["5", "Racing", "less"], ["6", "Scary", "less"]].map(([id, name, direction]) => ({ id: id!, name: name!, direction: direction as "more" | "less" }));
   const until = "2027-01-11T12:00:00Z";
   const free: Mine = { state: "free" }, paid: Extract<Mine, { state: "paid" }> = { state: "paid", cents: 999, until, renews: true, back: 0 }, refundable = { ...paid, back: 999 }, canceling: Mine = { state: "canceling", until };
   const failing: Mine = { state: "paid", cents: 0, until, renews: false, back: 0 };
@@ -85,7 +86,7 @@
 <Story asChild name="feedme teen"><AppShell><SettingsScreen {visit} {settings} section="feed" /></AppShell></Story>
 <Story asChild name="feedme paskc"><AppShell><SettingsScreen {visit} {settings} section="feed" sample="ask" /></AppShell></Story>
 <Story asChild name="feedme pasked"><AppShell><SettingsScreen {visit} settings={{...settings, parent:"waiting"}} section="feed" /></AppShell></Story>
-<Story asChild name="feedme pyes"><AppShell><SettingsScreen {visit} settings={{...settings, parent:"yes"}} section="feed" /></AppShell></Story>
+<Story asChild name="feedme pyes"><AppShell><YourFeed personal parent="yes" {chips} onback={visit} onclose={visit} /></AppShell></Story>
 <Story asChild name="feedme pnope"><AppShell><SettingsScreen {visit} settings={{...settings, parent:"no"}} section="feed" /></AppShell></Story>
 <Story asChild name="LinkComputerPage"><AppShell><LinkComputerPage {ask} /></AppShell></Story>
 <Story asChild name="LinkComputerPage warning"><AppShell><LinkComputerPage ask={{...ask, warning: words.linkComputer.warning("Texas, US")}} /></AppShell></Story>

@@ -2,7 +2,8 @@ export const words = {
   /** Stands in for a name that is hidden. Everybody has one. */
   standIn: (n: number) => `Player ${n}`,
   makerPage: {
-    edit: "Edit page", more: "More", links: "Links", games: "Games", team: "The team", elsewhere: "Elsewhere",
+    edit: "Edit page", more: "More", links: "Links", games: "Games", gameCount: (n: number) => n === 1 ? "Game" : "Games", team: "The team", elsewhere: "Elsewhere", share: "Share this page",
+    kinds: { label: "Show them as", member: "Member", maker: "Maker", creator: "Creator" }, play: (game: string) => `Play ${game}`,
     gone: "This page isn't here", moved: "It moved, or it was taken down.", back: "Back to the feed",
     gameOn: (site: string) => `A game on ${site}`,
     title: "Give the link a name.", titleLong: "A link's name can be up to 60 characters.",

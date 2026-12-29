@@ -65,6 +65,43 @@ test("with the gates shut Delete acts at once and Unlink asks first", async ({ p
   expect(calls).toEqual(["DELETE", "DELETE"]);
 });
 
+test("Your streams links where there is none, and Unlink asks first and keeps the row", async ({ page }) => {
+  let status = 500;
+  await page.route("**/api/creators/streams/twitch", route => route.fulfill({ status }));
+  await open(page, "your clips");
+  const twitch = page.locator("[data-place=twitch]"), kick = page.locator("[data-place=kick]"), dialog = page.getByRole("dialog");
+  await expect(twitch).toContainText("rosaplays");
+  await expect(kick).toContainText("Not linked");
+  await expect(kick.getByRole("link", { name: "Link Kick" })).toHaveAttribute("href", "/studio/creator/streams");
+  await twitch.getByRole("button", { name: "Unlink Twitch?" }).press("Enter");
+  await dialog.getByRole("button", { name: "Unlink", exact: true }).press("Enter");
+  await expect(dialog).toContainText("Twitch didn't unlink.");
+  await expect(twitch).toContainText("rosaplays");
+  status = 204;
+  await dialog.getByRole("button", { name: "Unlink", exact: true }).press("Enter");
+  await expect(dialog).toHaveCount(0);
+  await expect(twitch).toContainText("Not linked");
+  await expect(twitch.getByRole("link", { name: "Link Twitch" })).toBeVisible();
+  await expect(page.getByRole("status")).toContainText("Twitch unlinked");
+});
+
+test("on a phone a channel to link again leaves room to read why", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  await open(page, "your streams");
+  const kick = page.locator("[data-place=kick]"), why = kick.locator(".group");
+  await expect(why).toContainText("We can't find your Kick any more. Link it again.");
+  const [row, words, link] = await Promise.all([kick.boundingBox(), why.boundingBox(), kick.getByRole("link", { name: "Link Kick" }).boundingBox()]);
+  expect(words!.width).toBeGreaterThan(row!.width / 2);
+  expect(link!.y).toBeGreaterThanOrEqual(words!.y + words!.height);
+});
+
+test("somebody under 18 only finds what is left to unlink", async ({ page }) => {
+  await open(page, "your streams under 18");
+  await expect(page.locator("[data-streams]")).toContainText("You can link a stream when you're 18.");
+  await expect(page.locator("[data-streams] a")).toHaveCount(0);
+  await expect(page.locator("[data-place]")).toHaveCount(1);
+});
+
 for (const state of ["loading", "failed"]) test(`Writing during upload keeps the ${state} clip solid and silent`, async ({ page }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   const video = "**/*.mp4";

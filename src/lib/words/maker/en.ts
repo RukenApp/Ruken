@@ -1,4 +1,5 @@
 import type { Counted } from "../counts.ts";
+import { agoIn } from "../relative-time.ts";
 
 const decisions = "We tell everyone on Fridays at noon New York time.";
 const videoSize = "Videos can be up to 30 MB.";
@@ -7,7 +8,7 @@ export const words = {
   locale: "en",
   inbox: {
     title: "Studio inbox", hint: (studio: string) => `News for ${studio}. Only you see it.`,
-    count: (n: number) => `${n} new in your Studio inbox`,
+    /** After how many there are. */ fresh: "new in your Studio inbox",
     filters: { everything: "Everything", needs: "Needs you", news: "News" },
     quote: (text: string) => `“${text}”`,
     needs: (player: string, game: string) => `${player} needs help with ${game}`,
@@ -70,6 +71,13 @@ export const words = {
       held: "Your update is waiting for a check", off: "Off Ruken", refused: "Taken down" },
     returned: "Your update was sent back", soon: (day: string) => "Comes out " + day,
     resume: (n: number) => `Go on from question ${n}.`,
+    // The line of news under a game.
+    news: {
+      played: ((people) => `${people} people played this week`) as Counted, playedFew: "Fewer than 10 people played this week",
+      wished: ((people) => `${people} people wishlisted it`) as Counted, wishedFew: "Fewer than 10 people wishlisted it",
+      ago: agoIn("en", "just now"), sent: (ago: string) => `Sent ${ago}`, told: "We'll tell you in your Studio inbox.",
+      fixes: (n: number) => n === 1 ? "1 small fix" : `${n} small fixes`, off: "Players' saves are kept.",
+    },
     later: "Finish later", next: "Next", save: "Save", saving: "Saving…", cancel: "Cancel", back: "Back",
     counter: (n: number, of: number) => `Question ${n} of ${of}`, letters: (n: number, of: number) => `${n} of ${of} letters.`,
     discard: "Throw this draft away", confirm: "Throw this draft away?", keep: "Keep it", throw: "Throw it away",
@@ -119,7 +127,7 @@ export const words = {
     offline: "Plays without internet", online: "Needs internet",
     see: "See it on Ruken", page: "Game page", pageHint: "About, what's new, clips, good to know",
     yours: "Make it yours", look: "Your colours, font and banner", numbers: "Numbers", testers: "Playtesters",
-    visits: "See who comes back", invite: "Invite people to try your game",
+    visits: "See who comes back", played: ((people) => `${people} played this week`) as Counted, playedFew: "Fewer than 10 played this week", invite: "Invite people to try your game",
     off: (name: string) => "Take " + name + " off Ruken", offAsk: (name: string) => "Take " + name + " off Ruken?", take: "Take it off", keep: "Keep it on Ruken",
     offHelp: "Players can't find it or play it until you put it back. Their saves and what they bought are kept. Anyone playing right now can finish.",
     put: "Put it back on Ruken", putAsk: "Put it back on Ruken?", putHelp: "Players can find it again. If anything changed, we'll check it first.",
@@ -270,6 +278,10 @@ export const words = {
     soon: (day: string) => `Comes out ${day}`,
   },
   social: {
+    // `fresh` came in the last 7 days and has no answer from the maker yet.
+    reviewsTile: (score: string | null, n: number, fresh: number) =>
+      (score ? `${score} from ${n}` : n === 1 ? "1 review" : `${n} reviews`) + (fresh ? ` · ${fresh} new` : ""),
+    talksTile: (n: number, fresh: number) => (n === 1 ? "1 talk" : `${n} talks`) + (fresh ? ` · ${fresh} new` : ""),
     reviews: "Reviews", reviewsHint: "Answer your players", noReviews: "No reviews yet.",
     talks: "Talks", talksHint: "Join the conversation", noTalks: "No talks yet.",
     answer: "Answer", change: "Change my answer", label: "Your answer", mine: (said: string) => `Your answer: ${said}`, send: "Post answer", save: "Save changes",

@@ -31,7 +31,7 @@
       {#if left}<p>{r.fixHelp}</p>{/if}
       <OwnerSaid {asked} />
       {#if open && edits}<p role="status">{c.mine.asked}</p>
-      {:else if asked?.waits && !left}<a href={resolve("/make/" + game.slug + "/ok")}>{c.look}</a>
+      {:else if asked?.waits && !left}<a class="act main" href={resolve("/make/" + game.slug + "/ok")}>{c.look}</a>
       {:else}<SendButton slug={game.slug} seen={game.seen} label={edits ? asked?.ask ? c.mine.again : c.mine.ask : r.again} disabled={!!left} bind:status />{/if}
     </div>
     <!-- What was wrong comes first, and then how to say it wasn't. -->
@@ -43,12 +43,12 @@
               {#if fix.fixed}<span><Icon name="check" />{r.fixed}</span>{:else}<span class="issue">{fix.reason}</span>{/if}
               {#if edits && !fix.fixed && !mayFix(fix.part)}<span class="hint">{c.mine.files}</span>{/if}
             </div>
-            {#if !edits || mayFix(fix.part)}<a href={resolve(editPath(game.slug, fix.part))}>{fix.fixed ? w.change : r.fix}</a>{/if}
+            {#if !edits || mayFix(fix.part)}<a class="act" class:main={!fix.fixed} href={resolve(editPath(game.slug, fix.part))}>{fix.fixed ? w.change : r.fix}</a>{/if}
           </div>
         {/each}
       </div>
       {#if byAi}<p>{r.byAi}</p>{/if}
-      {#if look === "open" && asked?.waits}{#if left}<a href={resolve("/make/" + game.slug + "/ok")}>{c.look}</a>{/if}
+      {#if look === "open" && asked?.waits}{#if left}<a class="act main" href={resolve("/make/" + game.slug + "/ok")}>{c.look}</a>{/if}
       {:else if look && !edits}<AskAgain slug={game.slug} {look} {byAi} />{/if}
     </div>
   </div>

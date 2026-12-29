@@ -75,9 +75,9 @@
     {#if !sent}
       <div class="group buttons">
         {#if problem}<FieldError text={problem} />{/if}
-        {#if unfixed}<p>{maker.questions.fix}</p><a href={resolve("/make/" + game.slug)}>{maker.rooms.home}</a>
+        {#if unfixed}<p>{maker.questions.fix}</p><a class="act" href={resolve("/make/" + game.slug)}>{maker.rooms.home}</a>
         {:else if agreed}<Button wide state={busy ? "busy" : "rest"} busyWord={p.busy} onclick={yes}>{p.yes}</Button>
-        {:else}<a href={resolve("/make/" + game.slug + "/agreement")}>{p.deal}</a>{/if}
+        {:else}<a class="act main" href={resolve("/make/" + game.slug + "/agreement")}>{p.deal}</a>{/if}
         {#if asks}<Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => saying = true}>{p.no(by)}</Button>{/if}
         {#if look === "open"}<AskAgain slug={game.slug} {look} {byAi} {seen} />{/if}
       </div>

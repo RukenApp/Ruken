@@ -12,7 +12,7 @@
   import { pickGetHelpWords } from "../../lib/words/gethelp/index.ts";
   import { pickSellingWords } from "../../lib/words/selling/index.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { send } from "../actions/actions.browser.ts";
+  import { send } from "./send.ts";
   import { sortedBy } from "./finding.ts";
   import LookAgainRow from "./LookAgainRow.svelte";
   import PickBox from "./PickBox.svelte";

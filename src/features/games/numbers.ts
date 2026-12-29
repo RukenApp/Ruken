@@ -5,7 +5,7 @@ import { GameError } from "./fields.ts";
 import { forOwner, ownGameOr404 } from "./own-game.ts";
 import type { Hand } from "./ports.ts";
 import { deeperNumbers, gamesLike } from "./deeper.ts";
-import { gamesRepository, playerNumbers } from "./repository.ts";
+import { gameCounts, gamesRepository, playerNumbers } from "./repository.ts";
 
 const words = pickMakerWords("en");
 const w = words.numbers;
@@ -53,6 +53,13 @@ export async function numbers(slug: string, userId: string, period: NumbersPerio
     peoplePlayed: change("peoplePlayed"), newPlayers: change("newPlayers"), cameBack: change("cameBack"),
     timePerPlayerMs: change("timePerPlayerMs"), newWishlists: change("newWishlists"),
   }, alike, ...more && { deeper: more } };
+}
+
+/** This week of each game in one line, by its id. Null for a group under 10 people, as in Numbers, and the rest to the nearest 10. */
+export type Week = { played: number | null; wished: number | null };
+export async function weekOf(ids: string[], clock: Clock = systemClock): Promise<Map<string, Week>> {
+  const counts = await gameCounts(ids, daysOf("7d", null, clock).start);
+  return new Map([...counts].map(([id, { played, wished }]) => [id, { played: tens(played), wished: tens(wished) }]));
 }
 
 /** Players see it at once, so in a studio only an Owner turns it on or off. */

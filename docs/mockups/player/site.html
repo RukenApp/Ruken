@@ -13,13 +13,15 @@
      Solid felt pages, glass only over a clip, squircles, Wada colours, no gold, no shadows on solid panels.
      Hashes: #home (.pad .rateon; a signed-in member opening ruken.io lands on the feed, owner card 20:55 UTC) #terms #privacy #cookiep (.saved) #help (.found .nofound) #ans (.helpyes .helpno)
      (Ask Ruken lives in the inbox: inbox.html#ruken.gen...) #apps (.dl .android .iphone) #listing
-     #decide (.draft .dnone) #texts (.lock .stop .notes) #push (.os .pushno) #openapp #offapp (.retry) #storebuy (.storesheet .bought) */
+     #decide (.draft .dnone) #texts (.lock .stop .notes) #push (.os .pushno) #openapp #offapp (.retry) #storebuy (.storesheet .bought)
+     #newver (.getting .updfail .byhand .updated) #oldver (.getting .updfail .byhand), the computer app's own two screens */
   html, body { overflow: auto; height: auto; }
   .screen { height: auto; min-height: 100vh; overflow: visible; background: var(--felt); color: var(--chalk); }
   .scr { display: none; }
   body.decide #s-decide, body.home #s-home, body.terms #s-terms, body.privacy #s-privacy, body.cookiep #s-cookiep, body.help #s-help, body.ans #s-ans,
   body.chat #s-chat, body.apps #s-apps, body.listing #s-listing, body.texts #s-texts, body.push #s-push, body.openapp #s-openapp,
-  body.offapp #s-offapp, body.storebuy #s-storebuy, body.htopic #s-topic { display: block; }
+  body.offapp #s-offapp, body.storebuy #s-storebuy, body.htopic #s-topic,
+  body.newver #s-newver, body.oldver #s-oldver { display: block; }
   .xh { display: none !important; }
   a { color: inherit; text-decoration: none; }
 
@@ -628,6 +630,23 @@
   .dband .icon { width: 22px; height: 22px; flex: none; } body.draft .dband.dd-draft { display: flex; }
   .dnone-box { display: none; } body.dnone .dnone-box { display: block; } body.dnone .dnums { display: none; }
   .dinbox { display: inline-flex; align-items: center; min-height: 52px; margin-top: 8px; padding: 0 22px; border-radius: 18px; background: var(--pay); color: #fff; font: 600 1.05rem/1 var(--font-text); }
+
+  /* The computer app's own two screens (Slice 12, owner 2026-12-28 20:33 UTC "create the new mockups"). #newver is the alerts
+     card over the feed: you can say Not now. #oldver is the No connection page: Ruken can't go on until it's updated.
+     .getting fills the bar from loading.html; .updfail is a download that stopped; .byhand is an app that can't update itself
+     (no updater key yet, or some Linux installs), so its button opens Get the apps in the browser; .updated is the feed after
+     Ruken opens again. Neither ever comes up over a game: only when Ruken opens, or back on the feed. */
+  body:not(.getting, .updfail, .byhand) :is(#s-newver, #s-oldver) :is(.vg, .vf, .vh):not(.v0),
+  body.getting :is(#s-newver, #s-oldver) :is(.v0, .vf, .vh):not(.vg),
+  body.updfail :is(#s-newver, #s-oldver) :is(.v0, .vg, .vh):not(.vf),
+  body.byhand :is(#s-newver, #s-oldver) :is(.v0, .vg, .vf):not(.vh) { display: none; }
+  :is(#s-newver, #s-oldver) .ubar { height: 10px; border-radius: 5px; background: rgb(255 255 255 / .14); overflow: hidden; }
+  :is(#s-newver, #s-oldver) .ubar i { display: block; height: 100%; width: 62%; border-radius: 5px; background: var(--pay-light); }
+  #s-newver .ubar { margin: 6px 0; } #s-oldver .ubar { width: min(320px, 100%); margin: 10px 0; }
+  body.updated #s-newver :is(.ac, .dim) { display: none; } body.updated #s-newver .toast { display: flex; }
+  #s-newver .toast .icon { flex: none; }
+  /* Under the feed's own top row, which stays easy to press. */
+  #s-newver .toast { top: 92px !important; bottom: auto !important; left: 50% !important; right: auto !important; width: max-content !important; transform: translateX(-50%) !important; }
 </style>
 
 </head>
@@ -1169,6 +1188,41 @@
   </div>
 </section>
 
+<!-- In the computer app: a new version is out. It comes up when Ruken opens or back on the feed, never over a game. -->
+<section class="scr" id="s-newver">
+  <iframe class="behind" src="feed-a-reels.html#fresh" title="The feed" tabindex="-1"></iframe>
+  <div class="dim"></div>
+  <div class="ac" role="dialog" aria-labelledby="newverh">
+    <div class="atop"><h2 id="newverh"><span class="v0 vf vh">A new version is ready</span><span class="vg">Getting the new version</span></h2><button class="lnc" aria-label="Language"><i data-icon="globe"></i><span>English</span></button><button class="x" aria-label="Close" onclick="location.href='feed-a-reels.html#fresh'"><i data-icon="close"></i></button></div>
+    <p class="lede v0">Ruken closes, then opens again by itself.</p>
+    <div class="ubar vg" role="progressbar" aria-label="Getting the new version" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <p class="lede vg">When it's done, Ruken closes and opens again by itself.</p>
+    <p class="lede vh">Download it from ruken.io, then open it.</p>
+    <p class="warn vf" role="alert">That didn't download. Check your Wi&#8209;Fi or data, then try again.</p>
+    <div class="bot"><button class="main solid pf v0" onclick="location.hash=upH('newver.getting')">Update now</button><button class="main solid pf vf" onclick="location.hash=upH('newver.getting')"><i data-icon="restart"></i>Try again</button><button class="main solid pf vh" title="Opens Get the apps in the browser" onclick="location.hash='apps'"><i data-icon="dl"></i>Open ruken.io</button><button class="alt2" onclick="location.href='feed-a-reels.html#fresh'">Not now</button></div>
+    <div class="padbar inl" aria-hidden="true"><span><kbd class="fb s"></kbd>Choose</span><span><kbd class="fb e"></kbd>Close</span><span><kbd class="dp"></kbd>Move</span></div>
+  </div>
+  <div class="toast" role="status"><i data-icon="check"></i>Ruken is up to date</div>
+</section>
+
+<!-- In the computer app: this version is too old to go on. The whole window, with nothing to close. -->
+<section class="scr" id="s-oldver">
+  <div class="off"><div class="in">
+    <span class="bigi"><i data-icon="dl"></i></span>
+    <h1><span class="v0 vf vh">This version is too old</span><span class="vg">Getting the new version</span></h1>
+    <p class="lede v0">Update to keep using Ruken. Your games and your account stay the same.</p>
+    <div class="ubar vg" role="progressbar" aria-label="Getting the new version" aria-valuenow="62" aria-valuemin="0" aria-valuemax="100"><i></i></div>
+    <p class="lede vg">When it's done, Ruken closes and opens again by itself.</p>
+    <p class="lede vh">Download the new one from ruken.io, then open it. Your games and your account stay the same.</p>
+    <p class="warn vf" role="alert">That didn't download. Check your Wi&#8209;Fi or data, then try again.</p>
+    <button class="main solid pf v0" onclick="location.hash=upH('oldver.getting')">Update now</button>
+    <button class="main solid pf vf" onclick="location.hash=upH('oldver.getting')"><i data-icon="restart"></i>Try again</button>
+    <button class="main solid pf vh" title="Opens Get the apps in the browser" onclick="location.hash='apps'"><i data-icon="dl"></i>Open ruken.io</button>
+    <button class="plain vf" title="Opens Get the apps in the browser" onclick="location.hash='apps'">Get it from ruken.io</button>
+    <div class="padbar inl" aria-hidden="true"><span><kbd class="fb s"></kbd>Choose</span><span class="vf"><kbd class="dp"></kbd>Move</span></div>
+  </div></div>
+</section>
+
 <div class="dim phdim"></div>
 <section id="padhelp" class="rpanel" role="dialog" aria-labelledby="phh">
   <div class="rtop"><h2 id="phh">Gamepad</h2><button class="lnc" aria-label="Language"><i data-icon="globe"></i><span>English</span></button><button class="x" aria-label="Close" onclick="padHelp(false)"><i data-icon="close"></i></button></div>
@@ -1199,6 +1253,7 @@ const artRow = (k, i) => `<button class="rw${i === 0 ? ' pf' : ''}" onclick="loc
 let ART = 'acancel';
 const artH = (x) => ['ans', ART, x].concat(document.body.classList.contains('pad') ? ['pad'] : []).join('.');
 const sbH = (x) => ['storebuy'].concat(document.body.classList.contains('gp') ? ['gp'] : [], [x], document.body.classList.contains('pad') ? ['pad'] : []).join('.');
+const upH = (x) => x + (document.body.classList.contains('pad') ? '.pad' : '');
 function padHelp(on) { const h = (location.hash || '#home').slice(1).split('.').filter((x) => x && x !== 'padhelp'); if (on) h.push('padhelp'); location.hash = h.join('.'); }
 function fillHelp(c) {
   const found = Object.keys(ARTS).find((x) => c.contains(x)), k = found || 'acancel', a = ARTS[k]; ART = k;

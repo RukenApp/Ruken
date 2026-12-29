@@ -25,7 +25,7 @@ export { myChannels, streamsHidden } from "./store/channels.ts";
 export { fromLock, postForCase, seenPosts, toLock, type LockPost, type RestOfLook } from "./store/posts.ts";
 export { watchedOf } from "./store/cards.ts";
 export { sweepCreators } from "./sweep.ts";
-export { creatorStudio, creatorTile, ownClipPage, studioOpen } from "./own.ts";
+export { creatorStudio, creatorTile, ownClipPage, studioOpen, studioStreams } from "./own.ts";
 export { canBeLookedAt } from "./posts.ts";
 export { gamesToPost, mayPost } from "./store/pick.ts";
 export { uploadsStopped } from "./store/settings.ts";

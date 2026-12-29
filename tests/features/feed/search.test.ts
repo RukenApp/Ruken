@@ -104,11 +104,17 @@ describe("search", () => {
   it("finds a maker by name or address, with or without the @, with their photo's whole address", async () => {
     const { search } = searchOver([game("a", "A"), game("b", "B", { makerUserId: "maker-b" })]);
     expect((await search.find("night")).makers).toEqual([
-      { handle: "night-owl", name: "Night Owl", photo: "https://media.test/photos/owl.png", following: false },
+      { handle: "night-owl", name: "Night Owl", photo: "https://media.test/photos/owl.png", following: false, games: 1 },
     ]);
     expect((await search.find("@sun")).makers).toEqual([
-      { handle: "sunny", name: "Sunny Days", photo: null, following: false },
+      { handle: "sunny", name: "Sunny Days", photo: null, following: false, games: 1 },
     ]);
+  });
+
+  it("counts a maker's games, and only the ones this viewer's age lets them find", async () => {
+    const { search } = searchOver([game("a", "A"), game("b", "B"), game("c", "C", { ageRating: "age_16" }), game("d", "D", { makerUserId: "maker-b" })]);
+    expect((await search.find("night", "under16")).makers.map(maker => maker.games)).toEqual([2]);
+    expect((await search.find("night")).makers.map(maker => maker.games)).toEqual([3]);
   });
 
   it("says which makers the viewer follows, and leaves Follow off the viewer's own page", async () => {

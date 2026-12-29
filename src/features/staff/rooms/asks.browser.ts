@@ -2,7 +2,7 @@ import { WAIT_BUDGET_MS } from "../../../lib/machines/budget.ts";
 import type { MoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StrikeReason } from "../../accounts/accounts.browser.ts";
-import { send } from "../../actions/actions.browser.ts";
+import { send } from "../send.ts";
 import type { HoldReason, Searched } from "../../money/money.browser.ts";
 import type { RefundReason } from "./refunds.browser.ts";
 import type { MonthBooks, MonthSeen } from "./close.browser.ts";

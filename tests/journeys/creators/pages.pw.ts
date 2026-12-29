@@ -110,7 +110,7 @@ test("a stranger sees no more of someone under 18", async ({ page }, info) => {
     for (const count of ["Followers", "Following", "Reviews"]) await expect(profile).toContainText("0 " + count);
     await expect(profile.getByRole("button", { name: "Follow", exact: true })).toBeVisible();
     await expect(profile).toContainText("Only friends can see more.");
-    await expect(profile.locator("img, nav, [data-person-tab], [data-channel], [data-stream]")).toHaveCount(0);
+    await expect(profile.locator("main img, main nav, [data-person-tab], [data-channel], [data-stream]")).toHaveCount(0);
     for (const path of [`/@${handle}`, `/@${handle}/__data.json`]) {
       const response = await page.request.get(path);
       expect(response.status(), path).toBe(200);

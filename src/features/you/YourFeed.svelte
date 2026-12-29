@@ -7,6 +7,7 @@
   import EmptyState from "../../lib/ui/EmptyState.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
+  import SwitchList from "../../lib/ui/SwitchList.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { deleteChip, fresh, learning, undo } from "../actions/actions.browser.ts";
   import type { Settings } from "../accounts/accounts.browser.ts";
@@ -16,10 +17,12 @@
 
   let language = $state(false);
 
-  let { chips, personal, parent, shown }: {
+  let { chips, personal, parent, shown, onback, onclose = () => visit("/me") }: {
     shown?: "saving" | "failed" | "starting-fresh" | "fresh" | "undoing";
     chips: { name: string; id: string; direction: "more" | "less" }[];
     personal: boolean; parent: Settings["parent"] | null;
+    /** Where it goes back to, when it was opened from Settings. */
+    onback?: () => void; onclose?: () => void;
   } = $props();
   const w = words(), ui = getWords(), save = saves();
   const locked = $derived(parent !== null && parent !== "yes");
@@ -83,24 +86,26 @@
   }
 </script>
 
-<Card open onlanguage={() => language = true} look={started ? "done" : "solid"} title={started ? w.started : ui.settings.feed} onclose={() => visit("/me")}>
+<Card open onlanguage={() => language = true} look={started ? "done" : "solid"} title={started ? w.started : ui.settings.feed} {onback} {onclose}>
   <section bind:this={section} data-you="feed" data-state={phase}>
     <PrivateLine />
     {#if started}
       <p>{w.again}</p>
     {:else if locked && parent}
       <p>{w.parent}</p>
-      <div class="locked" inert>
-        <Switch title={ui.settings.learn} checked={false} line={ui.settings.parent[parent]} />
+      <div class="locked" aria-live="polite">
+        <SwitchList><Switch state="locked" title={ui.settings.learn} checked={false} line={ui.settings.parent[parent]} /></SwitchList>
       </div>
       <Button onclick={() => visit("/settings/feed")}>{parent === "waiting" ? ui.settings.cancel : parent === "no" ? ui.settings.again : ui.gettingIn.title.parent}</Button>
     {:else}
       <p>{w.about}</p>
       <div inert={busy && !switchSave}>
-        <Switch title={ui.settings.learn} bind:checked={enabled}
-          state={phase === "failed" && switchSave ? "failed" : busy && switchSave ? "saving" : "rest"}
-          line={parent === "yes" ? ui.settings.parent.yes : enabled ? w.on : w.off}
-          onchange={learn} />
+        <SwitchList>
+          <Switch title={ui.settings.learn} bind:checked={enabled}
+            state={phase === "failed" && switchSave ? "failed" : busy && switchSave ? "saving" : "rest"}
+            line={parent === "yes" ? ui.settings.parent.yes : enabled ? w.on : w.off}
+            onchange={learn} />
+        </SwitchList>
       </div>
       {#if visible.length}
         <div class="groups">
@@ -129,7 +134,7 @@
       </div>
     {:else if started}
       <div class="pair" bind:this={pair}>
-        <Button state={busy ? "disabled" : "rest"} onclick={() => visit("/me")}>{ui.common.done}</Button>
+        <Button state={busy ? "disabled" : "rest"} onclick={onback ?? onclose}>{ui.common.done}</Button>
         <Button variant="quiet" state={busy ? "busy" : "rest"}
           onclick={() => save.run(() => undo(receipt!), () => location.reload(), "undoing")}>{ui.common.undo}</Button>
       </div>
@@ -146,7 +151,7 @@
   p, h3 { margin: 0; }
   .locked :global(.track) { opacity: 0.5; }
   .groups { display: grid; gap: var(--space-3); }
-  @media (max-height: 31.25rem) and (orientation: landscape) {
+  @media (min-width: 37.5625rem) {
     .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   h3 { margin-bottom: var(--space-2); }

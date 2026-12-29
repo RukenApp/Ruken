@@ -105,10 +105,9 @@
 {#snippet call(one: WeekCall)}<Row title={told(one.line, words).said} line={line(one)} href={own ? undefined : one.href ?? undefined} />{/snippet}
 
 <KeepClear />
-<StaffPage {onback} title={own ? words.rooms.first_week : words.team.title} room={own ? "first_week" : "people"} back={own ? "/staff/desk" : "/staff/people/" + person.id}
+<StaffPage {onback} headed title={own ? words.rooms.first_week : words.team.title} room={own ? "first_week" : "people"} back={own ? "/staff/desk" : "/staff/people/" + person.id}
   phase={open || asking ? "asking" : saving ? "saving" : person.firstWeek ? "ready" : "alone"} blocked={!!open || asking}>
-  <!-- The person's own room has its name as the page's heading. -->
-  <svelte:element this={own ? "h2" : "h1"} class="title" tabindex="-1" data-week>{title}</svelte:element>
+  <h1 class={["title", own && "name"]} tabindex="-1" data-week>{title}</h1>
   <p>{own ? person.firstWeek ? w.mineLine : w.allDoneLine : person.since ? w.started(words.jobs[person.job].name, dayOf(person.since, locale)) : words.jobs[person.job].name}</p>
   <Tile title={own ? w.yours : w.steps}>
     <ul>

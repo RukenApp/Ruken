@@ -200,30 +200,30 @@ test("a clip or a picture is locked from its game's case by the file that was se
   const shutAway = () => page.locator(".staff button:not(dialog *)").evaluateAll((buttons) => buttons.every((one) => !!one.closest("[inert]")));
   await open(page, "CaseScreen can lock");
   await expect(files).toHaveCount(3);
-  // The picture of the news comes first, with the rest of what the maker wrote.
-  await lockOf(0).click();
+  // The game's first clip opens the case. The picture of the news comes after the call, with the rest of what the maker wrote.
+  await lockOf(1).click();
   await expect(sure).toContainText("Night pond");
   await expect(sure).toContainText("The owner reports it.");
   expect(await shutAway()).toBe(true);
   await sure.getByRole("button", { name: "Close", exact: true }).click();
-  await expect(lockOf(0)).toBeFocused();
+  await expect(lockOf(1)).toBeFocused();
   expect(sent).toEqual([]);
-  await lockOf(0).click();
-  await yes.click();
-  await expect(files.nth(0).getByRole("status")).toHaveText("This isn't in the game any more. Its maker may have taken it out, or someone on staff may have locked it.");
-  await expect(files.nth(0).getByRole("status")).toBeFocused();
-  status = 500;
   await lockOf(1).click();
+  await yes.click();
+  await expect(files.nth(1).getByRole("status")).toHaveText("This isn't in the game any more. Its maker may have taken it out, or someone on staff may have locked it.");
+  await expect(files.nth(1).getByRole("status")).toBeFocused();
+  status = 500;
+  await lockOf(0).click();
   await expect(sure).toContainText("Wide, for computers");
   await yes.click();
-  await expect(files.nth(1).getByRole("alert")).toContainText("Try again");
-  await expect(lockOf(1)).toBeFocused();
+  await expect(files.nth(0).getByRole("alert")).toContainText("Try again");
+  await expect(lockOf(0)).toBeFocused();
   status = 204;
-  await lockOf(1).click();
+  await lockOf(0).click();
   await yes.click();
-  await expect(files.nth(1).getByRole("status")).toHaveText("Locked. It's first in the owner's list. Tell them now.");
-  await expect(files.nth(1).getByRole("status")).toBeFocused();
-  await expect(files.nth(1).locator("img, video")).toHaveCount(0);
+  await expect(files.nth(0).getByRole("status")).toHaveText("Locked. It's first in the owner's list. Tell them now.");
+  await expect(files.nth(0).getByRole("status")).toBeFocused();
+  await expect(files.nth(0).locator("img, video")).toHaveCount(0);
   // The other one can still be locked, and so can the game be let in.
   await expect(lockOf(2)).toBeEnabled();
   await expect(page.getByRole("button", { name: "Let it in" })).toBeEnabled();
@@ -257,7 +257,7 @@ test("our AI's word stands under each clip and picture of a game, and goes once 
   const files = page.locator("[data-lock-file]"), word = (n: number) => files.nth(n).locator("[data-file-ai]");
   const inGame = ["Our AI: Looks fine. It can't hear music, so listen to it.", "Our AI: Not sure · Something else", "Our AI: Looks fine",
     "Our AI: This could harm a child. Lock it now.", "Our AI hasn't looked.", null, "Our AI: Not sure · It shows nudity or sex"];
-  for (const [name, said] of [["CaseScreen", ["Our AI: Breaks a rule · It's too gory", ...inGame]], ["ReportCase", inGame]] as const) {
+  for (const [name, said] of [["CaseScreen", [inGame[0]!, "Our AI: Breaks a rule · It's too gory", ...inGame.slice(1)]], ["ReportCase", inGame]] as const) {
     await open(page, name + " our AI beside files");
     await expect(files).toHaveCount(said.length);
     for (const [n, words] of said.entries()) await (words ? expect(word(n)).toHaveText(words) : expect(word(n)).toHaveCount(0));

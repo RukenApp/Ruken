@@ -15,16 +15,18 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickCreatorsWords } from "../../lib/words/creators/index.ts";
   import type { PeopleWordsShape } from "../../lib/words/people/index.ts";
-  import type { FanClips, ProfileChannel, PersonItem, PersonTab, PersonList } from "./ports.ts";
+  import type { FanClips, OwnTabs, ProfileChannel, PersonItem, PersonTab, PersonList } from "./ports.ts";
   import Channels from "./Channels.svelte";
   import ClipGrid from "./ClipGrid.svelte";
 
-  let { handle, name, copy, tabs, initial, fanClips, channels, own = false, languages, read = request }: {
+  let { handle, name, copy, tabs, value = $bindable(), fanClips, channels, mine, own = false, languages, read = request }: {
+    /** Your own page only: Library first, then Saved and Liked after the ones others see. */
+    mine?: OwnTabs;
     fanClips?: FanClips;
     channels?: ProfileChannel[];
     own?: boolean;
     languages?: readonly string[];
-    tabs: PersonTab[]; handle: string; name: string; copy: PeopleWordsShape["page"]; initial?: PersonTab;
+    tabs: PersonTab[]; handle: string; name: string; copy: PeopleWordsShape["page"]; value?: string;
     read?: (tab: PersonTab, offset: number) => Promise<PersonList>;
   } = $props();
 
@@ -64,32 +66,38 @@
     ...fanClips && creators ? [{ value: "clips", label: creators.profile.clips }] : [],
     ...channels && creators ? [{ value: "streams", label: creators.profile.streams,
       ...channels[0]?.live ? { unseen: true, ariaLabel: creators.profile.streams + ", " + creators.feed.liveNow } : {} }] : [],
+    ...mine ? [{ value: "library", label: mine.library.label }] : [],
     ...tabs.map(value => ({ value, label: copy[value] })),
+    ...mine ? (["saved", "liked"] as const).map(value => ({ value, label: mine[value].label })) : [],
   ]);
-  // svelte-ignore state_referenced_locally
-  let value = $state<string>(initial && tabs.includes(initial) ? initial : choices[0]!.value);
+  const shown = $derived(choices.some(choice => choice.value === value) ? value : choices[0]?.value);
   onMount(() => {
     for (const tab of tabs) void lists[tab].load();
   });
 </script>
 
-<section class="person" class:with-clips={choices.length >= 3} class:four-tabs={choices.length >= 4}>
-  <Tabs manual label={name} bind:value tabs={choices} />
+<section class="person" class:with-clips={choices.length >= 3}>
+  <Tabs manual label={name} value={shown ?? ""} onchange={next => value = next} tabs={choices} />
   {#if fanClips && creators}
-    <div hidden={value !== "clips"} data-person-tab="clips" data-state="ready">
-      {#if value === "clips"}<ClipGrid {fanClips} {languages} />{/if}
+    <div hidden={shown !== "clips"} data-person-tab="clips" data-state="ready">
+      {#if shown === "clips"}<ClipGrid {fanClips} {languages} />{/if}
     </div>
   {/if}
   {#if channels}
-    <div hidden={value !== "streams"} data-person-tab="streams" data-state="ready">
-      {#if value === "streams"}<Channels {channels} {languages} {own} />{/if}
+    <div hidden={shown !== "streams"} data-person-tab="streams" data-state="ready">
+      {#if shown === "streams"}<Channels {channels} {languages} {own} />{/if}
     </div>
+  {/if}
+  {#if mine}
+    {#each ["library", "saved", "liked"] as const as tab (tab)}
+      <div hidden={shown !== tab} data-person-tab={tab} data-state="ready">{#if shown === tab}{@render mine[tab].list()}{/if}</div>
+    {/each}
   {/if}
   {#each tabs as tab (tab)}
     {@const list = tab === "reposts" ? lists.reposts : lists.reviews}
-    <div hidden={value !== tab} data-person-tab={tab}
+    <div hidden={shown !== tab} data-person-tab={tab}
       data-state={list.now === "loadingMore" ? "more" : list.now === "moreFailed" ? "more-failed" : list.now}>
-      {#if value === tab}
+      {#if shown === tab}
         {#if list.now === "loading"}
           <Skeleton shape={tab === "reposts" ? "tile" : "row"} />
         {:else if list.now === "failed"}
@@ -121,15 +129,20 @@
 </section>
 
 <style>
-  .person { width: min(100%, var(--reading-width)); display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
-  .person :global(.rk-tabs) { justify-self: center; }
-  :global([data-themed="true"]) .person :global(.rk-tab[data-state="active"]) { background: var(--pg-text); color: var(--pg-bg); --chalk: var(--pg-bg); --felt-raised: var(--pg-text); }
+  .person { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }
+  .person > :global(* > .rk-tabs) { max-width: none; }
+  .person > :global(* > .rk-tabs .rk-tab) { min-height: var(--target); }
+  /* The picked list is white here (profile.html .seg). The switch above keeps the dark look and its tick. */
+  .person > :global(* > .rk-tabs .rk-tab[data-state="active"]) { background: var(--chalk); color: var(--felt-deep); }
+  .person > :global(* > .rk-tabs .rk-tab .icon) { display: none; }
+  :global([data-themed="true"]) .person > :global(* > .rk-tabs .rk-tab[data-state="active"]) { background: var(--pg-text); color: var(--pg-bg); --chalk: var(--pg-bg); --felt-raised: var(--pg-text); }
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    .with-clips :global(.rk-tabs) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: auto; }
-    .with-clips :global(.rk-tab) { padding-inline: var(--space-1); font-size: var(--text-xs); }
-    .four-tabs :global(.rk-tab .icon) { display: none; }
+    .with-clips > :global(* > .rk-tabs) { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: auto; }
+    .with-clips > :global(* > .rk-tabs .rk-tab) { padding-inline: var(--space-1); font-size: var(--text-xs); }
   }
   .items { display: grid; gap: var(--space-3); }
-  .games { grid-template-columns: repeat(auto-fit, min(var(--game-tile), (100% - var(--space-3)) / 2)); justify-content: center; }
+  .games { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  @media (max-width: 37.5rem) and (orientation: portrait) { .games { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-height: 31.25rem) and (orientation: landscape) { .games { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
   a { text-decoration: none; color: inherit; }
 </style>

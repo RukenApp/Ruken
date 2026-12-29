@@ -30,7 +30,6 @@ export const POST: RequestHandler = async ({ request, url, locals, getClientAddr
     case "remove": return saved(await service.removeComputer(userId, id));
     case "revoke": return saved(!!id && !!(await service.revoke(viewer, id)).count);
     case "others": await service.revoke(viewer); return saved(true);
-    case "learning": return saved(viewer.ageBand !== "adult" && !!(await service.setLearning(userId, field("on") === "true")).count);
     case "delete": return reply(await service.requestDeletion(userId, viewer.sessionId) === "staff" ? "staff" : "deleting");
     default: {
       const result = await service.credentials(viewer, getClientAddress(), step, field);

@@ -108,3 +108,37 @@ it("shows a retired achievement, marked, only to the people who earned it", asyn
     expect(await shown(userId)).toMatchObject([{ earned: true, retired: true }]);
   });
 });
+
+it("shows the maker's picture only when their page is listed and they are an adult, and the line only beside a longer About", async () => {
+  await request(async () => {
+    const db = database.prisma;
+    const read = async () => {
+      const game = await gamePage(slug, null);
+      if (game.state !== "ready") throw new Error("Missing game");
+      return game;
+    };
+    const { makerUserId: userId, about } = await db.game.findUniqueOrThrow({ where: { id }, select: { makerUserId: true, about: true } });
+    const page = await db.makerPage.findUniqueOrThrow({ where: { userId }, select: { photoKey: true, listed: true } });
+    const { adultOn } = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { adultOn: true } });
+    try {
+      await db.makerPage.update({ where: { userId }, data: { photoKey: "faces/sample.webp", listed: true } });
+      await db.user.update({ where: { id: userId }, data: { adultOn: new Date("2000-01-01") } });
+      expect((await read()).makerPhoto).toBe("/media/faces/sample.webp");
+      await db.makerPage.update({ where: { userId }, data: { listed: false } });
+      expect((await read()).makerPhoto).toBeNull();
+      await db.makerPage.update({ where: { userId }, data: { listed: true } });
+      await db.user.update({ where: { id: userId }, data: { status: "pending_deletion" } });
+      expect((await read()).makerPhoto).toBeNull();
+      await db.user.update({ where: { id: userId }, data: { status: "active", adultOn: new Date("2100-01-01") } });
+      expect((await read()).makerPhoto).toBeNull();
+      await db.game.update({ where: { id }, data: { about: "Something longer." } });
+      expect((await read()).line).toBe(oneLine);
+      await db.game.update({ where: { id }, data: { about: null } });
+      expect((await read()).line).toBeNull();
+    } finally {
+      await db.game.update({ where: { id }, data: { about } });
+      await db.makerPage.update({ where: { userId }, data: page });
+      await db.user.update({ where: { id: userId }, data: { adultOn, status: "active" } });
+    }
+  });
+});
