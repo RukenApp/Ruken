@@ -7,6 +7,11 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+// The app's permanent key, kept off GitHub: a PKCS12 file. Without it the release build stays unsigned, as on GitHub.
+def key = System.getenv("RUKEN_ANDROID_KEY")
+def keyPassword = System.getenv("RUKEN_ANDROID_KEY_PASSWORD")
+if (key && !keyPassword) throw new GradleException("RUKEN_ANDROID_KEY is set, but RUKEN_ANDROID_KEY_PASSWORD isn't.")
+
 android {
     namespace = "io.ruken.app"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -25,8 +30,20 @@ android {
     buildFeatures {
         buildConfig = true
     }
+    if (key) {
+        signingConfigs {
+            ruken {
+                storeFile = new File(key)
+                storeType = "PKCS12"
+                storePassword = keyPassword
+                keyAlias = "ruken"
+                it.keyPassword = keyPassword
+            }
+        }
+    }
     buildTypes {
         release {
+            if (key) signingConfig = signingConfigs.ruken
             minifyEnabled true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }

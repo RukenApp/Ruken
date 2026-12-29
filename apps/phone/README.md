@@ -28,6 +28,15 @@ adb install -r app/build/outputs/apk/debug/app-debug.apk
 
 The app's tests, on the phone or emulator that `adb devices` shows: `scripts/android-tests.sh`. GitHub runs them on `main` and on a full run (`phone` in `ci.yml`).
 
+The app people install is the release build, signed with Ruken's permanent key: a PKCS12 file with the alias `ruken`, kept outside this repository. An app signed with any other key can't update it.
+
+```sh
+pnpm run sync android && cd android      # with no RUKEN_SITE, so it opens ruken.io
+RUKEN_ANDROID_KEY=<file> RUKEN_ANDROID_KEY_PASSWORD=<password> ./gradlew assembleRelease
+```
+
+That makes `app/build/outputs/apk/release/app-release.apk`. Without the key it is `app-release-unsigned.apk`, which no phone installs. Raise `versionCode` for every new one.
+
 On a Mac, for iPhone: `pnpm run sync ios`, then `scripts/iphone-tests.sh`, or open `ios/App/App.xcodeproj` in Xcode.
 
 `RUKEN_SITE=<address> pnpm run sync` makes an app that opens another copy of the site. Sync again without it afterwards.
@@ -37,4 +46,4 @@ On a Mac, for iPhone: `pnpm run sync ios`, then `scripts/iphone-tests.sh`, or op
 - **Alerts** need a Firebase account, and on iPhone a paid Apple one.
 - **`https://ruken.io` links opening by themselves** need ruken.io to name the key the app is signed with. Until then a person can turn it on in Android's settings for Ruken, and `ruken://` links work.
 - **Downloads** (the money statement, press pictures, staff files) do nothing in either app yet: a web view leaves them to the app.
-- **Buying through the stores** is step 12c. **Signing and the stores** are the paid step.
+- **Buying through the stores** is step 12c. **The stores** are the paid step.
