@@ -100,9 +100,9 @@ try {
 
   // A file goes to Downloads, and a second one never over the first.
   const downloads = join(process.env.USERPROFILE!, "Downloads");
-  for (const count of [1, 2]) {
+  for (const names of [["robots.txt"], ["robots (2).txt", "robots.txt"]]) {
     await run(`(() => { const link = document.createElement("a"); link.href = "/robots.txt"; link.download = ""; document.body.append(link); link.click(); })()`, true);
-    await until(`download ${count}`, async () => readdirSync(downloads).filter(name => /^robots.*\.txt$/.test(name)).length === count);
+    await until(names.join(" and "), async () => readdirSync(downloads).filter(name => name.startsWith("robots")).sort().join() === names.join());
   }
   assert.equal(await run("location.pathname"), "/search", "the page went away with the download");
 
