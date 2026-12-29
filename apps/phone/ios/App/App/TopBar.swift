@@ -16,7 +16,7 @@ final class TopBar: ObservableObject {
             if (location.origin === '\(origin)' && innerHeight > innerWidth) {
               const style = document.documentElement.style;
               style.setProperty('--window-top', '\(Int(top.rounded(.up)))px');
-              setTimeout(() => style.removeProperty('--window-top'), 1000);
+              setTimeout(() => style.removeProperty('--window-top'), 2000);
             }
             """, injectionTime: .atDocumentStart, forMainFrameOnly: true)
     }
