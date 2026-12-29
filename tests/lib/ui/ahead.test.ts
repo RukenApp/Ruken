@@ -1,6 +1,6 @@
 // Fetching ahead waits its turn: what the person came for has the network first (/feed's first load).
 import { expect, it } from "bun:test";
-import { ahead } from "../../../src/lib/ui/ahead.ts";
+import { ahead, atFirstSign } from "../../../src/lib/ui/ahead.ts";
 
 function start() {
   const waiting = new Map<number, () => void>();
@@ -60,4 +60,16 @@ it("says on the page that something is still to come, until the last of it is as
   } finally {
     globalThis.document = real;
   }
+});
+
+it("at the first sign of someone there it fetches once, and never after a stop", () => {
+  const on = new EventTarget();
+  let fetched = 0;
+  atFirstSign(() => fetched++, on);
+  expect(fetched).toBe(0);
+  for (const sign of ["scroll", "pointerdown", "scroll"]) on.dispatchEvent(new Event(sign));
+  expect(fetched).toBe(1);
+  atFirstSign(() => fetched++, on)();
+  on.dispatchEvent(new Event("keydown"));
+  expect(fetched).toBe(1);
 });

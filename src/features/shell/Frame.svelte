@@ -78,6 +78,8 @@
   // `own` is a row the page draws itself, which goes with the page when there is no connection.
   const topRow = $derived(page.data.topRow !== false && (now !== "on" || page.data.topRow !== "own"));
   const menu = $derived(page.data.menu !== false);
+  let room = $state(0);
+  const publicPage = $derived(page.data.sideMenu === true);
   const current = $derived(/^\/inbox(\/|$)/.test(page.url.pathname) ? "inbox"
     : /^\/(me|settings)(\/|$)/.test(page.url.pathname) ? "you"
     : /^\/(studio|make)(\/|$)/.test(page.url.pathname) ? "studio" : undefined);
@@ -92,7 +94,7 @@
         "choose",
         "back",
         ...(fullBleed ? (["tabs"] as const) : []),
-        ...(menu || page.data.sideMenu === true ? (["menu-l", "menu-r"] as const) : []),
+        ...(menu || publicPage ? (["menu-l", "menu-r"] as const) : []),
         "help",
       ] as const
     ).map((job) => ({
@@ -191,13 +193,16 @@
   class:bare={!menu}
   class:headless={!topRow}
   class:bleed={fullBleed}
+  style:--notice-room={notice && publicPage ? `${room}px` : undefined}
   data-page=""
   data-state={pageState}
   data-consent-notice={notice ? "open" : "closed"}
   data-errors={services.errors}
   data-analytics={services.analytics}
 >
-  {#if !started}<OpeningScreen />{/if}
+  <!-- A public page is there to read before its script comes, and its links work without it. -->
+  {#if !started && !publicPage}<OpeningScreen />{/if}
+  {#if notice && publicPage}{@render consent()}{/if}
   <div class="content" inert={started && signingIn}>
     {#if fullBleed}{@render children()}{:else}
       <AppShell look="solid">
@@ -230,11 +235,12 @@
   </div>
   <LanguagePicker bind:open={language} />
   {#if started && !notice && account}{@render account()}{/if}
-  {#if notice}
-    <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
-    <ConsentDialog errors={currentConsent().errors} onsaved={saved} onwhole={() => goto(resolve("cookies"))} />
-  {/if}
+  {#if notice && !publicPage}{@render consent()}{/if}
 </div>
+{#snippet consent()}
+  <!-- The address, not the route's id: the id is longer, and the feed loads this file first. -->
+  <ConsentDialog beside={publicPage} bind:room errors={currentConsent().errors} onsaved={saved} onwhole={() => goto(resolve("cookies"))} />
+{/snippet}
 <style>
   .content { display: contents; }
   /* The menu sits at the bottom when upright, so the page keeps clear of it. */

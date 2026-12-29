@@ -2,7 +2,7 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import Icon from "../../../lib/ui/Icon.svelte";
-  import SignInAskCard, { signInAhead } from "../../../lib/ui/SignInAskCard.svelte";
+  import SignInAskCard, { signInAtFirstSign } from "../../../lib/ui/SignInAskCard.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickPublicWords } from "../../../lib/words/public/index.ts";
   import LinkButton from "../LinkButton.svelte";
@@ -12,13 +12,13 @@
   let { pick, signedIn = false, why }: { pick: HomePick; signedIn?: boolean; why?: string } = $props();
   const words = getWords(), w = pickPublicWords(words.locale).home;
   let ask = $state(false);
-  // For a visitor, Play's card comes once the page is in.
-  $effect(() => { if (!signedIn) return signInAhead(); });
+  // For a visitor, Play's card comes at the first move on the page.
+  $effect(() => { if (!signedIn) return signInAtFirstSign(); });
 
   const play = $derived(resolve("/play/[slug]", { slug: pick.slug }));
   const back = $derived("next=" + encodeURIComponent(play));
   // In the game page's own words, which always name the gamepad.
-  const plays = $derived(new Intl.ListFormat(words.locale).format([
+  const plays = $derived(new Intl.ListFormat(words.locale, { style: "narrow" }).format([
     words.gamePage.gamepad,
     ...(pick.controls.includes("touch") ? [words.gamePage.touch] : []),
     ...(pick.controls.includes("keyboard_mouse") ? [words.gamePage.keyboard] : []),
@@ -37,7 +37,7 @@
 <section data-pick={pick.slug}>
   <h2>{pick.today ? w.today : w.pick}</h2>
   <div class="game">
-    <div class="clip"><PickClip clip={pick.clip} name={pick.name} /></div>
+    <div class="clip"><PickClip clip={pick.clip} shape={pick.shape} name={pick.name} /></div>
     <div class="info">
       <h3>{pick.name}</h3>
       <p class="line">{pick.line}</p>

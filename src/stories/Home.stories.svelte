@@ -17,7 +17,7 @@
   // What the page at `/` passes.
   const page = { games: rukenGameTiles("en"), choose: "/how-we-choose", makers: "/for-makers" };
   const pick: HomePick = {
-    slug: "floor-fifty", name: "Floor Fifty", line: "Bounce higher, race together.", maker: "mcthaydt", today: true,
+    slug: "floor-fifty", name: "Floor Fifty", line: "Bounce higher, race together.", maker: "mcthaydt", today: true, shape: 1280 / 648,
     clip: { poster: widePoster, files: [{ size: 240, url: wide240 }, { size: 360, url: wide360 }] },
     controls: ["gamepad"], stills: [],
   };

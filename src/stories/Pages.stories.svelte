@@ -76,6 +76,7 @@
 
 <Story asChild name="CookiesNotice, with Language"><Stage clip><ConsentDialog onsaved={() => {}} onwhole={() => {}} /></Stage></Story>
 <Story asChild name="CookiesNotice, asked once more"><Stage clip><ConsentDialog errors onsaved={() => {}} onwhole={() => {}} /></Stage></Story>
+<Story asChild name="CookiesNotice, beside a public page"><main><PublicFrame path="/no-such-place" next="/feed" signedIn={false}><ErrorPage status={404} onhome={() => {}} /></PublicFrame><ConsentDialog beside onsaved={() => {}} onwhole={() => {}} /></main></Story>
 <Story asChild name="OpeningScreen, opening" tags={["display"]}><OpeningScreen state="opening" /></Story>
 <Story asChild name="OpeningScreen, failed"><OpeningScreen state="failed" onretry={() => {}} /></Story>
 <Story asChild name="ParentAnswerPage, ask"><ParentAnswerPage details={teen} {answer} /></Story>

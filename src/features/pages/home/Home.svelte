@@ -91,7 +91,7 @@
   header { display: grid; grid-template-columns: minmax(0, 1fr) min(21.25rem, 40%); gap: var(--space-5) var(--space-6); align-items: end; }
   header > :global(a) { justify-self: start; min-height: 4rem; font-size: 1.375rem; }
   .say { display: grid; justify-items: start; gap: var(--space-1); }
-  .big { color: var(--pay-light); font: var(--weight-text) 1.625rem / 1.18 var(--font-display); }
+  .big { text-wrap: balance; color: var(--pay-light); font: var(--weight-text) 1.625rem / 1.18 var(--font-display); }
   .go { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--target-small); color: var(--pay-light); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); text-underline-offset: var(--space-1); }
 
   .good { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); align-items: center; gap: var(--space-5) var(--space-7); padding: var(--space-7); border-radius: var(--radius-card); background: var(--felt-raised); }
@@ -122,6 +122,10 @@
     header > :global(a) { min-height: var(--target); font-size: 1.1875rem; }
     .big { font-size: 1.25rem; }
   }
+  /* An upright tablet's three prices stand close together, and each keeps to one line. */
+  @media (min-width: 37.5625rem) and (max-width: 62.49rem) and (orientation: portrait) {
+    .cost b { font-size: 1.5rem; }
+  }
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .go { display: none; }
   }
@@ -137,5 +141,11 @@
   /* A short phone has no room for these above Play. The page says both again further down. */
   @media (max-width: 37.5rem) and (max-height: 46rem) and (orientation: portrait) {
     .none, .go { display: none; }
+  }
+  /* Longer words take a line more, so they are smaller where Play would go off the first screen. */
+  @media (max-width: 37.5rem) and (max-height: 46rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+    header:not(:lang(en)) { gap: var(--space-2) var(--space-5); margin-bottom: calc(var(--space-4) - var(--site-gap)); }
+    h1:not(:lang(en)) { font-size: 1.625rem; }
+    .big:not(:lang(en)) { font-size: var(--text-md); }
   }
 </style>

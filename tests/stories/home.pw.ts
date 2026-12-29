@@ -99,6 +99,18 @@ test("the clip starts by itself without its sound, and Pause stops it", async ({
   await expect(video).toHaveJSProperty("paused", true);
 });
 
+test("the clip shows its picture without the bars it was filmed with, and its controls stay whole", async ({ page }) => {
+  for (const size of SIZES) {
+    await open(page, "picked-today", size);
+    await expect(clip(page)).toHaveAttribute("data-clip", "player");
+    const box = (await clip(page).boundingBox())!, video = (await clip(page).locator("video").boundingBox())!;
+    expect(box.width / box.height).toBeCloseTo(1280 / 648, 1);
+    expect(video.height).toBeCloseTo(box.height, 0);
+    const pause = (await clip(page).getByRole("button", { name: "Pause" }).boundingBox())!;
+    expect(pause.y + pause.height).toBeLessThan(box.y + box.height);
+  }
+});
+
 test("with less motion the clip waits for a press, and nothing moves on the page when it comes", async ({ page }) => {
   const videos: string[] = [];
   page.on("request", (request) => { if (request.url().includes(".mp4")) videos.push(request.url()); });
