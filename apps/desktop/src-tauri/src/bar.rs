@@ -14,9 +14,9 @@ pub fn dress<'a>(window: WebviewWindowBuilder<'a, Wry, AppHandle>) -> WebviewWin
 }
 
 #[cfg(target_os = "macos")]
-pub use mac::{height, hold, lay, look, page};
+pub use mac::{height, lay, look, page};
 #[cfg(not(target_os = "macos"))]
-pub use painted::{height, hold, lay, look, page};
+pub use painted::{height, lay, look, page};
 
 /// The bar of a Mac: see-through, and Ruken's page is told how much of its top the buttons need.
 #[cfg(target_os = "macos")]
@@ -26,12 +26,10 @@ mod mac {
     use objc2::{define_class, msg_send, MainThreadMarker, MainThreadOnly};
     use objc2_app_kit::{NSApplication, NSAutoresizingMaskOptions, NSEvent, NSView, NSWindow, NSWindowOrderingMode, NSWindowStyleMask};
     use objc2_foundation::{ns_string, NSPoint, NSRect, NSSize, NSUserDefaults};
-    use std::cell::{Cell, OnceCell, RefCell};
+    use std::cell::{Cell, OnceCell};
     use std::time::{Duration, Instant};
-    use tauri::{Url, Webview, WebviewWindow};
+    use tauri::{Webview, WebviewWindow};
 
-    /// How long a page may take to leave a screen it fills.
-    const LEAVING: Duration = Duration::from_secs(5);
     /// How long a view may be nowhere before it is brought back. WebKit hands it back by itself in less.
     const LOST: Duration = Duration::from_secs(3);
 
@@ -79,8 +77,6 @@ mod mac {
         own: Cell<bool>,
         /// How much the bar covered when the page was last fitted to it.
         covered: Cell<f64>,
-        /// Where the window goes once its page no longer fills the screen.
-        held: RefCell<Option<(Url, Instant)>>,
         /// Since when the page's view has been nowhere to be seen.
         lost: Cell<Option<Instant>>,
     }
@@ -116,7 +112,7 @@ mod mac {
         let handle: Retained<Handle> = unsafe { msg_send![Handle::alloc(main), initWithFrame: frame] };
         handle.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable | below);
         view.addSubview(&handle);
-        BAR.with(|bar| bar.set(Bar { handle, page, height, own: Cell::new(true), covered: Cell::new(0.0), held: RefCell::new(None), lost: Cell::new(None) }).ok());
+        BAR.with(|bar| bar.set(Bar { handle, page, height, own: Cell::new(true), covered: Cell::new(0.0), lost: Cell::new(None) }).ok());
         look(window);
     }
 
@@ -134,7 +130,6 @@ mod mac {
         BAR.with(|bar| {
             let Some(bar) = bar.get() else { return };
             bring_back(window, bar);
-            go_on(window, bar);
             let covered = covers(window, bar);
             if covered == bar.covered.get() {
                 // Its view may only just be back from filling the screen.
@@ -146,42 +141,15 @@ mod mac {
         });
     }
 
-    /// Whether a way to another site has to wait. While a page fills the screen itself, WebKit has its view in a window of its own, and one
-    /// that goes to another site from there never gives it back: Ruken's window stays empty. So the page leaves the screen first.
-    pub fn hold(window: &WebviewWindow, to: &Url) -> bool {
-        BAR.with(|bar| {
-            let Some(bar) = bar.get().filter(|bar| !home(bar)) else { return false };
-            let mut held = bar.held.borrow_mut();
-            // It didn't leave in time, so `go_on` sends it all the same.
-            if held.as_ref().is_some_and(|(url, since)| url == to && since.elapsed() >= LEAVING) {
-                *held = None;
-                return false;
-            }
-            *held = Some((to.clone(), Instant::now()));
-            let _ = window.eval("document.exitFullscreen?.()?.catch(() => {})");
-            true
-        })
-    }
-
-    /// Sends the window where it was going when `hold` stopped it.
-    fn go_on(window: &WebviewWindow, bar: &Bar) {
-        let next = bar.held.borrow().clone();
-        let Some((url, since)) = next else { return };
-        if home(bar) {
-            bar.held.replace(None);
-        } else if since.elapsed() < LEAVING {
-            return;
-        }
-        let _ = window.navigate(url);
-    }
-
     /// Whether the page's view is in Ruken's own window.
     fn home(bar: &Bar) -> bool {
         // SAFETY: both are live views, asked in the main thread.
         unsafe { bar.page.superview() == bar.handle.superview() }
     }
 
-    /// Takes back a view that WebKit left in a window that is gone.
+    /// Takes back a view that WebKit left in a window that is gone. While a page fills the screen itself, WebKit has its view in a window of
+    /// its own, and a page that goes to another site from there never gives it back. The page leaves the screen first (page.js), but only a
+    /// newer web view tells it in time.
     fn bring_back(window: &WebviewWindow, bar: &Bar) {
         // Nothing shows of an app that is hidden, and it is all still there.
         let hidden = MainThreadMarker::new().is_none_or(|main| NSApplication::sharedApplication(main).isHidden());
@@ -243,16 +211,13 @@ fn room(height: f64) -> String {
 
 #[cfg(not(target_os = "macos"))]
 mod painted {
-    use tauri::{Url, WebviewWindow};
+    use tauri::WebviewWindow;
 
     pub fn height() -> f64 {
         0.0
     }
     pub fn page(_: &WebviewWindow, _own: bool) {}
     pub fn look(_: &WebviewWindow) {}
-    pub fn hold(_: &WebviewWindow, _: &Url) -> bool {
-        false
-    }
 
     /// Windows 11 lets an app colour its bar. Windows 10 says no, and keeps the dark one.
     #[cfg(windows)]

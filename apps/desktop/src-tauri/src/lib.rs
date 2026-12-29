@@ -124,8 +124,8 @@ fn open_window(app: &AppHandle, site: &Site, first: Url, key: &str) -> tauri::Re
             if going.place(url) == Place::Ruken {
                 way.state::<Way>().now().send(url, Instant::now());
             }
-            // Only a page that stays: a frame's address comes here too, and a game's may change while it fills the screen.
-            !(going.place(url) == Place::ThereAndBack && way.get_webview_window(WINDOW).is_some_and(|window| bar::hold(&window, url)))
+            // The address may be a game's frame's, so nothing here may ever send the window there.
+            true
         })
         // A page has begun in the window itself. A frame's page never comes through here, so a game or a stream isn't stopped.
         .on_page_load(move |window, page| {

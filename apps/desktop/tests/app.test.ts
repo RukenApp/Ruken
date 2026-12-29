@@ -240,6 +240,24 @@ test("a page that fills the screen keeps no room for the window's bar", { timeou
   assert.equal(await inPage("return " + room), "28px");
 });
 
+test("a page leaves the screen it fills before it goes, and a game's frame takes the window nowhere", { timeout: LONG }, async () => {
+  const before = outside().length;
+  await press("document.documentElement.requestFullscreen()");
+  await until("full screen", () => inPage("return !!document.fullscreenElement"));
+  for (const address of ["https://verify.didit.me/", "https://github.com/login"])
+    await inPage(`const frame = document.createElement("iframe"); frame.src = ${JSON.stringify(address)}; document.body.append(frame)`);
+  await new Promise(done => setTimeout(done, 1_500));
+  assert.equal(await inPage("return location.pathname + location.search + !!document.fullscreenElement"), "/feed?tab=freshtrue");
+  assert.equal(outside().length, before);
+  if (await inPage("return !('navigation' in window)")) return void await inPage("await document.exitFullscreen()");
+  await inPage(`const leaves = document.exitFullscreen.bind(document); document.exitFullscreen = () => { sessionStorage.setItem("left", "first"); return leaves(); }`);
+  await leave(`location.assign("/feed?tab=left")`);
+  await at("/feed?tab=left");
+  assert.equal(await inPage("return sessionStorage.getItem('left')"), "first");
+  await leave(`location.assign("/feed?tab=fresh")`);
+  await at("/feed?tab=fresh");
+});
+
 test("a file goes to Downloads and never over another", { timeout: LONG }, async () => {
   for (const names of [["june.csv"], ["june (2).csv", "june.csv"]]) {
     await inPage(`const link = document.createElement("a"); link.href = "/file"; link.download = ""; document.body.append(link); link.click()`);

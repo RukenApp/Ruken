@@ -75,6 +75,15 @@
     };
   }
 
+  // A page that fills a Mac's screen leaves it before it goes, or the window can stay empty (`bring_back` in bar.rs). A game's frame has a
+  // `navigation` of its own, so where a game goes is never heard here.
+  window.navigation?.addEventListener("navigate", event => {
+    const { destination, navigationType } = event;
+    if (!document.fullscreenElement || !event.cancelable || destination.sameDocument || event.downloadRequest !== null || event.formData || navigationType === "traverse" || navigationType === "reload") return;
+    event.preventDefault();
+    document.exitFullscreen().catch(() => {}).then(() => navigationType === "replace" ? location.replace(destination.url) : location.assign(destination.url));
+  });
+
   // A page, a game or a film that fills the screen itself, as Play's Full screen does, has no bar over it. The window doesn't hear of that.
   // Last, as an old Mac's web view can't do it.
   const filled = new CSSStyleSheet();
