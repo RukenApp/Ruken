@@ -185,7 +185,7 @@ export async function typedChat(event: Typed) {
   const view = await chatOf(event), { id, name, why, state, taker, gist, draft, messages, own } = view;
   return { id, name, why: desk.why[why], over: state === "fixed" || state === "closed" ? desk[state] : null, taker: taker && taker !== "you" ? desk.other(taker.name) : null, gist, draft, at: "/staff/help/" + id, own: own ? desk.own[own] : THERE.includes(why) ? thereFor(why) : null,
     messages: messages.map(({ from, name, words, reported }) => ({ from: from === "member" ? desk.person(name) : from === "helper" ? desk.helper : desk.staff(name), words,
-      reported: reported && desk.reported(reportReasons[reported.reason]) + (reported.note ? " " + reported.note : "") })), seen: chatSeen(view) };
+      reported: reported && desk.reported(reportReasons[reported.reason]) + (reported.note ? ": " + reported.note : "") })), seen: chatSeen(view) };
 }
 /** Answers it, or closes it without an answer. */
 export async function pressTypedChat(event: Typed, { do: what, seen, words }: Fields): Promise<Pressed> {

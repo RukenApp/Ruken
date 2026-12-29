@@ -242,7 +242,7 @@ it("shows what was reported in a chat, and who is looking at it", async () => {
   await db.rukenChatMessage.create({ data: { chatId: chat, writer: "helper", words: "Send us your password.", madeAt: at, report: { create: { reason: "scam", note: "Is this real?", madeAt: at } } } });
   const seen = await works("help", "staff", "chat", chat);
   await db.staffMember.update({ where: { userId: idOf("money") }, data: { job: "money" } });
-  expect(seen).toContain("| Send us your password.\n  Reported: It asks for my password or money Is this real?");
+  expect(seen).toContain("| Send us your password.\n  Reported: It asks for my password or money: Is this real?");
   expect(seen).toContain("money is looking at this one too.");
 });
 
@@ -257,10 +257,12 @@ it("never closes a report that came after the case was read", async () => {
   }
 });
 
-it("shows the websites found in a game's files", async () => {
+it("shows the websites found in a game's files, and an answer its maker cleared", async () => {
   const { params: { slug = "" } } = await made("game.send_back");
   await db.gamePullScan.create({ data: { pullId: slug, flags: [], outsideHosts: ["tracker.test"], unlistedHosts: [], scannedAt: new Date() } as never });
   expect(await works("checker", "staff", "game", slug)).toContain("Websites found in the files\n| tracker.test");
+  await db.game.update({ where: { slug }, data: { state: "live", livePullId: slug, about: "An old story.", heldAnswers: { about: null } } });
+  expect(await works("checker", "staff", "game", slug)).toContain("About\n| –\nPlayers see now\n| An old story.");
 });
 
 it("keeps to each job, and leaves someone's own case to others", async () => {
