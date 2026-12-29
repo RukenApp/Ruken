@@ -3,7 +3,15 @@
 const WAIT = 8_000;
 const app = window.rukenApp;
 /** A language and the letters it is written in, as src/lib/words/languages.ts matches them. */
-const written = tag => { const { language, script } = new Intl.Locale(tag).maximize(); return language + "-" + script; };
+const written = tag => {
+  try {
+    const { language, script } = new Intl.Locale(tag).maximize();
+    return language + "-" + script;
+  } catch {
+    // A Linux computer can name one that isn't a language to a browser, such as `sr-RS@latin`.
+    return null;
+  }
+};
 const have = Object.keys(window.WORDS);
 const language = navigator.languages.map(tag => have.find(one => one === tag) ?? have.find(one => written(one) === written(tag))).find(Boolean) ?? "en";
 const words = window.WORDS[language];

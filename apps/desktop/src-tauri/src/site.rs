@@ -7,13 +7,8 @@ const RUKEN: &str = "https://ruken.io";
 /// Pages of others that Ruken sends someone to and gets them back from, with their sign-in. In another browser they would come back signed out.
 pub const THERE_AND_BACK: [&str; 2] = ["didit.me", "github.com"];
 
-/// Whether a page of theirs is one Ruken sends someone to. A maker's link to their own GitHub, through /out/ or not, is a page like any
-/// other. Where the sign-in leads after that is GitHub's to say.
-fn begins(url: &Url) -> bool {
-    let github = url.host_str().is_some_and(|host| host == "github.com" || host.ends_with(".github.com"));
-    let path: Vec<_> = url.path_segments().into_iter().flatten().collect();
-    !github || matches!(path[..], ["login" | "sessions", ..] | ["apps", _, "installations", ..] | ["settings", "installations", ..] | ["organizations", _, "settings", "installations", ..])
-}
+/// The page of Ruken's that sends someone to GitHub to connect it.
+const CONNECT: &str = "/make/github";
 
 /// What the person's own computer may be asked to open.
 const OUTSIDE: [&str; 5] = ["https", "http", "mailto", "sms", "tel"];
@@ -110,11 +105,13 @@ pub struct Trail {
     through: bool,
     /// When a page of Ruken's was sent for that hasn't begun yet.
     sent: Option<Instant>,
+    /// The page sent for is the one that connects GitHub. A maker's link to their own GitHub, through /out/ or not, is a page like any other.
+    connecting: bool,
 }
 
 impl Trail {
     pub fn new(home: Url) -> Self {
-        Self { last: home.clone(), home, wanted: None, left: 0, through: false, sent: None }
+        Self { last: home.clone(), home, wanted: None, left: 0, through: false, sent: None, connecting: false }
     }
 
     pub fn want(&mut self, url: Url) {
@@ -131,8 +128,9 @@ impl Trail {
     }
 
     /// A page of Ruken's is sent for. If it can't be fetched, a Mac keeps the page before it and says nothing.
-    pub fn send(&mut self, now: Instant) {
+    pub fn send(&mut self, url: &Url, now: Instant) {
         self.sent = Some(now);
+        self.connecting = url.path() == CONNECT;
     }
 
     /// Whether the page that stands may only be there because the next one didn't come.
@@ -144,8 +142,11 @@ impl Trail {
     pub fn may_stay(&mut self, place: &Place, url: &Url) -> bool {
         self.sent = None;
         match place {
-            Place::Ruken => self.through = false,
-            Place::ThereAndBack => self.through |= begins(url),
+            Place::Ruken => (self.through, self.connecting) = (false, false),
+            Place::ThereAndBack => {
+                let github = url.host_str().is_some_and(|host| host == "github.com" || host.ends_with(".github.com"));
+                self.through |= !github || self.connecting;
+            }
             Place::App => {}
             Place::Elsewhere => return false,
         }
@@ -256,21 +257,23 @@ mod tests {
     }
 
     #[test]
-    fn github_stays_only_on_the_way_through_it() {
-        let mut trail = Trail::new(Url::parse(RUKEN).unwrap());
-        let mut stays = |address: &str| trail.may_stay(&place(address), &Url::parse(address).unwrap());
-        for away in ["https://github.com/fern", "https://github.com/fern/moss-runner", "https://github.com/", "https://github.com/apps/ruken", "https://gist.github.com/fern"] {
-            assert!(!stays(away), "{away}");
+    fn github_stays_only_for_someone_who_connects_it() {
+        let url = |address: &str| Url::parse(address).unwrap();
+        let mut trail = Trail::new(url(RUKEN));
+        let stays = |trail: &mut Trail, address: &str| trail.may_stay(&place(address), &url(address));
+        for from in ["https://ruken.io/out/7", "https://ruken.io/@fern", "https://ruken.io/make/github-guide"] {
+            trail.send(&url(from), Instant::now());
+            for away in ["https://github.com/fern", "https://github.com/apps/other/installations/new", "https://github.com/login"] {
+                assert!(!stays(&mut trail, away), "{away} from {from}");
+            }
         }
-        let begins = ["https://github.com/login/oauth/authorize?client_id=x", "https://github.com/login?return_to=x", "https://github.com/apps/ruken/installations/new", "https://github.com/settings/installations/7", "https://github.com/organizations/fern/settings/installations/7"];
-        for begin in begins {
-            assert!(stays(begin), "{begin}");
-            assert!(stays("https://github.com/account_verifications"), "where GitHub leads from {begin}");
-            assert!(stays("https://ruken.io/make/github/back"));
-            assert!(!stays("https://github.com/fern"), "after {begin}");
+        trail.send(&url("https://ruken.io/make/github?game=moss&install=1"), Instant::now());
+        for on in ["https://github.com/login?return_to=x", "https://github.com/account_verifications", "https://ruken.io/make/github/back"] {
+            assert!(stays(&mut trail, on), "{on}");
         }
-        assert!(stays("https://verification.didit.me/session/1"));
-        assert!(!stays("https://example.org/"));
+        assert!(!stays(&mut trail, "https://github.com/fern"), "it was over");
+        assert!(stays(&mut trail, "https://verification.didit.me/session/1"));
+        assert!(!stays(&mut trail, "https://example.org/"));
     }
 
     #[test]
@@ -279,10 +282,10 @@ mod tests {
         let at = |seconds| start + Duration::from_secs(seconds);
         let mut trail = Trail::new(home.clone());
         assert!(!trail.leaving(at(0)));
-        trail.send(at(0));
+        trail.send(&home, at(0));
         assert!(trail.leaving(at(7)));
         assert!(!trail.leaving(at(8)));
-        trail.send(at(10));
+        trail.send(&home, at(10));
         trail.may_stay(&Place::Ruken, &home);
         assert!(!trail.leaving(at(11)), "the next page came");
     }
