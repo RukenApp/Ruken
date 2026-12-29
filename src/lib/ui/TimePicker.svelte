@@ -39,7 +39,7 @@
 <style>
   .field { display: grid; gap: var(--space-2); width: 100%; margin: 0; padding: 0; border: 0; min-width: 0; }
   .label { padding: 0; margin-bottom: var(--space-2); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
-  .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+  .three { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(max-content, 1fr); gap: var(--space-2); }
   /* On an upright phone AM or PM takes its own row, so every list shows its whole word. */
   @media (max-width: 37.5rem) and (orientation: portrait) { .three { grid-template-columns: 1fr 1fr; } .three > :global(:last-child) { grid-column: 1 / -1; } }
 </style>

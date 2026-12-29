@@ -18,7 +18,7 @@
 </script>
 
 <PageHead title={copy.title} description={copy.short[0]} path="/cookies" />
-<LongRead title={copy.title} {changed} short={copy.short} parts={cookieParts(words)}>
+<LongRead lang={words.locale} title={copy.title} {changed} short={copy.short} parts={cookieParts(words)}>
   {#snippet more(id: string)}
     {#if id === "choices"}<CookieChoices start={data.consent} />{/if}
   {/snippet}

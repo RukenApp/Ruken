@@ -79,6 +79,8 @@
   .review { display: grid; gap: var(--space-2); padding: var(--space-3) 0; border-top: var(--thin-line) solid var(--wash); color: var(--chalk); }
   .top { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
   .top b { flex: 1; min-width: 0; overflow: hidden; font: var(--weight-strong) var(--text-md) / 1.2 var(--font-text); text-overflow: ellipsis; white-space: nowrap; }
+  /* A name is cut short, our own words aren't. */
+  [data-state="own"] .top b { white-space: normal; }
   p { margin: 0; }
   .when { color: var(--sage); font: var(--weight-text) var(--text-xs) / 1.3 var(--font-text); }
   .words { font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); overflow-wrap: anywhere; }

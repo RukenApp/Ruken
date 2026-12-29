@@ -157,6 +157,9 @@
     .row + .row { padding-top: var(--space-1); }
     .row :global(.button) { font-size: var(--text-sm); }
   }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .row:not(:lang(en)) { grid-template-columns: minmax(0, 1fr) repeat(2, 33%); }
+  }
   /* Sideways the small line stands beside the name, so the rows and Report fit under each other. */
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .row :global(.button), .foot :global(.button) { min-height: var(--feed-round-compact); }

@@ -18,8 +18,8 @@ test("a clip that is watched and played from is counted, and what brought the pl
     const slug = "test-orbit-hop";
     await selectClip(page, slug);
     const poster = await current.locator("video").getAttribute("poster");
-    // Three seconds of the clip really play before Play is pressed. This one is that long, so it starts over. One that stops says how
-    // it stood, before the browser goes and takes that with it.
+    // Three seconds of the clip really play before Play is pressed. One that stops says how it stood, before the
+    // browser goes and takes that with it.
     const video = current.locator("video");
     await video.evaluate((clip: HTMLVideoElement) => {
       const from = performance.now();

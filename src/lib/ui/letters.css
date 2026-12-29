@@ -1,0 +1,25 @@
+/* Letters our two fonts don't hold, and where their lines break (plan, Slice 11.6 D). Young Serif and Schibsted Grotesk are
+   Latin alone, so Japanese, Korean and Chinese come from the device, in the set drawn for that language: the same character
+   is drawn another way in each. Titles take the plain letters too, as few devices have a serif for them. Russian needs
+   nothing here: Georgia and the device's own font hold it. Latin letters and numbers keep our fonts. */
+:root:lang(ja) {
+  --letters: "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
+  line-break: strict;
+  /* Between phrases, where a browser can tell them apart. Others go on breaking between any two characters. */
+  word-break: auto-phrase;
+}
+:root:lang(ko) {
+  --letters: "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", "Noto Sans CJK KR", sans-serif;
+  /* Korean has spaces, so a line breaks at them, not inside a word. */
+  word-break: keep-all;
+}
+:root:lang(zh) {
+  --letters: "PingFang SC", "Microsoft YaHei", "Noto Sans SC", "Noto Sans CJK SC", sans-serif;
+  line-break: strict;
+}
+:root:is(:lang(ja), :lang(ko), :lang(zh)) {
+  --font-display: "Ruken Digits", "Young Serif", var(--letters);
+  --font-text: "Schibsted Grotesk", var(--letters);
+  /* A word too long for its line still breaks. */
+  overflow-wrap: break-word;
+}

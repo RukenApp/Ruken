@@ -10,13 +10,11 @@
   import Chips from "../../lib/ui/Chips.svelte";
   import Icon from "../../lib/ui/Icon.svelte";
   import { pickSiteWords } from "../../lib/words/site/index.ts";
-  import { getWords } from "../../lib/ui/words.ts";
   import type { Part } from "./long-read.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  const words = pickSiteWords(getWords().locale);
-
   let {
+    lang,
     title,
     changed,
     intro,
@@ -25,6 +23,8 @@
     more,
     draft,
   }: {
+    /** The language of the words handed in. The page's own few words are in it too, so a page is all in one. */
+    lang: string;
     title: string;
     /** The day the page last changed, already written the person's way. */
     changed: string;
@@ -36,6 +36,8 @@
     more?: Snippet<[string]>;
   } = $props();
 
+  // svelte-ignore state_referenced_locally
+  const words = pickSiteWords(lang);
   const SHORT = "short";
   const chips = $derived([{ value: SHORT, label: words.longRead.shortVersion }, ...parts.filter(part => part.inContents !== false).map((part) => ({ value: part.id, label: part.title }))]);
   let picked = $state<string[]>([SHORT]);
@@ -56,7 +58,7 @@
   }
 </script>
 
-<div class="long-read" data-state="ready">
+<div class="long-read" {lang} data-state="ready">
   <nav class="jump" class:open aria-label={words.longRead.onThisPage} data-state={open ? "open" : "shut"}>
     <b class="jump-title">{words.longRead.onThisPage}</b>
     <span class="fold">

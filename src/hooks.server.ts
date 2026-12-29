@@ -18,6 +18,7 @@ import { CONSENT_COOKIE, readConsent } from "./features/shell/consent.ts";
 import { environmentOf, cacheHandles, sentryOptions } from "./features/shell/errors.ts";
 import { httpsAddress, isPublicHost, publicAddress, unlisted } from "./features/shell/host.ts";
 import { languageOfRequest } from "./features/shell/languages.ts";
+import { speak } from "./lib/words/every.ts";
 import { oldAddress } from "./features/shell/old-addresses.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
 import { databasePerRequest } from "./lib/server/db.ts";
@@ -167,10 +168,12 @@ function moved(location: string) {
   return new Response(null, { status: 308, headers: { location } });
 }
 
-const serve: Handle = ({ event, resolve }) => {
+const serve: Handle = async ({ event, resolve }) => {
   const { root, client, afterAnswer } = rootOf(event.url.origin, environmentOf(event.url.hostname) === "production");
   const location = publicAddress(event.url, event.request.method, event.route.id, root.play.siteOrigin);
   if (location) return moved(location);
+  // Whatever answers this request can say it in the person's language from here on.
+  await speak(languageOfRequest(event.request, event.cookies));
   event.locals.root = root;
   const scope = databasePerRequest(client, afterAnswer, historyOpen(root));
   // A reset can check money history after the response has closed its database connection.

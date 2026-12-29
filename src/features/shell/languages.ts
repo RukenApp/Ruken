@@ -1,9 +1,9 @@
-import "../../lib/words/every.ts";
+import { spoken } from "../../lib/words/every.ts";
 import { languageFor } from "../../lib/words/languages.ts";
 
 /** The language a request is answered in: the one picked on the Language card, else the first the browser asks for that Ruken has. */
 export function languageOfRequest(request: Request, cookies: { get(name: string): string | undefined }): string {
-  return languageFor(askedLanguages(request, cookies));
+  return languageFor(askedLanguages(request, cookies), spoken);
 }
 
 /** Every language someone asks for, best first, also those Ruken doesn't have: a maker's game can. */

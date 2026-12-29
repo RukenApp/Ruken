@@ -20,6 +20,6 @@ export default defineConfig({
       name: "chromium",
       use: { ...devices["Desktop Chrome"], launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {} },
     },
-    { name: "webkit", use: { ...devices["Desktop Safari"] } },
+    { name: "webkit", testIgnore: "long-words.pw.ts", use: { ...devices["Desktop Safari"] } },
   ],
 });

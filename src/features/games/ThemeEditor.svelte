@@ -235,7 +235,7 @@
   .body :global(.button.plain[aria-pressed="true"]) { background: var(--felt-raised); }
   .body :global(.button.plain > span) { flex: 1; text-align: left; }
   .sample { font-size: var(--text-lg); }
-  small { max-width: 48%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; color: var(--sage); font: var(--weight-text) var(--text-sm)/var(--line-tight) var(--font-text); }
+  small { max-width: 48%; overflow-wrap: anywhere; text-align: right; color: var(--sage); font: var(--weight-text) var(--text-sm)/var(--line-tight) var(--font-text); }
   .sets :global(.button) { padding: var(--space-1); min-height: var(--target-small); border-radius: var(--radius-chip); }
   .sets :global(.button[aria-pressed="true"]) { box-shadow: inset 0 0 0 var(--ring-width) var(--chalk); }
   .swatch { display: grid; width: 100%; grid-template-columns: repeat(4, 1fr); overflow: hidden; border-radius: var(--radius-chip); height: var(--face-small); }
@@ -267,7 +267,7 @@
     .body > :global(:not(.button.plain)) { grid-column: 1 / -1; }
     .body :global(.button.plain) { min-height: var(--target); padding: var(--space-1); font-size: var(--text-sm); }
     .body :global(.button.plain:has(small)) { display: grid; grid-template-columns: 1fr auto; gap: 0; text-align: left; }
-    .body :global(.button.plain > small) { grid-column: 1; max-width: 100%; }
+    .body :global(.button.plain > small) { grid-column: 1; max-width: 100%; text-align: left; }
     .body :global(.button.plain:has(small) .icon) { grid-column: 2; grid-row: 1 / 3; }
     .body :global(.button.plain > i) { flex: none; }
     .body :global(.button.plain > span) { overflow-wrap: anywhere; }

@@ -53,5 +53,6 @@
   .clips :global(a.row) { color: var(--pg-text); }
   .clips :global(a.row .line) { color: var(--pg-soft); }
   .grid :global(a.game), .grid :global(a.game .words span) { color: var(--pg-text); }
+  .grid:not(:lang(en)) :global(a.game .words span) { white-space: normal; }
   .placeholder { color: var(--chalk); }
 </style>

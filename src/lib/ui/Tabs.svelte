@@ -49,4 +49,11 @@
   @media (max-height: 31.25rem) and (orientation: landscape), (orientation: landscape) and (max-width: 44rem), (min-width: 37.5625rem) and (max-width: 44rem) {
     :global(.rk-tabs.rk-glass .rk-tab) {font-size:var(--text-sm)}
   }
+  /* Other languages have longer words. Equal parts too, until one needs more of the row than its share, or a second row. Over a clip
+     the row stays one row, so a name of two words may take two lines. */
+  :global(.rk-tabs:not(.rk-glass):not(:lang(en))) { display: flex; flex-wrap: wrap; }
+  :global(.rk-tab:not(:lang(en))) { flex: 1 1 0; min-width: min-content; }
+  :global(.rk-tabs.rk-glass:not(:lang(en))) { grid-template-columns: repeat(var(--count), minmax(min-content, 1fr)); }
+  :global(.rk-tabs.rk-glass .rk-tab:not(:lang(en))) { min-width: 0; padding-inline: var(--thin-line); white-space: normal; }
+  :global(.rk-tabs.rk-glass .rk-tab:not(:lang(en))) span { white-space: normal; }
 </style>

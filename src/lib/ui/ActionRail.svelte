@@ -81,10 +81,13 @@
   .on[data-action="repost"] { color: var(--pay-light); }
   .item[aria-busy="true"] .round { opacity: .65; }
   .count { background: var(--count-fill); padding: var(--thin-line) var(--space-1); border-radius: var(--radius-small); font: var(--weight-strong) var(--text-sm) / 1 var(--font-text); text-shadow: var(--glass-ink); }
+  /* A longer word reaches past its button on both sides, so the rail stays as wide as its buttons. */
+  .count:not(:lang(en)) { margin-inline: calc(-1 * var(--space-3)); }
   .failed .round { box-shadow: inset 0 0 0 var(--line) var(--coral); }
   @media (max-height: 31.25rem) and (orientation: landscape),
          (min-width: 68.75rem) and (min-height: 37.5rem) {
     .rail { flex-direction: row; align-items: flex-end; }
+    .count:not(:lang(en)) { margin-inline: 0; }
   }
   .more { display: none; }
   .rail:has(.extra) { gap: var(--feed-rail-gap); }

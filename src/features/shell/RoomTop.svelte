@@ -32,7 +32,7 @@
 <header class="top" class:clear data-room-top data-state={href || onback ? "back" : "named"} {inert}>
   {#if href}
     <a href={resolve(href as "/make")} aria-label={say ?? (before ? before + " · " + label : undefined)} data-sveltekit-reload={reload || undefined}>
-      <span class="mark"><Icon name="back" /></span><span class="where">{#if before}<span class="before">{before} · </span>{/if}{label}</span>
+      <span class="mark"><Icon name="back" /></span><span class="where">{#if before}<span class="before">{before + " · "}</span>{/if}{label}</span>
     </a>
   {:else}
     {#if onback}<IconButton icon="back" label={say ?? label} onclick={onback} />{/if}
@@ -54,6 +54,8 @@
   .mark { display: grid; place-items: center; flex: none; width: var(--target); height: var(--target); border-radius: var(--radius-round); background: var(--felt-raised); transition: transform var(--move-press) var(--move-ease); }
   a:active .mark { transform: scale(var(--press-scale)); }
   .where { min-width: 0; overflow: hidden; color: var(--sage); white-space: nowrap; text-overflow: ellipsis; }
+  /* The page's name is longer in most languages, so it may take two lines. */
+  .where:not(:lang(en)) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: var(--text-sm); white-space: normal; }
   a:hover .where { color: var(--chalk); }
   .end { display: flex; align-items: center; flex: none; gap: var(--space-2); margin-left: auto; }
   .end > :global(:is(a, .button.plain)) { display: inline-flex; align-items: center; min-height: var(--target-small); min-width: var(--target-small); padding: 0 var(--space-2); color: var(--pay-light); text-decoration: none; white-space: nowrap; }

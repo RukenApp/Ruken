@@ -12,14 +12,16 @@
   import Toast from "../../lib/ui/Toast.svelte";
   import { pickLegalWords } from "../../lib/words/legal/index.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
-  import { getWords } from "../../lib/ui/words.ts";
+  import { getWords, setWords } from "../../lib/ui/words.ts";
+  import { pickWords } from "../../lib/words/index.ts";
   import { startCommand, type CommandState } from "../../lib/machines/command.ts";
   import { consentCookie, consentValue, readConsent, type Choices } from "../shell/consent.ts";
   import { forgetEvents } from "../shell/forget-events.ts";
   import { getServices } from "../shell/services.ts";
   import { startTelemetry, type Telemetry } from "../shell/telemetry.ts";
 
-  const app = getWords(), words = pickLegalWords(app.locale);
+  // All in the one language the legal words are in, the buttons and the switches' own words too.
+  const words = pickLegalWords(getWords().locale), app = setWords(pickWords(words.locale));
   const tell = getServices();
 
   let { start }: { start: Choices } = $props();
@@ -91,7 +93,7 @@
   const stateOf = (key: keyof Choices) => (which !== key ? "rest" : now === "sending" ? "saving" : now === "failed" ? "failed" : "rest");
 </script>
 
-<div bind:this={list} class="choices" role="group" aria-label={words.cookiePage.choices.title} data-state={now}>
+<div bind:this={list} class="choices" lang={words.locale} role="group" aria-label={words.cookiePage.choices.title} data-state={now}>
   <div class="always">
     <span class="words"><b>{words.cookiePage.working.title}</b><small>{words.cookiePage.working.line}</small></span>
     <span class="on">{words.cookiePage.working.always}</span>

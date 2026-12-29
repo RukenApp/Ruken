@@ -15,4 +15,4 @@
 </script>
 
 <PageHead title={copy.title} description={copy.short[0]} path="/terms" />
-<LongRead title={copy.title} {changed} short={copy.short} parts={termsSections(words)} draft={LAWYER_READ ? undefined : copy.draft} intro={copy.intro} />
+<LongRead lang={words.locale} title={copy.title} {changed} short={copy.short} parts={termsSections(words)} draft={LAWYER_READ ? undefined : copy.draft} intro={copy.intro} />

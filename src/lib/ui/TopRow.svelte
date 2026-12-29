@@ -57,6 +57,9 @@
   .solid { background: var(--pg-bg); }
   .top > :global(*) { flex: none; }
   .where { flex: 1 1 0; min-width: 0; overflow: hidden; }
+  /* A title may be cut short, our own name isn't: a longer Sign in takes two lines instead. */
+  .where:has(:global(.wordmark)) { min-width: max-content; }
+  .top > :global(.button) { flex: 0 1 auto; }
   .title { display: block; font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (max-width: 37.5rem) and (orientation: portrait) {
     .top { gap: var(--space-2); }
