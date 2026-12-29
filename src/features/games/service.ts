@@ -221,6 +221,12 @@ export function isWhole(game: MakerGame, clock: Clock) {
   }
 }
 
+/** New files that wait keep every answer they were sent with, so a change that takes one away is stopped. */
+function staysWhole(game: MakerGame, changes: Partial<Changes>, clock: Clock) {
+  const after = { ...game, ...changes } as MakerGame;
+  if (game.state === "live" && after.pendingSince && hasNewFiles(after) && isWhole(game, clock)) mustBeWhole(after, clock);
+}
+
 /** `seen` is when the game last changed as an Owner's page showed it: what was changed since isn't sent unread. */
 async function send(store: GameStore, game: MakerGame, clock: Clock, live: boolean, seen?: Date | null) {
   forOwner(game);
@@ -397,7 +403,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
         if (key && edits) Object.assign(data, { heldBannerKey: key, ...clean });
         // A check takes all that waits in a game. In a studio the rest waits for an Owner who looked at it, and this waits with it.
         // Facts that are only half answered wait too, until the maker sends them with the rest. So do new files while an answer is missing.
-        else if (key && !game.pendingSince && (game.hand && !game.hand.own && hasChanges(game) || isHalf(game.heldAnswers?.facts) || hasNewFiles(game) && !isWhole(game, clock))) Object.assign(data, { heldBannerKey: key, ...clean });
+        else if (key && !game.pendingSince && (game.hand && !game.hand.own && hasChanges(game) || isHalf(game.heldAnswers?.facts) || hasNewFiles(game) && !isWhole({ ...game, ...clean }, clock))) Object.assign(data, { heldBannerKey: key, ...clean });
         else if (key) {
           await stillOpen?.(tx);
           if (clean.toFix.length || game.pullProblem || !game.livePullId) throw new GameError(w.fix);
@@ -467,6 +473,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
         if (!same && game.contentAnswers && (game.pendingSince || (!live && game.state !== "draft")))
           throw new GameError(w.unfinished, 400, "whats-in");
         const held = same ? withoutHeld(game, "age_rating") : { heldAgeRating: ageRating, heldContentMarks: contentMarks };
+        if (live) staysWhole(game, held, clock);
         await store.save(game.id, {
           changedAt: changed(game, clock), toFix: game.toFix.filter(part => part !== "age_rating"),
           ...(live ? held :
@@ -492,6 +499,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       const found = await store.lineOf(game.id, id), back = found?.newest ? backTo(game, found.line, now(clock)) : null;
       if (!found || !back) throw new GameError(pickHistoryWords(asked()).wrong.newer, 409);
       const part = found.line.what as keyof HeldAnswers, after = { ...game, ...back.data };
+      staysWhole(game, back.data, clock);
       await store.save(game.id, back.data);
       await store.undid(id, now(clock));
       if (part === "age_rating" && game.pendingSince && (after.heldAgeRating ?? after.ageRating) === "age_18" && !isAdultOn(game.adultOn, clock)) throw new GameError(words.content.adult);
@@ -617,9 +625,7 @@ export function createGames(repository: GamesRepository = gamesRepository(), clo
       }
       if (!part || !hasChanges({ ...game, ...data }))
         Object.assign(data, { pendingPullId: null, pendingSince: null, toFix: [] });
-      // New files that wait keep every answer they were sent with.
-      const after = { ...game, ...data } as MakerGame;
-      if (after.pendingSince && hasNewFiles(after) && isWhole(game, clock)) mustBeWhole(after, clock);
+      staysWhole(game, data, clock);
       await store.save(game.id, data);
       if (part) {
         await store.uncredit(game.id, [part as Part]);

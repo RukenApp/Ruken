@@ -597,6 +597,10 @@ It is waiting for review.
   }
   expect(await pulls()).toBe(copies + 1);
   await db.prisma.game.update({ where: { id: movedId }, data: { madeWith: "godot" } });
+  // Sent back for its banner alone, a new one sends it again with the files that wait.
+  await db.prisma.game.update({ where: { id: movedId }, data: { pendingSince: null, toFix: ["page_look"] } });
+  expect((await put(readFileSync(picture))).status).toBe(200);
+  expect(await row()).toMatchObject({ pendingSince: expect.any(Date), toFix: [] });
   // What waits stays as it is too: new files would go to a person in its place.
   await turn(true);
   const waiting = await state();
