@@ -133,7 +133,7 @@ mod mac {
     pub fn look(window: &WebviewWindow) {
         BAR.with(|bar| {
             let Some(bar) = bar.get() else { return };
-            bring_back(bar);
+            bring_back(window, bar);
             go_on(window, bar);
             let covered = covers(window, bar);
             if covered == bar.covered.get() {
@@ -142,8 +142,7 @@ mod mac {
             }
             fit(window, bar, covered);
             // Leaving full screen takes the keys from the page, until someone presses it.
-            let page: &Webview = window.as_ref();
-            let _ = page.set_focus();
+            give_keys(window, bar);
         });
     }
 
@@ -183,7 +182,7 @@ mod mac {
     }
 
     /// Takes back a view that WebKit left in a window that is gone.
-    fn bring_back(bar: &Bar) {
+    fn bring_back(window: &WebviewWindow, bar: &Bar) {
         // Nothing shows of an app that is hidden, and it is all still there.
         let hidden = MainThreadMarker::new().is_none_or(|main| NSApplication::sharedApplication(main).isHidden());
         if home(bar) || hidden || bar.page.window().is_some_and(|window| window.isVisible()) {
@@ -196,6 +195,15 @@ mod mac {
             whole.addSubview_positioned_relativeTo(&bar.page, NSWindowOrderingMode::Below, Some(&bar.handle));
             bar.page.setAutoresizingMask(NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable);
             bar.lost.set(None);
+            give_keys(window, bar);
+        }
+    }
+
+    /// Gives the page the keys. Only in Ruken's own window: wry ends the app when the view is in none.
+    fn give_keys(window: &WebviewWindow, bar: &Bar) {
+        if home(bar) && bar.page.window().is_some() {
+            let page: &Webview = window.as_ref();
+            let _ = page.set_focus();
         }
     }
 
