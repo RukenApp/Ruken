@@ -1,5 +1,5 @@
 import { makerWords, partTitle } from "../../../../features/checks/checks.ts";
-import { addedTo, contentFrom, counterOf, firstUnanswered, GameError, hasFiles, isAnswered, isOtherRating, mergedAnswers, QUESTIONS, v1MakerGames, liveSendOf, slugProblem, type HeldAnswers } from "../../../../features/games/games.ts";
+import { addedTo, contentFrom, counterOf, firstUnanswered, GameError, hasFiles, holdsUp, isAnswered, isOtherRating, mergedAnswers, QUESTIONS, v1MakerGames, liveSendOf, slugProblem, type HeldAnswers, type QuestionId } from "../../../../features/games/games.ts";
 
 type Game = Awaited<ReturnType<typeof v1MakerGames>>[number];
 
@@ -19,24 +19,33 @@ function answers(game: Game) {
   };
 }
 
-/** What is still to answer, each by the name `ruken set` has for it. A game's answers that wait count as given. */
-function stillToAnswer(game: Game) {
+/**
+ * What is still to answer, each by the name `ruken set` has for it. A game's answers that wait count as given. A live game lists only what
+ * holds up what waits in it, or with `all` what new files need too.
+ */
+function stillToAnswer(game: Game, all = game.state !== "live") {
   const merged = { ...game, ...mergedAnswers({ ...game, heldAnswers: game.heldAnswers as HeldAnswers | null, heldBannerKey: null }) };
   const now = { ...merged, ...answers(merged) };
+  const from = now.repoFullName || now.zipName;
   const names = {
+    // A game from before that question has its files, and only that is left to say.
+    files: [...from && !now.madeWith ? ["madeWith"] : [], ...!from || !now.hasFiles && now.madeWith || now.pullProblem ? ["files"] : []],
     facts: [...now.playerModes.length ? [] : ["players"], ...now.playsOffline === null ? ["offline"] : []],
     clips: [...now.encodedClips ? [] : ["upright"], ...now.pictures < 3 ? ["pictures"] : []], "whats-in": ["content"], when: ["release"],
   };
   // A rating they set by itself can say something else than their answers do.
   const off = game.heldAgeRating && now.contentAnswers && isOtherRating(game, contentFrom(now.contentAnswers, now.contentNote ?? ""));
-  const left = QUESTIONS.filter(question => !isAnswered(question, now) || question === "whats-in" && off);
-  return { next: left[0] ?? null, missing: left
-    .flatMap(question => question in names ? names[question as keyof typeof names] : [question]) };
+  const left = QUESTIONS.filter(question => !isAnswered(question, now) || question === "whats-in" && off)
+    .filter(question => all || holdsUp(question, { ...game, heldAnswers: game.heldAnswers as HeldAnswers | null, encodedClips: now.encodedClips }));
+  const named = (question: QuestionId) => question in names ? names[question as keyof typeof names] : [question];
+  const missing = left.flatMap(named);
+  return { next: missing[0] ?? null, missing, named };
 }
 
 /** An answer to a send that stopped at a question: which one that is, as the command line calls it. */
-export async function unanswered(slug: string, userId: string) {
-  const [question] = stillToAnswer(await readGame(slug, userId)).missing;
+export async function unanswered(slug: string, userId: string, stopped: GameError["question"]) {
+  const { missing, named } = stillToAnswer(await readGame(slug, userId), true);
+  const [question] = [...QUESTIONS.filter(one => one === stopped).flatMap(named), ...missing];
   return question ? { question } : {};
 }
 
@@ -93,7 +102,7 @@ export function gameView(game: Game) {
   const saved = answers(game);
   const facts = held?.facts ?? game;
   const kind = held?.kind ?? game;
-  const waitsForReview = !!game.pendingSince;
+  const waitsForReview = !!game.pendingSince, { next, missing } = stillToAnswer(game);
   const reason = waitsForReview ? null : game.stateReason;
   let words = states[game.state];
   if (game.state === "live") {
@@ -119,6 +128,6 @@ export function gameView(game: Game) {
     heldAgeRating: game.heldAgeRating, heldContentMarks: game.heldContentMarks, playerCount: game.showsPlayerCount,
     files: { repo: game.repoFullName, zip: game.zipName, branch: game.repoBranch, folder: game.repoFolder },
     websites: game.connectHosts, pullProblem: game.pullProblem, videos: { upright: video("upright"), wide: video("wide") },
-    waitsForReview, ...stillToAnswer(game), toFix,
+    waitsForReview, next, missing, toFix,
   };
 }
