@@ -15,6 +15,7 @@
   import { moneyFormat } from "./written.ts";
   import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
+  import { together } from "../../../lib/words/together.ts";
 
   let { fans, origin, paid = false, sample }: {
     fans: Fans; /** Where Ruken is, as the link starts. */ origin: string; /** Someone can be paid by now. */ paid?: boolean;
@@ -64,7 +65,7 @@
       </div>
     {/if}
   {/if}
-  <p class="hint">{w.rule} {w.who}</p>
+  <p class="hint">{together(w.rule, w.who)}</p>
 </section>
 
 {#if sharing && link}

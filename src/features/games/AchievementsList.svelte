@@ -30,10 +30,12 @@
   .award { display: grid; grid-template-columns: var(--target-big) 1fr auto; align-items: center; gap: var(--space-3); border-top: var(--line) solid var(--wash); padding-top: var(--space-3); }
   small { display: block; color: var(--pg-soft); }
   b { display: grid; text-align: center; place-content: center; background: var(--pg-bg); border-radius: var(--radius-field); aspect-ratio: 1; font-size: var(--text-lg); }
+  b:not(:lang(en)) { font-size: var(--text-md); }
   b small { font-size: var(--text-xs); }
   .retired { display: inline-block; padding: var(--space-1) var(--space-2); border-radius: var(--radius-chip); background: var(--pg-bg); color: var(--pg-soft); font-size: var(--text-xs); line-height: 1; }
   .earned b { background: var(--pg-main); }
   .earned b small { color: inherit; }
   .got { display: flex; align-items: center; gap: var(--space-1); }
+  .award:not(:lang(en)) :is(.got, .retired) { overflow-wrap: break-word; }
   .earned > strong { font-size: var(--text-sm); color: var(--pg-accent); }
 </style>

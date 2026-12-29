@@ -62,6 +62,8 @@
   @media (max-width: 37.5rem) and (orientation: portrait) {
     .top { gap: var(--space-2); padding-inline: var(--space-3); }
     .before { display: none; }
+    /* Longer words beside the page's name take two lines, so the name keeps its room. */
+    .end:not(:lang(en)) > :global(:is(a, .button.plain)) { max-width: 8.5rem; padding-inline: var(--space-1); font-size: var(--text-sm); line-height: var(--line-tight); text-align: center; white-space: normal; }
   }
   /* On a tablet the row starts where the page's own column does. */
   @media (min-width: 37.5625rem) and (max-width: 68.6875rem) and (orientation: portrait) { .top { padding-inline: max(var(--edge), (100% - var(--room-width-tablet)) / 2); } }

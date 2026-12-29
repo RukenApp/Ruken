@@ -186,4 +186,5 @@
   p { margin: 0; }
   .young { padding-bottom: var(--space-3); }
   section > :global(.button.remove) { justify-self: start; }
+  section:not(:lang(en)) > :global(.button.remove) { overflow-wrap: anywhere; }
 </style>

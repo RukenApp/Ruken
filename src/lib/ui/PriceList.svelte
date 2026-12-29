@@ -46,6 +46,9 @@
   .prices-field { display: grid; gap: var(--space-3); width: 100%; }
   .prices { display: grid; grid-template-columns: repeat(auto-fill, minmax(var(--price-width), 1fr)); gap: var(--space-2); }
   .price { display: grid; gap: var(--space-1); justify-items: center; align-content: center; min-height: var(--target-big); padding: var(--space-2); border: 0; border-radius: var(--radius-field); background: var(--felt-raised); color: var(--chalk); font: var(--weight-strong) var(--text-lg) / 1 var(--font-text); cursor: pointer; }
+  /* "14,99 $US" and "US$14.99" stay on one line, whatever their letters break between. */
+  .price:not(:lang(en)) { padding-inline: var(--space-1); font-size: var(--text-md); white-space: nowrap; }
+  .price:not(:lang(en)) small { white-space: normal; }
   .price small { color: var(--sage); font: var(--weight-text) var(--text-xs) / 1 var(--font-text); }
   .on { background: var(--felt-deep); box-shadow: inset 0 0 0 var(--ring-width) var(--pay-light); }
   .on small { color: var(--pay-light); }

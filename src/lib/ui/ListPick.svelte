@@ -186,6 +186,7 @@
   .pick { min-width: 0; }
   .rk-pick { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); width: 100%; min-height: var(--field-height); padding: 0 var(--space-3) 0 var(--space-4); border: 0; border-radius: var(--radius-field); font: var(--weight-text) var(--text-lg) / 1 var(--font-text); cursor: pointer; }
   .rk-pick[data-pointer]:focus-visible { outline: none; box-shadow: inset 0 0 0 var(--line) var(--field-edge); }
+  .rk-pick:not(:lang(en)) { font-size: var(--text-md); }
   .words { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .rk-pick-list { position: fixed; inset: auto; margin: var(--space-1) 0 0; display: none; flex-direction: column; overflow: auto; padding: var(--space-1); border: 0; border-radius: var(--radius-field); background: var(--felt-raised); color: var(--chalk); box-shadow: var(--card-shadow); }
   /* Two rules: a browser that doesn't know the first drops it whole. The second is all `:global`, or Svelte takes it out: here the list

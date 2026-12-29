@@ -7,6 +7,7 @@
   import type { Fans } from "../../money/money.browser.ts";
   import { moneyFormat } from "./written.ts";
   import "../studio.css";
+  import { together } from "../../../lib/words/together.ts";
 
   let { visit = (path: string) => location.assign(path), fans, small = false }: {
     visit?: (path: string) => void; fans: Fans; /** It stands under a heading of its studio's. */ small?: boolean;
@@ -17,7 +18,7 @@
 
 <div class="panel group" data-fans={fans.count ? "some" : "none"} data-state="ready">
   <svelte:element this={small ? "h3" : "h2"}>{w.title}</svelte:element>
-  <p>{w.row} {w.line(fans.studio)}</p>
+  <p>{together(w.row, w.line(fans.studio))}</p>
   {#if fans.count}
     <p><span class="hint">{w.brought}</span><br /><strong>{fans.count.toLocaleString(locale)}{#if newest}{" · " + w.inMonth(f.price(newest.cents), f.monthYear(newest.month))}{/if}</strong></p>
   {/if}

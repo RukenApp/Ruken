@@ -104,7 +104,7 @@
           <Row title={game.name} line={game.release ? release(game.release) : w.now} onclick={() => visit("/g/" + game.slug)} />
           {#if !game.release}{@render play(game.slug, game.name)}{/if}
           <Button variant="plain" aria-pressed="true" aria-label={w.remove} aria-disabled={save.state === "saving" || save.state === "undoing"}
-            onclick={() => remove(game.slug)}><Icon name="check" size="small" />{w.tabs.wishlist}</Button>
+            onclick={() => remove(game.slug)}><Icon name="check" size="small" /><span class="wish">{w.tabs.wishlist}</span></Button>
         </div>
       {/each}
     {:else}
@@ -150,6 +150,8 @@
   @media (max-width: 37.5rem) {
     .play { display: none; }
     .game { gap: var(--space-1); }
+    /* Longer words leave the game's own line no room: the tick alone says it's on the list. */
+    .wish:not(:lang(en)) { display: none; }
     img, .gone { width: var(--target-small); }
     .game :global(.button) { min-width: var(--target-small); padding: 0 var(--space-1); }
     .game :global(.line), .game :global(.plain) { font-size: var(--text-xs); }

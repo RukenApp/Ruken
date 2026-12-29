@@ -21,6 +21,7 @@
   import type { Game } from "./rooms.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
+  import { percentOf, together } from "../../lib/words/together.ts";
 
   const periods = ["7d", "28d", "12m", "all"] as const;
   const { locale, list, common, feed } = getWords();
@@ -52,7 +53,7 @@
   const weekday = new Intl.DateTimeFormat(locale, { weekday: "short", ...dates }), wholeDay = new Intl.DateTimeFormat(locale, { weekday: "long", ...dates });
   const dayName = (day: string) => (figures.period === "7d" ? wholeDay : date).format(new Date(day));
   function display(value: Figure, time = false, percent = false) {
-    return typeof value === "string" ? value : time ? r.minutes(Math.round(value / 60000)) : value.toLocaleString(locale) + (percent ? "%" : "");
+    return typeof value === "string" ? value : time ? r.minutes(Math.round(value / 60000)) : percent ? percentOf(value, locale) : value.toLocaleString(locale);
   }
   const people = (value: Figure) => typeof value === "number" ? deep.people(display(value), value) : value;
   const awardOf = (award: NonNullable<Award>) =>
@@ -264,7 +265,7 @@
     </div>
   {/if}
   {#if !looks}<Switch title={w.show} bind:checked state={status} onchange={toggle} />{/if}
-  <p class="hint">{deep.privacy}{#if money || scored}{" " + deep.exact}{/if}</p>
+  <p class="hint">{together(deep.privacy, (money || scored) && deep.exact)}</p>
 </section>
 {#if sharing}
   {@const link = page.url.origin + "/g/" + game.slug}
@@ -286,6 +287,7 @@
   .periods a { padding-inline: var(--space-4); background: var(--felt-raised); border-radius: var(--radius-button); text-decoration: none; color: var(--chalk); }
   .periods a[aria-current] { color: var(--pay-light); box-shadow: inset 0 0 0 var(--line) var(--pay-light); }
   .metrics { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); }
+  .metrics:not(:lang(en)) { grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr)); }
   strong { font-size: var(--text-xl); }
   .small { font-size: var(--text-sm); }
   .up { color: var(--pay-light); font-weight: var(--weight-strong); }
@@ -316,7 +318,7 @@
   .cliprows .small { display: block; }
   .best { margin-inline-start: var(--space-2); padding: 0 var(--space-2); font-size: var(--text-sm); color: var(--chalk); background: var(--done); border-radius: var(--radius-box); }
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    .metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .metrics, .metrics:not(:lang(en)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .hb { grid-template-columns: minmax(0, 1fr) auto; }
     .hb b { grid-column: 2; }
     .hb i { grid-column: 1 / -1; grid-row: 2; }

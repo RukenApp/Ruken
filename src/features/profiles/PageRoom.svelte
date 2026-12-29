@@ -209,6 +209,11 @@
 <style>
   [data-check] { display: grid; justify-items: start; gap: var(--space-2); }
   .section { display: grid; align-items: center; grid-template-columns: 1fr auto auto; gap: var(--space-2); }
+  /* On a phone, longer words for the two moves go under the switch. */
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .section:not(:lang(en)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .section:not(:lang(en)) > :global(:first-child) { grid-column: 1 / -1; }
+  }
   .themes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); }
   .themes :global(.button) { padding: var(--space-1); border-radius: var(--radius-field); }
   .themes :global([aria-pressed="false"]) { background: var(--felt-raised); }

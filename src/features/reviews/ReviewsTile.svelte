@@ -8,6 +8,7 @@
   import { pickReviewWords } from "../../lib/words/reviews/index.ts";
   import ReviewList from "./ReviewList.svelte";
   import { minimumSeconds, stateOf, type Summary } from "./reviews.browser.ts";
+  import { tenths } from "../../lib/words/together.ts";
 
   let { data, full = false, soon, onall, onwrite, onsignin, ondeleted, retry }: {
     data: Summary | null | undefined; full?: boolean; soon?: boolean; onall?: () => void;
@@ -22,7 +23,7 @@
       <div class="score">
         <div>
           {#if score.mean !== null}
-            <strong>{score.mean.toFixed(1)}</strong>
+            <strong>{tenths(score.mean, words.locale)}</strong>
             <Stars value={score.mean} />
             {#if score.mean >= 4.5}<b>{w.loved}</b>{/if}
             {#if soon && score.playtestOnly}<b>{w.sort.playtest}</b>{/if}

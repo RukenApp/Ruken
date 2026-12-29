@@ -136,6 +136,8 @@
 {/if}
 
 <style>
+  /* A month's name starts small in some languages. */
+  h1::first-letter { text-transform: uppercase; }
   .panel :global(.button.quiet) { background: var(--felt); }
   ul { display: grid; margin: 0; padding: 0; list-style: none; }
   li + li { border-top: var(--thin-line) solid var(--wash); }
@@ -143,6 +145,11 @@
   /* What is asked about a line stands under it, and the way to ask at its end. */
   .asks { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start; }
   .asks :global(.button.link) { min-width: var(--target-small); }
+  /* On a phone, a longer word for Ask leaves the line's own words no room beside it, so it goes under them. */
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .asks:not(:lang(en)) { grid-template-columns: minmax(0, 1fr); }
+    .asks:not(:lang(en)) :global(> .button.link) { justify-self: start; }
+  }
   .line strong:last-of-type { text-align: right; font-variant-numeric: tabular-nums; }
   [data-shared] .line { grid-template-columns: minmax(0, 1fr) auto; }
   .game { display: block; }
