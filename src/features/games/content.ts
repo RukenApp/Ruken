@@ -2,6 +2,7 @@ import { pickWords } from "../../lib/words/index.ts";
 import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, text } from "./fields.ts";
+import type { Held } from "./held.ts";
 import type { Age, Mark } from "./page.ts";
 
 const words = inAsked(pickMakerWords);
@@ -42,6 +43,11 @@ export function contentMarks(age: Age, answers: ContentAnswers): Mark[] {
   if (answers.drugs === "drugs") marks.push("drugs");
   return marks.length ? marks : ["none"];
 }
+
+/** Whether a rating that waits says something else than the answers about what's in the game do. */
+export const isOtherRating = ({ heldAgeRating, heldContentMarks }: Pick<Held, "heldAgeRating" | "heldContentMarks">,
+  content: Pick<ReturnType<typeof contentFrom>, "ageRating" | "contentMarks">) => !!heldAgeRating && (heldAgeRating !== content.ageRating ||
+  heldContentMarks.length !== content.contentMarks.length || heldContentMarks.some(mark => !content.contentMarks.includes(mark)));
 
 export function contentFrom(value: unknown, note: unknown = "") {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new GameError(words.questions.invalid);

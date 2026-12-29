@@ -1,7 +1,7 @@
 import { PREFIX } from "./prefix.js";
 
 const VALUES = /** @type {Record<string, string>} */ ({
-  players: "alone,one_device,online",
+  players: "alone",
   offline: "yes or no",
   release: "now",
   about: '"What players do in it"',

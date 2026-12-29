@@ -28,7 +28,7 @@ import { chunk, PLACE, pngFile } from "../support/picture-files.ts";
 import { finishGitHub, startGitHub } from "../../src/features/gamefiles/gamefiles.ts";
 import { checksRepository, createChecks, type ListingCall } from "../../src/features/checks/checks.ts";
 import { systemClock } from "../../src/lib/clock.ts";
-import { undoTakeDown } from "../../src/features/games/games.ts";
+import { CONTENT, undoTakeDown } from "../../src/features/games/games.ts";
 import { POST as review } from "../../src/routes/jobs/review/+server.ts";
 import * as games from "../../src/routes/api/v1/games/+server.ts";
 import * as game from "../../src/routes/api/v1/games/[game]/+server.ts";
@@ -1456,6 +1456,26 @@ it("takes one answer at a time for a live game from before the questions, and sa
   // Players keep what they had until a person has looked at it.
   expect(await db.prisma.game.findUniqueOrThrow({ where: { id: gameId } })).toMatchObject({ controls: ["gamepad"], playerModes: [], playsOffline: null });
   expect((await game("PATCH", { players: [] })).status).toBe(400);
+  // A new banner alone never takes half-given facts to a person.
+  await db.prisma.game.update({ where: { id: gameId }, data: { heldAnswers: {} } });
+  expect((await game("PATCH", { plays: ["touch"] })).status).toBe(200);
+  const url = apiUrl + "games/old-floor", bytes = await pngFile({ width: 1920, height: 640 });
+  const put = await dispatch(new Request(url + "/look/banner", { method: "PUT", body: Buffer.from(bytes), headers: { authorization, "content-type": "image/png", "content-length": String(bytes.length) } }));
+  expect(put.status, await put.clone().text()).toBe(200);
+  expect(await db.prisma.game.findUniqueOrThrow({ where: { id: gameId } })).toMatchObject({ pendingSince: null, pendingPullId: null, heldBannerKey: expect.any(String) });
+  expect((await game("PATCH", { players: ["alone"] })).status).toBe(200);
+  expect((await game("PATCH", { offline: true })).status).toBe(200);
+  // Pictures that wait count, and one that takes another's place adds none.
+  const added = async (...positions: number[]) => { for (const position of positions) await db.prisma.gameHeldPicture.create({ data: { gameId, position, key: "pictures/oldfloorab/" + String(position).repeat(16) + ".png", contentType: "image/png", bytes: 1, alt: "A floor" } }); };
+  await added(0, 1);
+  expect((await game()).body.missing).toContain("pictures");
+  await added(2);
+  expect((await game()).body.missing).not.toContain("pictures");
+  // A rating that says something else than the answers leaves the content to answer again.
+  expect((await game("PATCH", { content: Object.fromEntries(Object.keys(CONTENT).map(topic => [topic, "none"])) })).status).toBe(200);
+  expect((await game()).body.missing).not.toContain("content");
+  expect((await game("PATCH", { ageRating: "age_12" })).body.missing).toContain("content");
+  await db.prisma.game.update({ where: { id: gameId }, data: { heldAgeRating: null, heldContentMarks: [], heldBannerKey: null } });
   // Online needs to say where, also while the rest is blank.
   await db.prisma.game.update({ where: { id: gameId }, data: { heldAnswers: {} } });
   expect((await game("PATCH", { players: ["online"] })).status).toBe(400);
@@ -1477,7 +1497,7 @@ it("takes one answer at a time for a live game from before the questions, and sa
     const first = await cli("set", "old-floor", "plays", "touch,keyboard_mouse");
     expect(first).toMatchObject({ code: 0, err: "" });
     expect(first.out).toStartWith(saved);
-    expect(first.out).toContain("  npx @ruken/cli set old-floor players alone,one_device,online\n  npx @ruken/cli set old-floor offline yes or no\n");
+    expect(first.out).toContain("  npx @ruken/cli set old-floor players alone\n  npx @ruken/cli set old-floor offline yes or no\n");
     expect((await cli("set", "old-floor", "players", "alone")).out).not.toContain("old-floor players");
     expect((await cli("set", "old-floor", "offline", "yes")).out).not.toContain("old-floor offline");
     expect((await cli("set", "old-floor", "content", "fighting=cartoon")).out).toEndWith("Who it is for: 3+\n");

@@ -278,8 +278,8 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
           maker: { select: { adultOn: true } },
           pulls: { where: { editionId: null }, select: { id: true }, orderBy: [{ pulledAt: "desc" }, { id: "desc" }], take: 1 },
           clips: { select: { key: true, encodedAt: true, ladder: true }, orderBy: [{ shape: "desc" }, { position: "asc" }] },
+          heldClips: { select: { encodedAt: true, ladder: true } }, pictures: { select: { position: true } }, heldPictures: { select: { position: true } },
           _count: { select: {
-            pictures: true, heldPictures: true, heldClips: true,
             reviews: { where: { decision: "accepted", OR: [{ goesOutOn: null }, { outcome: { result: "applied" } }] } },
             updates: { where: { OR: [{ waiting: true }, { heldTitle: { not: null } }, { heldBody: { not: null } },
               { heldPictureKey: { not: null } }] } },
@@ -287,7 +287,7 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
         },
       });
       if (!row) return null;
-      const { maker, pulls, clips, _count, heldAnswers, contentAnswers: stored, ...game } = row;
+      const { maker, pulls, clips, heldClips, pictures, heldPictures, _count, heldAnswers, contentAnswers: stored, ...game } = row;
       const { rightAway, ...topics } = (stored ?? {}) as Prisma.JsonObject;
       const contentAnswers = Object.keys(topics).length ? topics : null;
       const newestPullId = pulls[0]?.id ?? null;
@@ -298,7 +298,8 @@ function gameStore(db: Prisma.TransactionClient, hand?: Hand): GameStore {
         everLive: !!game.livePullId || _count.reviews > 0,
         clipCount: clips.length, encodedClips: encoded.length,
         poster: encoded[0] ? folder(encoded[0].key) + "poster.jpg" : undefined,
-        pictures: _count.pictures, hasHeldMedia: !!(_count.heldClips || _count.heldPictures || _count.updates),
+        pictures: pictures.length, hasHeldMedia: !!(heldClips.length || heldPictures.length || _count.updates),
+        heldClipCount: heldClips.length, heldEncodedClips: heldClips.filter(c => c.encodedAt && c.ladder.length).length, addedPictures: addedTo(pictures, heldPictures),
         releaseAnswered: game.state !== "draft" || !!game.releasedAt || rightAway === true,
         ...hand && { hand },
       };
@@ -765,6 +766,10 @@ export async function hasPlayable(tx: Prisma.TransactionClient, id: string) {
 }
 
 // The maker's list and single-game read use the same effective review, never a decision held for Friday.
+type Placed = readonly { position: number }[];
+/** How many of the pictures that wait go where a game has none now. The others take the place of one. */
+export const addedTo = (pictures: Placed, held: Placed) => held.filter(({ position }) => !pictures.some(one => one.position === position)).length;
+
 export function v1MakerGames(makerUserId: string, slug?: string) {
   const first = { where: { position: 0 }, select: { shape: true, bytes: true } };
   return prisma().game.findMany({
@@ -775,7 +780,8 @@ export function v1MakerGames(makerUserId: string, slug?: string) {
       about: true, genres: true, moods: true, controls: true, playerModes: true, serverAreas: true,
       languages: true, playsOffline: true, goodToKnow: true, contentAnswers: true, contentNote: true,
       releasedAt: true, madeWith: true, heldAnswers: true,
-      _count: { select: { pictures: true, clips: { where: clip.where } } },
+      pictures: { select: { position: true } }, heldPictures: { select: { position: true } },
+      _count: { select: { clips: { where: clip.where }, heldClips: { where: clip.where } } },
       heldAgeRating: true, heldContentMarks: true, showsPlayerCount: true, repoFullName: true, zipName: true, repoBranch: true,
       repoFolder: true, connectHosts: true, pullProblem: true, pendingSince: true, toFix: true,
       clips: first, heldClips: first, pulls: { where: { editionId: null }, take: 1, select: { id: true } },
