@@ -18,8 +18,6 @@ pub struct Page {
     pub address: String,
     /// Whether Ruken's own page stands there, not the browser's own words about an error.
     pub ruken: bool,
-    /// Whether it was told to make way a moment ago. It ends by itself after 8 s, as a file to download leaves the page standing too.
-    pub leaving: bool,
     pub asks: Vec<Ask>,
 }
 
