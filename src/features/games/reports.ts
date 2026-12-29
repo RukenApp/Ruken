@@ -1,4 +1,5 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickWords } from "../../lib/words/index.ts";
 import { isTheirs, type Viewer } from "../accounts/accounts.ts";
 import { reportRepository } from "./repository.ts";
@@ -8,8 +9,9 @@ export type ReportReason = typeof REPORT_REASONS[number];
 export interface ReportInput { reason: ReportReason; note: string | null }
 export const NOTE_MAX = 500;
 
-const words = pickWords("en").moderation;
-export const REASON_WORDS = words.reasons;
+const words = inAsked(language => pickWords(language).moderation);
+/** For staff, who read English. */
+export const REASON_WORDS = pickWords("en").moderation.reasons;
 
 export function readReport(body: unknown): ReportInput | { problem: string } {
   const fields = body && typeof body === "object" ? body as Record<string, unknown> : {};

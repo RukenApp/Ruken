@@ -6,9 +6,10 @@ import { gameLook, lookIn, offeredSets, readLook } from "./look.ts";
 import { original, type Editor } from "./game-theme.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import { Prisma as values } from "../../lib/server/generated/prisma/browser.ts";
+import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
-import { GameError, hasFiles, languages, freeSlug, slugProblem } from "./fields.ts";
+import { GameError, hasFiles, languageNames, freeSlug, slugProblem } from "./fields.ts";
 import type { GameStore, GamesRepository, Hand, MakerGame } from "./ports.ts";
 import { hasChanges } from "./held.ts";
 import { linesOfGame, linesOfThings, same, type Line, type Thing, type ThingKind } from "./history.ts";
@@ -26,7 +27,7 @@ import type { FileStore } from "../../lib/files/store.ts";
 import { mustStay, type GameFrom } from "../record/record.ts";
 import { achievement, duration, visibleAges, type GameGlance, type GameScreen, type Gate, type Media } from "./page.ts";
 
-const words = pickMakerWords("en"), changesWords = pickChangesWords("en");
+const words = inAsked(pickMakerWords), changesWords = inAsked(pickChangesWords);
 
 const clip = {
   where: { encodedAt: { not: null }, ladder: { isEmpty: false } },
@@ -148,7 +149,7 @@ export async function gamePage(slug: string, viewer: Viewer | null, clock: Clock
     about: [...(game.about ?? game.oneLine ?? "")].slice(0, 280).join(""),
     controls: game.controls,
     players: game.playerModes.map(code => words.questions.playerModes[code as keyof typeof words.questions.playerModes] ?? code),
-    languages: game.languages.map(code => languages[code as keyof typeof languages] ?? code),
+    languages: game.languages.map(code => languageNames(asked())[code] ?? code),
     tags: [...new Set([...game.genres, ...game.moods])], released: game.releasedAt,
     bytes: Number(game.livePull?.totalBytes ?? 0),
     week: !game.showsPlayerCount ? null : tens(counts.week) ?? words.numbers.few,

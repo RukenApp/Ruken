@@ -2,12 +2,13 @@ import { prisma } from "../../lib/server/db.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import type { Prisma } from "../../lib/server/generated/prisma/client.ts";
 import type { Clock } from "../../lib/clock.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickLanguagesWords } from "../../lib/words/gamelanguages/index.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, gamesRepository, hasPlayable, type MakerGame } from "../games/games.ts";
 import type { DraftLine, GameText, Pair } from "./lines.ts";
 
-const w = pickMakerWords("en").questions, wrong = pickLanguagesWords("en").wrong;
+const w = inAsked(language => pickMakerWords(language).questions), wrong = inAsked(language => pickLanguagesWords(language).wrong);
 /** An update further down than these stays in English, so a game that has many is never too much to look over. */
 const UPDATES = 3;
 /** How often our AI is asked about one game a day. */

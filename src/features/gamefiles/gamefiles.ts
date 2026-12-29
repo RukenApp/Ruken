@@ -1,4 +1,5 @@
 import type { AppRoot } from "../../lib/server/root.ts";
+import { asked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, mergedAnswers, recordClips, type MakerGame, type StillOpen } from "../games/games.ts";
 import { editionFilesOf } from "./editions.ts";
@@ -25,7 +26,7 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
     makerReport: repository.makerReport,
     async branchesOf(userId: string, repo: string) {
       const installation = await repository.installation(userId, repo);
-      if (!installation) throw new GameError(pickMakerWords("en").gameFiles.notVisible, 403, "files");
+      if (!installation) throw new GameError(pickMakerWords(asked()).gameFiles.notVisible, 403, "files");
       return (await githubOf(root)).branchesOf(repo, installation);
     },
     uploads: (game: Pick<MakerGame, "publicId">) => uploadsOf(root.files, game),
@@ -83,7 +84,7 @@ export function gameFilesOf(root: Pick<AppRoot, "auth" | "github" | "files">) {
       const { repoFullName, repoBranch } = { ...game, ...mergedAnswers(game) };
       if (!repoFullName) return null;
       const installation = await repository.installation(game.makerUserId, repoFullName);
-      if (!installation) throw new GameError(pickMakerWords("en").gameFiles.notVisible, 403, "files");
+      if (!installation) throw new GameError(pickMakerWords(asked()).gameFiles.notVisible, 403, "files");
       return (await githubOf(root)).commitOf(repoFullName, repoBranch, installation);
     },
     /** Fetches a game's files, and sends the game too with `send`. When they go to a person, `stillOpen` is asked again first. */

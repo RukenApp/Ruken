@@ -21,6 +21,7 @@ import { copyLanguage, LANGUAGE_COOKIE, languageHere, languageOfRequest } from "
 import { speak, spoken } from "./lib/words/every.ts";
 import { oldAddress } from "./features/shell/old-addresses.ts";
 import { telemetryOf } from "./features/shell/telemetry.ts";
+import { answering } from "./lib/server/answering.ts";
 import { databasePerRequest } from "./lib/server/db.ts";
 import { rootOf } from "./lib/server/root.ts";
 
@@ -204,11 +205,15 @@ const serve: Handle = async ({ event, resolve }) => {
     } });
   });
   const app = sequence(scope, identify);
-  // Don't instrument a provider call, its arguments or the return, even when a provider throws.
-  if (privateTrip(event)) return app({ event, resolve });
-  const { errors } = telemetryOf(root.services, event.url.hostname, version);
-  if (errors.dsn === "") return app({ event, resolve });
-  return sequence(startSentry(errors), watchRequest, app)({ event, resolve });
+  // Staff rooms, jobs, the command line and what other programs ask are in English.
+  const english = staffRoute(event.route.id) !== null || /^\/(?:api\/v1|jobs)\//.test(event.url.pathname);
+  return answering({ get language() { return english ? "en" : root.language; } }, () => {
+    // Don't instrument a provider call, its arguments or the return, even when a provider throws.
+    if (privateTrip(event)) return app({ event, resolve });
+    const { errors } = telemetryOf(root.services, event.url.hostname, version);
+    if (errors.dsn === "") return app({ event, resolve });
+    return sequence(startSentry(errors), watchRequest, app)({ event, resolve });
+  });
 };
 
 const report = handleErrorWithSentry<HandleServerError>();

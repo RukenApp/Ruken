@@ -1,4 +1,5 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickHistoryWords } from "../../lib/words/history/index.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
@@ -8,7 +9,7 @@ import { forOwner } from "./own-game.ts";
 import type { MakerGame } from "./ports.ts";
 import { mayTakeOut, mediaRepository } from "./repository.ts";
 
-const words = pickMakerWords("en");
+const words = inAsked(pickMakerWords);
 
 export function updatesOf(owner: MakerGame, clock: Clock = systemClock) {
   const repo = mediaRepository();
@@ -38,7 +39,7 @@ export function updatesOf(owner: MakerGame, clock: Clock = systemClock) {
         if (!old) return store.createPost(post, live, now);
         const held = live && !old.waiting;
         // Whether followers hear of it is no part of what an Owner is asked about, so it can't change on news that is out.
-        if (held && game.hand?.edits && post.tellFollowers !== old.tellFollowers) throw new GameError(pickChangesWords("en").wrong.owner, 403);
+        if (held && game.hand?.edits && post.tellFollowers !== old.tellFollowers) throw new GameError(pickChangesWords(asked()).wrong.owner, 403);
         if (held && old.heldTitle === null && old.heldBody === null && old.heldPictureKey === null &&
           title === old.title && body === old.body && pictureKey === old.pictureKey) {
           await store.saveTell(old.id, post.tellFollowers, now);
@@ -50,7 +51,7 @@ export function updatesOf(owner: MakerGame, clock: Clock = systemClock) {
     /** An Owner puts news back to what it said before a line of its history: at once when players had that before. */
     undo: (id: number) => repo.edit(owner, "updates", clock, async (store, game, games) => {
       forOwner(game);
-      const found = await games.lineOf(game.id, id), newer = () => new GameError(pickHistoryWords("en").wrong.newer, 409);
+      const found = await games.lineOf(game.id, id), newer = () => new GameError(pickHistoryWords(asked()).wrong.newer, 409);
       if (!found?.newest || !hasUndo(found.line)) throw newer();
       const { line } = found;
       const post = (await store.updates()).find(post => post.id === line.subjectId), before = line.before as { title: string; body: string }, live = game.state === "live";

@@ -1,5 +1,5 @@
 import { expect, it } from "bun:test";
-import reasons from "../../../src/features/checks/library/send-back-reasons.json" with { type: "json" };
+import { reasonsFor } from "../../../src/features/checks/checks.browser.ts";
 import { sentBackNotes, type SentBackNotes } from "../../../src/features/pages/makerpages/notes.ts";
 import { words } from "../../../src/lib/words/makerpages/en.ts";
 import { load as choose } from "../../../src/routes/(public)/how-we-choose/+page.server.ts";
@@ -10,7 +10,7 @@ it("shows each send-back note word for word, with Your game as the name", async 
   expect(Object.keys(notes)).toEqual(["not_good_enough", "breaks", "wont_start", "ads", "not_listed"]);
   // `ads` is a reason for two parts, with a note for each, so the part is checked too.
   for (const [code, part] of [["not_good_enough", "files"], ["breaks", "files"], ["wont_start", "files"], ["ads", "files"], ["not_listed", "other_websites"]] as const) {
-    const real = reasons.find(reason => reason.code === code && reason.parts.includes(part));
+    const real = reasonsFor(part).find(reason => reason.code === code);
     expect(real, code).toBeDefined();
     expect(notes[code]).toBe(real!.maker.replaceAll("{name}", "Your game"));
   }

@@ -1,3 +1,4 @@
+import { asked } from "../../lib/words/asked.ts";
 import { pickProfileWords } from "../../lib/words/profiles/index.ts";
 
 // A maker's photo: what a file must be to be kept, and where it is kept. Like a clip it is stored in the bucket under
@@ -61,7 +62,7 @@ export function looksLikePhoto(bytes: Uint8Array, contentType: PhotoContentType)
  * The words for what is wrong with an upload, or null when it is fine. The first thing wrong wins: the type, then the
  * size, then the file's own first bytes.
  */
-export function photoProblem(upload: { contentType: string; bytes: Uint8Array }, words = pickProfileWords().makerPage): string | null {
+export function photoProblem(upload: { contentType: string; bytes: Uint8Array }, words = pickProfileWords(asked()).makerPage): string | null {
   const { contentType, bytes } = upload;
   if (!isPhotoContentType(contentType)) return words.photoType;
   if (bytes.length > PHOTO_MAX_BYTES) {

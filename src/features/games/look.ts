@@ -1,4 +1,5 @@
 import colours from "../../lib/server/colours.json" with { type: "json" };
+import { asked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
 import { fonts, original, preview, readable, type Look, type Palette } from "./game-theme.ts";
@@ -26,7 +27,7 @@ export const offeredSets: Palette[] = Array.from(new Set(colours.flatMap(c => c.
   .sort((a, b) => new Set(b.colours).size - new Set(a.colours).size);
 
 export function readLook(input: unknown): Look {
-  const w = pickMakerWords("en").look;
+  const w = pickMakerWords(asked()).look;
   const { set, order, font } = (input ?? {}) as Partial<Look>;
   if (typeof set !== "number" || (set !== 0 && !offeredSets.some(item => item.set === set)) ||
     typeof font !== "string" || !Object.hasOwn(fonts, font) || !Array.isArray(order) || order.length !== 4 ||

@@ -1,8 +1,9 @@
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, picks } from "./fields.ts";
 import kinds from "./library/kinds.json" with { type: "json" };
 
-const words = pickMakerWords("en");
+const words = inAsked(pickMakerWords);
 
 export { kinds };
 export function kindsFrom(value: unknown) {

@@ -1,6 +1,7 @@
 import type { RequestHandler } from "./$types";
 import { GameError } from "../../../../../../../features/games/games.ts";
 import { makingAchievements, reportsOpen } from "../../../../../../../features/kit/kit.ts";
+import { asked } from "../../../../../../../lib/words/asked.ts";
 import { pickSellingWords } from "../../../../../../../lib/words/selling/index.ts";
 import { bodyOf, makerChange, noStore } from "../../../maker.server.ts";
 
@@ -12,7 +13,7 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
     const { action, shown = null } = await bodyOf(request), which = { id: params.award };
     const making = makingAchievements(game, { open: reportsOpen(locals.root) });
     if (action === "send") return making.send(which, shown);
-    if (action !== "retire") throw new GameError(pickSellingWords("en").failed);
+    if (action !== "retire") throw new GameError(pickSellingWords(asked()).failed);
     return making.retire(which);
   });
 };

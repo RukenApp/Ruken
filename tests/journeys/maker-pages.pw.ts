@@ -1,8 +1,8 @@
 // How we choose, For makers and How makers are paid in the built app (public pages spec, Units 2 and 3; public.html #choose,
 // #makers and #paid), at every layout.
 import { expect, test, type Page } from "@playwright/test";
-import reasons from "../../src/features/checks/library/send-back-reasons.json" with { type: "json" };
 import { words as makers } from "../../src/lib/words/maker/en.ts";
+import { words as sentBack } from "../../src/lib/words/sentback/en.ts";
 import { words as help } from "../../src/lib/words/help/en.ts";
 import { words as frame } from "../../src/lib/words/public/en.ts";
 import { words as w } from "../../src/lib/words/makerpages/en.ts";
@@ -31,10 +31,9 @@ test("a stranger reads how a game gets in, and why one is sent back", async ({ p
     w.choose.path, w.choose.getsIn, w.choose.sentBack, w.choose.again, w.choose.tools, w.choose.close,
   ]);
   await expect(body(page).locator("ol b")).toHaveText(w.choose.steps.person.map(({ title }) => title));
-  for (const [code, part] of [["not_good_enough", "files"], ["breaks", "files"], ["wont_start", "files"], ["ads", "files"], ["not_listed", "other_websites"]] as const) {
-    const note = reasons.find(reason => reason.code === code && reason.parts.includes(part))!.maker.replaceAll("{name}", w.yourGame);
+  const { files, other_websites: websites } = sentBack.game;
+  for (const note of [files.not_good_enough(w.yourGame), files.breaks, files.wont_start, files.ads, websites.not_listed])
     await expect(body(page).getByText(note)).toBeVisible();
-  }
   await expect(body(page).locator("u")).toHaveText(w.choose.example);
   expect(await layoutProblems(page)).toEqual([]);
   const games = await link(page, w.choose.see).evaluateAll(all => all.map(a => a.getAttribute("href")));

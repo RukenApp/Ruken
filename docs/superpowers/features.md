@@ -40,6 +40,9 @@ One line per journey: what a person does, and the test that proves it, written `
 - Texts are in the language of the person who gets them: `tests/features/texts/texts.pg.ts` › `words each text in the language its reader picked, and in English for one Ruken doesn't have`
 - Codes and notes about the account are in the language the person picked, else in the page's: `tests/features/accounts/email-sign-in.pg.ts` › `says every code and note in the language the person picked, whoever's page asked`
 - On a shared browser, the next person never gets the last one's language: `tests/features/accounts/language.pg.ts` › `never gives one person's language to the next one on the same browser`
+- What the server answers someone, such as why a game can't be sent, is in their language, however many ask at once: `tests/lib/words/asked.test.ts` › `answers each request in its own language, however many run at once, and in English where nobody asked`
+- Why a game or a listing was sent back is in the maker's language: `tests/features/checks/send-back.test.ts` › `tells a maker why in their language, and staff in English`. Why its files were refused is kept in English and said in the language of whoever reads it: `tests/features/gamefiles/files-check.test.ts` › `is kept in English, and said in their language`
+- Staff rooms and the programs' address answer in English: `tests/features/accounts/language.pg.ts` › `answers in English in staff rooms and to programs, whatever the browser is in`
 - The Language card lists installed translations. Only English ships today.
 
 ## No connection (slice 1)

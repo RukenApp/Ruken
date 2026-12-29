@@ -2,13 +2,16 @@ import { deleteRemoved, keepForUndo } from "./undo.ts";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import { cleanPicture } from "../../lib/files/picture.ts";
 import type { FileStore } from "../../lib/files/store.ts";
+import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
 import { isHeld, nextPosition, PICTURES_MOST, randomKey, storeUpload, uploadBytes } from "./media.ts";
 import type { MakerGame } from "./ports.ts";
 import { mayTakeOut, mediaRepository } from "./repository.ts";
 
-const w = pickMakerWords("en").media;
+const w = inAsked(language => pickMakerWords(language).media);
+/** What a picture is of is kept, and everyone gets the same. */
+const inEnglish = pickMakerWords("en").media;
 export const PICTURE_MAX_BYTES = 5_000_000;
 
 function header(bytes: Uint8Array) {
@@ -47,7 +50,7 @@ export function pictureInfo(bytes: Uint8Array, banner = false) {
   const info = header(bytes);
   if (!info || Math.max(info.width, info.height) > 0x7fffffff) throw new GameError(w.picture);
   if (banner) {
-    if (info.width < 1200 || info.height < 400) throw new GameError(pickMakerWords("en").look.size);
+    if (info.width < 1200 || info.height < 400) throw new GameError(pickMakerWords(asked()).look.size);
   } else if (Math.min(info.width, info.height) < 640) throw new GameError(w.smallPicture);
   return info;
 }
@@ -75,7 +78,7 @@ export function picturesOf(files: FileStore, owner: MakerGame, clock: Clock = sy
       return storePicture(files, owner, bytes, random, stored => repo.edit(owner, "pictures", clock, async (store, game) => {
         const position = nextPosition(await store.pictures(), PICTURES_MOST, w.picturesFull);
         return store.addPicture(game.state === "live", {
-          ...stored, position, alt: w.alt(game.heldAnswers?.name ?? game.name, position + 1),
+          ...stored, position, alt: inEnglish.alt(game.heldAnswers?.name ?? game.name, position + 1),
         });
       }));
     },

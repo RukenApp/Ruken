@@ -3,6 +3,7 @@ import { createHmac } from "node:crypto";
 import { purgeDueAccounts, requestDeletion } from "../../../src/features/accounts/deletion.ts";
 import { leavers } from "../../../src/features/money/store/leaving.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { asked } from "../../../src/lib/words/asked.ts";
 import { spoken } from "../../../src/lib/words/every.ts";
 import { addWords } from "../../../src/lib/words/languages.ts";
 import { words as messages } from "../../../src/lib/words/messages/en.ts";
@@ -55,10 +56,13 @@ async function open(who: string | null, picked?: string, wants = "") {
     cookies: { get: (name: string) => jar.get(name), set: (name: string, value: string) => { jar.set(name, value); }, delete: (name: string) => { jar.delete(name); }, parse: (line: string) => ({ name: line.split("=")[0] }) },
   };
   const resolve = async (_: unknown, { transformPageChunk }: { transformPageChunk: (input: object) => Promise<string> }) =>
-    new Response(await transformPageChunk({ html: "%ruken.language%", done: true }));
+    new Response(await transformPageChunk({ html: "%ruken.language% " + asked(), done: true }));
   const tracing = { record_span: ({ fn }: { fn: (span: unknown) => unknown }) => fn({}) };
   const response = await address.run(database.url, () => withRequest({ event, state: { tracing } }, () => handle({ event, resolve } as never)));
-  return { answered: event.locals.root.language, page: await response.text(), cookie: jar.get("rk_lang"), viewer: event.locals.viewer, locals: event.locals };
+  const [page, said] = (await response.text()).split(" ");
+  // What the rules answer with is the request's language too, also where only the account knew it. Someone sent on gets no page.
+  if (page) expect(said).toBe(event.locals.root.language);
+  return { answered: event.locals.root.language, page, cookie: jar.get("rk_lang"), viewer: event.locals.viewer, locals: event.locals };
 }
 
 /** Picks one on the Language card, signed in as `who`, and as `viewer` where the request acts for somebody. */
@@ -102,6 +106,17 @@ it("never gives one person's language to the next one on the same browser", asyn
   expect(await open(leo, cookie)).toMatchObject({ answered: "en", page: "en", cookie: undefined });
   expect(await open(leo, "en.account", "zz")).toMatchObject({ answered: "zz", cookie: undefined });
   expect(await kept(leo)).toBeNull();
+});
+
+it("answers in English in staff rooms and to programs, whatever the browser is in", async () => {
+  const said = async (path: string, id: string) => {
+    const url = new URL(origin + path), headers = { cookie: "rk_lang=zz" };
+    const event = { url, route: { id }, isDataRequest: false, locals: {} as App.Locals, request: new Request(url, { headers }),
+      cookies: { get: (name: string) => name === "rk_lang" ? "zz" : undefined, set() {}, delete() {}, parse: () => ({ name: "" }) } };
+    const tracing = { record_span: ({ fn }: { fn: (span: unknown) => unknown }) => fn({}) };
+    return (await address.run(database.url, () => withRequest({ event, state: { tracing } }, () => handle({ event, resolve: async () => new Response(asked()) } as never)))).text();
+  };
+  expect(await Promise.all([said("/settings", "/settings"), said("/staff/sign-in", "/staff/sign-in"), said("/api/v1/games", "/api/v1/games")])).toEqual(["zz", "en", "en"]);
 });
 
 it("follows someone who is suspended or leaving, and hands their pages nothing new", async () => {

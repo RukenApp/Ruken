@@ -2,6 +2,7 @@ import type { RequestHandler } from "@sveltejs/kit";
 import { accountsOf, cookiePolicy, copyAuthCookies, newBrowserValue, PENDING_MS } from "../../../../features/accounts/accounts.ts";
 import { lookSoon } from "../../../../features/looks/looks.ts";
 import { switches } from "../../../../features/staff/staff.ts";
+import { asked } from "../../../../lib/words/asked.ts";
 import { pickSiteWords } from "../../../../lib/words/site/index.ts";
 
 const browserKey = "rk_signup_browser";
@@ -41,7 +42,7 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
   const code = field("code");
   const address = getClientAddress();
   // The code makes the account, so somebody halfway waits too.
-  if ((step === "signup" || step === "code") && !(await switches()).sign_ups) return reply("joining-closed", { says: pickSiteWords("en").closed.signUps });
+  if ((step === "signup" || step === "code") && !(await switches()).sign_ups) return reply("joining-closed", { says: pickSiteWords(asked()).closed.signUps });
   if (step === "signup") {
     const browser = newBrowserValue();
     const birthDate = { year: Number(field("year")), month: Number(field("month")), day: Number(field("day")) };
