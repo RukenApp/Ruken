@@ -6,6 +6,7 @@ import { plugInPad } from "../support/pad.ts";
 import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { words } from "../../src/lib/words/en.ts";
+import { words as parents } from "../../src/lib/words/parents/en.ts";
 
 // Getting in when something goes wrong on the way, and with one hand alone.
 const w = words.gettingIn, password = "eight123";
@@ -230,12 +231,12 @@ test("a parent says no, the teen hears it, and only another parent can be asked"
     await openApp(theirs, link);
     await waitForState(card, "ask");
     await theirs.route("**/parent/*", route => route.request().method() === "POST" ? route.abort() : route.continue(), { times: 1 });
-    await theirs.getByRole("button", { name: words.parent.no }).click();
+    await theirs.getByRole("button", { name: parents.no }).click();
     await waitForState(card, "failed");
-    await expect(theirs.getByRole("alert")).toHaveText(words.parent.failed);
-    await theirs.getByRole("button", { name: words.parent.no }).click();
+    await expect(theirs.getByRole("alert")).toHaveText(parents.failed);
+    await theirs.getByRole("button", { name: parents.no }).click();
     await waitForState(card, "nope");
-    await expect(theirs.getByRole("heading", { name: words.parent.thanksNo })).toBeFocused();
+    await expect(theirs.getByRole("heading", { name: parents.thanksNo })).toBeFocused();
     expect(await db.parentAsk.findFirstOrThrow({ where: { teenUserId: id } })).toMatchObject({ answer: "no" });
 
     await openApp(page, "/inbox");
