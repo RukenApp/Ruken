@@ -11,8 +11,10 @@ const page = (response: ServerResponse, body: string, status = 200) => {
   response.end(`<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1"><title>test</title><style>body{margin:0;background:#112f2c;color:#fff}button{width:100vw;height:80vh}</style>${body}`);
 };
 
-/** How many more times each address drops the connection before it answers. */
-const drops = new Map<string, number>();
+/** How many more times each address drops the connection before it answers, and when it last did. */
+const drops = new Map<string, { left: number; at: number }>();
+/** A web view that opened its connection ahead of the page asks again by itself, at once. That is the same try, not a person's next. */
+const SAME_TRY_MS = 100;
 
 createServer((request, response) => {
   const url = new URL(request.url ?? "/", `http://localhost:${SITE}`);
@@ -22,9 +24,12 @@ createServer((request, response) => {
     case "/missing":
       return page(response, "<h1>Not found</h1>", 404);
     case "/drops": {
-      const left = drops.get(url.search) ?? Number(url.searchParams.get("times"));
-      drops.set(url.search, left - 1);
-      if (left > 0) return request.socket.destroy();
+      const last = drops.get(url.search) ?? { left: Number(url.searchParams.get("times")), at: 0 };
+      const again = Date.now() - last.at < SAME_TRY_MS;
+      if (last.left > 0 || again) {
+        drops.set(url.search, { left: again ? last.left : last.left - 1, at: Date.now() });
+        return request.socket.destroy();
+      }
       return page(response, "<h1>Here at last</h1>");
     }
     case "/play":
