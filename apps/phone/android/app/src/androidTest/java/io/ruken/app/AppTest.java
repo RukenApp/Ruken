@@ -171,7 +171,12 @@ public class AppTest {
         start(null);
         waitFor("location.pathname", "\"/feed\"");
         run("window.before = true");
-        app.onActivity(activity -> activity.getBridge().getWebView().loadUrl("chrome://crash"));
+        // As if the game's own link had started the app, which would only bring the same game back. Said here and not to
+        // start(), as ActivityScenario loses a window whose link is no longer the one it opened.
+        app.onActivity(activity -> {
+            activity.setIntent(new Intent(Intent.ACTION_VIEW, Uri.parse("ruken://play")));
+            activity.getBridge().getWebView().loadUrl("chrome://crash");
+        });
         waitFor("location.pathname + window.before", "\"/feedundefined\"");
     }
 
