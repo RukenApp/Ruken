@@ -4,6 +4,7 @@
   import { onMount } from "svelte";
   import { resolve } from "$app/paths";
   import Icon from "../../../lib/ui/Icon.svelte";
+  import { inApp } from "../../../lib/in-app.ts";
   import { getWords } from "../../../lib/ui/words.ts";
   import { pickAppsWords } from "../../../lib/words/apps/index.ts";
   import Idea from "../Idea.svelte";
@@ -21,19 +22,20 @@
   } = $props();
   const w = pickAppsWords(getWords().locale);
 
-  // Neither can be known on the server: an iPad says it is a Mac, and Ruken's own apps tell the page what they are only here.
-  let isPad = $state(false), isInApp = $state(false);
+  // Only the browser can tell: an iPad says it is a Mac, a big Android tablet that it is Linux, and Ruken's own apps say what they are only here.
+  let looked = $state(false), hasTouch = $state(false), isInApp = $state(false);
   onMount(() => {
-    isPad = !picked && system === "mac" && navigator.maxTouchPoints > 1;
-    isInApp = "rukenApp" in window;
+    hasTouch = navigator.maxTouchPoints > 1;
+    isInApp = inApp() !== undefined;
+    looked = true;
   });
-  const now = $derived(isPad && !picked ? "iphone" : system);
+  const now = $derived(picked || !hasTouch ? system : system === "mac" ? "iphone" : system === "linux" ? null : system);
   const words = $derived(now && w.systems[now]);
   const file = $derived(now && now !== "iphone" ? offered[now] : undefined);
   const iconOf = (one: System) => one === "android" || one === "iphone" ? "phone" : "laptop";
 </script>
 
-<div class="apps" data-apps={isInApp ? "in-app" : now ?? "pick"} data-state="ready">
+<div class="apps" data-apps={isInApp ? "in-app" : now ?? "pick"} data-state={looked ? "ready" : "looking"}>
   <PageTop title={w.headline} line={w.intro} />
 
   {#if isInApp}
@@ -81,6 +83,8 @@
   p { margin: 0; text-wrap: pretty; }
   .own { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; padding: var(--space-6); border-radius: var(--radius-card); background: var(--felt-raised); }
   .own > div { display: grid; gap: var(--space-2); }
+  /* No button until the page knows the device: the wrong file is worse than a moment without one. */
+  .apps[data-state="looking"] .own > :global(a) { visibility: hidden; }
   .size { color: var(--sage); }
   .device { display: grid; place-items: center; width: 4.5rem; height: 4.5rem; border-radius: var(--radius-tile); background: var(--felt); color: var(--pay-light); }
   ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-3); margin: 0; padding: 0; list-style: none; }

@@ -11,7 +11,7 @@ export const words = {
   notYet: "Este ainda não está pronto. O Ruken funciona no navegador, e lá não falta nada.",
   play: "Ver o feed",
   why: "Por que meu aparelho me avisa?",
-  whyLine: "A Apple e a Microsoft verificam os apps de quem paga por isso, e nós ainda não pagamos. O Android avisa sobre qualquer app que não vem de uma loja. Baixe os apps do Ruken só aqui, em ruken.io.",
+  whyLine: "Macs e PCs procuram um certificado que custa dinheiro, e nós ainda não compramos um. O Android avisa sobre qualquer app que não vem de uma loja. Baixe os apps do Ruken só aqui, em ruken.io.",
   update: "Como consigo uma versão nova?",
   updateLine: "O app mostra o que está em ruken.io, então quase todas as mudanças chegam sozinhas. Quando o próprio app mudar, baixe aqui de novo.",
   systems: {
@@ -21,6 +21,7 @@ export const words = {
         { title: "Abra o arquivo", detail: "Arraste o Ruken para Aplicativos e abra de lá." },
         { title: "O Mac diz que não consegue verificar o Ruken", detail: "Feche o aviso. Não mova para o Lixo." },
         { title: "Abra Ajustes do Sistema e depois Privacidade e Segurança", detail: "Desça até Segurança e clique em Abrir Mesmo Assim. O botão fica lá por cerca de uma hora depois da sua tentativa." },
+        { title: "O Mac pergunta mais uma vez", detail: "Diga que sim e digite a senha do Mac se ele pedir. Depois disso, o Ruken abre como qualquer outro app." },
       ],
     },
     windows: {
@@ -44,6 +45,7 @@ export const words = {
         { title: "Abra o arquivo", detail: "O celular pode perguntar se você quer manter o arquivo. Diga que sim." },
         { title: "O celular pergunta se o navegador pode instalar apps", detail: "Ative a permissão e volte." },
         { title: "Toque em Instalar", detail: "O Ruken fica com os seus outros apps." },
+        { title: "O celular bloqueou?", detail: "Alguns celulares Galaxy fazem isso. Deixe essa proteção ativada e use o Ruken no navegador." },
       ],
     },
     iphone: {

@@ -1,4 +1,4 @@
-import { matchesEtag, parseRange } from "./byte-range.ts";
+import { isSameFile, matchesEtag, parseRange } from "./byte-range.ts";
 import { servedTypeFor } from "./content-types.ts";
 import type { FileStore } from "./store.ts";
 
@@ -17,7 +17,7 @@ export async function sendFile(files: FileStore, key: string, request: Request, 
   });
   if (matchesEtag(request.headers.get("if-none-match"), etag)) return new Response(null, { status: 304, headers });
 
-  const range = parseRange(request.headers.get("range"), size);
+  const range = isSameFile(request.headers.get("if-range"), etag) ? parseRange(request.headers.get("range"), size) : "none";
   if (range === "unsatisfiable") {
     headers.set("content-range", `bytes */${String(size)}`);
     return new Response(null, { status: 416, headers });

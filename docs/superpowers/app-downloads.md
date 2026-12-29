@@ -19,5 +19,6 @@ None of them is signed by a paid account, so each device warns, and the page say
 3. Run that very file on the device it is for. A file that hasn't been run is not listed.
 4. Put it in R2 under its new version. Never replace a file that is out.
 5. Change its line in `downloads.ts`: version, size and SHA-256. The page offers it once that is live.
+6. Download it from ruken.io and compare its SHA-256 with that line.
 
 The Android key is the owner's alone, kept on their Mac and in their own backup, never in GitHub. Every Android update must be signed with it: with another key, people have to delete the app first.

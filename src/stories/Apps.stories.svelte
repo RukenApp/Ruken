@@ -2,6 +2,7 @@
   import { defineMeta } from "@storybook/sveltekit";
   import Apps from "../features/pages/apps/Apps.svelte";
   import type { downloads } from "../features/pages/apps/downloads.ts";
+  import AppsStage from "./AppsStage.svelte";
   import PublicStage from "./PublicStage.svelte";
 
   const { Story } = defineMeta({ title: "Pages/Apps" });
@@ -20,3 +21,4 @@
 <Story asChild name="picked for another device"><PublicStage path="/apps"><Apps system="windows" picked {offered} /></PublicStage></Story>
 <Story asChild name="no file for this device yet"><PublicStage path="/apps"><Apps system="windows" offered={{}} /></PublicStage></Story>
 <Story asChild name="a device it doesn't know"><PublicStage path="/apps"><Apps system={null} {offered} /></PublicStage></Story>
+<Story asChild name="picked first, then not"><AppsStage {offered} /></Story>

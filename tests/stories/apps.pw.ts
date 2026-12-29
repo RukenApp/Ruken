@@ -47,3 +47,21 @@ test("a device with no file yet is sent to its browser", async ({ page }) => {
   await expect(page.locator("#the-page a.main")).toHaveText(w.play);
   await expect(page.locator("#the-page a.main")).toHaveAttribute("href", /\/feed$/);
 });
+
+test("an iPad that looked at another device and came back still gets the Home Screen's steps", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "maxTouchPoints", { value: 5 }));
+  await page.goto(storyPath("pages-apps--picked-first-then-not"));
+  await storyHasSettled(page);
+  await expect(page.locator("[data-apps]")).toHaveAttribute("data-apps", "windows");
+  await page.getByRole("button", { name: "Go back" }).click();
+  await expect(page.locator("[data-apps]")).toHaveAttribute("data-apps", "iphone");
+});
+
+test("a big Android tablet, which says it is Linux, picks its device itself", async ({ page }) => {
+  await page.addInitScript(() => Object.defineProperty(navigator, "maxTouchPoints", { value: 5 }));
+  await page.goto(storyPath("pages-apps--linux"));
+  await storyHasSettled(page);
+  await expect(page.locator("[data-apps]")).toHaveAttribute("data-apps", "pick");
+  await expect(page.locator("#the-page a[download]")).toHaveCount(0);
+  await expect(page.locator("#the-page ul a")).toHaveCount(5);
+});

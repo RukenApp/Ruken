@@ -11,7 +11,7 @@ export const words = {
   notYet: "这个还没准备好。Ruken 可以在浏览器里用，功能一样不少。",
   play: "看推荐",
   why: "为什么设备会警告我？",
-  whyLine: "Apple 和 Microsoft 只检查付过费的公司的应用，我们还没有付费。凡是不从商店来的应用，Android 都会警告。请只在 ruken.io 这里下载 Ruken 的应用。",
+  whyLine: "Mac 和 Windows 会检查一种需要付费的证书，我们还没有购买。凡是不从商店来的应用，Android 都会警告。请只在 ruken.io 这里下载 Ruken 的应用。",
   update: "怎么更新到新版本？",
   updateLine: "应用显示的就是 ruken.io 上的内容，所以大多数改动会自动出现。应用本身有变化时，请在这里重新下载。",
   systems: {
@@ -21,6 +21,7 @@ export const words = {
         { title: "打开文件", detail: "把 Ruken 拖到“应用程序”，再从那里打开。" },
         { title: "Mac 提示无法验证 Ruken", detail: "点“完成”。不要移到废纸篓。" },
         { title: "打开“系统设置”里的“隐私与安全性”", detail: "往下找到“安全性”，点“仍要打开”。按钮会在你尝试打开后保留大约 1 小时。" },
+        { title: "Mac 会再问一次", detail: "选择打开，如果要求输入密码，就输入这台 Mac 的密码。之后 Ruken 就能像其他应用一样打开。" },
       ],
     },
     windows: {
@@ -44,6 +45,7 @@ export const words = {
         { title: "打开文件", detail: "手机可能会问你要不要保留它。选择保留。" },
         { title: "手机会问是否允许浏览器安装应用", detail: "打开允许开关，然后返回。" },
         { title: "点“安装”", detail: "Ruken 和你的其他应用在一起。" },
+        { title: "手机拦截了安装？", detail: "有些 Galaxy 手机会这样。请保持这项保护开启，在浏览器里使用 Ruken。" },
       ],
     },
     iphone: {

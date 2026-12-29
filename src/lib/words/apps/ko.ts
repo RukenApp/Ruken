@@ -11,7 +11,7 @@ export const words = {
   notYet: "이 앱은 아직 준비 중이에요. Ruken은 브라우저에서 빠짐없이 쓸 수 있어요.",
   play: "피드 보기",
   why: "왜 경고가 나오나요?",
-  whyLine: "Apple과 Microsoft는 돈을 낸 곳의 앱을 확인해 주는데, 저희는 아직 내지 않았어요. Android는 스토어에서 받지 않은 모든 앱에 경고를 보여줘요. Ruken 앱은 꼭 여기 ruken.io에서만 받으세요.",
+  whyLine: "Mac과 Windows는 돈을 내고 사는 인증서를 확인하는데, 저희는 아직 사지 않았어요. Android는 스토어에서 받지 않은 모든 앱에 경고를 보여줘요. Ruken 앱은 꼭 여기 ruken.io에서만 받으세요.",
   update: "새 버전은 어떻게 받나요?",
   updateLine: "앱은 ruken.io에 있는 내용을 보여주기 때문에 대부분의 변경은 저절로 반영돼요. 앱 자체가 바뀌면 여기서 다시 다운로드하세요.",
   systems: {
@@ -21,6 +21,7 @@ export const words = {
         { title: "파일 열기", detail: "Ruken을 응용 프로그램으로 끌어다 놓고 거기서 여세요." },
         { title: "Mac에서 Ruken을 확인할 수 없다고 나와요", detail: "완료를 누르세요. 휴지통으로 옮기지 마세요." },
         { title: "시스템 설정에서 개인정보 보호 및 보안 열기", detail: "보안까지 내려가서 그래도 열기를 누르세요. 버튼은 앱을 열려고 한 뒤 약 1시간 동안 보여요." },
+        { title: "Mac이 한 번 더 물어봐요", detail: "열겠다고 하고, 물어보면 Mac 암호를 입력하세요. 그다음부터 Ruken은 다른 앱처럼 열려요." },
       ],
     },
     windows: {
@@ -44,6 +45,7 @@ export const words = {
         { title: "파일 열기", detail: "파일을 보관할지 물어볼 수 있어요. 그렇다고 하세요." },
         { title: "브라우저가 앱을 설치해도 되는지 물어봐요", detail: "허용을 켜고 뒤로 가세요." },
         { title: "설치 누르기", detail: "Ruken은 다른 앱과 같은 곳에 있어요." },
+        { title: "휴대폰이 차단했나요?", detail: "일부 Galaxy 휴대폰은 차단해요. 그 보호 기능은 켜 두고 Ruken을 브라우저에서 이용하세요." },
       ],
     },
     iphone: {

@@ -10,7 +10,7 @@ export const words = {
   notYet: "This one isn't ready yet. Ruken works in your browser, and nothing is missing there.",
   play: "Watch the feed",
   why: "Why does my device warn me?",
-  whyLine: "Apple and Microsoft check apps for companies that pay them to, and we haven't yet. Android warns about any app that doesn't come from a store. Only get Ruken's apps here, on ruken.io.",
+  whyLine: "Macs and PCs look for a certificate that costs money, and we haven't bought one yet. Android warns about any app that doesn't come from a store. Only get Ruken's apps here, on ruken.io.",
   update: "How do I get a new version?",
   updateLine: "The app shows what's on ruken.io, so most changes come by themselves. When the app itself changes, download it here again.",
   systems: {
@@ -20,6 +20,7 @@ export const words = {
         { title: "Open the file", detail: "Drag Ruken into Applications, then open it from there." },
         { title: "Your Mac says it can't check Ruken", detail: "Press Done. Don't move it to the Trash." },
         { title: "Open System Settings, then Privacy & Security", detail: "Scroll down to Security and press Open Anyway. The button is there for about an hour after you tried." },
+        { title: "Your Mac asks once more", detail: "Say yes, and enter your Mac's password if it asks. After that, Ruken opens like any other app." },
       ],
     },
     windows: {
@@ -43,6 +44,7 @@ export const words = {
         { title: "Open the file", detail: "Your phone may ask if you want to keep it. Say yes." },
         { title: "Your phone asks if your browser may install apps", detail: "Turn on Allow, then go back." },
         { title: "Tap Install", detail: "Ruken is with your other apps." },
+        { title: "Did your phone block it?", detail: "Some Galaxy phones do. Leave that on, and use Ruken in your browser." },
       ],
     },
     iphone: {

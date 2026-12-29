@@ -11,7 +11,7 @@ export const words = {
   notYet: "Esta todavía no está lista. Ruken funciona en tu navegador, y ahí no falta nada.",
   play: "Ver el feed",
   why: "¿Por qué me avisa mi dispositivo?",
-  whyLine: "Apple y Microsoft revisan las apps de quienes les pagan para hacerlo, y nosotros todavía no lo hemos hecho. Android avisa de cualquier app que no viene de una tienda. Descarga las apps de Ruken solo aquí, en ruken.io.",
+  whyLine: "Las Mac y las PC buscan un certificado que cuesta dinero, y todavía no lo hemos comprado. Android avisa de cualquier app que no viene de una tienda. Descarga las apps de Ruken solo aquí, en ruken.io.",
   update: "¿Cómo consigo una versión nueva?",
   updateLine: "La app muestra lo que hay en ruken.io, así que casi todos los cambios llegan solos. Cuando cambie la app misma, descárgala aquí otra vez.",
   systems: {
@@ -19,8 +19,9 @@ export const words = {
       name: "Mac", own: "Ruken para esta Mac", about: "Para cualquier Mac",
       steps: [
         { title: "Abre el archivo", detail: "Arrastra Ruken a Aplicaciones y ábrelo desde ahí." },
-        { title: "Tu Mac dice que no puede comprobar Ruken", detail: "Pulsa el botón para cerrar el aviso. No lo muevas a la papelera." },
-        { title: "Abre Ajustes del Sistema y luego Privacidad y seguridad", detail: "Baja hasta Seguridad y pulsa Abrir igualmente. El botón está ahí más o menos una hora después de tu intento." },
+        { title: "Tu Mac dice que no puede comprobar Ruken", detail: "Pulsa Listo. No lo muevas a la papelera." },
+        { title: "Abre Configuración del Sistema y luego Privacidad y seguridad", detail: "Baja hasta Seguridad y pulsa Abrir de todos modos. El botón está ahí más o menos una hora después de tu intento." },
+        { title: "Tu Mac pregunta una vez más", detail: "Di que sí y escribe la contraseña de tu Mac si te la pide. Después, Ruken se abre como cualquier otra app." },
       ],
     },
     windows: {
@@ -44,6 +45,7 @@ export const words = {
         { title: "Abre el archivo", detail: "Tu teléfono puede preguntar si quieres conservarlo. Di que sí." },
         { title: "Tu teléfono pregunta si tu navegador puede instalar apps", detail: "Activa el permiso y vuelve atrás." },
         { title: "Toca Instalar", detail: "Ruken está con tus otras apps." },
+        { title: "¿Tu teléfono la bloqueó?", detail: "Algunos teléfonos Galaxy lo hacen. Deja esa protección activada y usa Ruken en tu navegador." },
       ],
     },
     iphone: {
