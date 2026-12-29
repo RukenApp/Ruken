@@ -38,10 +38,10 @@ export function mailHtml(site: string, title: string, { language, lines = [], co
   // The cell carries the colour, so Outlook, which ignores a link's padding, draws a button too.
   const pressed = ({ label, href }: MailButton) => `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 8px"><tr><td bgcolor="${t.main}" style="background:${t.main};border-radius:${t.button}"><a href="${escaped(href)}" style="display:inline-block;padding:15px 28px;font:600 17px/1.2 ${SYSTEM};color:${t.text};text-decoration:none">${escaped(label)}</a></td></tr></table>`;
   const box = (inside: string) => `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 18px"><tr><td bgcolor="${t.raised}" style="background:${t.raised};border-radius:${t.box};padding:20px">${inside}</td></tr></table>`;
-  // Korean breaks a line between words, as English does, and not inside one.
-  const words = language === "ko" ? ";word-break:keep-all" : "";
+  // A long address or name breaks where it must, or the mail would be wider than a phone. Korean breaks a line between words, as English does.
+  const words = `overflow-wrap:anywhere;word-break:${language === "ko" ? "keep-all" : "break-word"}`;
   return `<!doctype html><html${language ? ` lang="${escaped(language)}"` : ""}><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><meta name="color-scheme" content="dark"><meta name="supported-color-schemes" content="dark"><title>${escaped(title)}</title></head>`
-    + `<body bgcolor="${t.ground}" style="margin:0;padding:0;background:${t.ground}${words}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${t.ground}" style="background:${t.ground}"><tr><td align="center" style="padding:32px 24px 40px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px"><tr><td align="left">`
+    + `<body bgcolor="${t.ground}" style="margin:0;padding:0;background:${t.ground}"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" bgcolor="${t.ground}" style="background:${t.ground}"><tr><td align="center" style="padding:32px 24px 40px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px"><tr><td align="left" style="${words}">`
     + `<a href="${escaped(site)}" style="font:400 26px/1 ${DISPLAY};color:${t.text};text-decoration:none">Ruken</a>`
     + `<h1 style="margin:32px 0 14px;font:400 31px/1.15 ${DISPLAY};color:${t.text}">${escaped(title)}</h1>`
     + lines.map(line => p(line, `400 17px/1.45 ${SYSTEM}`)).join("")

@@ -125,7 +125,7 @@ export function mailFailureCode(error: unknown): string {
 }
 
 /** Refused because of the address it goes to, so another mail may still go. Resend answers a wrong key or a wrong sender with the same status. */
-const onlyThisMail = (error: unknown) =>
+export const onlyThisMail = (error: unknown) =>
   error instanceof MailError && [400, 422].includes(error.responseCode) && error.reason?.endsWith(TO_FIELD) === true;
 
 /**

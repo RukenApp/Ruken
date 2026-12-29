@@ -29,6 +29,10 @@ describe("mailHtml", () => {
     expect(mailHtml(SITE, "Hello", { lines: ["Hi."], code: "482913" })).not.toMatch(/<img|<link|<script|url\(|@import/);
   });
 
+  it("breaks a long address or name in every language, so no mail is wider than a phone", () => {
+    for (const language of [undefined, "fr", "ko"]) expect(mailHtml("https://ruken.io", "News", { language })).toContain('<td align="left" style="overflow-wrap:anywhere;');
+  });
+
   it("says its language only when it knows it", () => {
     expect([mailHtml(SITE, "a", { language: "ja" }), mailHtml(SITE, "a", {})].map(html => /<html[^>]*>/.exec(html)?.[0])).toEqual(['<html lang="ja">', "<html>"]);
   });

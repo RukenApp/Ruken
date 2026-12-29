@@ -1,5 +1,5 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
-import { MailError, mailFailureCode, type Mailer, type MailMessage } from "../../lib/server/mail.ts";
+import { MailError, mailFailureCode, onlyThisMail, type Mailer, type MailMessage } from "../../lib/server/mail.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
 import { speak, spoken } from "../../lib/words/every.ts";
 import { pickNoticesWords } from "../../lib/words/notices/index.ts";
@@ -7,7 +7,7 @@ import { pickPlayerNewsWords } from "../../lib/words/playernews/index.ts";
 import { NOTICES_SINCE, noticesOpen, PLAYER_EMAILS_SINCE, playerEmailsOpen } from "./gate.ts";
 import { NOTICE_KINDS } from "./kinds.ts";
 import { PLAYER_KINDS } from "./player-kinds.ts";
-import { claimNews, claimPlayerNews, dueNews, duePlayerNews, roomForNews, unclaimNews, unclaimPlayerNews, type Due, type News, type PlayerDue } from "./repository.ts";
+import { claimNews, claimPlayerNews, dueNews, duePlayerNews, keepOuts, roomForNews, unclaimNews, unclaimPlayerNews, type Due, type News, type PlayerDue } from "./repository.ts";
 
 function pickOf<Kind extends string>(kinds: readonly Kind[], fields: Record<string, unknown>) {
   const kind = kinds.find(one => one === fields.kind);
@@ -66,9 +66,9 @@ export async function playerMail(site: string, { email, news, language }: Pick<P
   };
 }
 
-/** Refused, and about that one address, so another may still go. */
-const ONLY_THIS_ONE = [400, 422];
-/** This many refused in a row are no longer about their addresses, so the rest wait for the next hour. Those refused aren't tried again, or they would be first every hour. */
+/** Refused for what the email is, so another may still go. */
+const REFUSED = [400, 422];
+/** This many refused in a row are about more than each one, so the rest wait for the next hour. A bad address isn't tried again, or it would be first every hour. */
 const MOST_REFUSED = 5;
 /** Refused before anything went. After any other answer the email may have gone. */
 const SURELY_NOT = [401, 403, 429, 503];
@@ -87,8 +87,9 @@ async function tell<One>(who: string, mailer: Mailer, dues: One[], { claim, uncl
     } catch (error) {
       console.error(`${who} notices: one did not go: ${mailFailureCode(error)}`);
       const code = error instanceof MailError ? error.responseCode : 0;
-      if (ONLY_THIS_ONE.includes(code) && ++refused < MOST_REFUSED) continue;
-      if (SURELY_NOT.includes(code)) await unclaim(due);
+      // A wrong sender of ours is refused in the same way as a bad address, and is no fault of theirs.
+      if (SURELY_NOT.includes(code) || REFUSED.includes(code) && !onlyThisMail(error)) await unclaim(due);
+      if (REFUSED.includes(code) && ++refused < MOST_REFUSED) continue;
       break;
     }
   }
@@ -109,6 +110,7 @@ export async function sendNews(root: Root, clock: Clock = systemClock, since = N
 /** Emails players about the playtests they got into and the wishlist games that came out. The same job calls it. */
 export async function sendPlayerNews(root: Root & Pick<AppRoot, "opensAt">, clock: Clock = systemClock, since = PLAYER_EMAILS_SINCE): Promise<number> {
   if (!playerEmailsOpen(root, since, clock)) return 0;
+  await keepOuts(clock);
   return tell("player", root.mailer, await duePlayerNews(from(root, since), { opensAt: root.opensAt, clock }),
     { claim: claimPlayerNews, unclaim: unclaimPlayerNews, mail: due => playerMail(root.play.siteOrigin, due) }, clock);
 }

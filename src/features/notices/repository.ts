@@ -188,6 +188,16 @@ export async function pickPlayerNotice({ userId }: Player, id: string, { kind, o
   }, clock);
 }
 
+/**
+ * Keeps when each game came out, as the hourly job sees it. A game that leaves Ruken and comes back gets a new day, and the first is the
+ * one people who had it on their wishlist are told of. Older days than the news goes back are never told, so they aren't kept.
+ */
+export async function keepOuts(clock: Clock = systemClock) {
+  const { oldest, until } = tellable(null, clock);
+  await prisma().$executeRaw(sql`INSERT INTO "GameOut" ("gameId", at) SELECT id, "releasedAt" FROM "Game"
+    WHERE state = 'live' AND "releasedAt" > ${oldest} AND "releasedAt" <= ${until} ON CONFLICT DO NOTHING`);
+}
+
 export interface PlayerNews { kind: PlayerKind; game: string; slug: string }
 /** Someone with news, and what their row said when it was read. */
 export interface PlayerDue {
@@ -208,6 +218,7 @@ export async function duePlayerNews(since: Date | null, { opensAt, clock = syste
       WHERE p.state = 'in' AND p.via IN ('ask', 'invite') AND ${untilSql(now, opensAt)}
       UNION ALL
       SELECT l."userId", 'wishlist', g.id, g."releasedAt" FROM "Wishlist" l JOIN "Game" g ON g.id = l."gameId" WHERE g."releasedAt" > l."addedAt"
+        AND NOT EXISTS (SELECT 1 FROM "GameOut" o WHERE o."gameId" = g.id AND o.at > l."addedAt" AND o.at < g."releasedAt")
     )
     SELECT u.id AS "userId", u.email, u.language, n."toldAt", n."changedAt", h.kind, g.name AS game, g.slug
     FROM happened h JOIN "User" u ON u.id = h.person LEFT JOIN "PlayerNotices" n ON n."userId" = u.id

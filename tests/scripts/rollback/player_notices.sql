@@ -4,6 +4,8 @@ BEGIN;
 
 SET LOCAL lock_timeout = '5s';
 
+DROP TABLE "GameOut";
+
 DROP TABLE "PlayerNotices";
 
 COMMIT;

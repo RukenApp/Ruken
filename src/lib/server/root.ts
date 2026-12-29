@@ -226,7 +226,9 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
       texts: production ? { signingToken: env.TWILIO_AUTH_TOKEN ?? "", services }
         : { signingToken: "ruken-synthetic-preview-texts-only", services: { account: "preview-account", news: "preview-news" } },
       mailer: production ? watchedMailer(createResendMailer({
-        apiKey: env.RESEND_API_KEY ?? "", from: env.MAIL_FROM ?? "", allowlist: env.MAIL_ALLOWLIST, site: origin,
+        apiKey: env.RESEND_API_KEY ?? "", from: env.MAIL_FROM ?? "", allowlist: env.MAIL_ALLOWLIST,
+        // The hourly job calls at an address of its own, which leads nowhere.
+        site: env.SITE_ORIGIN || origin,
       }), captureException) : mailSink,
       language: "en",
       lastText: production ? () => null : to => sink.last(to) ?? mailSink.last(to),

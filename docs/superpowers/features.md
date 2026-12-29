@@ -314,7 +314,7 @@ The [CLI and MCP tests](../../tests/api/v1-cli.pg.ts) cover the same submission 
 - The migration and its rollback: `tests/scripts/slice4b-studios.pg.ts`.
 - A maker picks what Ruken emails them, is told when it didn't save, and finds it as they left it: `tests/journeys/studio/notices.pw.ts` › `a maker picks what Ruken emails them, is told when it didn't save, and finds it as they left it`
 - What is told, to whom, when and only once: `tests/features/notices/notices.pg.ts`. Its migration and rollback: `tests/scripts/slice4b-notices.pg.ts`.
-- The same for a player's two kinds, playtests and wishlist, on until they turn one off: `tests/journeys/player-emails.pw.ts` › `a player picks what Ruken emails them, is told when it didn't save, and hears once that they got into a playtest`. Who is told what: `tests/features/notices/player.pg.ts`. Its migration and rollback: `tests/scripts/player-notices.pg.ts`.
+- The same for a player's two kinds, playtests and wishlist, on until they turn one off: `tests/journeys/player-emails.pw.ts` › `a player picks what Ruken emails them, is told when it didn't save, and hears once that they got into a playtest`. Who is told what: `tests/features/notices/player.pg.ts`. A wishlist game that leaves Ruken and comes back is told once. Its migration and rollback: `tests/scripts/player-notices.pg.ts`.
 
 ### History, undo and keys
 

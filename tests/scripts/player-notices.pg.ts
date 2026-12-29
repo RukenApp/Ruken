@@ -1,4 +1,4 @@
-// The migration behind "What we tell you about", rehearsed on a database of its own: it adds one table, and its rollback takes it out again
+// The migration behind "What we tell you about", rehearsed on a database of its own: it adds two tables, and its rollback takes them out again
 // and leaves everything else exactly.
 import { expect, it } from "bun:test";
 import { execFileSync } from "node:child_process";
@@ -13,10 +13,11 @@ const sql = (folder: string) => readFileSync(`prisma/migrations/${folder}/migrat
 const unit = folders.find(folder => folder.endsWith("_player_notices"))!;
 const rollback = readFileSync("tests/scripts/rollback/player_notices.sql", "utf8");
 
-it("only adds a table, and its rollback only drops it", () => {
+it("only adds two tables, and its rollback only drops them", () => {
   expect(statementsOf(sql(unit)).map(statement => statement.replace(/\s+/g, " ").replace(/^(CREATE TABLE "\w+"|ALTER TABLE "\w+" ADD CONSTRAINT).*/, "$1")))
-    .toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", 'CREATE TABLE "PlayerNotices"', 'ALTER TABLE "PlayerNotices" ADD CONSTRAINT', "COMMIT"]);
-  expect(statementsOf(rollback)).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", 'DROP TABLE "PlayerNotices"', "COMMIT"]);
+    .toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", 'CREATE TABLE "PlayerNotices"', 'ALTER TABLE "PlayerNotices" ADD CONSTRAINT',
+      'CREATE TABLE "GameOut"', 'ALTER TABLE "GameOut" ADD CONSTRAINT', "COMMIT"]);
+  expect(statementsOf(rollback)).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", 'DROP TABLE "GameOut"', 'DROP TABLE "PlayerNotices"', "COMMIT"]);
 });
 
 it("goes in, starts everyone with both on, and comes out again without a trace", async () => {

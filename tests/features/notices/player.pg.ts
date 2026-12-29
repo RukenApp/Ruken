@@ -79,6 +79,41 @@ it("tells someone once that they got into a playtest and that a wishlist game is
   expect(subjects(mia)[1]).toBe("You're in the Dune Hop playtest");
 }));
 
+it("tells someone once that a wishlist game is out, when it leaves Ruken and comes back, and tells whoever wished for it in between", () => inside(async () => {
+  const mia = await person(), late = await person(), moss = await game("Moss Runner", { releasedAt: ago(20) });
+  await wish(moss.id, mia.id);
+  expect(await run()).toBe(1);
+  // It comes back with a new day, twice, as a game does when it is let in again.
+  for (const days of [30, 60]) {
+    clock.advance(days * 24 * HOUR);
+    await db().game.update({ where: { id: moss.id }, data: { releasedAt: ago(20) } });
+    if (days === 30) await wish(moss.id, late.id, ago(60));
+    expect(await run()).toBe(days === 30 ? 1 : 0);
+  }
+  expect([subjects(mia).length, subjects(late).length]).toEqual([1, 1]);
+}));
+
+it("loses no news when Ruken's own sender is refused, and skips an address that is", () => inside(async () => {
+  const quiet = spyOn(console, "error").mockImplementation(() => {});
+  try {
+    const floor = await game("Floor Fifty"), people = await Promise.all(Array.from({ length: 3 }, () => person()));
+    for (const { id } of people) await letIn(floor.id, id);
+    refuse = () => new MailError("Resend answered 422", "RESEND", 422, "invalid_from_address");
+    expect(await run()).toBe(0);
+    let first = true;
+    refuse = () => new MailError("Resend answered 422", "RESEND", 422, "validation_error to");
+    const send = spyOn(mailer, "send").mockImplementation(message => {
+      if (first) { first = false; return Promise.reject(refuse!()); }
+      sent.push(message);
+      return Promise.resolve(true);
+    });
+    try {
+      expect(await run()).toBe(2);
+      expect(await run()).toBe(0);
+    } finally { send.mockRestore(); }
+  } finally { quiet.mockRestore(); }
+}));
+
 it("tells nothing they turned off, that is old, that they can't play, or from a maker they blocked", () => inside(async () => {
   const off = await person(), none = await person(), moss = await game("Moss Runner", { releasedAt: ago(20) }), test = await game("Floor Fifty");
   await db().playerNotices.create({ data: { userId: off.id, playtest: false } });

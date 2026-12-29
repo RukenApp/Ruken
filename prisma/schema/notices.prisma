@@ -35,3 +35,13 @@ model PlayerNotices {
 
   user User @relation(fields: [userId], references: [id], onDelete: Restrict)
 }
+
+/// Each time a game came out, as the hourly job saw it, so nobody is told twice when it leaves Ruken and comes back. Nothing about people.
+model GameOut {
+  gameId String
+  at     DateTime @db.Timestamptz
+
+  game Game @relation(fields: [gameId], references: [id], onDelete: Cascade)
+
+  @@id([gameId, at])
+}
