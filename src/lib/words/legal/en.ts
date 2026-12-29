@@ -4,7 +4,7 @@ import { words as common } from "../en.ts";
 const sessionDays = SESSION_SECONDS / 86400;
 const pendingMinutes = PENDING_MS / 60000;
 
-const openIn = "Sign-up is open in the United States, Canada, Australia and New Zealand.";
+const openIn = "Sign-up is open in the United States, Canada, Australia, New Zealand and Japan.";
 
 export const words = {
   locale: "en",
@@ -132,7 +132,7 @@ export const words = {
         "Pictures and banners. A new picture or banner shows at once. Nobody at Ruken looks at it first. Anyone can report a page, and then a person at Ruken looks. We send your pictures to no outside checker.",
         "Links. We check the address of a new link against our own rules before anyone else sees it. We send it to nobody. If it doesn't pass, a person at Ruken looks at it.",
         "Your inbox. We work out your inbox from things already on Ruken: answers to you, likes, follows, and games you follow or wishlisted. We keep when you last looked and which kinds you asked us to flag.",
-        "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker reports a message. Then they see that message and the ones before it. We delete it when you delete your account.",
+        "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker reports a message. Then they see that message and the ones before it. We delete it when you delete your account. People in Japan can't send or get these.",
         "You can report anyone's page. We keep which page, your reason, any words you wrote and when. Only staff read the report. You can choose to mute the person once the report goes through.",
         "Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.",
         "When Ruken acts. If we send a game back, take something down, give a warning or pause an account, we keep what we did, when and why. Staff can also write notes about an account. We keep these after an account is deleted. They name the account by a code, and we hide phone numbers, emails and birth dates that staff type in notes about an account.",

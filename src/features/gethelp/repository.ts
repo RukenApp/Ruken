@@ -6,7 +6,7 @@ import type { Looker } from "../../lib/server/looker.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { whole } from "../../lib/whole.ts";
 import { actionLimit, decided, hiddenAs, holdTold, ownOf, recordOutcomes, reportedSince, waitingSince, fingerprint, receipted, type Decider, type HiddenResult, type Whose, type Player, type Answer, type Result } from "../actions/actions.ts";
-import { isTheirs, selvesOf, staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
+import { isTheirs, NO_MESSAGES, selvesOf, staffRolesOf, isAdultOn } from "../accounts/accounts.ts";
 import { REPORT_LIMITS, visibleAges } from "../games/games.ts";
 import { readDecision, readReport, type AnswerCase, type HelpReportReason, studioCursor, type Show, type ListingNews, type StudioNotice, type StudioRow, type StudioPage, fiveInRow, offered, threadState, type OfferedTopic, type Thread } from "./rules.ts";
 import { nativeName } from "../languages/languages.ts";
@@ -28,6 +28,23 @@ export async function openThreadId(viewer: Player, slug: string) {
     where: { userId: viewer.userId, state: "open", game: { slug, ...visible(viewer) } }, select: { id: true },
   });
   return thread?.id ?? null;
+}
+
+/**
+ * Whether no question can go between this player and whoever makes the game, as one of them lives where nobody sends or gets a
+ * private message. A studio's makers are its Owners, who read and answer.
+ */
+async function apart(db: Tx | ReturnType<typeof prisma>, playerId: string | null, makerUserId: string) {
+  const inOne = { countryCode: { in: [...NO_MESSAGES] } };
+  return await db.user.count({ where: { ...inOne, OR: [
+    { id: { in: playerId ? [playerId, makerUserId] : [makerUserId] } }, { studios: { some: { studioId: makerUserId, role: "owner" } } },
+  ] } }) > 0;
+}
+
+/** Whether this game's page leaves out "Get help". */
+export async function helpShut(viewer: Player | null, slug: string) {
+  const game = await prisma().game.findUnique({ where: { slug }, select: { makerUserId: true } });
+  return !!game && apart(prisma(), viewer?.userId ?? null, game.makerUserId);
 }
 
 // The same lock covers creation, closing and reopening, including two different fixed threads.
@@ -63,7 +80,7 @@ export async function ask(viewer: Player, id: string, slug: string, topic: Offer
       await lockMember(tx, userId);
       const current = await tx.game.findFirst(query);
       if (current?.id !== gameId) return 404;
-      if (isTheirs(viewer, current.makerUserId)) return 403;
+      if (isTheirs(viewer, current.makerUserId) || await apart(tx, userId, current.makerUserId)) return 403;
       const key = "h" + crypto.randomUUID().replaceAll("-", "").slice(0, 23);
       const [created] = await tx.$queryRaw<{ id: string }[]>`
         INSERT INTO "HelpThread" (id, "gameId", "userId", topic, state, "madeAt", "lastAt")
@@ -109,7 +126,7 @@ const lastOf = <T extends { fromMaker: boolean; hiddenAt: Date | null }>(message
 async function lockedThread(tx: Tx, viewer: Player, threadId: string) {
   await lockMember(tx, viewer.userId);
   await tx.$queryRaw`SELECT id FROM "HelpThread" WHERE id = ${threadId} AND "userId" = ${viewer.userId} FOR UPDATE`;
-  return tx.helpThread.findFirst({ where: owned(viewer, threadId), select: { state: true, gameId: true } });
+  return tx.helpThread.findFirst({ where: owned(viewer, threadId), select: { state: true, gameId: true, game: { select: { makerUserId: true } } } });
 }
 
 function memberLimit(action: "write" | "state", userId: string, clock: Clock) {
@@ -126,6 +143,7 @@ export async function write(viewer: Player, id: string, threadId: string, words:
       fingerprint: await fingerprint(kind, { threadId, words }) }, async (tx, now) => {
       const thread = await lockedThread(tx, viewer, threadId);
       if (!thread) return 404;
+      if (await apart(tx, userId, thread.game.makerUserId)) return 403;
       if (thread.state === "fixed") return 409;
       const last = await tx.helpMessage.findMany({ where: { threadId }, select: { fromMaker: true },
         orderBy: [{ madeAt: "desc" }, { id: "desc" }], take: 5 });
@@ -312,8 +330,9 @@ export async function answer(userId: string, id: string, threadId: string, words
     limit: () => createRateLimiter(prisma(), clock).hit("api:help:answer:" + userId, { max: 60, windowMs: hour }) },
   async (tx, now) => {
     await tx.$queryRaw`SELECT id FROM "HelpThread" WHERE id = ${threadId} FOR UPDATE`;
-    const thread = await tx.helpThread.findFirst({ where: { id: threadId, ...makerScope(userId, gameId) }, select: { state: true } });
+    const thread = await tx.helpThread.findFirst({ where: { id: threadId, ...makerScope(userId, gameId) }, select: { state: true, userId: true } });
     if (!thread) return 404;
+    if (await apart(tx, thread.userId, userId)) return 403;
     if (thread.state === "fixed") return 409;
     const messageId = await addMessage(tx, looker, { threadId, userId, fromMaker: true, words, madeAt: now });
     await tx.helpThread.update({ where: { id: threadId }, data: { lastAt: now } });

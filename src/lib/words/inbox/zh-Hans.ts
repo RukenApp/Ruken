@@ -6,10 +6,10 @@ const decision = (thing: string) => ({
 });
 
 /** One country's help line. */
-const help = (how: string, danger: string, call: string, text: string) => ({
+const help = (how: string, danger: string, call: string, text?: string) => ({
   line: `你不必独自承受。你现在就可以和受过培训的人谈谈，${how}。如果你现在有危险，请拨打${danger}。`,
   call: `拨打${call}`, callTo: call.replaceAll(" ", ""),
-  text: `发短信到${text}`, textTo: text.replaceAll(" ", ""),
+  text: text && `发短信到${text}`, textTo: text?.replaceAll(" ", ""),
 });
 
 export const words = {
@@ -56,12 +56,15 @@ export const words = {
       US: help("免费，白天晚上都可以：拨打988，或发短信到988", "911", "988", "988"),
       AU: help("白天晚上都可以：拨打Lifeline的电话13 11 14，或发短信到0477 13 11 14", "000", "13 11 14", "0477 13 11 14"),
       NZ: help("免费，白天晚上都可以：拨打1737，或发短信到1737", "111", "1737", "1737"),
+      JP: help("免费，白天晚上都可以：拨打0120-279-338", "119", "0120-279-338"),
     },
     canada: "如果你年纪还小，也可以拨打Kids Help Phone的电话1-800-668-6868，或发送短信CONNECT到686868。",
     more: [
       "如果可以，请告诉家长或你信任的其他成年人。",
       "这条消息来自在Ruken工作的人。我们在这里看不到你的回复，所以请给上面的任一号码打电话或发短信。",
     ],
+    /** The last of those where the line takes calls alone. */
+    callOnly: "这条消息来自在Ruken工作的人。我们在这里看不到你的回复，所以请拨打上面的号码。",
   },
   refund: (price: string) => `${price}正在退回`, refundLine: "会按你原来的付款方式退回。",
   // What Ruken decided about them. The keys are the database's ModerationNoticeKind. `whys` is for what isn't on

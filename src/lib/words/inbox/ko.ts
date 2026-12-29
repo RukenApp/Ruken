@@ -8,10 +8,10 @@ const decision = (thing: string) => ({
 });
 
 /** One country's help line. `how` is a whole sentence. */
-const help = (how: string, danger: string, call: string, text: string) => ({
+const help = (how: string, danger: string, call: string, text?: string) => ({
   line: `혼자 견디지 않아도 돼요. 지금 바로 훈련받은 상담사와 이야기할 수 있어요. ${how} 지금 위험한 상황이라면 ${danger}에 전화하세요.`,
   call: `${call} 전화하기`, callTo: call.replaceAll(" ", ""),
-  text: `${text} 문자 보내기`, textTo: text.replaceAll(" ", ""),
+  text: text && `${text} 문자 보내기`, textTo: text?.replaceAll(" ", ""),
 });
 
 export const words = {
@@ -63,12 +63,15 @@ export const words = {
       US: help("밤낮 언제든 무료로 988에 전화하거나 문자를 보내세요.", "911", "988", "988"),
       AU: help("밤낮 언제든 Lifeline 13 11 14에 전화하거나 0477 13 11 14에 문자를 보내세요.", "000", "13 11 14", "0477 13 11 14"),
       NZ: help("밤낮 언제든 무료로 1737에 전화하거나 문자를 보내세요.", "111", "1737", "1737"),
+      JP: help("밤낮 언제든 무료로 0120-279-338에 전화하세요.", "119", "0120-279-338"),
     },
     canada: "나이가 어리다면 Kids Help Phone 1-800-668-6868에 전화하거나 686868로 CONNECT라고 문자를 보낼 수도 있어요.",
     more: [
       "할 수 있다면 부모님이나 믿을 수 있는 다른 어른에게 말해 주세요.",
       "이 메시지는 Ruken에서 일하는 사람들이 보냈어요. 여기에 쓴 답은 읽을 수 없으니 위의 번호 중 하나로 전화하거나 문자를 보내 주세요.",
     ],
+    /** The last of those where the line takes calls alone. */
+    callOnly: "이 메시지는 Ruken에서 일하는 사람들이 보냈어요. 여기에 쓴 답은 읽을 수 없으니 위의 번호로 전화해 주세요.",
   },
   refund: (price: string) => `${price}를 돌려드리고 있어요`, refundLine: "결제한 방법으로 돌아가요.",
   // The keys are the database's ModerationNoticeKind.

@@ -12,10 +12,10 @@ const decision = (thing: string, e: "" | "e" = "") => ({
 });
 
 /** One country's help line. */
-const help = (how: string, danger: string, call: string, text: string) => ({
+const help = (how: string, danger: string, call: string, text?: string) => ({
   line: `Tu n'as pas à traverser ça sans aide. Tu peux parler tout de suite à une personne formée, ${how}. Si tu es en danger en ce moment, appelle le ${danger}.`,
   call: `Appeler le ${call}`, callTo: call.replaceAll(" ", ""),
-  text: `Écrire au ${text}`, textTo: text.replaceAll(" ", ""),
+  text: text && `Écrire au ${text}`, textTo: text?.replaceAll(" ", ""),
 });
 
 export const words = {
@@ -62,12 +62,15 @@ export const words = {
       US: help("gratuitement, jour et nuit : appelle le 988 ou envoie un SMS au 988", "911", "988", "988"),
       AU: help("jour et nuit : appelle Lifeline au 13 11 14, ou envoie un SMS au 0477 13 11 14", "000", "13 11 14", "0477 13 11 14"),
       NZ: help("gratuitement, jour et nuit : appelle le 1737 ou envoie un SMS au 1737", "111", "1737", "1737"),
+      JP: help("gratuitement, jour et nuit : appelle le 0120-279-338", "119", "0120-279-338"),
     },
     canada: "Si tu es jeune, tu peux aussi appeler Kids Help Phone (Jeunesse, J'écoute) au 1-800-668-6868, ou envoyer PARLER par SMS au 686868.",
     more: [
       "Si tu peux, parles-en à un parent ou à un autre adulte de confiance.",
       "Ce message vient des personnes qui travaillent chez Ruken. On ne peut pas lire de réponse ici, alors appelle l'un des numéros ci-dessus ou envoie un SMS.",
     ],
+    /** The last of those where the line takes calls alone. */
+    callOnly: "Ce message vient des personnes qui travaillent chez Ruken. On ne peut pas lire de réponse ici, alors appelle le numéro ci-dessus.",
   },
   refund: (price: string) => `Remboursement de ${price} en cours`, refundLine: "L'argent revient sur ton moyen de paiement.",
   told: {

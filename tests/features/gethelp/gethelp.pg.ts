@@ -2,7 +2,7 @@ import { answer, forGame, forMaker, studioInboxCount, threadForMaker } from "../
 import { markSeen } from "../../../src/features/inbox/inbox.ts";
 import { expect, it } from "bun:test";
 import { GAMES, seed } from "../../../scripts/seed-preview.ts";
-import { ask, openThreadId, setState, threadForAsker, write } from "../../../src/features/gethelp/gethelp.ts";
+import { ask, helpShut, openThreadId, setState, threadForAsker, write } from "../../../src/features/gethelp/gethelp.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { TestClock } from "../../support/test-clock.ts";
@@ -142,6 +142,54 @@ it("scopes maker reads and receipts and counts needs independently of Studio new
       expect(await forGame(owner, gameId)).toEqual([]);
       expect(await threadForMaker(owner, id)).toBeNull();
       expect(await answer(owner, key(), id, "Hello", { clock })).toBe(404);
+      return new Response();
+    } });
+  } finally { await database.stop(); }
+}, 60_000);
+
+it("carries no question when the player, the maker or an Owner of the studio lives in Japan, and keeps what was said before", async () => {
+  const database = await startTestDatabase();
+  const db = database.prisma, clock = new TestClock("2026-12-29T12:00Z");
+  const handle = databasePerRequest(() => db, () => {});
+  const { makerUserId: maker, slug } = GAMES[0];
+  const player = { userId: "japan-asker", ageBand: "adult" as const };
+  const key = () => crypto.randomUUID();
+  const lives = (id: string, countryCode: string | null) => db.user.update({ where: { id }, data: { countryCode } });
+  try {
+    await seed(db as unknown as PrismaClient);
+    await db.user.create({ data: { id: player.userId, name: "Player", email: "asker@example.test", countryCode: "US" } });
+    await db.user.create({ data: { id: "teammate", name: "Teammate", email: "team@example.test", countryCode: "JP" } });
+    await handle({ event: {} as never, resolve: async () => {
+      expect(await helpShut(null, slug)).toBe(false);
+      expect(await helpShut(player, slug)).toBe(false);
+      await ask(player, key(), slug, "save", "Lost it", clock);
+      const id = (await openThreadId(player, slug))!;
+      const shut = async () => {
+        clock.advance({ hours: 1 });
+        expect(await helpShut(player, slug)).toBe(true);
+        expect(await ask(player, key(), slug, "save", "Again", clock)).toBe(403);
+        expect(await write(player, key(), id, "More", clock)).toBe(403);
+        expect(await answer(maker, key(), id, "Hello", { clock })).toBe(403);
+        expect((await threadForAsker(player, id, clock))?.messages).toMatchObject([{ words: "Lost it" }]);
+        expect((await threadForMaker(maker, id))?.messages).toMatchObject([{ words: "Lost it" }]);
+      };
+      await lives(player.userId, "JP");
+      await shut();
+      expect(await helpShut(null, slug)).toBe(false);
+      await lives(player.userId, "US");
+      await lives(maker, "JP");
+      await shut();
+      expect(await helpShut(null, slug)).toBe(true);
+      await lives(maker, null);
+      // A teammate who can't read questions changes nothing. An Owner does.
+      await db.studio.create({ data: { userId: maker, startedAt: new Date(clock.epochMs()) } });
+      const member = await db.studioMember.create({ data: { studioId: maker, userId: "teammate", role: "numbers", joinedAt: new Date(clock.epochMs()) } });
+      expect(await helpShut(player, slug)).toBe(false);
+      await db.studioMember.update({ where: { studioId_userId: { studioId: member.studioId, userId: member.userId } }, data: { role: "owner" } });
+      await shut();
+      await lives("teammate", "US");
+      expect(await write(player, key(), id, "More", clock)).toHaveProperty("result.messageId");
+      expect(await answer(maker, key(), id, "Hello", { clock })).toHaveProperty("result.messageId");
       return new Response();
     } });
   } finally { await database.stop(); }

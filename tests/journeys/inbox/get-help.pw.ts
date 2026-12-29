@@ -67,6 +67,21 @@ test("a player asks a maker for help", async ({ page }, info) => {
   }
 });
 
+test("someone in Japan isn't offered a question to the maker", async ({ page }, info) => {
+  const { db, userId, finish } = await member(page, info, "601");
+  const get = page.getByRole("button", { name: "Get help from Test Maker Pixel", exact: true });
+  try {
+    for (const [countryCode, offers] of [["US", 1], ["JP", 0]] as const) {
+      await db.user.update({ where: { id: userId }, data: { countryCode } });
+      await openApp(page, "/g/test-orbit-hop");
+      await waitForState(page.locator("[data-game-page]"), "ready");
+      await expect(page.getByRole("heading", { name: "Good to know" })).toBeVisible();
+      await expect(get).toHaveCount(offers);
+    }
+    await checkPage(page);
+  } finally { await finish(); }
+});
+
 test("the maker answers and the player is told", async ({ page, browser }, info) => {
   const reader = await browser.newPage({ baseURL: info.project.use.baseURL, viewport: page.viewportSize() });
   const { thread, player, finish } = await question(page, info, reader);

@@ -80,9 +80,9 @@ it("refuses the same when a request skips the page, and gives that browser no co
   await nothingKept();
 });
 
-it("refuses 17 in Australia and New Zealand, and a phone number from either, before storing or sending anything", async () => {
+it("refuses 17 in Australia, New Zealand and Japan, and a phone number from any of them, before storing or sending anything", async () => {
   const { year, month, day } = fourteenIn(1);
-  for (const [country, phone] of [["AU", "0412 345 678"], ["NZ", "021 234 5678"]] as const) {
+  for (const [country, phone] of [["AU", "0412 345 678"], ["NZ", "021 234 5678"], ["JP", "090 1234 5678"]] as const) {
     expect(await service.beginSignUp({ ...input, country, phone: "", email: "bay@example.com", birthDate: { year: year - 4, month, day } }), country).toBe("too-young");
     expect(await service.beginSignUp({ ...input, country, phone }), country).toBe("bad-phone");
   }
@@ -116,7 +116,7 @@ it("does not move a 13-year-old's account to Quebec until they turn 14, and leav
   expect(await birthday.savePlace("moves-at-13", "CA", "QC")).toBe("saved");
   expect(await young()).toEqual({ status: "active", countryCode: "CA", regionCode: "QC" });
   // Only adults join from Australia and New Zealand.
-  for (const country of ["AU", "NZ"]) expect(await birthday.savePlace("moves-at-13", country, null), country).toBe("too-young");
+  for (const country of ["AU", "NZ", "JP"]) expect(await birthday.savePlace("moves-at-13", country, null), country).toBe("too-young");
   expect(await young()).toEqual({ status: "active", countryCode: "CA", regionCode: "QC" });
   // Nobody can say someone with no age is too young.
   await person("moves-no-age", null);

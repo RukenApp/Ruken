@@ -1,5 +1,5 @@
 Terms
-Changed on December 28, 2026
+Changed on December 29, 2026
 This is a draft. A lawyer has not checked it yet. It says how Ruken works today, and it will change before Ruken's public launch.
 The short version
 One account per person. Sign in with your phone number or email, and a password. Keep your code to yourself: Ruken never asks for it.
@@ -17,7 +17,7 @@ Playing needs a membership. Some games are free for everyone, and they say so.
 Makers put their games on Ruken. Each maker has a page with their games and links.
 Who can join
 You must be 13 or older to make an account, or 14 or older in Quebec. Outside the United States and Canada, you must be 18 or older.
-Sign-up is open in the United States, Canada, Australia and New Zealand.
+Sign-up is open in the United States, Canada, Australia, New Zealand and Japan.
 Outside the United States and Canada, you join with an email.
 One person, one account. Use a phone number or email that's yours.
 If you're under 18, you don't see games made for adults.

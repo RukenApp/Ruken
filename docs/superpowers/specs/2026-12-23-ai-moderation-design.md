@@ -778,7 +778,7 @@ For the owner to read. Unit M's switch stays off until they say it is right. We 
 
 ### What to do
 
-**First, look at where they live.** 911 can't send help outside the United States and Canada. Is a member in Australia or New Zealand in danger? Tell the owner at once, and ask that country's police to check on them. The card says this in place of "Call 911".
+**First, look at where they live.** 911 can't send help outside the United States and Canada. Is a member in Australia, New Zealand or Japan in danger? Tell the owner at once, and ask that country's police to check on them. The card says this in place of "Call 911".
 
 1. **Could their life be in danger now? Call 911 now, at any hour. Then tell the owner.** "When to call 911" says what to look for.
 2. Read the post and what is around it. "I died again" about a game is game talk: press `Leave it up`. If you can't tell, treat it as real. The US 988 Lifeline tells sites to take a post about suicide as serious, even when it may be a joke ([toolkit](https://988lifeline.org/wp-content/uploads/2022/07/SupportForSuicidalIndividuals_988.pdf)).
@@ -812,8 +812,9 @@ In Canada, add: "If you're young, you can also call Kids Help Phone at **1-800-6
 | Canada, for kids, teens and young adults | [Kids Help Phone](https://kidshelpphone.ca/urgent-help): 1-800-668-6868, or text CONNECT to 686868 | Day and night. Free. English and French |
 | Australia | Lifeline: call 13 11 14, or text 0477 13 11 14. In danger: 000 | Day and night |
 | New Zealand | 1737: call or text. In danger: 111 | Day and night. Free |
+| Japan | Yorisoi Hotline: call 0120-279-338. It takes no texts. In danger: 119 | Day and night. Free |
 
-988 is the number in the United States and Canada, so the message is right even when we don't know which of the two they are in. For Australia and New Zealand we keep the country from the moment the account is made, and the message shows that country's line. **You can call it too.** Both lines help people who worry about someone else.
+988 is the number in the United States and Canada, so the message is right even when we don't know which of the two they are in. For Australia, New Zealand and Japan we keep the country from the moment the account is made, and the message shows that country's line. **You can call it too.** Both lines help people who worry about someone else.
 
 ### When to call 911
 

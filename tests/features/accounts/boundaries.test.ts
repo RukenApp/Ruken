@@ -66,10 +66,10 @@ it.each([
   }
 });
 
-it("asks for 14 in Quebec, 18 in Australia and New Zealand and 13 everywhere else, and asks where in Canada before joining", () => {
+it("asks for 14 in Quebec, 18 in Australia, Japan and New Zealand and 13 everywhere else, and asks where in Canada before joining", () => {
   const older = COUNTRIES.flatMap(country => [null, ...country.subdivisions?.map(region => region.code) ?? []]
     .map(region => [country.code, region, minAgeIn(country.code, region)] as const)).filter(([, , age]) => age !== 13);
-  expect(older).toEqual([["CA", "QC", 14], ["AU", null, 18], ["NZ", null, 18]]);
+  expect(older).toEqual([["CA", "QC", 14], ["AU", null, 18], ["JP", null, 18], ["NZ", null, 18]]);
   expect(minAgeIn(null, null)).toBe(13);
   expect(COUNTRIES.filter(regionSetsAge).map(country => country.code)).toEqual(["CA"]);
 });
