@@ -16,6 +16,7 @@
   import MembershipSummary from "./MembershipSummary.svelte";
   import { fakeCardToken, type Method } from "./payment.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
+  import { together } from "../../lib/words/together.ts";
 
   type Sample = CryptoState | "loading" | "loadfail" | "blank" | "typing" | "bad" | "filled" | "paying" | "failed" | "offbuy";
   let { next, onback, clips, available = true, sample }: {
@@ -144,7 +145,7 @@
       {:else if drawn === "loading"}
         <CardForm now="loading" wallets={false} />
       {:else}
-        <Note>{common.sentence(w.zero + " · " + w.noCharge)} {w.test}</Note>
+        <Note>{together(common.sentence(w.zero + " · " + w.noCharge), w.test)}</Note>
         <div bind:this={fields} onfocusout={event => { if (event.target instanceof HTMLInputElement && event.target.autocomplete === "cc-number") checked = true; }} oninput={() => { if (failed) fill(); }}>
           <CardForm bind:number bind:expires bind:code bind:name now={bad ? "wrong" : ready ? "filled" : "blank"}
             onwallet={choice => choice === "crypto" ? prepare(true) : pay(choice === "apple" ? "apple_pay" : "google_pay")} />

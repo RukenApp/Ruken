@@ -1,0 +1,98 @@
+import type { SiteWordsShape } from "./shape.ts";
+
+export const words = {
+  locale: "fr",
+  // The reading pages: a short version first, then parts the chips jump to.
+  longRead: {
+    onThisPage: "Sur cette page",
+    shortVersion: "En bref",
+    changed: (day: string) => `Modifié le ${day}`,
+  },
+  // What Set up's switches tell the people they stop.
+  closed: { signUps: "Les inscriptions sont fermées pour un moment. Réessaie plus tard.", newGames: "L'envoi de jeux est fermé pour un moment." },
+  draft: "Ceci est un brouillon. Aucun avocat ne l'a encore vérifié.",
+  landing: {
+    title: "Ruken - La console de tous les jours",
+    skip: "Ruken — Aller à Commencer à jouer", signIn: "Se connecter", back: "Retour au fil",
+    headline: "Des jeux rapides et amusants.", anywhere: "Joue partout.",
+    intro: "Ruken est un fil de courts clips de jeux. Appuie sur Jouer et c'est parti, ici même dans ton navigateur.",
+    download: "Rien à télécharger.", news: "Nouveau : envoie ton jeu depuis le Studio, étape par étape",
+    players: {
+      label: "Pour les joueurs", title: "Pas besoin d'être fan de jeux vidéo.",
+      intro: "De bons jeux courts pour le bus, le canapé ou ta pause. Regarde d'abord quelques secondes. Joue à ceux qui te plaisent.",
+      points: [
+        "Joue partout : sur ton téléphone, ta tablette ou ton ordinateur. Rien à installer.",
+        "Cinq minutes ou une heure. Arrête quand tu veux.",
+        "Rien de bâclé. Une personne joue à chaque jeu avant sa sortie.",
+        "Pas de pub. Ni avant un jeu, ni pendant.",
+        "Tu as une manette ? Tous les jeux marchent avec.",
+        "Tu sais ce que tu veux ? Cherche un jeu ou un auteur par son nom.",
+        "Mets un j'aime à un jeu, enregistre-le pour plus tard, ou reposte-le.",
+      ],
+    },
+    makers: {
+      label: "Pour les auteurs", title: "Fait avec l'IA ? Bienvenue. Bâclé ? Pas ici.",
+      intro: "Les grandes boutiques reçoivent des milliers de nouveaux jeux par mois, et la plupart n'ont presque aucun joueur. Ruken est exigeant : une personne joue à chaque jeu, donc le tien se retrouve à côté de bons jeux.",
+      points: [
+        "Utilise les outils que tu veux. On juge le jeu, pas la façon dont il a été fait.",
+        "Le fil t'amène des joueurs : les nouveaux jeux vont aux personnes qui ont des chances de les adorer.",
+        "Garde 70 % de chaque extra que tu vends.",
+        "La moitié de chaque abonnement va aux auteurs, partagée selon le temps de jeu.",
+        "Sors ce que tu crées déjà : Three.js, PixiJS, Godot, Unity, Unreal, GameMaker ou Bevy.",
+        "Pas d'exclusivité. Laisse aussi ton jeu sur itch.io ou ailleurs.",
+      ],
+    },
+    selective: "Tous les jeux ne sont pas acceptés. Être accepté, ça veut dire quelque chose.",
+    rate: (percent: number) => `${percent} % des jeux envoyés à Ruken cette année ont été acceptés.`,
+    seePrice: "Voir le prix", price: "Un seul prix. Tous les jeux.",
+    benefits: ["Joue à tous les jeux de Ruken", "Ton argent aide à payer les auteurs des jeux auxquels tu joues"],
+    how: "Comment marche Ruken",
+    steps: [
+      { title: "Les auteurs envoient leurs jeux", detail: "Depuis le Studio, avec un court clip du jeu." },
+      { title: "Une personne joue à chacun", detail: "Seuls les bons sortent." },
+      { title: "Tu fais défiler, tu appuies sur Jouer et tu joues", detail: "Ton fil apprend ce que tu aimes, et tu peux l'orienter." },
+    ],
+    safety: "Choisis par des gens. Sans danger.",
+    safe: "Une personne joue à chaque jeu avant sa sortie. Pas de copies, pas de pub, rien de louche.",
+    protections: [
+      "Les jeux tournent à part de Ruken. Un jeu ne voit jamais ta connexion.",
+      "Ruken est pour les personnes de 13 ans et plus, ou de 14 ans et plus au Québec. En dehors des États-Unis et du Canada, il faut avoir 18 ans et plus. Les jeux marqués 18+ sont réservés aux adultes.",
+      "Aucun jeu ne peut contenir de pornographie, de jeux d'argent ou de pub.",
+      "Tu vois quelque chose qui ne va pas ? Signale le jeu, et on regardera.",
+      "Envoie un jeu à un ami. Il s'affiche dans sa rubrique « À toi ».",
+      "Vois quels amis ont aimé un jeu : leurs visages s'affichent sur son clip.",
+    ],
+    page: "Ton clip a été vu. Maintenant, envoie-les ici.",
+    pageIntro: "Les gens voient ton clip et demandent où jouer. Ta page Ruken est la réponse : tes jeux et tes liens, et il suffit d'appuyer pour jouer.",
+    makePage: "Crée ta page",
+    pay: "La paie des auteurs, en toute clarté",
+    formula: "La façon dont les auteurs sont payés est écrite noir sur blanc, pour tout le monde. Pas de formule secrète.",
+    dates: "Les relevés sont définitifs le 10 de chaque mois et payés le 15, dès qu'on te doit 25 $US.",
+    read: "Lire le contrat des auteurs",
+    extra: "Un extra que quelqu'un achète", share: "Tu reçois 70 %", rest: "Ruken 30 %",
+    member: "L'argent d'un membre", half: "Moitié pour les auteurs, selon le temps de jeu", runs: "Moitié pour faire tourner Ruken",
+    fees: "Les taxes et les frais de paiement sont retirés d'abord.",
+    play: "Envie de jouer ?", made: "Tu as créé un jeu ?", open: "Développé au grand jour.",
+    code: "La plus grande partie du code de Ruken est sur GitHub, lisible par tout le monde. Les parties qui choisissent ce qu'il y a dans ton fil et qui bloquent la triche restent privées.",
+    seeCode: "Voir le code sur GitHub", github: "https://github.com/RukenApp/Ruken",
+  },
+  // The one page a suspended person sees.
+  held: {
+    title: "Ton compte est en pause", until: (day: string) => `Jusqu'au ${day}.`, why: "Pourquoi",
+    closed: "Ton compte est fermé", forGood: "Il est fermé pour de bon.",
+    reasons: {
+      hateful: "Propos méchants ou haineux", sexual: "Contenu sexuel", scam: "Arnaque, ou vol d'infos personnelles", copied: "Copie du travail de quelqu'un d'autre",
+      harassment: "Harcèlement", fraud: "Fraude", threats: "Menaces", other: "Non-respect de nos règles",
+    },
+    stays: "Ce que tu as créé reste en place. Ton compte rouvrira tout seul.",
+    asked: "On va regarder à nouveau. On te le dira bientôt.", kept: "On a regardé à nouveau. Notre décision ne change pas.",
+    help: "Demander de l'aide", signOut: "Se déconnecter",
+  },
+  foot: {
+    help: "Aide", makerHelp: "Aide pour les auteurs", terms: "Conditions",
+    players: "Joueurs", play: "Commencer à jouer", join: "Rejoindre Ruken",
+    makers: "Auteurs", add: "Ajoute ton jeu", agreement: "Contrat des auteurs",
+    smallPrint: "Les petites lignes", privacy: "Confidentialité", cookies: "Cookies",
+    closing: "Ruken, 2026. Les SMS ne viennent que de Ruken. On ne te demande jamais ton code.",
+  },
+} as const satisfies SiteWordsShape;

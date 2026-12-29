@@ -11,6 +11,7 @@
   import { pickTryWords } from "../../lib/words/tries/index.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
+  import { together } from "../../lib/words/together.ts";
 
   let { slug, name, link, stopped, playtesters, studio = false }: {
     slug: string; name: string; link: string; /** Its 7 days are over. */ stopped: boolean;
@@ -30,7 +31,7 @@
   <div class="two">
     <div class="stack">
       <h1>{w.title}</h1>
-      <p>{w.lede(name)} {(studio ? w.owners : w)[playtesters ? "team" : "you"]} {w.days}</p>
+      <p>{together(w.lede(name), (studio ? w.owners : w)[playtesters ? "team" : "you"], w.days)}</p>
       {#if stopped}
         <div class="panel group" role="status"><b>{w.stopped}</b><p>{w.renew}</p></div>
         <form method="post" action="?/new" use:enhance={() => {

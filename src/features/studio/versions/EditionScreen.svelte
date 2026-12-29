@@ -15,6 +15,7 @@
   import { post } from "../answers.ts";
   import { EDITION_LOOKS, type EditionStep, type MyEdition } from "./edition.ts";
   import "../studio.css";
+  import { together } from "../../../lib/words/together.ts";
 
   let { visit = (path: string) => location.assign(path), slug, edition, room, asking = false, sample = "" }: {
     visit?: (path: string) => void; slug: string; edition: MyEdition; /** Where the list of them is. */ room: string;
@@ -66,8 +67,8 @@
       <StatePill kind={EDITION_LOOKS[row.state]} word={pill[row.state]} />
       <span class="hint">{row.adults ? card.adults : card.all}</span>
     </div>
-    {#if waits}<p role="status">{w.sent(ago(row.sentDays ?? 0))}. {row.adults ? w.waitingAdults : w.waitingLine}</p>{/if}
-    {#if row.out && row.outDays !== null}<p class="hint">{w.since(ago(row.outDays))}. {row.state === "draft" ? w.newer : ""}</p>{/if}
+    {#if waits}<p role="status">{together(words.common.sentence(w.sent(ago(row.sentDays ?? 0))), row.adults ? w.waitingAdults : w.waitingLine)}</p>{/if}
+    {#if row.out && row.outDays !== null}<p class="hint">{together(words.common.sentence(w.since(ago(row.outDays))), row.state === "draft" && w.newer)}</p>{/if}
   </div>
   {#if row.why}<div class="panel group" data-why><h2>{w.sentBack}</h2><p>{row.why}</p></div>{/if}
   <div class="panel sheet">

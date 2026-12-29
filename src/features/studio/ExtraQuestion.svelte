@@ -21,6 +21,7 @@
   import { cash, dayOf, lastDays, QUESTIONS, STEPS, workOn, type MyExtra, type Step } from "./extras.ts";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
+  import { together } from "../../lib/words/together.ts";
 
   let { visit = (path: string, instead = false) => instead ? location.replace(path) : location.assign(path), slug, step, extra, today, onechange = false, inbox = false }: {
     /** `instead` leaves this page out of the way back. */ visit?: (path: string, instead?: boolean) => void;
@@ -119,7 +120,7 @@
         </div>
       {/if}
     {:else if step === "name"}
-      <TextField label={w.extra.rows.name} bind:value={name} hint={w.extra.nameHint + " " + w.letters([...name].length, 40)} />
+      <TextField label={w.extra.rows.name} bind:value={name} hint={together(w.extra.nameHint, w.letters([...name].length, 40))} />
       {#if asksCode}<TextField label={w.extra.code} bind:value={code} hint={w.wrong.noCode} />{/if}
     {:else if step === "says"}
       <TextArea label={w.extra.rows.says} bind:value={says} hint={w.letters([...says].length, 300)} />

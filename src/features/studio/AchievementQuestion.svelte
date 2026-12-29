@@ -17,6 +17,7 @@
   import DeleteExtra from "./DeleteExtra.svelte";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
+  import { together } from "../../lib/words/together.ts";
 
   let { visit = (path: string, instead = false) => instead ? location.replace(path) : location.assign(path), slug, step, award, onechange = false, inbox = false, edits = false }: {
     /** `instead` leaves this page out of the way back. */ visit?: (path: string, instead?: boolean) => void;
@@ -88,7 +89,7 @@
       {#if asksCode}<TextField label={w.code} bind:value={code} hint={all.wrong.noCode} />
       {:else if madeCode}<p class="hint" data-code>{w.code} <code>{madeCode}</code> · {w.codeLine}</p>{/if}
     {:else if step === "how"}
-      <TextField label={w.rows.how} bind:value={how} hint={w.earnHint + " " + all.letters([...how].length, 80)} />
+      <TextField label={w.rows.how} bind:value={how} hint={together(w.earnHint, all.letters([...how].length, 80))} />
     {:else}
       <ChoiceList label={title} bind:value={hide} choices={[{ value: "yes", title: w.hideYes, line: w.hideYesLine }, { value: "no", title: w.hideNo, line: w.hideNoLine }]} />
     {/if}

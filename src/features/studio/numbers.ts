@@ -1,4 +1,5 @@
 import type { NumbersWords } from "../../lib/words/numbers/index.ts";
+import { percentOf } from "../../lib/words/together.ts";
 import type { Deeper, Group } from "../games/games.browser.ts";
 
 /** A number, or that it is too small to say. */
@@ -51,7 +52,7 @@ export function chartOf(daily: readonly Day[]) {
 
 /** The deeper cards in the words that the page and the spreadsheet both say. */
 export function deeperRows(deeper: Deeper, w: NumbersWords, locale: string) {
-  const { feed, clips } = deeper, percent = (n: number) => n.toLocaleString(locale) + "%";
+  const { feed, clips } = deeper, percent = (n: number) => percentOf(n, locale);
   const country = new Intl.DisplayNames(locale, { type: "region" });
   const named = (groups: Group[], names: Record<string, string>) => groups.map(({ key, share }) => ({ key: names[key] ?? key, share }));
   return {

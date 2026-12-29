@@ -10,4 +10,6 @@ export default ts.config(
   ...svelte.configs.recommended,
   { languageOptions: { globals: { ...globals.browser, ...globals.node } } },
   { files: ["**/*.svelte", "**/*.svelte.ts"], languageOptions: { parserOptions: { parser: ts.parser } } },
+  // French has a no-break space before : ; ! ? and inside « ».
+  { files: ["src/lib/words/**/fr.ts"], rules: { "no-irregular-whitespace": ["error", { skipTemplates: true }] } },
 );

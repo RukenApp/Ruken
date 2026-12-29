@@ -213,6 +213,7 @@
   .dots i:nth-of-type(3) { animation-delay: .4s; }
   @keyframes wait { to { opacity: .25; } }
   @media (prefers-reduced-motion: reduce) { .dots i { animation: none; } }
+  @media (max-width: 25rem) { h1:not(:lang(en)) { font-size: var(--title-sm); } }
   @media (max-height: 31.25rem) and (orientation: landscape) {
     .body { padding-bottom: var(--space-3); }
     .end:has(footer > :global(:nth-child(2))) { grid-template-columns: repeat(2, minmax(0, 1fr)); justify-items: stretch; }

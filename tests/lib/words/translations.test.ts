@@ -90,6 +90,12 @@ describe("the checks", () => {
     expect(says("Your clips are on Ruken")[0]).toContain("is left in English");
   });
 
+  it("keep an address on Ruken as it is", () => {
+    const es = (line: string) => wrongIn("x", { href: "/settings/devices" }, { href: line }, new Map(), { code: "es" });
+    expect(es("/settings/devices")).toEqual([]);
+    expect(es("/ajustes")).toEqual(["x:href goes somewhere else than /settings/devices (\"/ajustes\")"]);
+  });
+
   it("know the word list's words by their start, in any of their forms", () => {
     const ru = (from: string, line: string) => wrongIn("x", { a: from }, { a: line }, new Map(), { code: "ru", terms: termsIn(doc, "ru") });
     expect([ru("In your feed", "В вашей ленте"), ru("3 friends", "3 друга"), ru("No friends", "Нет друзей"), ru("On your wishlist", "В вашем списке желаний")]).toEqual([[], [], [], []]);

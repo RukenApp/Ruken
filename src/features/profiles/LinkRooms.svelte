@@ -17,6 +17,7 @@
   import EditorForm from "./EditorForm.svelte";
   import { kept } from "./keep.ts";
   import type { EditorPage, EditorProblem } from "./ports.ts";
+  import { gapIn } from "../../lib/words/together.ts";
 
   let { links, link, where = false, initial }: {
     links?: EditorPage["links"]; link?: EditorPage["links"][number] | null; where?: boolean; initial?: EditorProblem;
@@ -60,7 +61,7 @@
           {#if check?.state === "held"}
             <div class="news"><StatePill kind="waiting" word={c.held} /></div>
           {:else if check}
-            <p class="news"><b>{common.sentence(c.link)}</b> {c.linkReasons[check.reason]}</p>
+            <p class="news"><b>{common.sentence(c.link)}</b>{gapIn(locale)}{c.linkReasons[check.reason]}</p>
             <div class="news"><LookAgainRoom kind="link" id={row.id} /></div>
           {/if}
           <div class="controls">

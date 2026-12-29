@@ -165,6 +165,33 @@ export async function wordsThatDontFit(page: Page): Promise<string[]> {
   }, CONTROLS.replaceAll(":not([disabled])", ""));
 }
 
+/** Words broken in half at a line's end, which a language with long words shows first. Japanese and Chinese break anywhere. */
+export async function wordsBroken(page: Page): Promise<string[]> {
+  return page.evaluate(() => {
+    const found = new Set<string>(), walk = document.createTreeWalker([...document.querySelectorAll("dialog:modal")].at(-1) ?? document.body, NodeFilter.SHOW_TEXT);
+    while (walk.nextNode()) {
+      const node = walk.currentNode, el = node.parentElement!;
+      if (el.closest("script, style, svg, code, [inert]") || !el.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue;
+      // Words for a screen reader alone sit in a box of one pixel.
+      let hidden = false;
+      for (let at: Element | null = el; at && at !== document.body; at = at.parentElement) {
+        const { width, height } = at.getBoundingClientRect();
+        if (getComputedStyle(at).display !== "contents" && (width <= 2 || height <= 2)) hidden = true;
+      }
+      if (hidden) continue;
+      // A name longer than any line has to break somewhere.
+      for (const { 0: word, index } of node.textContent!.matchAll(/(?<![\p{L}\p{M}])[\p{Script=Latin}\p{Script=Cyrillic}\p{Script=Hangul}\p{M}]{2,20}(?![\p{L}\p{M}])/gu)) {
+        const range = document.createRange();
+        range.setStart(node, index);
+        range.setEnd(node, index + word.length);
+        const boxes = [...range.getClientRects()].filter(({ width }) => width > 1);
+        if (boxes.length > 1 && Math.abs(boxes[0]!.top - boxes.at(-1)!.top) > 4) found.add(`"${word}" is broken in half`);
+      }
+    }
+    return [...found];
+  });
+}
+
 /** How far in from what its tile holds each tile's title starts, in pixels. 0 is lined up. */
 export async function tileTitleOffsets(page: Page): Promise<number[]> {
   return page.locator(".tile").evaluateAll((all) => all.map((tile) =>

@@ -53,4 +53,5 @@
   dl { display: grid; gap: var(--space-1); }
   dd { font-weight: var(--weight-strong); }
   section > :global(.button.remove) { justify-self: start; }
+  section:not(:lang(en)) > :global(.button.remove) { overflow-wrap: anywhere; }
 </style>

@@ -1,7 +1,10 @@
 /* Letters our two fonts don't hold, and where their lines break (plan, Slice 11.6 D). Young Serif and Schibsted Grotesk are
    Latin alone, so Japanese, Korean and Chinese come from the device, in the set drawn for that language: the same character
-   is drawn another way in each. Titles take the plain letters too, as few devices have a serif for them. Russian needs
-   nothing here: Georgia and the device's own font hold it. Latin letters and numbers keep our fonts. */
+   is drawn another way in each. Titles take the plain letters too, as few devices have a serif for them. Latin letters and
+   numbers keep our fonts. Russian's text comes from the device's own font, and its titles from Georgia, Latin words and all:
+   Young Serif is much heavier, so a title in both looks like two. */
+:root:lang(ru) { --font-display: "Ruken Digits", Georgia, "Noto Serif", serif; }
+:root:lang(ru) .wordmark { --font-display: "Young Serif", Georgia, serif; }
 :root:lang(ja) {
   --letters: "Hiragino Sans", "Yu Gothic UI", "Meiryo", "Noto Sans JP", "Noto Sans CJK JP", sans-serif;
   line-break: strict;

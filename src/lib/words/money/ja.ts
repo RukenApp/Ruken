@@ -1,0 +1,222 @@
+import type { MoneyWords } from "./shape.ts";
+
+const connection = "Wi-Fiやモバイル通信を確認して、もう一度お試しください。";
+const didntSend = "送信できませんでした。" + connection;
+const didntSave = "保存できませんでした。" + connection;
+const retry = "もう一度試す";
+const oldStay = "全員が承認するまで、今の分け方のままです。";
+const teamMember = "チームのメンバー";
+const showsHere = "メンバーが追加コンテンツを購入したり、ゲームを遊んだりすると、収入がここに表示されます。";
+// The same words as in ../makerpages. True while nobody pays.
+const nobodyPays = "まだ誰もお金を払っていません。公開ベータ版の間、Rukenは無料です。";
+const isItYours = "これは自分のウォレットですか？";
+const taxFirst = "お支払いの前に必要です。";
+const paydayLate = "支払日の送金が遅れています。お金は安全です。送金したらお知らせします。";
+const whoSees = "これを見られるのは、本人、取り分がある人、仕事で必要なRukenの担当者だけです。";
+const safeWaits = "その間、お金は安全に保管します。";
+const number = (n: number) => n.toLocaleString("en-US");
+const fans = (n: number) => `ファン${number(n)}人`;
+
+export const words = {
+  locale: "ja",
+  currency: "USD",
+  title: "お金", back: "「お金」に戻る", studio: "スタジオに戻る", studioName: "スタジオ", connection, retry, failed: "お金の情報を読み込めませんでした", loading: "読み込んでいます",
+  limited: "回数が多すぎます。少し待ってから、もう一度お試しください。", missing: "見つかりませんでした。",
+  page: {
+    // "From" the 10th and the 15th: no day is promised that depends on people at Ruken.
+    line: (least: string) => `明細は10日以降に確定します。受け取れる金額が${least}に達すると、15日以降に支払います。${whoSees}`,
+    young: `明細は10日以降に確定します。${whoSees}`,
+    off: (least: string) => `${nobodyPays}正式公開後、明細は10日以降に確定し、受け取れる金額が${least}に達すると、15日以降に支払います。${whoSees}`,
+    none: "収入はまだありません", noneLine: showsHere, noneBank: "今のうちに銀行口座を追加しておきましょう。",
+    paused: "支払日の送金を一時停止しています。お金は安全です。",
+    late: (month: string) => `${month}の明細が遅れています。お金は安全です。確定したらお知らせします。`,
+    overdue: paydayLate,
+    missing: (n: number) => n === 1 ? "明細の1つを表示できません。問題があるため、調べています。" : `明細のうち${n}件を表示できません。問題があるため、調べています。`,
+    moved: (day: string) => `15日は銀行の休業日なので、${day}から支払います。`,
+    coming: (day: string) => `${day}以降に支払い`, paid: (day: string) => `${day}に支払い済み`, waiting: "支払い待ち", sent: "送金中",
+    soFar: (month: string) => `${month}のここまで`, final: (day: string) => `${day}以降に確定`, poolLater: "制作者の分配プールの分は、10日以降に加わります。",
+    poolLate: "制作者の分配プールの分は、その月の明細が確定したときに加わります。",
+    year: (studio: string) => `${studio}の今年の収入`, upTo: (month: string) => `${month}まで`,
+    open: (studio: string) => `${studio}のお金の分け方は誰でも見られますが、金額は表示されません。`, openGo: "そのページを見る",
+    openFriends: (studio: string) => `今のところ、お金の分け方を見られるのは${studio}のフレンドだけです。金額は表示されません。`,
+  },
+  pay: {
+    off: { title: "収入はまだありません", line: "正式公開後は、メンバーが追加コンテンツを購入したり、ゲームを遊んだりすると、収入になります。" },
+    suspended: { title: "お金は保管されています", line: "アカウントが一時停止されている間は、支払いを行いません。お金は安全です。" },
+    "in-flight": { title: "前回の支払いについて、Coinflowに確認しています。", line: "送金できたかどうか、まだわかりません。わかるまで、残りのお金は保管しておきます。" },
+    owes: { title: "今、支払うお金はありません", line: (amount: string) => `次の収入から${amount}を差し引きます。Rukenに送金する必要はありません。` },
+    nothing: { title: "収入はまだありません", line: showsHere },
+    "under-18": { title: "お金は安全です。", line: "18歳未満の方には、まだお支払いできません。" },
+    "no-way": { title: "銀行口座がまだ追加されていません", line: "追加するまで、取り分は保管しておきます。銀行口座でもUSDCウォレットでもかまいません。", go: "銀行口座を追加" },
+    "bank-no": {
+      bank: (day: string) => `${day}の支払いを、銀行が受け付けませんでした。`,
+      bankLine: (amount: string) => `${amount}はRukenで安全に保管しています。銀行に確認してください。解決したら、支払いが可能な次の支払日に送金します。`,
+      wallet: (day: string) => `${day}の支払いが、ウォレットに届きませんでした。`,
+      walletLine: (amount: string) => `${amount}はRukenで安全に保管しています。ウォレットのアドレスを確認してください。解決したら、支払いが可能な次の支払日に送金します。`,
+      go: "直す",
+    },
+    confirm: {
+      title: isItYours, line: "受け取り先が変更されたため、先に確認しています。「はい」と答えるまで、お金は保管しておきます。", go: "確認する",
+      firstLine: "ウォレットが追加されたため、先に確認しています。「はい」と答えるまで、お金は保管しておきます。",
+    },
+    checking: { title: "Coinflowが確認しています", line: `初回の支払いの前に、Coinflowが本人確認をします。${safeWaits}` },
+    "check-no": {
+      title: "Coinflowで本人確認ができませんでした", line: `Coinflowのフォームを開いて、もう一度お試しください。${safeWaits}`, go: retry,
+      first: "あと1つ：Coinflowの本人確認", firstLine: `初回の支払いの前に必要です。${safeWaits}`, firstGo: "フォームを開く",
+      unasked: { title: "Coinflowとまだ通信できていません", line: `そのため、本人確認の結果はまだわかりません。${safeWaits}`, go: retry },
+    },
+    tax: {
+      title: "あと1つ：税務書類", line: taxFirst, go: "記入する",
+      fix: "税務書類を直す必要があります", fixLine: "内容に正しくないところがあります。直すまで、お金は保管しておきます。", fixGo: "直す",
+    },
+    "next-time": {
+      title: (next: string) => `支払いは${next}以降です`, small: (next: string) => `次の支払日は${next}です`,
+      unsure: "お金は保管されています",
+      line: (day: string) => `銀行口座かウォレットの追加が、${day}の支払いに間に合いませんでした。お金は安全です。`,
+    },
+    small: { title: (least: string) => `${least}に達すると支払います`, line: (amount: string) => `受け取れる金額は、今のところ${amount}です。それまでここで保管します。` },
+    "pay-no": { title: "Coinflowで支払いが2回拒否されました", line: "お金はRukenで安全に保管しています。Rukenの担当者がCoinflowに理由を確認し、次の支払日にもう一度送金を試みます。" },
+    ready: { title: (day: string) => `${day}以降に支払い`, line: "何もする必要はありません。" },
+  },
+  others: { noWay: (name: string) => `${name}さんが銀行口座かウォレットを追加するまで保管`, waits: (name: string) => `${name}さんの取り分は保管中` },
+  held: {
+    title: (amount: string) => `確認が終わるまで${amount}を保留しています`, why: (reason: string) => `理由：${reason}`,
+    reasons: { plays: "この月のプレイを確認しています。", studio: "このスタジオについて確認しています。", check: "一部の支払いは、担当者が直接確認しています。これはその1つです。" },
+    line: "問題がなければ、受け取れる金額に戻ります。不正なプレイだった場合は、制作者の分配プールに戻ります。",
+    creator: "これはクリエイターとしての収入です。本物のプレイだった場合は、受け取れる金額に戻ります。",
+    creatorFake: (amount: string) => `確認の結果、本物のプレイではありませんでした。その分の${amount}は収入になりません。`,
+    paid: (amount: string) => `確認の結果、問題はありませんでした。${amount}は受け取れる金額に戻りました。`,
+    fake: (amount: string) => `確認の結果、本物のプレイではありませんでした。${amount}は制作者の分配プールに戻りました。`,
+  },
+  earned: {
+    title: "自分の収入", back: "「自分の収入」に戻る", home: "クリエイタースタジオに戻る", homeName: "クリエイタースタジオ", total: "収入の合計",
+    line: "クリエイター分配プールをオンにした制作者から、ファンクリップや配信で連れてきたプレイヤーの分だけ収入を受け取れます。",
+    year: "今年の支払い", payments: (n: number) => `支払い${number(n)}回`, all: "Rukenでのすべての活動の分",
+    atLeast: (n: number) => `プレイヤー${number(n)}人以上`,
+    from: (month: string) => `${month}の収入の内訳`,
+    clips: "ファンクリップ", streams: "配信", brought: (players: string) => `${players}を呼び込み`,
+    "players-back": (players: string) => `返金：${players}`,
+    "players-again": (players: string) => `返金の取り消し：${players}`,
+    waits: (amount: string) => `新しいプレイヤーがまだ返金を受けられる期間なので、${amount}を保管しています。`,
+    held: "保留中のお金", studio: "スタジオ",
+  },
+  statements: {
+    title: "明細", none: "明細はまだありません", older: "以前の月", open: "開く", openOne: (month: string) => `${month}の明細を開く`, openOf: (month: string, studio: string) => `${studio}の${month}の明細を開く`,
+    final: (month: string) => `${month} · 確定`, paid: (month: string, day: string) => `${month} · ${day}に支払い済み`, waits: (month: string) => `${month} · 取り分は保管中`, part: (month: string) => `${month} · 取り分の一部は保管中`,
+    fake: (month: string) => `${month} · 制作者の分配プールに戻したお金あり`,
+  },
+  statement: {
+    tab: (month: string, studio: string) => `${month} · ${studio}`,
+    final: (day: string) => `${day}に確定しました。`, coming: (day: string) => `${day}以降に支払います。`, paid: (day: string) => `${day}に支払いました。`, overdue: paydayLate,
+    made: (studio: string) => `${studio}の収入`, total: (studio: string) => `${studio}のお金`, shared: "分け方",
+    lines: {
+      sales: (n: number) => `追加コンテンツの販売 · ${number(n)}件`, fees: "税金と決済手数料", ruken: (percent: string) => `Rukenの取り分${percent}`,
+      pool: (hours: number) => `制作者の分配プール · メンバーが${number(hours)}時間プレイ`, fans: (n: number) => `ファン招待 · ${fans(n)}`,
+      "fan-back": "ファンへの返金", dispute: "カード会社による取り消し", "dispute-back": "カード会社からの返還",
+      fix: (month: string) => `${month}の修正`,
+      creators: (part: string, made: string) => `クリエイター分配プール · ゲームの収入（${made}）の最大${part}`,
+      "creators-back": "クリエイター分配プールの調整",
+    },
+    more: {
+      fees: "お支払いを受けるたびにかかる費用と、含まれる税金です。", ruken: "税金と決済手数料を引いたあとの金額から計算します。",
+      pool: "それぞれのメンバーのお金は、その人が遊んだゲームに、遊んだ時間に応じて分けられます。何も遊ばなかったメンバーのお金は、全員のプレイ時間に応じて分けられます。",
+      fans: "連れてきたファンが制作者の分配プールに加えたお金の半分です。",
+      creators: "ゲームごとの分は、そのゲームにプレイヤーを連れてきたクリエイターに渡ります。",
+      "creators-back": "以前の月のクリエイターへの支払いを変更した分です。",
+      "fan-back": "その支払いのうち、受け取った分も戻ります。", dispute: "支払った人が銀行に返金を求め、認められました。受け取った分も戻ります。",
+      "dispute-back": "銀行が判断を変えたため、取り分が戻りました。",
+    },
+    person: (name: string, percent: string) => `${name} · ${percent}`, you: (name: string) => `${name}（自分）`, left: "元メンバー", waits: "取り分は保管中", part: "取り分の一部は保管中",
+    toBank: (end: string) => `銀行口座（末尾${end}）に現金で支払い`, toWallet: (end: string) => `ウォレット（末尾${end}）にUSDCで支払い`,
+    paidBank: (end: string) => `銀行口座（末尾${end}）に支払い済み`, paidWallet: (end: string) => `ウォレット（末尾${end}）に支払い済み`,
+    below: "この月はマイナスなので、この先の収入から差し引きます。Rukenに送金する必要はありません。",
+    failed: "この明細を読み込めませんでした",
+    save: "ファイルに保存", saving: "保存しています", saveFailed: didntSave,
+    file: { name: (month: string) => `ruken-money-${month}.csv`, columns: { line: "項目", game: "ゲーム", amount: "米ドル", why: "理由" } },
+  },
+  ask: {
+    go: "質問する", title: "この項目について質問", held: "このお金について質問", heldMoney: "保留中のお金", label: "質問", hint: "質問を入力", about: (line: string) => `「${line}」について質問`, yours: (question: string) => `質問：${question}`,
+    line: "Rukenの担当者が、スタジオの受信箱でお答えします。", send: "送信", sending: "送信しています", failed: didntSend,
+    sent: "送信しました。担当者が、スタジオの受信箱でお答えします。", asked: "質問済み · 回答待ち", answered: (when: string) => `Rukenからの回答 · ${when}`,
+    empty: "先に質問を入力してください。", long: (most: number) => `${most}文字以内にしてください。`,
+    many: (most: number) => `質問できるのは1日${most}件までです。この質問は、明日お送りください。`, late: (days: number) => `質問できるのは、明細が確定してから${days}日間です。その期間は終わりました。`,
+    which: (last: number) => `1から${last}までの項目を選んでください。`,
+  },
+  pool: {
+    line: "ファンクリップや配信でゲームにプレイヤーを連れてきたクリエイターに、収入を分けます。",
+    part: (percent: string) => `ゲームの収入の${percent}`, change: "クリエイター分配プールを変更",
+    how: "ゲームの収入のうち、どれだけ分けるか", save: "保存", ask: "全員に承認を頼む",
+    needs: "先に、お金を分けている全員の承認が必要です。",
+    sharesAsked: "取り分の変更について、全員の返事を待っています。返事を待つか、先にその変更案を取り下げてください。",
+    today: "今日お願いした人が、まだ返事をしていません。明日、もう一度お試しください。",
+    leaving: "取り分がある人が、アカウントを削除しようとしています。2週間後にもう一度お試しください。",
+    same: "来月の設定は、すでにその内容です。",
+    players: (n: number) => `プレイヤー${number(n)}人`, few: "プレイヤー10人未満",
+    paid: (amount: string, n: number) => `クリエイター${number(n)}人に${amount}`,
+    clips: (count: string) => `ファンクリップから${count}人`, streams: (count: string) => `配信から${count}人`,
+    brought: "連れてきたプレイヤー", payout: "クリエイターへの支払い", most: "多くのプレイヤーを連れてきた人",
+    who: "クリエイターのクリップや配信で「プレイ」をタップしたとき、そのゲームが初めてだったプレイヤーを数えます。30日以内に、有料メンバーとして15分以上遊ぶ必要があります。",
+    howShared: "クリップと配信のどちらかが、その月に誰も連れてこなかった場合、その分はもう一方に回ります。どちらも連れてこなかった場合は、スタジオに残ります。",
+    limited: (part: string) => `この月はほかで損失があったため、クリエイターが受け取るのは、その月全体の収入の最大${part}です。`,
+    game: "ゲーム",
+    title: "クリエイター分配プール", off: "オフ", split: "分け方", half: "半分ずつ",
+    parts: (clips: string, streams: string) => `ファンクリップ${clips} · 配信${streams}`,
+    wants: (name: string) => `${name}さんがクリエイター分配プールの変更を希望しています`,
+    first: "全員の取り分より先に差し引かれます。全員が承認するまで、何も変わりません。",
+    from: (day: string) => `${day}から`, now: "現在", wanted: "変更案",
+    starts: (day: string) => `今月中に全員が承認すると、${day}に始まります。`,
+    shares: (day: string) => `${day}からの取り分`,
+    before: (day: string, part: string) => `${day}から、先に${part}がクリエイター分配プールに入ります。`,
+    stops: (day: string) => `${day}からオフになります。それまでの収入は、クリエイターのものです。`,
+    agreed: (day: string) => `${day}からのこの変更を、全員が承認しました。`,
+    waiting: (names: string) => `確認中 · ${names}さんの返事待ち`,
+    no: (name: string) => `承認しませんでした。何も変わらず、返事は${name}さんに伝わります。`,
+    refused: (names: string) => `${names}さんが承認しなかったため、何も変わりません。`,
+    again: (day: string) => `${day}にもう一度お願いできます。`,
+    ended: "前回の変更案は終了しました。何も変わっていません。変更案は、7日たったとき、取り下げたとき、または対象の人に確認できなくなったときに終了します。",
+  },
+  shares: {
+    title: "取り分がある人", row: (name: string, now: string) => `${name} · 現在${now}`, fresh: (name: string) => `${name} · 新規`, you: "自分",
+    agreed: "この分け方は、全員が承認しました。変更するには、もう一度全員の承認が必要です。",
+    soon: (day: string) => `全員が承認しました。この分け方は${day}に始まります。それまでは、今の分け方のままです。`,
+    both: (day: string) => `全員が承認した分け方は${day}に始まります。こちらの分け方は、全員の承認を待っています。`,
+    alone: "今は自分だけです。", aloneGo: "お金を分ける", change: "取り分を変更", see: "変更案を見る",
+    asked: (names: string) => `確認中 · ${names}さんの返事待ち`, oldStay,
+    wants: (name: string) => `${name}さんが取り分の変更を希望しています`, wantsLine: "全員の承認が必要です", look: "見る", saidYes: "承認しました", saidNo: "承認しませんでした",
+    ended: "前回の変更案は終了しました。何も変わっていません。変更案は、取り下げたとき、または対象の人に確認できなくなったときに終了します。",
+    seen: {
+      anyone: "誰でも", friends: (studio: string) => `今のところ、${studio}のフレンドだけが`, each: "それぞれの取り分", named: "自分の名前と取り分", share: "自分の取り分",
+      now: (who: string, what: string, studio: string) => `${who}、${studio}のお金のページで${what}を見られますが、金額は表示されません。`,
+      later: (who: string, what: string, studio: string) => `ゲームとスタジオのページが公開されると、${studio}のお金のページができます。${who}、そこで${what}を見られますが、金額は表示されません。`,
+      member: `そこでは名前ではなく、「${teamMember}」と表示されます。`,
+    },
+  },
+  ways: {
+    title: "受け取り方法", line: "1つ選んでください。10日より前の変更は、その月の支払日から有効になります。",
+    bank: (end: string) => `銀行口座（末尾${end}） · 現金`, wallet: (end: string) => `ウォレット（末尾${end}） · USDC`,
+    here: "取り分はここに届きます。送金するのはCoinflowです。", said: "銀行が受け付けませんでした", change: "変更",
+    cash: "現金", usdc: "USDC", toBank: (end: string) => `銀行口座（末尾${end}）に送金`, toWallet: (end: string) => `ウォレット（末尾${end}）に送金`,
+    noBank: "銀行口座はまだありません", noWallet: "ウォレットはまだありません", noWalletTitle: "USDCウォレットはまだありません", noWalletLine: "先に追加してください。",
+    addBank: "銀行口座を追加", addWallet: "ウォレットを追加", changeBank: "銀行口座を変更", changeWallet: "ウォレットを変更",
+    set: (day: string, way: string, next: string) => `${day}の支払いは、すでに「${way}」に決まっています。今変更すると、${next}から有効になります。`,
+    next: "次の支払い", inBank: (amount: string) => `銀行口座に${amount}`, inUsdc: (amount: string) => `USDCで${amount}`, nothing: "まだありません：銀行口座かウォレットを追加するまで、取り分は保管しておきます",
+    setBank: "銀行口座に現金で", setWallet: "ウォレットにUSDCで", walletSaid: "支払いがウォレットに届きませんでした",
+    save: "保存", saving: "保存しています", failed: didntSave, saved: (day: string) => `保存しました。${day}から、この方法で支払います。`,
+  },
+  add: { gone: "ログアウトしているため、何も保存されていません。ログインしてから、もう一度お試しください。" },
+  answer: { stuck: "対象の人がアカウントを削除しようとしているため、この変更案は成立しません。" },
+  tax: { done: "税務書類は提出済みです" },
+  fans: {
+    title: "ファン招待", go: "自分のリンク",
+    line: (studio: string) => `このリンクからRukenに参加した人が制作者の分配プールに加えるお金の半分を、その人が何を遊んでも、12か月間${studio}が受け取れます。`,
+    row: "リンクを共有しましょう。", beta: "今参加したファンの分は、最初のお支払いから数えます。",
+    link: "自分のリンク", share: "リンクを共有", shareName: "自分のリンク", message: (studio: string) => `${studio}のリンクからRukenに参加しよう`, address: (handle: string) => `ruken.io/join/@${handle}`,
+    none: "ファンはまだいません", noneLine: "itch.ioのページ、動画、投稿など、プレイヤーがいる場所にリンクを載せましょう。", noGame: "リンクは、ゲームが公開され、自分のページも公開されると使えるようになります。",
+    brought: "連れてきたファン", count: fans, from: "自分のリンクから参加", inMonth: (amount: string, month: string) => `${month}は${amount}`, months: "月ごと",
+    ends: "最初のファンの12か月が終わる日", ended: (n: number) => `対象期間中 · ファン${number(n)}人の12か月は終了`,
+    rule: "このお金は制作者の分配プールから出るもので、ファンの負担はありません。すでにメンバーだった人は数に入りません。", who: "わかるのは参加した人数だけで、誰が参加したかは表示されません。",
+  },
+  home: { title: "お金", none: "収入はまだありません", soFar: (month: string, amount: string) => `${month}のここまで：${amount}`, asked: "取り分の変更案が返事を待っています" },
+} satisfies MoneyWords;
+
+export { connection, didntSend, isItYours, nobodyPays, taxFirst, teamMember };

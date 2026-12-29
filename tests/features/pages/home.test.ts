@@ -86,6 +86,8 @@ it("draws on the server, with one way to play or watch and only the true sentenc
     expect(plain).toContain('name="twitter:image" content="https://ruken.io/icon.png"');
     expect(plain).not.toContain("ld+json");
     expect(head({ title: w.title })).toContain("<title>Ruken - The Everyday Console</title>");
+    expect(head({ title: "О нас — Ruken" })).toContain("<title>О нас — Ruken</title>");
+    expect(head({ title: "Ruken — консоль" })).toContain("<title>Ruken — консоль</title>");
   } finally {
     await app.close();
   }

@@ -17,6 +17,7 @@
   import FilesFrom from "../FilesFrom.svelte";
   import type { EditionStep, MyEdition } from "./edition.ts";
   import "../studio.css";
+  import { together } from "../../../lib/words/together.ts";
 
   let { visit = (path: string, instead = false) => instead ? location.replace(path) : location.assign(path), slug, name: game, room, step, edition = null, projects = [], grown = false, sample = "" }: {
     /** `instead` leaves this page out of the way back. */ visit?: (path: string, instead?: boolean) => void;
@@ -82,8 +83,8 @@
   </div>
   <div class="stack" inert={busy}>
     {#if step === "words"}
-      <TextField label={w.name} bind:value={name} hint={w.nameHint + " " + studio.letters([...name].length, 40)} />
-      <TextField label={w.line} bind:value={line} hint={w.lineHint + " " + studio.letters([...line].length, 60)} />
+      <TextField label={w.name} bind:value={name} hint={together(w.nameHint, studio.letters([...name].length, 40))} />
+      <TextField label={w.line} bind:value={line} hint={together(w.lineHint, studio.letters([...line].length, 60))} />
       {#if edition}<p class="hint">{edition.adults ? w.adultsLine : w.everyoneLine}</p>
       {:else}
         <div class="group">

@@ -4,11 +4,13 @@ import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
 
 const layout = readFileSync(new URL("../src/routes/+layout.svelte", import.meta.url), "utf8");
+const speaking = readFileSync(new URL("../src/lib/ui/Speaking.svelte", import.meta.url), "utf8");
 const server = readFileSync(new URL("../src/routes/+layout.server.ts", import.meta.url), "utf8");
 
 describe("the root layout's words", () => {
-  it("sets the picked words in context", () => {
-    expect(layout).toMatch(/setWords\(\s*pickWords\(\s*data\.languages\s*\)\s*\)/);
+  it("sets the picked words in context, again when signing in brings another language", () => {
+    expect(layout).toMatch(/\{#key spoken\}\s*<Speaking language=\{spoken\}>/);
+    expect(speaking).toMatch(/setWords\(pickWords\(language\)\)/);
   });
 
   it("never imports a language file directly", () => {

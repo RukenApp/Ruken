@@ -89,6 +89,12 @@
   .words { display: grid; gap: var(--space-1); min-width: 0; }
   .language b { font-size: var(--text-lg); font-weight: var(--weight-strong); }
   .go { color: var(--pay-light); font-weight: var(--weight-strong); }
+  /* On a phone, longer words for how far it is leave the name no room beside them, so they go under it. */
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .studio .list .language:not(:lang(en)) { grid-template-columns: minmax(0, 1fr) auto; }
+    .language:not(:lang(en)) > :global(:nth-child(2)) { grid-area: 2 / 1; justify-self: start; }
+    .language:not(:lang(en)) > :global(:nth-child(3)) { grid-area: 1 / 2 / span 2; }
+  }
   @media (min-width: 37.5625rem) {
     .head { grid-template-columns: minmax(0, 1fr) auto; align-items: center; }
     .head p { grid-row: 2; grid-column: 1 / -1; }
