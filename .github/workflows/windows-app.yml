@@ -5,10 +5,6 @@ name: Windows app
 
 on:
   workflow_dispatch:
-  # Only until this file is on main, where GitHub looks for a by-hand run. Goes before the merge.
-  push:
-    branches: [claude/project-thread-1roi5h]
-    paths: [.github/workflows/windows-app.yml]
 
 permissions:
   contents: read
