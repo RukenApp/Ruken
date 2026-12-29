@@ -210,6 +210,15 @@ test("on a public page the notice waits in the corner while the page stays open 
   expect(box.y + box.height).toBeLessThanOrEqual(height);
   // Nothing on the page is held back: the headline is in sight, and a link can be pressed.
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport({ ratio: 1 });
+  // On a computer Play, the page's main button, is clear of the card, down to a small laptop's window.
+  if (width >= 1000) {
+    for (const size of [{ width: 1024, height: 640 }, { width: 1280, height: 633 }, { width: 1440, height: 780 }, { width, height }]) {
+      await page.setViewportSize(size);
+      const play = (await page.locator("[data-pick]").getByRole("link").boundingBox())!, card = (await notice.boundingBox())!;
+      expect(play.y + play.height, JSON.stringify(size)).toBeLessThanOrEqual(size.height);
+      expect(card.x + card.width, JSON.stringify(size)).toBeLessThanOrEqual(play.x);
+    }
+  }
   await button(words.cookies.keep).click();
   await waitForState(notice, "keep");
   await page.keyboard.press("Escape");

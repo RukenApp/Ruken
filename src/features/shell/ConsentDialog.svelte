@@ -82,6 +82,10 @@
   .beside { position: fixed; z-index: var(--layer-menu); right: var(--space-5); bottom: var(--space-5); width: min(var(--notice-width), 100% - 2 * var(--space-5)); }
   /* The public pages' own menu opens over the card, so the card can't be reached until it closes. */
   :global(.page:has([data-public-frame][data-state="open"])) > .beside { visibility: hidden; }
+  /* On a computer Home's Play is down the right side, so there the card takes the other corner, beside the menu. */
+  @media (min-width: 62.5rem) {
+    :global(.page:has([data-pick])) > .beside { right: auto; left: calc(var(--site-menu) + var(--space-3)); }
+  }
   @media (max-height: 31.25rem) and (orientation: landscape) {
     dialog { width: min(var(--card-width-sideways), 100% - var(--space-5)); }
     .beside { right: var(--space-3); bottom: var(--space-3); }
