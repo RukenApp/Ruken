@@ -167,7 +167,7 @@
   .rooms.open { display: flex; }
   .title { display: none; }
   .head, .room { flex: none; }
-  .head { position: sticky; top: 0; z-index: var(--layer-top); display: flex; align-items: center; justify-content: space-between; min-height: var(--top-row-height); margin-bottom: var(--space-1); padding-left: var(--space-3); background: var(--felt); font: var(--weight-strong) var(--text-lg) / var(--line-tight) var(--font-text); }
+  .head { position: sticky; top: 0; border-top: var(--window-top) solid transparent; z-index: var(--layer-top); display: flex; align-items: center; justify-content: space-between; min-height: var(--top-row-height); margin-bottom: var(--space-1); padding-left: var(--space-3); background: var(--felt); font: var(--weight-strong) var(--text-lg) / var(--line-tight) var(--font-text); }
   .room { display: flex; align-items: center; gap: var(--space-3); min-height: var(--target-small); padding: 0 var(--space-3); border: 0; border-radius: var(--radius-chip); background: none; color: var(--chalk); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); text-align: left; text-decoration: none; cursor: pointer; }
   .room :global(.icon) { color: var(--sage); }
   /* Two lines keep off the edges of the one that is picked. */

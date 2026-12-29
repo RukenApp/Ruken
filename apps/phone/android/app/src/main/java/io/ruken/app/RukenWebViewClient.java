@@ -61,6 +61,13 @@ final class RukenWebViewClient extends BridgeWebViewClient {
         failed = request.getUrl().toString();
     }
 
+    /** The new page is about to be seen in place of the last one. */
+    @Override
+    public void onPageCommitVisible(WebView view, String url) {
+        super.onPageCommitVisible(view, url);
+        view.requestApplyInsets();
+    }
+
     @Override
     public void onPageFinished(WebView view, String url) {
         super.onPageFinished(view, url);

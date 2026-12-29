@@ -4,12 +4,12 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Ruken</title>
     <link rel="stylesheet" href="tokens.css" />
     <link rel="stylesheet" href="letters.css" />
     <style>
-      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: var(--space-6); background: var(--felt); color: var(--chalk); text-align: center; }
+      body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: calc(var(--space-6) + var(--window-top)) var(--space-6) var(--space-6); background: var(--felt); color: var(--chalk); text-align: center; }
       main { display: grid; justify-items: center; gap: var(--space-4); width: min(100%, 30rem); }
       .mark { display: grid; place-items: center; width: 96px; height: 96px; border-radius: 32px; background: var(--felt-raised); color: var(--pay-light); }
       svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
@@ -29,7 +29,7 @@
       [hidden] { display: none; }
       @media (max-width: 600px) { button { width: 100%; } }
       @media (max-height: 31.25rem) and (orientation: landscape) {
-        body { padding: var(--space-3) var(--space-6); }
+        body { padding-block: calc(var(--space-3) + var(--window-top)) var(--space-3); }
         main { gap: var(--space-2); }
         .mark { width: 64px; height: 64px; border-radius: var(--radius-small); }
         .mark svg { width: 34px; height: 34px; }

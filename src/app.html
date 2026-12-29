@@ -6,6 +6,8 @@
     <!-- Ruken's own apps never show the front page. Gone before it is drawn, and with no "/" left behind for Back. -->
     <script>
       if (window.rukenApp && location.pathname === "/") location.replace("/feed");
+      // An app that puts the page behind the phone's clock says so, and then `--window-top` is the clock's height (tokens.css).
+      if (window.rukenApp?.behindClock) document.querySelector("meta[name=viewport]").content += ", viewport-fit=cover";
     </script>
     <link rel="icon" href="/icon-32.png" sizes="32x32" type="image/png" />
     <link rel="icon" href="/icon.png" sizes="460x460" type="image/png" />

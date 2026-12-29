@@ -213,7 +213,7 @@
 <style>
   #speople { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
   /* The bumpers look for a visible tab strip, even deep in a paged list. */
-  .tabs { position: sticky; top: 0; z-index: var(--layer-top); background: var(--felt); }
+  .tabs { position: sticky; top: var(--window-top); z-index: var(--layer-top); background: var(--felt); }
   .entry :global(button) { scroll-margin-top: var(--target-big); }
   #speople :global(.rk-tabs) { max-width: none; }
   #speople :global(.rk-tab[data-state="active"]) { background: var(--chalk); color: var(--felt-deep); }

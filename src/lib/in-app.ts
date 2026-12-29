@@ -3,6 +3,8 @@ export interface RukenApp {
   readonly kind: "phone" | "computer";
   readonly system: "android" | "ios" | "mac" | "windows" | "linux";
   readonly version: string;
+  /** The page runs behind the phone's clock and battery, so it keeps clear of them itself (src/app.html). */
+  readonly behindClock?: true;
 }
 declare global {
   interface Window { readonly rukenApp?: RukenApp }

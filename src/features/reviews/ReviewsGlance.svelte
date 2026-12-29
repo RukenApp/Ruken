@@ -89,7 +89,7 @@
   /* Writing takes the whole screen on a phone and all its width sideways, so every question is there at once. */
   @media (max-width: 37.5rem) and (orientation: portrait) {
     :global(dialog[data-play-card][data-state="reviews"]:has([data-review-form])) {
-      inset: 0; width: 100%; height: 100%; max-height: 100dvh; border-radius: var(--radius-none); padding: var(--space-4);
+      inset: 0; width: 100%; height: 100%; max-height: 100dvh; border-radius: var(--radius-none); padding: calc(var(--space-4) + var(--window-top)) var(--space-4) var(--space-4);
     }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {

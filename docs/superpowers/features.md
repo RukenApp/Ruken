@@ -23,6 +23,9 @@ One line per journey: what a person does, and the test that proves it, written `
 - Cards few people open come with the press, and the press always gets an answer: `tests/journeys/frame.pw.ts` › `a card whose code is still on its way opens when it arrives, and shutting it gives the focus back`
 - `tests/journeys/frame.pw.ts` › `a card whose code doesn't come still answers the press`
 - `tests/journeys/frame.pw.ts` › `signed out, You goes to the sign-in page when its card can't come`
+- In Ruken's apps a page runs behind the phone's clock, or the window's own buttons, with nothing to read or press there: `tests/journeys/behind-the-clock.pw.ts` › `in the apps nothing to read or press is behind the clock, signed out`
+- `tests/journeys/behind-the-clock.pw.ts` › `in the apps nothing to read or press is behind the clock, signed in and in a game`
+- `tests/journeys/behind-the-clock.pw.ts` › `in a browser there is no strip`
 - A wrong address says so, keeps its 404 and goes to the feed: `tests/journeys/not-found.pw.ts` › `a wrong address says there is nothing here, keeps its 404, and goes to the feed`
 - `tests/journeys/not-found.pw.ts` › `a wrong address keeps a member in the app, with its menu`
 - `tests/journeys/not-found.pw.ts` › `a form sent to a wrong address gets a 404 too`

@@ -69,6 +69,12 @@ final class Links {
         return uri != null && "https".equalsIgnoreCase(uri.getScheme()) && AGE_CHECK.equalsIgnoreCase(uri.getHost()) && uri.getPort() == -1;
     }
 
+    /** One of Ruken's own pages, which keep clear of the clock themselves. */
+    boolean isOwn(String address) {
+        URI uri = address == null ? null : parse(address);
+        return uri != null && uri.getScheme() != null && isSite(uri);
+    }
+
     private boolean isSite(URI uri) {
         return (
             site.getScheme().equalsIgnoreCase(uri.getScheme()) &&

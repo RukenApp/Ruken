@@ -67,7 +67,7 @@
     .item { min-height: var(--target-small); }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    .menu { left: var(--feed-edge); top: var(--feed-top); bottom: auto; transform: none; padding: var(--space-1); }
+    .menu { left: var(--feed-edge); top: calc(var(--feed-top) + var(--window-top)); bottom: auto; transform: none; padding: var(--space-1); }
     .rk-glass .item { min-width: var(--target-small); }
     .item { min-width: var(--target); min-height: var(--target-small); }
   }
@@ -75,7 +75,7 @@
      (feed); on a solid page, bare pictures down the left edge with Ruken on top and Search among them (profile). Ruken
      leads to the front page and takes the room of a button. */
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
-    .menu { left: var(--feed-top); top: var(--feed-top); bottom: auto; transform: none; display: flex; align-items: center; border-radius: var(--menu-radius); }
+    .menu { left: var(--feed-top); top: calc(var(--feed-top) + var(--window-top)); bottom: auto; transform: none; display: flex; align-items: center; border-radius: var(--menu-radius); }
     .mark { display: grid; place-items: center; min-width: var(--menu-item); min-height: var(--target); border-radius: var(--menu-item-radius); color: inherit; text-decoration: none; }
     .rk-glass { flex-direction: row; gap: var(--space-1); padding: var(--space-2); }
     /* Under 71rem the feed's tabs, in the middle, leave the bar no more room than this. */
