@@ -7,6 +7,8 @@ import { codeAt } from "../../../src/features/staff/totp.ts";
 import { createOffDecisions } from "../../../src/lib/server/ai-decisions.ts";
 import { createOffWriter } from "../../../src/lib/server/ai-writer.ts";
 import { databasePerRequest } from "../../../src/lib/server/db.ts";
+import { createSinkMailer } from "../../../src/lib/server/mail.ts";
+import { createFakeTexter } from "../../../src/lib/server/text.ts";
 import { codeApps, sealKey } from "../../support/code-app.ts";
 import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { atWork } from "../../support/press.ts";
@@ -26,7 +28,7 @@ for (const file of readdirSync(folder).filter(name => name.endsWith(".drives.ts"
 const origin = "https://example.test", jobs = POWERS.every_job;
 /** What a press leaves for after its answer. Here it is over before `send` gives the answer back. */
 const later: Promise<void>[] = [];
-const root = { files, runInBackground: (task: () => Promise<void>) => { later.push(task()); }, auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, staff: { sealKey }, play: {
+const root = { inviteOnly: true, texter: createFakeTexter(), mailer: createSinkMailer(), files, runInBackground: (task: () => Promise<void>) => { later.push(task()); }, auth: { baseURL: origin, secret: "test", production: false }, bans: { phoneKey: new Uint8Array(32).fill(9) }, staff: { sealKey }, play: {
   siteOrigin: origin, gameAddressPattern: "https://{name}.games.test", pathHost: "", passSecret: "example" },
   ai: { decisions: createOffDecisions(), writer: createOffWriter() }, askDatabase: async () => {}, pictures: { name: "off" }, links: { name: "local" }, looker: { name: "fake" }, looks: { saidKey: new Uint8Array(32), postLockSince: "2027-01-31" } };
 

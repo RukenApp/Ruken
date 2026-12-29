@@ -2,8 +2,9 @@
 <script lang="ts">
   import { resolve } from "$app/paths";
   import Icon from "../../../lib/ui/Icon.svelte";
-  import SignInAskCard, { signInAhead } from "../../../lib/ui/SignInAskCard.svelte";
+  import SignInAskCard, { signInAtFirstSign } from "../../../lib/ui/SignInAskCard.svelte";
   import { getWords } from "../../../lib/ui/words.ts";
+  import { page } from "$app/state";
   import { pickPublicWords } from "../../../lib/words/public/index.ts";
   import LinkButton from "../LinkButton.svelte";
   import PickClip from "./PickClip.svelte";
@@ -11,14 +12,15 @@
 
   let { pick, signedIn = false, why }: { pick: HomePick; signedIn?: boolean; why?: string } = $props();
   const words = getWords(), w = pickPublicWords(words.locale).home;
+  const terms = $derived(page.data.beta?.home.terms ?? w.terms);
   let ask = $state(false);
-  // For a visitor, Play's card comes once the page is in.
-  $effect(() => { if (!signedIn) return signInAhead(); });
+  // For a visitor, Play's card comes at the first move on the page.
+  $effect(() => { if (!signedIn) return signInAtFirstSign(); });
 
   const play = $derived(resolve("/play/[slug]", { slug: pick.slug }));
   const back = $derived("next=" + encodeURIComponent(play));
   // In the game page's own words, which always name the gamepad.
-  const plays = $derived(new Intl.ListFormat(words.locale).format([
+  const plays = $derived(new Intl.ListFormat(words.locale, { style: "narrow" }).format([
     words.gamePage.gamepad,
     ...(pick.controls.includes("touch") ? [words.gamePage.touch] : []),
     ...(pick.controls.includes("keyboard_mouse") ? [words.gamePage.keyboard] : []),
@@ -37,14 +39,14 @@
 <section data-pick={pick.slug}>
   <h2>{pick.today ? w.today : w.pick}</h2>
   <div class="game">
-    <div class="clip"><PickClip clip={pick.clip} name={pick.name} /></div>
+    <div class="clip"><PickClip clip={pick.clip} shape={pick.shape} name={pick.name} /></div>
     <div class="info">
       <h3>{pick.name}</h3>
       <p class="line">{pick.line}</p>
       {#if pick.maker}<p class="by">{w.by(pick.maker)}</p>{/if}
       <LinkButton look="main" href={play} data-pad-first="" onclick={press}><Icon name="play" filled />{w.play}</LinkButton>
       <p class="quiet">{words.gamePage.controls}: {plays}</p>
-      {#if !signedIn}<p class="quiet">{w.terms}</p>{/if}
+      {#if !signedIn}<p class="quiet">{terms}</p>{/if}
     </div>
     {#if why}
       <div class="why"><b>{w.whyTitle}</b><p>{why}</p><span>{w.whyBy}</span></div>
@@ -54,7 +56,7 @@
     {/if}
   </div>
 </section>
-{#if !signedIn}<SignInAskCard bind:open={ask} line={w.terms}
+{#if !signedIn}<SignInAskCard bind:open={ask} line={page.data.beta ? undefined : w.terms}
   onsignin={() => location.assign(`/sign-in?${back}`)} onmake={() => location.assign(`/sign-up?${back}`)} />{/if}
 
 <style>

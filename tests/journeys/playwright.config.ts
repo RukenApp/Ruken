@@ -98,7 +98,8 @@ export default defineConfig({
     },
     {
       // The same build, over books of its own: what staff press there changes no other journey's money (tests/support/own-books.ts).
-      command: `node tests/support/when-up.ts http://localhost:4173/health && node tests/support/books-database.ts && pnpm exec prisma migrate deploy && ${app(BOOKS_PORT, "journeys-books")}`,
+      // It is invite only too, as in the private beta. Everyone in the money journeys has an account, so only private-beta.pw.ts notices.
+      command: `node tests/support/when-up.ts http://localhost:4173/health && node tests/support/books-database.ts && pnpm exec prisma migrate deploy && ${app(BOOKS_PORT, "journeys-books")} --var INVITE_ONLY:yes`,
       url: `${BOOKS_ORIGIN}/health`,
       cwd: ROOT,
       reuseExistingServer: !process.env.CI,

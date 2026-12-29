@@ -14,7 +14,7 @@ const decided = [
 ] as const;
 
 const extrasToday = "추가 콘텐츠는 아직 열리지 않았어요.";
-const paysToday = "아직 아무도 돈을 내지 않아요. Ruken은 공개 베타 동안 무료예요.";
+const paysToday = "아직 아무도 돈을 내지 않아요. Ruken은 정식 출시 전까지 무료예요.";
 const feesFirst = "세금과 결제 수수료를 먼저 빼요.";
 const ownGames = "Ruken이 직접 만든 게임은 제작자 기금에서 아무것도 가져가지 않아요.";
 

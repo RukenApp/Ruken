@@ -9,6 +9,8 @@ export const words = {
   send: (name: string) => `${name} 님에게 보내기`, sending: "보내는 중", retry: "다시 시도",
   failed: "보내지 못했어요. Wi‑Fi나 데이터를 확인하고 다시 시도해 주세요.",
   sent: (maker: string) => `${maker} 님에게 보냈어요`, sentHint: "답변은 알림함으로 와요.", done: "완료",
+  /** Under a question that nobody can write in any more. It doesn't say why, as that would tell where the other one lives. */
+  shut: "여기서는 더 이상 메시지를 보낼 수 없어요.",
   thread: {
     title: "내 질문", hint: (maker: string) => `나와 ${maker} 님의 팀이 볼 수 있어요. 둘 중 한 명이 신고하면 Ruken 직원도 봐요.`,
     hidden: "내려진 답변이에요.", hiddenMessage: "내려진 메시지예요.", checking: "확인 중인 메시지예요.",

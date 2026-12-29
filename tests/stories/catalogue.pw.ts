@@ -91,6 +91,10 @@ for (const story of stories) {
       await expect(page.getByText("You texted STOP, so these are off")).toHaveCount(story.name.endsWith("stopped") ? 1 : 0);
       await expect(page.getByText("we also can't text you about your account")).toHaveCount(story.name.endsWith("account stopped") ? 1 : 0);
     }
+    if (story.name.startsWith("smail ")) {
+      await expect(page.locator("[data-player-emails]")).toHaveAttribute("data-state", story.name.split(" ")[1]!);
+      await expect(page.getByRole("switch")).toHaveCount(2);
+    }
     if (story.name === "player friend" || story.name === "player friend long")
       await expect(page.getByRole("region", { name: "What friends see" }).getByRole("link")).toHaveCount(3);
     await storyHasSettled(page);

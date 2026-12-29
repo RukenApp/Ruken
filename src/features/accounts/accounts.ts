@@ -7,7 +7,7 @@ import type { AppRoot as Root } from "../../lib/server/root.ts";
 import { createRateLimiter, placeOf } from "../../lib/server/rate-limit.ts";
 import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import { isMadeUpNumber } from "../../lib/server/text.ts";
-import { birthdayOf, database, helperKeysOf, removeHelperKey, repository, standingRows } from "./repository.ts";
+import { birthdayOf, database, helperKeysOf, inviteOpen, isWaiting, joinWithInvite, removeHelperKey, repository, standingRows, stopWaiting } from "./repository.ts";
 import { DELETION_WAIT_DAYS, requestDeletion, restoreOnSignIn, purgeDueAccounts, type LeaverMoney, type PurgeDeps } from "./deletion.ts";
 import { createAuth, sessionInfo, CLIENT_IP_HEADER, SIGNED_IN_HEADER } from "./auth.ts";
 import type { CodeWent } from "./changed-hands.ts";
@@ -27,14 +27,15 @@ export * from "./accounts.browser.ts";
 export { textCountryOpenThenForget } from "./opening-text.ts";
 export { fitText, messagesIn } from "./text-words.ts";
 export { saidReason } from "./standing.ts";
-export { emptyEditions, forgetOldSignInTries, roleFor, closable, closeForGood, closeStudio, heldAt, lockComputers, mayOwn, maySendFor, heldParts, moveEdits, moveSends, NEWS_WAITS, noFiles, notForGood, notLive, selvesOf, selvesOfAll, staffRolesOf, startPurge, stopSelling, stopSends, teamsOf, undoHold, undoStrike, unsendEditions, unsign, voicesOf, type StandingRefusal } from "./repository.ts";
+export { tellLetIn } from "./let-in.ts";
+export { emptyEditions, forgetOldSignInTries, roleFor, closable, closeForGood, closeStudio, heldAt, lockComputers, mayOwn, maySendFor, heldParts, livesQuiet, moveEdits, moveSends, NEWS_WAITS, noFiles, notForGood, notLive, quietTeam, selvesOf, selvesOfAll, staffRolesOf, startPurge, stopSelling, stopSends, teamsOf, undoHold, undoStrike, unsendEditions, unsign, voicesOf, type StandingRefusal, stopWaiting } from "./repository.ts";
 export * from "./cookies.ts";
 export { editsAs, isTheirs, keptRole, ownsAs, roleOf, type Team, type TeamRole } from "./teams.ts";
 export * from "./forward.ts";
 export { PUBLIC_AUTH_PATHS, CLIENT_IP_HEADER, PUBLIC_ROUTE_HEADER } from "./auth.ts";
 export { purgePreviewAccounts } from "./deletion.ts";
 export { outcomes, type AgeOutcome } from "./age-check.ts";
-export { placeWarning, placeWords, WORDS as COMPUTER_WORDS } from "./computer-keys.ts";
+export { keyPlays, placeWarning, placeWords, WORDS as COMPUTER_WORDS } from "./computer-keys.ts";
 export { MAX_HELPER_KEYS, scopedTeams, type HelperKeyRow, type Scope } from "./helper-keys.ts";
 export { newBrowserValue, PENDING_MS } from "./pending-sign-up.ts";
 export { ageBand, isAdultOn, isOldEnough } from "./age.ts";
@@ -91,27 +92,31 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
   function finishAnyway<T>(work: () => Promise<T>) {
     return new Promise<T>((done, failed) => root.runInBackground(() => work().then(done, failed)));
   }
-  async function checkSignUp(number: string, browser: string, code: string, address: string, country = "") {
+  async function checkSignUp(number: string, browser: string, code: string, address: string, country = "", invite = "") {
     if (!(await limiter.hit(`api:signup:${address}`, { max: 10, windowMs: 900_000 })).allowed) return "many" as const;
     const kept = await takePending(pending, { number, browser });
     if (!kept || await rows.isTaken(number, bannedPhoneKey(secret))) return "old" as const;
     return finishAnyway(async () => {
       const response = await postPhone("verify", address, { phoneNumber: number, code });
-      if (!response.ok) return codeFailure(response);
+      if (!response.ok) return await codeFailure(response);
       const { user } = await response.json();
+      let waits: boolean;
       try {
-        await makeAccount(pending, { userId: user.id, number, ...kept });
+        waits = await makeAccount(pending, { userId: user.id, number, ...kept, invite: root.inviteOnly ? invite : null });
       } catch {
         await removeHalfMadeAccount(db, user.id);
         return "failed" as const;
       }
+      return { ...await joined(response, user.id, kept.adultOn), waits };
+    });
+    async function joined(response: Response, userId: string, adultOn: Date) {
       if (!isEmail(number)) root.runInBackground(() => root.texter.codeUsed(number));
-      const adult = isAdultOn(kept.adultOn, clock);
+      const adult = isAdultOn(adultOn, clock);
       // Kept at once where no state is asked for, so the right help line shows even if they leave before "About you", which
       // asks again. The account is theirs whether this works or not.
-      if (adult && countryOf(country)?.emailOnly) await rows.savePlace(user.id, country, null, secret).catch(() => "failed");
+      if (adult && countryOf(country)?.emailOnly) await rows.savePlace(userId, country, null, secret).catch(() => "failed");
       return { cookies: response.headers.getSetCookie(), adult };
-    });
+    }
   }
   /**
    * What the form says somebody signs in with, written one way: the address when it has one, else the number. Null when it can't be
@@ -126,6 +131,7 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     credentials: credentials({ db, clock, root, auth, limiter, send: (path, address, body) => postPhone(path, address, body, true), codeFailure, codeWent: async () => await resetWent ?? "failed" }),
     available: rows.available,
     revoke: rows.revoke,
+    playerOf: rows.playerOf,
     async settings(id: string, consent: Settings["consent"], country: string | null, date?: Date): Promise<Settings> {
       const { refused, ...summary } = await rows.settings(id);
       const state = summary.teen ? await this.parents().stateOf(id) : "none";
@@ -143,6 +149,12 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       if (!info) return null;
       return { identity: await rows.identity(info.sessionId, info.userId), setCookies: info.setCookies ?? [] };
     },
+    inviteWorks: (invite: string) => inviteOpen(db, invite),
+    joinWithInvite: (userId: string, invite: string) => joinWithInvite(db, userId, invite),
+    /** Lets someone in who still waits when Ruken opens to all, so that they aren't shut out if it is invite only again. */
+    comeIn: (userId: string) => db.$transaction(tx => stopWaiting(tx, userId)),
+    /** Signed in, but waiting to be let in, which is only while Ruken is invite only. */
+    waits: async (number: string) => root.inviteOnly && await isWaiting(db, number),
     async beginSignUp(input: { country: string; region: string | null; phone: string; email?: string; birthDate: BirthDate; password: string; browser: string; address: string }) {
       const country = countryOf(input.country);
       if (!country) return "closed";
@@ -162,8 +174,8 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       return await rows.isTaken(number, bannedPhoneKey(secret)) ? "taken" : "sent";
     },
     checkSignUp,
-    async finishSignUp(number: string, browser: string, code: string, address: string) {
-      const result = await checkSignUp(number, browser, code, address);
+    async finishSignUp(number: string, browser: string, code: string, address: string, invite = "") {
+      const result = await checkSignUp(number, browser, code, address, "", invite);
       return typeof result === "string" ? null : result.cookies;
     },
     async forgot(phoneNumber: string, address: string) {

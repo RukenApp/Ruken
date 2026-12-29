@@ -36,6 +36,10 @@
 <Story asChild name="signin no texts"><Stage clip><GettingInSheets start="signin" country="AU" sample={{...filled, way: "phone", state: "notexts"}} /></Stage></Story>
 <Story asChild name="signin in australia"><Stage clip><GettingInSheets start="signin" country="AU" /></Stage></Story>
 <Story asChild name="about minor in australia"><Stage clip><GettingInSheets start="signup" resume="about" signedIn country="AU" region="WA" /></Stage></Story>
+<Story asChild name="signup wait list"><Stage clip><GettingInSheets start="signup" inviteOnly /></Stage></Story>
+<Story asChild name="signup invited"><Stage clip><GettingInSheets start="signup" inviteOnly invite="aB3_-aB3_-aB3_-aB3_-aB" /></Stage></Story>
+<Story asChild name="signup invite used up"><Stage clip><GettingInSheets start="signup" inviteOnly invite="old" /></Stage></Story>
+<Story asChild name="signin while invite only"><Stage clip><GettingInSheets start="signin" inviteOnly /></Stage></Story>
 <Story asChild name="signup canada"><Stage clip><GettingInSheets start="signup" country="CA" sample={{...filled, state: "blank"}} /></Stage></Story>
 <Story asChild name="signup quebec"><Stage clip><GettingInSheets start="signup" country="CA" region="QC" sample={{...filled, state: "blank"}} /></Stage></Story>
 <Story asChild name="code waiting"><Stage clip><GettingInSheets start="code" sample={{...phone, state: "waiting"}} /></Stage></Story>

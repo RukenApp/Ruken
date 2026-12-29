@@ -25,7 +25,7 @@ it("hides most of an address, and all of a stand-in", () => {
 
 it("mails a notice in the text's words, and texts it to a number", async () => {
   const said = { subject: "Your Ruken password changed", body: messages.passwordChanged.body("https://ruken.example") };
-  expect(noticeMail("a@example.com", said)).toEqual({ to: "a@example.com", subject: said.subject,
+  expect(noticeMail("a@example.com", said)).toMatchObject({ to: "a@example.com", subject: said.subject,
     text: "Your password was changed and we signed you out everywhere. Not you? Choose a new one: https://ruken.example/forgot-password" });
   const went: unknown[] = [];
   const by = { mailer: { send: async (mail: object) => { went.push(mail); return true; } }, texter: { send: async (text: object) => { went.push(text); return { sent: true, providerId: "x" } as const; } } };

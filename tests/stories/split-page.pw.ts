@@ -44,7 +44,7 @@ test("says who can see it, and only friends can while the maker is under 18", as
 });
 
 test("says that nobody pays yet, until someone can be paid", async ({ page }) => {
-  const today = split(page).getByText("Nobody pays yet: Ruken is free in the public beta. This is how it works from launch.");
+  const today = split(page).getByText("Nobody pays yet: Ruken is free until launch. This is how it works from launch.");
   await open(page, "two people");
   await expect(today).toBeVisible();
   await open(page, "once people are paid");

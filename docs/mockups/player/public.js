@@ -68,7 +68,7 @@ const here = (hash) => { const [p, a] = hash.split('.'); return p === page && ([
 const moreLinks = () => MORE().map(([h, links]) => `<div><b class="h">${h}</b>${links.map(([to, label]) => `<a href="#${to}"${here(to)}>${label}</a>`).join('')}</div>`).join('');
 const MENU = () => [['home', home(), 'Home'], ['check', 'choose', 'How we choose'], ['code', 'makers', 'For makers']];
 const menuRows = () => explore('mi', COMPASS + 'Explore') + MENU().map(([ic, to, label]) => `<a class="mi" href="#${to}"${here(to)}>${i(ic)}${label}</a>`).join('');
-const joinCard = () => `<div class="joinc"><b>Make a free account</b><p>Keep your saves on every device, save games for later and follow the makers you like.</p>${out('join.html#join.signedout', 'Join free', 'btn line')}${out('sheets.html#signin', 'Sign in', 'in2')}</div>`;
+const joinCard = () => st.has('alpha') ? `<div class="joinc"><b>Invite only for now</b><p>We’re trying Ruken with a small group first. Got an invite? Open the link you were sent.</p>${out('sheets.html#signup.wl', 'Join the wait list', 'btn line')}${out('sheets.html#signin', 'Sign in', 'in2')}</div>` : `<div class="joinc"><b>Make a free account</b><p>Keep your saves on every device, save games for later and follow the makers you like.</p>${out('join.html#join.signedout', 'Join free', 'btn line')}${out('sheets.html#signin', 'Sign in', 'in2')}</div>`;
 const lang = (cls, label = 'English') => `<button class="${cls}" onclick="state('lang', true)" aria-label="Language: English">${i('globe')}${label}</button>`;
 const padBtn = `<button class="sq padq" onclick="state('padhelp', true)" aria-label="Gamepad help">${i('pad')}<b>?</b></button>`;
 const frame = (inner) => `<div class="frame">
@@ -85,7 +85,7 @@ const frame = (inner) => `<div class="frame">
 
 /* Home and the ways to find a game. */
 const cost = () => `<section><div class="rowh"><h2>What it costs</h2></div><div class="cost">
-  <div><small>Now, in the public beta</small><b>Free</b><p>Every game, with a free account.</p></div>
+  ${st.has('alpha') ? '<div><small>Now, in the private beta</small><b>Free</b><p>Every game, once you’re in.</p></div>' : '<div><small>Now, in the public beta</small><b>Free</b><p>Every game, with a free account.</p></div>'}
   <div><small>From launch</small><b>$9.99 a month</b><p>Opens every game by other makers. You won’t be charged unless you add a payment method.</p></div>
   <div><small>Always</small><b>Free, no <span class="nb">sign-in</span></b><p>${later ? 'The games Ruken makes. No account and no membership, ever.' : 'The games Ruken makes, when they’re out. No account and no membership, ever.'}</p></div></div></section>`;
 const promises = `<section class="proms" aria-label="What we promise">
@@ -98,7 +98,7 @@ const feature = () => `<section><div class="rowh"><h2>Picked for today</h2></div
     <div class="ct"><button data-clip="play" aria-label="Pause the clip">${i('pause')}</button><button data-clip="sound" aria-label="Turn the sound on">${i('muted')}</button></div></div>
     <div class="stills">${FLOOR.stills.map(([src, alt]) => `<img src="${src}" alt="${alt}">`).join('')}</div></div>
   <div class="fr"><div class="info"><h2>${FLOOR.name}</h2><p>${FLOOR.line}</p><p class="quiet">by ${FLOOR.maker}</p>
-    <a class="btn solid pf" href="#${home()}${st.has('alt') ? '.alt' : ''}.signin">${i('play', 'fill')}Play</a><p class="quiet">Sign in to play. Free in the public beta, then $9.99 a month from launch.</p></div>
+    <a class="btn solid pf" href="#${home()}${st.has('alt') ? '.alt' : ''}.signin">${i('play', 'fill')}Play</a><p class="quiet">${st.has('alpha') ? 'Sign in to play. Ruken is invite only for now, and free until launch.' : 'Sign in to play. Free in the public beta, then $9.99 a month from launch.'}</p></div>
     <div class="note"><b>Why we picked it</b><p>${FLOOR.why}</p><span>A person at Ruken</span></div></div></div></section>`;
 // The top of Home once Ruken's own games are out: one of them, which plays at once.
 const featureOwn = (g) => `<section><div class="rowh"><h2>Try it now. Nothing to sign up for.</h2>${gal(PLACE)}</div><div class="feat ownf">
@@ -277,7 +277,7 @@ const over = () => {
 };
 
 const INDEX = [
-  ['Finding a game', [['home', 'Home today'], ['home.later', 'Home with all 8 out'], ['home.alt', 'Home, the other headline'], ['home.signin', 'Play asks you to sign in'], ['kind.puzzle', 'A kind: Puzzle'], ['kind.cozy', 'A kind: Cozy'], ['playing.one-more-lap', 'A Ruken game, playing'], ['after.one-more-lap', 'Just finished one'], ['games', 'The 8 games, side by side']]],
+  ['Finding a game', [['home', 'Home today'], ['home.later', 'Home with all 8 out'], ['home.alt', 'Home, the other headline'], ['home.alpha', 'Home in the private alpha'], ['home.signin', 'Play asks you to sign in'], ['kind.puzzle', 'A kind: Puzzle'], ['kind.cozy', 'A kind: Cozy'], ['playing.one-more-lap', 'A Ruken game, playing'], ['after.one-more-lap', 'Just finished one'], ['games', 'The 8 games, side by side']]],
   ['What we’re about', [['choose', 'How we choose'], ['makers', 'For makers'], ['paid', 'How makers are paid'], ['about', 'About'], ['news', 'News'], ['post.open', 'News, one post'], ['press', 'Press kit']]],
   ['Help', [['help', 'Help'], ['help.found', 'Help, something found'], ['help.none', 'Help, nothing found'], ['topic.making', 'A topic'], ['answer.msent', 'An answer'], ['answer.get-your-game-on-ruken', 'The maker guide'], ['texts', 'Our texts'], ['apps', 'Get the apps']]],
   ['The small print', [['terms', 'Terms'], ['privacy', 'Privacy'], ['cookies', 'Cookies'], ['agreement', 'Maker agreement'], ['decide', 'How we decide']]],

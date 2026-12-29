@@ -74,12 +74,13 @@ async function measureControls(page: Page, viewport: boolean): Promise<string[]>
       while (holder && getComputedStyle(holder).display === "contents") holder = holder.parentElement;
       return holder !== null && holder.contains(under);
     };
-    // The solid menu floats over the page, which scrolls under it. Scrolled to its end, the page must bring the control clear of the menu.
+    // The solid menu floats over the page, which scrolls under it, and so does the cookie card beside a public page. Scrolled to its
+    // end, the page must bring the control clear of either.
     const coveredByMenu = (under: Element, over: Element) => {
-      const menu = over.closest("[data-pad-menubar]");
+      const menu = over.closest("[data-pad-menubar], div[role=\"dialog\"]");
       if (menu === null || menu.contains(under)) return false;
-      const look = getComputedStyle(menu);
-      if (look.position !== "fixed" || look.backgroundColor === "rgba(0, 0, 0, 0)") return false;
+      const solid = [menu, ...menu.children].some((part) => getComputedStyle(part).backgroundColor !== "rgba(0, 0, 0, 0)");
+      if (getComputedStyle(menu).position !== "fixed" || !solid) return false;
       for (let at: Element | null = under; at; at = at.parentElement) if (/fixed|sticky/.test(getComputedStyle(at).position)) return false;
       const left = root.scrollHeight - innerHeight - scrollY;
       return under.getBoundingClientRect().bottom - left <= menu.getBoundingClientRect().top;
@@ -135,8 +136,9 @@ export async function wordsThatDontFit(page: Page): Promise<string[]> {
         const look = getComputedStyle(at), box = at.getBoundingClientRect();
         if (look.display === "contents") continue;
         if (box.width <= 2 || box.height <= 2) hidden = true;
-        // What a list has scrolled away isn't on the screen.
-        if (/auto|scroll/.test(look.overflowY)) boxes = boxes.filter(({ top, bottom }) => bottom > box.top + 1 && top < box.bottom - 1);
+        // What a list has scrolled away isn't on the screen, nor is the part of a line that its edge cuts off.
+        if (/auto|scroll/.test(look.overflowY)) boxes = boxes.filter(({ top, bottom }) => bottom > box.top + 1 && top < box.bottom - 1)
+          .map(({ left, width, top, bottom }) => new DOMRect(left, Math.max(top, box.top), width, Math.min(bottom, box.bottom) - Math.max(top, box.top)));
         if (/auto|scroll/.test(look.overflowX) && at.scrollWidth > at.clientWidth) slides = true;
         if (!slides && /hidden|clip/.test(look.overflowX) && boxes.some(({ left, right }) => left < box.left - 1 || right > box.right + 1)) cut = true;
         if (/hidden|clip/.test(look.overflowY) && !/auto|scroll/.test(look.overflowY) && boxes.some(({ bottom, height }) => bottom > box.bottom + height * 0.4)) cut = true;

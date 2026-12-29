@@ -213,7 +213,7 @@
       onshare={() => sharing = loadSend()}
       badge={look?.badge} picked={look?.action === "play"} soon={data.soon}>
       {#snippet help()}
-        {#if data.game.state === "ready" && actions && !data.actions?.own}
+        {#if data.game.state === "ready" && actions && !data.actions?.own && (!data.noHelp || data.openHelpThreadId)}
           {@const game = data.game}
           {@const controls = actions}
           <Button variant="quiet" onclick={controls.help}>{pickGamePageWords(words.locale).help(game.maker)}</Button>

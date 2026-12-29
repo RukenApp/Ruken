@@ -18,6 +18,7 @@
   import AskAgain from "./AskAgain.svelte";
   import type { Asked, Game, Summary } from "./rooms.ts";
   import { changesIn, changeTitle, putIn } from "./said.ts";
+  import { page } from "$app/state";
   import SendBack from "./SendBack.svelte";
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
@@ -70,7 +71,7 @@
   <div class="two">
     <div class="group top">
       <h1 bind:this={heading} tabindex="-1">{changeTitle(asked.ask, live, game.name, w)}</h1>
-      <p>{sent ? w.sendBack.done(by) : p.lede}</p>
+      <p>{sent ? w.sendBack.done(page.data.quiet ? null : by) : p.lede}</p>
     </div>
     {#if !sent}
       <div class="group buttons">
@@ -135,7 +136,7 @@
   </div>
 </section>
 <SendBack bind:open={saying} slug={game.slug} {by} sample={sample.back} onback={back} />
-{#if sent}<Toast message={w.sendBack.done(by)} stays={!!sample.sent} />{/if}
+{#if sent}<Toast message={w.sendBack.done(page.data.quiet ? null : by)} stays={!!sample.sent} />{/if}
 
 <style>
   .two { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); }

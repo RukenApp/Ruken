@@ -11,7 +11,7 @@ const oldStay = "모두가 동의할 때까지 이전 몫이 그대로 유지돼
 const teamMember = "팀원";
 const showsHere = "회원이 추가 콘텐츠를 사거나 게임을 플레이하면 여기에 돈이 표시돼요.";
 // The same words as How makers are paid, in ../makerpages.
-const nobodyPays = "아직 아무도 돈을 내지 않아요. Ruken은 공개 베타 동안 무료예요.";
+const nobodyPays = "아직 아무도 돈을 내지 않아요. Ruken은 정식 출시 전까지 무료예요.";
 const isItYours = "내 지갑이 맞나요?";
 const taxFirst = "이 양식이 있어야 돈을 지급할 수 있어요.";
 const paydayLate = "지급일이 지났는데 아직 보내지 못했어요. 돈은 안전하고, 보내면 알려 드릴게요.";

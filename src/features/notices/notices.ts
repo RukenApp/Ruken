@@ -1,4 +1,5 @@
-export { NOTICES_SINCE, noticesOpen } from "./gate.ts";
+export { NOTICES_SINCE, noticesOpen, PLAYER_EMAILS_SINCE, playerEmailsOpen } from "./gate.ts";
 export { NOTICE_KINDS, type NoticeChoices, type NoticeKind } from "./kinds.ts";
-export { noticesOf, pickNotice } from "./repository.ts";
-export { readPick, sendNews } from "./service.ts";
+export { noticesOf, pickNotice, pickPlayerNotice, playerNoticesOf } from "./repository.ts";
+export type { PlayerChoices, PlayerKind } from "./player-kinds.ts";
+export { readPick, readPlayerPick, sendNews, sendPlayerNews } from "./service.ts";

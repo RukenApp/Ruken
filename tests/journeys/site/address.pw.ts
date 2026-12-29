@@ -39,7 +39,7 @@ test("robots and the sitemap answer, and a preview is kept out of search", async
     expect(response.headers()["x-robots-tag"]).toBe("noindex");
   }
   expect(await robots.text()).toBe("User-agent: *\nDisallow: /\n");
-  const paths = ["/", "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/about", "/press",
+  const paths = ["/", "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/about", "/press", "/apps",
     "/news", ...newestFirst.map(id => "/news/" + id), "/terms", "/privacy", "/cookies", "/help", ...topics.map(t => "/help/topic/" + t),
     ...articles.map(a => "/help/" + a), "/legal/maker-agreement"];
   expect(Array.from((await sitemap.text()).matchAll(/<loc>([^<]+)<\/loc>/g), match => match[1]))

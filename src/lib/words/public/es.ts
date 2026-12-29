@@ -24,7 +24,7 @@ export const words = {
     played: "Una persona juega cada juego antes de publicarlo.", none: "Sin juegos basura. Sin anuncios. Nada que descargar.",
     choose: "Cómo elegimos", watch: "Ver el feed",
     today: "Elegido para hoy", pick: "Nuestra elección", by: (maker: string) => `de ${maker}`, play: "Jugar",
-    terms: "Inicia sesión para jugar. Gratis en la beta pública; desde el lanzamiento, US$9.99 al mes.",
+    terms: "Inicia sesión para jugar. Gratis hasta el lanzamiento; después, US$9.99 al mes.",
     clip: (game: string) => `Un clip que muestra cómo se juega ${game}`, playClip: "Reproducir el clip",
     whyTitle: "Por qué lo elegimos", whyBy: "Una persona de Ruken",
     // One text for each game's short name, in the owner's own words. With none, Home leaves the note out.
@@ -53,7 +53,7 @@ export const words = {
     cost: {
       title: "Cuánto cuesta",
       parts: [
-        { when: "Ahora, en la beta pública", price: "Gratis", line: "Todos los juegos, con una cuenta gratis." },
+        { when: "Hasta el lanzamiento", price: "Gratis", line: "Todos los juegos, con una cuenta gratis." },
         { when: "Desde el lanzamiento", price: "US$9.99 al mes", line: "Abre todos los juegos de otros autores. No se te cobrará nada a menos que agregues una forma de pago." },
         { when: "Siempre", price: "Gratis, sin iniciar sesión", line: "Los juegos que hace Ruken, cuando salgan. Sin cuenta y sin membresía, nunca." },
       ],

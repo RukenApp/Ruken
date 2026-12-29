@@ -82,6 +82,31 @@ export function textFailureCode(error: unknown): string {
 }
 
 /**
+ * Twilio's answers about the one number (https://www.twilio.com/docs/api/errors): it isn't one, it can't get texts, it said STOP, it was
+ * asked for too many codes or two at once, or its country or its first digits are blocked. Every other answer, a 400 too, is about us.
+ */
+const ONLY_THIS_NUMBER = [21211, 21214, 21610, 21614, 60200, 60203, 60205, 60212, 60410, 60605];
+const onlyThisText = (error: unknown) =>
+  error instanceof TextError && error.twilioCode !== null && ONLY_THIS_NUMBER.includes(error.twilioCode);
+
+/**
+ * The same Texter, but `report` hears when texts as a whole have stopped: Twilio refuses our key, the account is out of money or the
+ * service is down. It gets a sentence with the failure's code, never a number. Whoever sent the text still gets the error.
+ * A text that a phone company drops later is no failure here: Twilio had already said yes to it.
+ */
+export function watchedTexter(texter: Texter, report: (problem: Error) => void): Texter {
+  const watched = <Arguments extends unknown[], Result>(send: (...given: Arguments) => Promise<Result>) => async (...given: Arguments) => {
+    try {
+      return await send(...given);
+    } catch (error) {
+      if (!onlyThisText(error)) report(new Error(`Texts aren't going out: ${textFailureCode(error)}`));
+      throw error;
+    }
+  };
+  return { ...texter, send: watched(texter.send), sendCode: watched(texter.sendCode) };
+}
+
+/**
  * North American numbers of the form +1 ··· 555 01·· are kept for fiction. Seeded accounts get them, and the
  * Texter never texts them. It lives here and not in a feature because `src/lib/` imports no feature.
  */

@@ -74,6 +74,7 @@
   /* Shape: squircle corners everywhere (owner, 2026-12-05 23:31 UTC). */
   --radius-card: 44px;
   --radius-card-phone: 48px;
+  --radius-card-beside: 36px;
   --radius-tile: 26px;
   --radius-button: 30px;
   --radius-small: 24px;
@@ -147,6 +148,9 @@
   --opening-bar: 280px;
   --card-width-upright: 560px;
   --card-width-tablet: 600px;
+  --notice-width: 420px;
+  /* How much of a public page's foot the cookie card covers. The frame sets it while the card is open. */
+  --notice-room: 0px;
   --card-width-sideways: 640px;
   --ways-width: 236px;
   --card-beside-actions: 180px;

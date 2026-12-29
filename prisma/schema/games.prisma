@@ -170,6 +170,7 @@ model Game {
 
   // The launch feature's table points at a game; it is declared in launch.prisma.
   wishlist Wishlist[]
+  outs     GameOut[]
   reports  GameReport[]
 
   // The playtest feature's tables point at a game; they are declared in playtest.prisma.

@@ -6,10 +6,10 @@ const decision = (thing: string) => ({
 });
 
 /** One country's help line. */
-const help = (how: string, danger: string, call: string, text: string) => ({
+const help = (how: string, danger: string, call: string, text?: string) => ({
   line: `ひとりで抱え込まなくて大丈夫です。専門の訓練を受けた人と、今すぐ話せます。${how}。今、危険な状況にある場合は、${danger}に電話してください。`,
   call: `${call}に電話する`, callTo: call.replaceAll(" ", ""),
-  text: `${text}にSMSを送る`, textTo: text.replaceAll(" ", ""),
+  text: text && `${text}にSMSを送る`, textTo: text?.replaceAll(" ", ""),
 });
 
 export const words = {
@@ -56,12 +56,15 @@ export const words = {
       US: help("988に電話するか、SMSを送ってください。昼でも夜でも、無料で話せます", "911", "988", "988"),
       AU: help("Lifeline（13 11 14）に電話するか、0477 13 11 14にSMSを送ってください。昼でも夜でも大丈夫です", "000", "13 11 14", "0477 13 11 14"),
       NZ: help("1737に電話するか、SMSを送ってください。昼でも夜でも、無料で話せます", "111", "1737", "1737"),
+      JP: help("よりそいホットライン（0120-279-338、福島県からは0120-279-226）に電話してください。昼でも夜でも、無料で話せます", "119", "0120-279-338"),
     },
     canada: "若い方は、Kids Help Phone（1-800-668-6868）に電話するか、686868に「CONNECT」とSMSで送ることもできます。",
     more: [
       "できれば、保護者や信頼できる大人に話してください。",
       "このメッセージは、Rukenのスタッフが送っています。ここに返信をいただいても読めないので、上の番号に電話するかSMSを送ってください。",
     ],
+    /** The last of those where the line takes calls alone. */
+    callOnly: "このメッセージは、Rukenのスタッフが送っています。ここに返信をいただいても読めないので、上の番号に電話してください。",
   },
   refund: (price: string) => `${price}を返金しています`, refundLine: "お支払いに使った方法に戻ります。",
   told: {

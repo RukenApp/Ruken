@@ -109,7 +109,11 @@ it("reads our message about help lines whole, with the line of where they live a
   expect(read("CA").care).toEqual([...care.lines, care.help.US.line, care.canada, ...care.more]);
   expect(read("US").care!.join(" ")).toContain("call or text 988");
   // No number of another country is left in it.
-  for (const [country, to] of [["AU", { callTo: "131114", textTo: "0477131114" }], ["NZ", { callTo: "1737", textTo: "1737" }]] as const) {
+  // Japan's takes calls alone, so nothing says to text it.
+  expect(read("JP").care).toEqual([...care.lines, care.help.JP.line, care.more[0], care.callOnly]);
+  expect(read("JP").care!.join(" ")).not.toMatch(/\btext\b/);
+  for (const [country, to] of [["AU", { callTo: "131114", textTo: "0477131114" }], ["NZ", { callTo: "1737", textTo: "1737" }],
+    ["JP", { callTo: "0120-279-338", textTo: undefined }]] as const) {
     expect(read(country).help).toMatchObject(to);
     expect(read(country).care!.join(" ")).not.toMatch(/\b(?:988|911)\b/);
   }

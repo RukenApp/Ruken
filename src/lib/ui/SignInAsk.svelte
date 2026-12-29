@@ -5,9 +5,12 @@
   import Icon from "./Icon.svelte";
   import Button from "./Button.svelte";
   import Card from "./Card.svelte";
+  import { page } from "$app/state";
   import { getWords } from "./words.ts";
 
   const words = getWords();
+  /** While Ruken is invite only, and for someone on its wait list. */
+  const beta = $derived(page.data.beta), waiting = $derived(page.data.waiting ? beta?.waiting : undefined);
 
   let {
     open = $bindable(false),
@@ -19,14 +22,20 @@
   }: { open?: boolean; feed?:boolean; line?: string; onsignin?: () => void; onmake?: () => void; onclose?: () => void } = $props();
 </script>
 
-<Card bind:open title={words.signInAsk.title} look="card" {onclose}>
+<Card bind:open title={waiting ? waiting.title : words.signInAsk.title} look="card" {onclose}>
   {#if feed}<div class="marks">{#each ["heart","save","repost","you"] as name (name)}<Icon name={name as "heart"|"save"|"repost"|"you"}/>{/each}</div>{/if}
-  <p data-state="ask">{feed?words.feed.ask:line}</p>
+  <!-- Someone on the wait list has an account already, so there is nothing to sign in to yet. -->
+  <p data-state={waiting ? "waiting" : "ask"}>{waiting ? waiting.line : feed?words.feed.ask:line}</p>
+  {#if beta && !waiting}<p>{beta.ask}</p>{/if}
   {#snippet actions()}
-    <div class="pair">
-      <Button wide onclick={onsignin}>{words.common.signIn}</Button>
-      <Button wide variant="quiet" onclick={onmake}>{words.signInAsk.make}</Button>
-    </div>
+    {#if waiting}
+      <Button wide onclick={() => { open = false; onclose?.(); }}>{words.gettingIn.clips}</Button>
+    {:else}
+      <div class="pair">
+        <Button wide onclick={onsignin}>{words.common.signIn}</Button>
+        <Button wide variant="quiet" onclick={onmake}>{beta?.join ?? words.signInAsk.make}</Button>
+      </div>
+    {/if}
   {/snippet}
 </Card>
 

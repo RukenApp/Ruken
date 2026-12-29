@@ -13,8 +13,8 @@ import { RATE_LIMIT_ROWS_KEPT_MS, type RateLimitRule } from "./rate-limit.ts";
 import type { ClipEncoder } from "./encoder.ts";
 import type { FileStore } from "../files/store.ts";
 
-import { createFakeTexter, createTwilioTexter, type Texter, type TextLine } from "./text.ts";
-import { createFakeMailer, createResendMailer, type Mailer } from "./mail.ts";
+import { createFakeTexter, createTwilioTexter, watchedTexter, type Texter, type TextLine } from "./text.ts";
+import { createFakeMailer, createResendMailer, watchedMailer, type Mailer } from "./mail.ts";
 import { bannedPhoneKey, lookKey, staffSealKey } from "./keys.ts";
 import { createFakeDecisions, createOffDecisions, type Decisions } from "./ai-decisions.ts";
 import { createFakeWriter, createOffWriter, type Writer } from "./ai-writer.ts";
@@ -86,6 +86,8 @@ export interface AppRoot extends Root {
   github: { appId: string; appSlug: string; clientId: string; clientSecret: string; privateKey: string } | null;
   encoder: ClipEncoder | null;
   opensAt: Date | null;
+  /** New accounts need the Owner's invite. On for the private beta, by the `INVITE_ONLY` variable in wrangler.jsonc. */
+  inviteOnly: boolean;
   texter: Texter;
   /** What proves a call is Twilio's, and which of our numbers it is about. Without the token no call is believed. */
   texts: { signingToken: string; services: Record<TextLine, string> };
@@ -140,6 +142,7 @@ interface Env {
   GITHUB_APP_PRIVATE_KEY?: string;
   ENCODER?: DurableObjectNamespace<ClipEncoder>;
   RUKEN_OPENS_AT?: string;
+  INVITE_ONLY?: string;
   BETTER_AUTH_SECRET?: string;
   BETTER_AUTH_URL?: string;
   JOBS_SECRET?: string;
@@ -210,6 +213,7 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
         line: key => binding.get(binding.idFromName("fan-clips")).line(key),
       } : null,
       opensAt: parsed && !Number.isNaN(parsed.getTime()) ? parsed : null,
+      inviteOnly: env.INVITE_ONLY === "yes",
       auth: {
         production, baseURL: env.BETTER_AUTH_URL || origin, secret,
       },
@@ -218,16 +222,18 @@ export function rootOf(origin = "https://ruken.io", production = true): { root: 
         clientId: env.GITHUB_APP_CLIENT_ID ?? "", clientSecret: env.GITHUB_APP_CLIENT_SECRET ?? "",
         privateKey: env.GITHUB_APP_PRIVATE_KEY ?? "",
       } : null,
-      texter: production ? createTwilioTexter({
+      texter: production ? watchedTexter(createTwilioTexter({
         accountSid: env.TWILIO_ACCOUNT_SID ?? "", apiKey: env.TWILIO_API_KEY ?? "", apiSecret: env.TWILIO_API_SECRET ?? "",
         services,
         verifyService: env.TWILIO_VERIFY_SERVICE ?? "", allowlist: env.TEXT_ALLOWLIST,
-      }) : sink,
+      }), captureException) : sink,
       texts: production ? { signingToken: env.TWILIO_AUTH_TOKEN ?? "", services }
         : { signingToken: "ruken-synthetic-preview-texts-only", services: { account: "preview-account", news: "preview-news" } },
-      mailer: production ? createResendMailer({
+      mailer: production ? watchedMailer(createResendMailer({
         apiKey: env.RESEND_API_KEY ?? "", from: env.MAIL_FROM ?? "", allowlist: env.MAIL_ALLOWLIST,
-      }) : mailSink,
+        // The hourly job calls at an address of its own, which leads nowhere.
+        site: env.SITE_ORIGIN || origin,
+      }), captureException) : mailSink,
       language: "en",
       lastText: production ? () => null : to => sink.last(to) ?? mailSink.last(to),
       placeOf,

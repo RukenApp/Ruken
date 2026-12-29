@@ -27,6 +27,8 @@ export const words = {
     line: (name: string | null) => name === null ? "Say what to change. Your team sees it on the game." : `Tell ${name} what to change. ${name} sees it in the Studio inbox.`,
     label: "What should change?", letters: (n: number, most: number) => `${n} of ${most} letters`, yes: "Send it back", busy: "Sending",
     done: (name: string | null) => name === null ? "Sent back." : `Sent back to ${name}. ${name} sees why in the Studio inbox.`,
+    /** In a team that sends no notes: for the Owner, and what whoever asked reads in place of one. */
+    quiet: "Notes are off for this team, so tell them yourself what to change.", instead: "Notes are off for this team. Ask an Owner what to change.",
   },
   sent: "Sent for a check. We'll tell you in your Studio inbox.",
   /** For whoever changed it, on the game. */

@@ -81,8 +81,8 @@ it("checks the address, the birthday and the country before it sends or keeps an
   expect([mailer.last("young@example.com"), mailer.last("far@example.com"), await database.prisma.verification.count()]).toEqual([null, null, before]);
 });
 
-it("keeps Australia and New Zealand from the code on, and nothing for a place that still needs a state", async () => {
-  for (const [country, kept] of [["AU", "AU"], ["NZ", "NZ"], ["US", null]] as const) {
+it("keeps Australia, New Zealand and Japan from the code on, and nothing for a place that still needs a state", async () => {
+  for (const [country, kept] of [["AU", "AU"], ["NZ", "NZ"], ["JP", "JP"], ["US", null]] as const) {
     const email = `lives-${country.toLowerCase()}@example.com`, input = { ...form(), country, email };
     expect(await service.beginSignUp(input), country).toBe("sent");
     expect(await service.checkSignUp(email, input.browser, await codeFor(email), address, country), country).toMatchObject({ adult: true });
@@ -160,7 +160,7 @@ it("adds an email to a phone account and a phone to an email account, and tells 
   let proof = proofOf(await run("current", { password }));
   expect((await run("phone", { proof, email: "nope" })).outcome).toBe("shortph");
   expect((await run("phone", { proof, email })).outcome).toBe("usedph");
-  for (const [country, abroad] of [["AU", "0412 345 678"], ["NZ", "021 234 5678"]] as const) expect((await run("phone", { proof, country, phone: abroad })).outcome).toBe("shutph");
+  for (const [country, abroad] of [["AU", "0412 345 678"], ["NZ", "021 234 5678"], ["JP", "090 1234 5678"]] as const) expect((await run("phone", { proof, country, phone: abroad })).outcome).toBe("shutph");
   expect((await run("phone", { proof, country: "US", phone })).outcome).toBe("sent");
   expect((await run("confirm", { proof, country: "US", phone, code: await codeFor(phone) })).outcome).toBe("saved");
   await settled();

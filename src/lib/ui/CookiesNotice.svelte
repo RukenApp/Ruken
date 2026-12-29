@@ -17,6 +17,7 @@
     likes = $bindable(false),
     view = $bindable("choices"),
     now = "rest",
+    beside = false,
     onlanguage,
     onsave,
     onwhole,
@@ -25,6 +26,8 @@
     likes?: boolean;
     view?: "choices" | "keep";
     now?: "rest" | "saving" | "failed";
+    /** The small card in a page's corner. */
+    beside?: boolean;
     onlanguage?: () => void;
     onsave?: (choices: { breaks: boolean; likes: boolean }) => void;
     onwhole?: () => void;
@@ -34,11 +37,11 @@
   export async function turn(next: "choices" | "keep") {
     view = next;
     await tick();
-    giveFocus(notice?.querySelector<HTMLElement>("[data-pad-first]"));
+    giveFocus(notice?.querySelector<HTMLElement>("[data-pad-first], .end button"));
   }
 </script>
 
-<section bind:this={notice} class="notice rk-solid" aria-labelledby="rk-cookies-title" data-state={view === "keep" || now === "rest" ? view : now}>
+<section bind:this={notice} class="notice rk-solid" class:beside aria-labelledby="rk-cookies-title" data-state={view === "keep" || now === "rest" ? view : now}>
   {#if view === "choices"}
     <header><h2 id="rk-cookies-title">{c.title}</h2><LanguageButton current onclick={onlanguage} /></header>
     <p>{c.line}</p>
@@ -47,10 +50,12 @@
       <Switch bind:checked={likes} title={c.likes.title} line={c.likes.line} />
     </div>
     <p class="note">{c.note}</p>
-    <Button wide state={now === "saving" ? "busy" : now} busyWord={words.common.saving} onclick={() => onsave?.({ breaks, likes })} data-pad-first="">{c.save}</Button>
-    <Button variant="link" onclick={() => turn("keep")}>{c.keep}</Button>
+    <div class="end">
+      <Button wide state={now === "saving" ? "busy" : now} busyWord={words.common.saving} onclick={() => onsave?.({ breaks, likes })} data-pad-first={beside ? undefined : ""}>{c.save}</Button>
+      <Button variant="link" onclick={() => turn("keep")}>{c.keep}</Button>
+    </div>
   {:else}
-    <header><IconButton icon="back" label={words.common.back} onclick={() => turn("choices")} /><h2 id="rk-cookies-title">{c.keep}</h2></header>
+    <header><IconButton icon="back" label={words.common.back} onclick={() => turn("choices")} data-pad-back={beside ? "" : undefined} /><h2 id="rk-cookies-title">{c.keep}</h2></header>
     <dl>
       {#each c.keeps as keep (keep.title)}<div><dt>{keep.title}</dt><dd>{keep.line}</dd></div>{/each}
     </dl>
@@ -67,6 +72,7 @@
   h2 { margin: 0; font: var(--weight-text) var(--title-md) / var(--line-tight) var(--font-display); }
   p { margin: 0; font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); }
   .switches { display: grid; gap: var(--space-2); }
+  .end { display: contents; }
   .note { color: var(--sage); font-size: var(--text-sm); }
   .switches :global([role="switch"]) { background: var(--felt-raised); border-radius: var(--radius-field); padding-inline: var(--space-3); }
   dl { display: grid; gap: var(--space-3); margin: 0; }
@@ -88,5 +94,33 @@
     .switches, dl { grid-template-columns: 1fr 1fr; gap: var(--space-2); }
     h2 { font-size: var(--title-sm); }
     p, dt, dd, .switches :global(.words) { font-size: var(--text-sm); }
+  }
+  /* The small card. Its rows are lower, and Save and the link share one, so most of the page stays in sight. */
+  .beside { width: 100%; max-height: calc(100dvh - 2 * var(--space-3)); gap: 0.625rem; padding: 1.25rem; border: var(--line) solid var(--felt-raised); border-radius: var(--radius-card-beside); }
+  .beside h2 { font-size: var(--title-sm); }
+  .beside p { text-wrap: pretty; }
+  .beside .switches { grid-template-columns: minmax(0, 1fr); }
+  .beside .switches :global([role="switch"]) { min-height: var(--target); }
+  .beside .switches :global(small) { text-wrap: balance; }
+  .beside .end { display: flex; align-items: center; gap: var(--space-3); }
+  .beside .end > :global(:first-child) { flex: 1 1 8rem; min-width: 0; }
+  .beside .end > :global(:last-child) { flex: 0 1 auto; padding-inline: 0; font-size: var(--text-md); }
+  /* On a phone the first line starts beside the title, and Language is the globe alone. */
+  @media (max-width: 37.5rem) and (orientation: portrait), (max-height: 31.25rem) and (orientation: landscape) {
+    .beside { padding: var(--space-3); gap: var(--space-2); }
+    .beside[data-state]:not([data-state="keep"]) { grid-template-columns: minmax(0, 1fr) var(--target-small); }
+    .beside:not([data-state="keep"]) > :global(*) { grid-column: 1 / -1; }
+    .beside:not([data-state="keep"]) header { display: contents; }
+    .beside:not([data-state="keep"]) h2 { grid-area: 1 / 1; padding-left: var(--space-1); }
+    .beside:not([data-state="keep"]) header :global(.lang) { grid-area: 1 / 2 / span 2; width: var(--target-small); min-width: 0; padding: 0; }
+    .beside:not([data-state="keep"]) header :global(.word) { display: none; }
+    .beside:not([data-state="keep"]) > header + p { grid-area: 2 / 1; padding-left: var(--space-1); font-size: var(--text-sm); }
+    .beside .note { display: none; }
+    .beside[data-state="keep"] .note { display: block; }
+    .beside .switches :global([role="switch"]) { min-height: var(--target-small); padding-block: var(--space-1); }
+    .beside .switches :global(.words) { gap: 0; font-size: var(--text-sm); }
+  }
+  @media (max-height: 22rem) and (orientation: landscape) {
+    .beside .switches { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
 </style>

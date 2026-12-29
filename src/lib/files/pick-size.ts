@@ -43,4 +43,8 @@ export function createClipRate() {
   };
 }
 
+/** For a small file: only the time its bytes took. The wait before the first byte would count as a slow connection. */
+export const bodyOnly = ({ transferSize, encodedBodySize, responseStart, responseEnd }: PerformanceResourceTiming): Download =>
+  ({ transferSize, encodedBodySize, duration: responseEnd - responseStart });
+
 export const clipRate = createClipRate();

@@ -16,7 +16,7 @@
 {#snippet care()}
   <span class="care">
     {#each item.care! as line (line)}<span>{line}</span>{/each}
-    <span class="lines"><a href="tel:{item.help!.callTo}">{item.help!.call}</a><a href="sms:{item.help!.textTo}">{item.help!.text}</a></span>
+    <span class="lines"><a href="tel:{item.help!.callTo}">{item.help!.call}</a>{#if item.help!.textTo}<a href="sms:{item.help!.textTo}">{item.help!.text}</a>{/if}</span>
   </span>
 {/snippet}
 {#snippet content()}

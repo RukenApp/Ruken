@@ -10,6 +10,8 @@ export const RESERVED_HANDLES: ReadonlySet<string> = new Set([
   "g",
   "c",
   "join",
+  "i",
+  "waiting",
   "sign-in",
   "sign-up",
   "sign-out",

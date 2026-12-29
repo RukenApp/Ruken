@@ -36,9 +36,11 @@ it("says how old someone must be, and every place that asks for more", () => {
 
 it("names every open country in the Terms and Privacy, and has a help line for each", () => {
   const names = OPEN_COUNTRIES.map(({ code, name }) => code === "US" ? "the " + name : name);
-  const said = `Sign-up is open in ${names.slice(0, -1).join(", ")} and ${names.at(-1)}.`;
-  expect<readonly string[]>(legal.terms.who.bullets).toContain(said);
-  expect<readonly string[]>(legal.privacy.texts.bullets).toContain(said);
+  const START = "Sign-up is open in ";
+  for (const bullets of [legal.terms.who.bullets, legal.privacy.texts.bullets] as readonly (readonly string[])[]) {
+    const said = bullets.find(line => line.startsWith(START))!;
+    expect(said.slice(START.length, -1).split(/, | and /).toSorted()).toEqual(names.toSorted());
+  }
   // Canada shares the United States' number.
   for (const { code } of OPEN_COUNTRIES) if (code !== "CA") expect(inbox.care.help).toHaveProperty(code);
 });
@@ -52,7 +54,7 @@ it("leaves out what isn't true today", () => {
   // Nobody is paid yet, and none of Ruken's own games is out.
   for (const text of [words.about.makers, words.press.paragraph]) expect(text).toContain("When they're out, they're free forever, with no sign-in");
   expect(words.about.makers).toContain("From launch, they get paid when people play.");
-  expect(words.press.paragraph).toContain("$9.99 a month from launch. From then on, half of every membership goes to the people who make the games");
+  expect(words.press.paragraph).toContain("Ruken is free until launch, and then costs $9.99 a month. From then on, half of every membership goes to the people who make the games");
 });
 
 it("lists the news with the newest first, and each post has an address, a day and its words", () => {

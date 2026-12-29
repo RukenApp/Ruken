@@ -44,7 +44,10 @@ export function credentials({ db, clock, root, auth, limiter, send, codeFailure,
   /** Tells every number and address given, so somebody who has one of them can't hide the change from the other. */
   function notice({ names, language }: { names: SignsInWith; language: string | null }, what: "phoneChanged" | "emailChanged" | "passwordChanged") {
     for (const to of namesOf(names)) root.runInBackground(async () => {
-      try { await sendNotice(root, to, said((await messagesIn(language, root.language))[what], baseURL)); }
+      try {
+        const w = await messagesIn(language, root.language);
+        await sendNotice(root, to, said(w[what], baseURL, w.locale));
+      }
       catch { console.warn("Account change notice failed"); }
     });
   }

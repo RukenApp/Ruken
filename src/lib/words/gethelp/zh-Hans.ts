@@ -9,6 +9,8 @@ export const words = {
   send: (name: string) => `发送给${name}`, sending: "正在发送", retry: "重试",
   failed: "没有发送成功。请检查Wi‑Fi或移动数据，然后重试。",
   sent: (maker: string) => `已发送给${maker}`, sentHint: "回复会发到你的收件箱。", done: "完成",
+  /** Under a question that nobody can write in any more. It doesn't say why, as that would tell where the other one lives. */
+  shut: "这里不能再发送消息了。",
   thread: {
     title: "你的问题", hint: (maker: string) => `你和${maker}的团队能看到。如果任何一方举报，Ruken工作人员也会看到。`,
     hidden: "这条回复已被撤下。", hiddenMessage: "这条消息已被撤下。", checking: "我们正在审核这条消息。",

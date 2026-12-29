@@ -12,6 +12,7 @@
   import ShareCard from "../lib/ui/ShareCard.svelte";
   import SignInAskCard from "../lib/ui/SignInAskCard.svelte";
   import VerifiedInfoCard from "../lib/ui/VerifiedInfoCard.svelte";
+  import PrivateBeta from "./PrivateBeta.svelte";
   import Scene from "./Scene.svelte";
   import Stage from "./Stage.svelte";
 
@@ -44,6 +45,8 @@
 
 {#snippet game()}<span class="thing"><Scene /></span><b>Moss Runner</b>{/snippet}
 
+<Story asChild name="SignInAskCard, private beta"><PrivateBeta><Stage><SignInAskCard open onsignin={() => {}} onmake={() => {}} /></Stage></PrivateBeta></Story>
+<Story asChild name="SignInAskCard, on the wait list"><PrivateBeta waiting><Stage><SignInAskCard open onsignin={() => {}} onmake={() => {}} /></Stage></PrivateBeta></Story>
 <Story asChild name="SignInAskCard, ask"><Stage><SignInAskCard open onsignin={() => {}} onmake={() => {}} /></Stage></Story>
 
 <Story asChild name="ShareCard, nobody picked"><Stage><ShareCard {pick} open name="Moss Runner" {link} {friends} /></Stage></Story>

@@ -1,6 +1,7 @@
 <!-- Xbox Game Pass, studio.html#backp -->
 <script lang="ts">
   import { untrack } from "svelte";
+  import { page } from "$app/state";
   import Button from "../../lib/ui/Button.svelte";
   import Card from "../../lib/ui/Card.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
@@ -16,6 +17,8 @@
   const MOST = 300;
   const w = pickChangesWords(getWords().locale);
   let words = $state(untrack(() => sample)), busy = $state(false), problem = $state("");
+  /** This team sends no notes, so there is nothing to write. */
+  const quiet = $derived(!!page.data.quiet);
   const letters = $derived([...words.trim()].length);
   $effect(() => {
     void words;
@@ -23,7 +26,7 @@
   });
   async function send() {
     if (busy) return;
-    if (!letters || letters > MOST) { problem = letters ? w.wrong.long : w.wrong.why; return; }
+    if (!quiet && (!letters || letters > MOST)) { problem = letters ? w.wrong.long : w.wrong.why; return; }
     busy = true;
     try {
       await post(`/api/make/${slug}/ok`, { say: "back", words, award, language }, w.page.failed);
@@ -36,8 +39,8 @@
 </script>
 
 <Card bind:open title={w.sendBack.title(by)} {busy} holdsWords={!!words.trim()}>
-  <p>{w.sendBack.line(by)}</p>
-  <div inert={busy}><TextArea label={w.sendBack.label} bind:value={words} rows={3} hint={w.sendBack.letters(letters, MOST)} /></div>
+  <p>{quiet ? w.sendBack.quiet : w.sendBack.line(by)}</p>
+  {#if !quiet}<div inert={busy}><TextArea label={w.sendBack.label} bind:value={words} rows={3} hint={w.sendBack.letters(letters, MOST)} /></div>{/if}
   {#snippet actions()}
     {#if problem}<FieldError text={problem} />{/if}
     <Button wide state={busy ? "busy" : "rest"} busyWord={w.sendBack.busy} onclick={send}>{w.sendBack.yes}</Button>

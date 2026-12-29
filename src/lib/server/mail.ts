@@ -1,10 +1,15 @@
 // Every mail Ruken sends goes through the Mailer, never straight to a mail service, so a test can
 // capture the mail and the mail service can change without touching sign-in.
 
+import { lookOf, mailHtml, type MailLook } from "./mail-look.ts";
+
 export interface MailMessage {
   to: string;
   subject: string;
+  /** The whole mail in plain words, for an app or a person that reads no colours. */
   text: string;
+  /** The same as Ruken draws it, under the subject. Left out, it's made from the words. */
+  look?: MailLook;
 }
 
 export interface Mailer {
@@ -16,6 +21,8 @@ export interface ResendMailerOptions {
   /** RESEND_API_KEY. */
   apiKey: string;
   from: string;
+  /** The site its name and its small print lead to. */
+  site?: string;
   /**
    * MAIL_ALLOWLIST: comma-separated addresses. When set, only these get mail, so a test environment
    * with real-looking accounts cannot email strangers. Unset or empty sends to anyone.
@@ -31,18 +38,20 @@ export interface ResendMailerOptions {
 }
 
 /**
- * A failed send. `code` names the service and `responseCode` is its HTTP status, which is all a log
- * needs: the service's own answer can name the address, so it is never kept.
+ * A failed send. `code` names the service, `responseCode` is its HTTP status and `reason` the service's own short name for
+ * what went wrong, which is all a log needs: the rest of its answer can name the address, so it is never kept.
  */
 export class MailError extends Error {
   readonly code: string;
   readonly responseCode: number;
+  readonly reason: string | null;
 
-  constructor(message: string, code: string, responseCode: number) {
+  constructor(message: string, code: string, responseCode: number, reason: string | null = null) {
     super(message);
     this.name = "MailError";
     this.code = code;
     this.responseCode = responseCode;
+    this.reason = reason;
   }
 }
 
@@ -73,27 +82,68 @@ export function createResendMailer(options: ResendMailerOptions): Mailer {
           to: [message.to],
           subject: message.subject,
           text: message.text,
+          html: mailHtml(options.site ?? "https://ruken.io", message.subject, message.look ?? lookOf(message.subject, message.text)),
         }),
       });
       if (!answer.ok)
-        throw new MailError(`Resend answered ${String(answer.status)}`, "RESEND", answer.status);
+        throw new MailError(`Resend answered ${String(answer.status)}`, "RESEND", answer.status, await reasonOf(answer));
       return true;
     },
   };
 }
 
+/** What a refusal's reason ends with when Resend's sentence says the `to` field is wrong. */
+const TO_FIELD = " to";
+
 /**
- * What a failed send is logged as: the error's code and the service's reply status, like "RESEND 422".
+ * Resend's name for the problem, like "daily_quota_exceeded", and whether it's the address the mail goes to. A name in another form
+ * is left out, in case it holds an address.
+ */
+async function reasonOf(answer: Response): Promise<string | null> {
+  try {
+    const { name, message } = await answer.json() as { name?: unknown; message?: unknown };
+    if (typeof name !== "string" || !/^[a-z_]{1,60}$/.test(name)) return null;
+    return typeof message === "string" && message.includes("`to`") ? name + TO_FIELD : name;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * What a failed send is logged as: the error's code, the service's reply status and its name for the problem, like
+ * "RESEND 429 daily_quota_exceeded".
  * Never the error's message from a library: it can carry the service's reply, and a refused recipient's
  * reply names the address. Logs carry no email addresses.
  */
 export function mailFailureCode(error: unknown): string {
   if (typeof error !== "object" || error === null) return "unknown error";
-  const { code, responseCode } = error as { code?: unknown; responseCode?: unknown };
-  const parts = [code, responseCode]
+  const { code, responseCode, reason } = error as { code?: unknown; responseCode?: unknown; reason?: unknown };
+  const parts = [code, responseCode, reason]
     .filter((part) => typeof part === "string" || typeof part === "number")
     .map(String);
   return parts.length === 0 ? "unknown error" : parts.join(" ");
+}
+
+/** Refused because of the address it goes to, so another mail may still go. Resend answers a wrong key or a wrong sender with the same status. */
+export const onlyThisMail = (error: unknown) =>
+  error instanceof MailError && [400, 422].includes(error.responseCode) && error.reason?.endsWith(TO_FIELD) === true;
+
+/**
+ * The same Mailer, but `report` hears when mail as a whole has stopped: the day's mails are used up, the key is refused or the service
+ * is down. It gets a sentence with the failure's code, never an address. Whoever sent the mail still gets the error.
+ */
+export function watchedMailer(mailer: Mailer, report: (problem: Error) => void): Mailer {
+  return {
+    async send(message) {
+      try {
+        return await mailer.send(message);
+      } catch (error) {
+        if (!onlyThisMail(error))
+          report(new Error(`Emails aren't going out: ${mailFailureCode(error)}`));
+        throw error;
+      }
+    },
+  };
 }
 
 function parseAllowlist(value: string | undefined): Set<string> | null {

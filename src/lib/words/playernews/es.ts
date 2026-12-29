@@ -1,0 +1,22 @@
+import type { PlayerNewsWords } from "./shape.ts";
+
+export const words = {
+  locale: "es",
+  title: "Correos que enviamos",
+  line: (email: string) => `Elige qué enviamos a ${email}. Los correos sobre tu cuenta llegan siempre.`,
+  kinds: {
+    playtest: { title: "Pruebas", line: "Cuando entras en una" },
+    wishlist: { title: "Tu lista de deseos", line: "Cuando sale un juego de ella" },
+  },
+  failed: "No se guardó. Revisa tu Wi‑Fi o tus datos e inténtalo de nuevo.",
+  count: (on: number) => on === 0 ? "Desactivados" : on === 1 ? "1 activado" : `${on} activados`,
+  mail: {
+    subject: "Noticias de tus juegos en Ruken",
+    playtest: (game: string) => `Ya puedes probar ${game} como tester`,
+    wishlist: (game: string) => `${game}, de tu lista de deseos, ya se puede jugar`,
+    hello: "Esto es lo nuevo.",
+    change: "Para elegir qué te enviamos por correo:",
+    open: (game: string) => `Abrir ${game}`,
+    pick: "Elegir qué te enviamos por correo",
+  },
+} satisfies PlayerNewsWords;

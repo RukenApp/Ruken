@@ -5,6 +5,7 @@ import { openApp } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { words } from "../../src/lib/words/en.ts";
 import { words as emailWords } from "../../src/lib/words/email/en.ts";
+import { words as newsWords } from "../../src/lib/words/playernews/en.ts";
 
 // Joining, signing in and the rest with an email address and no phone number.
 const w = words.gettingIn, by = emailWords.gettingIn, mail = emailWords.settings;
@@ -87,7 +88,7 @@ test("someone with a phone number adds an email in Settings, then signs in with 
   // Five changes an hour come from one place, so each browser is somewhere else.
   await page.setExtraHTTPHeaders({ "cf-connecting-ip": "203.0.113." + (100 + Number(phone.slice(-2))) });
   const email = inboxFor(phone, "dana");
-  const row = page.locator("dialog[open] button.row").filter({ hasText: words.field.email });
+  const row = page.locator("dialog[open] button.row").filter({ hasText: words.field.email, hasNotText: newsWords.title });
   try {
     await openApp(page, "/settings");
     await expect(row).toContainText(words.settings.add);

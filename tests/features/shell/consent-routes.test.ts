@@ -28,7 +28,7 @@ it("classifies every page and endpoint, including server-only routes", () => {
   for (const id of routes) {
     const expected = /^\/(privacy$|cookies$|parent\/|play\/|try\/)/.test(id) ? "defer"
       : id === "/studio/creator/streams/back/[place=place]" || id === "/studio/creator/streams/fake/[page]" ||
-        /^\/(api\/|apps\/get\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|studio\/money\/pay\/(?:done|test-form)$|media\/|errors-check$|robots\.txt$|sitemap\.xml$)/.test(id) ? "machine" : "show";
+        /^\/(api\/|apps\/get\/|i\/|p\/|out\/|jobs\/|webhooks\/|health|make\/github(?:\/callback)?$|studio\/money\/pay\/(?:done|test-form)$|media\/|errors-check$|robots\.txt$|sitemap\.xml$)/.test(id) ? "machine" : "show";
     // Frame never shows on a machine's address, so only the server's list has to know them all.
     expect(machineRoute(id) ? "machine" : consentRoute(id), id).toBe(expected);
   }

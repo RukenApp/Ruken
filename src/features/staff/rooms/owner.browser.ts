@@ -1,6 +1,7 @@
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
 import type { StaffJob, Tick } from "../jobs.ts";
 import type { AskRow } from "./asks.browser.ts";
+import type { InvitesView } from "./invites.browser.ts";
 
 export { default as Owner } from "../Owner.svelte";
 
@@ -24,6 +25,7 @@ export interface OwnerView {
   /** The month's AI, in cents. */
   ai: { spent: number; limit: number };
   away: Away | null;
+  invites: InvitesView;
   services: { name: keyof StaffWords["owner"]["services"]["names"]; use: ServiceUse }[];
 }
 export interface Looks { id: string; name: string | null; n: number }

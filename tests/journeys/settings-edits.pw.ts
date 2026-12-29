@@ -12,13 +12,14 @@ import { sections } from "../../src/features/accounts/settings.ts";
 import { words as computers } from "../../src/lib/words/computers/en.ts";
 import { words } from "../../src/lib/words/en.ts";
 import { words as emailWords } from "../../src/lib/words/email/en.ts";
+import { words as newsWords } from "../../src/lib/words/playernews/en.ts";
 
 // Settings when something is wrong with what somebody typed, or with the connection.
 const w = words.settings, a = words.gettingIn, mail = emailWords.settings;
 type Account = Awaited<ReturnType<typeof settingsFixture>>;
 /** A box by its label, which can also hold a Show button, a count or what is wrong. */
 const field = (page: Page, name: string) => page.getByLabel(name).and(page.locator("input"));
-const row = (page: Page, name: string) => page.locator("dialog[open] button.row").filter({ hasText: name });
+const row = (page: Page, name: string) => page.locator("dialog[open] button.row").filter({ hasText: name, hasNotText: newsWords.title });
 const step = (page: Page, name: string) => page.locator(`[data-settings="${name}"]`);
 const says = (page: Page, line: string) => expect(page.getByRole("alert")).toHaveText(line);
 const teen = ({ db, id }: Account) => db.user.update({ where: { id }, data: { adultOn: new Date(Date.now() + 500 * 86400_000) } });
@@ -31,13 +32,13 @@ test("every row of Settings opens its card, and Back returns to Settings", async
     await teen(account);
     for (const section of sections) {
       // An adult's alone, and a child's old link leads back.
-      const shown = section === "texts" ? "/settings" : "/settings/" + section;
+      const adults = section === "texts" || section === "emails", shown = adults ? "/settings" : "/settings/" + section;
       await openApp(page, "/settings/" + section);
       await expect(page).toHaveURL(shown);
       await expect(page.getByRole("dialog").last()).toBeVisible();
       await pageHasSettled(page, "dialog[open]");
       await checkPage(page);
-      if (section === "texts") continue;
+      if (adults) continue;
       await page.getByRole("dialog").last().getByRole("button", { name: section === "language" ? words.common.close : words.common.back, exact: true }).click();
       await expect(page).toHaveURL("/settings");
       await waitForState(step(page, "settings"), "rest");

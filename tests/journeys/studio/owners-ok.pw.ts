@@ -173,6 +173,20 @@ test("someone who can edit writes an achievement, which an Owner sends back and 
     await expect(leo.page.getByText("Which marsh?")).toBeVisible();
     await leo.button("Ask again").click();
     await expect(leo.page.getByText("It's waiting for an Owner's OK. You can still change it.")).toBeVisible();
+    // With someone in Japan on the team, an Owner writes no note, and Leo is told to ask.
+    await db.user.update({ where: { id: leo.id }, data: { countryCode: "JP" } });
+    await openApp(page, at);
+    await mia.button("Send it back to Leo").click();
+    await expect(page.getByRole("dialog")).toContainText("Notes are off for this team, so tell them yourself what to change.");
+    await expect(page.getByLabel("What should change?")).toHaveCount(0);
+    await checkClear(page);
+    await mia.button("Send it back").click();
+    await expect(page).toHaveURL(/\/make\?back$/);
+    await openApp(leo.page, at);
+    await expect(leo.page.getByText("Notes are off for this team. Ask an Owner what to change.")).toBeVisible();
+    await checkClear(leo.page);
+    await leo.button("Ask again").click();
+    await expect(leo.page.getByText("It's waiting for an Owner's OK. You can still change it.")).toBeVisible();
     await openApp(page, at);
     await mia.button("Yes, send it for a check").click();
     await expect.poll(state).toBe("waiting");

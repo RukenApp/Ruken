@@ -156,7 +156,7 @@ async function respond(main, ctx, request) {
   if (id === undefined) return;
   switch (method) {
     case "initialize":
-      reply.result = { protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "ruken", version: "0.1.0" } };
+      reply.result = { protocolVersion: "2025-06-18", capabilities: { tools: {} }, serverInfo: { name: "ruken", version: "0.2.0" } };
       break;
     case "tools/list": reply.result = { tools: tools.map(tool => tool.spec) }; break;
     case "tools/call": reply.result = await call(main, ctx, params ?? {}); break;

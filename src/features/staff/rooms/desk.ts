@@ -8,7 +8,7 @@ import { blot, hidLately, looksOn, setAside, stoppedNow, type AiHold } from "../
 import { askOf, write } from "../ai/writer.ts";
 import { shutRoom } from "../ask-rooms.ts";
 import { may, roomsOf, type Power, type Room } from "../jobs.ts";
-import { askLimit, atWork, careWaiting, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, purgeWaits, reportsWaiting, stillHere, team, type Count } from "../repository.ts";
+import { askLimit, atWork, careWaiting, countOf, heldWaiting, keepQuestion, linesSince, MANY_LOOKS, notLookedOver, ownerAway, purgeWaits, reportsWaiting, stillHere, team, waitCount, type Count } from "../repository.ts";
 import { resting, restAfter, spotsLeft } from "./ai.ts";
 import { looksToAnswer } from "./appeals.ts";
 import { banAsks, cashOutAsks, finalAsks, fixAsks, giveBackAsks, holdAsks, limitAsks, paydayAsks, refundAsks, saidAsks, switchAsks, wayAsks } from "./asks.ts";
@@ -26,7 +26,7 @@ const mine = async ({ staff, userId }: Access) =>
 const COUNTS: { id: DeskRow["id"]; /** The room it is in, whose number in the room list has it. */ room: Room; power: Power; href: string; count: (access: Access, now: Date) => Promise<Omit<DeskRow, "id" | "href">> }[] = [
   { id: "care", room: "held", power: "reports", href: "/staff/held", count: careWaiting },
   { id: "owner", room: "owner", power: "owner", href: "/staff/owner", count: async access =>
-    ({ n: (await limitAsks(access)).length + lostToOwner(await team()).length, since: null }) },
+    ({ n: (await limitAsks(access)).length + lostToOwner(await team()).length + (access.inviteOnly ? await waitCount() : 0), since: null }) },
   { id: "asks", room: "safety", power: "ban_yes", href: "/staff/safety", count: async access => countOf(answers(await banAsks(access)).map(({ at }) => at)) },
   { id: "games", room: "games", power: "to_check", href: "/staff/games", count: async ({ checks, userId }): Promise<Count> => {
     const games = (await checks.list(userId)).waiting.filter(({ decided }) => !decided);
