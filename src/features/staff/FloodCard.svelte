@@ -9,7 +9,7 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { send } from "../actions/actions.browser.ts";
+  import { send } from "./send.ts";
   import type { Flood } from "./rooms/held.browser.ts";
   import { dayOf } from "./views.ts";
 

@@ -27,7 +27,7 @@ export * from "./accounts.browser.ts";
 export { textCountryOpenThenForget } from "./opening-text.ts";
 export { fitText } from "./text-words.ts";
 export { saidReason } from "./standing.ts";
-export { forgetOldSignInTries, closable, closeForGood, closeStudio, heldAt, lockComputers, mayOwn, notForGood, selvesOf, selvesOfAll, staffRolesOf, startPurge, stopSelling, teamsOf, undoHold, undoStrike, unsign, type StandingRefusal } from "./repository.ts";
+export { forgetOldSignInTries, closable, closeForGood, closeStudio, heldAt, lockComputers, mayOwn, notForGood, selvesOf, selvesOfAll, staffRolesOf, startPurge, stopSelling, teamsOf, undoHold, undoStrike, unsign, voicesOf, type StandingRefusal } from "./repository.ts";
 export * from "./cookies.ts";
 export { editsAs, isTheirs, keptRole, ownsAs, roleOf, type Team, type TeamRole } from "./teams.ts";
 export * from "./forward.ts";
@@ -124,7 +124,6 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     credentials: credentials({ db, clock, root, auth, limiter, send: (path, address, body) => postPhone(path, address, body, true), codeFailure, codeWent: async () => await resetWent ?? "failed" }),
     available: rows.available,
     revoke: rows.revoke,
-    setLearning: rows.setLearning,
     async settings(id: string, consent: Settings["consent"], country: string | null, date?: Date): Promise<Settings> {
       const { refused, ...summary } = await rows.settings(id);
       const state = summary.teen ? await this.parents().stateOf(id) : "none";

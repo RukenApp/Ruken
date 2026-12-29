@@ -109,7 +109,7 @@
   }
 </script>
 
-<StaffPage {onback} title={w.title} room="money" back="/staff/money" phase={saving ? "saving" : look || answering ? "asking" : "ready"} blocked={!!look}>
+<StaffPage {onback} title={w.title} over={desk.title} room="money" back="/staff/money" phase={saving ? "saving" : look || answering ? "asking" : "ready"} blocked={!!look}>
   <div class="tiles" tabindex="-1" bind:this={top}>
     <p>{w.line}</p>
     {#each view.asks as one (one.id)}

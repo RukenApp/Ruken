@@ -3,6 +3,7 @@
   import { onDestroy, untrack } from "svelte";
   import Card from "../../lib/ui/Card.svelte";
   import Switch from "../../lib/ui/Switch.svelte";
+  import SwitchList from "../../lib/ui/SwitchList.svelte";
   import FieldError from "../../lib/ui/FieldError.svelte";
   import HintRow from "../../lib/ui/HintRow.svelte";
   import { startCommand } from "../../lib/machines/command.ts";
@@ -46,15 +47,18 @@
 <Card open look="solid" title={w.title} {onback} {onclose} {onlanguage}>
   <div data-friends-see data-state={phase}>
     <p>{w.line}</p>
-    {#each keys as key (key)}
-      <Switch title={w[key]} line={key === "earned" ? w.hint : undefined} bind:checked={checked[key]}
-        state={states[key] === "saving" ? "saving" : "rest"} onchange={on => save(key, on)} />
-    {/each}
+    <SwitchList>
+      {#each keys as key (key)}
+        <Switch title={w[key]} line={key === "earned" ? w.hint : undefined} bind:checked={checked[key]}
+          state={states[key] === "saving" ? "saving" : "rest"} onchange={on => save(key, on)} />
+      {/each}
+    </SwitchList>
     {#if phase === "failed"}<FieldError text={w.failed} />{/if}
     <HintRow />
   </div>
 </Card>
 
 <style>
-  p { margin: 0 0 var(--space-2); color: var(--sage); font: var(--weight-text) var(--text-md) / var(--line-tight) var(--font-text); }
+  [data-friends-see] { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+  p { margin: 0; color: var(--sage); font: var(--weight-text) var(--text-md) / var(--line-tight) var(--font-text); }
 </style>

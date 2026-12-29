@@ -9,15 +9,21 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { goBack } from "./views.ts";
-  let { title, tab, room, back, onback, phase, blocked = false, children, side, after }: {
-    onback?: () => void; blocked?: boolean; title: string; /** What the tab says when the page has no room. */ tab?: string; room?: Room; /** Where Back goes when no staff page opened this one. */ back?: string; phase: string; children: Snippet; side?: Snippet;
+  let { title, over, headed = false, tab, room, back, onback, phase, blocked = false, children, side, after }: {
+    onback?: () => void; blocked?: boolean; title: string;
+    /** The name of the page above, for a page inside a room that draws no heading: the top row then says that, and the page's own name is over what is on it, in full. */ over?: string;
+    /** The page draws its own heading, with the class `name`, in place of the room's name. */ headed?: boolean;
+    /** What the tab says when the page has no room. */ tab?: string; room?: Room; /** Where Back goes when no staff page opened this one. */ back?: string; phase: string; children: Snippet; side?: Snippet;
     /** What can wait until after the side: under it on a phone, and under the first column where the side stands beside that. */ after?: Snippet;
   } = $props();
   let language = $state(false), sideHeight = $state(0);
-  /** A room itself, and not a case in one. The room list beside it says its name, and is the way back. */
+  /** A room itself, and not a case in one. The room list beside it is the way back. */
   const list = $derived(!!room && (!back || back === "/staff/desk"));
+  const words = pickStaffWords(getWords().locale);
+  /** The top row names what Back leads to, as the page's own name is its heading. A case in a room draws its own heading, and the row names the room. */
+  const row = $derived(over ?? (!list ? title : room === "desk" ? words.shell.title : words.rooms.desk));
   /** What the tab and a screen reader say. It stays in the browser's history, so it is the room and never whose case it is. */
-  const staff = pickStaffWords(getWords().locale).shell.title, said = $derived(tab ?? (title === staff ? staff : title + " - " + staff));
+  const staff = words.shell.title, said = $derived(tab ?? (title === staff ? staff : title + " - " + staff));
   /** WebKit doesn't always leave a control's scroll margin by itself. A press by hand moves nothing under the finger. */
   function clear({ target }: FocusEvent) {
     if (target instanceof Element && target.matches(":focus-visible") && !target.closest("dialog")) target.scrollIntoView({ block: "nearest" });
@@ -27,12 +33,12 @@
 <svelte:head><title>{said}</title></svelte:head>
 
 <div class="staff rk-solid" data-plain data-staff-room={room} data-state={phase}>
-  <div class="wrap" class:list class:wide={!!side} inert={blocked}><TopRow {title} onback={onback ?? (back ? () => goBack(back) : undefined)} onlanguage={() => language = true}>
+  <div class="wrap" class:list class:wide={!!side} inert={blocked}><TopRow title={row} onback={onback ?? (back ? () => goBack(back) : undefined)} onlanguage={() => language = true}>
     {#snippet buttons()}<RoomsButton />{/snippet}
   </TopRow></div>
   {#if language}<LanguagePicker bind:open={language} />{/if}
   <main class:split={!!side} onfocusin={clear}>
-    <div class="column" inert={blocked}>{#if list}<h1 class="unseen">{title}</h1>{/if}{@render children()}</div>
+    <div class="column" inert={blocked}>{#if (list || over) && !headed}<h1 class="name">{title}</h1>{/if}{@render children()}</div>
     {#if side}<aside class="column" bind:offsetHeight={sideHeight} style:--side-height={`${sideHeight / 16}rem`}>{@render side()}</aside>{/if}
     {#if after}<div class="column" inert={blocked}>{@render after()}</div>{/if}
   </main>
@@ -50,7 +56,7 @@
   main :global(:is(button, a, input, textarea):not(dialog *)) { scroll-margin-top: calc(var(--top-row-height) + var(--space-2)); }
   .staff :global(p), .staff :global(h1) { margin: 0; white-space: pre-line; }
   .staff :global(h1) { font: var(--weight-text) var(--title-md)/var(--line-tight) var(--font-display); }
-  .unseen { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
+  .staff :global(h1.name) { font-size: var(--title-room); text-wrap: balance; }
   .staff :global([role=status]:focus) { outline: none; }
   .staff :global(small) { font-size: var(--text-sm); color: var(--sage); }
   .staff :global(:is(.tile .quiet, .tile .copy[data-state="rest"])) { background: var(--felt); }

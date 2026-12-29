@@ -1,6 +1,6 @@
 import type { MoneyDeskWords } from "../../../lib/words/moneydesk/index.ts";
 import type { StaffWords } from "../../../lib/words/staff/index.ts";
-import { send } from "../../actions/actions.browser.ts";
+import { send } from "../send.ts";
 import { MONEY_WAIT_MS, type CodeProblem, type PaydayAsk } from "./asks.browser.ts";
 import type { LostPay } from "./lost-pay.browser.ts";
 

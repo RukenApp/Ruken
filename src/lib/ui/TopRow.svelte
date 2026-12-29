@@ -61,7 +61,11 @@
   .where:has(:global(.wordmark)) { min-width: max-content; }
   .top > :global(.button) { flex: 0 1 auto; }
   .title { display: block; font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  @media (max-width: 37.5rem) and (orientation: portrait) { .top { gap: var(--space-2); } }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .top { gap: var(--space-2); }
+    /* With Gamepad help there too, a narrower Sign in keeps the whole row on the screen. */
+    :global(html[data-pad="on"]) .top[data-state="signed-out"] > :global(.button) { padding-inline: var(--space-3); }
+  }
   .feed { position: absolute; inset: var(--feed-top) var(--feed-edge) auto; display: grid; grid-template-columns: minmax(var(--feed-menu), 1fr) minmax(0, var(--feed-tabs)) minmax(var(--feed-menu), 1fr); padding: 0; min-height: 0; }
   @media (min-width: 37.5625rem) and (min-height: 31.3125rem) and (max-width: 48rem),
          (orientation: landscape) and (min-height: 31.3125rem) and (max-width: 37.5rem) {

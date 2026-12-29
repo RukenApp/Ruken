@@ -27,7 +27,7 @@
   </div>
 {/snippet}
 
-<StaffPage {onback} title={w.title} room="money" back="/staff/money" phase="ready">
+<StaffPage {onback} title={w.title} over={desk.title} room="money" back="/staff/money" phase="ready">
   <p>{w.line}</p>
   <!-- When Coinflow didn't list them all, nobody is told that there are none. -->
   {#if waiting.length}

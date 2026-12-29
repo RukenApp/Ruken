@@ -18,7 +18,7 @@
     {@const missing = a.missing && partOf(a.missing) === part}
     <div class="row" data-state={missing ? "missing" : "ready"}>
       <div class="group"><b>{label}</b><span class="hint">{missing ? w.state.draft : value || r.none}</span></div>
-      {#if !edits || part !== "files" && part !== "other_websites"}<a href={resolve(editPath(slug, part, from))} aria-label={w.change + " " + label}>{w.change}</a>{/if}
+      {#if !edits || part !== "files" && part !== "other_websites"}<a class="act" href={resolve(editPath(slug, part, from))} aria-label={w.change + " " + label}>{w.change}</a>{/if}
     </div>
   {/each}
 </div>

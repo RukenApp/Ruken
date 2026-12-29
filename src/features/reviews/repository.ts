@@ -332,6 +332,16 @@ export async function makerReviews(viewer: Player, game: string, cursor: string 
   return row ? reviewPage(viewer, row.slug, { sort: "newest", cursor }, clock, true) : null;
 }
 
+/** What a game's room list says of its reviews. `fresh` came since a moment and its maker hasn't answered it. */
+export async function makerReviewTally(gameId: string, since: Date) {
+  const [groups, fresh] = await Promise.all([
+    prisma().playerReview.groupBy({ by: ["stars", "tellAFriend", "fromPlaytest"], where: { gameId, ...up }, _count: true }),
+    prisma().playerReview.count({ where: { gameId, ...up, madeAt: { gte: since }, answer: { is: null } } }),
+  ]);
+  const { mean, count } = reviewScore(groups);
+  return { mean, count, fresh };
+}
+
 /**
  * A game's score as its page says it, how many reviews came since `start`, and what the score was before. That is null when an older review
  * was changed or hidden since, because nobody kept what it said.

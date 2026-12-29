@@ -74,6 +74,16 @@ async function measureControls(page: Page, viewport: boolean): Promise<string[]>
       while (holder && getComputedStyle(holder).display === "contents") holder = holder.parentElement;
       return holder !== null && holder.contains(under);
     };
+    // The solid menu floats over the page, which scrolls under it. Scrolled to its end, the page must bring the control clear of the menu.
+    const coveredByMenu = (under: Element, over: Element) => {
+      const menu = over.closest("[data-pad-menubar]");
+      if (menu === null || menu.contains(under)) return false;
+      const look = getComputedStyle(menu);
+      if (look.position !== "fixed" || look.backgroundColor === "rgba(0, 0, 0, 0)") return false;
+      for (let at: Element | null = under; at; at = at.parentElement) if (/fixed|sticky/.test(getComputedStyle(at).position)) return false;
+      const left = root.scrollHeight - innerHeight - scrollY;
+      return under.getBoundingClientRect().bottom - left <= menu.getBoundingClientRect().top;
+    };
     for (const { el, box } of boxes) {
       const { left, right, top, bottom } = box.whole;
       if ((viewport || !scrollsAcross(el)) && (left < -1 || right > innerWidth + 1))
@@ -87,6 +97,7 @@ async function measureControls(page: Page, viewport: boolean): Promise<string[]>
         const b = boxes[j]!;
         if (a.el.contains(b.el) || b.el.contains(a.el)) continue;
         if (coveredByBar(a.el, b.el) || coveredByBar(b.el, a.el)) continue;
+        if (coveredByMenu(a.el, b.el) || coveredByMenu(b.el, a.el)) continue;
         const across = Math.min(a.box.right, b.box.right) - Math.max(a.box.left, b.box.left);
         const down = Math.min(a.box.bottom, b.box.bottom) - Math.max(a.box.top, b.box.top);
         if (across > 1 && down > 1) found.push(`"${name(a.el)}" and "${name(b.el)}" overlap`);

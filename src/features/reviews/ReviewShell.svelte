@@ -33,15 +33,16 @@
 <style>
   .screen { background: var(--pg-bg); color: var(--pg-text); min-height: 100dvh; overflow-wrap: anywhere; }
   .pausebar { position: sticky; top: 0; z-index: var(--layer-top); display: flex; justify-content: center; padding: var(--space-2); background: var(--keys-bg); }
-  .sub { max-width: var(--card-width-sideways); margin: auto; padding: var(--edge); }
+  .sub { max-width: calc(var(--talk-width) + 2 * var(--edge)); margin: auto; padding: var(--edge); }
   .hd { margin-bottom: var(--space-4); }
   h1 { margin: 0; font: var(--pg-title-weight) var(--title-lg)/var(--line-tight) var(--pg-font); }
   [data-themed="true"] {
     --felt: var(--pg-bg); --felt-raised: var(--pg-card); --felt-deep: var(--pg-card);
     --chalk: var(--pg-text); --pay: var(--pg-text); --pay-light: var(--pg-text); --sage: var(--pg-text);
-    --toast-edge: var(--pg-text); --coral: var(--pg-text); --done: var(--pg-card);
+    --toast-edge: var(--pg-text); --coral: var(--pg-text); --coral-light: var(--pg-text); --pay-off: var(--pg-main); --done: var(--pg-card);
   }
   [data-themed="true"] :global(.button.main), [data-themed="true"] :global(.maker) { background: var(--pg-main); color: var(--pg-card); }
+  [data-themed="true"] :global([aria-checked="true"] .thumb) { background: var(--pg-card); }
   [data-themed="true"] :global(:focus-visible) { outline-color: var(--pg-text); }
   [data-themed="true"] .pausebar :global(:focus-visible) { outline-color: var(--ring); }
   [data-themed="true"] :global(.top button:not(.rk-glass)) { background: var(--pg-card); color: var(--pg-text); }

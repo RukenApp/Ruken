@@ -13,7 +13,7 @@
     line,
     state = "rest",
     onchange,
-  }: { checked: boolean; title: string; line?: string; state?: "rest" | "saving" | "failed"; onchange?: (on: boolean) => void } = $props();
+  }: { checked: boolean; title: string; line?: string; state?: "rest" | "saving" | "failed" | "locked"; onchange?: (on: boolean) => void } = $props();
 
   function press() {
     // A page may hold the switch where it is until the person says yes, so `checked` can't be read back.
@@ -26,7 +26,7 @@
 <!-- The block's root says on, off, saving or failed; inside it the whole row is the one control: its title and line
      press it too, as the mockups draw it. -->
 <div class="rk-switch" data-state={state === "rest" ? (checked ? "on" : "off") : state}>
-<button type="button" role="switch" aria-checked={checked} disabled={state === "saving"} onclick={press}>
+<button type="button" role="switch" aria-checked={checked} disabled={state === "saving" || state === "locked"} onclick={press}>
   <span class="words">
     <b>{title}</b>
     {#if state === "failed"}<small class="bad">{words.common.didntSave}</small>{:else if line}<small>{line}</small>{/if}
@@ -44,6 +44,6 @@
   .bad { color: var(--wrong); }
   .track { position: relative; flex: none; width: var(--target); height: calc(var(--target) * 0.58); border-radius: var(--radius-button); background: var(--switch-off); }
   [aria-checked="true"] .track { background: var(--pay); }
-  .thumb { position: absolute; top: 12%; left: 8%; width: 44%; height: 76%; border-radius: var(--radius-round); background: var(--chalk); transition: left var(--move-quick) var(--move-ease); }
-  [aria-checked="true"] .thumb { left: 48%; }
+  .thumb { position: absolute; top: 12%; left: 7%; height: 76%; aspect-ratio: 1; border-radius: var(--radius-round); corner-shape: var(--corner-round); background: var(--chalk); transition: left var(--move-quick) var(--move-ease); }
+  [aria-checked="true"] .thumb { left: 49%; }
 </style>

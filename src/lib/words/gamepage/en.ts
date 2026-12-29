@@ -1,3 +1,4 @@
+import { agoIn } from "../relative-time.ts";
 export const words = {
   help: (maker: string) => `Get help from ${maker}`,
   bell: (game: string) => `Get updates about ${game}`,
@@ -9,6 +10,8 @@ export const words = {
       (minutes || !hours) && `${minutes} minute${minutes === 1 ? "" : "s"}`,
     ].filter(Boolean).join(" "),
   under: (size: string) => `Under ${size}`,
+  updated: (when: string) => `Updated ${when}`, ago: agoIn("en", "just now"), comes: "Comes out", played: "people played", noDownload: "No download",
+  own: { title: "This is your game", line: "You see what players see.", edit: "Edit in studio" },
   retired: "Retired", few: "Fewer than 10 have it",
   outNow: "Out now! It was on your wishlist.",
   report: {

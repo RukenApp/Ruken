@@ -84,17 +84,23 @@
 <Story asChild name="StudioHome signed out"><StudioHome {visit} count={null} /></Story>
 <Story asChild name="StudioHome new member"><StudioHome {visit} count={0} /></Story>
 <Story asChild name="StudioHome"><StudioHome {visit} count={3} name={maker.name} /></Story>
+<Story asChild name="StudioHome in full"><StudioHome {visit} count={3} inboxCount={2} name={maker.name} picture={wide}
+  creator={{ title: "Creator studio", line: "4 fan clips · Twitch linked", waiting: { count: 1, words: "waiting for a check" } }} /></Story>
+<Story asChild name="StudioHome new to both"><StudioHome {visit} count={0} creator={{ title: "Creator studio", line: "Post clips of games you love, and show your Twitch or Kick streams.", waiting: null, post: "Post a fan clip", link: "Link your stream" }} /></Story>
 <Story asChild name="YourGames empty three steps"><YourGames {visit} {...maker} rows={[]} /></Story>
 <Story asChild name="YourGames list"><YourGames {visit} {...maker} rows={[
-  { name: initial.name, slug: initial.slug, mark: "live", next: null },
-  { name: "Frog Inn", slug: "frog-inn", mark: "waiting", next: null },
+  { name: initial.name, slug: initial.slug, mark: "live", next: null, poster: wide, people: 1240 },
+  { name: "Frog Inn", slug: "frog-inn", mark: "waiting", next: null, poster: upright, waited: 90_000_000 },
+  { name: "Bog Bash", slug: "bog-bash", mark: "sentBack", next: null, poster: wide, fixes: 2 },
+  { name: "Pond Kart", slug: "pond-kart", mark: "live", next: null, soon: new Date("2027-01-30T18:00:00Z"), people: null },
+  { name: "Reed Race", slug: "reed-race", mark: "off", next: null, poster: wide },
   { name: "Night Lap", slug: "night-lap", mark: "draft", next: "about" },
 ]} /></Story>
 <Story asChild name="YourGames in their own studio"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }]} studio={{ id: null, role: null }} /></Story>
 <Story asChild name="YourGames in a studio they own"><YourGames {visit} {...maker} rows={[]} studio={{ id: "a".repeat(24), role: "owner" }} /></Story>
 <Story asChild name="YourGames where they see numbers"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }]} studio={{ id: "a".repeat(24), role: "numbers" }} /></Story>
 <Story asChild name="YourGames where they see numbers and no game is"><YourGames {visit} {...maker} rows={[]} studio={{ id: "a".repeat(24), role: "numbers" }} /></Story>
-<Story asChild name="YourGames where they can edit"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }, { slug: "fog", name: "Fog", mark: "draft", next: "files" }]} {studio} asks={[{ ...row, back }]} /></Story>
+<Story asChild name="YourGames where they can edit"><YourGames {visit} {...maker} rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }, { slug: "fog", name: "Fog", mark: "draft", next: "files" }, { slug: "reed", name: "Reed", mark: "held", next: null, waited: 90_000_000 }]} {studio} asks={[{ ...row, back }]} /></Story>
 <Story asChild name="YourGames where they can edit and no game is"><YourGames {visit} {...maker} rows={[]} {studio} /></Story>
 <Story asChild name="YourGames with changes to say yes to"><YourGames {visit} {...maker} sent rows={[{ slug: "pond", name: "Pond", mark: "live", next: null }]} studio={{ ...studio, role: "owner" }}
   asks={[row, { ...row, id: "award", award: { id: "b", name: "Dry feet" } }, { ...row, id: "first", by: null, first: true, game: "Frog Inn" }]} /></Story>
@@ -107,7 +113,7 @@
 <Story asChild name="backp"><OkChange {...change} sample={{ back: back.words }} /></Story>
 <Story asChild name="backp for someone who left"><OkChange {...change} asked={{ ...owner, ask: { ...ask, by: null }, who: {} }} sample={{ back: "" }} /></Story>
 <Story asChild name="okchange sent back"><OkChange {...change} sample={{ sent: true }} /></Story>
-<Story asChild name="live for someone who can edit"><GameHome game={held} asked={{ ...edits, ask: null }} store={{ selling: 3, waiting: 1, closed: null }} awards={{ live: 12, waiting: 2 }} /></Story>
+<Story asChild name="live for someone who can edit"><GameHome game={held} asked={{ ...edits, ask: null }} store={{ selling: 3, waiting: 1, closed: null }} awards={{ live: 12, waiting: 2 }} reviews={{ mean: 4.6, count: 48, fresh: 3 }} /></Story>
 <Story asChild name="live waiting for an Owner"><GameHome game={held} asked={edits} /></Story>
 <Story asChild name="live sent back by an Owner"><GameHome game={held} asked={returned} /></Story>
 <Story asChild name="live with changes for an Owner to look at"><GameHome game={held} asked={owner} /></Story>
@@ -156,7 +162,8 @@
 <Story asChild name="down can ask"><GameHome game={{ ...game, state: "taken_down" }} reason="It copies another game's art." look="open" /></Story>
 <Story asChild name="down kept"><GameHome game={{ ...game, state: "taken_down" }} reason="It copies another game's art." look="kept" /></Story>
 <Story asChild name="golive"><AcceptedScreen {game} count={8} sample /></Story>
-<Story asChild name="live"><GameHome {game} store={{ selling: 3, waiting: 1, closed: null }} awards={{ live: 12, waiting: 2 }} /></Story>
+<Story asChild name="live"><GameHome {game} store={{ selling: 3, waiting: 1, closed: null }} awards={{ live: 12, waiting: 2 }} played={1240} reviews={{ mean: 4.6, count: 38, fresh: 3 }} talks={{ count: 12, fresh: 1 }} /></Story>
+<Story asChild name="live with little yet"><GameHome {game} played={null} reviews={{ mean: null, count: 1, fresh: 0 }} talks={{ count: 0, fresh: 0 }} /></Story>
 <Story asChild name="live with files to try"><GameHome {game} trying /></Story>
 <Story asChild name="live for someone who sees numbers"><GameLooks {game} /></Story>
 <Story asChild name="waiting for someone who sees numbers"><GameLooks game={{ ...game, state: "waiting" }} /></Story>

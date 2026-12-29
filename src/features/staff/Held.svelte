@@ -11,7 +11,7 @@
   import Toast from "../../lib/ui/Toast.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { send } from "../actions/actions.browser.ts";
+  import { send } from "./send.ts";
   import CareCards from "./CareCards.svelte";
   import FlaggedPosts from "./FlaggedPosts.svelte";
   import HeldClip from "./HeldClip.svelte";

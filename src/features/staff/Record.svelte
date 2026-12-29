@@ -114,16 +114,15 @@
   }
 </script>
 
-<StaffPage {onback} title={r.title} room="record" back="/staff/desk" {phase}>
+<StaffPage {onback} headed title={r.title} room="record" back="/staff/desk" {phase}>
   <div class="room" bind:this={room}>
     <header>
-      <p class="soft">{view.all ? r.line : r.own}</p>
+      <h1 class="name">{r.title}</h1>
       <!-- Always here, so the filters under it never move while somebody taps them. -->
-      <div class="save">
-        <Button variant="quiet" busyWord={r.saving} onclick={save} aria-describedby={listed && tooMany ? uid : undefined}
-          state={saving ? "busy" : !listed || tooMany || now === "loadingMore" ? "disabled" : "rest"}><Icon name="dl" size="small" />{r.save}</Button>
-        {#if listed && tooMany}<p class="soft" id={uid}>{(view.all ? r.most : r.mostOwn)(MOST_SAVED.toLocaleString(locale))}</p>{/if}
-      </div>
+      <Button variant="quiet" busyWord={r.saving} onclick={save} aria-describedby={listed && tooMany ? uid : undefined}
+        state={saving ? "busy" : !listed || tooMany || now === "loadingMore" ? "disabled" : "rest"}><Icon name="dl" size="small" />{r.save}</Button>
+      {#if listed && tooMany}<p class="soft" id={uid}>{(view.all ? r.most : r.mostOwn)(MOST_SAVED.toLocaleString(locale))}</p>{/if}
+      <p class="soft">{view.all ? r.line : r.own}</p>
       <!-- Beside the button that tries again. -->
       {#if listed && said && "failed" in said}<p class="bad" role="alert">{said.failed}</p>{/if}
     </header>
@@ -163,10 +162,11 @@
 
 <style>
   .room { display: contents; }
-  .save { display: grid; justify-items: start; gap: var(--space-2); max-width: 18rem; }
-  header { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: var(--space-3); }
+  header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-1); }
   .soft { color: var(--sage); }
-  header > .soft { flex: 1 1 18rem; min-width: 0; }
+  header > .soft { flex: 1 0 100%; }
+  /* Room to spare beside the heading on a small phone, whatever the letters come to. */
+  @media (max-width: 37.5rem) { header > :global(.button) { padding-inline: var(--space-4); } }
   .bad { flex: 1 0 100%; color: var(--wrong); }
   .status:empty { position: absolute; }
   .wait { display: flex; align-items: center; gap: var(--space-3); color: var(--sage); }

@@ -25,6 +25,8 @@ Only here:
 | **AlertsAsk** | in the apps: "Turn on alerts?" before the phone's own question, and what to do if it was refused | `#push` (`.os`) |
 | **OpenInApp** | on the web on a phone that has the app: a small bar, Open or Close | `#openapp` |
 | **AppOffline** | the app with no connection | `#offapp` |
+| **NewVersion** | in the computer app: a new version is ready, over the feed | `#newver` (`.getting`, `.updfail`, `.byhand`, `.updated`) |
+| **VersionTooOld** | in the computer app: it must update before it goes on | `#oldver` (`.getting`, `.updfail`, `.byhand`) |
 | **StoreBuy** | buying in a phone app: Ruken's card, then the store's own sheet | `#storebuy` |
 
 ## State machines
@@ -70,6 +72,8 @@ stateDiagram-v2
 - Alerts: Ruken's own ask first (Turn on, Not now), then the phone's ask (Allow, Don't allow), then "Turn alerts on in settings" if it was refused. The result shows in the inbox (`inbox.html#pings`, `.alertsoff`).
 - Buying: Payment machine with the store in the middle: Ruken's card, waiting for the store, the store's sheet, paying, cancelled (`.appno`), "Moss Pass is yours". Prices are the store's own.
 - No connection: Try again (trying), Open Wi-Fi settings.
+- A new version (computer app): it comes up when Ruken opens or back on the feed, never over a game. Update now, then a bar, then Ruken closes and opens again and says it is up to date. Not now closes it. A download that stops offers Try again. An app that can't update itself opens Get the apps in the browser.
+- Too old (computer app): the same, over the whole window, with nothing to close.
 
 ## Page flow
 

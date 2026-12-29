@@ -9,7 +9,7 @@
   import { WAIT_BUDGET_MS } from "../../lib/machines/budget.ts";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { send } from "../actions/actions.browser.ts";
+  import { send } from "./send.ts";
   import { NOTE_LETTERS } from "../checks/checks.browser.ts";
   import AIFinding from "./AIFinding.svelte";
   import BlurredPicture from "./BlurredPicture.svelte";

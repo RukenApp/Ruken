@@ -10,7 +10,7 @@
   import LanguageButton from "../../lib/ui/LanguageButton.svelte";
   import { FRAME, type FrameContext } from "./connection.ts";
 
-  let { href, before = "", label = "", say, onback, reload = false, inert = false, buttons }: {
+  let { href, before = "", label = "", say, onback, reload = false, inert = false, clear = false, buttons }: {
     /** The page Back leads to. Without one, and without `onback`, the row only names where the person is. */
     href?: string;
     label?: string;
@@ -22,15 +22,17 @@
     onback?: () => void;
     reload?: boolean;
     inert?: boolean;
+    /** A picture lies behind the page, so the row shows it until the page moves under it. */
+    clear?: boolean;
     buttons?: Snippet;
   } = $props();
   const frame = getContext<FrameContext | undefined>(FRAME);
 </script>
 
-<header class="top" data-room-top data-state={href || onback ? "back" : "named"} {inert}>
+<header class="top" class:clear data-room-top data-state={href || onback ? "back" : "named"} {inert}>
   {#if href}
     <a href={resolve(href as "/make")} aria-label={say ?? (before ? before + " · " + label : undefined)} data-sveltekit-reload={reload || undefined}>
-      <span class="mark"><Icon name="back" /></span><span class="where">{#if before}<span class="before">{before} · </span>{/if}{label}</span>
+      <span class="mark"><Icon name="back" /></span><span class="where">{#if before}<span class="before">{before + " · "}</span>{/if}{label}</span>
     </a>
   {:else}
     {#if onback}<IconButton icon="back" label={say ?? label} onclick={onback} />{/if}
@@ -41,10 +43,19 @@
 
 <style>
   .top { --top-width: 100%; position: sticky; top: 0; z-index: var(--layer-top); display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) var(--edge); background: var(--felt); color: var(--chalk); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
+  /* Where the browser can't follow the page's scroll, or the person wants no movement, the row keeps its colour. */
+  @supports (animation-timeline: scroll()) {
+    @media (prefers-reduced-motion: no-preference) {
+      .top.clear { animation: fill linear both; animation-timeline: scroll(); animation-range: 0 var(--space-6); }
+    }
+  }
+  @keyframes fill { from { background-color: transparent; } }
   a { display: flex; align-items: center; gap: var(--space-3); min-width: 0; min-height: var(--target); color: inherit; text-decoration: none; border-radius: var(--radius-button); }
   .mark { display: grid; place-items: center; flex: none; width: var(--target); height: var(--target); border-radius: var(--radius-round); background: var(--felt-raised); transition: transform var(--move-press) var(--move-ease); }
   a:active .mark { transform: scale(var(--press-scale)); }
   .where { min-width: 0; overflow: hidden; color: var(--sage); white-space: nowrap; text-overflow: ellipsis; }
+  /* The page's name is longer in most languages, so it may take two lines. */
+  .where:not(:lang(en)) { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; font-size: var(--text-sm); white-space: normal; }
   a:hover .where { color: var(--chalk); }
   .end { display: flex; align-items: center; flex: none; gap: var(--space-2); margin-left: auto; }
   .end > :global(:is(a, .button.plain)) { display: inline-flex; align-items: center; min-height: var(--target-small); min-width: var(--target-small); padding: 0 var(--space-2); color: var(--pay-light); text-decoration: none; white-space: nowrap; }

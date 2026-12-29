@@ -77,7 +77,7 @@
   }
 </script>
 
-<StaffPage {onback} {title} tab={w.title} room="money" back="/staff/money/disputes" phase={saving ? "saving" : asking || answering ? "asking" : "ready"} blocked={asking}>
+<StaffPage {onback} {title} tab={w.title} over={w.title} room="money" back="/staff/money/disputes" phase={saving ? "saving" : asking || answering ? "asking" : "ready"} blocked={asking}>
   <div class="tiles" tabindex="-1" bind:this={top}>
     <p data-dispute={shown.state}>{stands}</p>
     <Tile title={w.says}><p class="said">“{shown.reason}”</p></Tile>

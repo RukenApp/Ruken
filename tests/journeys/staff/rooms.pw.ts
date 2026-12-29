@@ -53,7 +53,7 @@ test("each job sees only its rooms", async ({ page }, info) => {
       const desk = page.locator('[data-staff-room="desk"]');
       await waitForState(desk, "ready");
       await expect(desk).toContainText(said + " · ");
-      await expect(desk.getByRole("heading", { name: "Desk", level: 1 })).toHaveCount(1);
+      await expect(desk.getByRole("heading", { level: 1 })).toHaveText(/^Good (morning|afternoon|evening), /);
       // What waits and the refunds that wait for a yes are beside the rooms, each with its own link. A wide window has the rooms on the left alone.
       const tiles = await named(desk.locator(".tile", { hasText: "Rooms" }).first().getByRole("link"));
       expect([others(tiles), tiles.includes("Child safety")]).toEqual(wide(page) ? [[], false] : [others([...open]), job === "owner"]);
@@ -75,7 +75,8 @@ test("the room list opens on a phone", async ({ page }, info) => {
     await as("checker", "curator");
     await plugInPad(page);
     await openApp(page, "/staff/desk");
-    const link = (name: string) => rooms(page).getByRole("link", { name, exact: true });
+    // What other journeys left waiting is said after a room's name.
+    const link = (name: string) => rooms(page).getByRole("link", { name: new RegExp(`^${name}(, \\d+ waiting)?$`) });
     const back = page.getByRole("button", { name: "Back", exact: true });
     if (wide(page)) {
       // It is there already, with no button to open it.

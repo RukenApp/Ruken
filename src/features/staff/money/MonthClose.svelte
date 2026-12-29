@@ -93,7 +93,7 @@
 
 {#snippet fix()}<div><Row icon="edit" title={desk.ruken.rooms.fix} href="/staff/money/fix" /></div>{/snippet}
 
-<StaffPage {onback} title={month ? w.title(named(month.month)) : w.room} tab={w.room} room="money" back="/staff/money" phase={saving ? "saving" : asking || answering ? "asking" : month ? "ready" : "empty"} blocked={asking}>
+<StaffPage {onback} title={month ? w.title(named(month.month)) : w.room} tab={w.room} over={desk.title} room="money" back="/staff/money" phase={saving ? "saving" : asking || answering ? "asking" : month ? "ready" : "empty"} blocked={asking}>
   {#if month}
     {@const { books, ask } = month}
     <div class="tiles" tabindex="-1" bind:this={top}>

@@ -103,5 +103,5 @@ export interface Found {
   memberState: "none" | "ready" | "limited" | "signed-out";
   games: (Pick<ListedGame, "slug" | "name" | "oneLine"> & { maker: string | null; still: string })[];
   /** `following` is left out for the viewer's own page, which has no Follow. */
-  makers: (Pick<Maker, "handle" | "name"> & { photo: string | null; following?: boolean })[];
+  makers: (Pick<Maker, "handle" | "name"> & { photo: string | null; following?: boolean; /** Those this viewer can find. */ games: number })[];
 }

@@ -31,7 +31,7 @@
     /** The studio they work in, and what they are there. Its id is null in their own. None while nobody can have a team. */
     studio?: { id: string | null; role: TeamRole | null } | null;
   } = $props();
-  const { locale } = getWords();
+  const { locale, common } = getWords();
   const { studio: w } = pickMakerWords(locale);
   const s = pickStudiosWords(locale);
   /** They only see numbers here, so nothing leads to what they can't open. */
@@ -39,6 +39,18 @@
   const date = new Intl.DateTimeFormat(locale, { month: "long", day: "numeric", timeZone: "America/Chicago" });
   const pills = { draft: "notFinished", off: "retired", refused: "retired", live: "live",
     held: "held", waiting: "waiting", sentBack: "sentBack" } as const;
+  const number = new Intl.NumberFormat(locale);
+  /** The one line of news under a game. Only an Owner hears in the inbox how a check went. */
+  function newsOf({ mark, next, soon, people, waited, fixes }: GameRow) {
+    if (next) return w.resume(counterOf(next).n);
+    if (mark === "live" && people !== undefined) {
+      if (people === null) return soon ? w.news.wishedFew : w.news.playedFew;
+      return (soon ? w.news.wished : w.news.played)(number.format(people), people);
+    }
+    if ((mark === "waiting" || mark === "held") && waited !== undefined) return common.sentence(w.news.sent(w.news.ago(waited))) + (adds ? " " + w.news.told : "");
+    if (mark === "sentBack" && fixes) return w.news.fixes(fixes);
+    return mark === "off" ? w.news.off : "";
+  }
   const add = () => visit("/make/new");
   function resume(row: GameRow) {
     if (looks) return "";
@@ -90,11 +102,13 @@
         {#each rows as row (row.slug)}
           {@const word = row.update && row.mark === "sentBack" ? w.returned :
             row.mark === "live" && row.soon ? w.soon(date.format(row.soon)) : w.state[row.mark]}
-          <a class="panel split" data-state={row.mark} href={resolve("/make/" + row.slug + resume(row))}>
-            <span class="group"><b>{row.name}</b>
-              {#if row.next}<span class="hint">{w.resume(counterOf(row.next).n)}</span>{/if}
-            </span>
-            <StatePill kind={pills[row.mark]} {word} />
+          {@const line = newsOf(row)}
+          <a class="panel game" data-state={row.mark} href={resolve("/make/" + row.slug + resume(row))}>
+            <span class="picture">{#if row.poster}<img src={row.poster} alt="" loading="lazy" />{:else}<Icon name="games" />{/if}</span>
+            <b>{row.name}</b>
+            <span class="mark"><StatePill kind={pills[row.mark]} {word} /></span>
+            {#if line}<span class="hint">{line}</span>{/if}
+            <span class="go"><Icon name="next" size="small" /></span>
           </a>
         {/each}
       </div>
@@ -139,7 +153,22 @@
     [data-asks] :global(.value) { grid-area: 2 / 2; }
     [data-asks] :global(.arrow) { grid-area: 1 / 3; }
   }
-  .studio a.panel { display: flex; color: var(--chalk); text-decoration: none; font-size: var(--text-lg); }
+  .studio a.game { display: grid; grid-template-columns: 8.25rem minmax(0, 1fr) auto; align-items: center; gap: var(--space-2) var(--space-4); padding: var(--space-3); color: var(--chalk); text-decoration: none; }
+  .studio a.game:hover { box-shadow: inset 0 0 0 var(--line) var(--pay-light); }
+  .picture { grid-row: 1 / span 3; display: grid; place-items: center; overflow: hidden; aspect-ratio: 16 / 10; border-radius: var(--radius-box); background: var(--felt); color: var(--sage); }
+  .picture img { width: 100%; height: 100%; object-fit: cover; }
+  .game b { grid-column: 2; font: var(--weight-text) var(--text-xl) / var(--line-tight) var(--font-display); }
+  .game :is(.mark, .hint) { grid-column: 2; }
+  .game .mark { justify-self: start; }
+  .go { grid-area: 1 / 3 / span 3; color: var(--sage); }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .studio a.game { grid-template-columns: 5.75rem minmax(0, 1fr) auto; column-gap: var(--space-3); }
+    .picture { grid-row: 1 / span 2; align-self: start; }
+    .game b { font-size: var(--title-sm); }
+    .game .hint { grid-column: 1 / -1; }
+    .go { grid-row: 1; }
+  }
+  @media (min-width: 37.5625rem) and (min-height: 62.5rem) and (orientation: portrait) { .studio a.game { grid-template-columns: 12.5rem minmax(0, 1fr) auto; } }
   .hint, .done { font: var(--weight-text) var(--text-sm) / var(--line-text) var(--font-text); }
   .done { display: inline-flex; align-items: center; gap: var(--space-1); }
 </style>

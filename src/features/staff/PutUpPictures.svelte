@@ -8,7 +8,7 @@
   import Tile from "../../lib/ui/Tile.svelte";
   import { getWords } from "../../lib/ui/words.ts";
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
-  import { send } from "../actions/actions.browser.ts";
+  import { send } from "./send.ts";
   import BlurredPicture from "./BlurredPicture.svelte";
   import LockButton from "./LockButton.svelte";
   import ReasonCard from "./ReasonCard.svelte";

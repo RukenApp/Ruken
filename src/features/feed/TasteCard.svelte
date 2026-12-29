@@ -100,7 +100,7 @@
     <Card open title={w.report} {onclose}>{words.list.didntLoad}</Card>
   {/await}
 {:else}
-  <Card bind:open beside title={w.title} look="glass" {onclose}>
+  <Card bind:open title={w.title} {onclose}>
     <div data-taste data-state={phase}>
       {#if phase === "loading"}<Spinner />{/if}
       {#each rows as row (row.kind)}
@@ -110,7 +110,7 @@
           {#each ["less", "more"] as direction (direction)}
             {@const choice = direction === "less" ? "less" : "more"}
             {@const picked = row.direction === choice}
-            <Button variant={picked ? "main" : "quiet"} overClip aria-pressed={picked}
+            <Button variant={picked ? "main" : "quiet"} aria-pressed={picked}
               state={phase === "saving" || phase === "not-learning" ? "disabled" : "rest"}
               onclick={() => pick(row, choice)}>
               {#if picked}<Icon name="check" size="small" />{/if}{w[choice]}
@@ -123,21 +123,25 @@
       {:else if phase === "not-learning"}<p role="status">{w.notLearning}</p>{/if}
     </div>
     {#snippet actions()}
-      {#if removeLabel}
-        <div class="remove">
-          <Button variant="plain" wide state={phase === "saving" ? "disabled" : "rest"} onclick={onremove}>
-            <Icon name="close" />{removeLabel}
-          </Button>
-        </div>
-      {/if}
-      <Button variant="plain" wide state={phase === "saving" ? "disabled" : "rest"} onclick={() => report = "rest"}>
-        <Icon name="flag" />{w.report}
-      </Button>
+      <div class="foot">
+        {#if removeLabel}
+          <div class="remove">
+            <Button variant="link" wide state={phase === "saving" ? "disabled" : "rest"} onclick={onremove}>
+              <Icon name="close" size="small" />{removeLabel}
+            </Button>
+          </div>
+        {/if}
+        <Button variant="link" wide state={phase === "saving" ? "disabled" : "rest"} onclick={() => report = "rest"}>
+          <Icon name="flag" size="small" />{w.report}
+        </Button>
+      </div>
     {/snippet}
   </Card>
 {/if}
 
 <style>
+  .foot { border-top: var(--thin-line) solid var(--quiet-line); padding-top: var(--space-1); }
+  .foot :global(.button) { justify-content: start; padding: 0; text-align: left; text-decoration: none; }
   .remove { display: none; }
   @media (max-width: 37.5rem) and (orientation: portrait) {
     .remove { display: block; }
@@ -152,5 +156,13 @@
     [data-taste] { gap: var(--space-1); }
     .row + .row { padding-top: var(--space-1); }
     .row :global(.button) { font-size: var(--text-sm); }
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .row:not(:lang(en)) { grid-template-columns: minmax(0, 1fr) repeat(2, 33%); }
+  }
+  /* Sideways the small line stands beside the name, so the rows and Report fit under each other. */
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    .row :global(.button), .foot :global(.button) { min-height: var(--feed-round-compact); }
+    .row > span { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
   }
 </style>
