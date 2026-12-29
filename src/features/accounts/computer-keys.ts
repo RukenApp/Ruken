@@ -1,6 +1,6 @@
 import { CODE_LIFETIME_MS, KEY_UNUSED_DAYS } from "../../lib/account-rules.ts";
 import { inAsked } from "../../lib/words/asked.ts";
-import { pickWords } from "../../lib/words/index.ts";
+import { pickComputersWords } from "../../lib/words/computers/index.ts";
 import { createHash, randomBytes } from "node:crypto";
 import type { Clock } from "../../lib/clock.ts";
 import { type AccountDatabase, saveComputerRequest, deleteOldestExpired, computerRequest, dropComputerRequest,
@@ -32,9 +32,9 @@ const FINISH_PER_CODE = { max: 1, windowMs: 5_000 } as const;
 const WRONG_CODES_PER_ADDRESS = { max: 5, windowMs: 10 * MINUTE_MS } as const;
 const YES_PER_MAKER = { max: 20, windowMs: HOUR_MS } as const;
 
-const cli = pickWords().linkComputer;
+const cli = pickComputersWords();
 /** The page that lets a computer in is in the person's language. What the terminal says, and a name we keep, are in English. */
-const page = inAsked(language => pickWords(language).linkComputer);
+const page = inAsked(pickComputersWords);
 export const WORDS = {
   tooManyStarts: "Too many tries. Wait a while and try again.",
   slowDown: "Slow down. Wait 5 seconds and ask again.",
