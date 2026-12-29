@@ -77,10 +77,10 @@ const gameSeen = ({ version }: { version: string }) => seenAs("game", version);
 /** One game that waits for a check. */
 export async function typedGame(event: Typed) {
   const view = await staffLoad(event, "to_check", access => review(access, event.locals.root));
-  const { slug, name, maker, admitted, rows, changes, findings = [], updates, clips, pictures, files, size, sites, waiting, asked, own, rest, decision } = view;
+  const { slug, name, maker, admitted, rows, changes, findings = [], outside = [], updates, clips, pictures, files, size, sites, waiting, asked, own, rest, decision } = view;
   return {
-    game: slug, name, maker, admitted, waiting, changes, findings, size, sites, at: "/staff/games/" + slug,
-    answers: rows.filter(({ value }) => value).map(({ title, value, before }) => ({ title, value, before })),
+    game: slug, name, maker, admitted, waiting, changes, findings, outside, size, sites, at: "/staff/games/" + slug,
+    answers: rows.filter(({ value, before }) => value || before).map(({ title, value, before }) => ({ title, value: value || "–", before })),
     updates: updates.map(({ title, body }) => ({ title, body })), clips: clips.length, pictures: pictures.length, files: files.length,
     asked: asked && asked.words, ai: adviceOf(view.ai, "game", Object.fromEntries(reasonsFor("files").map(({ code, staff }) => [code, staff]))),
     why: own ? w.own[own] : rest && rest !== "down_reported" && rest !== "down_yours" ? w.rest[rest] : !waiting ? decision?.day ? t.decided(decision.day) : t.nothingWaits : null,
@@ -135,7 +135,7 @@ async function onPost(event: Typed, kind: PostKind, id: string): Promise<Case> {
   const words = [view.title, view.stars ? w.stars(view.stars) : null, view.words].filter(line => typeof line === "string");
   return {
     title: view.game.name, by: view.writer, words, pictures: false, down: !!view.down, own: view.own && w.own[view.own], ai: adviceOf(view.ai ?? view.went, "does", {}), reports: toldBy(view.reports, w.reasons),
-    reasons: listed(w.reasons), at: postAddress({ kind, id }), seen: seenAs(kind, id, view.version),
+    reasons: listed(w.reasons), at: postAddress({ kind, id }), seen: seenAs(kind, id, view.version, view.reports),
     decide: (event, { down, reason }) => pressed(event, "reports", decidePost, { action: down ? "take-down" : "leave-up", version: view.version, ...down && { reason } }, { kind, id }, () => calls(down)),
   };
 }
@@ -173,19 +173,25 @@ export async function decideTypedReport(event: Typed, { do: what, seen, reason, 
   return view.decide(event, { down, reason, why });
 }
 
-/** Chats about somebody in danger or too young for Ruken have steps of their own, which their page walks through. */
-const THERE = ["danger", "young"];
+/** Chats about somebody in danger or too young for Ruken, about the law and about money are answered on their page, which says what to do first. */
+const THERE = ["danger", "young", "legal", "money"];
+const { reasons: reportReasons } = pickGetHelpWords("en").report;
+const thereFor = (why: string) => [Object.entries(desk.careful).find(([about]) => about === why)?.[1], t.there].filter(Boolean).join(" ");
 const chatOf = (event: Typed) => staffLoad(event, "chats", access => chatRoom(access, event.params.chat ?? "", event.locals.root));
+/** Of every message, and of what somebody reported in one since. */
+const chatSeen = ({ id, messages }: Awaited<ReturnType<typeof chatOf>>) => seenAs("chat", id, messages.map(({ id, reported }) => [id, reported]));
 /** One question to Ruken that a person has to answer. */
 export async function typedChat(event: Typed) {
-  const { id, name, why, state, gist, draft, messages, own } = await chatOf(event);
-  return { id, name, why: desk.why[why], state, gist, draft, at: "/staff/help/" + id, own: own ? desk.own[own] : THERE.includes(why) ? t.there : null,
-    messages: messages.map(({ from, name, words }) => ({ from: from === "member" ? desk.person(name) : from === "helper" ? desk.helper : desk.staff(name), words })), seen: messages.at(-1)?.id ?? "" };
+  const view = await chatOf(event), { id, name, why, state, taker, gist, draft, messages, own } = view;
+  return { id, name, why: desk.why[why], over: state === "fixed" || state === "closed" ? desk[state] : null, taker: taker && taker !== "you" ? desk.other(taker.name) : null, gist, draft, at: "/staff/help/" + id, own: own ? desk.own[own] : THERE.includes(why) ? thereFor(why) : null,
+    messages: messages.map(({ from, name, words, reported }) => ({ from: from === "member" ? desk.person(name) : from === "helper" ? desk.helper : desk.staff(name), words,
+      reported: reported && desk.reported(reportReasons[reported.reason]) + (reported.note ? " " + reported.note : "") })), seen: chatSeen(view) };
 }
 /** Answers it, or closes it without an answer. */
 export async function pressTypedChat(event: Typed, { do: what, seen, words }: Fields): Promise<Pressed> {
   if (what !== "answer" && what !== "close") return error(400, t.unread);
   const view = await chatOf(event);
-  if (!view.own && THERE.includes(view.why)) return error(403, t.there);
-  return pressed(event, "chats", pressHelpChat, { do: what, seen, ...what === "answer" && { words } }, { chat: view.id }, () => what === "answer" ? t.answered : t.closed);
+  if (!view.own && THERE.includes(view.why)) return error(403, thereFor(view.why));
+  if (seen !== chatSeen(view)) return changed();
+  return pressed(event, "chats", pressHelpChat, { do: what, seen: view.messages.at(-1)?.id ?? "", ...what === "answer" && { words } }, { chat: view.id }, () => what === "answer" ? t.answered : t.closed);
 }

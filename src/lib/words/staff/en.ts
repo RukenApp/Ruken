@@ -628,7 +628,7 @@ export const words = {
     code: "That code didn't work. Wait for the next one in your staff app, then try again.", locked: "Too many wrong codes. Wait 15 minutes, then try again.",
     refused: "You can't sign in to staff right now. Open ruken.io/staff to see why.",
     nothingWaits: "Nothing about it waits for a check.", decided: (day: string) => `It's decided already. That goes out on ${day}.`, gone: "It was taken down, and there's nothing left to read.",
-    answered: "Answered. We told them.", closed: "Closed.", there: "Answer this one on ruken.io/staff. Its page has the steps to follow.",
+    answered: "Answered. We told them.", closed: "Closed.", there: "This one is answered on ruken.io/staff.",
   },
   record: {
     title: "Record", line: "Everything staff and the AI did, and who looked at personal details. Nobody can change or delete it, not even the owner.",

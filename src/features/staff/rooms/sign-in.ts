@@ -96,7 +96,8 @@ export function staffDoor(root: Root, clock = systemClock) {
         const staff = await rows.session(made.token, member, false);
         return staff ? { done: await run(staff) } as const : { no: "refused" } as const;
       } finally {
-        await rows.end(made.token);
+        // What was decided is kept by now, and nobody holds the token, so a session that won't end here goes idle by itself.
+        await rows.end(made.token).catch(cause => console.error("staff: a command's session didn't end", cause instanceof Error ? cause.name : ""));
       }
     },
     lostPhone: (userId: string) => rows.askLostPhone(userId),

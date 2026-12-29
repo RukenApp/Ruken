@@ -11,7 +11,7 @@ export const staff = {
   clips: (/** @type {number} */ n) => `${n} more ${n === 1 ? "report" : "reports"} to watch. Open ruken.io/staff/reports`,
   count: (/** @type {number} */ n) => n === 1 ? "1 report" : `${n} reports`,
   since: "since", by: (/** @type {string} */ name) => `by ${name}`,
-  before: "Players see now", changes: "What changed", findings: "What we found in the files", files: "Files", sites: "Websites", updates: "News", asked: "The maker says", ai: "Our AI", earlier: "Earlier messages",
+  before: "Players see now", changes: "What changed", findings: "What we found in the files", files: "Files", sites: "Websites", outside: "Websites found in the files", updates: "News", asked: "The maker says", ai: "Our AI", earlier: "Earlier messages",
   look: (/** @type {string} */ at) => `Look at its pictures and clips first: ruken.io${at}`,
   play: (/** @type {string} */ at) => `Play it before you let it in: ruken.io${at}`,
   harm: (/** @type {string} */ at) => `If it could harm a child, decide on it there and not here: ruken.io${at}`,

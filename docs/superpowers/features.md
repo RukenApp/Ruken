@@ -1327,11 +1327,11 @@ What it gives out and how: [app-downloads.md](app-downloads.md). The page is `sr
 
 - No journey changes, as no page does. Somebody on staff lists what waits, reads a game and lets it in or sends it back, reads a report and leaves the thing up or takes it down, and answers a help chat, with `npx @ruken/cli staff`: `tests/api/v1-staff.pg.ts`.
 - Each command brings six numbers from their code app, which work once. The computer's key alone opens nothing, a wrong code counts and locks as at the staff door, and the staff session is over with the command: the same file.
-- A key with a role, a member, somebody paused and a computer let in before `/me/link` said so are refused. A member hears what a missing address says: the same file.
+- A key with a role, a member, somebody paused and a computer let in before `/me/link` said so are refused. Somebody who isn't on staff hears the same as for anything that isn't there, code or not: the same file.
 - Every decision carries a mark of the case as it was read. One that changed since isn't decided: the same file.
 - What a decision does, who may make it and what the record keeps are the staff pages' own: the same functions run (`src/features/staff/rooms/terminal.ts`). The record says that somebody typed a staff command on their computer.
 - No AI helper has these as tools: `packages/ruken/parity/staff.json`.
-- Left to ruken.io/staff on purpose: money, anything that could harm a child, strikes and suspensions, appeals, who is on staff, switches, a help chat about somebody in danger or under 13, and what has to be seen or tried (extras, achievements, versions, clips and streams).
+- Left to ruken.io/staff on purpose: money, anything that could harm a child, strikes and suspensions, appeals, who is on staff, switches, a help chat about money, the law, or somebody in danger or under 13, and what has to be seen or tried (extras, achievements, versions, clips and streams).
 - Help chats are shut on ruken.io while `HELP_CHAT_SINCE` is null, so `staff chat` finds none there until then.
 
 ## Texts we send (slice 11a)

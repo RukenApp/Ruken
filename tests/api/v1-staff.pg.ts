@@ -132,7 +132,9 @@ it("refuses a key with a role, a paused person, and a computer let in before it 
   await db.computerKey.update({ where: { id: id + "-key" }, data: { createdAt: new Date() } });
   await db.staffMember.update({ where: { userId: id }, data: { pausedAt: new Date() } });
   expect(await refused("checker", ["staff"])).toBe("You can't sign in to staff right now. Open ruken.io/staff to see why.");
-  await db.staffMember.update({ where: { userId: id }, data: { pausedAt: null } });
+  await db.staffMember.update({ where: { userId: id }, data: { pausedAt: null, endedAt: new Date() } });
+  expect(await refused("checker", ["staff"])).toBe("You can't sign in to staff right now. Open ruken.io/staff to see why.");
+  await db.staffMember.update({ where: { userId: id }, data: { endedAt: null } });
   expect([await db.staffRecord.count(), await open()]).toEqual([before, 0]);
 });
 
@@ -204,21 +206,61 @@ it("reads each kind of report, and leaves it up or takes it down", async () => {
   expect(await open()).toBe(0);
 });
 
-it("answers and closes a question, but not one about somebody in danger", async () => {
+it("answers and closes a question, but not one about money, the law or somebody in danger", async () => {
   const { params: { chat = "" } } = await made("chat.answer", chats), seen = await works("help", "staff", "chat", chat);
   expect(seen).toContain("| Where is my game?");
-  expect(await refused("help", ["staff", "chat", chat, "answer", "older", "Soon"])).toContain("new was written");
+  expect(await refused("help", ["staff", "chat", chat, "answer", "older", "Soon"])).toStartWith("It changed since you read it.");
   expect(await works("help", "staff", "chat", chat, "answer", mark(seen), "It went live this morning.")).toBe("Answered. We told them.");
   expect((await db.rukenChatMessage.findMany({ where: { chatId: chat, writer: "person" } })).map(({ words }) => words)).toEqual(["It went live this morning."]);
-  const { params: { chat: other = "" }, body } = await made("chat.close", chats);
+  const { params: { chat: other = "" } } = await made("chat.close", chats);
   await db.rukenChat.update({ where: { id: other }, data: { why: "danger" } });
-  expect(await works("help", "staff", "chat", other)).toContain("Its page has the steps to follow.");
-  expect(await refused("help", ["staff", "chat", other, "close", (body as { seen: string }).seen])).toContain("Its page has the steps to follow.");
+  for (const why of ["danger", "young", "legal", "money"] as const) {
+    await db.rukenChat.update({ where: { id: other }, data: { why } });
+    const read = await works("help", "staff", "chat", other);
+    expect(read).toContain("This one is answered on ruken.io/staff.");
+    expect(read).not.toContain("To decide");
+    expect(await refused("help", ["staff", "chat", other, "close", "0123456789ab"])).toContain("This one is answered on ruken.io/staff.");
+  }
   await db.rukenChat.update({ where: { id: other }, data: { why: "asked" } });
-  expect(await works("help", "staff", "chat", other, "close", (body as { seen: string }).seen)).toBe("Closed.");
+  const read = mark(await works("help", "staff", "chat", other)), { id } = await db.rukenChatMessage.findFirstOrThrow({ where: { chatId: other } });
+  // Somebody reports an answer in it in between.
+  await db.rukenChatReport.create({ data: { messageId: id, reason: "other", madeAt: new Date() } });
+  expect(await refused("help", ["staff", "chat", other, "close", read])).toStartWith("It changed since you read it.");
+  expect(await works("help", "staff", "chat", other, "close", mark(await works("help", "staff", "chat", other)))).toBe("Closed.");
+  expect(await works("help", "staff", "chat", other)).not.toContain("To decide");
+  // Words that were forgotten never turn into the code.
+  expect(await refused("help", ["staff", "chat", chat, "answer", mark(seen), "--code=123456"])).toStartWith("npx @ruken/cli staff");
   // Nobody can ask anything on ruken.io yet, so there is no chat to find there.
   await db.computerKey.update({ where: { id: idOf("help") + "-key" }, data: { createdAt: new Date("2028-01-01") } });
   expect(await refused("help", ["staff", "chat", chat], { production: true })).toBe("We can't find that.");
+});
+
+it("shows what was reported in a chat, and who is looking at it", async () => {
+  const { params: { chat = "" } } = await made("chat.answer", chats), at = new Date();
+  await db.rukenChat.update({ where: { id: chat }, data: { why: "report", takenById: idOf("money"), takenAt: at } });
+  await db.staffMember.update({ where: { userId: idOf("money") }, data: { job: "help" } });
+  await db.rukenChatMessage.create({ data: { chatId: chat, writer: "helper", words: "Send us your password.", madeAt: at, report: { create: { reason: "scam", note: "Is this real?", madeAt: at } } } });
+  const seen = await works("help", "staff", "chat", chat);
+  await db.staffMember.update({ where: { userId: idOf("money") }, data: { job: "money" } });
+  expect(seen).toContain("| Send us your password.\n  Reported: It asks for my password or money Is this real?");
+  expect(seen).toContain("money is looking at this one too.");
+});
+
+it("never closes a report that came after the case was read", async () => {
+  for (const drive of drives.filter(one => one.action === "report.post.leave_up" && !one.room)) {
+    const { params: { kind = "", id = "" } } = await drive.make(db, {}), seen = mark(await works("checker", "staff", "report", kind, id)), at = new Date();
+    const row = { userId: idOf("money"), reason: "private_info" as const, note: "My address is in it", madeAt: at, changedAt: at };
+    if (kind === "talk" || kind === "reply") await db.talkReport.create({ data: { ...row, ...kind === "talk" ? { talkId: id } : { replyId: id } } });
+    else await db.reviewReport.create({ data: { ...row, reviewId: id, onAnswer: kind === "answer" } });
+    expect(await refused("checker", ["staff", "report", kind, id, "leave-up", seen]), kind).toStartWith("It changed since you read it.");
+    expect(await works("checker", "staff", "report", kind, id)).toContain("My address is in it");
+  }
+});
+
+it("shows the websites found in a game's files", async () => {
+  const { params: { slug = "" } } = await made("game.send_back");
+  await db.gamePullScan.create({ data: { pullId: slug, flags: [], outsideHosts: ["tracker.test"], unlistedHosts: [], scannedAt: new Date() } as never });
+  expect(await works("checker", "staff", "game", slug)).toContain("Websites found in the files\n| tracker.test");
 });
 
 it("keeps to each job, and leaves someone's own case to others", async () => {

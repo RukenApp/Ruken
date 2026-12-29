@@ -12,6 +12,8 @@ const base = "/api/v1/staff";
 
 /** Takes `--code` out of what was typed, or asks for the code. @param {string[]} args @param {Ctx} ctx */
 async function codeFrom(args, ctx) {
+  // Never taken for something to tell someone.
+  if (args.some(arg => arg.startsWith("--code="))) throw new Told(w.usage);
   const at = args.lastIndexOf("--code"), typed = at < 0 ? undefined : args.splice(at, 2)[1];
   return async () => {
     const code = (typed ?? await ctx.prompt(w.code)).replace(/\s/g, "");
@@ -88,6 +90,7 @@ async function game([slug, action, mark, ...more], ctx, code) {
   told(ctx, w.changes, view.changes);
   told(ctx, w.findings, view.findings);
   told(ctx, w.sites, view.sites ? [view.sites] : []);
+  told(ctx, w.outside, view.outside.length ? [view.outside.join(", ")] : []);
   told(ctx, w.files, view.size ? [view.size] : []);
   told(ctx, w.asked, view.asked ? [view.asked] : []);
   told(ctx, w.ai, view.ai ? [view.ai] : []);
@@ -142,16 +145,19 @@ async function chat([id, action, mark, said, ...more], ctx, code) {
   if (action === "close" && mark && said === undefined) return decide(ctx, code, path, { do: "close", seen: mark });
   if (action) throw new Told(w.usage);
   const view = await read(ctx, code, path);
-  ctx.out(line([view.name, view.why].filter(Boolean).join(" · ")));
-  for (const { from, words } of view.messages) {
+  ctx.out(line([view.name, view.why, view.over].filter(Boolean).join(" · ")));
+  for (const { from, words, reported } of view.messages) {
     ctx.out(line(from));
     ctx.out(quoted(words));
+    if (reported) ctx.out(line("  " + reported));
   }
   told(ctx, w.gist, view.gist ? [view.gist] : []);
   told(ctx, w.draft, view.draft ? [view.draft] : []);
   ctx.out(line(w.open(view.at)));
+  if (view.taker) ctx.out(line(view.taker));
   if (view.own) return ctx.out(line(view.own));
-  ways(ctx, [`chat ${view.id} answer ${view.seen} "${w.words}"`, `chat ${view.id} close ${view.seen}`]);
+  // One that is over is opened again on its page.
+  if (!view.over) ways(ctx, [`chat ${view.id} answer ${view.seen} "${w.words}"`, `chat ${view.id} close ${view.seen}`]);
 }
 
 /** @param {string[]} typed @param {Ctx} ctx */

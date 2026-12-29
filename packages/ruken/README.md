@@ -159,7 +159,8 @@ Add `--code 123456` to type them on the same line.
 - `staff game moon-run let-in <mark>` lets a game in, once you've played it on ruken.io/staff. `staff game moon-run send-back
   <mark> files:breaks` sends it back. Add your own words after another colon: `"about:something_else:Say what you do in it."`
 - `staff report game moon-run leave-up <mark>` leaves it up. `staff report review <id> take-down <mark> hateful` takes it down.
-- `staff chat <id>` reads a question to Ruken, and `staff chat <id> answer <mark> "Try it again now."` answers it.
+- `staff chat <id>` reads a question to Ruken, and `staff chat <id> answer <mark> "Try it again now."` answers it. One about money, the law, or somebody
+  in danger or too young is answered on ruken.io/staff.
 
 Pictures, clips and playing need a screen, so look at those on ruken.io/staff first. Anything that could harm a child, money, strikes,
 appeals, and who works at Ruken are only there.
