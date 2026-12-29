@@ -31,10 +31,6 @@
     return !!root;
   };
   if (app.bar && !makeRoom()) new MutationObserver((_, watch) => { if (makeRoom()) watch.disconnect(); }).observe(document, { childList: true });
-  // A page, a game or a film that fills the screen itself, as Play's Full screen does, has no bar over it. The window doesn't hear of that.
-  const filled = new CSSStyleSheet();
-  filled.replaceSync(":root:is(:fullscreen, :has(:fullscreen)) { --window-top: 0px !important }");
-  document.adoptedStyleSheets.push(filled);
 
   const rukenApp = {
     kind: "computer",
@@ -78,4 +74,10 @@
       return { opener: null, closed: false, close() {}, focus() {}, location: { replace: go, assign: go } };
     };
   }
+
+  // A page, a game or a film that fills the screen itself, as Play's Full screen does, has no bar over it. The window doesn't hear of that.
+  // Last, as an old Mac's web view can't do it.
+  const filled = new CSSStyleSheet();
+  filled.replaceSync(":root:is(:fullscreen, :has(:fullscreen)) { --window-top: 0px !important }");
+  document.adoptedStyleSheets.push(filled);
 })();

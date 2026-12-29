@@ -125,7 +125,8 @@ mod mac {
             let Some(bar) = bar.get() else { return };
             let covered = covers(window, bar);
             if covered == bar.covered.get() {
-                return;
+                // Its view may only just be back from filling the screen.
+                return place(bar);
             }
             fit(window, bar, covered);
             // Leaving full screen takes the keys from the page, until someone presses it.
@@ -146,6 +147,10 @@ mod mac {
         if bar.own.get() {
             let _ = window.eval(super::room(covered));
         }
+        place(bar);
+    }
+
+    fn place(bar: &Bar) {
         // While a page fills the screen itself, WebKit has its view in a window of its own.
         // SAFETY: both are live views, asked in the main thread.
         let (Some(whole), Some(at)) = (unsafe { bar.handle.superview() }, unsafe { bar.page.superview() }) else { return };
@@ -153,7 +158,7 @@ mod mac {
             return;
         }
         let NSSize { width, height } = whole.frame().size;
-        let below = if bar.own.get() { 0.0 } else { covered };
+        let below = if bar.own.get() { 0.0 } else { bar.covered.get() };
         let frame = NSRect::new(NSPoint::new(0.0, if whole.isFlipped() { below } else { 0.0 }), NSSize::new(width, height - below));
         if bar.page.frame() != frame {
             bar.page.setFrame(frame);
