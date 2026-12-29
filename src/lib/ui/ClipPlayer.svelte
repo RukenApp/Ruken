@@ -90,7 +90,8 @@
   };
 
   $effect(() => {
-    if (!now && src && (active || preload === "auto")) return watchPlayer(machine);
+    // Only once it's the one to play: an iPhone doesn't say that a clip is ready before then, however long it waits.
+    if (!now && src && active) return watchPlayer(machine);
   });
 
   let attempt = 0;
