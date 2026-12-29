@@ -114,6 +114,32 @@ it("keeps the place when the code was wrong, and when nobody had begun", async (
   expect(await used(token)).toBe(1);
 });
 
+it("never lets a wrong code hold the last place while a right one joins", async () => {
+  for (let round = 0; round < 5; round++) {
+    const token = await link(), wrong = await begin("email"), right = await begin("email");
+    const [, answer] = await Promise.all([
+      service.checkSignUp(wrong.name, wrong.browser, wrong.code === "000000" ? "000001" : "000000", from, "US", token),
+      service.checkSignUp(right.name, right.browser, right.code, from, "US", token),
+    ]);
+    expect(answer).toMatchObject({ waits: false });
+    expect(await used(token)).toBe(1);
+  }
+});
+
+it("keeps the page of someone who waits to themselves until they are let in", async () => {
+  const listed = async (userId: string) => (await db.makerPage.findUniqueOrThrow({ where: { userId } })).listed;
+  const waits = await join("email"), token = await link(2), invited = await join("email", token);
+  for (const [i, { id }] of [waits, invited].entries()) expect(await service.saveName(id, "Mia", "waiter" + i + made)).toEqual({ status: "saved" });
+  expect([await listed(waits.id), await listed(invited.id)]).toEqual([false, true]);
+  // Another name while they wait changes nothing about that.
+  await service.saveName(waits.id, "Mia B", "waiterb" + made);
+  expect(await listed(waits.id)).toBe(false);
+  expect(await service.joinWithInvite(waits.id, "x".repeat(22))).toBe(false);
+  expect(await listed(waits.id)).toBe(false);
+  expect(await service.joinWithInvite(waits.id, token)).toBe(true);
+  expect(await listed(waits.id)).toBe(true);
+});
+
 it("gives the last place to one of two people who join at once, and the other waits", async () => {
   const token = await link(), two = [await begin("email"), await begin("phone")];
   const answers = await Promise.all(two.map(({ name, browser, code }) => service.checkSignUp(name, browser, code, from, "US", token)));
@@ -187,8 +213,9 @@ it("takes someone who waits for a visitor on every page, and leads the ways in t
   // With the switch off they are in like anyone, and so is someone the Owner let in.
   inviteOnly = false;
   expect(await open(id, "/feed")).toMatchObject({ viewer: id, waiting: null });
+  // They came in then, so turning the switch on again doesn't shut them out.
   inviteOnly = true;
-  await db.user.update({ where: { id }, data: { waitingSince: null } });
+  expect(await since(id)).toBeNull();
   expect(await open(id, "/feed")).toMatchObject({ viewer: id, waiting: null });
 });
 

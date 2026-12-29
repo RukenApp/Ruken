@@ -5,8 +5,8 @@ export const words: InviteWords = {
   only: "Ruken目前仅限受邀加入。", sent: "收到邀请了？请打开发给你的链接。",
   join: "加入候补名单", make: "第一次来？加入候补名单",
   signUp: {
-    invited: "你受邀加入Ruken", line: "注册后，等你可以加入时我们会告诉你。",
-    old: "这个邀请已经不能用了。注册即可加入候补名单，等你可以加入时我们会告诉你。",
+    invited: "你受邀加入Ruken",
+    old: "这个邀请已经不能用了。注册即可加入候补名单。",
     nophone: { phone: "还没有账号使用这个号码。请检查号码，或加入候补名单。", email: "还没有账号使用这个邮箱。请检查邮箱，或加入候补名单。" },
   },
   waiting: {

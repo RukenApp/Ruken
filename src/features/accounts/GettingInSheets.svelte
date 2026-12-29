@@ -336,7 +336,7 @@
         onsubmit={(event) => { event.preventDefault(); if (!disabled) void submit(); }}>
         {#if sheet === "forgot"}<p>{w.forgot}</p>{/if}
         {#if sheet === "parent"}<p>{w.ask}</p>{/if}
-        {#if sheet === "signup" && queues}<p class="explain" data-queue>{invite ? iv.signUp.old : together(iv.only, iv.signUp.line, iv.sent)}</p>{/if}
+        {#if sheet === "signup" && queues}<p class="explain" data-queue>{together(invite ? iv.signUp.old : iv.only, iv.waiting[way], !invite && iv.sent)}</p>{/if}
         {#if picksWay}
           {@const parent = sheet === "parent"}
           <div class="way"><TwoWays label={e.way} {ways} bind:value={way} onchange={() => { toEmail = false; chose = true; edit(); }} /></div>

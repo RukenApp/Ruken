@@ -48,8 +48,10 @@ it("adds the links and an empty column, keeps a link's rules, goes back exactly 
       [invite(TOKEN, 0), "Invite_places_check"], [invite(TOKEN, 101), "Invite_places_check"], [invite(TOKEN, 5, 6), "Invite_places_check"], [invite(TOKEN, 5, -1), "Invite_places_check"],
     ] as const) await expect(undone(db, bad), bad).rejects.toMatchObject({ constraint });
 
-    await db.query(invite() + `UPDATE "User" SET "waitingSince"=now();`);
+    await db.query(invite() + `UPDATE "User" SET "waitingSince"=now(); INSERT INTO "MakerPage" (id,"userId",handle,name,listed,"updatedAt") VALUES ('mia','mia','mia','Mia',false,now());`);
     expect(await oneByOne(db, rollback)).toEqual([]);
+    expect(await values(db, `SELECT listed FROM "MakerPage"`)).toEqual([true as never]);
+    await db.query(`DELETE FROM "MakerPage"`);
     expect(await whole(db)).toEqual(before);
     await db.query(sql(unit));
     expect(unnumbered(await whole(db))).toEqual(unnumbered(forward));

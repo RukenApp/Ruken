@@ -23,6 +23,6 @@ The Desk counts the people who wait.
 
 ## Turn it off
 
-Take the line out and merge. Everyone who still waits is in from that moment, and nobody is told. Invite links lead to the ordinary sign-up.
+Take the line out and merge. Everyone who still waits is in from that moment, and their next page takes them off the wait list for good. Nobody is told, and the wait list page promised an email, so let people in from the list first. Someone who doesn't come back until the switch is on again still waits then. Invite links lead to the ordinary sign-up.
 
 **Never go back to a Worker from before this was built while people wait.** It knows no wait list, so it lets them all in. The database can be put back with `tests/scripts/rollback/slice12_invites.sql`, after that Worker is live.

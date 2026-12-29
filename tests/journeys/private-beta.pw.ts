@@ -95,7 +95,7 @@ test("the Owner's link lets someone in, and someone without one waits until the 
       // Someone without it says so with their phone number, and lands on the wait list.
       await openApp(river.guest, "/sign-up");
       await expect(card(river.guest).getByRole("heading")).toHaveText(invites.join);
-      await expect(card(river.guest)).toContainText(invites.signUp.line);
+      await expect(card(river.guest)).toContainText(invites.waiting.email);
       await card(river.guest).getByRole("group", { name: emailWords.way }).getByRole("button", { name: emailWords.ways.phone }).click();
       await checkCard(river.guest);
       await card(river.guest).getByLabel(words.field.phone, { exact: true }).fill(phone);

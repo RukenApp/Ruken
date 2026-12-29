@@ -16,13 +16,13 @@ export interface MakeAccountDeps {
 /**
  * Gives the new user the password and the 18th birthday this browser kept, and the time the code proved the number, in
  * one transaction; then every browser's kept sign-up for the number is forgotten. The age is written only where none is
- * set yet, as `setBirthDate` writes it.
+ * set yet, as `setBirthDate` writes it. Answers whether they wait to be let in, as they do without a good invite.
  */
 export async function makeAccount(
   deps: MakeAccountDeps,
-  input: { userId: string; number: string; passwordHash: string; adultOn: Date; /** They wait to be let in. */ waits?: boolean },
-): Promise<void> {
-  await saveCredential(deps.db, input, hashNumber(input.number, deps.secret), new Date(deps.clock.epochMs()));
+  input: { userId: string; number: string; passwordHash: string; adultOn: Date; /** What their link said, "" without one. Left out while anyone can join. */ invite?: string | null },
+): Promise<boolean> {
+  return await saveCredential(deps.db, input, hashNumber(input.number, deps.secret), new Date(deps.clock.epochMs()));
 }
 
 export { removeHalfMadeAccount } from "./repository.ts";

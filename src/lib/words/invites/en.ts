@@ -5,8 +5,8 @@ export const words = {
   only: "Ruken is invite only for now.", sent: "Got an invite? Open the link you were sent.",
   join: "Join the wait list", make: "New here? Join the wait list",
   signUp: {
-    invited: "You're invited to Ruken", line: "Sign up, and we'll tell you when you're in.",
-    old: "This invite doesn't work any more. Sign up to join the wait list, and we'll tell you when you're in.",
+    invited: "You're invited to Ruken",
+    old: "This invite doesn't work any more. Sign up to join the wait list.",
     nophone: { phone: "No account uses this number yet. Check it, or join the wait list.", email: "No account uses this email yet. Check it, or join the wait list." },
   },
   waiting: {

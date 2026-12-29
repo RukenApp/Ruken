@@ -2,7 +2,7 @@
 // also told the two outside services' public settings, which the frame starts only after the person's yes (the
 // consent record), and the record itself, so a page draws the person's choices as they are.
 import { inboxNew } from "../features/inbox/inbox.ts";
-import { WELCOME_BACK_COOKIE } from "../features/accounts/accounts.ts";
+import { accountsOf, WELCOME_BACK_COOKIE } from "../features/accounts/accounts.ts";
 import { eventsMark, reportsOpen } from "../features/kit/kit.ts";
 import { version } from "$app/env";
 import { CONSENT_COOKIE, readConsent } from "../features/shell/consent.ts";
@@ -16,6 +16,7 @@ export const load: LayoutServerLoad = async ({ depends, request, locals, cookies
   if (welcome) cookies.delete(WELCOME_BACK_COOKIE, { path: "/" });
   const { country, regionCode } = locals.root.placeOf(request);
   depends("inbox:new");
+  const invite = url.searchParams.get("invite");
   let count = 0;
   // Whoever is signed in, also while they work in a studio.
   if (locals.person) {
@@ -30,6 +31,8 @@ export const load: LayoutServerLoad = async ({ depends, request, locals, cookies
     country, regionCode, welcome,
     signedIn: !!locals.viewer,
     inviteOnly: locals.root.inviteOnly,
+    // Asked again with the page, as a link can stop working after it was opened.
+    invite: locals.root.inviteOnly && invite ? await accountsOf(locals.root).inviteWorks(invite) ? invite : "old" : null,
     // Said here, so that no page waits for a file with these words before it opens.
     beta: locals.root.inviteOnly ? betaWords(locals.root.language, !!locals.waiting) : null,
     // Their account keeps the language they pick, also while they are suspended or leaving.

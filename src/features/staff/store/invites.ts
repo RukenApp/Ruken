@@ -1,5 +1,6 @@
 import type { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { prisma } from "../../../lib/server/db.ts";
+import { stopWaiting } from "../../accounts/accounts.ts";
 import { appendRecord, type Press } from "../../record/record.ts";
 
 // The Owner's invite links, and the wait list of people who joined without one. A line in the record says that one was made or turned off, and never the link: whoever has it can join.
@@ -36,8 +37,7 @@ export const waitCount = () => prisma().user.count({ where: waiting });
 
 /** Lets someone in. Whoever isn't waiting any more, as when an invite let them in, stays as they are. */
 export async function letIn(tx: Tx, at: Date, by: Press, id: string): Promise<"changed" | null> {
-  const { count } = await tx.user.updateMany({ where: { id, ...waiting }, data: { waitingSince: null } });
-  if (!count) return "changed";
+  if (!await stopWaiting(tx, id)) return "changed";
   await appendRecord(tx, { actor: "person", ...by, at, action: "owner.let_in", room: "owner", subjectKind: "account", subjectId: id });
   return null;
 }

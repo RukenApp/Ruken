@@ -4,7 +4,7 @@
 export const words = {
   locale: "en",
   /** Someone from the wait list who is let in. */
-  letIn: { subject: "You're in", body: (site: string) => `Ruken: you're in. Sign in and start playing: ${site}/sign-in` },
+  letIn: { subject: "You're in", button: "Sign in", body: (site: string) => `Ruken: you're in. Sign in and start playing: ${site}/sign-in` },
   already: { subject: "You already have a Ruken account", body: (site: string) => `Ruken: you already have a Ruken account. Sign in, or reset your password: ${site}/sign-in` },
   passwordChanged: { subject: "Your Ruken password changed", body: (site: string) => `Ruken: your password was changed and we signed you out everywhere. Not you? Choose a new one: ${site}/forgot-password` },
   signInPaused: { subject: "Sign-in to Ruken is paused", body: (site: string) => `Ruken: too many wrong passwords, so sign-in is paused for an hour. Not you? Choose a new password: ${site}/forgot-password` },

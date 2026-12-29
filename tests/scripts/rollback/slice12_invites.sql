@@ -4,6 +4,8 @@ BEGIN;
 
 SET LOCAL lock_timeout = '5s';
 
+-- Their pages open too: they weren't listed while they waited.
+UPDATE "MakerPage" SET "listed" = true FROM "User" WHERE "User"."id" = "MakerPage"."userId" AND "User"."waitingSince" IS NOT NULL;
 ALTER TABLE "User" DROP COLUMN "waitingSince";
 DROP TABLE "Invite";
 

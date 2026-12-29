@@ -261,7 +261,9 @@ export function repository(db: AccountDatabase, clock: Clock) {
           await (reserved
             ? tx.makerPage.update({ where: { userId, handle }, data: { name } })
             : tx.makerPage.upsert({ where: { userId }, update: { handle, name }, create: { userId, name, handle, listed: true } }));
-          await tx.user.update({ where: { id: userId, status: "active" }, data: { name } });
+          const { waitingSince } = await tx.user.update({ where: { id: userId, status: "active" }, data: { name }, select: { waitingSince: true } });
+          // The page of someone on the wait list opens for others when they are let in.
+          if (!before && waitingSince) await tx.makerPage.update({ where: { userId }, data: { listed: false } });
           const saved = { personId: userId, at: new Date(clock.epochMs()) };
           if (before?.name !== name) await wantLabelLook(tx, looker, { kind: "name", ...saved });
           if (before?.handle !== handle) await wantLabelLook(tx, looker, { kind: "handle", ...saved });
@@ -527,21 +529,27 @@ export async function inviteOpen(db: AccountDatabase, token: string): Promise<bo
 }
 
 /** Takes one of the link's places, or answers false. One statement, so two people never get the last one. */
-export async function takeInvite(db: Pick<AccountDatabase, "$executeRaw">, token: string): Promise<boolean> {
+async function takeInvite(db: Pick<AccountDatabase, "$executeRaw">, token: string): Promise<boolean> {
   return INVITE_TOKEN.test(token) &&
     !!await db.$executeRaw`UPDATE "Invite" SET "used" = "used" + 1 WHERE "token" = ${token} AND "offAt" IS NULL AND "used" < "places"`;
 }
 
-/** Gives the place back when no account came of it. */
-export async function returnInvite(db: AccountDatabase, token: string): Promise<void> {
-  await db.invite.updateMany({ where: { token, used: { gt: 0 } }, data: { used: { decrement: 1 } } });
+/**
+ * Lets someone in who waits, and lists their page, which nobody else could open until now. False when they don't wait. The page is
+ * locked before the account, the order `saveName` locks them in.
+ */
+export async function stopWaiting(tx: Prisma.TransactionClient, userId: string): Promise<boolean> {
+  await tx.$queryRaw`SELECT id FROM "MakerPage" WHERE "userId" = ${userId} FOR UPDATE`;
+  const { count } = await tx.user.updateMany({ where: { id: userId, status: "active", waitingSince: { not: null } }, data: { waitingSince: null } });
+  if (count) await tx.makerPage.updateMany({ where: { userId }, data: { listed: true } });
+  return !!count;
 }
 
 /** Lets someone who waits in with a link they opened. False when they don't wait, or the link has no place left. */
 export const joinWithInvite = (db: AccountDatabase, userId: string, token: string) => db.$transaction(async tx => {
-  const { count } = await tx.user.updateMany({ where: { id: userId, status: "active", waitingSince: { not: null } }, data: { waitingSince: null } });
-  if (count && !await takeInvite(tx, token)) throw new NoPlace();
-  return !!count;
+  const came = await stopWaiting(tx, userId);
+  if (came && !await takeInvite(tx, token)) throw new NoPlace();
+  return came;
 }).catch((error: unknown) => { if (error instanceof NoPlace) return false; throw error; });
 class NoPlace extends Error {}
 
@@ -583,16 +591,19 @@ async function forgetCodes(tx: Prisma.TransactionClient, person: { userId: strin
   await tx.verification.deleteMany({ where: { OR: kept } });
 }
 
-export async function saveCredential(db: AccountDatabase, input: PendingSignUp & { userId: string; waits?: boolean }, numberHash: string, now: Date) {
-  const { userId, passwordHash, adultOn, waits } = input;
-  await db.$transaction(async tx => {
+export async function saveCredential(db: AccountDatabase, input: PendingSignUp & { userId: string; invite?: string | null }, numberHash: string, now: Date) {
+  const { userId, passwordHash, adultOn, invite } = input;
+  return await db.$transaction(async tx => {
     await tx.$queryRaw`SELECT id FROM "User" WHERE id = ${userId} FOR UPDATE`;
     if (await tx.account.count({ where: { userId, providerId: "credential" } })) throw new Error("Account already exists");
     await tx.account.create({ data: { userId, providerId: "credential", accountId: userId, password: passwordHash } });
     await tx.user.updateMany({ where: { id: userId, adultOn: null }, data: { adultOn } });
     await tx.user.updateMany({ where: { id: userId, phoneNumber: { not: null } }, data: { phoneConfirmedAt: now } });
-    if (waits) await tx.user.update({ where: { id: userId }, data: { waitingSince: now } });
     await dropPending(tx, numberHash);
+    // Last, so that a link used by many is held for as short as can be. A place taken here is free again if the account isn't kept.
+    const waits = invite != null && !await takeInvite(tx, invite);
+    if (waits) await tx.user.update({ where: { id: userId }, data: { waitingSince: now } });
+    return waits;
   });
 }
 

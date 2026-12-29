@@ -18,7 +18,7 @@ for (const size of [PHONE, SIDEWAYS, SHORT, COMPUTER] as const)
   test(`the sign-up card says first that joining means waiting at ${size.join("x")}`, async ({ page }) => {
     await open(page, sheet + "signup-wait-list", size);
     await expect(card(page).getByRole("heading", { name: invites.join })).toBeVisible();
-    await expect(card(page).getByText(invites.signUp.line)).toBeInViewport();
+    await expect(card(page).getByText(invites.waiting.email)).toBeInViewport();
     await expect(card(page).getByRole("button", { name: email.gettingIn.text })).toBeInViewport();
   });
 
@@ -27,7 +27,7 @@ test("an invite's card has no wait in it, and one that is used up says so", asyn
   await expect(card(page).getByRole("heading", { name: invites.signUp.invited })).toBeVisible();
   await expect(card(page).locator("[data-queue]")).toHaveCount(0);
   await open(page, sheet + "signup-invite-used-up");
-  await expect(card(page).locator("[data-queue]")).toHaveText(invites.signUp.old);
+  await expect(card(page).locator("[data-queue]")).toHaveText(`${invites.signUp.old} ${invites.waiting.email}`);
 });
 
 test("the invite goes with the code, and not before it", async ({ page }) => {

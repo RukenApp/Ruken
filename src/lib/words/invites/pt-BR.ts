@@ -5,8 +5,8 @@ export const words: InviteWords = {
   only: "Por enquanto, o Ruken é só para convidados.", sent: "Tem um convite? Abra o link que você recebeu.",
   join: "Entrar na lista de espera", make: "Primeira vez aqui? Entre na lista de espera",
   signUp: {
-    invited: "Você recebeu um convite para o Ruken", line: "Cadastre-se e avisaremos quando você puder entrar.",
-    old: "Este convite não funciona mais. Cadastre-se para entrar na lista de espera e avisaremos quando você puder entrar.",
+    invited: "Você recebeu um convite para o Ruken",
+    old: "Este convite não funciona mais. Cadastre-se para entrar na lista de espera.",
     nophone: { phone: "Nenhuma conta usa este número ainda. Confira o número ou entre na lista de espera.", email: "Nenhuma conta usa este e-mail ainda. Confira o e-mail ou entre na lista de espera." },
   },
   waiting: {

@@ -4,7 +4,7 @@ import type { MessageWords } from "./shape.ts";
 // (src/features/accounts/text-words.ts), so these stay short.
 export const words = {
   locale: "ru",
-  letIn: { subject: "Вам открыт доступ", body: (site: string) => `Ruken: вам открыт доступ. Войдите и играйте: ${site}/sign-in` },
+  letIn: { subject: "Вам открыт доступ", button: "Войти", body: (site: string) => `Ruken: вам открыт доступ. Войдите и играйте: ${site}/sign-in` },
   already: { subject: "У вас уже есть аккаунт Ruken", body: (site) => `Ruken: у вас уже есть аккаунт Ruken. Войдите или сбросьте пароль: ${site}/sign-in` },
   passwordChanged: { subject: "Ваш пароль Ruken изменён", body: (site) => `Ruken: пароль изменён, выход выполнен везде. Это не вы? Задайте новый: ${site}/forgot-password` },
   signInPaused: { subject: "Вход в Ruken приостановлен", body: (site) => `Ruken: много неверных паролей, вход закрыт на час. Это не вы? Смените пароль: ${site}/forgot-password` },

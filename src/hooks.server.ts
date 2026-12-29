@@ -82,7 +82,11 @@ const identify: Handle = async ({ event, resolve }) => {
         const { membership, waiting, ...viewer } = identity;
         const person = { ...viewer, isMember: premiumAccess(membership, systemClock.epochMs()) };
         if (waiting && locals.root.inviteOnly) locals.waiting = person;
-        else locals.viewer = person;
+        else {
+          locals.viewer = person;
+          // One that fails is tried again with their next page.
+          if (waiting) await accountsOf(locals.root).comeIn(person.userId).catch((error: unknown) => console.warn("come in", error instanceof Error ? error.name : typeof error));
+        }
       }
       if (!["/api/auth/sign-out", "/sign-out", "/api/accounts/getting-in"].includes(url.pathname)) {
         refreshed = session.setCookies;

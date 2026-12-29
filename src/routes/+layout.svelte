@@ -50,7 +50,7 @@
               {#await accounts.gettingIn() then sheets}
               <sheets.default start={entry} country={data.country} region={data.regionCode}
                 adult={data.adult} signedIn={data.signedIn || data.waiting} waiting={data.waiting}
-                inviteOnly={data.inviteOnly} invite={address.searchParams.get("invite")}
+                inviteOnly={data.inviteOnly} invite={data.invite}
                 resume={address.searchParams.get("step")}
                 onstep={(route, step) => {
                   const url = new URL(route, location.origin);

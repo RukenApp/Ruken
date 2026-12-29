@@ -195,7 +195,7 @@ it.each([{}, { do: "make" }, { do: "make", places: 7 }, { do: "make", places: 5,
 
 it("shows who waits, first come first, lets one in and tells them, and only the Owner may", async () => {
   const at = (hours: number) => new Date(Date.now() - hours * HOUR);
-  await db.user.create({ data: { id: "wait-1", name: "Fern", email: "fern@example.test", emailVerified: true, waitingSince: at(5), makerPage: { create: { handle: "fern", name: "Fern" } } } });
+  await db.user.create({ data: { id: "wait-1", name: "Fern", email: "fern@example.test", emailVerified: true, waitingSince: at(5), makerPage: { create: { handle: "fern", name: "Fern", listed: false } } } });
   await db.user.create({ data: { id: "wait-2", name: "", email: "wait-2@phone.invalid", phoneNumber: "+13125550142", phoneNumberVerified: true, waitingSince: at(9) } });
   // Someone who is leaving waits for nothing.
   await db.user.create({ data: { id: "wait-3", name: "Gone", email: "gone@example.test", status: "pending_deletion", waitingSince: at(12) } });
@@ -206,6 +206,8 @@ it("shows who waits, first come first, lets one in and tells them, and only the 
     expect(await count()).toBe(2);
     expect((await invite({ do: "let_in", id: "wait-1" }, "lead")).status).toBe(404);
     expect(await (await invite({ do: "let_in", id: "wait-1" })).json()).toMatchObject({ told: true, n: 1, waiting: [{ id: "wait-2" }] });
+    // Their page opens for others from then on.
+    expect(await db.makerPage.findUniqueOrThrow({ where: { userId: "wait-1" } })).toMatchObject({ listed: true });
     expect((await db.user.findUniqueOrThrow({ where: { id: "wait-1" } })).waitingSince).toBeNull();
     expect(await db.staffRecord.findMany({ where: { action: "owner.let_in" } })).toMatchObject([{ subjectKind: "account", subjectId: "wait-1", actorId: "job-owner" }]);
     expect(await count()).toBe(1);

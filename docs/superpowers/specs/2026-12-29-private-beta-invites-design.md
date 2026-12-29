@@ -17,11 +17,11 @@ Picture of record: `docs/mockups/player/sheets.html` (`#signup.wl`, `#signup.inv
 
 1. The switch is the variable `INVITE_ONLY`. Only `yes` is on. It is read in `src/lib/server/root.ts` and nowhere else.
 2. A link holds a random token of 22 characters and lets in 1, 5, 10 or 25 people. Ruken keeps how many joined with it, never who. The Record says a link was made or turned off, never which.
-3. A place is taken in one statement as the account is made, so two people never get the last one. It is given back when no account comes of it.
-4. A waiting account has `User.waitingSince`. The hook puts it in `locals.waiting` and leaves `locals.viewer` empty, as with a suspension, so every page and press takes them for a visitor. Nothing else has to know.
+3. A place is taken in one statement in the write that makes the account, after the code was right, so two people never get the last one and an account that isn't kept takes none. Someone who turns out too young at "About you", so that their new account goes, has used theirs.
+4. A waiting account has `User.waitingSince`. The hook puts it in `locals.waiting` and leaves `locals.viewer` empty, as with a suspension, so every page and press takes them for a visitor. Nothing else has to know. Their page isn't listed until they are let in, so nobody finds, follows or asks a name that nobody let in.
 5. The link opened later lets someone who waits straight in.
 6. Only the Owner makes links and lets people in. Letting in and telling are apart: a message that fails takes nothing back, and the Owner hears of it once. It isn't kept.
-7. With the switch off nobody waits, whatever `waitingSince` says.
+7. With the switch off nobody waits, whatever `waitingSince` says. Their next page clears it and lists their page, so turning the switch on again shuts nobody out who came in between.
 8. Every way to join follows the same rule in every open country.
 
 ## Approaches
@@ -39,7 +39,7 @@ The owner approved this line on 2026-12-29 15:55 UTC:
 ## Our readings, the owner's to overturn
 
 - "Public beta" became "until launch" across the site, because a private beta comes first and prices start at launch in both.
-- Sign-up offers email before phone while the switch is on, because texts to US numbers may not arrive yet. The wait page promises nobody a text.
+- Sign-up offers email before phone while the switch is on, because texts to US numbers may not arrive yet. Neither sign-up nor the wait page promises a text.
 - The words on the public pages say "Private beta" too, not only the opening screen, because those pages may open without one.
 
 ## Checks
