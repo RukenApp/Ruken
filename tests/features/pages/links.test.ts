@@ -8,7 +8,7 @@ import { createFeedService } from "../../../src/features/feed/service.ts";
 import { wall } from "../../../src/features/pages/landing/wall.ts";
 import { TestClock } from "../../support/test-clock.ts";
 
-const folders = ["site", "legal", "help", "public", "makerpages", "company"].map(name => "src/lib/words/" + name);
+const folders = ["site", "legal", "help", "public", "makerpages", "company", "apps"].map(name => "src/lib/words/" + name);
 function sources(dir: string) {
   return readdirSync(dir, { recursive: true, encoding: "utf8" })
     .filter(file => /\.(ts|svelte)$/.test(file))
@@ -27,11 +27,13 @@ test("every public page link has a destination, including Help's matched routes"
     .map(m => m[1]!.split(/[?#]/)[0]!));
   expect(paths.has("/terms")).toBe(true);
   for (const path of paths) {
-    expect(path).not.toMatch(/^\/(?:help\/chat|texts|apps|how-we-decide|inbox(?!\/ruken$))(?:\/|$)/);
+    expect(path).not.toMatch(/^\/(?:help\/chat|texts|how-we-decide|inbox(?!\/ruken$))(?:\/|$)/);
     const id = path.split("/").at(-1)!;
     const route = path.startsWith("/help/topic/") && topic(id) ? "/help/topic/[topic=topic]"
       : path.startsWith("/help/") && article(id) ? "/help/[article=article]"
       : path.startsWith("/news/") && story(id) ? "/news/[story=story]" : path;
+    // A file to keep, which is an address and not a page.
+    if (path === "/apps/get/" || route === "/(public)/apps/get/[file]") { expect(existsSync("src/routes/(public)/apps/get/[file]/+server.ts")).toBe(true); continue; }
     expect(["src/routes", "src/routes/(public)"].some(dir => existsSync(join(dir, route, "+page.svelte"))), path).toBe(true);
   }
 });

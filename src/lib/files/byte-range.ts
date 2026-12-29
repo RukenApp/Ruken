@@ -39,3 +39,9 @@ export function matchesEtag(header: string | null, etag: string): boolean {
     return value === "*" || value === etag || value === `W/${etag}`;
   });
 }
+
+/**
+ * Whether a range may be sent. `If-Range` names the file the asker already has a part of: when the file has changed since, a piece of the
+ * new one would be joined to the old, so all of it is sent instead. A date or a weak tag can't prove it is the same file.
+ */
+export const isSameFile = (ifRange: string | null, etag: string) => ifRange === null || ifRange.trim() === etag;

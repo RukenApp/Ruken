@@ -34,7 +34,7 @@ test("a stranger reads what Ruken is, sees the game picked for today and presses
   await open(page, "game");
   await expect(page).toHaveTitle("Ruken - The Everyday Console");
   await expect(page.getByRole("heading", { level: 1 })).toHaveAccessibleName(w.headline + " " + w.anywhere);
-  await expect(home(page).locator("h2:visible")).toHaveText([new RegExp(`^(${w.today}|${w.pick})$`), w.good, w.soon.title, w.cost.title]);
+  await expect(home(page).locator("h2:visible")).toHaveText([new RegExp(`^(${w.today}|${w.pick})$`), w.good, w.soon.title, w.cost.title, w.apps.title]);
   await expect(home(page).getByRole("heading", { level: 3, name: HOME_GAME.name })).toBeVisible();
   // The card Play opens says what it costs too, and it is in the page while it is shut.
   for (const line of [HOME_GAME.oneLine, w.by(HOME_GAME.maker), w.terms])

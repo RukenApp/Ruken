@@ -74,6 +74,11 @@
     </div>
   </section>
 
+  <section class="getapps">
+    <div><h2>{w.apps.title}</h2><p>{w.apps.line}</p></div>
+    <LinkButton href={resolve("/(public)/apps")}>{w.apps.title}</LinkButton>
+  </section>
+
   <section class="promises" aria-label={w.promises.label}>
     {#each w.promises.list as { title, line } (title)}<div><b>{title}</b><p>{line}</p></div>{/each}
   </section>
@@ -106,6 +111,8 @@
   small { color: var(--sage); font: var(--weight-strong) var(--text-md) / var(--line-tight) var(--font-text); }
   .cost b { font: var(--weight-text) 1.75rem / var(--line-tight) var(--font-display); }
 
+  .getapps { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-5); }
+
   .promises { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5); padding-top: var(--space-6); border-top: var(--thin-line) solid var(--site-line); }
   .promises b { font: var(--weight-strong) 1.125rem / var(--line-text) var(--font-text); }
 
@@ -128,7 +135,7 @@
   @media (max-width: 37.5rem) and (orientation: portrait) {
     header, .good, .cost { grid-template-columns: minmax(0, 1fr); }
     .good { padding: var(--space-6) var(--space-5); border-radius: var(--menu-radius); }
-    .links > :global(a), header > :global(a) { width: 100%; }
+    .links > :global(a), .getapps > :global(a), header > :global(a) { width: 100%; }
     .wall { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-5) var(--space-3); }
     .cost > div, .cost > div:first-child { padding: var(--space-4) 0; border: 0; border-top: var(--thin-line) solid var(--site-line); }
     .cost > div:first-child { padding-top: 0; border: 0; }

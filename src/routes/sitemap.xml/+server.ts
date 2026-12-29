@@ -4,7 +4,7 @@ import { PUBLIC_ORIGIN } from "../../features/shell/host.ts";
 import type { RequestHandler } from "./$types";
 
 const paths = [
-  "/", "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/about", "/press",
+  "/", "/how-we-choose", "/for-makers", "/how-makers-are-paid", "/about", "/press", "/apps",
   "/news", ...newestFirst.map(post => "/news/" + post),
   "/terms", "/privacy", "/cookies", "/help",
   ...topics.map(topic => "/help/topic/" + topic),
