@@ -191,10 +191,10 @@ function studioRows(userId: string, now: Date) {
     ) m ON true
     WHERE g."makerUserId" = ${userId} AND (
       -- One that can't go on needs nothing from them.
-      (t.state = 'open' AND NOT m."fromMaker" AND NOT EXISTS (
-        SELECT 1 FROM "User" q WHERE q."countryCode" = ANY(${livesQuiet.countryCode.in}) AND (q.id = u.id
-          OR q.id = ${userId} AND NOT EXISTS (SELECT 1 FROM "Studio" WHERE "userId" = ${userId})
-          OR EXISTS (SELECT 1 FROM "StudioMember" o WHERE o."userId" = q.id AND o."studioId" = ${userId} AND o.role = 'owner')))) OR
+      (t.state = 'open' AND NOT m."fromMaker" AND (u."countryCode" = ANY(${livesQuiet.countryCode.in})) IS NOT TRUE
+        -- The maker's side is the same for every question, so it is looked up once.
+        AND NOT EXISTS (SELECT 1 FROM "User" q WHERE q.id = ${userId} AND q."countryCode" = ANY(${livesQuiet.countryCode.in}) AND NOT EXISTS (SELECT 1 FROM "Studio" WHERE "userId" = ${userId}))
+        AND NOT EXISTS (SELECT 1 FROM "StudioMember" o JOIN "User" q ON q.id = o."userId" WHERE o."studioId" = ${userId} AND o.role = 'owner' AND q."countryCode" = ANY(${livesQuiet.countryCode.in}))) OR
       (t.state = 'fixed' AND t."fixedAt" BETWEEN ${since} AND ${now}))`;
 }
 

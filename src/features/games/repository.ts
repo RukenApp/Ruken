@@ -853,7 +853,9 @@ const askerNamed = { select: { name: true, makerPage: { select: { name: true } }
 const askerName = (row: { name: string; makerPage: { name: string } | null } | null) => row && (row.makerPage?.name ?? row.name);
 const askSelect = { at: true, words: true, by: askerNamed, back: askerNamed } as const;
 type AskRow = { at: Date; words: string | null; by: Parameters<typeof askerName>[0]; back: Parameters<typeof askerName>[0] };
-const askIn = ({ at, words, by, back }: AskRow) => ({ by: askerName(by), at, back: words === null ? null : { by: askerName(back), words } });
+/** An Owner's note, as whoever reads it sees it. With none, a line in their own language says that notes are off. */
+export const noteIn = (words: string) => words || changesWords.sendBack.instead;
+const askIn = ({ at, words, by, back }: AskRow) => ({ by: askerName(by), at, back: words === null ? null : { by: askerName(back), words: noteIn(words) } });
 
 /** What an Owner is asked about a game, and who changed which part. Null for a maker's own game, where nobody asks. */
 export async function askedOf({ id, hand, makerUserId }: MakerGame): Promise<AskedOwner | null> {

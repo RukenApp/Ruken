@@ -814,7 +814,7 @@ In Canada, add: "If you're young, you can also call Kids Help Phone at **1-800-6
 | New Zealand | 1737: call or text. In danger: 111 | Day and night. Free |
 | Japan | Yorisoi Hotline: call 0120-279-338, or 0120-279-226 from Fukushima. It has no number to text. In danger: 119 | Japanese day and night. Other languages from 10 am to 10 pm, after pressing 2, though not French or Russian. Free ([its own page](https://www.since2011.net/yorisoi/en/), read 2026-12-29) |
 
-988 is the number in the United States and Canada, so the message is right even when we don't know which of the two they are in. For Australia, New Zealand and Japan we keep the country from the moment the account is made, and the message shows that country's line. **You can call it too.** Both lines help people who worry about someone else.
+988 is the number in the United States and Canada, so the message is right even when we don't know which of the two they are in. For Australia, New Zealand and Japan we keep the country from the moment the account is made, and the message shows that country's line. **You can call it too.** These lines help people who worry about someone else.
 
 ### When to call 911
 

@@ -79,6 +79,11 @@
         previous = undefined;
         if (change === "open") return onthread?.(await destination(response));
       }
+      // It shut while this was open. Read again, it says so.
+      if (response.status === 403) {
+        await onrefresh?.();
+        return compose(false);
+      }
       if (!response.ok) {
         failure = response.status === 429 ? copy.gettingIn.many : change ? w.failed : t.failed;
         return;

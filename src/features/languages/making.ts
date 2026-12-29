@@ -4,7 +4,7 @@ import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { pickLanguagesWords } from "../../lib/words/gamelanguages/index.ts";
 import { pickHistoryWords } from "../../lib/words/history/index.ts";
-import { GameError, text, whyBack, type MakerGame } from "../games/games.ts";
+import { GameError, noteIn, text, whyBack, type MakerGame } from "../games/games.ts";
 import { reportsOpen } from "../kit/kit.ts";
 import { storePaymentsOf } from "../store/store.ts";
 import { linesOf, pairsOf, sameWords, sourcesOf, startFrom, withLine, type DraftLine, type MyLine, type Part, type Source } from "./lines.ts";
@@ -35,7 +35,7 @@ function view({ id, code, live, draft }: KeptLanguage, sources: readonly Source[
   return {
     id, code, name: nativeName(code), live: !!live, state: draft ? draft.state : "live", translating, aiFailed: !!draft?.aiFailed || !!asked && !translating,
     lines, seen: draft?.updatedAt.toISOString() ?? null,
-    ask: ask ? { by: nameOf(ask.by), back: ask.words === null ? null : { by: nameOf(ask.back), words: ask.words } } : null,
+    ask: ask ? { by: nameOf(ask.by), back: ask.words === null ? null : { by: nameOf(ask.back), words: noteIn(ask.words) } } : null,
   };
 }
 

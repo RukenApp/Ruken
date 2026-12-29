@@ -31,9 +31,9 @@ import { sameRating, versionsOf } from "./versions.ts";
 const words = inAsked(pickMakerWords), changesWords = inAsked(language => pickChangesWords(language).wrong);
 /** The most letters an Owner writes when they send a change back. */
 const BACK_MAX = 300;
-/** Why an Owner sends a change back, as it is kept. A team that sends no notes keeps a line that says so. */
+/** Why an Owner sends a change back, as it is kept: empty from a team that sends no notes, for `noteIn` to read. */
 export async function whyBack(said: unknown, studioId: string) {
-  if (await quietTeam(studioId)) return pickChangesWords(asked()).sendBack.instead;
+  if (await quietTeam(studioId)) return "";
   const why = text(said).trim();
   if (!why) throw new GameError(changesWords.why);
   if ([...why].length > BACK_MAX) throw new GameError(changesWords.long);

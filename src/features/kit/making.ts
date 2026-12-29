@@ -3,7 +3,7 @@ import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { pickHistoryWords } from "../../lib/words/history/index.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
-import { codeFrom, GameError, hasUndo, isCode, percentOf, playersOf, same, text, undoneAtOnce, whyBack, type MakerGame } from "../games/games.ts";
+import { codeFrom, GameError, hasUndo, isCode, noteIn, percentOf, playersOf, same, text, undoneAtOnce, whyBack, type MakerGame } from "../games/games.ts";
 import { achievementsFor, changingAchievements, saidOf, type AchievementAnswers, type AchievementStore, type WhichAchievement } from "./repository.ts";
 
 const w = inAsked(pickSellingWords), changesWords = inAsked(language => pickChangesWords(language).wrong);
@@ -73,7 +73,7 @@ const shown = ({ title, description, hidden }: { title: string; description: str
   ({ name: title, how: description, secret: hidden });
 const nameOf = (person: { name: string; makerPage: { name: string } | null } | null) => person && (person.makerPage?.name ?? person.name);
 const unfinished = (draft: All["fresh"][number]) => ({ ...shown(draft), state: draft.state, words: w.state[draft.state],
-  ask: draft.ownerAsk && { by: nameOf(draft.ownerAsk.by), at: draft.ownerAsk.at, back: draft.ownerAsk.words === null ? null : { by: nameOf(draft.ownerAsk.back), words: draft.ownerAsk.words } } });
+  ask: draft.ownerAsk && { by: nameOf(draft.ownerAsk.by), at: draft.ownerAsk.at, back: draft.ownerAsk.words === null ? null : { by: nameOf(draft.ownerAsk.back), words: noteIn(draft.ownerAsk.words) } } });
 
 /** A maker's achievements: each that is out or retired with the change beside it, then the new ones. Once one was sent, its code is fixed. */
 function view({ listed, fresh }: All, players: number) {
