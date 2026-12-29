@@ -1,11 +1,12 @@
 import { createSign } from "node:crypto";
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { AppRoot } from "../../lib/server/root.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "../games/games.ts";
 import type { Connection, GitHub, GitHubConnect } from "./ports.ts";
 
-const { gameFiles: w, questions } = pickMakerWords("en");
+const w = inAsked(language => pickMakerWords(language).gameFiles), questions = inAsked(language => pickMakerWords(language).questions);
 const MAX_INSTALLATIONS = 100;
 const MAX_REPOSITORIES = 300;
 const web = "https://github.com";

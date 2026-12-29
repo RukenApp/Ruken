@@ -1,3 +1,4 @@
+import { asked } from "../../lib/words/asked.ts";
 import schedule from "./library/decision-days.json" with { type: "json" };
 
 // Decision day: the one moment each week when every held decision goes out. The schedule is written in code
@@ -28,22 +29,6 @@ export interface DecisionDayMoment {
 export const decisionSchedule: DecisionSchedule = schedule;
 
 const DAY_MS = 86_400_000;
-
-const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-const MONTHS = [
-  "January",
-  "February",
-  "March",
-  "April",
-  "May",
-  "June",
-  "July",
-  "August",
-  "September",
-  "October",
-  "November",
-  "December",
-];
 
 function parts(day: string): [number, number, number] {
   const [year = 0, month = 0, date = 0] = day.split("-").map(Number);
@@ -76,9 +61,7 @@ export function addMonths(day: string, months: number): string {
 
 /** "Friday, November 27": a decision day's own date in its own zone, for the words people read. */
 export function dayWords(day: string): string {
-  const [, month, date] = parts(day);
-  const weekday = new Date(utcOf(day)).getUTCDay();
-  return `${WEEKDAYS[weekday] ?? ""}, ${MONTHS[month - 1] ?? ""} ${String(date)}`;
+  return new Intl.DateTimeFormat(asked() === "en" ? "en-US" : asked(), { weekday: "long", month: "long", day: "numeric", timeZone: "UTC" }).format(utcOf(day));
 }
 
 /** How far `zone` is ahead of UTC at an instant, in milliseconds. */

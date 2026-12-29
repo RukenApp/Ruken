@@ -7,12 +7,13 @@
   import FieldError from "../../lib/ui/FieldError.svelte";
   import TextField from "../../lib/ui/TextField.svelte";
   import { getWords } from "../../lib/ui/words.ts";
+  import { pickComputersWords } from "../../lib/words/computers/index.ts";
   import { pickHelperWords } from "../../lib/words/helpers/index.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import type { ComputerAsk } from "./settings.ts";
 
   const words = getWords();
-  const w = words.linkComputer;
+  const w = pickComputersWords(words.locale);
   let { ask, result = null, key = false, picked = "all" }: {
     ask: ComputerAsk | null; result?: "yes" | "no" | keyof typeof w.problem | null; /** It got a key with a role. */ key?: boolean; /** For the catalogue. */ picked?: string;
   } = $props();

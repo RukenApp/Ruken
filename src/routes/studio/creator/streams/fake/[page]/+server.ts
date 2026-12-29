@@ -1,4 +1,5 @@
 import { fakeCode, gate, signInQuery } from "../../../../../../features/creators/creators.ts";
+import { asked } from "../../../../../../lib/words/asked.ts";
 import { pickCreatorsWords } from "../../../../../../lib/words/creators/index.ts";
 import { match } from "../../../../../../params/place.ts";
 import type { RequestHandler } from "./$types";
@@ -19,7 +20,7 @@ export const GET: RequestHandler = ({ locals, params }) => {
     const name = query.get("name") ?? "", player = params.page === "player";
     if (!match(place) || (player && (place !== "twitch" || !gate(locals.root, "playerHere"))) || !/^[a-z0-9_-]{1,100}$/i.test(name))
       return new Response(null, { status: 404, headers: noStore });
-    const { locale, viewer, places } = pickCreatorsWords();
+    const { locale, viewer, places } = pickCreatorsWords(asked());
     const down = name.endsWith("_down"), ended = name.endsWith("_ended");
     const title = escape(down ? viewer.wont : ended ? viewer.over(name) : viewer.title(name));
     const policy = "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors " + (player ? "'self'" : "'none'");
@@ -30,7 +31,7 @@ export const GET: RequestHandler = ({ locals, params }) => {
   }
   if (params.page !== "sign-in" || !locals.viewer) return new Response(null, { status: 404, headers: noStore });
   if (!match(place) || !proof.test(state) || !proof.test(challenge)) return new Response(null, { status: 404, headers: noStore });
-  const { locale, places, channel: { preview } } = pickCreatorsWords();
+  const { locale, places, channel: { preview } } = pickCreatorsWords(asked());
   const title = escape(preview.title(places[place]));
   const button = (code: string, name: string) => `<button name="code" value="${escape(code)}">${escape(name)}</button>`;
   return new Response(`<!doctype html><html lang="${escape(locale)}"><meta charset="utf-8"><meta name="viewport" content="width=device-width">

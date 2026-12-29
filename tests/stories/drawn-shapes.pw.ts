@@ -165,7 +165,12 @@ test("Tab never stops under the menu or the row at the top of a profile", async 
   await open(page, PROFILE, "your own page");
   for (let i = 0; i < 20; i++) {
     await page.keyboard.press(tabKey(page));
-    const under = await page.evaluate(() => {
+    const under = await page.evaluate(async () => {
+      // Safari's engine can scroll to what a key reached a moment after the key. What counts is where that ends.
+      for (let was = NaN; was !== scrollY;) {
+        was = scrollY;
+        await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)));
+      }
       const at = document.activeElement!;
       if (at === document.body || at.closest("header, nav.menu")) return "";
       const { left, top, width, height } = at.getBoundingClientRect();

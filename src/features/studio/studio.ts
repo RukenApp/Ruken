@@ -1,6 +1,7 @@
 import { Temporal } from "@js-temporal/polyfill";
 import { CALENDAR_ZONE, systemClock } from "../../lib/clock.ts";
 import { firstUnanswered, mergedAnswers, type MakerGame, type makerGames, type Week } from "../games/games.ts";
+import { refusalFor } from "../gamefiles/gamefiles.browser.ts";
 import type { GameRow } from "./answers.ts";
 
 export { changesIn, changeTitle, type Change } from "./said.ts";
@@ -41,7 +42,7 @@ export function editorValues(game: MakerGame) {
     madeWith: g.madeWith ?? "", hosts: g.connectHosts.join("\n"), copied: !!g.newestPullId && !g.pullProblem,
     source: g.zipName ? "zip" as const : "git" as const,
     zip: g.zipName && g.newestPullId && !g.pullProblem && !g.toFix.includes("files") ? { name: g.zipName } : null,
-    refusal: g.pullProblem, kind: [...g.genres, ...g.moods], controls: g.controls, playerModes: g.playerModes,
+    refusal: g.pullProblem && refusalFor(g.pullProblem), kind: [...g.genres, ...g.moods], controls: g.controls, playerModes: g.playerModes,
     serverAreas: g.serverAreas, languages: g.languages, goodToKnow: g.goodToKnow, playsOffline: g.playsOffline,
     contentAnswers: g.contentAnswers, contentNote: g.contentNote ?? "",
     release: g.releasedAt ? Temporal.Instant.fromEpochMilliseconds(+g.releasedAt).toZonedDateTimeISO(CALENDAR_ZONE)

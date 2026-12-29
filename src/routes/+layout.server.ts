@@ -28,6 +28,8 @@ export const load: LayoutServerLoad = async ({ depends, request, locals, cookies
     inboxNew: count,
     country, regionCode, welcome,
     signedIn: !!locals.viewer,
+    // Their account keeps the language they pick, also while they are suspended or leaving.
+    hasAccount: !!locals.choiceOf,
     // Whose events a no to "Shows what people like" deletes. While Ruken keeps none, no page asks.
     eventsOf: locals.choiceOf && reportsOpen(locals.root) ? eventsMark(locals.choiceOf) : null,
     adult: locals.viewer?.ageBand === "adult",

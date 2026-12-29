@@ -10,15 +10,15 @@ import type { Mailer } from "../../lib/server/mail.ts";
 import { createRateLimiter } from "../../lib/server/rate-limit.ts";
 import { isMadeUpNumber, type Texter } from "../../lib/server/text.ts";
 import { authLimitsPlugin } from "./auth-limits-plugin.ts";
-import { resetChannel, resetCodeMessage, type CodeWent } from "./changed-hands.ts";
+import { resetChannel, type CodeWent } from "./changed-hands.ts";
 import { removeAllComputers } from "./computer-keys.ts";
 import { WELCOME_BACK_COOKIE, WELCOME_BACK_MAX_AGE_SECONDS, type CookiePolicy } from "./cookies.ts";
 import { restoreOnSignIn } from "./deletion.ts";
 import { signInPausePlugin } from "./sign-in-pause-plugin.ts";
 import { clearSignInFailures } from "./sign-in-guards.ts";
 import { isEmail, namesOf, signsInWith, typedEmail } from "./email.ts";
-import { sendFailureCode, sendNotice } from "./notices.ts";
-import { alreadyText, passwordChangedText, SUBJECTS } from "./text-words.ts";
+import { noticeMail, said, sendFailureCode, sendNotice } from "./notices.ts";
+import { messagesIn } from "./text-words.ts";
 
 // better-auth at /api/auth, configured to fit the tables in prisma/schema/accounts.prisma:
 // - ids come from Prisma's cuid2 defaults (`generateId: false`);
@@ -78,6 +78,8 @@ export interface AuthOptions {
   log?: (message: string) => void;
   /** Told which way each reset code goes, before it has gone. Only someone who is signed in may hear it (credentials.ts). */
   resetGoes?: (way: Promise<CodeWent>) => void;
+  /** The language of the page that asked. What goes out is in it, unless the person picked another. */
+  language?: string;
   /** Where texts and mail sent after the answer run. Root supplies the Worker lifetime. */
   runInBackground?: RunInBackground;
 }
@@ -113,6 +115,12 @@ export function createAuth(options: AuthOptions) {
   }
 
   /**
+   * The code's email: for someone who joins or signs in with an address, and for a member whose number may have changed hands. The same
+   * code joins, picks a new password, adds an address and says it's them before how they're paid is changed, so the line is true of all.
+   */
+  const codeMail = async (to: string, code: string, picked?: string | null) => noticeMail(to, said((await messagesIn(picked, options.language)).code, code));
+
+  /**
    * A sign-up code. A number nobody has gets the code, through Twilio Verify. A number that already has an account
    * gets no code at all (a code that could never work would be worse than none) and one text that says so instead;
    * the form asks for both the same way, so the answer, its time and its limits are the same (audit 6). Until the
@@ -122,11 +130,12 @@ export function createAuth(options: AuthOptions) {
    */
   async function sendSignUpCode(number: string, code: string): Promise<void> {
     if (await isTaken(prisma, number, bannedPhoneKey(options.secret))) {
-      await sendNotice({ texter, mailer }, number, { subject: SUBJECTS.already, body: alreadyText(options.baseURL) });
+      const w = await messagesIn((await accountBy(prisma, number))?.language, options.language);
+      await sendNotice({ texter, mailer }, number, said(w.already, options.baseURL));
     } else if (isEmail(number)) {
-      await mailer.send(resetCodeMessage(number, code));
+      await mailer.send(await codeMail(number, code));
     } else {
-      await texter.sendCode(number, code);
+      await texter.sendCode(number, code, (await messagesIn(null, options.language)).locale);
     }
   }
 
@@ -137,15 +146,15 @@ export function createAuth(options: AuthOptions) {
   async function sendResetCode(number: string, code: string): Promise<CodeWent> {
     const account = await accountBy(prisma, number);
     if (account === null) return "failed";
-    if (isEmail(number)) return await mailer.send(resetCodeMessage(number, code)) ? "email" : "failed";
+    if (isEmail(number)) return await mailer.send(await codeMail(number, code, account.language)) ? "email" : "failed";
     if (account.phoneNumber === null) return "failed";
     const inbox = signsInWith(account).email ?? account.paperEmail;
     const channel = await resetChannel(
       { db: prisma, texter, hasMoney: options.hasMoney ?? ((id) => hasMoney(prisma, id)) },
       { id: account.id, phoneNumber: account.phoneNumber, paperEmail: inbox },
     );
-    if (channel === "text") return (await texter.sendCode(number, code)).sent ? "text" : "failed";
-    if (channel === "email" && inbox !== null) return await mailer.send(resetCodeMessage(inbox, code)) ? "email" : "failed";
+    if (channel === "text") return (await texter.sendCode(number, code, (await messagesIn(account.language, options.language)).locale)).sent ? "text" : "failed";
+    if (channel === "email" && inbox !== null) return await mailer.send(await codeMail(inbox, code, account.language)) ? "email" : "failed";
     // The number may have changed hands and there is no email to send to. No number in the line.
     log("reset held for help");
     return "help";
@@ -194,9 +203,10 @@ export function createAuth(options: AuthOptions) {
           } catch {
             log("sign-in pause not lifted after a reset");
           }
-          sendLater("password changed notice", () =>
-            sendNotice({ texter, mailer }, name, { subject: SUBJECTS.passwordChanged, body: passwordChangedText(options.baseURL) }),
-          );
+          sendLater("password changed notice", async () => {
+            const w = await messagesIn((user as { language?: string | null }).language, options.language);
+            await sendNotice({ texter, mailer }, name, said(w.passwordChanged, options.baseURL));
+          });
         }
       },
     },
@@ -207,6 +217,8 @@ export function createAuth(options: AuthOptions) {
         // signed out (sessionInfo). Never set by a request. Without this field every account would
         // read as not `active`, and everyone would be signed out.
         status: { type: "string", required: false, input: false },
+        // Read for the notice of a new password. Settings saves it (accounts.ts).
+        language: { type: "string", required: false, input: false },
       },
     },
 
@@ -273,7 +285,7 @@ export function createAuth(options: AuthOptions) {
         signedInHeader: SIGNED_IN_HEADER,
       }),
       // Ten wrong passwords for one number pause password sign-in for that number for an hour.
-      signInPausePlugin({ guards, prisma, texter, mailer, siteUrl: options.baseURL, log, runInBackground }),
+      signInPausePlugin({ guards, prisma, texter, mailer, siteUrl: options.baseURL, log, runInBackground, language: options.language }),
       // better-auth makes and checks every code (six digits, ten minutes, three tries); Twilio Verify only carries it.
       // `sendOTP` and `sendPasswordResetOTP` hand the send on and return at once.
       phoneNumber({

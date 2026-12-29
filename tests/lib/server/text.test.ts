@@ -204,6 +204,15 @@ describe("Texter.sendCode (Verify)", () => {
     expect(result).toEqual({ sent: true, providerId: "VE123" });
   });
 
+  it("asks for the words in the person's language, and sends without it when Verify doesn't have that one", async () => {
+    const { fetch: fake, calls } = stub(json(404, {}), json(201, { sid: "VE1" }), json(404, {}), json(404, {}), json(201, { sid: "VE2" }));
+    const texter = texterWith(fake);
+    await texter.sendCode(REAL_LOOKING, "482913", "zh-Hans");
+    expect(formOf(calls[1])).toEqual({ To: REAL_LOOKING, Channel: "sms", CustomCode: "482913", Locale: "zh-CN" });
+    expect(await texter.sendCode(REAL_LOOKING, "482913", "xx")).toEqual({ sent: true, providerId: "VE2" });
+    expect([formOf(calls[3]).Locale, formOf(calls[4])]).toEqual(["xx", { To: REAL_LOOKING, Channel: "sms", CustomCode: "482913" }]);
+  });
+
   it("sends the code when nothing was open to cancel (404)", async () => {
     const { fetch: fake, calls } = stub(json(404, { code: 20404 }), json(201, { sid: "VE9" }));
     expect(await texterWith(fake).sendCode(REAL_LOOKING, "482913")).toEqual({

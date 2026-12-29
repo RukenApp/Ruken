@@ -13,8 +13,8 @@ export type TextResult = { sent: true; providerId: string } | { sent: false; why
 
 export interface Texter {
   send(message: TextMessage): Promise<TextResult>;
-  /** Texts a sign-in code through Twilio Verify. The code is ours: better-auth made it and will check it. */
-  sendCode(number: string, code: string): Promise<TextResult>;
+  /** Texts a sign-in code through Twilio Verify, in its own words for that language. The code is ours: better-auth made it and will check it. */
+  sendCode(number: string, code: string, language?: string): Promise<TextResult>;
   /** Tells Verify the number's code was used. Never throws. */
   codeUsed(number: string): Promise<void>;
   /** Whether the number changed hands since that day, where Twilio can say. Never throws. */
@@ -161,14 +161,18 @@ export function createTwilioTexter(options: TwilioTexterOptions): Texter {
       return { sent: true, providerId: sid };
     },
 
-    async sendCode(number, code) {
+    async sendCode(number, code, language = "en") {
       const refused = refusal(number);
       if (refused !== null) return refused;
       // A second code for the same number must replace the first, and Verify keeps the open one until it is
       // closed. A 404 only means none was open.
       const cancel = await post(verificationOf(number), { Status: "canceled" });
       if (!cancel.ok && cancel.status !== 404) throw await failed(cancel);
-      const answer = await post(verifications, { To: number, Channel: "sms", CustomCode: code });
+      const verification = { To: number, Channel: "sms", CustomCode: code };
+      // In English, Twilio goes on picking the words by the number's country, as it does when nothing is asked for.
+      let answer = await post(verifications, language === "en" ? verification : { ...verification, Locale: language === "zh-Hans" ? "zh-CN" : language });
+      // A language Verify doesn't have is a 404, and nothing went.
+      if (answer.status === 404 && language !== "en") answer = await post(verifications, verification);
       if (!answer.ok) throw await failed(answer);
       const { sid }: { sid: string } = await answer.json();
       return { sent: true, providerId: sid };

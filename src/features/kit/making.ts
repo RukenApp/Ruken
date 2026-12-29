@@ -1,11 +1,12 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
+import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickSellingWords } from "../../lib/words/selling/index.ts";
 import { pickHistoryWords } from "../../lib/words/history/index.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { BACK_MAX, codeFrom, GameError, hasUndo, isCode, percentOf, playersOf, same, text, undoneAtOnce, type MakerGame } from "../games/games.ts";
 import { achievementsFor, changingAchievements, saidOf, type AchievementAnswers, type AchievementStore, type WhichAchievement } from "./repository.ts";
 
-const w = pickSellingWords("en"), changesWords = pickChangesWords("en").wrong;
+const w = inAsked(pickSellingWords), changesWords = inAsked(language => pickChangesWords(language).wrong);
 /** The most a game has at once. Retired ones don't count. */
 export const ACHIEVEMENTS_MAX = 100;
 const missing = () => new GameError(w.missing, 404);
@@ -158,7 +159,7 @@ export function makingAchievements(owner: MakerGame, { open = false, clock = sys
           if (draft.description === null) throw new GameError(w.wrong.unfinished);
           if (await kept.gameIsOff()) throw new GameError(w.achievements.gameOff, 409);
           if (!await kept.canPlay()) throw new GameError(w.wrong.notSent, 409);
-          if (edits && owner.hand!.own) throw new GameError(pickHistoryWords("en").wrong.sendYourself, 403);
+          if (edits && owner.hand!.own) throw new GameError(pickHistoryWords(asked()).wrong.sendYourself, 403);
           if (edits) await kept.askOwner(draft.id, owner.hand!.personId, now());
           else {
             await kept.sendDraft(draft.id, now());
@@ -189,7 +190,7 @@ export function makingAchievements(owner: MakerGame, { open = false, clock = sys
     /** An Owner puts one back to what it said before a line of the game's history, at once when players had that before. */
     undo: (id: number) => changingAchievements(owner, now(), async (kept, games) => {
       forOwner();
-      const newer = () => new GameError(pickHistoryWords("en").wrong.newer, 409), found = await games.lineOf(owner.id, id);
+      const newer = () => new GameError(pickHistoryWords(asked()).wrong.newer, 409), found = await games.lineOf(owner.id, id);
       if (!found?.newest || !hasUndo(found.line)) throw newer();
       const { line } = found, { listed, draft } = await kept.achievementBy({ id: line.subjectId! }), row = (await kept.things()).find(thing => thing.id === line.subjectId);
       const { off, ...said } = row?.said ?? {}, before = line.before as unknown as ReturnType<typeof saidOf>;

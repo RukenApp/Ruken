@@ -1,5 +1,6 @@
 import { CALENDAR_ZONE, chicagoDayOf, systemClock, type Clock } from "../../lib/clock.ts";
 import { percentOfTens as part, tens } from "../../lib/tens.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import type { Deeper, Group, Said } from "./deeper-shape.ts";
 import { cameOnTablet, addClipDays, clipsWithDays, cameGroups, clipCountLimit, keepCame, longFeedPlays, nextDayOfGamesLike, type ClipSeen } from "./repository.ts";
@@ -71,8 +72,8 @@ export { clipCountLimit };
 export const countClipDays = (seen: ClipSeen[], viewerId: string | null, clock: Clock = systemClock) =>
   addClipDays(seen, viewerId, chicagoDayOf(clock.epochMs()));
 
-const { few } = pickMakerWords("en").numbers;
-const said = (n: number): Said => tens(n) ?? few;
+const numbers = inAsked(language => pickMakerWords(language).numbers);
+const said = (n: number): Said => tens(n) ?? numbers.few;
 
 /**
  * Each group's part of all who are in a group of 10 or more. The small ones are only named, and left out of the whole too: with them in it,
@@ -80,7 +81,7 @@ const said = (n: number): Said => tens(n) ?? few;
  */
 function shares(groups: { key: string; people: number }[]): Group[] {
   const known = groups.map(({ key, people }) => ({ key, people: tens(people) })), whole = known.reduce((sum, { people }) => sum + (people ?? 0), 0);
-  return known.map(({ key, people }) => ({ key, share: people === null ? few : Math.round(100 * people / whole) }));
+  return known.map(({ key, people }) => ({ key, share: people === null ? numbers.few : Math.round(100 * people / whole) }));
 }
 const PLACES = 4;
 /** The biggest countries, and all the others as one. */

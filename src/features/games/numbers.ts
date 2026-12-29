@@ -1,5 +1,6 @@
 import { CALENDAR_ZONE, systemClock, type Clock } from "../../lib/clock.ts";
 import { percentOfTens, tens } from "../../lib/tens.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError } from "./fields.ts";
 import { forOwner, ownGameOr404 } from "./own-game.ts";
@@ -7,8 +8,8 @@ import type { Hand } from "./ports.ts";
 import { deeperNumbers, gamesLike } from "./deeper.ts";
 import { gameCounts, gamesRepository, playerNumbers } from "./repository.ts";
 
-const words = pickMakerWords("en");
-const w = words.numbers;
+const words = inAsked(pickMakerWords);
+const w = inAsked(language => pickMakerWords(language).numbers);
 export type NumbersPeriod = "7d" | "28d" | "12m" | "all";
 
 function figures(row: Awaited<ReturnType<typeof playerNumbers>>) {

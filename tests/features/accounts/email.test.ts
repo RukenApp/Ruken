@@ -1,7 +1,7 @@
 import { expect, it } from "bun:test";
 import { inboxOf, maskedEmail, namesOf, signsInWith, typedEmail } from "../../../src/features/accounts/email.ts";
 import { noticeMail, sendNotice } from "../../../src/features/accounts/notices.ts";
-import { passwordChangedText } from "../../../src/features/accounts/text-words.ts";
+import { words as messages } from "../../../src/lib/words/messages/en.ts";
 
 it("reads a typed address, and only a made-up one outside production", () => {
   expect(typedEmail(" Robin@Mail.Example ", true)).toBe("robin@mail.example");
@@ -24,7 +24,7 @@ it("hides most of an address, and all of a stand-in", () => {
 });
 
 it("mails a notice in the text's words, and texts it to a number", async () => {
-  const said = { subject: "Your Ruken password changed", body: passwordChangedText("https://ruken.example") };
+  const said = { subject: "Your Ruken password changed", body: messages.passwordChanged.body("https://ruken.example") };
   expect(noticeMail("a@example.com", said)).toEqual({ to: "a@example.com", subject: said.subject,
     text: "Your password was changed and we signed you out everywhere. Not you? Choose a new one: https://ruken.example/forgot-password" });
   const went: unknown[] = [];

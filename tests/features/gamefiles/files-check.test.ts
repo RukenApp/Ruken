@@ -1,14 +1,25 @@
-import { describe, expect, it } from "bun:test";
+import { afterAll, beforeAll, describe, expect, it } from "bun:test";
+import { answering } from "../../../src/lib/server/answering.ts";
+import { languages } from "../../../src/lib/words/index.ts";
+import { addWords } from "../../../src/lib/words/languages.ts";
+import { words } from "../../../src/lib/words/maker/en.ts";
 import {
-  checkGameFiles,
+  checkGameFiles as check,
   isMissingIndexHtml,
   MAX_FILE_BYTES,
   MAX_UNREAL_FILE_BYTES,
   MAX_GAME_BYTES,
   MAX_GAME_FILES,
+  refusalFor,
   safePath,
   type PulledFile,
 } from "../../../src/features/gamefiles/files-check.ts";
+
+/** What whoever asked is told. What the game keeps of it has tests of its own, at the end. */
+function checkGameFiles(...of: Parameters<typeof check>) {
+  const answer = check(...of);
+  return answer.ok ? answer : { ok: answer.ok, problem: answer.problem };
+}
 
 const file = (path: string, size = 100): PulledFile => ({ path, size, kind: "file" });
 
@@ -167,5 +178,34 @@ describe("isMissingIndexHtml", () => {
     expect(empty.ok).toBe(false);
     expect(!missing.ok && isMissingIndexHtml(missing.problem)).toBe(true);
     expect(!empty.ok && isMissingIndexHtml(empty.problem)).toBe(false);
+  });
+});
+
+describe("why a game's files were refused, read later by someone else", () => {
+  const theirs = { ...words, questions: { ...words.questions, noPull: "zz none" }, gameFiles: { ...words.gameFiles, noFolder: "zz no folder", noIndex: "zz no index",
+    ...Object.fromEntries((["link", "lfs", "name", "count", "size", "total", "slash"] as const).map(which => [which, (...said: string[]) => ["zz", which, ...said].join("|")])) } };
+  beforeAll(() => addWords({ "./maker/de.ts": theirs }));
+  afterAll(() => { languages.delete("de"); });
+
+  it.each([
+    [[], null, "zz no folder"],
+    [[file("main.js")], null, "zz no index"],
+    [[...tiny, { ...file("a (1).js"), kind: "link" as const }], INDEX, "zz|link|a (1).js"],
+    [[...tiny, { ...file("big.wasm"), kind: "lfs" as const }], INDEX, "zz|lfs|big.wasm"],
+    [[...tiny, file("../up.js")], INDEX, "zz|name|../up.js"],
+    [Array.from({ length: 1501 }, (_, n) => file(n + ".js")), INDEX, "zz|count|1.501|1.500"],
+    [[...tiny, file("50 MB.bin", 1_234_000_000)], INDEX, "zz|size|50 MB.bin|1.234 MB|50 MB"],
+    [Array.from({ length: 30 }, (_, n) => file(n + ".js", 40_000_000)), INDEX, "zz|total|1.200 MB|500 MB"],
+    [tiny, '<script src="/js/main.js"></script>', "zz|slash|/js/main.js"],
+  ])("is kept in English, and said in their language", (entries, index, said) => {
+    const english = check(entries, index), german = answering({ language: "de" }, () => check(entries, index));
+    if (english.ok || german.ok) throw new Error("It was taken");
+    expect(german).toEqual({ ok: false, problem: said, kept: english.problem });
+    expect(answering({ language: "de" }, () => refusalFor(english.problem))).toBe(said);
+    expect(refusalFor(english.problem)).toBe(english.problem);
+  });
+
+  it("says a game has no files yet, and leaves a sentence it doesn't know", () => {
+    expect(answering({ language: "de" }, () => [words.questions.noPull, "An older sentence."].map(refusalFor))).toEqual(["zz none", "An older sentence."]);
   });
 });

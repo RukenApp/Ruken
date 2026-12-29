@@ -1,10 +1,11 @@
 import { pickWords } from "../../lib/words/index.ts";
+import { inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { GameError, text } from "./fields.ts";
 import type { Age, Mark } from "./page.ts";
 
-const words = pickMakerWords("en");
-const ages = pickWords("en").gamePage.ages;
+const words = inAsked(pickMakerWords);
+const ages = inAsked(language => pickWords(language).gamePage.ages);
 
 export const CONTENT = {
   fighting: { none: 3, cartoon: 3, realistic: 12, blood: 16 },

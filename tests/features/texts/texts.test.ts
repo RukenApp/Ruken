@@ -4,6 +4,7 @@ import { NOTICE_TEXTS_SINCE, noticeTextsOpen } from "../../../src/features/texts
 import { awake, isZone } from "../../../src/features/texts/hours.ts";
 import { answerText, extraText, playtestText, wishlistText } from "../../../src/features/texts/notice-words.ts";
 import { readChoice, wordsOfYes } from "../../../src/features/texts/service.ts";
+import { words as messages } from "../../../src/lib/words/messages/en.ts";
 import { textIn, twilioSignature } from "../../../src/features/texts/twilio.ts";
 import { PRIVACY_CHANGED } from "../../../src/features/pages/changed.ts";
 import { pickLegalWords } from "../../../src/lib/words/legal/index.ts";
@@ -21,20 +22,26 @@ it("is shut on ruken.io until the Privacy page no longer says we send only codes
 });
 
 it("words each notice as drawn, with one link to our own site, and always says how to stop", () => {
-  expect(playtestText("ruken.io", { game: "Leaf Jump", slug: "leaf-jump" })).toBe("Ruken: You're in the Leaf Jump playtest. ruken.io/g/leaf-jump Reply STOP to stop.");
-  expect(extraText("ruken.io", { maker: "Pixel Fern", extra: "Frog Island", game: "Moss Runner", slug: "moss-runner" }))
+  expect(playtestText(messages.texts, "ruken.io", { game: "Leaf Jump", slug: "leaf-jump" })).toBe("Ruken: You're in the Leaf Jump playtest. ruken.io/g/leaf-jump Reply STOP to stop.");
+  expect(extraText(messages.texts, "ruken.io", { maker: "Pixel Fern", extra: "Frog Island", game: "Moss Runner", slug: "moss-runner" }))
     .toBe("Ruken: Pixel Fern added Frog Island to Moss Runner. ruken.io/g/moss-runner Reply STOP to stop.");
-  expect(wishlistText("ruken.io", { game: "Neon Drift", slug: "neon-drift" })).toBe("Ruken: Neon Drift from your wishlist is out. ruken.io/g/neon-drift Reply STOP to stop.");
-  expect(answerText("ruken.io")).toBe("Ruken: A person at Ruken answered you. ruken.io/inbox Reply STOP to stop.");
+  expect(wishlistText(messages.texts, "ruken.io", { game: "Neon Drift", slug: "neon-drift" })).toBe("Ruken: Neon Drift from your wishlist is out. ruken.io/g/neon-drift Reply STOP to stop.");
+  expect(answerText(messages.texts, "ruken.io")).toBe("Ruken: A person at Ruken answered you. ruken.io/inbox Reply STOP to stop.");
 });
 
 it("fits one text however long the names are, and never cuts the link or how to stop", () => {
   const long = "A very long name that goes on and on ".repeat(3).trim(), slug = "a-slug-that-is-about-forty-letters-long";
-  for (const text of [playtestText("ruken.io", { game: long, slug }), wishlistText("ruken.io", { game: long, slug }), extraText("ruken.io", { maker: long, extra: long, game: long, slug })]) {
+  for (const text of [playtestText(messages.texts, "ruken.io", { game: long, slug }), wishlistText(messages.texts, "ruken.io", { game: long, slug }), extraText(messages.texts, "ruken.io", { maker: long, extra: long, game: long, slug })]) {
     expect(text.length).toBeLessThanOrEqual(160);
     expect(text).toEndWith(` ruken.io/g/${slug} Reply STOP to stop.`);
     expect(text).toContain("...");
   }
+});
+
+it("gives an English text one part, also where a name in it needs the wider letters", () => {
+  const text = extraText(messages.texts, "ruken.io", { maker: "Zo\u00eb \u{1f3ae}", extra: "Frog Island and the Lost Temple", game: "Moss", slug: "moss" });
+  expect(text.length).toBeLessThanOrEqual(70);
+  expect(text).toEndWith(" ruken.io/g/moss Reply STOP to stop.");
 });
 
 it("is day from 9:00 until 20:00 where the person is, through the clock changes", () => {

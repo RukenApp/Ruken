@@ -1,5 +1,6 @@
 import { canList, type ListAge } from "./list-age.ts";
 import { ladderFolderOf } from "../games/games.ts";
+import { asked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import type { FeedRepository, Found, Maker } from "./ports.ts";
 
@@ -67,11 +68,10 @@ function inOrder<T extends { name: string; slug: string } | { name: string; hand
     .map(({ item }) => item);
 }
 
-const kindWords: Record<string, string> = pickMakerWords("en").questions.kinds;
-
-/** Whether `wanted` is the whole word for one of these genres or moods, as the game page's chips and Studio say it. */
+/** Whether `wanted` is the whole word for one of these genres or moods, as the game page's chips and Studio say it, or the English one. */
 function isKind(kinds: readonly string[] = [], wanted: string) {
-  return kinds.some(kind => plainWords(kindWords[kind] ?? kind) === wanted);
+  const said: Record<string, string>[] = [asked(), "en"].map(language => pickMakerWords(language).questions.kinds);
+  return kinds.some(kind => said.some(words => plainWords(words[kind] ?? kind) === wanted));
 }
 
 export function createSearch(deps: SearchDeps) {

@@ -1,4 +1,5 @@
 import { socialSiteOf } from "./social.ts";
+import { asked } from "../../lib/words/asked.ts";
 import { pickProfileWords, type ProfileWords } from "../../lib/words/profiles/index.ts";
 
 // The rules for a link on a maker's page. Pure, so the form, the service and the tests all say the same thing.
@@ -37,14 +38,14 @@ export function cleanLinkUrl(raw: string): string | null {
   return address !== null && address.length <= LINK_URL_MAX ? address : null;
 }
 
-export function linkTitleProblem(raw: string, words = pickProfileWords().makerPage): string | null {
+export function linkTitleProblem(raw: string, words = pickProfileWords(asked()).makerPage): string | null {
   const title = raw.trim();
   if (!title || title.includes("\0")) return words.title;
   return title.length > LINK_TITLE_MAX ? words.titleLong : null;
 }
 
 /** What is wrong with a link a maker typed, in a person's words, or null when it is fine. First problem found wins. */
-export function linkProblem(input: { title: string; url: string }, words = pickProfileWords().makerPage): string | null {
+export function linkProblem(input: { title: string; url: string }, words = pickProfileWords(asked()).makerPage): string | null {
   const problem = linkTitleProblem(input.title, words);
   if (problem) return problem;
   // Measured twice: as typed (so a huge paste is refused before it is parsed) and as kept (a short address with
@@ -68,7 +69,7 @@ const SITE_NAMES: ReadonlyMap<string, keyof ProfileWords["makerPage"]["sites"]> 
 ]);
 
 /** Where a game somewhere else lives, using the site name or the address itself. */
-export function siteNameOf(url: string, sites = pickProfileWords().makerPage.sites): string {
+export function siteNameOf(url: string, sites = pickProfileWords(asked()).makerPage.sites): string {
   let host: string;
   try {
     host = new URL(url).hostname;
@@ -102,7 +103,7 @@ export interface LinkInput {
   kind: "link" | "game_elsewhere" | "social";
 }
 
-export function readLink(input: LinkInput, words = pickProfileWords().makerPage): LinkInput | { problem: string } {
+export function readLink(input: LinkInput, words = pickProfileWords(asked()).makerPage): LinkInput | { problem: string } {
   if (!["link", "game_elsewhere", "social"].includes(input.kind)) return { problem: words.kind };
   const problem = linkProblem(input, words);
   const url = cleanLinkUrl(input.url);

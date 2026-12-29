@@ -2,6 +2,7 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 import { servedTypeFor } from "../../lib/files/content-types.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { zipEntries, ZipError, type ZipEntry } from "../../lib/files/zip.ts";
+import { asked, inAsked } from "../../lib/words/asked.ts";
 import { pickMakerWords } from "../../lib/words/maker/index.ts";
 import { pickVersionWords } from "../../lib/words/versions/index.ts";
 import { GameError, mergedAnswers, type Held, type MakerGame } from "../games/games.ts";
@@ -11,7 +12,7 @@ import type { GameFile, GameFilesRepository, Pull, Target } from "./ports.ts";
 import { fileScanner, flagsOf } from "./scan.ts";
 import type { Upload } from "./uploads.ts";
 
-const { gameFiles: w } = pickMakerWords("en"), { zip } = pickVersionWords("en");
+const w = inAsked(language => pickMakerWords(language).gameFiles), zip = inAsked(language => pickVersionWords(language).zip);
 const refused = (problem: string) => new GameError(problem, 400, "files");
 /** Files are written a few at a time, and one up to this size is held in memory, so a write that fails for a moment is tried again. */
 const TOGETHER = 4, BUFFER_LIMIT = 8_000_000;
@@ -123,7 +124,7 @@ export function landZip({ files, repository, clock = systemClock }: Deps, game: 
 export async function copyFiles({ files, repository, clock = systemClock }: Deps, game: Game & Pick<MakerGame, "pendingPullId" | "livePullId" | "newestPullId">, send = false) {
   const target = targetOf(game, send), from = game.pendingPullId ?? game.livePullId ?? game.newestPullId;
   const was = from && await repository.scanned(from);
-  if (!was) throw refused(pickMakerWords("en").questions.noPull);
+  if (!was) throw refused(pickMakerWords(asked()).questions.noPull);
   const { connectHosts, scan, ...facts } = was;
   if (connectHosts.join() === target.connectHosts.join()) {
     await repository.rescan(from, flagsOf(scan, target));
