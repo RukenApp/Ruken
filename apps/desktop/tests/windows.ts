@@ -30,8 +30,13 @@ const app = join(process.env.LOCALAPPDATA!, "Ruken/ruken-desktop.exe");
 assert(existsSync(app), "the app isn't where the installer puts it");
 console.log("installed", app);
 
+// WebView2 reads its arguments from here too, and an app started by an administrator, as on GitHub, may not take them from the environment.
+const ARGUMENTS = `--remote-debugging-port=${PORT} --autoplay-policy=no-user-gesture-required`;
+const policy = spawnSync("reg", ["add", "HKLM\\Software\\Policies\\Microsoft\\Edge\\WebView2\\AdditionalBrowserArguments", "/v", "ruken-desktop.exe", "/t", "REG_SZ", "/d", ARGUMENTS, "/f"], { stdio: "inherit" });
+assert.equal(policy.status, 0);
+
 const start = (...args: string[]) => spawn(app, args, {
-  stdio: "inherit", env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT} --autoplay-policy=no-user-gesture-required` },
+  stdio: "inherit", env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: ARGUMENTS },
 });
 interface Target { type: string; url: string; webSocketDebuggerUrl: string }
 const pageOf = async () => ((await (await fetch(`http://127.0.0.1:${PORT}/json`)).json()) as Target[]).find(target => target.type === "page");
@@ -55,7 +60,10 @@ async function ask(method: string, params: object = {}) {
 const run = async (expression: string) => ((await ask("Runtime.evaluate", { expression, awaitPromise: true, returnByValue: true })).result as { value: unknown }).value;
 async function picture(name: string) {
   writeFileSync(join(pictures, name + ".png"), Buffer.from((await ask("Page.captureScreenshot", { format: "png" })).data as string, "base64"));
-  // The whole screen too, with the window's own frame.
+  screen(name);
+}
+/** The whole screen, with the window's own frame. */
+function screen(name: string) {
   spawnSync("powershell", ["-NoProfile", "-Command", `Add-Type -AssemblyName System.Windows.Forms,System.Drawing; $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen($b.Location,[System.Drawing.Point]::Empty,$b.Size); $i.Save('${join(pictures, name + "-screen.png")}')`], { stdio: "inherit" });
 }
 const at = (path: string) => until("the page " + path, async () => (await run("location.pathname")) === path && (await run("document.readyState")) === "complete");
@@ -91,6 +99,10 @@ try {
   const key = spawnSync("reg", ["query", "HKCU\\Software\\Classes\\ruken\\shell\\open\\command", "/ve"], { encoding: "utf8" });
   assert.match(key.stdout, /ruken-desktop\.exe/i, "Windows doesn't know ruken:// links");
   console.log("all of it works");
+} catch (error) {
+  screen("failed");
+  spawnSync("powershell", ["-NoProfile", "-Command", "Get-CimInstance Win32_Process | Where-Object Name -match 'ruken|webview' | Select-Object Name,CommandLine | Format-List"], { stdio: "inherit" });
+  throw error;
 } finally {
   if (!ended) spawnSync("taskkill", ["/pid", String(first.pid), "/t", "/f"]);
 }
