@@ -251,7 +251,9 @@ it("says what a game sells in the player's language, over the game too, and in E
   const says = { name: "Pass de la saison 2", in: "fr" };
   expect(await over("fr-CA,en;q=0.5")).toMatchObject(says);
   expect(await over("en", "fr")).toMatchObject(says);
-  const page = async () => (await storeLoad({ url: new URL("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game: await gamePage(slug, viewer), languages: ["fr"] }),
+  // Ruken's own words stay English, which is all it has.
+  const page = async () => (await storeLoad({ url: new URL("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game: await gamePage(slug, viewer), languages: ["en"] }),
+    request: new Request("https://ruken.test/g/" + slug, { headers: { "accept-language": "fr" } }), cookies: { get: () => undefined },
     locals: { viewer, root: { auth: { production: false } } } } as never) as { store: object }).store;
   expect(await page()).toMatchObject({ pass: says });
   const english = await over("en");
