@@ -9,8 +9,12 @@ const network = document.querySelector("#network");
 const all = JSON.parse(document.querySelector("#words").textContent);
 /** A language and the letters it is written in, as src/lib/words/languages.ts matches them. */
 const written = (tag) => {
-  const { language, script } = new Intl.Locale(tag).maximize();
-  return `${language}-${script}`;
+  try {
+    const { language, script } = new Intl.Locale(tag).maximize();
+    return `${language}-${script}`;
+  } catch {
+    return null; // a phone may say one that isn't a language's proper name
+  }
 };
 const have = Object.keys(all);
 const language = navigator.languages.map(tag => have.find(one => one === tag) ?? have.find(one => written(one) === written(tag))).find(Boolean) ?? "en";
