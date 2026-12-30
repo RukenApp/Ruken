@@ -16,17 +16,37 @@ const DAY = 86400_000;
 
 /** Someone on staff, and a signed-in member with a page of their own to decide about. */
 async function decider(page: Page, info: TestInfo, area: string, job: "lead" | "checker") {
-  const staff = await settingsFixture(page, info, area), { db, id } = staff;
+  const staff = await settingsFixture(page, info, area),
+    { db, id } = staff;
   await passStaffDoor(db, page.context(), id, { id: staff.sessionId }, job);
-  const member = "b" + crypto.randomUUID().replaceAll("-", "").slice(0, 23), token = crypto.randomUUID();
-  await db.user.create({ data: { id: member, name: "Robin", email: member + "@test.ruken.invalid", adultOn: new Date("2020-01-01"),
-    sessions: { create: { token, expiresAt: new Date(Date.now() + 3600_000) } } } });
-  return { db, id, member,
+  const member = "b" + crypto.randomUUID().replaceAll("-", "").slice(0, 23),
+    token = crypto.randomUUID();
+  await db.user.create({
+    data: {
+      id: member,
+      name: "Robin",
+      email: member + "@test.ruken.invalid",
+      adultOn: new Date("2020-01-01"),
+      sessions: { create: { token, expiresAt: new Date(Date.now() + 3600_000) } },
+    },
+  });
+  return {
+    db,
+    id,
+    member,
     /** The member's own browser. */
     async theirs() {
-      const context = await page.context().browser()!.newContext({ baseURL: info.project.use.baseURL, viewport: page.viewportSize() });
-      await context.addCookies([{ name: "rk_session", url: info.project.use.baseURL!,
-        value: encodeURIComponent(token + "." + createHmac("sha256", secret).update(token).digest("base64")) }]);
+      const context = await page
+        .context()
+        .browser()!
+        .newContext({ baseURL: info.project.use.baseURL, viewport: page.viewportSize() });
+      await context.addCookies([
+        {
+          name: "rk_session",
+          url: info.project.use.baseURL!,
+          value: encodeURIComponent(token + "." + createHmac("sha256", secret).update(token).digest("base64")),
+        },
+      ]);
       return context.newPage();
     },
     async finish() {
@@ -48,7 +68,8 @@ async function forget(db: Awaited<ReturnType<typeof settingsFixture>>["db"], use
 
 test("a second strike pauses the account", async ({ page }, info) => {
   const { db, member, theirs, finish } = await decider(page, info, "215", "checker");
-  const card = page.getByRole("dialog", { name: "Give Robin a strike?" }), give = card.getByRole("button", { name: "Give a strike" });
+  const card = page.getByRole("dialog", { name: "Give Robin a strike?" }),
+    give = card.getByRole("button", { name: "Give a strike" });
   try {
     await plugInPad(page);
     await openApp(page, "/staff/accounts/" + member);
@@ -73,7 +94,14 @@ test("a second strike pauses the account", async ({ page }, info) => {
     await page.keyboard.press("Space");
     await expect(card.getByRole("alert")).toHaveCount(0);
     // The strike arrives and its answer is lost: pressing again is still one strike.
-    await page.route("**/standing", async route => { await route.fetch(); await route.abort(); }, { times: 1 });
+    await page.route(
+      "**/standing",
+      async route => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
     await give.focus();
     await page.keyboard.press("Enter");
     await waitForState(call(page), "failed");
@@ -115,14 +143,27 @@ test("a second strike pauses the account", async ({ page }, info) => {
     await expect(them.locator("[data-held]")).toContainText(`Until ${day(until!)}.`);
     await expect(them.locator("[data-held]")).toContainText("Going after someone");
     await them.context().close();
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a paused member sees only the paused page", async ({ page }, info) => {
   const { db, id, sessionId, finish } = await settingsFixture(page, info, "204");
-  const held = page.locator("[data-held]"), until = new Date(Date.now() + 7 * DAY);
+  const held = page.locator("[data-held]"),
+    until = new Date(Date.now() + 7 * DAY);
   try {
-    await db.accountHold.create({ data: { id: crypto.randomUUID(), userId: id, kind: "days", reason: "copied", fromAt: new Date(), until, madeById: id } });
+    await db.accountHold.create({
+      data: {
+        id: crypto.randomUUID(),
+        userId: id,
+        kind: "days",
+        reason: "copied",
+        fromAt: new Date(),
+        until,
+        madeById: id,
+      },
+    });
     await plugInPad(page);
     await presetConsent(page);
     for (const path of ["/feed", "/me", "/settings", "/inbox", "/make", "/staff", "/g/test-orbit-hop"]) {
@@ -174,11 +215,23 @@ test("a paused member sees only the paused page", async ({ page }, info) => {
 });
 
 test("a paused member deletes their account, and keeping it leaves the pause as it was", async ({ page }, info) => {
-  const { db, id, sessionId, finish } = await settingsFixture(page, info, "206"), w = words.settings;
-  const card = page.getByRole("dialog", { name: w.question }), ask = page.locator("[data-held]").getByRole("button", { name: w.delete });
+  const { db, id, sessionId, finish } = await settingsFixture(page, info, "206"),
+    w = words.settings;
+  const card = page.getByRole("dialog", { name: w.question }),
+    ask = page.locator("[data-held]").getByRole("button", { name: w.delete });
   const status = async () => (await db.user.findUniqueOrThrow({ where: { id } })).status;
   try {
-    await db.accountHold.create({ data: { id: crypto.randomUUID(), userId: id, kind: "days", reason: "copied", fromAt: new Date(), until: new Date(Date.now() + 7 * DAY), madeById: id } });
+    await db.accountHold.create({
+      data: {
+        id: crypto.randomUUID(),
+        userId: id,
+        kind: "days",
+        reason: "copied",
+        fromAt: new Date(),
+        until: new Date(Date.now() + 7 * DAY),
+        madeById: id,
+      },
+    });
     await presetConsent(page);
     await page.goto("/held");
     await waitForState(pageRoot(page), "ready");
@@ -204,7 +257,10 @@ test("a paused member deletes their account, and keeping it leaves the pause as 
     await page.getByRole("button", { name: w.keep }).click();
     await expect(page).toHaveURL("/held");
     await expect(page.locator("[data-held]")).toContainText("Copying someone else's work");
-    expect([await status(), await db.accountHold.count({ where: { userId: id, liftedAt: null } })]).toEqual(["active", 1]);
+    expect([await status(), await db.accountHold.count({ where: { userId: id, liftedAt: null } })]).toEqual([
+      "active",
+      1,
+    ]);
   } finally {
     await forget(db, id);
     await finish();
@@ -212,10 +268,26 @@ test("a paused member deletes their account, and keeping it leaves the pause as 
 });
 
 test("a page open since before the pause goes to the paused page when it is saved", async ({ page }, info) => {
-  const { db, id, finish } = await settingsFixture(page, info, "207"), editor = page.locator("[data-editor]");
-  const pause = () => db.accountHold.create({ data: { id: crypto.randomUUID(), userId: id, kind: "days", reason: "copied", fromAt: new Date(), until: new Date(Date.now() + 7 * DAY), madeById: id } });
+  const { db, id, finish } = await settingsFixture(page, info, "207"),
+    editor = page.locator("[data-editor]");
+  const pause = () =>
+    db.accountHold.create({
+      data: {
+        id: crypto.randomUUID(),
+        userId: id,
+        kind: "days",
+        reason: "copied",
+        fromAt: new Date(),
+        until: new Date(Date.now() + 7 * DAY),
+        madeById: id,
+      },
+    });
   try {
-    await db.makerPage.upsert({ where: { userId: id }, update: {}, create: { userId: id, name: "Fern", handle: "fern-" + id.slice(0, 8) } });
+    await db.makerPage.upsert({
+      where: { userId: id },
+      update: {},
+      create: { userId: id, name: "Fern", handle: "fern-" + id.slice(0, 8) },
+    });
     await openApp(page, "/make/page/about");
     await waitForState(editor, "rest");
     await editor.getByRole("textbox").fill("Not while paused.");
@@ -243,14 +315,24 @@ test("a page open since before the pause goes to the paused page when it is save
 
 test("a card left open shows what someone else did, and the next press is about that", async ({ page }, info) => {
   const { db, id, member, finish } = await decider(page, info, "205", "lead");
-  const strike = page.getByRole("dialog", { name: "Give Robin a strike?" }), give = strike.getByRole("button", { name: "Give a strike" });
+  const strike = page.getByRole("dialog", { name: "Give Robin a strike?" }),
+    give = strike.getByRole("button", { name: "Give a strike" });
   const changed = "Someone changed this while you had it open.";
   try {
     await openApp(page, "/staff/accounts/" + member);
     await call(page).getByRole("button", { name: "Give a strike" }).click();
     await expect(strike.locator("[aria-current=step]")).toContainText("Warning");
     await strike.getByRole("radio", { name: "Mean or hateful" }).click();
-    await db.accountStrike.create({ data: { id: crypto.randomUUID(), userId: member, reason: "scam", givenAt: new Date(), fadesAt: new Date(Date.now() + 365 * DAY), givenById: id } });
+    await db.accountStrike.create({
+      data: {
+        id: crypto.randomUUID(),
+        userId: member,
+        reason: "scam",
+        givenAt: new Date(),
+        fadesAt: new Date(Date.now() + 365 * DAY),
+        givenById: id,
+      },
+    });
     await give.click();
     await expect(strike.getByRole("alert")).toContainText(changed);
     await expect(strike.locator("[aria-current=step]")).toContainText("7 days off");
@@ -261,10 +343,20 @@ test("a card left open shows what someone else did, and the next press is about 
 
     // A second suspension arrives while the card asks about one.
     await call(page).getByRole("button", { name: "Lift it" }).click();
-    const one = page.getByRole("dialog", { name: "Lift this suspension?" }), both = page.getByRole("dialog", { name: "Lift 2 suspensions?" });
+    const one = page.getByRole("dialog", { name: "Lift this suspension?" }),
+      both = page.getByRole("dialog", { name: "Lift 2 suspensions?" });
     await one.getByRole("textbox").fill("A mix-up.");
-    await db.accountHold.create({ data: { id: crypto.randomUUID(), userId: member, kind: "days", reason: "copied",
-      fromAt: new Date(), until: new Date(Date.now() + 30 * DAY), madeById: id } });
+    await db.accountHold.create({
+      data: {
+        id: crypto.randomUUID(),
+        userId: member,
+        kind: "days",
+        reason: "copied",
+        fromAt: new Date(),
+        until: new Date(Date.now() + 30 * DAY),
+        madeById: id,
+      },
+    });
     await one.getByRole("button", { name: "Lift it" }).click();
     await expect(both.getByRole("alert")).toContainText(changed);
     await expect(both).toContainText("Copied from someone else");
@@ -274,25 +366,34 @@ test("a card left open shows what someone else did, and the next press is about 
     await both.getByRole("button", { name: "Lift them all" }).click();
     await waitForState(call(page), "done");
     expect(await db.accountHold.count({ where: { userId: member, liftedAt: null } })).toBe(0);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a press holds while the line about the last one arrives", async ({ page }, info) => {
   const { member, finish } = await decider(page, info, "868", "lead");
-  const suspending = page.getByRole("dialog", { name: "Suspend Robin?" }), lift = call(page).getByRole("button", { name: "Lift it" });
+  const suspending = page.getByRole("dialog", { name: "Suspend Robin?" }),
+    lift = call(page).getByRole("button", { name: "Lift it" });
   // Its tile, because a button shrinks a little while it is held.
   const inPage = () => call(page).evaluate(tile => Math.round(tile.getBoundingClientRect().top + scrollY));
   let arrive = () => {};
-  const pressed = new Promise<void>(done => { arrive = done; });
+  const pressed = new Promise<void>(done => {
+    arrive = done;
+  });
   try {
-    await page.route("**/happened", async route => { await pressed; await route.continue(); });
+    await page.route("**/happened", async route => {
+      await pressed;
+      await route.continue();
+    });
     await openApp(page, "/staff/accounts/" + member);
     await call(page).getByRole("button", { name: "Suspend" }).click();
     await suspending.getByRole("radio", { name: "Mean or hateful" }).click();
     await suspending.getByRole("button", { name: "Suspend" }).click();
     await waitForState(call(page), "done");
     await lift.scrollIntoViewIfNeeded();
-    const before = await inPage(), at = (await lift.boundingBox())!;
+    const before = await inPage(),
+      at = (await lift.boundingBox())!;
     await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
     await page.mouse.down();
     arrive();
@@ -338,14 +439,16 @@ test("a hold is lifted", async ({ page }, info) => {
     // Keys lift it, and it asks for a why first.
     await cardGivesFocusBack(page, "Lift it");
     await page.keyboard.press("Enter");
-    const lifting = page.getByRole("dialog", { name: "Lift this suspension?" }), lift = lifting.getByRole("button", { name: "Lift it" });
+    const lifting = page.getByRole("dialog", { name: "Lift this suspension?" }),
+      lift = lifting.getByRole("button", { name: "Lift it" });
     await pageHasSettled(page, "dialog[open]");
     await checkPage(page);
     await lift.focus();
     await page.keyboard.press("Enter");
     await expect(lifting.getByRole("alert")).toBeVisible();
     // The pad alone from here, with Ruken's own keyboard.
-    const why = lifting.getByRole("textbox"), keys = page.getByRole("group", { name: "Keyboard" });
+    const why = lifting.getByRole("textbox"),
+      keys = page.getByRole("group", { name: "Keyboard" });
     await walkTo(page, why);
     await pressPad(page, PAD.a);
     await expect(keys.getByRole("button", { name: "e", exact: true })).toBeFocused();
@@ -364,7 +467,9 @@ test("a hold is lifted", async ({ page }, info) => {
     await expect(call(page).getByRole("button", { name: "Give a strike" })).toBeFocused();
     await expect(call(page).getByRole("button", { name: "Suspend" })).toBeVisible();
     await expect(strikes(page)).toContainText("Lifted");
-    expect(await db.staffRecord.findMany({ where: { subjectId: member, action: "account.lift" }, select: { why: true } })).toEqual([{ why: "we" }]);
+    expect(
+      await db.staffRecord.findMany({ where: { subjectId: member, action: "account.lift" }, select: { why: true } }),
+    ).toEqual([{ why: "we" }]);
 
     // The member never signed in again: the same session opens the feed.
     await them.goto("/feed");
@@ -372,5 +477,7 @@ test("a hold is lifted", async ({ page }, info) => {
     await them.context().close();
     await openApp(page, "/staff/accounts/" + member);
     await expect(page.locator(".tile", { hasText: "What happened" })).toContainText("lifted");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

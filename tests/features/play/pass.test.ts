@@ -84,7 +84,7 @@ describe("a play pass", () => {
     expect(checkPass(`v1.${other[1] ?? ""}.${real[2] ?? ""}`, "s", 0)).toBeNull();
   });
 
-  it.each(["", "v1", "v1.a", "v2.a.b", "a.b.c.d", "v1.!!.!!"])("ignores %j", (value) => {
+  it.each(["", "v1", "v1.a", "v2.a.b", "a.b.c.d", "v1.!!.!!"])("ignores %j", value => {
     expect(checkPass(value, "s", 0)).toBeNull();
   });
 
@@ -108,14 +108,7 @@ describe("a play pass", () => {
       "six servers",
       {
         ...GOOD,
-        c: [
-          "a.example.com",
-          "b.example.com",
-          "c.example.com",
-          "d.example.com",
-          "e.example.com",
-          "f.example.com",
-        ],
+        c: ["a.example.com", "b.example.com", "c.example.com", "d.example.com", "e.example.com", "f.example.com"],
       },
     ],
     ["a server that is not a name", { ...GOOD, c: ["not a host"] }],

@@ -11,8 +11,16 @@ import { setTimeout as delay } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { versionsFor } from "../cloudflare/encoder/ladder.ts";
-import { encoderOver, factsKeyOf, isClipKey, ladderFolderOf, makeLadder, recordLadder,
-  type Encoder, type LadderRepository } from "../src/features/games/ladders.ts";
+import {
+  encoderOver,
+  factsKeyOf,
+  isClipKey,
+  ladderFolderOf,
+  makeLadder,
+  recordLadder,
+  type Encoder,
+  type LadderRepository,
+} from "../src/features/games/ladders.ts";
 import { checkFolderPrefix, type FileStore } from "../src/lib/files/store.ts";
 import { slashed } from "./paths.ts";
 import { checkTarget, PREVIEW_BUCKET, TEST_EMAIL_DOMAIN } from "./seed-preview.ts";
@@ -40,10 +48,21 @@ function requireSafe(ok: unknown): asserts ok {
 function options(args: string[], env: Env) {
   const flag = { type: "boolean" } as const;
   const value = { type: "string" } as const;
-  const { positionals, values: v } = parseArgs({ args, allowPositionals: true, options: {
-    write: flag, delete: flag, production: flag, preview: flag, "owner-approved": value,
-    "plan-file": value, "media-base": value, folder: value, bucket: value,
-  } });
+  const { positionals, values: v } = parseArgs({
+    args,
+    allowPositionals: true,
+    options: {
+      write: flag,
+      delete: flag,
+      production: flag,
+      preview: flag,
+      "owner-approved": value,
+      "plan-file": value,
+      "media-base": value,
+      folder: value,
+      bucket: value,
+    },
+  });
   const [step] = positionals;
   requireSafe(positionals.length === 1 && step && ["plan", "encode", "verify", "clean-hls"].includes(step));
   requireSafe(Boolean(v.write) === (step === "encode") && Boolean(v.delete) === (step === "clean-hls"));
@@ -51,22 +70,33 @@ function options(args: string[], env: Env) {
   const bucket = v.bucket ?? env.R2_BUCKET;
   const approval = v["owner-approved"];
   if (v.production) {
-    requireSafe(!v.preview && env.GITHUB_ACTIONS !== "true" && bucket === "ruken-games" &&
-      approval && /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(approval) &&
-      new Date(approval).toISOString() === approval.replace("Z", ".000Z"));
+    requireSafe(
+      !v.preview &&
+        env.GITHUB_ACTIONS !== "true" &&
+        bucket === "ruken-games" &&
+        approval &&
+        /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$/.test(approval) &&
+        new Date(approval).toISOString() === approval.replace("Z", ".000Z"),
+    );
   } else requireSafe(!approval && (!bucket || bucket === PREVIEW_BUCKET));
 
   const target = checkTarget(env);
   const database = env.DIRECT_DATABASE_URL ?? env.DATABASE_URL;
   requireSafe(database && (!env.DATABASE_URL || database === env.DATABASE_URL));
   const address = new URL(database);
-  requireSafe(["postgres:", "postgresql:"].includes(address.protocol) &&
-    [...address.searchParams.keys()].every(k => ["sslmode", "channel_binding", "schema"].includes(k)));
+  requireSafe(
+    ["postgres:", "postgresql:"].includes(address.protocol) &&
+      [...address.searchParams.keys()].every(k => ["sslmode", "channel_binding", "schema"].includes(k)),
+  );
   if (target.ok && target.local) {
     requireSafe(v.folder && !bucket && !v.production && !v.preview);
   } else {
-    requireSafe(!v.folder && address.hostname.endsWith(".neon.tech") && env.CLOUDFLARE_API_TOKEN &&
-      /^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID ?? ""));
+    requireSafe(
+      !v.folder &&
+        address.hostname.endsWith(".neon.tech") &&
+        env.CLOUDFLARE_API_TOKEN &&
+        /^[a-f0-9]{32}$/.test(env.CLOUDFLARE_ACCOUNT_ID ?? ""),
+    );
     if (v.production) {
       requireSafe(address.hostname.toLowerCase() !== env.PREVIEW_DATABASE_HOST?.trim().toLowerCase());
     } else {
@@ -77,11 +107,22 @@ function options(args: string[], env: Env) {
   const media = v["media-base"];
   if (media !== undefined) {
     const url = new URL(media);
-    requireSafe(!url.username && !url.password && (url.protocol === "https:" ||
-      (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))));
+    requireSafe(
+      !url.username &&
+        !url.password &&
+        (url.protocol === "https:" ||
+          (url.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname))),
+    );
   }
-  return { step, url: database, production: v.production, folder: v.folder, bucket, media,
-    plan: resolve(v["plan-file"] ?? join(tmpdir(), "ruken-reencode-plan.json")) };
+  return {
+    step,
+    url: database,
+    production: v.production,
+    folder: v.folder,
+    bucket,
+    media,
+    plan: resolve(v["plan-file"] ?? join(tmpdir(), "ruken-reencode-plan.json")),
+  };
 }
 
 async function connect(url: string): Promise<Session> {
@@ -94,7 +135,10 @@ async function connect(url: string): Promise<Session> {
       const select = { key: true, encodedAt: true, ladder: true, width: true, height: true, durationMs: true } as const;
       return [
         ...(await db.gameClip.findMany({ select })).map(row => ({ ...row, table: "GameClip" as const })),
-        ...(await db.gameHeldClip.findMany({ select: { key: true } })).map(row => ({ ...row, table: "GameHeldClip" as const })),
+        ...(await db.gameHeldClip.findMany({ select: { key: true } })).map(row => ({
+          ...row,
+          table: "GameHeldClip" as const,
+        })),
       ];
     },
     async updateGameClip(key, data) {
@@ -105,7 +149,9 @@ async function connect(url: string): Promise<Session> {
 }
 
 function safeKey(key: string) {
-  requireSafe(key.startsWith("clips/") && key.split("/").every(part => /^[\w.-]+$/.test(part) && part !== "." && part !== ".."));
+  requireSafe(
+    key.startsWith("clips/") && key.split("/").every(part => /^[\w.-]+$/.test(part) && part !== "." && part !== ".."),
+  );
   return key;
 }
 
@@ -117,7 +163,9 @@ function complete(store: Pick<FileStore, "head" | "get" | "put" | "delete" | "li
       requireSafe(bytes.length === size);
       await store.put(key, bytes);
     },
-    async hasAny(prefix) { return (await store.list(prefix)).length > 0; },
+    async hasAny(prefix) {
+      return (await store.list(prefix)).length > 0;
+    },
     async deleteAll(prefix) {
       checkFolderPrefix(prefix);
       const keys = await store.list(prefix);
@@ -140,24 +188,31 @@ export function folderStore(root: string): FileStore {
   return complete({
     async head(key) {
       const info = await stat(path(key)).catch(missing);
-      return info && { size: info.size, etag: '"' + info.mtimeMs + '-' + info.size + '"' };
+      return info && { size: info.size, etag: '"' + info.mtimeMs + "-" + info.size + '"' };
     },
     async get(key, range) {
       const file = await this.head(key);
       if (!file) return null;
       const data = await readFile(path(key));
-      return { file, body: new Response(range ? data.subarray(range.offset, range.offset + range.length) : data).body! };
+      return {
+        file,
+        body: new Response(range ? data.subarray(range.offset, range.offset + range.length) : data).body!,
+      };
     },
     async put(key, bytes) {
       await mkdir(dirname(path(key)), { recursive: true });
       await writeFile(path(key), bytes);
     },
-    async delete(key) { await rm(path(key), { force: true }); },
+    async delete(key) {
+      await rm(path(key), { force: true });
+    },
     async list(prefix) {
       checkFolderPrefix(prefix);
       const dir = prefix === "clips/" ? join(root, "clips") : path(prefix.slice(0, -1));
       const entries = await readdir(dir, { recursive: true, withFileTypes: true }).catch(missing);
-      return (entries ?? []).filter(e => e.isFile()).map(e => prefix + slashed(join(e.parentPath, e.name).slice(dir.length + 1)));
+      return (entries ?? [])
+        .filter(e => e.isFile())
+        .map(e => prefix + slashed(join(e.parentPath, e.name).slice(dir.length + 1)));
     },
   });
 }
@@ -165,8 +220,11 @@ export function folderStore(root: string): FileStore {
 export function r2Store(bucket: string, env: Env, http: typeof fetch = fetch): FileStore {
   const base = `https://api.cloudflare.com/client/v4/accounts/${env.CLOUDFLARE_ACCOUNT_ID}/r2/buckets/${bucket}/objects`;
   async function request(path: string, init: RequestInit = {}) {
-    const res = await http(base + path, { ...init, redirect: "error",
-      headers: { Authorization: "Bearer " + env.CLOUDFLARE_API_TOKEN, ...init.headers } });
+    const res = await http(base + path, {
+      ...init,
+      redirect: "error",
+      headers: { Authorization: "Bearer " + env.CLOUDFLARE_API_TOKEN, ...init.headers },
+    });
     requireSafe(res.ok);
     return res;
   }
@@ -175,13 +233,21 @@ export function r2Store(bucket: string, env: Env, http: typeof fetch = fetch): F
     const query = new URLSearchParams({ prefix, per_page: "1000" });
     const seen = new Set<string>();
     for (;;) {
-      const page = await (await request("?" + query)).json() as {
-        success: boolean; result: typeof result; result_info?: { is_truncated?: boolean; cursor?: string };
+      const page = (await (await request("?" + query)).json()) as {
+        success: boolean;
+        result: typeof result;
+        result_info?: { is_truncated?: boolean; cursor?: string };
       };
       requireSafe(page && typeof page === "object" && page.success === true && Array.isArray(page.result));
       for (const entry of page.result) {
-        requireSafe(entry && typeof entry === "object" && typeof entry.key === "string" &&
-          Number.isSafeInteger(entry.size) && entry.size >= 0 && typeof entry.etag === "string");
+        requireSafe(
+          entry &&
+            typeof entry === "object" &&
+            typeof entry.key === "string" &&
+            Number.isSafeInteger(entry.size) &&
+            entry.size >= 0 &&
+            typeof entry.etag === "string",
+        );
         result.push(entry);
       }
       const truncated = page.result_info?.is_truncated;
@@ -198,20 +264,32 @@ export function r2Store(bucket: string, env: Env, http: typeof fetch = fetch): F
       checkFolderPrefix(prefix);
       return (await objects(prefix)).map(o => o.key);
     },
-    async head(key) { return (await objects(key)).find(o => o.key === key) ?? null; },
+    async head(key) {
+      return (await objects(key)).find(o => o.key === key) ?? null;
+    },
     async get(key, range) {
       const file = await this.head(key);
       if (!file) return null;
-      const res = await request("/" + safeKey(key), range ? {
-        headers: { Range: `bytes=${range.offset}-${range.offset + range.length - 1}` },
-      } : {});
+      const res = await request(
+        "/" + safeKey(key),
+        range
+          ? {
+              headers: { Range: `bytes=${range.offset}-${range.offset + range.length - 1}` },
+            }
+          : {},
+      );
       requireSafe(res.body);
       return { file, body: res.body };
     },
-    async put(key, bytes) { await request("/" + safeKey(key), { method: "PUT", body: new Uint8Array(bytes) }); },
+    async put(key, bytes) {
+      await request("/" + safeKey(key), { method: "PUT", body: new Uint8Array(bytes) });
+    },
     async delete(key) {
-      const res = await http(base + "/" + safeKey(key), { method: "DELETE", redirect: "error",
-        headers: { Authorization: "Bearer " + env.CLOUDFLARE_API_TOKEN } });
+      const res = await http(base + "/" + safeKey(key), {
+        method: "DELETE",
+        redirect: "error",
+        headers: { Authorization: "Bearer " + env.CLOUDFLARE_API_TOKEN },
+      });
       requireSafe(res.ok || res.status === 404);
     },
   });
@@ -224,7 +302,8 @@ let localFfprobe: boolean | undefined;
 function buildEncoderImage(): string {
   if (!encoderImage) {
     const built = execFileSync("docker", ["build", "-q", ENCODER_DIR], {
-      encoding: "utf8", stdio: "pipe",
+      encoding: "utf8",
+      stdio: "pipe",
     }).trim();
     requireSafe(built);
     encoderImage = built;
@@ -245,7 +324,12 @@ export function dockerEncoder() {
         requireSafe(hostPort);
         const base = "http://" + hostPort;
         for (let i = 0; i < 100; i++) {
-          if (await fetch(base + "/health").then(r => r.ok, () => false)) {
+          if (
+            await fetch(base + "/health").then(
+              r => r.ok,
+              () => false,
+            )
+          ) {
             encode = encoderOver({ fetch }, base);
             break;
           }
@@ -266,8 +350,14 @@ export function dockerEncoder() {
 }
 
 function ffprobeJson(bytes: Buffer) {
-  const args = ["-v", "error", "-show_entries",
-    "stream=codec_type,start_pts,start_time,sample_rate:format=start_time", "-of", "json"];
+  const args = [
+    "-v",
+    "error",
+    "-show_entries",
+    "stream=codec_type,start_pts,start_time,sample_rate:format=start_time",
+    "-of",
+    "json",
+  ];
   // ffprobe can exit after reading fast-start metadata, breaking a large stdin write.
   const dir = mkdtempSync(join(tmpdir(), "ruken-probe-"));
   try {
@@ -278,10 +368,24 @@ function ffprobeJson(bytes: Buffer) {
       return JSON.parse(execFileSync("ffprobe", [...args, file], { encoding: "utf8", stdio: "pipe" }));
     }
     const image = buildEncoderImage();
-    return JSON.parse(execFileSync("docker",
-      ["run", "--rm", "--mount", `type=bind,"source=${realpathSync(dir).replaceAll('"', '""')}",target=/probe,readonly`,
-        "--platform", "linux/amd64", image, "ffprobe", ...args, "/probe/clip.mp4"],
-      { encoding: "utf8", stdio: "pipe" }));
+    return JSON.parse(
+      execFileSync(
+        "docker",
+        [
+          "run",
+          "--rm",
+          "--mount",
+          `type=bind,"source=${realpathSync(dir).replaceAll('"', '""')}",target=/probe,readonly`,
+          "--platform",
+          "linux/amd64",
+          image,
+          "ffprobe",
+          ...args,
+          "/probe/clip.mp4",
+        ],
+        { encoding: "utf8", stdio: "pipe" },
+      ),
+    );
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
@@ -293,13 +397,23 @@ export function checkStarts(result: {
 }) {
   const finite = (value: string) => typeof value === "string" && value.trim() !== "" && Number.isFinite(Number(value));
   const video = result.streams.find(s => s.codec_type === "video");
-  requireSafe(finite(result.format.start_time) && Number(result.format.start_time) === 0 &&
-    video && video.start_pts === 0 && finite(video.start_time) && Number(video.start_time) === 0);
+  requireSafe(
+    finite(result.format.start_time) &&
+      Number(result.format.start_time) === 0 &&
+      video &&
+      video.start_pts === 0 &&
+      finite(video.start_time) &&
+      Number(video.start_time) === 0,
+  );
   for (const stream of result.streams) {
     if (stream.codec_type !== "audio") continue;
     const rate = Number(stream.sample_rate);
-    requireSafe(finite(stream.start_time) && Number.isFinite(rate) && rate > 0 &&
-      Math.abs(Number(stream.start_time)) <= 1024 / rate);
+    requireSafe(
+      finite(stream.start_time) &&
+        Number.isFinite(rate) &&
+        rate > 0 &&
+        Math.abs(Number(stream.start_time)) <= 1024 / rate,
+    );
   }
 }
 
@@ -324,15 +438,27 @@ async function verify(files: FileStore, clip: Clip, media: string | undefined, h
   const { key } = clip;
   const mark = await files.get(factsKeyOf(key));
   requireSafe(mark && mark.file.size <= 4096);
-  const { width, height, durationMs, hasAudio, sizes } = await new Response(mark.body).json() as {
-    width: number; height: number; durationMs: number; hasAudio: boolean; sizes: number[];
+  const { width, height, durationMs, hasAudio, sizes } = (await new Response(mark.body).json()) as {
+    width: number;
+    height: number;
+    durationMs: number;
+    hasAudio: boolean;
+    sizes: number[];
   };
-  requireSafe([width, height, durationMs].every(n => Number.isSafeInteger(n) && n > 0) &&
-    typeof hasAudio === "boolean" && Array.isArray(sizes) &&
-    JSON.stringify(sizes) === JSON.stringify(versionsFor(width, height).map(v => v.short)));
+  requireSafe(
+    [width, height, durationMs].every(n => Number.isSafeInteger(n) && n > 0) &&
+      typeof hasAudio === "boolean" &&
+      Array.isArray(sizes) &&
+      JSON.stringify(sizes) === JSON.stringify(versionsFor(width, height).map(v => v.short)),
+  );
   if (clip.table === "GameClip") {
-    requireSafe(clip.encodedAt != null && clip.width === width && clip.height === height &&
-      clip.durationMs === durationMs && JSON.stringify(clip.ladder) === JSON.stringify(sizes));
+    requireSafe(
+      clip.encodedAt != null &&
+        clip.width === width &&
+        clip.height === height &&
+        clip.durationMs === durationMs &&
+        JSON.stringify(clip.ladder) === JSON.stringify(sizes),
+    );
   }
   // Facts list resolutions. Compare each body with its independently stored byte count.
   for (const name of [...sizes.map(size => size + ".mp4"), "poster.jpg"]) {
@@ -347,8 +473,11 @@ async function verify(files: FileStore, clip: Clip, media: string | undefined, h
       const full = await http(url, { redirect: "error" });
       requireSafe(full.status === 200 && bytes.equals(Buffer.from(await full.arrayBuffer())));
       const part = await http(url, { redirect: "error", headers: { Range: "bytes=0-1" } });
-      requireSafe(part.status === 206 && part.headers.get("content-range") === "bytes 0-1/" + bytes.length &&
-        bytes.subarray(0, 2).equals(Buffer.from(await part.arrayBuffer())));
+      requireSafe(
+        part.status === 206 &&
+          part.headers.get("content-range") === "bytes 0-1/" + bytes.length &&
+          bytes.subarray(0, 2).equals(Buffer.from(await part.arrayBuffer())),
+      );
     }
   }
 }
@@ -372,8 +501,9 @@ export async function run(args: string[], env: Env, adapters: Adapters = {}) {
   const db = await (adapters.connect ?? connect)(opts.url);
   const docker = dockerEncoder();
   try {
-    if (!opts.production) requireSafe(await db.realAccounts() === 0);
-    const files = adapters.files ?? (opts.folder ? folderStore(opts.folder) : r2Store(opts.bucket!, env, adapters.http ?? fetch));
+    if (!opts.production) requireSafe((await db.realAccounts()) === 0);
+    const files =
+      adapters.files ?? (opts.folder ? folderStore(opts.folder) : r2Store(opts.bucket!, env, adapters.http ?? fetch));
     const plan = [];
     const seen = new Set<string>();
     for (const clip of await db.clips()) {
@@ -384,11 +514,21 @@ export async function run(args: string[], env: Env, adapters: Adapters = {}) {
       seen.add(prefix);
       const hls = await files.list(prefix);
       for (const name of hls) requireSafe(safeKey(name).startsWith(prefix));
-      plan.push({ ...clip, original: !!await files.head(key), made: !!await files.head(factsKeyOf(key)), hls });
+      plan.push({ ...clip, original: !!(await files.head(key)), made: !!(await files.head(factsKeyOf(key))), hls });
     }
-    const summary = { step: opts.step, clips: plan.length, held: plan.filter(c => c.table === "GameHeldClip").length,
-      missing: plan.filter(c => !c.original).length, existing: plan.filter(c => c.made).length,
-      hls: plan.reduce((sum, c) => sum + c.hls.length, 0), encoded: 0, healed: 0, failed: 0, verified: 0, deleted: 0 };
+    const summary = {
+      step: opts.step,
+      clips: plan.length,
+      held: plan.filter(c => c.table === "GameHeldClip").length,
+      missing: plan.filter(c => !c.original).length,
+      existing: plan.filter(c => c.made).length,
+      hls: plan.reduce((sum, c) => sum + c.hls.length, 0),
+      encoded: 0,
+      healed: 0,
+      failed: 0,
+      verified: 0,
+      deleted: 0,
+    };
     const temp = await mkdtemp(join(parent, ".reencode-"));
     try {
       await writeFile(join(temp, "plan"), JSON.stringify({ summary, clips: plan }, null, 2), { mode: 0o600 });
@@ -398,9 +538,14 @@ export async function run(args: string[], env: Env, adapters: Adapters = {}) {
     }
     for (const clip of plan) {
       if (opts.step === "encode" && !clip.made && clip.original) {
-        const result = await makeLadder({ files, encode: adapters.encode ?? await docker.start(),
-          now: Date.now, log: () => {} }, clip.key);
-        if (result !== "made") { summary.failed++; continue; }
+        const result = await makeLadder(
+          { files, encode: adapters.encode ?? (await docker.start()), now: Date.now, log: () => {} },
+          clip.key,
+        );
+        if (result !== "made") {
+          summary.failed++;
+          continue;
+        }
         if (clip.table === "GameClip") await recordLadder(db, files, clip.key);
         summary.encoded++;
       } else if (opts.step === "encode" && clip.made && clip.table === "GameClip" && !clip.encodedAt) {
@@ -411,7 +556,9 @@ export async function run(args: string[], env: Env, adapters: Adapters = {}) {
         try {
           await verify(files, clip, opts.media, adapters.http ?? fetch);
           summary.verified++;
-        } catch { summary.failed++; }
+        } catch {
+          summary.failed++;
+        }
       }
     }
     if (opts.step === "clean-hls" && summary.verified === plan.length) {
@@ -424,7 +571,11 @@ export async function run(args: string[], env: Env, adapters: Adapters = {}) {
     }
     return summary;
   } finally {
-    try { docker.close(); } finally { await db.close(); }
+    try {
+      docker.close();
+    } finally {
+      await db.close();
+    }
   }
 }
 

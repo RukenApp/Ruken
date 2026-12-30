@@ -62,9 +62,14 @@ afterAll(async () => {
 });
 
 it("isolates the nine enum additions from every other statement", () => {
-  expect(sql(enums).trim().split(/\s*;\s*/)).toEqual([
-    ...["about", "kind", "facts", "pictures", "release", "updates", "page_look"]
-      .map(value => `ALTER TYPE "GamePart" ADD VALUE '${value}'`),
+  expect(
+    sql(enums)
+      .trim()
+      .split(/\s*;\s*/),
+  ).toEqual([
+    ...["about", "kind", "facts", "pictures", "release", "updates", "page_look"].map(
+      value => `ALTER TYPE "GamePart" ADD VALUE '${value}'`,
+    ),
     `ALTER TYPE "PageLinkKind" ADD VALUE 'social'`,
     `ALTER TYPE "ReviewDecision" ADD VALUE 'taken_down'`,
     "",
@@ -86,9 +91,18 @@ it("preserves all Slice 3 rows forward, back and forward and matches Prisma", as
   // Compare the complete schema after rehearsing the Slice 4 rollback.
   for (const folder of readdirSync(migrations).sort())
     if (/^\d/.test(folder) && folder > units.at(-1)!) await db.query(sql(folder));
-  execFileSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"], {
-    env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: connectionString, DIRECT_DATABASE_URL: connectionString },
-  });
+  execFileSync(
+    "pnpm",
+    ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"],
+    {
+      env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        DATABASE_URL: connectionString,
+        DIRECT_DATABASE_URL: connectionString,
+      },
+    },
+  );
 }, 60_000);
 
 it.each(["GameClip", "GameHeldClip"])("refuses to discard a second %s of one shape", async table => {
@@ -103,7 +117,9 @@ it.each(["GameClip", "GameHeldClip"])("refuses to discard a second %s of one sha
 
 async function rejects(table: string, check: string, ...assignments: string[]) {
   for (const assignment of assignments)
-    await expect(db.query(`UPDATE "${table}" SET ${assignment}`)).rejects.toMatchObject({ constraint: `${table}_${check}_check` });
+    await expect(db.query(`UPDATE "${table}" SET ${assignment}`)).rejects.toMatchObject({
+      constraint: `${table}_${check}_check`,
+    });
 }
 
 it("checks game answers, exclusive areas, banner paths and live-only holds", async () => {
@@ -113,7 +129,11 @@ it("checks game answers, exclusive areas, banner paths and live-only holds", asy
       "bannerKey"='pictures/testorbit2/1234567890abcdef.jpg';
     UPDATE "Game" SET "serverAreas"='{eastern_us_canada,australia_new_zealand}', "madeWith"='other';
   `);
-  await rejects("Game", "serverAreas", ...["unknown", "africa,NULL", "anywhere,africa", "anywhere,anywhere"].map(a => `"serverAreas"='{${a}}'`));
+  await rejects(
+    "Game",
+    "serverAreas",
+    ...["unknown", "africa,NULL", "anywhere,africa", "anywhere,anywhere"].map(a => `"serverAreas"='{${a}}'`),
+  );
   await rejects("Game", "goodToKnow", `"goodToKnow"='{unknown}'`, `"goodToKnow"='{NULL}'`);
   await rejects("Game", "madeWith", `"madeWith"='unknown'`);
   await rejects("Game", "contentNote", `"contentNote"=repeat('a',101)`);
@@ -131,7 +151,13 @@ it("keeps the live and held V1 mark rules and requires playsOn", async () => {
   }
   await rejects("Game", "answered", `"playsOn"=NULL`, `"contentMarks"='{}'`);
   await rejects("Game", "marks", `"ageRating"='age_16'`, `"contentMarks"='{none,gore}'`);
-  await rejects("Game", "held", `"heldAgeRating"='age_16'`, `"heldContentMarks"='{}'`, `"heldContentMarks"='{none,drugs}'`);
+  await rejects(
+    "Game",
+    "held",
+    `"heldAgeRating"='age_16'`,
+    `"heldContentMarks"='{}'`,
+    `"heldContentMarks"='{none,drugs}'`,
+  );
   await db.query(`UPDATE "Game" SET "ageRating"='age_16', "contentMarks"='{}', "contentAnswers"='{"fighting":"with_blood"}',
     "heldAgeRating"='age_16', "heldContentMarks"='{}', "heldAnswers"='{"contentAnswers":{"drugs":"drugs"}}'`);
 });
@@ -161,7 +187,8 @@ it("checks held picture positions, dimensions, bytes and keys", async () => {
   `);
   await rejects("GameHeldPicture", "position", "position=-1", "position=10");
   await rejects("GameHeldPicture", "key", `key='pictures/testorbit2/1234.png'`);
-  for (const field of ["width", "height", "bytes"]) await rejects("GameHeldPicture", field, field + "=0", field + "=-1");
+  for (const field of ["width", "height", "bytes"])
+    await rejects("GameHeldPicture", field, field + "=0", field + "=-1");
 });
 
 it("checks file paths, bytes and scan flags", async () => {

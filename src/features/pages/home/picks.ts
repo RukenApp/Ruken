@@ -50,26 +50,36 @@ export interface HomePickDeps {
 
 /** The newest pick whose day has come and whose game can be shown, or null. It answers in time and never throws. */
 export async function homePick(deps: HomePickDeps): Promise<HomePick | null> {
-  const { clock, timer = realClock, log = (line) => console.warn(line) } = deps;
+  const { clock, timer = realClock, log = line => console.warn(line) } = deps;
   const today = chicagoDayOf(clock.epochMs());
-  const due = (deps.picks ?? picks).filter(({ from }) => from <= today).slice(-1 - BACK).reverse();
+  const due = (deps.picks ?? picks)
+    .filter(({ from }) => from <= today)
+    .slice(-1 - BACK)
+    .reverse();
 
   async function read(): Promise<HomePick | null> {
     const games = await deps.shown(due.map(({ slug }) => slug));
     for (const { from, slug, shape } of due) {
-      const game = games.find((one) => one.slug === slug);
+      const game = games.find(one => one.slug === slug);
       if (!game?.wide) continue;
       const glance = await deps.glanceOf(slug);
       return {
-        slug, name: game.name, line: game.oneLine, maker: game.maker?.name ?? null, clip: game.wide,
-        controls: glance?.controls ?? [], stills: glance?.pictures ?? [], today: from === today, ...shape && { shape },
+        slug,
+        name: game.name,
+        line: game.oneLine,
+        maker: game.maker?.name ?? null,
+        clip: game.wide,
+        controls: glance?.controls ?? [],
+        stills: glance?.pictures ?? [],
+        today: from === today,
+        ...(shape && { shape }),
       };
     }
     return null;
   }
 
   let waiting: unknown;
-  const slow = new Promise<"slow">((resolve) => {
+  const slow = new Promise<"slow">(resolve => {
     waiting = timer.setTimeout(() => resolve("slow"), HOME_WAIT_MS);
   });
   try {

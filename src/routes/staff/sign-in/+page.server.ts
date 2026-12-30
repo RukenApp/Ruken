@@ -15,8 +15,12 @@ export const load: PageServerLoad = async ({ locals }) => {
 export const actions = {
   "sign-in": async ({ request, locals, cookies, url, getClientAddress }) => {
     const form = await request.formData();
-    const field = (name: string) => { const value = form.get(name); return typeof value === "string" ? value : ""; };
-    const door = staffDoor(locals.root), { viewer } = locals;
+    const field = (name: string) => {
+      const value = form.get(name);
+      return typeof value === "string" ? value : "";
+    };
+    const door = staffDoor(locals.root),
+      { viewer } = locals;
     if (form.has("code")) {
       if (!viewer) redirect(303, STAFF_SIGN_IN);
       const result = await door.code(viewer, field("code"));
@@ -26,7 +30,12 @@ export const actions = {
       redirect(303, "/staff");
     }
     const result = await door.password({
-      viewer, country: field("country"), phone: field("phone"), password: field("password"), address: getClientAddress(), request,
+      viewer,
+      country: field("country"),
+      phone: field("phone"),
+      password: field("password"),
+      address: getClientAddress(),
+      request,
     });
     if (typeof result === "string") return refuse(REFUSED[result], result);
     copyAuthCookies(cookies, result);
@@ -34,9 +43,11 @@ export const actions = {
   },
 
   "set-up": async ({ request, locals, cookies, url }) => {
-    const code = (await request.formData()).get("code"), { viewer } = locals;
+    const code = (await request.formData()).get("code"),
+      { viewer } = locals;
     if (!viewer) redirect(303, STAFF_SIGN_IN);
-    const door = staffDoor(locals.root), result = await door.setUp(viewer, typeof code === "string" ? code : "");
+    const door = staffDoor(locals.root),
+      result = await door.setUp(viewer, typeof code === "string" ? code : "");
     if (result.outcome === "refused") redirect(303, STAFF_SIGN_IN);
     if (result.outcome === "changed") {
       const next = await door.open(viewer);
@@ -49,7 +60,8 @@ export const actions = {
   },
 
   "lost-phone": async ({ locals }) => {
-    if (!locals.viewer || !await staffDoor(locals.root).lostPhone(locals.viewer.userId)) return refuse(409, "refused");
+    if (!locals.viewer || !(await staffDoor(locals.root).lostPhone(locals.viewer.userId)))
+      return refuse(409, "refused");
     redirect(303, STAFF_SIGN_IN);
   },
 

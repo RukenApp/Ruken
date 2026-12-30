@@ -10,7 +10,8 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
   return makerChange(params.game, locals, async game => {
     // The files of a version players pick wait for nobody until its maker sends it.
     const version = url.searchParams.get("version");
-    if (version) return gameFilesOf(locals.root).land(game, params.upload, newGamesOpen, (await editionsOf(game).get(version)).id);
+    if (version)
+      return gameFilesOf(locals.root).land(game, params.upload, newGamesOpen, (await editionsOf(game).get(version)).id);
     // New files for a game that waits go to a person as they are.
     if (game.pendingSince) await newGamesOpen();
     return gameFilesOf(locals.root).land(game, params.upload, newGamesOpen);

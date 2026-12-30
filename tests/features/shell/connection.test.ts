@@ -6,7 +6,7 @@ import { WAIT_BUDGET_MS } from "../../../src/lib/machines/budget.ts";
 import { connection, startConnection } from "../../../src/features/shell/connection.ts";
 import { fakeClock } from "../../support/clock.ts";
 
-const settle = () => new Promise((done) => queueMicrotask(() => done(undefined)));
+const settle = () => new Promise(done => queueMicrotask(() => done(undefined)));
 
 describe("the connection", () => {
   it("starts on, and goes off when the network goes", () => {
@@ -40,7 +40,7 @@ describe("the connection", () => {
   it("says still when a try takes longer than the wait budget, and ignores its late answer", async () => {
     const clock = fakeClock();
     let answer: (yes: boolean) => void = () => {};
-    const watch = startConnection(() => new Promise((done) => (answer = done)), clock as never);
+    const watch = startConnection(() => new Promise(done => (answer = done)), clock as never);
     watch.lost();
     watch.retry();
     clock.advance(WAIT_BUDGET_MS);
@@ -66,7 +66,7 @@ it("aborts a retry at the deadline or when the frame leaves", () => {
   for (const leave of [false, true]) {
     const clock = fakeClock();
     const signals: AbortSignal[] = [];
-    const watch = startConnection((signal) => {
+    const watch = startConnection(signal => {
       signals.push(signal);
       return new Promise(() => {});
     }, clock as never);

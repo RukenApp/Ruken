@@ -18,13 +18,29 @@
   const empty = $derived(value.trim() === "");
 </script>
 
-<form class="box" data-state={now === "idle" && empty ? "empty" : now} onsubmit={(event) => { event.preventDefault(); if (!empty) onsend?.(value.trim()); }}>
+<form
+  class="box"
+  data-state={now === "idle" && empty ? "empty" : now}
+  onsubmit={event => {
+    event.preventDefault();
+    if (!empty) onsend?.(value.trim());
+  }}
+>
   <TextArea {label} bind:value rows={3} />
   {#if now === "failed"}<p class="bad" role="alert">{words.share.didntSend}</p>{/if}
-  <Button wide state={now === "sending" ? "busy" : empty ? "disabled" : "rest"} type="submit">{now === "failed" ? words.common.tryAgain : send}</Button>
+  <Button wide state={now === "sending" ? "busy" : empty ? "disabled" : "rest"} type="submit">
+    {now === "failed" ? words.common.tryAgain : send}
+  </Button>
 </form>
 
 <style>
-  .box { display: grid; gap: var(--space-3); }
-  .bad { margin: 0; color: var(--wrong); font: var(--weight-strong) var(--text-sm) / 1.4 var(--font-text); }
+  .box {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .bad {
+    margin: 0;
+    color: var(--wrong);
+    font: var(--weight-strong) var(--text-sm) / 1.4 var(--font-text);
+  }
 </style>

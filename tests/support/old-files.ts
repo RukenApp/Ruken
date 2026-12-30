@@ -3,10 +3,13 @@ import type { TestDatabase } from "../features/accounts/database.ts";
 
 /** Makes what is in every game older than what our AI looks at each hour, so a test counts only what it adds itself. */
 export async function oldFiles(db: TestDatabase["prisma"]) {
-  const old = new Date("2026-01-01T00:00:00Z"), change = { updatedAt: old }, has = { not: null };
+  const old = new Date("2026-01-01T00:00:00Z"),
+    change = { updatedAt: old },
+    has = { not: null };
   await db.gamePicture.updateMany({ data: { createdAt: old } });
   await db.gameHeldPicture.updateMany({ data: { createdAt: old } });
-  for (const clips of [db.gameClip, db.gameHeldClip] as { updateMany(all: object): Promise<unknown> }[]) await clips.updateMany({ where: { encodedAt: has }, data: { encodedAt: old } });
+  for (const clips of [db.gameClip, db.gameHeldClip] as { updateMany(all: object): Promise<unknown> }[])
+    await clips.updateMany({ where: { encodedAt: has }, data: { encodedAt: old } });
   await db.gameUpdate.updateMany({ data: change });
   await db.gameExtra.updateMany({ data: { acceptedAt: old } });
   await db.extraDraft.updateMany({ data: change });

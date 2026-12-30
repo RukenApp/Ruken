@@ -13,19 +13,34 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 
 /** A maker with a live game, and a checker at a desk of their own. */
 async function meet(browser: Browser, page: Page, info: TestInfo, areas: [string, string]) {
-  const { db, base: { gameId }, finish } = await question(page, info, undefined, [areas[0]]);
+  const {
+    db,
+    base: { gameId },
+    finish,
+  } = await question(page, info, undefined, [areas[0]]);
   // Who opened a game in the desk stays with it, so the checker is signed out and not deleted.
-  const desk = await browser.newPage({ ...info.project.use }), checker = await studio(desk, info, areas[1]);
+  const desk = await browser.newPage({ ...info.project.use }),
+    checker = await studio(desk, info, areas[1]);
   await passStaffDoor(db, desk.context(), checker.id, { id: checker.sessionId });
   const { slug, publicId } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
-  await desk.route(`http://localhost:${GAMES_PORT}/g-${publicId}/**`, route => route.fulfill({ contentType: "text/html",
-    headers: { "access-control-allow-origin": "*" }, body: `<!doctype html><html lang="en"><title>Moon Jump</title><p>Jump.</p></html>` }));
-  const staff = desk.locator(".staff"), card = desk.getByRole("dialog");
+  await desk.route(`http://localhost:${GAMES_PORT}/g-${publicId}/**`, route =>
+    route.fulfill({
+      contentType: "text/html",
+      headers: { "access-control-allow-origin": "*" },
+      body: `<!doctype html><html lang="en"><title>Moon Jump</title><p>Jump.</p></html>`,
+    }),
+  );
+  const staff = desk.locator(".staff"),
+    card = desk.getByRole("dialog");
   const open = async (id: string) => {
     await openApp(desk, "/staff/store/" + id);
     await waitForState(staff, "ready");
   };
-  return { db, desk, gameId, slug,
+  return {
+    db,
+    desk,
+    gameId,
+    slug,
     async letIn(id: string) {
       await open(id);
       await button(desk, "Play it yourself").click();
@@ -57,13 +72,22 @@ async function meet(browser: Browser, page: Page, info: TestInfo, areas: [string
   };
 }
 
-test("a maker changes an extra's price, and players see the old one until it is checked", async ({ page, browser }, info) => {
-  const { db, desk, gameId, slug, letIn, finish } = await meet(browser, page, info, ["753", "754"]), one = page.locator("[data-extra-screen]");
+test("a maker changes an extra's price, and players see the old one until it is checked", async ({
+  page,
+  browser,
+}, info) => {
+  const { db, desk, gameId, slug, letIn, finish } = await meet(browser, page, info, ["753", "754"]),
+    one = page.locator("[data-extra-screen]");
   /** What a player reads beside the extra. */
   const players = async (price: string) => {
     await openApp(desk, `/g/${slug}/store`);
     await waitForState(desk.locator('[data-store="page"]'), "ready");
-    await expect(desk.locator('[data-store="page"]').getByRole("article", { name: "Moon Island", exact: true }).getByRole("button")).toHaveText("Buy · " + price);
+    await expect(
+      desk
+        .locator('[data-store="page"]')
+        .getByRole("article", { name: "Moon Island", exact: true })
+        .getByRole("button"),
+    ).toHaveText("Buy · " + price);
   };
   const change = async () => {
     await one.getByRole("link", { name: "Change Price" }).click();
@@ -77,8 +101,19 @@ test("a maker changes an extra's price, and players see the old one until it is 
     await expect(one.locator("[data-change-list]")).toContainText("$4.99");
   };
   try {
-    const { id } = await db.gameExtra.create({ data: { gameId, code: "moon-island", kind: "keep", name: "Moon Island", says: "Ten levels on the far side.",
-      priceCents: 299, version: 1, position: 0, acceptedAt: new Date(Date.now() - 60_000) } });
+    const { id } = await db.gameExtra.create({
+      data: {
+        gameId,
+        code: "moon-island",
+        kind: "keep",
+        name: "Moon Island",
+        says: "Ten levels on the far side.",
+        priceCents: 299,
+        version: 1,
+        position: 0,
+        acceptedAt: new Date(Date.now() - 60_000),
+      },
+    });
     await openApp(page, `/make/${slug}/store/${id}`);
     await waitForState(one, "ready");
     await change();
@@ -107,11 +142,17 @@ test("a maker changes an extra's price, and players see the old one until it is 
     await expect(one).toHaveAttribute("data-change", "none");
     await expect(one).toContainText("$4.99 · You get about");
     expect(await db.gameExtra.findUniqueOrThrow({ where: { id } })).toMatchObject({ priceCents: 499, version: 2 });
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
-test("a sent-back achievement is fixed and sent again, and a change to it waits beside it", async ({ page, browser }, info) => {
-  const { db, gameId, slug, letIn, sendBack, finish } = await meet(browser, page, info, ["755", "756"]), one = page.locator("[data-achievement-screen]");
+test("a sent-back achievement is fixed and sent again, and a change to it waits beside it", async ({
+  page,
+  browser,
+}, info) => {
+  const { db, gameId, slug, letIn, sendBack, finish } = await meet(browser, page, info, ["755", "756"]),
+    one = page.locator("[data-achievement-screen]");
   const change = async (how: string) => {
     await one.getByRole("link", { name: "Change How to earn it" }).click();
     await expect(page.locator('[data-achievement-question="how"]')).toBeVisible();
@@ -122,8 +163,17 @@ test("a sent-back achievement is fixed and sent again, and a change to it waits 
     await waitForState(pageRoot(page), "ready");
   };
   try {
-    const { id } = await db.achievementDraft.create({ data: { gameId, code: "dry-feet", title: "Dry Feet", description: "Never touch it.",
-      state: "waiting", version: 1, sentAt: new Date(Date.now() - 60_000) } });
+    const { id } = await db.achievementDraft.create({
+      data: {
+        gameId,
+        code: "dry-feet",
+        title: "Dry Feet",
+        description: "Never touch it.",
+        state: "waiting",
+        version: 1,
+        sentAt: new Date(Date.now() - 60_000),
+      },
+    });
     await sendBack(id, "It doesn't say how to earn it.", "Which water?");
 
     await openApp(page, `/make/${slug}/achievements/${id}`);
@@ -151,8 +201,12 @@ test("a sent-back achievement is fixed and sent again, and a change to it waits 
     const live = { where: { id }, select: { description: true } };
     expect(await db.gameAchievement.findUnique(live)).toEqual({ description: "Finish without touching the pond" });
     await letIn((await db.achievementDraft.findFirstOrThrow({ where: { gameId } })).id);
-    expect(await db.gameAchievement.findUnique(live)).toEqual({ description: "Finish level 1 without touching the pond" });
-  } finally { await finish(); }
+    expect(await db.gameAchievement.findUnique(live)).toEqual({
+      description: "Finish level 1 without touching the pond",
+    });
+  } finally {
+    await finish();
+  }
 });
 
 test("a maker deletes an extra and an achievement that aren't finished", async ({ page, browser }, info) => {
@@ -160,7 +214,10 @@ test("a maker deletes an extra and an achievement that aren't finished", async (
   try {
     const extra = await db.extraDraft.create({ data: { gameId, code: "moon-hats", kind: "keep", name: "Moon Hats" } });
     const award = await db.achievementDraft.create({ data: { gameId, code: "dry-feet", title: "Dry Feet" } });
-    for (const [path, what, room] of [[`store/${extra.id}/says`, "Delete this extra", "[data-store-room]"], [`achievements/${award.id}/how`, "Delete this achievement", "[data-achievements-room]"]] as const) {
+    for (const [path, what, room] of [
+      [`store/${extra.id}/says`, "Delete this extra", "[data-store-room]"],
+      [`achievements/${award.id}/how`, "Delete this achievement", "[data-achievements-room]"],
+    ] as const) {
       await openApp(page, `/make/${slug}/${path}`);
       await button(page, what).press("Enter");
       const card = page.getByRole("dialog");
@@ -171,6 +228,11 @@ test("a maker deletes an extra and an achievement that aren't finished", async (
       await card.getByRole("button", { name: what, exact: true }).click();
       await waitForState(page.locator(room), "empty");
     }
-    expect([await db.extraDraft.count({ where: { gameId } }), await db.achievementDraft.count({ where: { gameId } })]).toEqual([0, 0]);
-  } finally { await finish(); }
+    expect([
+      await db.extraDraft.count({ where: { gameId } }),
+      await db.achievementDraft.count({ where: { gameId } }),
+    ]).toEqual([0, 0]);
+  } finally {
+    await finish();
+  }
 });

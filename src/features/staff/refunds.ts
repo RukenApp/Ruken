@@ -9,9 +9,16 @@ export type RefundStep = (typeof REFUND_STEPS)[number];
  * refund in the last 12 months, needs a second person with `refund_yes`. The Owner and Money ask too, unless nobody else can
  * answer. Null for someone who may not refund.
  */
-export function refundStep(ask: {
-  mayRefund: boolean; payments: number; refundedAt: Date | null; /** This person has `refund_yes`. */ mayAnswer: boolean; /** Nobody else could. */ alone: boolean;
-}, now: Date): RefundStep | null {
+export function refundStep(
+  ask: {
+    mayRefund: boolean;
+    payments: number;
+    refundedAt: Date | null;
+    /** This person has `refund_yes`. */ mayAnswer: boolean;
+    /** Nobody else could. */ alone: boolean;
+  },
+  now: Date,
+): RefundStep | null {
   if (!ask.mayRefund) return null;
   if (ask.payments === 1 && (!ask.refundedAt || ask.refundedAt <= yearBefore(now))) return "refund";
   return ask.mayAnswer && ask.alone ? "alone" : "ask";

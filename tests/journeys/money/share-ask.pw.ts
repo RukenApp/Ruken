@@ -13,22 +13,55 @@ const newId = () => "s" + crypto.randomUUID().replaceAll("-", "").slice(0, 23);
 
 /** A maker with a game, who asked Leo to share, 60 and 40. An ask is never deleted, so its people stay, with ids of this run and signed out. */
 async function anAsk(browser: Browser, page: Page, info: TestInfo, area: string) {
-  const { db, cleanup } = accountFixture(page, info, area), base = info.project.use.baseURL!, askedAt = new Date();
-  const [maker, leo, id] = [newId(), newId(), newId()], contexts: Awaited<ReturnType<Browser["newContext"]>>[] = [];
-  for (const [userId, name] of [[maker, "Pixel Fern"], [leo, "Leo"]] as const) await db.user.create({ data: { id: userId, name, email: userId + "@test.ruken.invalid", adultOn: new Date("2020-01-01") } });
+  const { db, cleanup } = accountFixture(page, info, area),
+    base = info.project.use.baseURL!,
+    askedAt = new Date();
+  const [maker, leo, id] = [newId(), newId(), newId()],
+    contexts: Awaited<ReturnType<Browser["newContext"]>>[] = [];
+  for (const [userId, name] of [
+    [maker, "Pixel Fern"],
+    [leo, "Leo"],
+  ] as const)
+    await db.user.create({
+      data: { id: userId, name, email: userId + "@test.ruken.invalid", adultOn: new Date("2020-01-01") },
+    });
   // Only someone whose page is up can be asked, and asked again.
   await db.makerPage.create({ data: { userId: leo, handle: leo.slice(0, 13), name: "Leo", listed: true } });
   // A game's own address has only these letters.
   const publicId = Array.from({ length: 10 }, () => "abcdefghij"[Math.floor(Math.random() * 10)]).join("");
   await db.game.create({ data: { publicId, slug: publicId, makerUserId: maker, name: "Lantern Frog" } });
-  await db.shareAsk.create({ data: { id, studioUserId: maker, askedAt, parts: { create: [{ userId: maker, percent: 60, answer: "yes", answeredAt: askedAt }, { userId: leo, percent: 40 }] } } });
-  return { db, id, maker, leo, path: "/studio/money/shares/" + id,
+  await db.shareAsk.create({
+    data: {
+      id,
+      studioUserId: maker,
+      askedAt,
+      parts: {
+        create: [
+          { userId: maker, percent: 60, answer: "yes", answeredAt: askedAt },
+          { userId: leo, percent: 40 },
+        ],
+      },
+    },
+  });
+  return {
+    db,
+    id,
+    maker,
+    leo,
+    path: "/studio/money/shares/" + id,
     /** One more device of theirs. */
     async on(userId: string) {
-      const token = crypto.randomUUID(), context = await browser.newContext({ ...info.project.use });
+      const token = crypto.randomUUID(),
+        context = await browser.newContext({ ...info.project.use });
       contexts.push(context);
       await db.session.create({ data: { userId, token, expiresAt: new Date(Date.now() + 3600_000) } });
-      await context.addCookies([{ name: "rk_session", url: base, value: encodeURIComponent(token + "." + createHmac("sha256", secret).update(token).digest("base64")) }]);
+      await context.addCookies([
+        {
+          name: "rk_session",
+          url: base,
+          value: encodeURIComponent(token + "." + createHmac("sha256", secret).update(token).digest("base64")),
+        },
+      ]);
       return context.newPage();
     },
     async finish() {
@@ -41,7 +74,10 @@ async function anAsk(browser: Browser, page: Page, info: TestInfo, area: string)
   };
 }
 
-test("someone says no, is asked again a week later, and says yes on another device", async ({ page, browser }, info) => {
+test("someone says no, is asked again a week later, and says yes on another device", async ({
+  page,
+  browser,
+}, info) => {
   const { db, id, maker, leo, path, on, finish } = await anAsk(browser, page, info, "824");
   try {
     const [phone, tablet, asker] = [await on(leo), await on(leo), await on(maker)];
@@ -50,20 +86,30 @@ test("someone says no, is asked again a week later, and says yes on another devi
       await isAt(one, "mine-to-answer");
     }
     await expect(phone.getByRole("heading", { level: 1 })).toHaveText("Pixel Fern wants to change shares");
-    await expect(phone.locator("[data-people] li")).toHaveText(["Pixel Fern100% → 60%now 100%, then 60%", "You (Leo)0% → 40%now 0%, then 40%"]);
+    await expect(phone.locator("[data-people] li")).toHaveText([
+      "Pixel Fern100% → 60%now 100%, then 60%",
+      "You (Leo)0% → 40%now 0%, then 40%",
+    ]);
     await checkPage(phone);
     await button(phone, "No, keep it as it is").click();
     await isAt(phone, "no");
     await checkPage(phone);
 
     await openApp(asker, path);
-    await expect(asker.getByRole("status")).toHaveText(/^Leo said no, so the old shares stay\. You can ask again on [A-Z][a-z]+ \d+\.$/);
+    await expect(asker.getByRole("status")).toHaveText(
+      /^Leo said no, so the old shares stay\. You can ask again on [A-Z][a-z]+ \d+\.$/,
+    );
     await expect(button(asker, "Ask again")).toHaveCount(0);
     await checkPage(asker);
     // Their no is 9 days old now.
-    await db.sharePart.updateMany({ where: { askId: id, answer: "no" }, data: { answeredAt: new Date(Date.now() - 9 * 24 * 3600_000) } });
+    await db.sharePart.updateMany({
+      where: { askId: id, answer: "no" },
+      data: { answeredAt: new Date(Date.now() - 9 * 24 * 3600_000) },
+    });
     await openApp(asker, path);
-    await expect(asker.getByRole("status")).toHaveText("Leo said no, so the old shares stay. Talk to Leo, then ask again.");
+    await expect(asker.getByRole("status")).toHaveText(
+      "Leo said no, so the old shares stay. Talk to Leo, then ask again.",
+    );
     await checkPage(asker);
     await button(asker, "Ask again").click();
     await expect(asker.locator("[data-waiting] li")).toHaveText(["You (Pixel Fern)Yes", "LeoWaiting"]);
@@ -78,9 +124,22 @@ test("someone says no, is asked again a week later, and says yes on another devi
     await button(phone, "No, keep it as it is").click();
     await isAt(phone, "agreed");
     await expect(phone.getByRole("alert")).toHaveText("This ask is over, so your answer can't change.");
-    expect(await db.splitVersion.findMany({ where: { askId: id }, select: { shares: { orderBy: { percent: "asc" }, select: { userId: true, percent: true } } } }))
-      .toEqual([{ shares: [{ userId: leo, percent: 40 }, { userId: maker, percent: 60 }] }]);
-  } finally { await finish(); }
+    expect(
+      await db.splitVersion.findMany({
+        where: { askId: id },
+        select: { shares: { orderBy: { percent: "asc" }, select: { userId: true, percent: true } } },
+      }),
+    ).toEqual([
+      {
+        shares: [
+          { userId: leo, percent: 40 },
+          { userId: maker, percent: 60 },
+        ],
+      },
+    ]);
+  } finally {
+    await finish();
+  }
 });
 
 test("an ask that is taken back is gone for the person who was asked", async ({ page, browser }, info) => {
@@ -105,9 +164,14 @@ test("an ask that is taken back is gone for the person who was asked", async ({ 
     await button(asked, "Back to Studio").click();
     await expect(asked).toHaveURL("/studio");
     expect((await asked.goto(path))?.status()).toBe(404);
-    expect(await db.shareAsk.findUnique({ where: { id }, include: { split: true } })).toMatchObject({ state: "taken_back", split: null });
+    expect(await db.shareAsk.findUnique({ where: { id }, include: { split: true } })).toMatchObject({
+      state: "taken_back",
+      split: null,
+    });
     await button(asker, "Back to Money").click();
     await expect(asker).toHaveURL("/studio/money");
     await waitForState(pageRoot(asker), "ready");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

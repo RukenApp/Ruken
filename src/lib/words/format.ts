@@ -27,7 +27,8 @@ const CENTRAL = "America/Chicago";
 export function localeOf(place: Place): string {
   try {
     // `pt-BR` says its country already.
-    const tag = place.country && !new Intl.Locale(place.language).region ? `${place.language}-${place.country}` : place.language;
+    const tag =
+      place.country && !new Intl.Locale(place.language).region ? `${place.language}-${place.country}` : place.language;
     return Intl.getCanonicalLocales(tag)[0] ?? "en-US";
   } catch {
     return "en-US";
@@ -38,7 +39,9 @@ export function makeFormat(place: Place, now: () => Date = () => new Date()) {
   const locale = localeOf(place);
   const zone = place.timeZone;
   const centralDay = (at: Date) =>
-    new Intl.DateTimeFormat("en-CA", { timeZone: CENTRAL, year: "numeric", month: "2-digit", day: "2-digit" }).format(at);
+    new Intl.DateTimeFormat("en-CA", { timeZone: CENTRAL, year: "numeric", month: "2-digit", day: "2-digit" }).format(
+      at,
+    );
 
   return {
     /** A date, by default today: "December 12, 2026". */
@@ -50,7 +53,8 @@ export function makeFormat(place: Place, now: () => Date = () => new Date()) {
     number: (value: number) => new Intl.NumberFormat(locale).format(value),
     /** A price from its smallest units (cents) and its currency: 499, "USD" makes "$4.99". */
     price: (minor: number, currency: string) => {
-      const digits = new Intl.NumberFormat(locale, { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
+      const digits =
+        new Intl.NumberFormat(locale, { style: "currency", currency }).resolvedOptions().maximumFractionDigits ?? 2;
       return new Intl.NumberFormat(locale, { style: "currency", currency }).format(minor / 10 ** digits);
     },
     /** A release, in Central Time whoever reads it, and whether it is today there. */

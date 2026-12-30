@@ -11,18 +11,40 @@ const desk = (page: Page) => page.locator('[data-staff-room="desk"]');
 const box = (page: Page) => page.locator("[data-ask-ai]");
 
 async function onStaff(page: Page, info: TestInfo, area: string, job: "checker" | "help") {
-  const account = await settingsFixture(page, info, area), { db, id } = account;
+  const account = await settingsFixture(page, info, area),
+    { db, id } = account;
   await db.staffAssignment.create({ data: { userId: id, role: job === "checker" ? "curator" : "support" } });
   await passStaffDoor(db, page.context(), id, { id: account.sessionId }, job);
-  const questions = () => db.aiCall.findMany({ where: { askedById: id }, orderBy: { at: "asc" }, select: { adapter: true, question: true, answer: true } });
-  return { db, id, questions, async finish() { await takeOffStaff(db, id); await account.finish(); } };
+  const questions = () =>
+    db.aiCall.findMany({
+      where: { askedById: id },
+      orderBy: { at: "asc" },
+      select: { adapter: true, question: true, answer: true },
+    });
+  return {
+    db,
+    id,
+    questions,
+    async finish() {
+      await takeOffStaff(db, id);
+      await account.finish();
+    },
+  };
 }
 
 test("the Desk says what needs a person", async ({ page }, info) => {
-  const { db, finish } = await onStaff(page, info, "899", "checker"), tag = crypto.randomUUID().slice(0, 8);
-  const [writer, reporter] = await Promise.all(["Pebble", "Fern"].map(name => db.user.create({ data: { name, email: name.toLowerCase() + tag + "@test.ruken.invalid" } })));
-  const { id: gameId } = await db.game.findFirstOrThrow({ where: { slug: "test-orbit-hop" } }), at = new Date(Date.now() - 86_400_000);
-  const { id: talkId } = await db.talk.create({ data: { gameId, userId: writer!.id, title: "Tips " + tag, body: "Jump late.", madeAt: at, changedAt: at } });
+  const { db, finish } = await onStaff(page, info, "899", "checker"),
+    tag = crypto.randomUUID().slice(0, 8);
+  const [writer, reporter] = await Promise.all(
+    ["Pebble", "Fern"].map(name =>
+      db.user.create({ data: { name, email: name.toLowerCase() + tag + "@test.ruken.invalid" } }),
+    ),
+  );
+  const { id: gameId } = await db.game.findFirstOrThrow({ where: { slug: "test-orbit-hop" } }),
+    at = new Date(Date.now() - 86_400_000);
+  const { id: talkId } = await db.talk.create({
+    data: { gameId, userId: writer!.id, title: "Tips " + tag, body: "Jump late.", madeAt: at, changedAt: at },
+  });
   await db.talkReport.create({ data: { talkId, userId: reporter!.id, reason: "other", madeAt: at, changedAt: at } });
   try {
     await openApp(page, "/staff/desk");
@@ -33,7 +55,10 @@ test("the Desk says what needs a person", async ({ page }, info) => {
     const reports = page.locator("[data-morning]").getByRole("link", { name: /^Reports/ });
     await expect(reports).toContainText(/\d+ waiting · Oldest: /);
     // The list of rooms, which stands beside the page on a wide window, has the number too.
-    if (page.viewportSize()!.width >= 1000) await expect(page.getByRole("navigation", { name: "Rooms" }).getByRole("link", { name: /^Reports, \d+ waiting$/ })).toBeVisible();
+    if (page.viewportSize()!.width >= 1000)
+      await expect(
+        page.getByRole("navigation", { name: "Rooms" }).getByRole("link", { name: /^Reports, \d+ waiting$/ }),
+      ).toBeVisible();
     await pageHasSettled(page);
     await checkPage(page);
     await reports.click();
@@ -47,7 +72,9 @@ test("the Desk says what needs a person", async ({ page }, info) => {
 });
 
 test("the Ask box answers with where it looked", async ({ page }, info) => {
-  const { questions, finish } = await onStaff(page, info, "807", "checker"), input = box(page).getByRole("textbox"), answer = box(page).getByRole("status");
+  const { questions, finish } = await onStaff(page, info, "807", "checker"),
+    input = box(page).getByRole("textbox"),
+    answer = box(page).getByRole("status");
   try {
     await plugInPad(page);
     await openApp(page, "/staff/desk");
@@ -80,11 +107,14 @@ test("the Ask box answers with where it looked", async ({ page }, info) => {
     ]);
     await openApp(page, "/staff/record");
     await expect(page.locator('[data-staff-room="record"]')).toContainText("asked our AI a question");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("the Ask box says when the AI is resting", async ({ page }, info) => {
-  const { questions, finish } = await onStaff(page, info, "808", "help"), input = box(page).getByRole("textbox");
+  const { questions, finish } = await onStaff(page, info, "808", "help"),
+    input = box(page).getByRole("textbox");
   try {
     await openApp(page, "/staff/desk");
     await waitForState(box(page), "rest");
@@ -92,7 +122,9 @@ test("the Ask box says when the AI is resting", async ({ page }, info) => {
     await input.fill("How many reports are open?");
     await box(page).getByRole("button", { name: "Ask", exact: true }).click();
     await waitForState(box(page), "no-role");
-    await expect(box(page).getByRole("status")).toContainText("That's in Reports, and your job can't open Reports. Ask a Lead.");
+    await expect(box(page).getByRole("status")).toContainText(
+      "That's in Reports, and your job can't open Reports. Ask a Lead.",
+    );
     await checkPage(page);
     expect(await questions()).toEqual([{ adapter: "none", question: "How many reports are open?", answer: null }]);
     // Journeys share one site, so the AI isn't stopped for everyone. This is what the server answers once it is.
@@ -104,5 +136,7 @@ test("the Ask box says when the AI is resting", async ({ page }, info) => {
     await expect(box(page).getByRole("status")).toBeFocused();
     await expect(input).toHaveCount(0);
     await checkPage(page);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

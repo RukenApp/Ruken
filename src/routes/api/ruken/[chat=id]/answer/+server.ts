@@ -13,5 +13,15 @@ export const POST: RequestHandler = async ({ request, url, locals, params, cooki
   if (!helpChatOpen(locals.root)) return empty(404);
   const viewer = locals.viewer;
   if (!viewer) return empty(401);
-  return empty(await askHelper(locals.root, viewer, params.chat, [languageOfRequest(request, cookies)], (await switches()).ai_help) ? 200 : 202);
+  return empty(
+    (await askHelper(
+      locals.root,
+      viewer,
+      params.chat,
+      [languageOfRequest(request, cookies)],
+      (await switches()).ai_help,
+    ))
+      ? 200
+      : 202,
+  );
 };

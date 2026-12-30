@@ -25,17 +25,21 @@ test("a member adds a banner", async ({ page }, info) => {
     await openApp(page, path);
     const banner = page.locator('img[src^="/media/pages/banners/"]');
     await expect(banner).toBeVisible();
-    expect(await banner.evaluate(async (img: HTMLImageElement) => {
-      await img.decode();
-      return img.naturalWidth / img.naturalHeight;
-    })).toBe(3);
+    expect(
+      await banner.evaluate(async (img: HTMLImageElement) => {
+        await img.decode();
+        return img.naturalWidth / img.naturalHeight;
+      }),
+    ).toBe(3);
     await expect(page.getByRole("tab")).toHaveText(["Library", "Reposts", "Reviews", "Saved", "Liked"]);
     await openApp(page, "/make/page/banner");
     await editor.getByRole("button", { name: "Take the banner off" }).click();
     await waitForState(editor, "saved");
     await openApp(page, path);
     await expect(banner).toHaveCount(0);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a member arranges and hides sections", async ({ page }, info) => {
@@ -60,5 +64,7 @@ test("a member arranges and hides sections", async ({ page }, info) => {
     await expect(page.getByRole("heading", { name: "Fern" })).toBeVisible();
     // Only your own lists are left, which nobody else sees.
     await expect(page.getByRole("tab")).toHaveText(["Library", "Saved", "Liked"]);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

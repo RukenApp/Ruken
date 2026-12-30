@@ -13,44 +13,56 @@
   import wide from "./clips/wide.mp4";
   const { Story } = defineMeta({ title: "Clips/Feed" });
   const link = "https://example.org/g/orbit";
-  const tabs = ["Fresh", "Followed", "Your turn"].map((label) => ({ value: label, label }));
+  const tabs = ["Fresh", "Followed", "Your turn"].map(label => ({ value: label, label }));
 </script>
 
 <Story asChild name="Fan clip"><FeedStage fan="Rosa" /></Story>
-<Story asChild name="Long fan clip"><FeedStage fan="A very long creator name that still leaves room to follow" name="The longest journey to the far side of the moon" /></Story>
-<Story asChild name="ClipInfo"
-  ><Stage clip
-    ><ClipInfo
+<Story asChild name="Long fan clip">
+  <FeedStage
+    fan="A very long creator name that still leaves room to follow"
+    name="The longest journey to the far side of the moon"
+  />
+</Story>
+<Story asChild name="ClipInfo">
+  <Stage clip>
+    <ClipInfo
       item={{
-        name: "Orbit", playtestBadge: true,
+        name: "Orbit",
+        playtestBadge: true,
         oneLine: "Hop from moon to moon.",
         maker: { name: "Pixel", handle: "pixel", listed: true, mine: false, following: false, photo: null },
       }}
       press={() => {}}
-    /></Stage
-  ></Story
->
+    />
+  </Stage>
+</Story>
 
-<Story asChild name="ActionRail with sound"
-  ><Stage clip
-    ><ActionRail counts={{ like: "1.2k", save: "318", repost: "96", share: "Share" }}
-      >{#snippet sound()}<IconButton icon="muted" overClip label="Sound" />{/snippet}</ActionRail
-    ></Stage
-  ></Story
->
-<Story asChild name="TopRow with feed Tabs"
-  ><Stage clip><TopRow overClip>{#snippet center()}<Tabs {tabs} value="Fresh" label="Feed" overClip />{/snippet}</TopRow></Stage></Story
->
+<Story asChild name="ActionRail with sound">
+  <Stage clip>
+    <ActionRail counts={{ like: "1.2k", save: "318", repost: "96", share: "Share" }}>
+      {#snippet sound()}<IconButton icon="muted" overClip label="Sound" />{/snippet}
+    </ActionRail>
+  </Stage>
+</Story>
+<Story asChild name="TopRow with feed Tabs">
+  <Stage clip>
+    <TopRow overClip>{#snippet center()}<Tabs {tabs} value="Fresh" label="Feed" overClip />{/snippet}</TopRow>
+  </Stage>
+</Story>
 
 <Story asChild name="QRBox game link" tags={["display"]}><Stage clip><QRBox name="Orbit" {link} /></Stage></Story>
-<Story asChild name="ClipPlayer without tap to pause" tags={["display"]}
-  ><Stage clip><ClipPlayer {wide} label="Orbit" tapToPause={false} loop sound={false} /></Stage></Story
->
+<Story asChild name="ClipPlayer without tap to pause" tags={["display"]}>
+  <Stage clip><ClipPlayer {wide} label="Orbit" tapToPause={false} loop sound={false} /></Stage>
+</Story>
 
 <Story asChild name="Fresh playing"><FeedStage /></Story>
 <Story asChild name="Playing now"><FeedStage name="Moss Runner" playing={310} /></Story>
-<Story asChild name="Playing now beside a long name"><FeedStage name="The Extraordinary Adventures of Captain Marmalade" playing={990} /></Story>
-<Story asChild name="Playing now in thousands, with the playtest mark"><FeedStage name="Moss Runner" playing={12300} playtestBadge /></Story>
+<Story asChild name="Playing now beside a long name">
+  <FeedStage name="The Extraordinary Adventures of Captain Marmalade" playing={990} />
+</Story>
+<Story asChild name="Playing now in thousands, with the playtest mark">
+  <FeedStage name="Moss Runner" playing={12300} playtestBadge />
+</Story>
 <Story asChild name="Sound pulse"><FeedStage cue /></Story>
 <Story asChild name="Clip failed"><FeedStage failed /></Story>
 <Story asChild name="FeedEnd"><FeedStage end /></Story>

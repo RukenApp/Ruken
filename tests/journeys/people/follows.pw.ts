@@ -50,7 +50,9 @@ test("anyone opens followers and following", async ({ page }, info) => {
       await page.keyboard.press("Escape");
       await expect(count).toBeFocused();
     }
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("the list searches and shows more", async ({ page }, info) => {
@@ -81,5 +83,7 @@ test("the list searches and shows more", async ({ page }, info) => {
     await waitForState(list, "ready");
     await expect(rows).toHaveCount(20);
     await expect(search).toHaveValue("");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

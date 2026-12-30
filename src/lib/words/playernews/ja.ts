@@ -9,7 +9,7 @@ export const words = {
     wishlist: { title: "ほしいものリスト", line: "リストのゲームが公開されたとき" },
   },
   failed: "保存できませんでした。Wi‑Fiやモバイル通信を確認して、もう一度お試しください。",
-  count: (on: number) => on === 0 ? "オフ" : `${on}件オン`,
+  count: (on: number) => (on === 0 ? "オフ" : `${on}件オン`),
   mail: {
     subject: "Rukenからゲームのお知らせ",
     playtest: (game: string) => `「${game}」のテストプレイに参加できます`,

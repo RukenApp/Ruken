@@ -10,7 +10,9 @@
 
   const { Story } = defineMeta({ title: "Pages/Landing" });
   const posters = [feed, game, play, maker, pad, play].map((src, i) => ({
-    src, slug: "sample-" + i, name: "Sample game " + i,
+    src,
+    slug: "sample-" + i,
+    name: "Sample game " + i,
   }));
 </script>
 
@@ -18,5 +20,5 @@
 <Story name="Signed in"><Landing {posters} signedIn /></Story>
 <Story name="Maker band with rate"><Landing posters={[]} signedIn={false} rate={12} /></Story>
 <Story name="Wall six"><Wall {posters} /></Story>
-<Story name="Wall two"><Wall posters={posters.slice(0,2)} /></Story>
+<Story name="Wall two"><Wall posters={posters.slice(0, 2)} /></Story>
 <Story name="Wall empty"><Landing posters={[]} signedIn={false} /></Story>

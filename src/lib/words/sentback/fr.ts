@@ -20,10 +20,12 @@ export const words = {
       pornography: "Ruken n'accepte pas la pornographie.",
       gambling: "Les jeux d'argent ne sont pas autorisés sur Ruken.",
       ads: "Les jeux sur Ruken ne peuvent pas avoir de pub. Enlève-la sur GitHub, puis renvoie ton jeu.",
-      not_good_enough: (name: string) => `${name} marche, mais n'est pas encore assez bon pour Ruken. Change d'abord ceci :`,
+      not_good_enough: (name: string) =>
+        `${name} marche, mais n'est pas encore assez bon pour Ruken. Change d'abord ceci :`,
     },
     plays_on: {
-      needs_keyboard: (name: string) => `${name} a besoin d'un clavier. Ajoute des commandes tactiles, ou retire l'écran tactile de la liste.`,
+      needs_keyboard: (name: string) =>
+        `${name} a besoin d'un clavier. Ajoute des commandes tactiles, ou retire l'écran tactile de la liste.`,
     },
     upright_video: {
       sideways: "Elle est tournée sur le côté. Remets-la à l'endroit.",
@@ -42,17 +44,21 @@ export const words = {
       ads: (name: string) => `Enlève les liens et la pub de ce que tu as écrit sur ${name}.`,
     },
     kind: {
-      wrong_kind: (name: string) => `Pour nous, ${name} ne ressemble pas à ce genre de jeu. Choisis celui qui convient le mieux.`,
+      wrong_kind: (name: string) =>
+        `Pour nous, ${name} ne ressemble pas à ce genre de jeu. Choisis celui qui convient le mieux.`,
       wrong_tags: (name: string) => `Une partie de tes choix ne convient pas à ${name}. Ne garde que ce qui convient.`,
     },
     facts: {
-      languages: (name: string) => `On n'a pas trouvé toutes les langues que tu as choisies dans ${name}. Ne garde que celles du jeu.`,
+      languages: (name: string) =>
+        `On n'a pas trouvé toutes les langues que tu as choisies dans ${name}. Ne garde que celles du jeu.`,
       players: (name: string) => `${name} ne se joue pas comme tu l'as dit. Choisis comment on y joue vraiment.`,
-      flashing_lights: (name: string) => `${name} a des lumières clignotantes. Dis-le, pour que les joueurs le sachent.`,
+      flashing_lights: (name: string) =>
+        `${name} a des lumières clignotantes. Dis-le, pour que les joueurs le sachent.`,
       wrong_facts: (name: string) => `Un de tes choix n'est pas vrai pour ${name}. Ne garde que ce qui est vrai.`,
     },
     pictures: {
-      not_this_game: (name: string) => `Tes images doivent montrer ${name} en action. Ajoute des images du jeu lui-même.`,
+      not_this_game: (name: string) =>
+        `Tes images doivent montrer ${name} en action. Ajoute des images du jeu lui-même.`,
       not_allowed: "Quelque chose dans tes images n'est pas autorisé sur Ruken. Enlève-le et ajoute une autre image.",
     },
     release: {
@@ -75,7 +81,8 @@ export const words = {
       wrong_picture: "L'image ne montre pas ce que reçoivent les joueurs. Choisis-en une autre.",
     },
     achievement: {
-      never_comes: "On a fait ce qu'il fallait et ton jeu ne nous a rien dit. Vérifie le code dans ton jeu, puis renvoie-le.",
+      never_comes:
+        "On a fait ce qu'il fallait et ton jeu ne nous a rien dit. Vérifie le code dans ton jeu, puis renvoie-le.",
       cant_be_earned: "On n'a pas pu obtenir celui-ci. Assure-toi que les joueurs peuvent l'obtenir, puis renvoie-le.",
       not_how: "Ton texte ne dit pas comment l'obtenir. Dis ce que le joueur doit faire.",
     },
@@ -86,8 +93,10 @@ export const words = {
     },
     edition: {
       wont_play: "On n'a pas pu jouer à cette version. Corrige ses fichiers, puis renvoie-la.",
-      other_game: (name: string) => `Ce n'est pas ${name}. Une version, c'est le même jeu fait autrement. Ajoute un autre jeu à part.`,
-      wrong_age: "Cette version contient des choses que tu ne nous as pas dites. Réponds à nouveau sur ce qu'elle contient.",
+      other_game: (name: string) =>
+        `Ce n'est pas ${name}. Une version, c'est le même jeu fait autrement. Ajoute un autre jeu à part.`,
+      wrong_age:
+        "Cette version contient des choses que tu ne nous as pas dites. Réponds à nouveau sur ce qu'elle contient.",
     },
   },
 } satisfies SentBackWords;

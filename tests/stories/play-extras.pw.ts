@@ -8,13 +8,25 @@ import { LAYOUTS } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
-const states: Record<string, string> = { extras: "ready", "extras long": "ready", "extras buying off": "ready", "extras in a test": "ready", "extras loading": "loading", "extras failed": "failed" };
-const paused = (page: Page) => page.locator("[data-play-card]"), screen = (page: Page) => page.locator("[data-play-screen]");
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
+const states: Record<string, string> = {
+  extras: "ready",
+  "extras long": "ready",
+  "extras buying off": "ready",
+  "extras in a test": "ready",
+  "extras loading": "loading",
+  "extras failed": "failed",
+};
+const paused = (page: Page) => page.locator("[data-play-card]"),
+  screen = (page: Page) => page.locator("[data-play-screen]");
 const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true });
 
 async function open(page: Page, name: string) {
-  await page.goto(storyPath(Object.values(entries).find(entry => entry.title === "Play/PlayScreen" && entry.name === name)!.id));
+  await page.goto(
+    storyPath(Object.values(entries).find(entry => entry.title === "Play/PlayScreen" && entry.name === name)!.id),
+  );
   await expect(page.locator("[data-extras]")).toHaveAttribute("data-extras", states[name]!);
   await storyHasSettled(page);
 }
@@ -24,10 +36,15 @@ for (const name of Object.keys(states))
     await open(page, name);
     for (const [layout, { viewport }] of Object.entries(LAYOUTS)) {
       await page.setViewportSize(viewport);
-      for (const way of ["Back", "Keep playing", ...name === "extras in a test" ? [] : ["The whole store"]]) await expect(button(page, way), layout).toBeInViewport({ ratio: 1 });
+      for (const way of ["Back", "Keep playing", ...(name === "extras in a test" ? [] : ["The whole store"])])
+        await expect(button(page, way), layout).toBeInViewport({ ratio: 1 });
       // Every name and price is whole, also a name of 40 letters.
-      expect(await paused(page).locator(".extra :is(b, .act > *)").evaluateAll(all => all.filter(one =>
-        one.scrollWidth > one.clientWidth + 1).map(one => one.textContent)), layout).toEqual([]);
+      expect(
+        await paused(page)
+          .locator(".extra :is(b, .act > *)")
+          .evaluateAll(all => all.filter(one => one.scrollWidth > one.clientWidth + 1).map(one => one.textContent)),
+        layout,
+      ).toEqual([]);
       await checkAxe(page);
     }
   });
@@ -67,7 +84,9 @@ test("Escape goes back one step at a time, and Keep playing is one press from th
   await waitForState(screen(page), "playing");
 });
 
-test("the gamepad gets into the list on a sideways phone, where none of its buttons show at first", async ({ page }) => {
+test("the gamepad gets into the list on a sideways phone, where none of its buttons show at first", async ({
+  page,
+}) => {
   await plugInPad(page);
   await page.setViewportSize(LAYOUTS.sideways.viewport);
   await open(page, "extras");
@@ -86,7 +105,9 @@ test("what was paid for goes straight back to the game, and says so there", asyn
 
 test("a maker's test says so before, on and after the card, and asks Ruken for nothing", async ({ page }) => {
   const asked: string[] = [];
-  page.on("request", request => { if (new URL(request.url()).pathname.startsWith("/api/")) asked.push(request.url()); });
+  page.on("request", request => {
+    if (new URL(request.url()).pathname.startsWith("/api/")) asked.push(request.url());
+  });
   await open(page, "extras in a test");
   await expect(paused(page)).toContainText("This is a test. Nobody pays.");
   await expect(button(page, "The whole store")).toHaveCount(0);

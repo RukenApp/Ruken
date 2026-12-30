@@ -21,7 +21,7 @@ export async function sentrySeen(): Promise<Record<string, unknown>[]> {
  */
 export async function catchPostHog(context: BrowserContext): Promise<string[]> {
   const asked: string[] = [];
-  await context.route(/^https?:\/\/([^/]+\.)?posthog\.com\//, async (route) => {
+  await context.route(/^https?:\/\/([^/]+\.)?posthog\.com\//, async route => {
     asked.push(route.request().url());
     await route.fulfill({ status: 200, contentType: "application/json", body: "{}" });
   });

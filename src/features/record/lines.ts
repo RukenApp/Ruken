@@ -4,9 +4,13 @@ import type { Detail, NewAiCall, NewLine, NewNotice, NoticeKind } from "./ports.
 // What sits between the parts of a date or a phone number. \s has the non-breaking spaces, and \p{Pd} every dash.
 const BETWEEN = String.raw`(?:\s?[\p{Pd}−./]\s?|\s)`;
 const GAP = String.raw`[\s\p{Pd}−./()]{1,4}`;
-const MONTH = "(?:0?[1-9]|1[0-2])", DAY = "(?:0?[1-9]|[12]\\d|3[01])", YEAR = "(?:19|20)\\d\\d";
-const NAMED = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
-const NTH = "(?:st|nd|rd|th)?", COMMA = String.raw`[\s\p{Pd}−.,/]{1,3}`;
+const MONTH = "(?:0?[1-9]|1[0-2])",
+  DAY = "(?:0?[1-9]|[12]\\d|3[01])",
+  YEAR = "(?:19|20)\\d\\d";
+const NAMED =
+  "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+const NTH = "(?:st|nd|rd|th)?",
+  COMMA = String.raw`[\s\p{Pd}−.,/]{1,3}`;
 // Digits inside an id, an amount or a time of day start nothing.
 const START = String.raw`(?<![\p{L}\d]|\d[.,:])`;
 
@@ -36,7 +40,10 @@ const PHONES = [
   String.raw`\(\d{2,4}\)(?:${GAP})?\d{3,5}(?:${GAP})?\d{4}`,
   String.raw`${START}[1-9]\d{0,2}${GAP}\d{1,4}${GAP}\d{3,4}(?:${GAP})?\d{4}`,
 ];
-const PERSONAL = new RegExp(`${EMAIL}|(?<full>(?:${FULL_DATES.join("|")})(?!\\d))|(?<short>${SHORT_DATES.join("|")})|(?:${PHONES.join("|")})(?!\\d)`, "giu");
+const PERSONAL = new RegExp(
+  `${EMAIL}|(?<full>(?:${FULL_DATES.join("|")})(?!\\d))|(?<short>${SHORT_DATES.join("|")})|(?:${PHONES.join("|")})(?!\\d)`,
+  "giu",
+);
 
 /** A date this near the line's own is about the case. An older one could be a birth date. */
 const NEAR_YEARS = 2;
@@ -72,16 +79,20 @@ const personal = (text: string, at: Date) => blot(text, at) !== text;
 function opaque(id: string | undefined, at: Date, kind?: string) {
   // The post's cuid2 and the number of the submitted upload, never a file name or a caption.
   if (kind === "fan_clip" && id && /^[a-z][a-z0-9]{23}\.[1-9]\d{0,8}$/.test(id)) return id;
-  if (id !== undefined && !UUID.test(id) && (!/^[\w-]{1,128}$/.test(id) || personal(id, at))) throw new Error("A subject is named by its id only");
+  if (id !== undefined && !UUID.test(id) && (!/^[\w-]{1,128}$/.test(id) || personal(id, at)))
+    throw new Error("A subject is named by its id only");
   return id;
 }
 
 function checked(detail: Detail | undefined, at: Date) {
   for (const [name, value] of Object.entries(detail ?? {})) {
-    const fits = typeof value === "string" ? UUID.test(value) || CODE.test(value) && !personal(value, at)
-      // Ten digits or more could be a phone number. Money is in cents, so an amount never needs them.
-      : typeof value === "number" ? Number.isFinite(value) && Math.abs(value) < 1e9
-      : typeof value === "boolean";
+    const fits =
+      typeof value === "string"
+        ? UUID.test(value) || (CODE.test(value) && !personal(value, at))
+        : // Ten digits or more could be a phone number. Money is in cents, so an amount never needs them.
+          typeof value === "number"
+          ? Number.isFinite(value) && Math.abs(value) < 1e9
+          : typeof value === "boolean";
     // The value stays out of the message, which reaches the logs.
     if (!fits || !/^[a-z]\w{0,31}$/i.test(name) || PERSONAL_NAME.test(name) || /\d{7}/.test(name))
       throw new Error("A line's detail holds only codes, ids, counts and yes or no");
@@ -91,13 +102,34 @@ function checked(detail: Detail | undefined, at: Date) {
 
 export function lineRow(line: NewLine) {
   const { at, actor, actorId, job, action, room, subjectKind, subjectId, why, doneAlone, aiCallId, detail } = line;
-  return { at, actor, actorId, job, action, room, subjectKind, subjectId: opaque(subjectId, at, subjectKind), why: blot(why, at), doneAlone,
-    aiCallId, detail: checked(detail, at) };
+  return {
+    at,
+    actor,
+    actorId,
+    job,
+    action,
+    room,
+    subjectKind,
+    subjectId: opaque(subjectId, at, subjectKind),
+    why: blot(why, at),
+    doneAlone,
+    aiCallId,
+    detail: checked(detail, at),
+  };
 }
 
 export function aiCallRow(call: NewAiCall) {
   const { at, port, adapter, purpose, costMicros, subjectKind, subjectId, answer } = call;
-  const row = { at, port, adapter, purpose, costMicros, subjectKind, subjectId: opaque(subjectId, at, subjectKind), answer: blot(answer, at) };
+  const row = {
+    at,
+    port,
+    adapter,
+    purpose,
+    costMicros,
+    subjectKind,
+    subjectId: opaque(subjectId, at, subjectKind),
+    answer: blot(answer, at),
+  };
   return call.port === "writer"
     ? { ...row, askedById: call.askedById, question: blot(call.question, at) }
     : { ...row, verdict: call.verdict, sure: call.sure };
@@ -108,6 +140,7 @@ const STUDIO: ReadonlySet<NoticeKind> = new Set<NoticeKind>(["message_report_lef
 export function noticeRow(notice: NewNotice) {
   const { userId, kind, reason, at } = notice;
   if (reason !== undefined && !REASON.test(reason)) throw new Error("A notice's reason is a code");
-  const studio = notice.kind === "appeal_changed" || notice.kind === "appeal_kept" ? notice.aboutGame : STUDIO.has(kind);
+  const studio =
+    notice.kind === "appeal_changed" || notice.kind === "appeal_kept" ? notice.aboutGame : STUDIO.has(kind);
   return { userId, kind, reason, at, studio };
 }

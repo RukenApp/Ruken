@@ -7,8 +7,12 @@ import { inTurn, pageHasSettled, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 test("the owner sets away mode", async ({ page }, info) => {
-  const account = await settingsFixture(page, info, "809"), { db } = account, session = crypto.randomUUID();
-  const room = page.locator('[data-staff-room="owner"]'), card = page.getByRole("dialog"), userId = "seed-staff-owner";
+  const account = await settingsFixture(page, info, "809"),
+    { db } = account,
+    session = crypto.randomUUID();
+  const room = page.locator('[data-staff-room="owner"]'),
+    card = page.getByRole("dialog"),
+    userId = "seed-staff-owner";
   const { name } = await db.user.findUniqueOrThrow({ where: { id: "seed-staff-lead" } });
   // There is one Owner, so two browsers take turns.
   try {
@@ -33,7 +37,9 @@ test("the owner sets away mode", async ({ page }, info) => {
         await expect(card).toHaveCount(0);
         await expect(page.locator(".toast")).toContainText("Away is on. It shows on the Desk.");
         await expect(room.locator('[data-away="on"]')).toContainText(`${name} covers`);
-        expect(await db.staffAway.findUniqueOrThrow({ where: { userId } })).toMatchObject({ coverId: "seed-staff-lead" });
+        expect(await db.staffAway.findUniqueOrThrow({ where: { userId } })).toMatchObject({
+          coverId: "seed-staff-lead",
+        });
 
         await openApp(page, "/staff/desk");
         await expect(page.locator('[data-away="own"]')).toContainText("You're away until ");
@@ -48,13 +54,20 @@ test("the owner sets away mode", async ({ page }, info) => {
         await endOwner(db, session);
       }
     });
-  } finally { await account.finish(); }
+  } finally {
+    await account.finish();
+  }
 });
 
 // The only switch a journey turns off: the others would stop the journeys beside it.
 test("a Lead turns the AI game checker off and on again", async ({ page }, info) => {
-  const account = await settingsFixture(page, info, "810"), { db, id, sessionId } = account, name = "ai_game_check";
-  const room = page.locator('[data-staff-room="set_up"]'), row = room.locator(`[data-switch="${name}"]`), press = row.getByRole("switch"), card = page.getByRole("dialog");
+  const account = await settingsFixture(page, info, "810"),
+    { db, id, sessionId } = account,
+    name = "ai_game_check";
+  const room = page.locator('[data-staff-room="set_up"]'),
+    row = room.locator(`[data-switch="${name}"]`),
+    press = row.getByRole("switch"),
+    card = page.getByRole("dialog");
   const isOff = async () => !!(await db.staffSwitch.findUnique({ where: { name } }))?.off;
   try {
     await inTurn(db, "ai-game-check", async () => {
@@ -67,7 +80,14 @@ test("a Lead turns the AI game checker off and on again", async ({ page }, info)
         await checkPage(page);
         // The switches for new posts are the owner's.
         await expect(room).toContainText("Only the owner can turn these on or off.");
-        expect((await page.request.put("/api/staff/ai/switches/ai_looks", { headers: { origin: info.project.use.baseURL! }, data: { off: false } })).status()).toBe(404);
+        expect(
+          (
+            await page.request.put("/api/staff/ai/switches/ai_looks", {
+              headers: { origin: info.project.use.baseURL! },
+              data: { off: false },
+            })
+          ).status(),
+        ).toBe(404);
         await press.click();
         await waitForState(row, "off-asking");
         await card.getByRole("radio", { name: "Something is broken" }).click();
@@ -86,12 +106,20 @@ test("a Lead turns the AI game checker off and on again", async ({ page }, info)
         await card.getByRole("button", { name: "Turn it on" }).click();
         await waitForState(row, "on");
         expect(await isOff()).toBe(false);
-        expect((await db.staffRecord.findMany({ where: { actorId: id, subjectKind: "switch" }, orderBy: { at: "asc" } })).map(({ action, why }) => [action, why]))
-          .toEqual([["switch.off", "Something is broken"], ["switch.on", null]]);
+        expect(
+          (
+            await db.staffRecord.findMany({ where: { actorId: id, subjectKind: "switch" }, orderBy: { at: "asc" } })
+          ).map(({ action, why }) => [action, why]),
+        ).toEqual([
+          ["switch.off", "Something is broken"],
+          ["switch.on", null],
+        ]);
       } finally {
         await db.staffSwitch.updateMany({ where: { name }, data: { off: false } });
         await takeOffStaff(db, id);
       }
     });
-  } finally { await account.finish(); }
+  } finally {
+    await account.finish();
+  }
 });

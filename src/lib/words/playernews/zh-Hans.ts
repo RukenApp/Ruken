@@ -9,7 +9,7 @@ export const words = {
     wishlist: { title: "你的愿望单", line: "愿望单里的游戏上线时" },
   },
   failed: "没有保存成功。请检查Wi‑Fi或移动数据，然后重试。",
-  count: (on: number) => on === 0 ? "已关闭" : `已开启${on}项`,
+  count: (on: number) => (on === 0 ? "已关闭" : `已开启${on}项`),
   mail: {
     subject: "你在Ruken上的游戏有新消息",
     playtest: (game: string) => `你可以参加《${game}》的测试了`,

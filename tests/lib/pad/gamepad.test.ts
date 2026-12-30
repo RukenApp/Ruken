@@ -60,7 +60,7 @@ describe("pressesAt", () => {
   });
 
   it("repeats a held direction after a pause, then steadily, like a held key", () => {
-    const times = hold(pad([13]), 1000).map((one) => one.at);
+    const times = hold(pad([13]), 1000).map(one => one.at);
     expect(times[0]).toBe(0);
     expect(times[1]).toBeGreaterThanOrEqual(REPEAT_AFTER_MS);
     expect(times[1]).toBeLessThan(REPEAT_AFTER_MS + 16);
@@ -83,13 +83,16 @@ describe("pressesAt", () => {
   it.each([
     [-0.9, "scrollUp"],
     [0.9, "scrollDown"],
-  ] as const)("the right stick pushed to %j counts as %j, and keeps counting while held (owner 2026-12-06 14:33 UTC)", (y, press) => {
-    const reading: PadReading = { buttons: pad().buttons, axes: [0, 0, 0, y] };
-    const counted = hold(reading, 1000);
-    expect(counted[0]).toEqual({ at: 0, press });
-    expect(counted.length).toBeGreaterThan(2);
-    expect(counted.every((one) => one.press === press)).toBe(true);
-  });
+  ] as const)(
+    "the right stick pushed to %j counts as %j, and keeps counting while held (owner 2026-12-06 14:33 UTC)",
+    (y, press) => {
+      const reading: PadReading = { buttons: pad().buttons, axes: [0, 0, 0, y] };
+      const counted = hold(reading, 1000);
+      expect(counted[0]).toEqual({ at: 0, press });
+      expect(counted.length).toBeGreaterThan(2);
+      expect(counted.every(one => one.press === press)).toBe(true);
+    },
+  );
 
   it("leaves a stick that leans less than half way alone", () => {
     expect(hold(pad([], [0.4, -0.4]), 1000)).toEqual([]);

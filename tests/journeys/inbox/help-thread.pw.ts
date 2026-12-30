@@ -7,19 +7,35 @@ import { gameId, member } from "./member.ts";
 async function question(page: Page, info: TestInfo, answered: boolean) {
   const { db, userId, finish } = await member(page, info, answered ? "862" : "863");
   const madeAt = new Date(Date.now() - 49 * 3600_000);
-  const { id } = await db.helpThread.create({ data: { gameId, userId, topic: "save", state: "open",
-    madeAt, lastAt: madeAt, messages: { create: { userId, madeAt, fromMaker: false, words: "My save is missing." } } } });
+  const { id } = await db.helpThread.create({
+    data: {
+      gameId,
+      userId,
+      topic: "save",
+      state: "open",
+      madeAt,
+      lastAt: madeAt,
+      messages: { create: { userId, madeAt, fromMaker: false, words: "My save is missing." } },
+    },
+  });
   async function answer() {
-    await db.helpMessage.create({ data: { threadId: id, madeAt: new Date(), userId: "seed-maker-pixel",
-      fromMaker: true, words: "Try again now." } });
+    await db.helpMessage.create({
+      data: { threadId: id, madeAt: new Date(), userId: "seed-maker-pixel", fromMaker: true, words: "Try again now." },
+    });
   }
   if (answered) await answer();
   const thread = page.locator("[data-help-thread]");
   const press = (name: string) => thread.getByRole("button", { name, exact: true }).click();
-  return { thread, press, answer, path: "/inbox/help/" + id, async cleanup() {
-    await db.helpThread.delete({ where: { id } });
-    await finish();
-  } };
+  return {
+    thread,
+    press,
+    answer,
+    path: "/inbox/help/" + id,
+    async cleanup() {
+      await db.helpThread.delete({ where: { id } });
+      await finish();
+    },
+  };
 }
 
 test("a player writes back, says it is fixed, and reopens", async ({ page }, info) => {
@@ -47,7 +63,9 @@ test("a player writes back, says it is fixed, and reopens", async ({ page }, inf
     await waitForState(thread, "writing");
     await expect(thread.getByRole("textbox")).toBeFocused();
     await checkPage(page);
-  } finally { await cleanup(); }
+  } finally {
+    await cleanup();
+  }
 });
 
 test("after two days the player can add more and nothing leads nowhere", async ({ page }, info) => {
@@ -65,5 +83,7 @@ test("after two days the player can add more and nothing leads nowhere", async (
     await thread.getByRole("link", { name: "Ask Ruken instead" }).click();
     await expect(page).toHaveURL("/inbox/ruken");
     await waitForState(page.locator("[data-ruken-chat]"), "writing");
-  } finally { await cleanup(); }
+  } finally {
+    await cleanup();
+  }
 });

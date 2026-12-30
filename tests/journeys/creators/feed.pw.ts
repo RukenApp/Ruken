@@ -17,23 +17,49 @@ async function move(page: Page, to: number) {
 // Keep this synthetic post out of other journeys' feeds. The clip must outlast the three-second watch threshold.
 async function waiting(page: Page, held?: Promise<void>, place?: "twitch" | "kick") {
   let questions = 0;
-  await page.route("**/media/fan/**/*.mp4*", route => route.fulfill({ path: "tests/support/maker-clip.mp4", contentType: "video/mp4" }));
+  await page.route("**/media/fan/**/*.mp4*", route =>
+    route.fulfill({ path: "tests/support/maker-clip.mp4", contentType: "video/mp4" }),
+  );
   await page.route("**/api/feed/posts?*", async route => {
     questions++;
     const games = new URL(route.request().url()).searchParams.get("games")!.split(",");
-    const url = await current(page).locator("video").evaluate((video: HTMLVideoElement) => video.currentSrc || video.src);
+    const url = await current(page)
+      .locator("video")
+      .evaluate((video: HTMLVideoElement) => video.currentSrc || video.src);
     expect(url).not.toBe("");
     const source = (post: string) => ({ poster: "", files: [{ size: 360, url: "/media/fan/" + post + "/1/360.mp4" }] });
     const card = (after: string, post: string) => ({
-      after, key: "c." + post + "~" + after, id: "post." + post, slug: "test-orbit-hop", gameId: games[0], name: "Orbit Hop",
-      oneLine: "", wide: source(post), upright: source(post), friends: { faces: [], more: 0 },
+      after,
+      key: "c." + post + "~" + after,
+      id: "post." + post,
+      slug: "test-orbit-hop",
+      gameId: games[0],
+      name: "Orbit Hop",
+      oneLine: "",
+      wide: source(post),
+      upright: source(post),
+      friends: { faces: [], more: 0 },
       maker: { name: "Pixel", handle: "pixel", listed: true, following: false, mine: false, photo: null },
       marks: { liked: false, saved: false, reposted: false, likes: 0, saves: 0, reposts: 0 },
-      post: { id: post, kind: place ? "stream" : "clip", says: place ? "Only on the stream card" : "No hits",
-        stream: place ? { place, channel: "rosa", live: true, watching: 1234, endedAt: null,
-          pages: { channel: "/studio/creator/streams/fake/channel?place=" + place + "&name=rosa",
-            frame: place === "twitch" ? "/studio/creator/streams/fake/player?place=twitch&name=rosa" : null } } : null,
-        creator: { name: "Rosa", handle: "test-player-one", photo: null, following: false, mine: false } },
+      post: {
+        id: post,
+        kind: place ? "stream" : "clip",
+        says: place ? "Only on the stream card" : "No hits",
+        stream: place
+          ? {
+              place,
+              channel: "rosa",
+              live: true,
+              watching: 1234,
+              endedAt: null,
+              pages: {
+                channel: "/studio/creator/streams/fake/channel?place=" + place + "&name=rosa",
+                frame: place === "twitch" ? "/studio/creator/streams/fake/player?place=twitch&name=rosa" : null,
+              },
+            }
+          : null,
+        creator: { name: "Rosa", handle: "test-player-one", photo: null, following: false, mine: false },
+      },
     });
     await held;
     const posts = [card(games[4]!, id), card(games[5] ?? games[4]!, id)];
@@ -43,13 +69,17 @@ async function waiting(page: Page, held?: Promise<void>, place?: "twitch" | "kic
 }
 
 async function streamCard(page: Page, place: "twitch" | "kick") {
-  const requests: string[] = [], questions = await waiting(page, undefined, place);
+  const requests: string[] = [],
+    questions = await waiting(page, undefined, place);
   let origin: string | undefined;
   page.on("request", request => {
     const url = new URL(request.url());
     if (request.isNavigationRequest()) origin ??= url.origin;
-    if (/^https?:$/.test(url.protocol) && (url.origin !== origin ||
-      url.pathname.includes("/streams/fake/") || url.pathname.includes("/creators/stream/"))) requests.push(url.pathname);
+    if (
+      /^https?:$/.test(url.protocol) &&
+      (url.origin !== origin || url.pathname.includes("/streams/fake/") || url.pathname.includes("/creators/stream/"))
+    )
+      requests.push(url.pathname);
   });
   await openApp(page);
   await waitForState(current(page).locator(".clip"), "playing");
@@ -68,7 +98,8 @@ test("Watch here asks first and covers nothing", async ({ page }) => {
   await plugInPad(page);
   const requests = await streamCard(page, "twitch");
   await page.route("**/api/creators/stream/" + id, route => route.fulfill({ json: { live: true, watching: 43 } }));
-  const watch = page.getByRole("button", { name: "Watch here" }), dialog = page.locator("[data-stream-viewer]");
+  const watch = page.getByRole("button", { name: "Watch here" }),
+    dialog = page.locator("[data-stream-viewer]");
   await watch.press("Enter");
   if (page.viewportSize()!.width < 400) {
     await waitForState(dialog, "narrow");
@@ -83,7 +114,10 @@ test("Watch here asks first and covers nothing", async ({ page }) => {
   await waitForState(dialog, "playing");
   expect(requests).toEqual(["/api/creators/stream/" + id, "/studio/creator/streams/fake/player"]);
   await expect(dialog.frameLocator("iframe").locator("script")).toHaveCount(0);
-  for (const viewport of [{ width: 568, height: 320 }, { width: 500, height: 280 }]) {
+  for (const viewport of [
+    { width: 568, height: 320 },
+    { width: 500, height: 280 },
+  ]) {
     await page.setViewportSize(viewport);
     await waitForState(dialog, "narrow");
     await expect(dialog).toHaveAttribute("data-stream", "too-narrow");
@@ -92,8 +126,14 @@ test("Watch here asks first and covers nothing", async ({ page }) => {
     await expect(dialog.getByRole("status")).toBeInViewport();
     expect(await dialog.evaluate(el => el.scrollHeight - innerHeight)).toBeLessThanOrEqual(1);
   }
-  for (const viewport of [LAYOUTS.phone.viewport, { width: 640, height: 360 }, { width: 400, height: 720 },
-    LAYOUTS.tablet.viewport, LAYOUTS.sideways.viewport, LAYOUTS.computer.viewport]) {
+  for (const viewport of [
+    LAYOUTS.phone.viewport,
+    { width: 640, height: 360 },
+    { width: 400, height: 720 },
+    LAYOUTS.tablet.viewport,
+    LAYOUTS.sideways.viewport,
+    LAYOUTS.computer.viewport,
+  ]) {
     await page.setViewportSize(viewport);
     if (viewport.width < 400) {
       await waitForState(dialog, "narrow");
@@ -102,14 +142,24 @@ test("Watch here asks first and covers nothing", async ({ page }) => {
     }
     await waitForState(dialog, "playing");
     await pageHasSettled(page);
-    expect(await dialog.locator("iframe").evaluate(frame => {
-      const box = frame.getBoundingClientRect();
-      if (box.width < 400 || box.height < 300 || box.left < 0 || box.right > innerWidth || box.top < 0 || box.bottom > innerHeight) return false;
-      for (const x of [box.left + 1, box.x + box.width / 2, box.right - 1])
-        for (const y of [box.top + 1, box.y + box.height / 2, box.bottom - 1])
-          if (document.elementFromPoint(x, y) !== frame) return false;
-      return true;
-    })).toBe(true);
+    expect(
+      await dialog.locator("iframe").evaluate(frame => {
+        const box = frame.getBoundingClientRect();
+        if (
+          box.width < 400 ||
+          box.height < 300 ||
+          box.left < 0 ||
+          box.right > innerWidth ||
+          box.top < 0 ||
+          box.bottom > innerHeight
+        )
+          return false;
+        for (const x of [box.left + 1, box.x + box.width / 2, box.right - 1])
+          for (const y of [box.top + 1, box.y + box.height / 2, box.bottom - 1])
+            if (document.elementFromPoint(x, y) !== frame) return false;
+        return true;
+      }),
+    ).toBe(true);
     await checkAxe(page);
   }
   await page.keyboard.press("Escape");
@@ -169,7 +219,9 @@ test("Kick opens only its local channel, never a player", async ({ page }) => {
 
 test("no creator script or question before moving, then one fan clip after five games", async ({ page }) => {
   await plugInPad(page);
-  const questions = await waiting(page), bytes = countScript(page), scripts: Promise<string>[] = [];
+  const questions = await waiting(page),
+    bytes = countScript(page),
+    scripts: Promise<string>[] = [];
   let watched = 0;
   await page.route("**/api/creators/watched", async route => {
     if (route.request().postDataJSON().posts?.[0] === id) watched++;
@@ -196,9 +248,14 @@ test("no creator script or question before moving, then one fan clip after five 
   await waitForState(current(page).locator(".clip"), "playing");
   await expect.poll(() => watched).toBe(1);
   await page.evaluate(() => {
-    Object.defineProperty(navigator, "clipboard", { configurable: true, value: {
-      writeText: async (value: string) => { document.body.dataset.copied = value; },
-    } });
+    Object.defineProperty(navigator, "clipboard", {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          document.body.dataset.copied = value;
+        },
+      },
+    });
   });
   await page.getByRole("button", { name: "Share", exact: true }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
@@ -236,7 +293,12 @@ test("Enter follows the creator link and Back restores the fan clip", async ({ p
 
 test("a late answer leaves the current game and the next one in place", async ({ page }) => {
   let release!: () => void;
-  const questions = await waiting(page, new Promise<void>(resolve => { release = resolve; }));
+  const questions = await waiting(
+    page,
+    new Promise<void>(resolve => {
+      release = resolve;
+    }),
+  );
   try {
     await openApp(page);
     await waitForState(current(page).locator(".clip"), "playing");
@@ -248,9 +310,13 @@ test("a late answer leaves the current game and the next one in place", async ({
     release();
     await (await delivered).finished();
     await pageHasSettled(page);
-    expect(await rows(page).evaluateAll(all => all.slice(0, 6).map(row => row.getAttribute("data-entry")))).toEqual(before);
+    expect(await rows(page).evaluateAll(all => all.slice(0, 6).map(row => row.getAttribute("data-entry")))).toEqual(
+      before,
+    );
     await expect(rows(page).nth(4)).toHaveAttribute("data-current", "true");
-  } finally { release(); }
+  } finally {
+    release();
+  }
 });
 
 test("a failed posts module leaves the next game playable", async ({ page }) => {

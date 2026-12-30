@@ -25,12 +25,25 @@ function access({ locals, params }: Event, power: Power) {
   const { staff, viewer } = locals;
   if (!staff || !viewer || !may(staff.job, staff.ticks, power)) throw missing();
   // Nobody pays on Ruken yet where this is, or can ask it anything, so there is no such address.
-  const open = (power: Power) => power === "chats" ? helpChatOpen(locals.root) : !isMoney(power) || moneyOn(locals.root);
+  const open = (power: Power) =>
+    power === "chats" ? helpChatOpen(locals.root) : !isMoney(power) || moneyOn(locals.root);
   if (!open(power)) throw missing();
   const { slug } = params;
   if (slug !== undefined && slugProblem(slug)) throw missing();
   return {
-    staff, viewer, power, open, pool: isMoney(power) && gate(locals.root, "pool"), userId: staff.userId, slug: slug ?? "", checks: createChecks(locals.root), ai: locals.root.ai, pictures: locals.root.pictures, looker: locals.root.looker, looks: locals.root.looks, inviteOnly: locals.root.inviteOnly,
+    staff,
+    viewer,
+    power,
+    open,
+    pool: isMoney(power) && gate(locals.root, "pool"),
+    userId: staff.userId,
+    slug: slug ?? "",
+    checks: createChecks(locals.root),
+    ai: locals.root.ai,
+    pictures: locals.root.pictures,
+    looker: locals.root.looker,
+    looks: locals.root.looks,
+    inviteOnly: locals.root.inviteOnly,
     /** Stops here unless this person also has `power`, over the account the press is about when it has one. */
     needs(power: Power, on?: Subject) {
       if (!open(power) || !may(staff.job, staff.ticks, power, on)) throw missing();
@@ -58,7 +71,7 @@ export type PressRun = (access: Access, fields: Record<string, unknown>, event: 
 export async function staffPress(event: PressEvent, power: Power, run: PressRun, maxBytes?: number): Promise<Response> {
   const { staff, viewer } = event.locals;
   const answer = async () => {
-    if (!staff) return empty(viewer && await isStaffAccount(viewer.userId) ? 401 : 404);
+    if (!staff) return empty(viewer && (await isStaffAccount(viewer.userId)) ? 401 : 404);
     try {
       const here = access(event, power);
       const fields = await fieldsOf(event.request, maxBytes);
@@ -74,13 +87,22 @@ export async function staffPress(event: PressEvent, power: Power, run: PressRun,
 }
 
 /** The frame round every staff page. `pages` are the staff addresses there are, so a room shows once it has a page. */
-export const shellOf = (pages: readonly string[]) => async ({ staff, viewer, open }: Access): Promise<Shell> => {
-  const waiting = may(staff.job, staff.ticks, ROOMS.child_safety) ? await safetyRows().waiting() : null;
-  const first = (id: Room) => Number(!!waiting && id === "child_safety");
-  return {
-    name: viewer.name, job: staff.job, firstWeek: staff.firstWeek, ticked: !!staff.ticks.length, unreported: waiting && { ...waiting, now: systemClock.epochMs() },
-    // A first week is over once they work alone. Its addresses still open, for a page that was kept.
-    rooms: roomsOf(staff.job, staff.ticks).filter(id => staff.firstWeek || id !== "first_week" && id !== "practice").map(id => ({ id, href: roomAddress(id) })).filter(({ id, href }) => pages.includes(href) && open(ROOMS[id]))
-      .sort((a, b) => first(b.id) - first(a.id)),
+export const shellOf =
+  (pages: readonly string[]) =>
+  async ({ staff, viewer, open }: Access): Promise<Shell> => {
+    const waiting = may(staff.job, staff.ticks, ROOMS.child_safety) ? await safetyRows().waiting() : null;
+    const first = (id: Room) => Number(!!waiting && id === "child_safety");
+    return {
+      name: viewer.name,
+      job: staff.job,
+      firstWeek: staff.firstWeek,
+      ticked: !!staff.ticks.length,
+      unreported: waiting && { ...waiting, now: systemClock.epochMs() },
+      // A first week is over once they work alone. Its addresses still open, for a page that was kept.
+      rooms: roomsOf(staff.job, staff.ticks)
+        .filter(id => staff.firstWeek || (id !== "first_week" && id !== "practice"))
+        .map(id => ({ id, href: roomAddress(id) }))
+        .filter(({ id, href }) => pages.includes(href) && open(ROOMS[id]))
+        .sort((a, b) => first(b.id) - first(a.id)),
+    };
   };
-};

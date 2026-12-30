@@ -22,7 +22,10 @@ export function statementsOf(source: string, separator: ";" | "," = ";"): string
   while (at < source.length) {
     const from = at;
     const char = source[at]!;
-    const tag = char === "$" && !/[\w$]/.test(source[at - 1] ?? "") ? /^\$(?:[A-Za-z_]\w*)?\$/.exec(source.slice(at, at + 66))?.[0] : undefined;
+    const tag =
+      char === "$" && !/[\w$]/.test(source[at - 1] ?? "")
+        ? /^\$(?:[A-Za-z_]\w*)?\$/.exec(source.slice(at, at + 66))?.[0]
+        : undefined;
     if (source.startsWith("--", at)) {
       // Postgres ends one at either character.
       const line = source.slice(at).search(/[\n\r]/);
@@ -62,7 +65,8 @@ export function statementsOf(source: string, separator: ";" | "," = ";"): string
 }
 
 /** The one trigger that a file may put on an older table. A stream is a post, and a post and its stream's rows have to agree at COMMIT. */
-const ON_OLDER = /^CREATE CONSTRAINT TRIGGER "CreatorPost_stream_whole" AFTER INSERT OR UPDATE OF "state" ON "CreatorPost"\s+DEFERRABLE INITIALLY DEFERRED\s/;
+const ON_OLDER =
+  /^CREATE CONSTRAINT TRIGGER "CreatorPost_stream_whole" AFTER INSERT OR UPDATE OF "state" ON "CreatorPost"\s+DEFERRABLE INITIALLY DEFERRED\s/;
 
 /**
  * Throws on anything but one transaction that holds the lock timeout and then the seven kinds below, each on a table this
@@ -72,7 +76,8 @@ const ON_OLDER = /^CREATE CONSTRAINT TRIGGER "CreatorPost_stream_whole" AFTER IN
 export function audit(source: string) {
   const [begin, timeout, ...statements] = statementsOf(source);
   if (begin !== "BEGIN") throw new Error(`The file must open with BEGIN: ${begin}`);
-  if (timeout !== "SET LOCAL lock_timeout = '5s'") throw new Error(`BEGIN must be followed by the lock timeout, not by ${timeout}`);
+  if (timeout !== "SET LOCAL lock_timeout = '5s'")
+    throw new Error(`BEGIN must be followed by the lock timeout, not by ${timeout}`);
   if (statements.pop() !== "COMMIT") throw new Error("The file must end with COMMIT");
   const created = new Set<string>();
   for (const statement of statements) {
@@ -85,13 +90,19 @@ export function audit(source: string) {
       created.add(table[1]!);
       continue;
     }
-    const target = /^ALTER TABLE "(\w+)" ADD CONSTRAINT "\w+"\s+(?:CHECK|FOREIGN KEY)\s*\(/.exec(statement)
-      ?? /^CREATE (?:UNIQUE )?INDEX "\w+" ON "(\w+)"\s*\(/.exec(statement)
-      ?? /^CREATE TRIGGER "\w+" BEFORE (?:INSERT|UPDATE|UPDATE OR DELETE|TRUNCATE) ON "(\w+)"\s/.exec(statement)
-      ?? /^CREATE TRIGGER "PlayerCounted_(?:fits|open_period)" AFTER INSERT ON "(PlayerCounted)"\s+REFERENCING NEW TABLE AS inserted\s+FOR EACH STATEMENT EXECUTE FUNCTION "PlayerCounted_(?:fits|open_period)"\(\)$/.exec(statement)
-      ?? /^CREATE CONSTRAINT TRIGGER "\w+" AFTER INSERT(?: OR UPDATE)? ON "(\w+)"\s+DEFERRABLE INITIALLY DEFERRED\s/.exec(statement);
+    const target =
+      /^ALTER TABLE "(\w+)" ADD CONSTRAINT "\w+"\s+(?:CHECK|FOREIGN KEY)\s*\(/.exec(statement) ??
+      /^CREATE (?:UNIQUE )?INDEX "\w+" ON "(\w+)"\s*\(/.exec(statement) ??
+      /^CREATE TRIGGER "\w+" BEFORE (?:INSERT|UPDATE|UPDATE OR DELETE|TRUNCATE) ON "(\w+)"\s/.exec(statement) ??
+      /^CREATE TRIGGER "PlayerCounted_(?:fits|open_period)" AFTER INSERT ON "(PlayerCounted)"\s+REFERENCING NEW TABLE AS inserted\s+FOR EACH STATEMENT EXECUTE FUNCTION "PlayerCounted_(?:fits|open_period)"\(\)$/.exec(
+        statement,
+      ) ??
+      /^CREATE CONSTRAINT TRIGGER "\w+" AFTER INSERT(?: OR UPDATE)? ON "(\w+)"\s+DEFERRABLE INITIALLY DEFERRED\s/.exec(
+        statement,
+      );
     if (!target) throw new Error(`Not one of the seven kinds: ${statement}`);
-    if (statement.startsWith("ALTER") && statementsOf(statement, ",").length > 1) throw new Error(`More than one action: ${statement}`);
+    if (statement.startsWith("ALTER") && statementsOf(statement, ",").length > 1)
+      throw new Error(`More than one action: ${statement}`);
     if (!created.has(target[1]!)) throw new Error(`"${target[1]!}" is not made by this file: ${statement}`);
   }
 }
@@ -101,11 +112,17 @@ export const values = async (db: pg.Client, query: string, params: unknown[] = [
 
 /** Without the columns' numbers: one that was dropped keeps its number, so the same column added again has the next. */
 export const unnumbered = (all: unknown): unknown =>
-  JSON.parse(JSON.stringify(all, (key, value: unknown) => ["ordinal_position", "dtd_identifier"].includes(key) ? undefined : value));
+  JSON.parse(
+    JSON.stringify(all, (key, value: unknown) =>
+      ["ordinal_position", "dtd_identifier"].includes(key) ? undefined : value,
+    ),
+  );
 
 /** Every table's columns (without the database's own name), constraints, indexes, triggers and rows. */
 export async function fingerprint(db: pg.Client, exclude: string[] = []) {
-  const found = (await db.query(`
+  const found = (
+    await db.query(
+      `
     SELECT t.tablename,
       (SELECT json_agg(to_jsonb(c) - '{table_catalog,udt_catalog}'::text[] ORDER BY ordinal_position) FROM information_schema.columns c
        WHERE table_schema='public' AND table_name=t.tablename) AS columns,
@@ -115,16 +132,30 @@ export async function fingerprint(db: pg.Client, exclude: string[] = []) {
        WHERE i.schemaname='public' AND i.tablename=t.tablename) AS indexes,
       (SELECT json_agg(pg_get_triggerdef(oid) ORDER BY tgname) FROM pg_trigger
        WHERE tgrelid=quote_ident(t.tablename)::regclass AND NOT tgisinternal) AS triggers
-    FROM pg_tables t WHERE schemaname='public' AND NOT (tablename=ANY($1)) ORDER BY tablename`, [exclude])).rows;
+    FROM pg_tables t WHERE schemaname='public' AND NOT (tablename=ANY($1)) ORDER BY tablename`,
+      [exclude],
+    )
+  ).rows;
   for (const table of found)
     table.data = await values(db, `SELECT md5(row_to_json(t)::text) AS hash FROM "${table.tablename}" t ORDER BY hash`);
   return found;
 }
-const typesOf = async (db: pg.Client) => (await db.query(`SELECT typname, json_agg(enumlabel ORDER BY enumsortorder) AS labels
-  FROM pg_type JOIN pg_enum ON enumtypid=pg_type.oid WHERE typnamespace='public'::regnamespace GROUP BY typname ORDER BY typname`)).rows;
-export const functionsOf = (db: pg.Client) => values(db, `SELECT pg_get_functiondef(oid) FROM pg_proc
-  WHERE pronamespace='public'::regnamespace ORDER BY proname`);
-export const whole = async (db: pg.Client, exclude: string[] = []) => ({ tables: await fingerprint(db, exclude), types: await typesOf(db), functions: await functionsOf(db) });
+const typesOf = async (db: pg.Client) =>
+  (
+    await db.query(`SELECT typname, json_agg(enumlabel ORDER BY enumsortorder) AS labels
+  FROM pg_type JOIN pg_enum ON enumtypid=pg_type.oid WHERE typnamespace='public'::regnamespace GROUP BY typname ORDER BY typname`)
+  ).rows;
+export const functionsOf = (db: pg.Client) =>
+  values(
+    db,
+    `SELECT pg_get_functiondef(oid) FROM pg_proc
+  WHERE pronamespace='public'::regnamespace ORDER BY proname`,
+  );
+export const whole = async (db: pg.Client, exclude: string[] = []) => ({
+  tables: await fingerprint(db, exclude),
+  types: await typesOf(db),
+  functions: await functionsOf(db),
+});
 
 /** Runs a query and puts everything back, whether it worked or not. */
 export async function undone(db: pg.Client, query: string) {

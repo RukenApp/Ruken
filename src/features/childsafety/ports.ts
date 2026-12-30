@@ -16,9 +16,16 @@ export type PostFacts = { game: string; address: string; answers: string | null 
 
 /** What a report needs that we hold, copied when the thing is locked, because the account may go later. */
 export type SafetyFacts = {
-  name: string; handle: string | null; phone: string | null; /** Missing in a case from before people could sign in with one. */ email?: string | null; paidWith: string | null;
+  name: string;
+  handle: string | null;
+  phone: string | null;
+  /** Missing in a case from before people could sign in with one. */ email?: string | null;
+  paidWith: string | null;
   /** The day they turn 18, as a date alone. Null when their age isn't known. */
-  adultOn: string | null; country: string | null; region: string | null; joined: string;
+  adultOn: string | null;
+  country: string | null;
+  region: string | null;
+  joined: string;
   signIns: { ip: string | null; from: string; at: string; seen: string }[];
   /** Only for words and for a game's files, and not for a case from before this was kept. */
   post?: PostFacts;
@@ -32,10 +39,26 @@ export type SafetyFacts = {
 };
 
 /** What our AI found possible harm in and its owner took away before it could be locked. */
-export type Taken = { kind: Exclude<SafetyKind, "words">; key: string; subjectId: string; uploaderId: string; sentAt: Date | null; wasUp: boolean; post?: PostFacts };
+export type Taken = {
+  kind: Exclude<SafetyKind, "words">;
+  key: string;
+  subjectId: string;
+  uploaderId: string;
+  sentAt: Date | null;
+  wasUp: boolean;
+  post?: PostFacts;
+};
 
 /** One row of the list. Nothing in it is personal but the name the held queue shows too, which is null once it was cleared. */
-export type CaseRow = { id: string; kind: SafetyKind; stream?: true; name: string | null; lockedAt: string; reportedAt: string | null; notHarmAt: string | null };
+export type CaseRow = {
+  id: string;
+  kind: SafetyKind;
+  stream?: true;
+  name: string | null;
+  lockedAt: string;
+  reportedAt: string | null;
+  notHarmAt: string | null;
+};
 
 export type SafetyCase = CaseRow & {
   uploaderId: string;
@@ -58,5 +81,7 @@ export type SafetyCase = CaseRow & {
   moving: boolean;
   /** Our AI locked it, and nobody on staff did. */
   byAi: boolean;
-  lockedBy: string | null; reportedBy: string | null; reportNumber: string | null;
+  lockedBy: string | null;
+  reportedBy: string | null;
+  reportNumber: string | null;
 };

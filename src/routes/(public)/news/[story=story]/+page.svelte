@@ -16,5 +16,11 @@
   const facts = $derived({ "@type": "NewsArticle", headline: title, datePublished: post.on });
 </script>
 
-<PageHead title={w.postTitle(title)} description={line} path={`/news/${data.story}`} image={post.pictured ? preview : undefined} {facts} />
+<PageHead
+  title={w.postTitle(title)}
+  description={line}
+  path={`/news/${data.story}`}
+  image={post.pictured ? preview : undefined}
+  {facts}
+/>
 <NewsPost id={data.story} />

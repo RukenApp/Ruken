@@ -13,9 +13,15 @@ const written = tag => {
   }
 };
 const have = Object.keys(window.WORDS);
-const language = navigator.languages.map(tag => have.find(one => one === tag) ?? have.find(one => written(one) === written(tag))).find(Boolean) ?? "en";
+const language =
+  navigator.languages
+    .map(tag => have.find(one => one === tag) ?? have.find(one => written(one) === written(tag)))
+    .find(Boolean) ?? "en";
 const words = window.WORDS[language];
-const again = document.querySelector("#again"), wifi = document.querySelector("#wifi"), still = document.querySelector(".still"), does = document.querySelector("#does");
+const again = document.querySelector("#again"),
+  wifi = document.querySelector("#wifi"),
+  still = document.querySelector(".still"),
+  does = document.querySelector("#does");
 
 document.documentElement.lang = language;
 for (const spot of document.querySelectorAll("[data-word]")) spot.textContent = words[spot.dataset.word];
@@ -38,7 +44,12 @@ async function retry(quiet = false) {
   trying = true;
   if (!quiet) show("trying");
   try {
-    await fetch(app.site + "/healthz", { mode: "no-cors", cache: "no-store", credentials: "omit", signal: AbortSignal.timeout(WAIT) });
+    await fetch(app.site + "/healthz", {
+      mode: "no-cors",
+      cache: "no-store",
+      credentials: "omit",
+      signal: AbortSignal.timeout(WAIT),
+    });
     location.replace(back());
   } catch {
     if (!quiet) show("still");

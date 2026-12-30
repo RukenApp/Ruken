@@ -2,7 +2,8 @@ import { ADULT_AGE, MIN_AGE, MIN_AGE_QUEBEC } from "../../account-rules.ts";
 import type { CompanyWordsShape } from "./shape.ts";
 
 const plays = "Une personne joue à chaque jeu avant sa sortie.";
-const floorFifty = "Floor Fifty : des coureurs qui rebondissent de plateforme en plateforme au-dessus d'une ville au crépuscule";
+const floorFifty =
+  "Floor Fifty : des coureurs qui rebondissent de plateforme en plateforme au-dessus d'une ville au crépuscule";
 
 export const words = {
   /** Who looks at a game, said two ways as in ../makerpages/fr.ts. check.ts picks. */
@@ -10,19 +11,27 @@ export const words = {
     person: "Une personne joue à chaque jeu accepté. Aucun jeu ne sort sans ça.",
     ai: "Notre IA regarde d'abord et n'écarte que les cas évidents, comme un jeu qui ne démarre pas ou qui contient de la pub. Une personne joue à tout le reste.",
   },
-  see: "Voir les jeux", join: "Rejoindre gratuitement", choose: "Comment on choisit", floorFifty,
+  see: "Voir les jeux",
+  join: "Rejoindre gratuitement",
+  choose: "Comment on choisit",
+  floorFifty,
   about: {
-    title: "À propos - Ruken", description: "Ruken, c'est l'endroit où trouver des jeux rapides et amusants et y jouer directement dans ton navigateur.",
+    title: "À propos - Ruken",
+    description:
+      "Ruken, c'est l'endroit où trouver des jeux rapides et amusants et y jouer directement dans ton navigateur.",
     headline: "C'est quoi, Ruken ?",
     intro: `Ruken, c'est l'endroit où trouver des jeux rapides et amusants et y jouer directement dans ton navigateur. ${plays}`,
     anyone: "Pas besoin d'être gamer.",
     // YOUNGER_PLACES in account-rules.ts is English, so the places are written out here.
     ages: `Ruken est ouvert à partir de ${MIN_AGE} ans, ou de ${MIN_AGE_QUEBEC} ans au Québec. Hors des États-Unis et du Canada, il faut avoir ${ADULT_AGE} ans ou plus.`,
-    short: "Des jeux courts et réussis pour le bus, le canapé ou la pause. Regarde d'abord quelques secondes. Joue à ceux qui te plaisent. Cinq minutes ou une heure, et tu t'arrêtes quand tu veux.",
+    short:
+      "Des jeux courts et réussis pour le bus, le canapé ou la pause. Regarde d'abord quelques secondes. Joue à ceux qui te plaisent. Cinq minutes ou une heure, et tu t'arrêtes quand tu veux.",
     /** The sentence from `looks` comes before `getsIn`. */
-    picky: "Pourquoi on est exigeants", getsIn: "Seuls les bons jeux sortent. Être accepté, ça veut dire quelque chose.",
+    picky: "Pourquoi on est exigeants",
+    getsIn: "Seuls les bons jeux sortent. Être accepté, ça veut dire quelque chose.",
     who: "Qui fait les jeux",
-    makers: "Les auteurs. Leurs jeux restent à eux. À partir du lancement, on les paie quand les gens jouent. Ruken crée aussi huit jeux à lui. Quand ils sortiront, ils seront gratuits pour toujours, sans connexion, et ils ne prennent rien dans la cagnotte des auteurs.",
+    makers:
+      "Les auteurs. Leurs jeux restent à eux. À partir du lancement, on les paie quand les gens jouent. Ruken crée aussi huit jeux à lui. Quand ils sortiront, ils seront gratuits pour toujours, sans connexion, et ils ne prennent rien dans la cagnotte des auteurs.",
     forMakers: "Pour les auteurs",
     never: "Ce qu'on ne fait jamais",
     // Help says these four in the same words.
@@ -34,16 +43,21 @@ export const words = {
     ],
     open: "Développé au grand jour.",
     code: "La plus grande partie du code de Ruken est sur GitHub, et tout le monde peut la lire. Les parties qui choisissent ce qui passe dans ton fil et qui arrêtent les tricheurs restent privées.",
-    seeCode: "Voir le code sur GitHub", github: "https://github.com/RukenApp/Ruken",
+    seeCode: "Voir le code sur GitHub",
+    github: "https://github.com/RukenApp/Ruken",
     close: "Viens voir par toi-même.",
   },
   news: {
-    title: "Actualités - Ruken", headline: "Actualités", intro: "Les nouvelles de Ruken.",
+    title: "Actualités - Ruken",
+    headline: "Actualités",
+    intro: "Les nouvelles de Ruken.",
     postTitle: (name: string) => `${name} - Ruken`,
     /** `main` is what each post's blue button says, and `more` its last link. posts.ts says where both go. */
     posts: {
       friends: {
-        title: "Ta propre page, et des amis", line: "Suis quelqu'un qui te suit aussi, et vous êtes amis.", main: "Créer ta page",
+        title: "Ta propre page, et des amis",
+        line: "Suis quelqu'un qui te suit aussi, et vous êtes amis.",
+        main: "Créer ta page",
         text: [
           "Tout le monde sur Ruken a maintenant une page, avec un nom, une image et une ligne de présentation. Tu peux retirer la tienne quand tu veux.",
           "Si tu as moins de 18 ans, ta page est réservée à tes amis. Les autres voient seulement ton nom, ton adresse, tes compteurs et Suivre. Personne d'autre que toi, même tes amis, ne voit ton image.",
@@ -52,7 +66,10 @@ export const words = {
         ],
       },
       open: {
-        title: "Ruken est ouvert", line: "Des jeux rapides et amusants dans ton navigateur, et une personne joue à chacun avant sa sortie.", main: "Voir les jeux", more: "Comment on choisit",
+        title: "Ruken est ouvert",
+        line: "Des jeux rapides et amusants dans ton navigateur, et une personne joue à chacun avant sa sortie.",
+        main: "Voir les jeux",
+        more: "Comment on choisit",
         text: [
           "Ruken est ouvert sur ruken.io. C'est l'endroit où trouver des jeux rapides et amusants et y jouer directement dans ton navigateur, sur ton téléphone, ta tablette ou ton ordinateur.",
           `${plays} Il n'y a pas de pub, et rien à télécharger.`,
@@ -61,7 +78,10 @@ export const words = {
         ],
       },
       studio: {
-        title: "Envoie ton jeu depuis le Studio", line: "Ajoute ton jeu étape par étape, essaie-le, puis fais-le vérifier.", main: "Envoyer ton jeu", more: "Lire le guide des auteurs",
+        title: "Envoie ton jeu depuis le Studio",
+        line: "Ajoute ton jeu étape par étape, essaie-le, puis fais-le vérifier.",
+        main: "Envoyer ton jeu",
+        more: "Lire le guide des auteurs",
         text: [
           "Les auteurs peuvent maintenant envoyer un jeu depuis le Studio. Il demande une chose à la fois : le nom de ton jeu, ses fichiers sur GitHub, des clips du jeu en action et ce qu'il contient.",
           "Tu peux d'abord essayer ton jeu, puis appuyer sur « Faire vérifier ». Rien ne sort tant qu'une personne n'y a pas joué. S'il y a quelque chose à corriger, le mot qu'on t'envoie dit quoi.",
@@ -70,8 +90,11 @@ export const words = {
     },
   },
   press: {
-    title: "Kit presse - Ruken", headline: "Kit presse", intro: "Notre nom, nos couleurs et nos écrans, prêts à l'emploi.",
-    short: "Ruken en un paragraphe", copy: "Copier",
+    title: "Kit presse - Ruken",
+    headline: "Kit presse",
+    intro: "Notre nom, nos couleurs et nos écrans, prêts à l'emploi.",
+    short: "Ruken en un paragraphe",
+    copy: "Copier",
     paragraph: `Ruken est un site de jeux rapides et amusants. On trouve un jeu et on y joue directement dans son navigateur, sur téléphone, tablette ou ordinateur. ${plays} Il n'y a pas de pub. Ruken est gratuit jusqu'au lancement, puis coûte 9,99 $US par mois. Dès lors, la moitié de chaque abonnement va aux personnes qui font les jeux, après les taxes et les frais de paiement. Ruken crée aussi huit jeux à lui. Quand ils sortiront, ils seront gratuits pour toujours, sans connexion.`,
     know: "Bon à savoir",
     facts: {
@@ -90,8 +113,16 @@ export const words = {
     },
     colours: "Couleurs",
     /** By their names in src/lib/ui/tokens.css, which has their codes. */
-    named: { felt: "Vert ardoise profond", "felt-raised": "Vert sombre", pay: "Bleu", "pay-light": "Bleu royal pâle", sage: "Vert bleuté", chalk: "Blanc" },
-    screens: "Écrans", taken: "Pris sur ruken.io le 22 décembre 2026",
+    named: {
+      felt: "Vert ardoise profond",
+      "felt-raised": "Vert sombre",
+      pay: "Bleu",
+      "pay-light": "Bleu royal pâle",
+      sage: "Vert bleuté",
+      chalk: "Blanc",
+    },
+    screens: "Écrans",
+    taken: "Pris sur ruken.io le 22 décembre 2026",
     computer: { line: "Le fil, sur un ordinateur", alt: "Le fil sur un ordinateur, avec Floor Fifty à l'écran" },
     phone: { line: "Le fil, sur un téléphone", alt: "Le fil sur un téléphone, avec Floor Fifty à l'écran" },
   },

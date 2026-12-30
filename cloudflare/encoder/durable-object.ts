@@ -3,7 +3,16 @@
 // once, and the alarm, which may run for minutes, does the work: an alarm is the one way a Durable Object keeps
 // working with nobody waiting on it.
 import { DurableObject } from "cloudflare:workers";
-import { clipsToEncode, encoderOver, factsKeyOf, FAN_LIMIT_MS, isFanClipKey, makeFanLadder, makeLadder, NoContainer } from "../../src/features/games/ladders.ts";
+import {
+  clipsToEncode,
+  encoderOver,
+  factsKeyOf,
+  FAN_LIMIT_MS,
+  isFanClipKey,
+  makeFanLadder,
+  makeLadder,
+  NoContainer,
+} from "../../src/features/games/ladders.ts";
 import { waitsToGo } from "../../src/lib/files/removals.ts";
 import { r2FileStore, type R2Bucket } from "../../src/lib/files/r2-store.ts";
 
@@ -41,14 +50,15 @@ export class ClipEncoder extends DurableObject<EncoderEnv> {
   async line(key: string): Promise<void> {
     if (!isFanClipKey(key)) throw new Error("Invalid fan clip");
     await this.ctx.storage.transaction(async tx => {
-      const line = await tx.get<string[]>("line") ?? [];
+      const line = (await tx.get<string[]>("line")) ?? [];
       if (!line.includes(key)) await tx.put("line", [...line, key]);
-      if (await tx.getAlarm() === null) await tx.setAlarm(Date.now());
+      if ((await tx.getAlarm()) === null) await tx.setAlarm(Date.now());
     });
   }
 
   async #next(key: string): Promise<void> {
-    const files = r2FileStore(this.env.GAME_FILES), container = this.ctx.container;
+    const files = r2FileStore(this.env.GAME_FILES),
+      container = this.ctx.container;
     if (!container) throw new Error("ClipEncoder has no Container.");
     // An alarm that died may have left its process running. Never reuse that container.
     if (container.running) await container.destroy();
@@ -58,23 +68,27 @@ export class ClipEncoder extends DurableObject<EncoderEnv> {
     }
     let outcome: Awaited<ReturnType<typeof makeFanLadder>>;
     try {
-      outcome = await makeFanLadder({
-        files, now: Date.now,
-        encode: async original => {
-          try {
-            container.start({ enableInternet: false });
-          } catch {
-            throw new NoContainer();
-          }
-          const port = container.getTcpPort(PORT);
-          await within(AbortSignal.timeout(MINUTE), signal => ready(port, signal));
-          // Give the server a further minute to answer after it kills a slow process.
-          return within(AbortSignal.timeout(FAN_LIMIT_MS + MINUTE), async signal => {
-            const body = await encoderOver(port, "http://encoder", signal)(original, true);
-            return body.pipeThrough(new TransformStream(), { signal });
-          });
+      outcome = await makeFanLadder(
+        {
+          files,
+          now: Date.now,
+          encode: async original => {
+            try {
+              container.start({ enableInternet: false });
+            } catch {
+              throw new NoContainer();
+            }
+            const port = container.getTcpPort(PORT);
+            await within(AbortSignal.timeout(MINUTE), signal => ready(port, signal));
+            // Give the server a further minute to answer after it kills a slow process.
+            return within(AbortSignal.timeout(FAN_LIMIT_MS + MINUTE), async signal => {
+              const body = await encoderOver(port, "http://encoder", signal)(original, true);
+              return body.pipeThrough(new TransformStream(), { signal });
+            });
+          },
         },
-      }, key);
+        key,
+      );
     } finally {
       if (container.running) await container.destroy();
     }
@@ -85,7 +99,9 @@ export class ClipEncoder extends DurableObject<EncoderEnv> {
           const [, post, round] = key.split("/");
           await within(AbortSignal.timeout(MINUTE), () => this.#look!(post!, Number(round)));
         }
-      } catch { console.error("A fan clip was left for the hourly look"); }
+      } catch {
+        console.error("A fan clip was left for the hourly look");
+      }
     }
     await this.ctx.storage.transaction(async tx => {
       const line = await tx.get<string[]>("line");
@@ -120,7 +136,9 @@ export class ClipEncoder extends DurableObject<EncoderEnv> {
       await ready(port);
       const outcome = await makeLadder(
         {
-          files: r2FileStore(this.env.GAME_FILES), encode: encoderOver(port), now: () => Date.now(),
+          files: r2FileStore(this.env.GAME_FILES),
+          encode: encoderOver(port),
+          now: () => Date.now(),
           look: await this.ctx.storage.get<boolean>("look"),
         },
         clipKey,
@@ -148,7 +166,7 @@ async function ready(port: Fetcher, signal?: AbortSignal): Promise<void> {
       if (problem instanceof NoContainer) throw problem;
       // Not listening yet.
     }
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    await new Promise(resolve => setTimeout(resolve, 500));
   }
   throw new Error("The encoder did not start.");
 }

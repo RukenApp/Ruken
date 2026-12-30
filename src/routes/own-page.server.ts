@@ -10,12 +10,13 @@ type Viewer = NonNullable<App.Locals["viewer"]>;
 export async function ownHome({ locals: { root } }: Pick<RequestEvent, "locals">, viewer: Viewer) {
   const buying = storePaymentsOf(root).name !== "off";
   const [screen, bought] = await Promise.all([
-    readScreen(home(viewer, root.opensAt)), readScreen(ownedRow(viewer, buying).then(row => ({ row }))),
+    readScreen(home(viewer, root.opensAt)),
+    readScreen(ownedRow(viewer, buying).then(row => ({ row }))),
   ]);
   // When only the store can't be read, the rest shows. The row has no number then, and while nobody can buy there is none, because
   // this person may own nothing.
   const owned = bought ? bought.row : buying ? { count: null } : null;
-  return { ...screen ?? { load: "failed" as const, recent: [], count: 0, maker: false }, owned };
+  return { ...(screen ?? { load: "failed" as const, recent: [], count: 0, maker: false }), owned };
 }
 
 /** Everything only this person sees on their page: the Library, Saved and Liked tabs. */

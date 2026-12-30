@@ -14,8 +14,8 @@ export async function person(event: RequestEvent) {
 }
 /** What they send, once the press is counted. */
 export async function pressBy(event: RequestEvent, userId: string) {
-  if (!await mayPress(userId)) throw new Answered(problem(429, wrong.many));
-  return await readJson(event.request) ?? {};
+  if (!(await mayPress(userId))) throw new Answered(problem(429, wrong.many));
+  return (await readJson(event.request)) ?? {};
 }
 /** The studio they work in, whose team it is about. */
 export function working(teams: readonly Team[]) {

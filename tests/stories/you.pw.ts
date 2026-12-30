@@ -5,12 +5,19 @@ import { checkAxe } from "../journeys/inbox/check-page.ts";
 import { LAYOUTS } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
-const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
 const stories = Object.values(entries).filter(entry => entry.title === "Accounts/Settings/You");
 
 for (const [name, state] of [
-  ["YouScreen", "empty"], ["LibraryScreen", "failed"], ["YourFeed", "saving"], ["YourFeed", "failed"],
-  ["YourFeed", "starting-fresh"], ["YourFeed", "fresh"], ["YourFeed", "undoing"],
+  ["YouScreen", "empty"],
+  ["LibraryScreen", "failed"],
+  ["YourFeed", "saving"],
+  ["YourFeed", "failed"],
+  ["YourFeed", "starting-fresh"],
+  ["YourFeed", "fresh"],
+  ["YourFeed", "undoing"],
 ] as const) {
   test(`Accounts/Settings/You / ${name} ${state} draws the matching controls`, async ({ page }) => {
     const story = stories.find(entry => entry.name === name + " " + state)!;
@@ -55,10 +62,13 @@ test("Accounts/Settings/You / the phone library keeps each game and its actions 
   }
 });
 
-test("Accounts/Settings/You / what you own names each thing, its game and its day at every layout", async ({ page }) => {
+test("Accounts/Settings/You / what you own names each thing, its game and its day at every layout", async ({
+  page,
+}) => {
   await page.goto(storyPath(stories.find(entry => entry.name === "OwnedScreen")!.id));
   await storyHasSettled(page);
-  const screen = page.locator('[data-you="owned"]'), rows = screen.locator(".game");
+  const screen = page.locator('[data-you="owned"]'),
+    rows = screen.locator(".game");
   await waitForState(screen, "ready");
   await expect(rows).toHaveCount(4);
   await expect(rows.nth(0)).toContainText("Season pass · Moss Runner");
@@ -75,14 +85,26 @@ test("Accounts/Settings/You / what you own names each thing, its game and its da
   for (const [name, { viewport }] of Object.entries(LAYOUTS)) {
     await page.setViewportSize(viewport);
     // Every name is whole, also one of 40 letters, and every row is as wide as the next.
-    expect(await screen.locator(".game, .title, .of").evaluateAll(all => all.filter(one => one.scrollWidth > one.clientWidth + 1).map(one => one.textContent)), name).toEqual([]);
-    expect(new Set(await rows.evaluateAll(all => all.map(one => Math.round(one.getBoundingClientRect().left)))).size, name).toBe(1);
-    await expect(rows.nth(0).getByText("Play", { exact: true })).toBeVisible({ visible: name === "tablet" || name === "computer" });
+    expect(
+      await screen
+        .locator(".game, .title, .of")
+        .evaluateAll(all => all.filter(one => one.scrollWidth > one.clientWidth + 1).map(one => one.textContent)),
+      name,
+    ).toEqual([]);
+    expect(
+      new Set(await rows.evaluateAll(all => all.map(one => Math.round(one.getBoundingClientRect().left)))).size,
+      name,
+    ).toBe(1);
+    await expect(rows.nth(0).getByText("Play", { exact: true })).toBeVisible({
+      visible: name === "tablet" || name === "computer",
+    });
     await checkAxe(page);
   }
 });
 
-test("Accounts/Settings/You / what you own when it is empty, loading or failed, and no row for it before anyone can buy", async ({ page }) => {
+test("Accounts/Settings/You / what you own when it is empty, loading or failed, and no row for it before anyone can buy", async ({
+  page,
+}) => {
   const open = async (name: string) => {
     await page.goto(storyPath(stories.find(entry => entry.name === name)!.id));
     await storyHasSettled(page);
@@ -94,7 +116,10 @@ test("Accounts/Settings/You / what you own when it is empty, loading or failed, 
     await expect(page.getByText("for when you're older")).toHaveCount(0);
   }
   // Something is left out for age, and it says so, never that nothing was bought.
-  for (const [name, rows] of [["OwnedScreen some for later", 4], ["OwnedScreen all for later", 0]] as const) {
+  for (const [name, rows] of [
+    ["OwnedScreen some for later", 4],
+    ["OwnedScreen all for later", 0],
+  ] as const) {
     await open(name);
     const screen = page.locator('[data-you="owned"]');
     await waitForState(screen, "ready");
@@ -117,7 +142,11 @@ test("Your feed keeps the retry line compact on small screens", async ({ page })
   await page.goto(storyPath(story.id));
   await storyHasSettled(page);
   const line = page.getByRole("alert").filter({ hasText: "That didn't save." });
-  for (const [width, height] of [[844, 320], [360, 540], [360, 640]] as const) {
+  for (const [width, height] of [
+    [844, 320],
+    [360, 540],
+    [360, 640],
+  ] as const) {
     await page.setViewportSize({ width, height });
     await expect(line).toBeInViewport();
     expect(await line.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);

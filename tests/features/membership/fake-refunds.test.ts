@@ -4,7 +4,10 @@ import { refundsOf } from "../../../src/features/membership/membership.ts";
 
 const auth = { baseURL: "https://example.test", secret: "test" };
 /** One payment that went back with the key `one`, one that did not, and nothing else. */
-const rows = { payment: async (id: string) => id === "back" ? { membershipRefunds: [{ id: "one" }] } : id === "kept" ? { membershipRefunds: [] } : null };
+const rows = {
+  payment: async (id: string) =>
+    id === "back" ? { membershipRefunds: [{ id: "one" }] } : id === "kept" ? { membershipRefunds: [] } : null,
+};
 
 it("sends a payment back once, however often it is asked with one key, and never for another", async () => {
   const fake = fakeRefunds(rows as never);

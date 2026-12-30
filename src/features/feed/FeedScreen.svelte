@@ -38,7 +38,12 @@
   import type { FeedClip, FeedPage } from "./service.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  let { data, tab, covered = false, preview }: {
+  let {
+    data,
+    tab,
+    covered = false,
+    preview,
+  }: {
     preview?: { phase: "removing" | "removed" | "remove-failed"; removed: string[]; notice?: typeof actions.notice };
     data: FirstPage & {
       tabWords?: TabWords;
@@ -53,21 +58,26 @@
   const words = getWords(),
     w = words.feed;
   const frame = getContext<FrameContext>(FRAME);
-  const first = untrack(() => tab === "fresh" ? data.first : null);
+  const first = untrack(() => (tab === "fresh" ? data.first : null));
   const signedIn = $derived(data.signedIn ?? page.data.signedIn);
   const finite = $derived(tab !== "fresh" && signedIn);
   const turn = $derived(tab === "your-turn" && signedIn);
   const unseen = $derived(!!data.first?.unseen && !turn);
-  const tabs = $derived(TABS.map(({ key }) => ({
-    value: key, label: w.tabs[key], unseen: key === "your-turn" && unseen,
-    ariaLabel: key === "your-turn" && unseen ? data.unseenLabel : undefined,
-  })));
+  const tabs = $derived(
+    TABS.map(({ key }) => ({
+      value: key,
+      label: w.tabs[key],
+      unseen: key === "your-turn" && unseen,
+      ariaLabel: key === "your-turn" && unseen ? data.unseenLabel : undefined,
+    })),
+  );
   let extra = $state.raw<typeof import("./creator-posts.ts")>();
-  let fresh = first, askedPosts = false;
+  let fresh = first,
+    askedPosts = false;
   let unavailable = $state(false);
   async function posts(source?: FeedPage) {
     try {
-      const api = extra ?? await import("./creator-posts.ts");
+      const api = extra ?? (await import("./creator-posts.ts"));
       // Publish the shared clip and its controls together, before the pager can snap to the first game.
       if (first?.posts?.length && fresh === first) {
         list = append(emptyList<FeedClip>(), api.together(first));
@@ -79,22 +89,35 @@
         const answer = await api.ask(source);
         if (source === fresh) list = { ...list, items: api.insert(list.items, answer, visible[index], true) };
       }
-    } catch { if (!extra) unavailable = true; }
+    } catch {
+      if (!extra) unavailable = true;
+    }
   }
   $effect(() => {
     if (data.first?.posts?.length && !extra) void posts();
   });
-  const received = $derived(finite && data.first ? append(emptyList<FeedClip>(), extra?.together(data.first) ?? data.first) : null);
+  const received = $derived(
+    finite && data.first ? append(emptyList<FeedClip>(), extra?.together(data.first) ?? data.first) : null,
+  );
   // Only once the feed is on screen, so counting never holds up a clip. A game page has a feed under it too.
-  onMount(() => { if (page.data.counts) void import("./clip-count.ts").then(all => all.countClips(), () => {}); });
+  onMount(() => {
+    if (page.data.counts)
+      void import("./clip-count.ts").then(
+        all => all.countClips(),
+        () => {},
+      );
+  });
   let tabIndex = $state(0);
   let removed = $state<string[]>(untrack(() => preview?.removed ?? []));
-  let phase = $state<"shown" | "removing" | "removed" | "remove-failed" | "undoing">(untrack(() => preview?.phase ?? "shown"));
+  let phase = $state<"shown" | "removing" | "removed" | "remove-failed" | "undoing">(
+    untrack(() => preview?.phase ?? "shown"),
+  );
   let removal: ReturnType<typeof startCommand> | undefined;
   let notice = $state.raw<typeof actions.notice>(untrack(() => preview?.notice));
   const busy = $derived(phase === "removing" || phase === "undoing");
   $effect(() => {
-    if (tab === "your-turn" && signedIn && data.first?.unseen) void import("../sends/sends.browser.ts").then(api => api.markSeen()).catch(() => {});
+    if (tab === "your-turn" && signedIn && data.first?.unseen)
+      void import("../sends/sends.browser.ts").then(api => api.markSeen()).catch(() => {});
     return () => {
       removal?.leave();
       removal = notice = undefined;
@@ -139,7 +162,11 @@
     index = Math.min(Math.max(0, saved.index), saved.items.length - 1);
     const ready = !extra && saved.items.some(c => c.post) ? posts() : Promise.resolve();
     void ready.then(async () => {
-      if (unavailable) index = Math.min(index - saved.items.slice(0, index).filter(c => c.post).length, Math.max(0, visible.length - 1));
+      if (unavailable)
+        index = Math.min(
+          index - saved.items.slice(0, index).filter(c => c.post).length,
+          Math.max(0, visible.length - 1),
+        );
       await tick();
       pager?.restore(index);
     });
@@ -147,14 +174,20 @@
   let pager: FeedPager | undefined = $state();
   const events = feedEvents(frame.capture);
   const actions = clipActions(words.locale, words.common.didntSave, events.followed);
-  const target = (c: FeedClip) => c.post ? c.maker?.handle ? "@" + c.maker.handle : c.id : c.slug;
+  const target = (c: FeedClip) => (c.post ? (c.maker?.handle ? "@" + c.maker.handle : c.id) : c.slug);
   const visible = $derived(list.items.filter(c => !(unavailable && c.post) && !hidden.includes(target(c))));
   const waiting = $derived(!extra && !unavailable && (data.first?.posts?.length || list.items.some(c => c.post)));
-  const items = $derived(waiting ? [] : tab === "fresh" ? visible : (received?.items ?? []).filter(c => !hidden.includes(target(c)) && (!turn || !removed.includes(c.slug))));
+  const items = $derived(
+    waiting
+      ? []
+      : tab === "fresh"
+        ? visible
+        : (received?.items ?? []).filter(c => !hidden.includes(target(c)) && (!turn || !removed.includes(c.slug))),
+  );
   const current = $derived(items[finite ? tabIndex : index]);
   const item = $derived(current && actions.view(current));
   const empty = $derived(turn ? !items.length : !data.following);
-  const tabState = $derived(finite ? item ? "ready" : empty ? "empty" : "end" : "signed-out");
+  const tabState = $derived(finite ? (item ? "ready" : empty ? "empty" : "end") : "signed-out");
   const offline = $derived(frame.now !== "on");
   // The browser can say the network is back a moment before anything answers, so the feed asks a few more times by itself.
   let asks = 0;
@@ -166,7 +199,8 @@
   });
   const link = $derived(page.url.origin + "/g/" + item?.slug);
   const feedState = $derived(
-    offline ? "offline"
+    offline
+      ? "offline"
       : tab !== "fresh" || (item && ($machine === "end" || $machine === "loadingMore" || $machine === "moreFailed"))
         ? "ready"
         : $machine,
@@ -182,7 +216,11 @@
     // Safari leaves mouse-pressed buttons unfocused. Remember their actual target.
     if (!covered && event.target instanceof Element && !event.target.closest("dialog")) {
       lastButton = event.target.closest("button");
-      if (event.detail && document.activeElement instanceof HTMLElement && document.activeElement.matches(":focus-visible"))
+      if (
+        event.detail &&
+        document.activeElement instanceof HTMLElement &&
+        document.activeElement.matches(":focus-visible")
+      )
         document.activeElement.blur();
     }
   }
@@ -231,7 +269,8 @@
     close();
     actions.dismiss();
     const task = startCommand(async id => {
-      const response = undoId ? await (await import("../actions/actions.browser.ts")).undo(undoId)
+      const response = undoId
+        ? await (await import("../actions/actions.browser.ts")).undo(undoId)
         : await (await import("../sends/sends.browser.ts")).removeFromYourTurn(slug, id);
       return response.ok && (await response.json())[undoId ? "undone" : "removed"] === true;
     });
@@ -242,7 +281,11 @@
         phase = undoId ? "undoing" : "removing";
       } else if (state === "failed") {
         phase = undoId ? "removed" : "remove-failed";
-        notice = { kind: "failed", message: undoId ? words.common.didntUndo : words.common.didntSave, onretry: task.retry };
+        notice = {
+          kind: "failed",
+          message: undoId ? words.common.didntUndo : words.common.didntSave,
+          onretry: task.retry,
+        };
       } else if (state === "done") {
         if (undoId) {
           removed = removed.filter(game => game !== slug);
@@ -279,9 +322,14 @@
     }
     if (kind === "game") return openGame();
     if (!share && !taste && !watching)
-      opener = document.activeElement instanceof HTMLElement && document.activeElement.closest("button")
-        ? document.activeElement : lastButton;
-    if (kind === "watch") { watching = true; return; }
+      opener =
+        document.activeElement instanceof HTMLElement && document.activeElement.closest("button")
+          ? document.activeElement
+          : lastButton;
+    if (kind === "watch") {
+      watching = true;
+      return;
+    }
     if (kind !== "follow" || !signedIn) watching = false;
     if (kind === "share" || (kind === "send" && signedIn)) {
       share = true;
@@ -290,7 +338,10 @@
     share = false;
     if (item && signedIn) {
       if (turn && kind === "remove") return remove(item.slug);
-      if (kind === "more") { taste = true; return; }
+      if (kind === "more") {
+        taste = true;
+        return;
+      }
       if (kind === "like" || kind === "save" || kind === "repost" || kind === "follow" || kind === "wishlist")
         return actions.tap(item, kind, replay, item.post ? extra?.mark : undefined);
     }
@@ -300,7 +351,9 @@
       if (signedIn) {
         const box = document.querySelector("[data-current=true] video")?.getBoundingClientRect();
         const playFrom = box && { left: box.left, top: box.top, width: box.width, height: box.height };
-        void go(playPath(item.slug, item.post?.id, page.data.counts && !page.route.id?.startsWith("/feed")), { state: { playFrom } });
+        void go(playPath(item.slug, item.post?.id, page.data.counts && !page.route.id?.startsWith("/feed")), {
+          state: { playFrom },
+        });
         return;
       }
     }
@@ -327,7 +380,9 @@
     await match(path).catch(() => {});
     if (mine !== moves) return;
     void goto(resolve(`${path}?next=${encodeURIComponent(next)}`), {
-      shallow: true, reset: false, state: { account: true, revealed: page.state.revealed },
+      shallow: true,
+      reset: false,
+      state: { account: true, revealed: page.state.revealed },
     });
   }
   $effect(() => {
@@ -349,7 +404,7 @@
   const signin = () => account("/sign-in");
   const make = () => account("/sign-up");
   function choose(value: string) {
-    const next = TABS.find((t) => t.key === value);
+    const next = TABS.find(t => t.key === value);
     if (!next || (next.key === tab && page.url.pathname === next.href)) return stay();
     void go(resolve(next.href), { reset: false });
     picked = next.key;
@@ -367,23 +422,34 @@
   let touch: Touch | undefined;
   function swipe(event: WheelEvent) {
     if (covered || document.querySelector("dialog[open]") || event.ctrlKey) return;
-    if (event.deltaY && document.activeElement instanceof HTMLElement && document.activeElement.matches(":focus-visible"))
+    if (
+      event.deltaY &&
+      document.activeElement instanceof HTMLElement &&
+      document.activeElement.matches(":focus-visible")
+    )
       document.activeElement.blur();
     const result = stepOfWheel(wheel, event.deltaX, event.deltaY, event.timeStamp);
     wheel = result.swipe;
     step(result.step);
   }
   function key(event: KeyboardEvent) {
-    if (covered || event.defaultPrevented || event.altKey || event.ctrlKey || event.metaKey || document.querySelector("dialog[open]"))
+    if (
+      covered ||
+      event.defaultPrevented ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.metaKey ||
+      document.querySelector("dialog[open]")
+    )
       return;
     const key = event.key.toLowerCase();
     const focus = document.activeElement;
     if (focus?.closest("[role=tablist]") && event.isTrusted && key.startsWith("arrow")) return;
     if (key === "arrowright" || key === "arrowleft") {
       if (!event.isTrusted) return;
-      const buttons = [...document.querySelectorAll<HTMLElement>("main button,main a[href],header button,nav button")].filter(
-        (b) => b.offsetWidth && !b.closest("[inert], [role=tablist]"),
-      );
+      const buttons = [
+        ...document.querySelectorAll<HTMLElement>("main button,main a[href],header button,nav button"),
+      ].filter(b => b.offsetWidth && !b.closest("[inert], [role=tablist]"));
       const from = buttons.indexOf(focus as HTMLElement);
       const target =
         from < 0
@@ -410,7 +476,8 @@
     if (!document.activeElement?.closest(".info,.rail")) {
       const { pad, way } = document.documentElement.dataset;
       document.querySelector<HTMLElement>(".info .play")?.focus({
-        preventScroll: true, focusVisible: pad === "on" || way === "keys",
+        preventScroll: true,
+        focusVisible: pad === "on" || way === "keys",
       });
     }
     pager?.move(by);
@@ -424,7 +491,7 @@
     try {
       const result = await Promise.race([
         task(mine.signal),
-        new Promise<null>((resolve) => (mine.signal.onabort = () => resolve(null))),
+        new Promise<null>(resolve => (mine.signal.onabort = () => resolve(null))),
       ]);
       if (request !== mine) return;
       if (!result) throw new Error();
@@ -445,7 +512,7 @@
   }
   function more() {
     machine.send(machine.state === "moreFailed" ? "retry" : "more");
-    void load(async (signal) => {
+    void load(async signal => {
       const response = await fetch("/api/feed?after=" + encodeURIComponent(list.next ?? ""), { signal });
       return response.ok ? response.json() : null;
     });
@@ -474,16 +541,23 @@
     } else if ((index > 0 && index >= count - 2) || index === count) more();
   });
   $effect(() => {
-    if (!item && showFocus() && (finite || $machine === "end" || offline || $machine === "moreFailed" || $machine === "failed")) {
+    if (
+      !item &&
+      showFocus() &&
+      (finite || $machine === "end" || offline || $machine === "moreFailed" || $machine === "failed")
+    ) {
       void tick().then(() => giveFocus(document.querySelector<HTMLElement>(".last button"), { preventScroll: true }));
     }
   });
   // Capture modality before the outgoing button becomes inert or unmounts.
   function restorePlay() {
     const visible = document.activeElement?.matches(":focus-visible") || document.documentElement.dataset.pad === "on";
-    void tick().then(() => giveFocus(document.querySelector<HTMLElement>(".info .play"), {
-      preventScroll: true, focusVisible: visible,
-    }));
+    void tick().then(() =>
+      giveFocus(document.querySelector<HTMLElement>(".info .play"), {
+        preventScroll: true,
+        focusVisible: visible,
+      }),
+    );
   }
   // The controls belong to a tab's pager. Someone on them who changes tab with a shoulder button goes on from the next Play.
   $effect.pre(() => {
@@ -522,17 +596,27 @@
 </script>
 
 <svelte:window
-  onoffline={() => asks = 0}
-  ononline={() => { if (offline && item) { asks = 3; frame.retry(); } }}
-  onclickcapture={(event) => { rememberOpener(event); pressLit(event); }}
-  onkeydowncapture={(event) => { if (event.key === "Enter" || event.key === " ") pressLit(event); }}
+  onoffline={() => (asks = 0)}
+  ononline={() => {
+    if (offline && item) {
+      asks = 3;
+      frame.retry();
+    }
+  }}
+  onclickcapture={event => {
+    rememberOpener(event);
+    pressLit(event);
+  }}
+  onkeydowncapture={event => {
+    if (event.key === "Enter" || event.key === " ") pressLit(event);
+  }}
   onpopstate={stay}
   onkeydown={key}
   onwheel={swipe}
-  ontouchstart={(e) => {
+  ontouchstart={e => {
     touch = !covered && e.touches.length === 1 && !document.querySelector("dialog[open]") ? e.touches[0] : undefined;
   }}
-  ontouchend={(e) => {
+  ontouchend={e => {
     const end = e.changedTouches[0];
     if (touch && end && !onBrowserEdge(touch.clientX, innerWidth))
       step(stepOfSwipe(end.clientX - touch.clientX, end.clientY - touch.clientY));
@@ -540,18 +624,24 @@
   }}
 />
 {#snippet volume()}
-  <SoundCue
-    ><IconButton
+  <SoundCue>
+    <IconButton
       icon={$sound.muted ? "muted" : "sound"}
       overClip
       label={$sound.muted ? words.sound.turnOn : words.sound.turnOff}
       aria-pressed={!$sound.muted}
       onclick={toggle}
-    /></SoundCue
-  >
+    />
+  </SoundCue>
 {/snippet}
 <AppShell look="over-clip">
-  <div class="feed" data-plain={!item ? "" : undefined} data-feed="" data-state={feedState} data-sound-cue={$sound.cue ? "on" : "off"}>
+  <div
+    class="feed"
+    data-plain={!item ? "" : undefined}
+    data-feed=""
+    data-state={feedState}
+    data-sound-cue={$sound.cue ? "on" : "off"}
+  >
     <TopRow overClip left={item ? volume : undefined}>
       {#snippet center()}<Tabs {tabs} bind:value={picked} manual label={w.feeds} overClip onchange={choose} />{/snippet}
       {#snippet buttons()}<IconButton
@@ -564,31 +654,51 @@
     <main data-tab={tab} data-state={tab === "fresh" ? feedState : tabState}>
       {#if tab === "fresh" || finite}
         <div data-turn={turn ? "" : undefined} data-state={turn ? phase : undefined}>
-        {#key tab}
-          <FeedPager covered={covered || watching} onclip={openGame} bind:this={pager} {items}
-            bind:index={() => finite ? tabIndex : index, changeIndex}
-            bind:failed={() => failed, changeFailure} {playing}>
-            {#if frame.now !== "on"}<NoConnectionCard now={frame.now} onretry={() => frame.retry()} />
-            {:else if waiting}<Spinner />
-            {:else if finite}<FeedEnd {tab} tabWords={data.tabWords} {empty} back={() => choose("fresh")} />
-            {:else if $machine === "end"}<FeedEnd {again} />
-            {:else if $machine === "failed" || $machine === "moreFailed"}
-              <FailedState onretry={$machine === "failed" ? again : more} />
-            {:else}<Spinner />{/if}
-            {#snippet controls()}
-              {#if items.length}<FeedOverlay tabWords={data.tabWords} removing={busy} {item} {failed} {volume} {press} {move} info={item?.post ? extra?.Info : undefined} />{/if}
-            {/snippet}
-          </FeedPager>
-        {/key}
+          {#key tab}
+            <FeedPager
+              covered={covered || watching}
+              onclip={openGame}
+              bind:this={pager}
+              {items}
+              bind:index={() => (finite ? tabIndex : index), changeIndex}
+              bind:failed={() => failed, changeFailure}
+              {playing}
+            >
+              {#if frame.now !== "on"}<NoConnectionCard now={frame.now} onretry={() => frame.retry()} />
+              {:else if waiting}<Spinner />
+              {:else if finite}<FeedEnd {tab} tabWords={data.tabWords} {empty} back={() => choose("fresh")} />
+              {:else if $machine === "end"}<FeedEnd {again} />
+              {:else if $machine === "failed" || $machine === "moreFailed"}
+                <FailedState onretry={$machine === "failed" ? again : more} />
+              {:else}<Spinner />{/if}
+              {#snippet controls()}
+                {#if items.length}<FeedOverlay
+                    tabWords={data.tabWords}
+                    removing={busy}
+                    {item}
+                    {failed}
+                    {volume}
+                    {press}
+                    {move}
+                    info={item?.post ? extra?.Info : undefined}
+                  />{/if}
+              {/snippet}
+            </FeedPager>
+          {/key}
         </div>
       {:else}
         <div class="out"><FeedEnd {tab} {signin} {make} /></div>
       {/if}
     </main>
-    <MenuBar current="feed" overClip inboxNew={data.inboxNew ?? page.data.inboxNew ?? 0} onpick={(place) => (place === "feed" ? choose("fresh") : press(place))} />
+    <MenuBar
+      current="feed"
+      overClip
+      inboxNew={data.inboxNew ?? page.data.inboxNew ?? 0}
+      onpick={place => (place === "feed" ? choose("fresh") : press(place))}
+    />
     {#snippet feedback()}
       {#if notice}
-        {#key notice}<Toast stays={!!preview} {...notice} place="top" ongone={() => notice = undefined} />{/key}
+        {#key notice}<Toast stays={!!preview} {...notice} place="top" ongone={() => (notice = undefined)} />{/key}
       {:else if actions.notice}
         {#key actions.notice}<Toast {...actions.notice} place="top" ongone={actions.dismiss} />{/key}
       {/if}
@@ -596,24 +706,51 @@
     {#if !watching}{@render feedback()}{/if}
     {#if item?.post && extra && (taste || share || watching)}
       {#await extra.loadPanel() then Panel}
-        <Panel {signedIn} notice={feedback} {share} {watching} {press} {item} onclose={close} onhide={() => item && hideGame(target(item))} />
+        <Panel
+          {signedIn}
+          notice={feedback}
+          {share}
+          {watching}
+          {press}
+          {item}
+          onclose={close}
+          onhide={() => item && hideGame(target(item))}
+        />
       {:catch}<FailedState onretry={close} />{/await}
     {:else if taste && item}
       {#await import("./TasteCard.svelte") then card}
-        <card.default removeLabel={data.tabWords?.removeLabel} onremove={() => press("remove")} game={item} onclose={close} onhide={hideGame} />
+        <card.default
+          removeLabel={data.tabWords?.removeLabel}
+          onremove={() => press("remove")}
+          game={item}
+          onclose={close}
+          onhide={hideGame}
+        />
       {:catch}<FailedState onretry={close} />{/await}
     {:else if share && item}
       {#await import("./share-card.ts") then card}
-        <card.SendCard open game={item.slug} name={item.name} {link} {signedIn} onsent={events.sent} onway={key => card.shareVia(key, w.message(item!.name), link)}
-          onsignin={() => press("send")} onclose={close} />
+        <card.SendCard
+          open
+          game={item.slug}
+          name={item.name}
+          {link}
+          {signedIn}
+          onsent={events.sent}
+          onway={key => card.shareVia(key, w.message(item!.name), link)}
+          onsignin={() => press("send")}
+          onclose={close}
+        />
       {:catch}<FailedState onretry={close} />{/await}
     {/if}
     {#if ask}<SignInAskCard feed open onsignin={signin} onmake={make} onclose={close} />{/if}
   </div>
 </AppShell>
+
 <style>
   @media (orientation: portrait) and (max-width: 37.5rem) {
-    .feed { --clip-middle: 35%; }
+    .feed {
+      --clip-middle: 35%;
+    }
     :global(body:has([data-feed]) .toast.top) {
       left: var(--feed-edge);
       max-width: calc(100% - var(--feed-clear) - var(--feed-edge));
@@ -621,12 +758,26 @@
     }
   }
   .feed,
-  .out { position: absolute; inset: 0; }
-  [data-plain] { background: var(--felt); }
-  .out { display: grid; justify-items: center; align-content: start; padding: var(--feed-empty-top) var(--space-3) var(--feed-bottom); }
-  .feed :global(button.round) { width: var(--feed-round); height: var(--feed-round); }
-  @media (max-height: 31.25rem) and (orientation: landscape),
-         (min-width: 68.75rem) and (min-height: 37.5rem) {
-    .out { padding-bottom: var(--space-2); }
+  .out {
+    position: absolute;
+    inset: 0;
+  }
+  [data-plain] {
+    background: var(--felt);
+  }
+  .out {
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    padding: var(--feed-empty-top) var(--space-3) var(--feed-bottom);
+  }
+  .feed :global(button.round) {
+    width: var(--feed-round);
+    height: var(--feed-round);
+  }
+  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+    .out {
+      padding-bottom: var(--space-2);
+    }
   }
 </style>

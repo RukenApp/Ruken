@@ -5,7 +5,10 @@ export const words = {
     sentBy: "De parte de",
     unseenLabel: "Te toca, novedades",
     empty: { title: "Aún no te han enviado nada", line: "Cuando un amigo te envíe un juego, aparecerá aquí." },
-    end: { title: "Eso es todo lo que enviaron tus amigos", line: "Ya viste todos los juegos que te enviaron tus amigos." },
+    end: {
+      title: "Eso es todo lo que enviaron tus amigos",
+      line: "Ya viste todos los juegos que te enviaron tus amigos.",
+    },
     back: "Volver a Nuevo",
     remove: "Quitar",
     removeLabel: "Quitar de Te toca",

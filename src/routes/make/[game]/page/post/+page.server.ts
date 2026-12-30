@@ -12,7 +12,15 @@ export const load: PageServerLoad = async event => {
   if (id && !post) error(404);
   const { userId, handle, name } = maker(event);
   const { files } = event.locals.root;
-  const [pictures, profile] = await Promise.all([picturesOf(files, game).list(), handle ? pageEditor(userId, files, event.locals.root).read() : null]);
-  return { menu: false, studio: profile?.name ?? name, game: roomGame(game), post: post ? updateForMaker(post) : null,
-    pictures: [...pictures.public, ...pictures.held].map(({ key }) => ({ key, src: "/media/" + key })) };
+  const [pictures, profile] = await Promise.all([
+    picturesOf(files, game).list(),
+    handle ? pageEditor(userId, files, event.locals.root).read() : null,
+  ]);
+  return {
+    menu: false,
+    studio: profile?.name ?? name,
+    game: roomGame(game),
+    post: post ? updateForMaker(post) : null,
+    pictures: [...pictures.public, ...pictures.held].map(({ key }) => ({ key, src: "/media/" + key })),
+  };
 };

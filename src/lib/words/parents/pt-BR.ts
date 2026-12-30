@@ -19,10 +19,13 @@ export const words = {
   change: "Mudar para não",
   thanksYes: "Obrigado, você disse sim",
   thanksNo: "Obrigado, você disse não",
-  yesDone: (name: string) => `Agora o Ruken pode aprender de quais jogos ${name} gosta. Você pode fechar esta página. Para mudar sua resposta, abra o mesmo link de novo.`,
+  yesDone: (name: string) =>
+    `Agora o Ruken pode aprender de quais jogos ${name} gosta. Você pode fechar esta página. Para mudar sua resposta, abra o mesmo link de novo.`,
   held: "Guardamos seu sim. Você pode fechar esta página. Para mudar sua resposta, abra o mesmo link de novo.",
-  noDone: (name: string) => `${name} ainda pode assistir e jogar, e vê os mesmos jogos que todo mundo. Você pode fechar esta página.`,
+  noDone: (name: string) =>
+    `${name} ainda pode assistir e jogar, e vê os mesmos jogos que todo mundo. Você pode fechar esta página.`,
   gone: "Este link não funciona mais",
-  ended: "O adolescente pode ter mandado um link mais novo, excluído a conta ou feito 18 anos. Você pode fechar esta página.",
+  ended:
+    "O adolescente pode ter mandado um link mais novo, excluído a conta ou feito 18 anos. Você pode fechar esta página.",
   failed: "Não deu certo. Confira o Wi-Fi ou os dados móveis e tente de novo.",
 } satisfies ParentsWords;

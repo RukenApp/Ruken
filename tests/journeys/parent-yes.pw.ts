@@ -9,7 +9,11 @@ import { words as parents } from "../../src/lib/words/parents/en.ts";
 import { openApp, pageRoot } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 
-test("a teen texts a parent link, the parent says yes to unlock the learned feed, and Change to no turns it off", async ({ page, request, baseURL }, info) => {
+test("a teen texts a parent link, the parent says yes to unlock the learned feed, and Change to no turns it off", async ({
+  page,
+  request,
+  baseURL,
+}, info) => {
   // Each layout gets its own synthetic teen and text sink number. The parent's browser has no session.
   const connectionString = process.env.TEST_DATABASE_URL;
   if (!connectionString || !baseURL) throw new Error("Missing journey database or origin");
@@ -17,16 +21,22 @@ test("a teen texts a parent link, the parent says yes to unlock the learned feed
   const id = randomUUID();
   const token = randomUUID();
   const secret = "ruken-synthetic-preview-accounts-only";
-  const phone = "+131255501" + String(60 + info.config.projects.findIndex((project) => project.name === info.project.name));
+  const phone =
+    "+131255501" + String(60 + info.config.projects.findIndex(project => project.name === info.project.name));
   const signed = token + "." + createHmac("sha256", secret).update(token).digest("base64");
   const accounts = accountsOf({ auth: { secret, baseURL, production: false } } as App.Locals["root"], db as never);
-  const asking = () => askingOf({ learned: true, teenPersonal: true, windowDays: 7 },
-    { userId: id, consented: true }, accounts.learnerOf);
+  const asking = () =>
+    askingOf({ learned: true, teenPersonal: true, windowDays: 7 }, { userId: id, consented: true }, accounts.learnerOf);
   try {
-    await db.user.create({ data: {
-      id, name: "Dana", email: id + "@test.ruken.invalid", adultOn: new Date(Date.now() + 500 * 86400000),
-      sessions: { create: { token, expiresAt: new Date(Date.now() + 3600000) } },
-    } });
+    await db.user.create({
+      data: {
+        id,
+        name: "Dana",
+        email: id + "@test.ruken.invalid",
+        adultOn: new Date(Date.now() + 500 * 86400000),
+        sessions: { create: { token, expiresAt: new Date(Date.now() + 3600000) } },
+      },
+    });
     const ask = await request.post("/api/accounts/parent-ask", {
       headers: { cookie: "rk_session=" + encodeURIComponent(signed), origin: baseURL },
       data: { country: "US", phone },
@@ -46,7 +56,9 @@ test("a teen texts a parent link, the parent says yes to unlock the learned feed
     await page.getByRole("button", { name: parents.yes }).press("Enter");
     await waitForState(card, "yes");
     expect(await asking()).toEqual({ kind: "full", id });
-    await db.feedTaste.create({ data: { userId: id, direction: "more", kind: "genre", value: "action", createdAt: new Date() } });
+    await db.feedTaste.create({
+      data: { userId: id, direction: "more", kind: "genre", value: "action", createdAt: new Date() },
+    });
     await db.goodPickAsked.create({ data: { userId: id, gameId: "seed-game-orbit", askedAt: new Date() } });
     await page.reload();
     await waitForState(pageRoot(page), "ready");

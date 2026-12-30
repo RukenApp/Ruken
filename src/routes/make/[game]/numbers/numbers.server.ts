@@ -12,7 +12,9 @@ export async function shownNumbers(event: RequestEvent) {
   const { game, userId } = await owned(event, event.params.game!);
   const asked = event.url.searchParams.get("period");
   const period = asked === "28d" || asked === "12m" || asked === "all" ? asked : "7d";
-  const { studio } = event.locals, days = daysOf(period, null), looks = !!studio && studio.role !== "owner";
+  const { studio } = event.locals,
+    days = daysOf(period, null),
+    looks = !!studio && studio.role !== "owner";
   // The other numbers still show when these can't be read.
   const failed = (cause: unknown) => {
     captureException(cause);
@@ -24,7 +26,7 @@ export async function shownNumbers(event: RequestEvent) {
     // What it earns is for its Owners.
     looks ? null : earned(event.locals, () => earnedIn(game, userId, days)),
     looks ? null : earned(event.locals, () => madeIn(game, userId, days)),
-    scoreSince(game.id, period === "all" ? null : days.start).then(score => score.all ? score : null, failed),
+    scoreSince(game.id, period === "all" ? null : days.start).then(score => (score.all ? score : null), failed),
     reportsOpen(event.locals.root) ? reportedNumbers(game, period).catch(failed) : null,
   ]);
   return { game: roomGame(game), figures, earned: sum, made, scored, reported, looks };

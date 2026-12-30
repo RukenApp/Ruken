@@ -3,7 +3,8 @@
 
 /** How many bytes one turn of the hash takes in, for 256 bits out. */
 const BLOCK = 136;
-const turned = (lane: bigint, by: number) => BigInt.asUintN(64, (lane << BigInt(by % 64)) | (lane >> BigInt(64 - by % 64)));
+const turned = (lane: bigint, by: number) =>
+  BigInt.asUintN(64, (lane << BigInt(by % 64)) | (lane >> BigInt(64 - (by % 64))));
 
 /** The 24 rounds of Keccak-f[1600] (FIPS 202, section 3), on 25 numbers of 64 bits. The one at column x and row y is at x + 5y. */
 function mix(state: BigUint64Array) {
@@ -14,11 +15,13 @@ function mix(state: BigUint64Array) {
     for (let at = 0; at < 25; at++) state[at] = state[at]! ^ columns[(at + 4) % 5]! ^ turned(columns[(at + 1) % 5]!, 1);
 
     // Each lane turns, and moves to the next place on one path through all but the first.
-    let x = 1, y = 0, moving = state[1]!;
+    let x = 1,
+      y = 0,
+      moving = state[1]!;
     for (let step = 0; step < 24; step++) {
       [x, y] = [y, (2 * x + 3 * y) % 5];
       const next = state[x + 5 * y]!;
-      state[x + 5 * y] = turned(moving, (step + 1) * (step + 2) / 2);
+      state[x + 5 * y] = turned(moving, ((step + 1) * (step + 2)) / 2);
       moving = next;
     }
 
@@ -36,12 +39,14 @@ function mix(state: BigUint64Array) {
 
 /** The Keccak-256 of a text, in hex. */
 export function keccak256(text: string): string {
-  const said = new TextEncoder().encode(text), padded = new Uint8Array((Math.floor(said.length / BLOCK) + 1) * BLOCK);
+  const said = new TextEncoder().encode(text),
+    padded = new Uint8Array((Math.floor(said.length / BLOCK) + 1) * BLOCK);
   padded.set(said);
   // The two marks of the padding meet in one byte when the text ends just before the block does.
   padded[said.length] = 0x01;
   padded[padded.length - 1] = padded[padded.length - 1]! | 0x80;
-  const read = new DataView(padded.buffer), state = new BigUint64Array(25);
+  const read = new DataView(padded.buffer),
+    state = new BigUint64Array(25);
   for (let block = 0; block < padded.length; block += BLOCK) {
     for (let at = 0; at < BLOCK / 8; at++) state[at] = state[at]! ^ read.getBigUint64(block + at * 8, true);
     mix(state);
@@ -53,8 +58,9 @@ export function keccak256(text: string): string {
 
 /** The address with its checksum: a letter is a capital where the hash of the small ones has 8 or more. */
 function checksummed(address: string) {
-  const plain = address.slice(2).toLowerCase(), hash = keccak256(plain);
-  return "0x" + Array.from(plain, (one, at) => Number.parseInt(hash[at]!, 16) > 7 ? one.toUpperCase() : one).join("");
+  const plain = address.slice(2).toLowerCase(),
+    hash = keccak256(plain);
+  return "0x" + Array.from(plain, (one, at) => (Number.parseInt(hash[at]!, 16) > 7 ? one.toUpperCase() : one)).join("");
 }
 
 /**

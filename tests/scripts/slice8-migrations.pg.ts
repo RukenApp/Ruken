@@ -4,12 +4,23 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writ
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import pg from "pg";
-import { audit, fingerprint, functionsOf, oneByOne, statementsOf, undone, values, whole } from "../support/migrations.ts";
+import {
+  audit,
+  fingerprint,
+  functionsOf,
+  oneByOne,
+  statementsOf,
+  undone,
+  values,
+  whole,
+} from "../support/migrations.ts";
 
 const database = process.env.TEST_DATABASE_URL;
 if (!database) throw new Error("TEST_DATABASE_URL is required");
 const migrations = "prisma/migrations";
-const folders = readdirSync(migrations).filter(folder => /^\d/.test(folder)).sort();
+const folders = readdirSync(migrations)
+  .filter(folder => /^\d/.test(folder))
+  .sort();
 const sql = (folder: string) => readFileSync(`${migrations}/${folder}/migration.sql`, "utf8");
 const rollback = (folder: string) => readFileSync(`tests/scripts/rollback/${folder.replace(/^\d+_/, "")}.sql`, "utf8");
 
@@ -30,8 +41,26 @@ const clears = "20261224110000_slice8_wrong_lock_clears";
 const tablesOf: Record<string, string[]> = {
   [access]: ["StaffMember", "StaffTick", "StaffCodeApp", "StaffSession"],
   [record]: ["StaffRecord", "AiCall", "AiSpotCheck", "AiBudget"],
-  [moderation]: ["AccountStrike", "AccountHold", "BannedPhone", "PageTakedown", "MediaCheck", "HeldPost", "Appeal", "ModerationNotice"],
-  [desk]: ["StaffAsk", "StaffSwitch", "StaffNote", "StaffAway", "StaffLookOver", "StaffPractice", "StaffHowTo", "StaffHowToSuggestion"],
+  [moderation]: [
+    "AccountStrike",
+    "AccountHold",
+    "BannedPhone",
+    "PageTakedown",
+    "MediaCheck",
+    "HeldPost",
+    "Appeal",
+    "ModerationNotice",
+  ],
+  [desk]: [
+    "StaffAsk",
+    "StaffSwitch",
+    "StaffNote",
+    "StaffAway",
+    "StaffLookOver",
+    "StaffPractice",
+    "StaffHowTo",
+    "StaffHowToSuggestion",
+  ],
   [childSafety]: ["ChildSafetyCase"],
   [aiLooks]: ["AiLook", "AiFlag", "AiHold"],
 };
@@ -48,33 +77,114 @@ const enums: Record<string, string[]> = {
   HeldPostKind: ["review", "answer", "talk", "reply"],
   HeldPostDecision: ["kept_hidden", "put_back"],
   AppealDecision: ["changed", "kept"],
-  ModerationNoticeKind: ["page_report_left_up", "page_report_taken_down", "page_taken_down", "page_back", "picture_refused",
-    "picture_back", "link_refused", "link_back", "post_hidden", "post_back", "message_taken_down", "strike", "hold",
-    "hold_lifted", "message_report_left_up", "message_report_taken_down", "appeal_changed", "appeal_kept"],
+  ModerationNoticeKind: [
+    "page_report_left_up",
+    "page_report_taken_down",
+    "page_taken_down",
+    "page_back",
+    "picture_refused",
+    "picture_back",
+    "link_refused",
+    "link_back",
+    "post_hidden",
+    "post_back",
+    "message_taken_down",
+    "strike",
+    "hold",
+    "hold_lifted",
+    "message_report_left_up",
+    "message_report_taken_down",
+    "appeal_changed",
+    "appeal_kept",
+  ],
   AskAnswer: ["yes", "no", "taken_back"],
   SuggestionState: ["open", "taken", "left"],
 };
 const functions = ["AiCall_append_only", "ChildSafetyCase_kept", "StaffRecord_append_only"];
-const triggers = ["AiCall_append_only", "AiCall_append_only_truncate", "ChildSafetyCase_kept", "ChildSafetyCase_kept_truncate",
-  "StaffRecord_append_only", "StaffRecord_append_only_truncate"];
-const checks = ["StaffCodeApp_iv_check", "StaffRecord_action_check", "StaffRecord_why_check", "StaffRecord_detail_check",
-  "StaffRecord_actor_check", "AiCall_sure_check", "AiCall_question_check", "AiCall_answer_check", "AiCall_costMicros_check",
-  "AiBudget_micros_check", "AccountHold_until_check", "Appeal_words_check", "Appeal_decidedById_check",
-  "StaffAsk_answeredById_check", "StaffNote_words_check", "StaffHowTo_body_check", "ChildSafetyCase_answer_check",
-  "AiLook_kind_check", "AiLook_state_check", "AiFlag_kind_check", "AiFlag_decision_check", "AiHold_micros_check", "AiHold_lane_check"];
-const indexes = ["StaffMember_one_owner_key", "StaffSession_tokenHash_key", "StaffSession_userId_expiresAt_idx",
-  "StaffRecord_at_idx", "StaffRecord_actorId_at_idx", "StaffRecord_subjectKind_subjectId_at_idx", "StaffRecord_action_at_idx",
-  "AiCall_at_idx", "AiCall_subjectKind_subjectId_idx", "AiSpotCheck_week_idx", "AccountStrike_userId_givenAt_idx",
-  "AccountHold_userId_until_idx", "PageTakedown_open_key", "MediaCheck_kind_key_key", "MediaCheck_state_at_idx",
-  "MediaCheck_ownerId_idx", "HeldPost_open_key", "Appeal_subjectKind_subjectId_key", "ModerationNotice_userId_studio_at_idx",
-  "ModerationNotice_at_idx", "StaffAsk_answer_askedAt_idx", "StaffNote_subjectKind_subjectId_at_idx", "StaffHowTo_slug_key",
-  "StaffHowToSuggestion_state_at_idx", "ChildSafetyCase_lockedKey_key", "ChildSafetyCase_key_idx",
-  "AiLook_state_dueAt_idx", "AiLook_personId_idx", "AiLook_said_idx", "AiFlag_kind_thingId_idx", "AiFlag_personId_idx", "AiFlag_said_idx", "AiFlag_open_key"];
+const triggers = [
+  "AiCall_append_only",
+  "AiCall_append_only_truncate",
+  "ChildSafetyCase_kept",
+  "ChildSafetyCase_kept_truncate",
+  "StaffRecord_append_only",
+  "StaffRecord_append_only_truncate",
+];
+const checks = [
+  "StaffCodeApp_iv_check",
+  "StaffRecord_action_check",
+  "StaffRecord_why_check",
+  "StaffRecord_detail_check",
+  "StaffRecord_actor_check",
+  "AiCall_sure_check",
+  "AiCall_question_check",
+  "AiCall_answer_check",
+  "AiCall_costMicros_check",
+  "AiBudget_micros_check",
+  "AccountHold_until_check",
+  "Appeal_words_check",
+  "Appeal_decidedById_check",
+  "StaffAsk_answeredById_check",
+  "StaffNote_words_check",
+  "StaffHowTo_body_check",
+  "ChildSafetyCase_answer_check",
+  "AiLook_kind_check",
+  "AiLook_state_check",
+  "AiFlag_kind_check",
+  "AiFlag_decision_check",
+  "AiHold_micros_check",
+  "AiHold_lane_check",
+];
+const indexes = [
+  "StaffMember_one_owner_key",
+  "StaffSession_tokenHash_key",
+  "StaffSession_userId_expiresAt_idx",
+  "StaffRecord_at_idx",
+  "StaffRecord_actorId_at_idx",
+  "StaffRecord_subjectKind_subjectId_at_idx",
+  "StaffRecord_action_at_idx",
+  "AiCall_at_idx",
+  "AiCall_subjectKind_subjectId_idx",
+  "AiSpotCheck_week_idx",
+  "AccountStrike_userId_givenAt_idx",
+  "AccountHold_userId_until_idx",
+  "PageTakedown_open_key",
+  "MediaCheck_kind_key_key",
+  "MediaCheck_state_at_idx",
+  "MediaCheck_ownerId_idx",
+  "HeldPost_open_key",
+  "Appeal_subjectKind_subjectId_key",
+  "ModerationNotice_userId_studio_at_idx",
+  "ModerationNotice_at_idx",
+  "StaffAsk_answer_askedAt_idx",
+  "StaffNote_subjectKind_subjectId_at_idx",
+  "StaffHowTo_slug_key",
+  "StaffHowToSuggestion_state_at_idx",
+  "ChildSafetyCase_lockedKey_key",
+  "ChildSafetyCase_key_idx",
+  "AiLook_state_dueAt_idx",
+  "AiLook_personId_idx",
+  "AiLook_said_idx",
+  "AiFlag_kind_thingId_idx",
+  "AiFlag_personId_idx",
+  "AiFlag_said_idx",
+  "AiFlag_open_key",
+];
 /** The tables with a foreign key to User, and the column that holds it. */
 const people: Record<string, string> = {
-  StaffMember: "userId", StaffTick: "userId", StaffCodeApp: "userId", StaffSession: "userId", AccountStrike: "userId",
-  AccountHold: "userId", PageTakedown: "pageUserId", MediaCheck: "ownerId", Appeal: "userId", ModerationNotice: "userId",
-  StaffAway: "userId", StaffPractice: "userId", AiLook: "personId", AiFlag: "personId",
+  StaffMember: "userId",
+  StaffTick: "userId",
+  StaffCodeApp: "userId",
+  StaffSession: "userId",
+  AccountStrike: "userId",
+  AccountHold: "userId",
+  PageTakedown: "pageUserId",
+  MediaCheck: "ownerId",
+  Appeal: "userId",
+  ModerationNotice: "userId",
+  StaffAway: "userId",
+  StaffPractice: "userId",
+  AiLook: "personId",
+  AiFlag: "personId",
 };
 
 // Step 8's reader -----------------------------------------------------------------------------------------------------
@@ -103,20 +213,25 @@ describe("the statement reader", () => {
     expect(statementsOf(source)).toHaveLength(count);
   });
 
-  it.each(["SELECT 'a;", "DO $$ a;", "SELECT 1; /* a", 'SELECT "a'])("refuses SQL that ends inside a quote: %s", source => {
-    expect(() => statementsOf(source)).toThrow("ends inside");
-  });
+  it.each(["SELECT 'a;", "DO $$ a;", "SELECT 1; /* a", 'SELECT "a'])(
+    "refuses SQL that ends inside a quote: %s",
+    source => {
+      expect(() => statementsOf(source)).toThrow("ends inside");
+    },
+  );
 
   const opening = `BEGIN; SET LOCAL lock_timeout = '5s'; CREATE TABLE "New" ("id" TEXT); `;
   it("lets the seven kinds through on a table of the same file", () => {
-    expect(() => audit(`${opening}${body}; CREATE TYPE "T" AS ENUM ('a;b'); CREATE INDEX "i" ON "New"("id");
+    expect(() =>
+      audit(`${opening}${body}; CREATE TYPE "T" AS ENUM ('a;b'); CREATE INDEX "i" ON "New"("id");
       ALTER TABLE "New" ADD CONSTRAINT "c" CHECK ("id" <> 'DROP; UPDATE, (');
       ALTER TABLE "New" ADD CONSTRAINT "d" CHECK (coalesce("id", 'a') IN ('b', 'c'));
       ALTER TABLE "New" ADD CONSTRAINT "e" FOREIGN KEY ("id", "id") REFERENCES "User"("id", "id") ON DELETE RESTRICT;
       CREATE TRIGGER "t" BEFORE UPDATE OR DELETE ON "New" FOR EACH ROW EXECUTE FUNCTION "f"();
       CREATE TRIGGER "v" BEFORE INSERT ON "New" FOR EACH ROW EXECUTE FUNCTION "f"(); CREATE TRIGGER "w" BEFORE UPDATE ON "New" FOR EACH ROW EXECUTE FUNCTION "f"();
       CREATE CONSTRAINT TRIGGER "x" AFTER INSERT OR UPDATE ON "New" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW WHEN (NEW."id" = 'a') EXECUTE FUNCTION "f"();
-      CREATE CONSTRAINT TRIGGER "u" AFTER INSERT ON "New" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "f"(); COMMIT;`)).not.toThrow();
+      CREATE CONSTRAINT TRIGGER "u" AFTER INSERT ON "New" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "f"(); COMMIT;`),
+    ).not.toThrow();
   });
 
   it.each([
@@ -133,10 +248,15 @@ describe("the statement reader", () => {
     `ALTER TABLE "User" ADD CONSTRAINT "c" CHECK (true)`,
     `ALTER TABLE "User" ADD CONSTRAINT "c" FOREIGN KEY ("id") REFERENCES "New"("id")`,
     `CREATE INDEX "i" ON "User"("name")`,
-    ...["INSERT", "UPDATE"].map(when => `CREATE TRIGGER "t" BEFORE ${when} ON "User" FOR EACH ROW EXECUTE FUNCTION "f"()`),
+    ...["INSERT", "UPDATE"].map(
+      when => `CREATE TRIGGER "t" BEFORE ${when} ON "User" FOR EACH ROW EXECUTE FUNCTION "f"()`,
+    ),
     `CREATE TRIGGER "t" AFTER INSERT ON "New" FOR EACH ROW EXECUTE FUNCTION "f"()`,
     `CREATE TRIGGER "t" BEFORE UPDATE OR DELETE ON "User" FOR EACH ROW EXECUTE FUNCTION "f"()`,
-    ...["INSERT", "INSERT OR UPDATE"].map(when => `CREATE CONSTRAINT TRIGGER "t" AFTER ${when} ON "User" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "f"()`),
+    ...["INSERT", "INSERT OR UPDATE"].map(
+      when =>
+        `CREATE CONSTRAINT TRIGGER "t" AFTER ${when} ON "User" DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION "f"()`,
+    ),
     `CREATE CONSTRAINT TRIGGER "t" AFTER INSERT ON "New" FOR EACH ROW EXECUTE FUNCTION "f"()`,
     `CREATE OR REPLACE FUNCTION "f"() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN END $$`,
     `CREATE TABLE "Copy" AS SELECT * FROM "User"`,
@@ -168,28 +288,54 @@ describe("the statement reader", () => {
   });
 
   it("adds only two empty columns after them, behind the same lock timeout", () => {
-    expect(statementsOf(sql(wasUp))).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", `ALTER TABLE "GameReview" ADD COLUMN "wasUp" BOOLEAN`,
-      `ALTER TABLE "PageTakedown" ADD COLUMN "wasUp" BOOLEAN`, "COMMIT"]);
+    expect(statementsOf(sql(wasUp))).toEqual([
+      "BEGIN",
+      "SET LOCAL lock_timeout = '5s'",
+      `ALTER TABLE "GameReview" ADD COLUMN "wasUp" BOOLEAN`,
+      `ALTER TABLE "PageTakedown" ADD COLUMN "wasUp" BOOLEAN`,
+      "COMMIT",
+    ]);
   });
 
   it("adds one empty column and replaces the rule for a wrong call, behind the same lock timeout, and its rollback checks first", () => {
-    const rule = expect.stringMatching(/^CREATE OR REPLACE FUNCTION "ChildSafetyCase_kept"\(\) RETURNS trigger/) as string;
-    expect(statementsOf(sql(clears))).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", `ALTER TABLE "ChildSafetyCase" ADD COLUMN "clearsAt" TIMESTAMPTZ`, rule, "COMMIT"]);
-    expect(statementsOf(rollback(clears))).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", `LOCK TABLE "ChildSafetyCase" IN ACCESS EXCLUSIVE MODE`,
-      expect.stringMatching(/^DO \$\$/), rule, `ALTER TABLE "ChildSafetyCase" DROP COLUMN "clearsAt"`, "COMMIT"]);
+    const rule = expect.stringMatching(
+      /^CREATE OR REPLACE FUNCTION "ChildSafetyCase_kept"\(\) RETURNS trigger/,
+    ) as string;
+    expect(statementsOf(sql(clears))).toEqual([
+      "BEGIN",
+      "SET LOCAL lock_timeout = '5s'",
+      `ALTER TABLE "ChildSafetyCase" ADD COLUMN "clearsAt" TIMESTAMPTZ`,
+      rule,
+      "COMMIT",
+    ]);
+    expect(statementsOf(rollback(clears))).toEqual([
+      "BEGIN",
+      "SET LOCAL lock_timeout = '5s'",
+      `LOCK TABLE "ChildSafetyCase" IN ACCESS EXCLUSIVE MODE`,
+      expect.stringMatching(/^DO \$\$/),
+      rule,
+      `ALTER TABLE "ChildSafetyCase" DROP COLUMN "clearsAt"`,
+      "COMMIT",
+    ]);
   });
 
-  it.each(units)("the rollback of %s locks, checks and drops in one transaction, with no CASCADE and no IF EXISTS on a drop", unit => {
-    const [begin, timeout, lock, guard, ...drops] = statementsOf(rollback(unit));
-    expect([begin, timeout, drops.pop()]).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", "COMMIT"]);
-    const locked = /^LOCK TABLE (.+) IN ACCESS EXCLUSIVE MODE$/.exec(lock!)?.[1]?.split(", ").map(table => table.replaceAll('"', ""));
-    expect(locked?.sort()).toEqual(tablesOf[unit]!.toSorted());
-    expect(guard).toStartWith("DO $$");
-    for (const drop of drops) {
-      expect(drop).toMatch(/^DROP (TRIGGER|FUNCTION|TABLE|TYPE) "/);
-      expect(drop).not.toMatch(/\bCASCADE\b/i);
-    }
-  });
+  it.each(units)(
+    "the rollback of %s locks, checks and drops in one transaction, with no CASCADE and no IF EXISTS on a drop",
+    unit => {
+      const [begin, timeout, lock, guard, ...drops] = statementsOf(rollback(unit));
+      expect([begin, timeout, drops.pop()]).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'", "COMMIT"]);
+      const locked = /^LOCK TABLE (.+) IN ACCESS EXCLUSIVE MODE$/
+        .exec(lock!)?.[1]
+        ?.split(", ")
+        .map(table => table.replaceAll('"', ""));
+      expect(locked?.sort()).toEqual(tablesOf[unit]!.toSorted());
+      expect(guard).toStartWith("DO $$");
+      for (const drop of drops) {
+        expect(drop).toMatch(/^DROP (TRIGGER|FUNCTION|TABLE|TYPE) "/);
+        expect(drop).not.toMatch(/\bCASCADE\b/i);
+      }
+    },
+  );
 });
 
 // The rehearsal -------------------------------------------------------------------------------------------------------
@@ -224,40 +370,54 @@ const existing = `
 
 /** One good row for each new table. `user` is the person it names, if it names one. */
 const rows: Record<string, (user: string) => string> = {
-  StaffMember: user => `INSERT INTO "StaffMember" ("userId",job,"addedAt","addedById") VALUES ('${user}','checker',now(),'owner')`,
+  StaffMember: user =>
+    `INSERT INTO "StaffMember" ("userId",job,"addedAt","addedById") VALUES ('${user}','checker',now(),'owner')`,
   StaffTick: user => `INSERT INTO "StaffTick" VALUES ('${user}','help','owner',now())`,
-  StaffCodeApp: user => `INSERT INTO "StaffCodeApp" ("userId",sealed,iv,"madeAt") VALUES ('${user}','\\x00',decode(repeat('00',12),'hex'),now())`,
-  StaffSession: user => `INSERT INTO "StaffSession" (id,"userId","memberSessionId","tokenHash","madeAt","seenAt","expiresAt")
+  StaffCodeApp: user =>
+    `INSERT INTO "StaffCodeApp" ("userId",sealed,iv,"madeAt") VALUES ('${user}','\\x00',decode(repeat('00',12),'hex'),now())`,
+  StaffSession:
+    user => `INSERT INTO "StaffSession" (id,"userId","memberSessionId","tokenHash","madeAt","seenAt","expiresAt")
     VALUES ('session','${user}','member','hash',now(),now(),now())`,
   StaffRecord: () => `INSERT INTO "StaffRecord" (id,at,actor,"actorId",action,room,detail)
     VALUES ('line',now(),'person','staff','report.page.take_down','safety','{"count":1}')`,
-  AiCall: () => `INSERT INTO "AiCall" (id,at,port,adapter,purpose,sure) VALUES ('call',now(),'decisions','fake','sort',100)`,
+  AiCall: () =>
+    `INSERT INTO "AiCall" (id,at,port,adapter,purpose,sure) VALUES ('call',now(),'decisions','fake','sort',100)`,
   AiSpotCheck: () => `INSERT INTO "AiSpotCheck" VALUES ('call','2026-12-21','staff',true,now())`,
-  AiBudget: () => `INSERT INTO "AiBudget" (month,"limitMicros","changedById","changedAt") VALUES ('2026-12-01',0,'owner',now())`,
+  AiBudget: () =>
+    `INSERT INTO "AiBudget" (month,"limitMicros","changedById","changedAt") VALUES ('2026-12-01',0,'owner',now())`,
   AccountStrike: user => `INSERT INTO "AccountStrike" (id,"userId",reason,"givenById","givenAt","fadesAt")
     VALUES ('strike','${user}','scam','staff',now(),now()+interval '1 year')`,
   AccountHold: user => `INSERT INTO "AccountHold" (id,"userId",kind,reason,"fromAt",until,"madeById")
     VALUES ('hold','${user}','days','scam',now(),now()+interval '7 days','staff')`,
   BannedPhone: () => `INSERT INTO "BannedPhone" VALUES (repeat('a',64),now())`,
-  PageTakedown: user => `INSERT INTO "PageTakedown" (id,"pageUserId",reason,"byId",at) VALUES ('takedown','${user}','scam','staff',now())`,
-  MediaCheck: user => `INSERT INTO "MediaCheck" (id,"ownerId",kind,key,state,at) VALUES ('check','${user}','photo','photos/a.jpg','held',now())`,
-  HeldPost: () => `INSERT INTO "HeldPost" (id,kind,"postId","aiCallId","hiddenAt") VALUES ('post','talk','t','call',now())`,
+  PageTakedown: user =>
+    `INSERT INTO "PageTakedown" (id,"pageUserId",reason,"byId",at) VALUES ('takedown','${user}','scam','staff',now())`,
+  MediaCheck: user =>
+    `INSERT INTO "MediaCheck" (id,"ownerId",kind,key,state,at) VALUES ('check','${user}','photo','photos/a.jpg','held',now())`,
+  HeldPost: () =>
+    `INSERT INTO "HeldPost" (id,kind,"postId","aiCallId","hiddenAt") VALUES ('post','talk','t','call',now())`,
   Appeal: user => `INSERT INTO "Appeal" (id,"userId","subjectKind","subjectId",words,"askedAt","firstCallById")
     VALUES ('appeal','${user}','strike','strike','Please look',now(),'staff')`,
-  ModerationNotice: user => `INSERT INTO "ModerationNotice" (id,"userId",kind,at) VALUES ('notice','${user}','strike',now())`,
-  StaffAsk: () => `INSERT INTO "StaffAsk" (id,kind,why,"askedById","askedAt") VALUES ('ask','ban','Fraud','staff',now())`,
+  ModerationNotice: user =>
+    `INSERT INTO "ModerationNotice" (id,"userId",kind,at) VALUES ('notice','${user}','strike',now())`,
+  StaffAsk: () =>
+    `INSERT INTO "StaffAsk" (id,kind,why,"askedById","askedAt") VALUES ('ask','ban','Fraud','staff',now())`,
   StaffSwitch: () => `INSERT INTO "StaffSwitch" VALUES ('uploads',true,'Broken','staff',now())`,
   StaffNote: () => `INSERT INTO "StaffNote" VALUES ('note','account','player','Watch','staff',now())`,
   StaffAway: user => `INSERT INTO "StaffAway" VALUES ('${user}',now(),now(),'owner')`,
   StaffLookOver: () => `INSERT INTO "StaffLookOver" VALUES ('line','owner',true,NULL,now())`,
   StaffPractice: user => `INSERT INTO "StaffPractice" VALUES ('${user}','case','let_in','let_in',now())`,
   StaffHowTo: () => `INSERT INTO "StaffHowTo" VALUES ('howto','safety','reports','Reports','Read it','owner',now())`,
-  ChildSafetyCase: user => `INSERT INTO "ChildSafetyCase" (id,kind,"subjectId",key,"lockedKey","wasUp","uploaderId",facts,"lockedAt","lockedById")
+  ChildSafetyCase:
+    user => `INSERT INTO "ChildSafetyCase" (id,kind,"subjectId",key,"lockedKey","wasUp","uploaderId",facts,"lockedAt","lockedById")
     VALUES ('case','photo','check','photos/a.jpg','locked/a.jpg',true,'${user}','{"name":"Test"}',now(),'staff')`,
-  AiLook: user => `INSERT INTO "AiLook" (kind,"thingId","personId",state,"dueAt",at) VALUES ('review','r','${user}','waiting',now(),now())`,
-  AiFlag: user => `INSERT INTO "AiFlag" (id,kind,"thingId","personId",reason,"wouldHide",at) VALUES ('flag','review','r','${user}','scam',true,now())`,
+  AiLook: user =>
+    `INSERT INTO "AiLook" (kind,"thingId","personId",state,"dueAt",at) VALUES ('review','r','${user}','waiting',now(),now())`,
+  AiFlag: user =>
+    `INSERT INTO "AiFlag" (id,kind,"thingId","personId",reason,"wouldHide",at) VALUES ('flag','review','r','${user}','scam',true,now())`,
   AiHold: () => `INSERT INTO "AiHold" (id,month,micros,lane,at) VALUES ('held','2026-12-01',100,'words',now())`,
-  StaffHowToSuggestion: () => `INSERT INTO "StaffHowToSuggestion" VALUES ('idea','howto','Say more','call','open',now())`,
+  StaffHowToSuggestion: () =>
+    `INSERT INTO "StaffHowToSuggestion" VALUES ('idea','howto','Say more','call','open',now())`,
 };
 /** What a row's foreign key needs first, where that is not a person. */
 const needs: Record<string, string> = { AiSpotCheck: "AiCall", StaffHowToSuggestion: "StaffHowTo" };
@@ -267,56 +427,100 @@ async function everythingIsThere(db: pg.Client, before: Awaited<ReturnType<typeo
   const now = await whole(db, exclude);
   const names = (list: { tablename: string }[]) => list.map(table => table.tablename);
   expect(names(now.tables).sort()).toEqual([...names(before.tables), ...tables].sort());
-  expect(now.types.filter(type => !before.types.some(old => old.typname === type.typname)))
-    .toEqual(Object.entries(enums).sort().map(([typname, labels]) => ({ typname, labels })));
-  expect(await values(db, `SELECT indexname FROM pg_indexes WHERE schemaname='public' AND tablename=ANY($1) ORDER BY 1`, [tables]))
-    .toEqual([...tables.map(table => table + "_pkey"), ...indexes].sort());
-  const constraints = (kind: string) => values(db, `SELECT conname FROM pg_constraint
-    WHERE contype=$1 AND conrelid=ANY(SELECT quote_ident(t)::regclass FROM unnest($2::text[]) t) ORDER BY 1`, [kind, tables]);
+  expect(now.types.filter(type => !before.types.some(old => old.typname === type.typname))).toEqual(
+    Object.entries(enums)
+      .sort()
+      .map(([typname, labels]) => ({ typname, labels })),
+  );
+  expect(
+    await values(db, `SELECT indexname FROM pg_indexes WHERE schemaname='public' AND tablename=ANY($1) ORDER BY 1`, [
+      tables,
+    ]),
+  ).toEqual([...tables.map(table => table + "_pkey"), ...indexes].sort());
+  const constraints = (kind: string) =>
+    values(
+      db,
+      `SELECT conname FROM pg_constraint
+    WHERE contype=$1 AND conrelid=ANY(SELECT quote_ident(t)::regclass FROM unnest($2::text[]) t) ORDER BY 1`,
+      [kind, tables],
+    );
   expect(await constraints("c")).toEqual(checks.toSorted());
-  expect(await constraints("f")).toEqual([
-    ...Object.entries(people).map(([table, column]) => `${table}_${column}_fkey`),
-    "AccountHold_strikeId_fkey", "AiSpotCheck_aiCallId_fkey", "StaffHowToSuggestion_pageId_fkey",
-  ].sort());
-  expect(await values(db, `SELECT tgname FROM pg_trigger WHERE NOT tgisinternal
-    AND tgrelid=ANY(SELECT quote_ident(t)::regclass FROM unnest($1::text[]) t) ORDER BY 1`, [tables])).toEqual(triggers);
-  expect(await values(db, `SELECT proname FROM pg_proc WHERE proname=ANY($1) ORDER BY 1`, [functions])).toEqual(functions);
+  expect(await constraints("f")).toEqual(
+    [
+      ...Object.entries(people).map(([table, column]) => `${table}_${column}_fkey`),
+      "AccountHold_strikeId_fkey",
+      "AiSpotCheck_aiCallId_fkey",
+      "StaffHowToSuggestion_pageId_fkey",
+    ].sort(),
+  );
+  expect(
+    await values(
+      db,
+      `SELECT tgname FROM pg_trigger WHERE NOT tgisinternal
+    AND tgrelid=ANY(SELECT quote_ident(t)::regclass FROM unnest($1::text[]) t) ORDER BY 1`,
+      [tables],
+    ),
+  ).toEqual(triggers);
+  expect(await values(db, `SELECT proname FROM pg_proc WHERE proname=ANY($1) ORDER BY 1`, [functions])).toEqual(
+    functions,
+  );
   expect(now.functions).toHaveLength(before.functions.length + functions.length);
 }
 
 /** Step 3: each rule refuses a bad row and lets the good one beside it in. */
 async function rulesHold(db: pg.Client) {
-  const owner = (user: string, ended = "NULL") => `INSERT INTO "StaffMember" ("userId",job,"addedAt","addedById","endedAt")
+  const owner = (
+    user: string,
+    ended = "NULL",
+  ) => `INSERT INTO "StaffMember" ("userId",job,"addedAt","addedById","endedAt")
     VALUES ('${user}','owner',now(),'owner',${ended});`;
   const line = (action: string, actor = "'person','staff'", why = "NULL", detail = "NULL") => `INSERT INTO "StaffRecord"
     (id,at,actor,"actorId",action,room,why,detail) VALUES ('bad',now(),${actor},${action},'desk',${why},${detail});`;
   const call = (sure: string, cost = "0", question = "NULL", answer = "NULL") => `INSERT INTO "AiCall"
     (id,at,port,adapter,purpose,sure,"costMicros",question,answer) VALUES ('bad',now(),'writer','off','ask',${sure},${cost},${question},${answer});`;
-  const budget = (limit: number, spent: number) => `INSERT INTO "AiBudget" VALUES ('2027-01-01',${limit},${spent},'owner',now());`;
-  const hold = (kind: string, until: string) => `INSERT INTO "AccountHold" (id,"userId",kind,reason,"fromAt",until,"madeById")
+  const budget = (limit: number, spent: number) =>
+    `INSERT INTO "AiBudget" VALUES ('2027-01-01',${limit},${spent},'owner',now());`;
+  const hold = (
+    kind: string,
+    until: string,
+  ) => `INSERT INTO "AccountHold" (id,"userId",kind,reason,"fromAt",until,"madeById")
     VALUES ('bad','player','${kind}','fraud',now(),${until},'staff');`;
   const ask = (by: string, answer: string, alone = false) => `INSERT INTO "StaffAsk"
     (id,kind,why,"askedById","askedAt",answer,"answeredById","doneAlone") VALUES ('bad','ban','Why','staff',now(),'${answer}','${by}',${alone});`;
   const appeal = (id: string, by: string, alone = false, words = "'Please'") => `INSERT INTO "Appeal"
     (id,"userId","subjectKind","subjectId",words,"askedAt","firstCallById","decidedById","doneAlone")
     VALUES ('${id}','player','hold','one',${words},now(),'staff',${by},${alone});`;
-  const takedown = (id: string, lifted = "NULL") => `INSERT INTO "PageTakedown" (id,"pageUserId",reason,"byId",at,"liftedAt")
+  const takedown = (
+    id: string,
+    lifted = "NULL",
+  ) => `INSERT INTO "PageTakedown" (id,"pageUserId",reason,"byId",at,"liftedAt")
     VALUES ('${id}','maker','scam','staff',now(),${lifted});`;
-  const post = (id: string, decided = "NULL") => `INSERT INTO "HeldPost" (id,kind,"postId","aiCallId","hiddenAt","decidedAt")
+  const post = (
+    id: string,
+    decided = "NULL",
+  ) => `INSERT INTO "HeldPost" (id,kind,"postId","aiCallId","hiddenAt","decidedAt")
     VALUES ('${id}','review','r','call',now(),${decided});`;
   const media = (id: string, kind: string) => `INSERT INTO "MediaCheck" (id,"ownerId",kind,key,state,at)
     VALUES ('${id}','maker','${kind}','same','held',now());`;
   const app = (bytes: number) => `INSERT INTO "StaffCodeApp" ("userId",sealed,iv,"madeAt")
     VALUES ('maker','\\x00',decode(repeat('00',${bytes}),'hex'),now());`;
-  const note = (length: number) => `INSERT INTO "StaffNote" VALUES ('bad','account','player',repeat('é',${length}),'staff',now());`;
-  const howTo = (length: number) => `INSERT INTO "StaffHowTo" VALUES ('bad','help','bad','Bad',repeat('é',${length}),'owner',now());`;
+  const note = (length: number) =>
+    `INSERT INTO "StaffNote" VALUES ('bad','account','player',repeat('é',${length}),'staff',now());`;
+  const howTo = (length: number) =>
+    `INSERT INTO "StaffHowTo" VALUES ('bad','help','bad','Bad',repeat('é',${length}),'owner',now());`;
   const answered = (set: string) => `${rows.ChildSafetyCase!("player")}; UPDATE "ChildSafetyCase" SET ${set};`;
-  const reported = `"reportNumber"='1',"reportedAt"=now(),"reportedById"='owner'`, wrong = `"notHarmAt"=now(),"notHarmById"='owner'`;
-  const look = (kind: string, state = "waiting", done = "NULL") => `INSERT INTO "AiLook" (kind,"thingId","personId",state,"dueAt",at,"doneAt")
+  const reported = `"reportNumber"='1',"reportedAt"=now(),"reportedById"='owner'`,
+    wrong = `"notHarmAt"=now(),"notHarmById"='owner'`;
+  const look = (
+    kind: string,
+    state = "waiting",
+    done = "NULL",
+  ) => `INSERT INTO "AiLook" (kind,"thingId","personId",state,"dueAt",at,"doneAt")
     VALUES ('${kind}','r','player','${state}',now(),now(),${done});`;
   const flag = (id: string, decision = "NULL,NULL,NULL", kind = "review", reason = "scam") => `INSERT INTO "AiFlag"
     (id,kind,"thingId","personId",reason,"wouldHide",at,decision,"decidedAt","decidedById") VALUES ('${id}','${kind}','r','player','${reason}',true,now(),${decision});`;
-  const held = (micros: number, lane: string) => `INSERT INTO "AiHold" VALUES ('bad','2026-12-01',${micros},'${lane}',now());`;
+  const held = (micros: number, lane: string) =>
+    `INSERT INTO "AiHold" VALUES ('bad','2026-12-01',${micros},'${lane}',now());`;
   const json = (length: number) => `to_jsonb(repeat('a',${length}))`;
 
   const cases: [constraint: string, bad: string, good: string][] = [
@@ -326,8 +530,16 @@ async function rulesHold(db: pg.Client) {
     ["StaffRecord_action_check", line("'ab'"), line("'abc'")],
     ["StaffRecord_action_check", line("repeat('a',65)"), line("repeat('a',64)")],
     ["StaffRecord_actor_check", line("'sign_in'", "'person',NULL"), line("'sign_in'", "'system',NULL")],
-    ["StaffRecord_why_check", line("'sign_in'", undefined, "repeat('é',501)"), line("'sign_in'", undefined, "repeat('é',500)")],
-    ["StaffRecord_detail_check", line("'sign_in'", undefined, undefined, json(2047)), line("'sign_in'", undefined, undefined, json(2046))],
+    [
+      "StaffRecord_why_check",
+      line("'sign_in'", undefined, "repeat('é',501)"),
+      line("'sign_in'", undefined, "repeat('é',500)"),
+    ],
+    [
+      "StaffRecord_detail_check",
+      line("'sign_in'", undefined, undefined, json(2047)),
+      line("'sign_in'", undefined, undefined, json(2046)),
+    ],
     ["AiCall_sure_check", call("101"), call("0")],
     ["AiCall_sure_check", call("-1"), call("NULL")],
     ["AiCall_costMicros_check", call("1", "-1"), call("1", "3000000000")],
@@ -343,7 +555,11 @@ async function rulesHold(db: pg.Client) {
     ["Appeal_subjectKind_subjectId_key", appeal("a", "NULL") + appeal("b", "NULL"), appeal("a", "NULL")],
     ["Appeal_decidedById_check", appeal("a", "'staff'"), appeal("a", "'owner'")],
     ["Appeal_decidedById_check", appeal("a", "'staff'"), appeal("a", "'staff'", true)],
-    ["Appeal_words_check", appeal("a", "NULL", false, "repeat('é',501)"), appeal("a", "NULL", false, "repeat('é',500)")],
+    [
+      "Appeal_words_check",
+      appeal("a", "NULL", false, "repeat('é',501)"),
+      appeal("a", "NULL", false, "repeat('é',500)"),
+    ],
     ["StaffAsk_answeredById_check", ask("staff", "yes"), ask("owner", "yes")],
     ["StaffAsk_answeredById_check", ask("staff", "no"), ask("staff", "no", true)],
     ["StaffAsk_answeredById_check", ask("staff", "yes"), ask("staff", "taken_back")],
@@ -370,15 +586,18 @@ async function rulesHold(db: pg.Client) {
     await expect(undone(db, bad)).rejects.toMatchObject({ constraint });
     await undone(db, good);
   }
-  expect([...new Set(cases.map(([constraint]) => constraint).filter(name => name.endsWith("_check")))].sort()).toEqual(checks.toSorted());
+  expect([...new Set(cases.map(([constraint]) => constraint).filter(name => name.endsWith("_check")))].sort()).toEqual(
+    checks.toSorted(),
+  );
 
   // RESTRICT: a person cannot be deleted while any one of these tables names them.
   for (const [table, column] of Object.entries(people)) {
     const person = `INSERT INTO "User" (id,name,email,"updatedAt") VALUES ('leaver','Leaver','leaver@test.ruken.invalid',now());`;
     const leave = `DELETE FROM "User" WHERE id='leaver'`;
     await undone(db, person + leave);
-    await expect(undone(db, `${person}${rows[table]!("leaver")};${leave}`))
-      .rejects.toMatchObject({ constraint: `${table}_${column}_fkey` });
+    await expect(undone(db, `${person}${rows[table]!("leaver")};${leave}`)).rejects.toMatchObject({
+      constraint: `${table}_${column}_fkey`,
+    });
   }
 }
 
@@ -396,15 +615,25 @@ async function appendOnly(db: pg.Client) {
 
 /** Step 4 for a case: nothing deletes it, changes what was copied, or changes an answer once there is one. */
 async function kept(db: pg.Client) {
-  const start = `${rows.ChildSafetyCase!("player")};`, reported = `UPDATE "ChildSafetyCase" SET "reportNumber"='1',"reportedAt"=now(),"reportedById"='owner';`;
-  const settled = `UPDATE "ChildSafetyCase" SET "settledAt"=now();`, wrong = `UPDATE "ChildSafetyCase" SET "notHarmAt"=now(),"notHarmById"='owner';`;
-  const gone = [`DELETE FROM "ChildSafetyCase";`, `TRUNCATE "ChildSafetyCase";`, `UPDATE "ChildSafetyCase" SET facts='{}';`,
-    `UPDATE "ChildSafetyCase" SET key='b';`, `UPDATE "ChildSafetyCase" SET "lockedKey"='b',"settledAt"=now();`];
+  const start = `${rows.ChildSafetyCase!("player")};`,
+    reported = `UPDATE "ChildSafetyCase" SET "reportNumber"='1',"reportedAt"=now(),"reportedById"='owner';`;
+  const settled = `UPDATE "ChildSafetyCase" SET "settledAt"=now();`,
+    wrong = `UPDATE "ChildSafetyCase" SET "notHarmAt"=now(),"notHarmById"='owner';`;
+  const gone = [
+    `DELETE FROM "ChildSafetyCase";`,
+    `TRUNCATE "ChildSafetyCase";`,
+    `UPDATE "ChildSafetyCase" SET facts='{}';`,
+    `UPDATE "ChildSafetyCase" SET key='b';`,
+    `UPDATE "ChildSafetyCase" SET "lockedKey"='b',"settledAt"=now();`,
+  ];
   await undone(db, start + settled + reported + settled);
   await undone(db, start + settled + wrong + `UPDATE "ChildSafetyCase" SET "settledAt"=NULL;`);
-  for (const before of [start, start + reported, start + wrong]) for (const change of gone)
-    await expect(undone(db, before + change)).rejects.toThrow("ChildSafetyCase is kept");
-  for (const change of [`UPDATE "ChildSafetyCase" SET "reportNumber"='2';`, `UPDATE "ChildSafetyCase" SET "reportNumber"=NULL,"reportedAt"=NULL,"reportedById"=NULL;`])
+  for (const before of [start, start + reported, start + wrong])
+    for (const change of gone) await expect(undone(db, before + change)).rejects.toThrow("ChildSafetyCase is kept");
+  for (const change of [
+    `UPDATE "ChildSafetyCase" SET "reportNumber"='2';`,
+    `UPDATE "ChildSafetyCase" SET "reportNumber"=NULL,"reportedAt"=NULL,"reportedById"=NULL;`,
+  ])
     await expect(undone(db, start + reported + change)).rejects.toThrow("ChildSafetyCase is kept");
   await expect(undone(db, start + wrong + reported)).rejects.toThrow("ChildSafetyCase is kept");
 }
@@ -469,12 +698,14 @@ it("adds only new objects, keeps every line, refuses to drop rows, restores empt
     for (const unit of units.toReversed()) {
       for (const table of tablesOf[unit]!) {
         const parent = needs[table] ? `${rows[needs[table]]!("player")};` : "";
-        await expect(undone(empty, `${parent}${rows[table]!("player")};${rollback(unit)}`))
-          .rejects.toThrow(`${refusal(unit)}: "${table}" holds rows`);
+        await expect(undone(empty, `${parent}${rows[table]!("player")};${rollback(unit)}`)).rejects.toThrow(
+          `${refusal(unit)}: "${table}" holds rows`,
+        );
       }
       // Once the check has passed, no row can arrive before the drops.
       const statements = statementsOf(rollback(unit));
-      for (const statement of statements.slice(0, 1 + statements.findIndex(text => text.startsWith("DO")))) await empty.query(statement);
+      for (const statement of statements.slice(0, 1 + statements.findIndex(text => text.startsWith("DO"))))
+        await empty.query(statement);
       await second.query("SET lock_timeout = '100ms'");
       for (const table of tablesOf[unit]!)
         await expect(second.query(rows[table]!("player"))).rejects.toMatchObject({ code: "55P03" });
@@ -487,9 +718,18 @@ it("adds only new objects, keeps every line, refuses to drop rows, restores empt
     for (const unit of units) await empty.query(sql(unit));
     expect(await whole(empty)).toEqual(forward);
     for (const folder of folders) if (folder > childSafety && !units.includes(folder)) await empty.query(sql(folder));
-    execFileSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"], {
-      env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: address(names[1]), DIRECT_DATABASE_URL: address(names[1]) },
-    });
+    execFileSync(
+      "pnpm",
+      ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"],
+      {
+        env: {
+          PATH: process.env.PATH,
+          HOME: process.env.HOME,
+          DATABASE_URL: address(names[1]),
+          DIRECT_DATABASE_URL: address(names[1]),
+        },
+      },
+    );
   } finally {
     await Promise.allSettled(open.map(client => client.end()));
     for (const name of names) await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);
@@ -498,8 +738,11 @@ it("adds only new objects, keeps every line, refuses to drop rows, restores empt
 }, 90_000);
 
 it("adds what was up to rows that are there with nothing in it, refuses to drop a value, and goes back exactly", async () => {
-  const name = `ruken_slice8_was_up_${crypto.randomUUID().replaceAll("-", "")}`, connectionString = new URL("/" + name, database).href;
-  const admin = new pg.Client({ connectionString: database }), db = new pg.Client({ connectionString }), second = new pg.Client({ connectionString });
+  const name = `ruken_slice8_was_up_${crypto.randomUUID().replaceAll("-", "")}`,
+    connectionString = new URL("/" + name, database).href;
+  const admin = new pg.Client({ connectionString: database }),
+    db = new pg.Client({ connectionString }),
+    second = new pg.Client({ connectionString });
   const open: pg.Client[] = [];
   await admin.connect();
   try {
@@ -510,25 +753,42 @@ it("adds what was up to rows that are there with nothing in it, refuses to drop 
     }
     for (const folder of folders) if (folder < wasUp) await db.query(sql(folder));
     await db.query(existing + takenDown);
-    const before = await whole(db), columns = `SELECT table_name || ' ' || data_type || ' ' || is_nullable || ' ' || coalesce(column_default, 'none')
+    const before = await whole(db),
+      columns = `SELECT table_name || ' ' || data_type || ' ' || is_nullable || ' ' || coalesce(column_default, 'none')
       FROM information_schema.columns WHERE table_schema='public' AND column_name='wasUp' AND table_name <> 'ChildSafetyCase' ORDER BY 1`;
     expect(await values(db, columns)).toEqual([]);
 
     await db.query(sql(wasUp));
     expect(await values(db, columns)).toEqual(["GameReview boolean YES none", "PageTakedown boolean YES none"]);
-    expect(await values(db, `SELECT "wasUp" FROM "GameReview" UNION ALL SELECT "wasUp" FROM "PageTakedown"`)).toEqual([null, null] as never);
-    expect(await fingerprint(db, ["GameReview", "PageTakedown"])).toEqual(before.tables.filter(({ tablename }) => tablename !== "GameReview" && tablename !== "PageTakedown"));
+    expect(await values(db, `SELECT "wasUp" FROM "GameReview" UNION ALL SELECT "wasUp" FROM "PageTakedown"`)).toEqual([
+      null,
+      null,
+    ] as never);
+    expect(await fingerprint(db, ["GameReview", "PageTakedown"])).toEqual(
+      before.tables.filter(({ tablename }) => tablename !== "GameReview" && tablename !== "PageTakedown"),
+    );
     // What the Worker of one version back writes still goes in, and a review is still never changed.
-    await undone(db, takenDown.replaceAll("'pull'", "'pull2'").replace("'review'", "'review2'").replace("'down','maker'", "'down2','player'"));
+    await undone(
+      db,
+      takenDown
+        .replaceAll("'pull'", "'pull2'")
+        .replace("'review'", "'review2'")
+        .replace("'down','maker'", "'down2','player'"),
+    );
     await expect(undone(db, `UPDATE "GameReview" SET "wasUp"=true`)).rejects.toThrow("append-only");
 
     // A value is refused, as one query and as `psql -f` sends it.
     const forward = await whole(db);
     for (const [table, value] of [
-      ["GameReview", `INSERT INTO "GameReview" (id,"gameId","pullId","staffUserId",decision,"decidedAt","wasUp") VALUES ('kept','g','pull','staff','taken_down',now(),false)`],
+      [
+        "GameReview",
+        `INSERT INTO "GameReview" (id,"gameId","pullId","staffUserId",decision,"decidedAt","wasUp") VALUES ('kept','g','pull','staff','taken_down',now(),false)`,
+      ],
       ["PageTakedown", `UPDATE "PageTakedown" SET "wasUp"=false`],
     ] as const)
-      await expect(undone(db, `${value};${rollback(wasUp)}`)).rejects.toThrow(`slice8 rollback refused: "${table}" holds what was up`);
+      await expect(undone(db, `${value};${rollback(wasUp)}`)).rejects.toThrow(
+        `slice8 rollback refused: "${table}" holds what was up`,
+      );
     expect(await whole(db)).toEqual(forward);
     await db.query(`UPDATE "PageTakedown" SET "wasUp"=true`);
     const held = await whole(db);
@@ -538,7 +798,8 @@ it("adds what was up to rows that are there with nothing in it, refuses to drop 
 
     // Once the check has passed, no value can arrive before the drops.
     const statements = statementsOf(rollback(wasUp));
-    for (const statement of statements.slice(0, 1 + statements.findIndex(text => text.startsWith("DO")))) await db.query(statement);
+    for (const statement of statements.slice(0, 1 + statements.findIndex(text => text.startsWith("DO"))))
+      await db.query(statement);
     await second.query("SET lock_timeout = '100ms'");
     await expect(second.query(`UPDATE "PageTakedown" SET "wasUp"=true`)).rejects.toMatchObject({ code: "55P03" });
     await db.query("ROLLBACK");
@@ -556,8 +817,10 @@ it("adds what was up to rows that are there with nothing in it, refuses to drop 
 }, 90_000);
 
 it("clears a wrong call after 7 days and lets a report take its place until then, refuses every other change, and goes back exactly", async () => {
-  const name = `ruken_slice8_clears_${crypto.randomUUID().replaceAll("-", "")}`, connectionString = new URL("/" + name, database).href;
-  const admin = new pg.Client({ connectionString: database }), db = new pg.Client({ connectionString });
+  const name = `ruken_slice8_clears_${crypto.randomUUID().replaceAll("-", "")}`,
+    connectionString = new URL("/" + name, database).href;
+  const admin = new pg.Client({ connectionString: database }),
+    db = new pg.Client({ connectionString });
   let connected = false;
   await admin.connect();
   try {
@@ -565,82 +828,181 @@ it("clears a wrong call after 7 days and lets a report take its place until then
     await db.connect();
     connected = true;
     for (const folder of folders) if (folder < clears) await db.query(sql(folder));
-    const start = `${rows.ChildSafetyCase!("player")};`, set = (change: string, id = "case") => `UPDATE "ChildSafetyCase" SET ${change} WHERE id='${id}';`;
-    const old = `"notHarmAt"=now(),"notHarmById"='owner'`, report = `"reportNumber"='1',"reportedAt"=now(),"reportedById"='owner'`, empty = `facts='{}'`;
+    const start = `${rows.ChildSafetyCase!("player")};`,
+      set = (change: string, id = "case") => `UPDATE "ChildSafetyCase" SET ${change} WHERE id='${id}';`;
+    const old = `"notHarmAt"=now(),"notHarmById"='owner'`,
+      report = `"reportNumber"='1',"reportedAt"=now(),"reportedById"='owner'`,
+      empty = `facts='{}'`;
     // One decided wrong before this keeps what it copied: the migration gives it no time to be cleared.
     await db.query(start + set(old));
-    const before = await whole(db), but = ({ tables }: typeof before) => tables.filter(({ tablename }) => tablename !== "ChildSafetyCase");
+    const before = await whole(db),
+      but = ({ tables }: typeof before) => tables.filter(({ tablename }) => tablename !== "ChildSafetyCase");
 
     await db.query(sql(clears));
-    const forward = await whole(db), column = `SELECT data_type || ' ' || is_nullable || ' ' || coalesce(column_default, 'none') FROM information_schema.columns
+    const forward = await whole(db),
+      column = `SELECT data_type || ' ' || is_nullable || ' ' || coalesce(column_default, 'none') FROM information_schema.columns
       WHERE table_name='ChildSafetyCase' AND column_name='clearsAt'`;
     expect(but(forward)).toEqual(but(before));
     expect(forward.functions).not.toEqual(before.functions);
-    expect([await values(db, column), await values(db, `SELECT "clearsAt" FROM "ChildSafetyCase"`)]).toEqual([["timestamp with time zone YES none"], [null as never]]);
+    expect([await values(db, column), await values(db, `SELECT "clearsAt" FROM "ChildSafetyCase"`)]).toEqual([
+      ["timestamp with time zone YES none"],
+      [null as never],
+    ]);
     const week = `"clearsAt"=now()+interval '168 hours'`;
-    for (const bad of [empty, week, `"clearsAt"=now()-interval '1 day'`, `"clearsAt"=now()-interval '1 day',${empty}`, `"notHarmAt"=NULL,"notHarmById"=NULL,${report}`])
+    for (const bad of [
+      empty,
+      week,
+      `"clearsAt"=now()-interval '1 day'`,
+      `"clearsAt"=now()-interval '1 day',${empty}`,
+      `"notHarmAt"=NULL,"notHarmById"=NULL,${report}`,
+    ])
       await expect(undone(db, set(bad)), bad).rejects.toThrow("ChildSafetyCase is kept");
     expect(await oneByOne(db, rollback(clears))).toEqual([]);
     expect(await whole(db)).toEqual(before);
     // It can go in again.
     await db.query(sql(clears));
-    expect([await values(db, column), await functionsOf(db)]).toEqual([["timestamp with time zone YES none"], forward.functions]);
+    expect([await values(db, column), await functionsOf(db)]).toEqual([
+      ["timestamp with time zone YES none"],
+      forward.functions,
+    ]);
 
     // The rest starts from an open case, in place of the one above.
-    const off = (change: string) => `ALTER TABLE "ChildSafetyCase" DISABLE TRIGGER USER; ${change} ALTER TABLE "ChildSafetyCase" ENABLE TRIGGER USER;`;
-    const fresh = off(`DELETE FROM "ChildSafetyCase";`) + start, wrong = `${old},${week}`, noAnswer = `"notHarmAt"=NULL,"notHarmById"=NULL`;
-    const late = `${report},${noAnswer},"clearsAt"=NULL`, noReport = `"reportNumber"=NULL,"reportedAt"=NULL,"reportedById"=NULL`;
+    const off = (change: string) =>
+      `ALTER TABLE "ChildSafetyCase" DISABLE TRIGGER USER; ${change} ALTER TABLE "ChildSafetyCase" ENABLE TRIGGER USER;`;
+    const fresh = off(`DELETE FROM "ChildSafetyCase";`) + start,
+      wrong = `${old},${week}`,
+      noAnswer = `"notHarmAt"=NULL,"notHarmById"=NULL`;
+    const late = `${report},${noAnswer},"clearsAt"=NULL`,
+      noReport = `"reportNumber"=NULL,"reportedAt"=NULL,"reportedById"=NULL`;
     /** A wrong call from this long ago. */
-    const since = (age: string) => set(wrong) + off(set(`"notHarmAt"="notHarmAt"-interval '${age}',"clearsAt"="clearsAt"-interval '${age}'`)), due = since("169 hours");
+    const since = (age: string) =>
+        set(wrong) + off(set(`"notHarmAt"="notHarmAt"-interval '${age}',"clearsAt"="clearsAt"-interval '${age}'`)),
+      due = since("169 hours");
     /** Another case of the same person, or of the same file, or of neither. */
-    const other = (uploader: string, key: string) => `INSERT INTO "ChildSafetyCase" (id,kind,"subjectId",key,"lockedKey","wasUp","uploaderId",facts,"lockedAt","lockedById")
+    const other = (
+      uploader: string,
+      key: string,
+    ) => `INSERT INTO "ChildSafetyCase" (id,kind,"subjectId",key,"lockedKey","wasUp","uploaderId",facts,"lockedAt","lockedById")
       VALUES ('other','photo','check2','${key}','locked/b.jpg',true,'${uploader}','{"name":"Test"}',now(),'staff');`;
-    const theirs = other("player", "photos/b.jpg"), sameFile = other("someone", "photos/a.jpg"), apart = other("someone", "photos/b.jpg");
+    const theirs = other("player", "photos/b.jpg"),
+      sameFile = other("someone", "photos/a.jpg"),
+      apart = other("someone", "photos/b.jpg");
     for (const good of [
-      set(wrong) + set(`"settledAt"=now()`), set(`${wrong},"settledAt"=now()`), due + set(empty), due + set(empty) + set(`"settledAt"=now()`),
+      set(wrong) + set(`"settledAt"=now()`),
+      set(`${wrong},"settledAt"=now()`),
+      due + set(empty),
+      due + set(empty) + set(`"settledAt"=now()`),
       due + set(`${empty},"settledAt"=NULL`) + set(`"settledAt"=now()`),
       // The hourly job moves the time of one it leaves, or gives each the time it was away.
-      due + set(`"clearsAt"=now()`) + set(empty), due + set(week) + set(late), set(wrong) + set(`"clearsAt"="clearsAt"+interval '1 day'`),
-      set(wrong) + set(late), set(wrong) + set(`${late},"settledAt"=NULL`) + set(`"settledAt"=now()`), due + set(late),
-      due + apart + set(empty), due + apart + set(report, "other") + set(empty), due + theirs + set(wrong, "other") + set(empty), due + sameFile + set(old, "other") + set(empty),
+      due + set(`"clearsAt"=now()`) + set(empty),
+      due + set(week) + set(late),
+      set(wrong) + set(`"clearsAt"="clearsAt"+interval '1 day'`),
+      set(wrong) + set(late),
+      set(wrong) + set(`${late},"settledAt"=NULL`) + set(`"settledAt"=now()`),
+      due + set(late),
+      due + apart + set(empty),
+      due + apart + set(report, "other") + set(empty),
+      due + theirs + set(wrong, "other") + set(empty),
+      due + sameFile + set(old, "other") + set(empty),
       // What the version before this one writes.
-      set(old) + set(`"settledAt"=now()`), set(report) + set(`"settledAt"=now()`),
-    ]) await undone(db, fresh + good);
+      set(old) + set(`"settledAt"=now()`),
+      set(report) + set(`"settledAt"=now()`),
+    ])
+      await undone(db, fresh + good);
 
-    const others = [`id='b'`, `kind='banner'`, `"subjectId"='b'`, `key='b'`, `"lockedKey"='b'`, `"sentAt"=now()`, `"wasUp"=false`, `why='b'`, `"aiCallId"='b'`,
-      `"uploaderId"='b'`, `"lockedAt"=now()+interval '1 day'`, `"lockedById"='b'`];
+    const others = [
+      `id='b'`,
+      `kind='banner'`,
+      `"subjectId"='b'`,
+      `key='b'`,
+      `"lockedKey"='b'`,
+      `"sentAt"=now()`,
+      `"wasUp"=false`,
+      `why='b'`,
+      `"aiCallId"='b'`,
+      `"uploaderId"='b'`,
+      `"lockedAt"=now()+interval '1 day'`,
+      `"lockedById"='b'`,
+    ];
     for (const bad of [
       // Open or reported, whatever the same change also says.
-      set(empty), set(`${report},${empty}`), set(report) + set(empty), set(report) + set(`${wrong},${empty}`), set(report) + set(`${noReport},${wrong},${empty}`), set(`${report},${week}`), set(week),
+      set(empty),
+      set(`${report},${empty}`),
+      set(report) + set(empty),
+      set(report) + set(`${wrong},${empty}`),
+      set(report) + set(`${noReport},${wrong},${empty}`),
+      set(`${report},${week}`),
+      set(week),
       // Too soon: with the wrong call itself, at once, and an hour before its time.
-      set(`${wrong},${empty}`), set(wrong) + set(empty), since("167 hours") + set(empty),
+      set(`${wrong},${empty}`),
+      set(wrong) + set(empty),
+      since("167 hours") + set(empty),
       // A shorter wait, or a wrong call dated in the past, can't be asked for.
-      set(`${old},"clearsAt"=now()`), set(`${old},"clearsAt"=now()+interval '167 hours'`), set(`"notHarmAt"=now()-interval '8 days',"notHarmById"='owner',"clearsAt"=now()-interval '1 day'`),
-      set(wrong) + set(`"clearsAt"=now()`), set(wrong) + set(`"clearsAt"=NULL`), set(wrong) + set(`"notHarmAt"=now()-interval '8 days'`), due + set(`"clearsAt"=now(),${empty}`),
+      set(`${old},"clearsAt"=now()`),
+      set(`${old},"clearsAt"=now()+interval '167 hours'`),
+      set(`"notHarmAt"=now()-interval '8 days',"notHarmById"='owner',"clearsAt"=now()-interval '1 day'`),
+      set(wrong) + set(`"clearsAt"=now()`),
+      set(wrong) + set(`"clearsAt"=NULL`),
+      set(wrong) + set(`"notHarmAt"=now()-interval '8 days'`),
+      due + set(`"clearsAt"=now(),${empty}`),
       // It moves later only, and then the new time counts.
-      due + set(`"clearsAt"="clearsAt"-interval '1 second'`), due + set(week) + set(empty), due + set(week) + set(`"clearsAt"=now()`), due + set(empty) + set(week),
+      due + set(`"clearsAt"="clearsAt"-interval '1 second'`),
+      due + set(week) + set(empty),
+      due + set(week) + set(`"clearsAt"=now()`),
+      due + set(empty) + set(week),
       // One from an older version has no time to be cleared, and gets none.
-      set(old) + set(empty), set(old) + set(week), set(old) + set(late), set(old) + off(set(`"notHarmAt"=now()-interval '30 days'`)) + set(empty),
+      set(old) + set(empty),
+      set(old) + set(week),
+      set(old) + set(late),
+      set(old) + off(set(`"notHarmAt"=now()-interval '30 days'`)) + set(empty),
       // While another case of the same person, or of the same file, is open or reported.
-      ...[theirs, sameFile].flatMap(another => [due + another + set(empty), due + another + set(report, "other") + set(empty), due + another + set(wrong, "other") + set(late, "other") + set(empty)]),
+      ...[theirs, sameFile].flatMap(another => [
+        due + another + set(empty),
+        due + another + set(report, "other") + set(empty),
+        due + another + set(wrong, "other") + set(late, "other") + set(empty),
+      ]),
       // Emptied to anything but nothing, or filled again.
-      ...[`'{"name":"Other"}'`, `'{"name":null}'`, `'[]'`, `'null'`, "NULL"].map(facts => due + set(`facts=${facts}`)), due + set(empty) + set(`facts='{"name":"Test"}'`),
+      ...[`'{"name":"Other"}'`, `'{"name":null}'`, `'[]'`, `'null'`, "NULL"].map(facts => due + set(`facts=${facts}`)),
+      due + set(empty) + set(`facts='{"name":"Test"}'`),
       // Everything else about the case, with the clearing, after it, and with a late report.
-      ...others.flatMap(change => [due + set(`${empty},${change}`), due + set(empty) + set(change), set(wrong) + set(`${late},${change}`), due + set(`${week},${change}`)]),
-      due + set(`${empty},"notHarmById"='b'`), due + set(empty) + set(noAnswer), due + set(empty) + set(late), due + set(empty) + set(`"clearsAt"=NULL`),
-      due + set(`${late},${empty}`), set(wrong) + set(noAnswer), set(wrong) + set(`${noAnswer},"clearsAt"=NULL`), set(wrong) + set(`${report},${noAnswer}`),
+      ...others.flatMap(change => [
+        due + set(`${empty},${change}`),
+        due + set(empty) + set(change),
+        set(wrong) + set(`${late},${change}`),
+        due + set(`${week},${change}`),
+      ]),
+      due + set(`${empty},"notHarmById"='b'`),
+      due + set(empty) + set(noAnswer),
+      due + set(empty) + set(late),
+      due + set(empty) + set(`"clearsAt"=NULL`),
+      due + set(`${late},${empty}`),
+      set(wrong) + set(noAnswer),
+      set(wrong) + set(`${noAnswer},"clearsAt"=NULL`),
+      set(wrong) + set(`${report},${noAnswer}`),
       // A late report is a report like any other.
-      set(wrong) + set(late) + set(empty), set(wrong) + set(late) + set(`${noReport},${wrong}`), set(wrong) + set(late) + set(`"reportNumber"='2'`), set(wrong) + set(late) + set(week),
-      ...["", set(empty)].flatMap(then => [due + then + `DELETE FROM "ChildSafetyCase";`, due + then + `TRUNCATE "ChildSafetyCase";`]),
-    ]) await expect(undone(db, fresh + bad), bad).rejects.toThrow("ChildSafetyCase is kept");
+      set(wrong) + set(late) + set(empty),
+      set(wrong) + set(late) + set(`${noReport},${wrong}`),
+      set(wrong) + set(late) + set(`"reportNumber"='2'`),
+      set(wrong) + set(late) + set(week),
+      ...["", set(empty)].flatMap(then => [
+        due + then + `DELETE FROM "ChildSafetyCase";`,
+        due + then + `TRUNCATE "ChildSafetyCase";`,
+      ]),
+    ])
+      await expect(undone(db, fresh + bad), bad).rejects.toThrow("ChildSafetyCase is kept");
     // Half an answer, or both, is no answer.
-    for (const half of [`"notHarmAt"=now(),${week}`, `${wrong},${report}`]) await expect(undone(db, fresh + set(half)), half).rejects.toMatchObject({ constraint: "ChildSafetyCase_answer_check" });
+    for (const half of [`"notHarmAt"=now(),${week}`, `${wrong},${report}`])
+      await expect(undone(db, fresh + set(half)), half).rejects.toMatchObject({
+        constraint: "ChildSafetyCase_answer_check",
+      });
 
     // It doesn't go back while a case has a time to be cleared, or was.
     for (const held of [set(wrong), due + set(empty)]) {
       await db.query(fresh + held);
       const now = await whole(db);
-      expect((await oneByOne(db, rollback(clears)))[0]).toBe('slice8 rollback refused: "ChildSafetyCase" holds when a case clears');
+      expect((await oneByOne(db, rollback(clears)))[0]).toBe(
+        'slice8 rollback refused: "ChildSafetyCase" holds when a case clears',
+      );
       expect(await whole(db)).toEqual(now);
     }
     // One that was reported late has none.
@@ -660,12 +1022,20 @@ it("fails a real deploy in about 5 seconds behind a lock, leaves nothing behind,
   const name = `ruken_slice8_deploy_${crypto.randomUUID().replaceAll("-", "")}`;
   const connectionString = new URL("/" + name, database).href;
   const folder = mkdtempSync(join(tmpdir(), "ruken-slice8-"));
-  const migrate = (...args: string[]) => new Promise<{ ok: boolean; output: string }>(done => {
-    execFile("pnpm", ["exec", "prisma", "migrate", ...args, "--config", join(folder, "prisma.config.mjs")], {
-      timeout: 60_000,
-      env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: connectionString },
-    }, (error, stdout, stderr) => { done({ ok: !error, output: stdout + stderr }); });
-  });
+  const migrate = (...args: string[]) =>
+    new Promise<{ ok: boolean; output: string }>(done => {
+      execFile(
+        "pnpm",
+        ["exec", "prisma", "migrate", ...args, "--config", join(folder, "prisma.config.mjs")],
+        {
+          timeout: 60_000,
+          env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: connectionString },
+        },
+        (error, stdout, stderr) => {
+          done({ ok: !error, output: stdout + stderr });
+        },
+      );
+    });
   const admin = new pg.Client({ connectionString: database });
   const db = new pg.Client({ connectionString });
   const locker = new pg.Client({ connectionString });
@@ -683,9 +1053,14 @@ it("fails a real deploy in about 5 seconds behind a lock, leaves nothing behind,
     mkdirSync(join(folder, "migrations", base), { recursive: true });
     writeFileSync(join(folder, "migrations", base, "migration.sql"), "-- Applied by the test.\n");
     cpSync(join(migrations, "migration_lock.toml"), join(folder, "migrations", "migration_lock.toml"));
-    writeFileSync(join(folder, "prisma.config.mjs"), `export default ${JSON.stringify({
-      schema: resolve("prisma/schema"), migrations: { path: join(folder, "migrations") }, datasource: { url: connectionString },
-    })};`);
+    writeFileSync(
+      join(folder, "prisma.config.mjs"),
+      `export default ${JSON.stringify({
+        schema: resolve("prisma/schema"),
+        migrations: { path: join(folder, "migrations") },
+        datasource: { url: connectionString },
+      })};`,
+    );
     const baselined = await migrate("resolve", "--applied", base);
     expect(baselined.ok, baselined.output).toBe(true);
     // Prisma keeps a line about each try in its own table.
@@ -696,10 +1071,15 @@ it("fails a real deploy in about 5 seconds behind a lock, leaves nothing behind,
     // Postgres says how long the deploy waited, so a slow start of the command is not counted.
     let waited = 0;
     let running = true;
-    const deploy = migrate("deploy").finally(() => { running = false; });
+    const deploy = migrate("deploy").finally(() => {
+      running = false;
+    });
     while (running && waited < 7500) {
-      const [ms] = await values(db, `SELECT coalesce(max(extract(epoch FROM clock_timestamp()-query_start)*1000),0)::float8
-        FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'`);
+      const [ms] = await values(
+        db,
+        `SELECT coalesce(max(extract(epoch FROM clock_timestamp()-query_start)*1000),0)::float8
+        FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock'`,
+      );
       waited = Math.max(waited, Number(ms));
       await Bun.sleep(50);
     }
@@ -719,8 +1099,14 @@ it("fails a real deploy in about 5 seconds behind a lock, leaves nothing behind,
     const again = await migrate("deploy");
     expect(again.ok, again.output).toBe(true);
     await everythingIsThere(db, before, ["_prisma_migrations"]);
-    expect(await values(db, `SELECT migration_name FROM "_prisma_migrations"
-      WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL AND migration_name >= $1 ORDER BY 1`, [access])).toEqual(units);
+    expect(
+      await values(
+        db,
+        `SELECT migration_name FROM "_prisma_migrations"
+      WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL AND migration_name >= $1 ORDER BY 1`,
+        [access],
+      ),
+    ).toEqual(units);
   } finally {
     await Promise.allSettled(open.map(client => client.end()));
     await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);

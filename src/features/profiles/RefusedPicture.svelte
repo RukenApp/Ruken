@@ -7,11 +7,19 @@
   import { LookAgainRoom } from "../actions/actions.browser.ts";
   import type { RefusalReason } from "./ports.ts";
 
-  let { kind, reason, keeps, languages, actions }: {
-    kind: "photo" | "banner"; reason: RefusalReason;
+  let {
+    kind,
+    reason,
+    keeps,
+    languages,
+    actions,
+  }: {
+    kind: "photo" | "banner";
+    reason: RefusalReason;
     /** An older picture is still up. */
     keeps: boolean;
-    languages?: readonly string[]; actions?: Snippet;
+    languages?: readonly string[];
+    actions?: Snippet;
   } = $props();
   const words = getWords();
   const w = $derived(pickProfileWords(languages ?? words.locale).checks);
@@ -19,12 +27,18 @@
 
 <div data-check="refused">
   <Tile title={w.refused[kind]} {actions}>
-    <p>{w.pictureReasons[reason]}{#if keeps}{" " + w.keeps[kind]}{/if}</p>
+    <p>
+      {w.pictureReasons[reason]}{#if keeps}{" " + w.keeps[kind]}{/if}
+    </p>
     <LookAgainRoom {kind} />
   </Tile>
 </div>
 
 <style>
-  div { width: min(100%, var(--card-width-tablet)); }
-  p { margin: 0; }
+  div {
+    width: min(100%, var(--card-width-tablet));
+  }
+  p {
+    margin: 0;
+  }
 </style>

@@ -33,7 +33,10 @@ export const mayMove = (kind: PostKind, from: PostState, to: PostState) => !!MOV
  * Where a locked post goes once the Owner says that it isn't harm: back to what it was, which `why` and `shownAt` say. `rest` is what its
  * look said without the harm, and counts only for a clip that had no answer yet. The database refuses any other way.
  */
-export function afterLock(post: { kind: PostKind; why: string | null; shownAt: Date | null; gone: boolean }, rest: "shown" | "sent_back"): "shown" | "sent_back" | "taken_down" | "deleted" | "ended" {
+export function afterLock(
+  post: { kind: PostKind; why: string | null; shownAt: Date | null; gone: boolean },
+  rest: "shown" | "sent_back",
+): "shown" | "sent_back" | "taken_down" | "deleted" | "ended" {
   const clip = post.kind === "clip";
   if (clip && post.gone) return "deleted";
   if (post.shownAt) return post.why ? "taken_down" : clip ? "shown" : "ended";
@@ -45,7 +48,17 @@ export const clipIdOf = (post: string, round: number) => `${post}.${round}`;
 
 // Lists that can grow. The database checks only that each word is a short one.
 /** What our AI says is wrong with a clip. `unsure` is a doubt of any kind. */
-export const LOOK_WHY = ["sexual", "violence", "hateful", "scam", "private_info", "not_for_kids", "other", "other_game", "unsure"] as const;
+export const LOOK_WHY = [
+  "sexual",
+  "violence",
+  "hateful",
+  "scam",
+  "private_info",
+  "not_for_kids",
+  "other",
+  "other_game",
+  "unsure",
+] as const;
 /** What a person can pick. */
 export const PERSON_WHY = ["music", "other_game", "copied", "not_for_kids", "blurry", "shows_you"] as const;
 export type Why = (typeof LOOK_WHY | typeof PERSON_WHY)[number];
@@ -114,19 +127,25 @@ export interface PostFacts extends PostRows {
   now: Date;
 }
 /** What the rows say, with the gates and the time, which no row knows. So a post can't be asked about without them. */
-export const factsOf = (root: Parameters<typeof gate>[0], rows: PostRows, clock = systemClock, since = SINCE) => ({
-  ...rows, open: gate(root, DOOR_OF[rows.kind], rows.kind, since, clock), young: gate(root, "young", undefined, since, clock), now: new Date(clock.epochMs()),
-}) as PostFacts;
+export const factsOf = (root: Parameters<typeof gate>[0], rows: PostRows, clock = systemClock, since = SINCE) =>
+  ({
+    ...rows,
+    open: gate(root, DOOR_OF[rows.kind], rows.kind, since, clock),
+    young: gate(root, "young", undefined, since, clock),
+    now: new Date(clock.epochMs()),
+  }) as PostFacts;
 
 /**
  * The three that never leave the server. `maker_off`: its maker takes no posts. `apart`: its maker and the creator blocked each other. `age`:
  * the game is for older players than its creator.
  */
 type AboutGame = "maker_off" | "apart" | "age";
-const aboutGame = (why: Hidden | AboutGame | null): why is AboutGame => why === "maker_off" || why === "apart" || why === "age";
+const aboutGame = (why: Hidden | AboutGame | null): why is AboutGame =>
+  why === "maker_off" || why === "apart" || why === "age";
 /** What hides a post from others, the gravest first, or null. It goes by itself when the reason does. */
 export function hiddenBy({ kind, creator, game, ...post }: PostFacts): Hidden | AboutGame | null {
-  const stream = kind === "stream", under18 = creator.ageBand !== "adult";
+  const stream = kind === "stream",
+    under18 = creator.ageBand !== "adult";
   const reasons: [Hidden | AboutGame, boolean][] = [
     ["harm", harmHides(post.harm)],
     ["stopped", stream && creator.stopped],
@@ -152,16 +171,22 @@ export type Asker = Person | "reports" | null;
 export function canSee(asker: Asker, post: PostFacts): SeenPost | null {
   const { creator, game, kind, state } = post;
   if (!post.open || state === "deleted" || post.gone) return null;
-  const why = hiddenBy(post), up = state === "shown" || state === "live" || state === "ended";
+  const why = hiddenBy(post),
+    up = state === "shown" || state === "live" || state === "ended";
   // Nobody has to end a stream for it to be over: it is once it wasn't seen on the air for a while.
   const over = state === "live" && !(post.seenAt && post.now.getTime() - post.seenAt.getTime() <= LIVE_FOR_MS);
-  const see = (as: SeenPost["as"], files: SeenPost["files"], muted = false) => ({
-    post: post.id, kind, as, state: state === "locked" ? "checking" : over ? "ended" : state,
-    // Its creator hears that we are checking a locked one, and nothing of why.
-    hidden: state === "locked" ? null : aboutGame(why) ? "game" : why,
-    ...files && post.round ? { files, round: post.round } : { files: null, round: null },
-    muted, nicknameOnly: creator.ageBand !== "adult",
-  }) as SeenPost;
+  const see = (as: SeenPost["as"], files: SeenPost["files"], muted = false) =>
+    ({
+      post: post.id,
+      kind,
+      as,
+      state: state === "locked" ? "checking" : over ? "ended" : state,
+      // Its creator hears that we are checking a locked one, and nothing of why.
+      hidden: state === "locked" ? null : aboutGame(why) ? "game" : why,
+      ...(files && post.round ? { files, round: post.round } : { files: null, round: null }),
+      muted,
+      nicknameOnly: creator.ageBand !== "adult",
+    }) as SeenPost;
 
   if (asker === "reports") return post.reported && state !== "locked" ? see("staff", "asked") : null;
   if (asker?.userId === creator.id) return see("creator", state === "locked" ? null : up && !why ? "signed" : "asked");

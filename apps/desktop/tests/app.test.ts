@@ -13,14 +13,20 @@ const HERE = resolve(import.meta.dirname, "..");
 const APP = join(HERE, "src-tauri/target/debug/ruken-desktop");
 const LONG = Number(process.env.LONG ?? 60_000);
 
-const run = mkdtempSync(join(tmpdir(), "ruken-app-")), home = join(run, "home"), bin = join(run, "bin"), opened = join(run, "opened");
+const run = mkdtempSync(join(tmpdir(), "ruken-app-")),
+  home = join(run, "home"),
+  bin = join(run, "bin"),
+  opened = join(run, "opened");
 for (const folder of [home, bin, join(home, "Downloads")]) mkdirSync(folder, { recursive: true });
 writeFileSync(opened, "");
 writeFileSync(join(bin, "xdg-open"), `#!/bin/sh\nprintf '%s\\n' "$1" >> "${opened}"\n`);
 chmodSync(join(bin, "xdg-open"), 0o755);
 
 /** Waits until `look` finds something. */
-async function until<T>(what: string, look: () => T | undefined | false | null | Promise<T | undefined | false | null>): Promise<T> {
+async function until<T>(
+  what: string,
+  look: () => T | undefined | false | null | Promise<T | undefined | false | null>,
+): Promise<T> {
   const end = Date.now() + LONG;
   while (Date.now() < end) {
     const found = await look();
@@ -63,17 +69,29 @@ function serve(port = 0): Promise<Server> {
     asked.push(url.pathname + url.search);
     if (url.pathname === "/next") {
       const one = (waiting = { at: url.searchParams.get("at") ?? "", answer });
-      answer.on("close", () => { if (waiting === one) waiting = undefined; });
+      answer.on("close", () => {
+        if (waiting === one) waiting = undefined;
+      });
     } else if (url.pathname === "/told") {
       let body = "";
-      request.on("data", piece => (body += piece)).on("end", () => { answer.end(); told?.(JSON.parse(body)); });
-    } else if (url.pathname === "/away") answer.writeHead(303, { location: `http://127.0.0.1:${portOf(server)}/elsewhere?from=away` }).end();
+      request
+        .on("data", piece => (body += piece))
+        .on("end", () => {
+          answer.end();
+          told?.(JSON.parse(body));
+        });
+    } else if (url.pathname === "/away")
+      answer.writeHead(303, { location: `http://127.0.0.1:${portOf(server)}/elsewhere?from=away` }).end();
     // The window keeps its page, as a Mac's does when the next one can't be fetched.
     else if (url.pathname === "/nothing") answer.writeHead(204).end();
     else if (url.pathname === "/slow") setTimeout(() => answer.setHeader("content-type", "text/html").end(PAGE), 2_500);
-    else if (url.pathname === "/hostile") answer.setHeader("content-type", "text/html").end(HOSTILE.replaceAll("SITE", `http://localhost:${portOf(server)}`));
+    else if (url.pathname === "/hostile")
+      answer
+        .setHeader("content-type", "text/html")
+        .end(HOSTILE.replaceAll("SITE", `http://localhost:${portOf(server)}`));
     else if (url.pathname === "/game") answer.setHeader("content-type", "text/html").end(GAME);
-    else if (url.pathname === "/file") answer.setHeader("content-disposition", 'attachment; filename="june.csv"').end("a,b\n");
+    else if (url.pathname === "/file")
+      answer.setHeader("content-disposition", 'attachment; filename="june.csv"').end("a,b\n");
     else answer.setHeader("content-type", "text/html").end(PAGE);
   });
   return new Promise(done => server.listen(port, () => done(server)));
@@ -109,9 +127,20 @@ async function press(code: string) {
 }
 const at = (address: string) => until("the page at " + address, () => waiting?.at === address);
 
-let site: Server, address = "", app: ChildProcess, said = "";
-const env = () => ({ ...process.env, HOME: home, XDG_DATA_HOME: join(home, "data"), XDG_CONFIG_HOME: join(home, "config"), XDG_CACHE_HOME: join(home, "cache"), LANG: "en_US.UTF-8",
-  PATH: bin + ":" + process.env.PATH, RUKEN_APP_SITE: address });
+let site: Server,
+  address = "",
+  app: ChildProcess,
+  said = "";
+const env = () => ({
+  ...process.env,
+  HOME: home,
+  XDG_DATA_HOME: join(home, "data"),
+  XDG_CONFIG_HOME: join(home, "config"),
+  XDG_CACHE_HOME: join(home, "cache"),
+  LANG: "en_US.UTF-8",
+  PATH: bin + ":" + process.env.PATH,
+  RUKEN_APP_SITE: address,
+});
 function open(...links: string[]) {
   const one = spawn(APP, links, { env: env(), stdio: ["ignore", "pipe", "pipe"] });
   for (const out of [one.stdout, one.stderr]) out.on("data", piece => (said += piece));
@@ -142,20 +171,34 @@ after(async () => {
 
 test("it opens on the feed and says which app it is", { timeout: LONG }, async () => {
   await at("/feed");
-  const about = await inPage("const { kind, version, system } = rukenApp; return { kind, version, system, frozen: Object.isFrozen(rukenApp), wifi: 'wifi' in rukenApp, pads: typeof navigator.getGamepads }");
+  const about = await inPage(
+    "const { kind, version, system } = rukenApp; return { kind, version, system, frozen: Object.isFrozen(rukenApp), wifi: 'wifi' in rukenApp, pads: typeof navigator.getGamepads }",
+  );
   const { version } = JSON.parse(readFileSync(join(HERE, "package.json"), "utf8"));
   assert.deepEqual(about, { kind: "computer", version, system: "linux", frozen: true, wifi: false, pads: "function" });
 });
 
 test("neither a game nor the site itself can call the app", { timeout: LONG }, async () => {
-  const seen = await inPage(`const heard = new Promise(done => addEventListener("message", event => done(event.data), { once: true }));
+  const seen =
+    await inPage(`const heard = new Promise(done => addEventListener("message", event => done(event.data), { once: true }));
     const frame = document.createElement("iframe"); frame.src = "http://127.0.0.1:${portOf(site)}/game"; document.body.append(frame); return heard`);
   assert.equal(seen.app, "undefined");
   assert.equal(seen.take, "undefined");
   assert.equal(seen.top, "refused");
   assert.equal(seen.notify, "refused");
-  for (const command of ["plugin:notification|notify", "plugin:window|close", "plugin:deep-link|register", "plugin:event|listen"])
-    assert.match(await inPage(`return __TAURI_INTERNALS__.invoke(${JSON.stringify(command)}, {}).then(() => "worked", error => "refused " + error)`), /^refused .*not allowed/, command);
+  for (const command of [
+    "plugin:notification|notify",
+    "plugin:window|close",
+    "plugin:deep-link|register",
+    "plugin:event|listen",
+  ])
+    assert.match(
+      await inPage(
+        `return __TAURI_INTERNALS__.invoke(${JSON.stringify(command)}, {}).then(() => "worked", error => "refused " + error)`,
+      ),
+      /^refused .*not allowed/,
+      command,
+    );
   assert.deepEqual(outside(), [], "a game's frame isn't taken for a page of its own");
   assert.equal(await inPage("return location.pathname"), "/feed");
 });
@@ -166,7 +209,9 @@ test("other sites open in the person's own browser, and Ruken stays where it was
   await new Promise(done => setTimeout(done, 1_500));
   await press(`window.open("https://example.org/new", "_blank", "noopener")`);
   await until("the new window", () => outside().includes("https://example.org/new"));
-  await inPage(`const popup = window.open("about:blank", "_blank"); popup.opener = null; popup.location.replace("https://example.org/later")`);
+  await inPage(
+    `const popup = window.open("about:blank", "_blank"); popup.opener = null; popup.location.replace("https://example.org/later")`,
+  );
   await until("the address that came later", () => outside().includes("https://example.org/later"));
   await inPage(`window.open("about:blank").location.assign("file:///etc/passwd")`);
   await leave(`location.assign("http://127.0.0.1:${portOf(site)}/elsewhere")`);
@@ -189,14 +234,18 @@ test("another site can't answer in Ruken's name", { timeout: LONG }, async () =>
 test("a call, a text and a mail go outside, and the page stays", { timeout: LONG }, async () => {
   await inPage("window.stayed = true");
   for (const address of ["tel:988", "sms:741741?&body=HOME", "mailto:?body=hi"]) {
-    await press(`const link = document.createElement("a"); link.href = ${JSON.stringify(address)}; document.body.append(link); link.click()`);
+    await press(
+      `const link = document.createElement("a"); link.href = ${JSON.stringify(address)}; document.body.append(link); link.click()`,
+    );
     await until(address, () => outside().includes(address));
   }
   assert.equal(await inPage("return window.stayed"), true);
 });
 
 test("a link to GitHub opens outside, and the page stays", { timeout: LONG }, async () => {
-  await press(`const link = document.createElement("a"); link.href = "https://github.com/RukenApp/Ruken"; document.body.append(link); link.click()`);
+  await press(
+    `const link = document.createElement("a"); link.href = "https://github.com/RukenApp/Ruken"; document.body.append(link); link.click()`,
+  );
   await until("GitHub", () => outside().includes("https://github.com/RukenApp/Ruken"));
   assert.equal(await inPage("return window.stayed"), true);
 });
@@ -240,80 +289,111 @@ test("a page that fills the screen keeps no room for the window's bar", { timeou
   assert.equal(await inPage("return " + room), "28px");
 });
 
-test("a page leaves the screen it fills before it goes, and a game's frame takes the window nowhere", { timeout: LONG }, async () => {
-  const before = outside().length;
-  await press("document.documentElement.requestFullscreen()");
-  await until("full screen", () => inPage("return !!document.fullscreenElement"));
-  for (const address of ["https://verify.didit.me/", "https://github.com/login"])
-    await inPage(`const frame = document.createElement("iframe"); frame.src = ${JSON.stringify(address)}; document.body.append(frame)`);
-  await new Promise(done => setTimeout(done, 1_500));
-  assert.equal(await inPage("return location.pathname + location.search + !!document.fullscreenElement"), "/feed?tab=freshtrue");
-  assert.equal(outside().length, before);
-  // An older web view has no `navigation`, so only the frames were tried there.
-  if (await inPage("return !('navigation' in window)")) return void await inPage("await document.exitFullscreen()");
-  await inPage(`const leaves = document.exitFullscreen.bind(document); document.exitFullscreen = () => { sessionStorage.setItem("left", "first"); return leaves(); }`);
-  await leave(`location.assign("/feed?tab=left")`);
-  await at("/feed?tab=left");
-  assert.equal(await inPage("return sessionStorage.getItem('left')"), "first");
-  // A page that can't leave the screen still goes.
-  for (const fails of ["Promise.reject(new Error())", "new Promise(() => {})"]) {
+test(
+  "a page leaves the screen it fills before it goes, and a game's frame takes the window nowhere",
+  { timeout: LONG },
+  async () => {
+    const before = outside().length;
     await press("document.documentElement.requestFullscreen()");
     await until("full screen", () => inPage("return !!document.fullscreenElement"));
-    const to = fails.startsWith("new") ? "fresh" : "stuck";
-    await leave(`document.exitFullscreen = () => ${fails}; location.assign("/feed?tab=${to}")`);
-    await at(`/feed?tab=${to}`);
-  }
-});
+    for (const address of ["https://verify.didit.me/", "https://github.com/login"])
+      await inPage(
+        `const frame = document.createElement("iframe"); frame.src = ${JSON.stringify(address)}; document.body.append(frame)`,
+      );
+    await new Promise(done => setTimeout(done, 1_500));
+    assert.equal(
+      await inPage("return location.pathname + location.search + !!document.fullscreenElement"),
+      "/feed?tab=freshtrue",
+    );
+    assert.equal(outside().length, before);
+    // An older web view has no `navigation`, so only the frames were tried there.
+    if (await inPage("return !('navigation' in window)")) return void (await inPage("await document.exitFullscreen()"));
+    await inPage(
+      `const leaves = document.exitFullscreen.bind(document); document.exitFullscreen = () => { sessionStorage.setItem("left", "first"); return leaves(); }`,
+    );
+    await leave(`location.assign("/feed?tab=left")`);
+    await at("/feed?tab=left");
+    assert.equal(await inPage("return sessionStorage.getItem('left')"), "first");
+    // A page that can't leave the screen still goes.
+    for (const fails of ["Promise.reject(new Error())", "new Promise(() => {})"]) {
+      await press("document.documentElement.requestFullscreen()");
+      await until("full screen", () => inPage("return !!document.fullscreenElement"));
+      const to = fails.startsWith("new") ? "fresh" : "stuck";
+      await leave(`document.exitFullscreen = () => ${fails}; location.assign("/feed?tab=${to}")`);
+      await at(`/feed?tab=${to}`);
+    }
+  },
+);
 
 test("a file goes to Downloads and never over another", { timeout: LONG }, async () => {
   for (const names of [["june.csv"], ["june (2).csv", "june.csv"]]) {
-    await inPage(`const link = document.createElement("a"); link.href = "/file"; link.download = ""; document.body.append(link); link.click()`);
+    await inPage(
+      `const link = document.createElement("a"); link.href = "/file"; link.download = ""; document.body.append(link); link.click()`,
+    );
     await until("the file", () => readdirSync(join(home, "Downloads")).sort().join() === names.sort().join());
   }
   await until("the folder", () => outside().filter(address => address === join(home, "Downloads")).length === 2);
 });
 
-test("a notice is the computer's own, and only when Ruken isn't in use", { timeout: LONG, skip: !process.env.DBUS_SESSION_BUS_ADDRESS && "no session bus" }, async () => {
-  let heard = "";
-  const listen = spawn("dbus-monitor", ["interface='org.freedesktop.Notifications'"], { stdio: ["ignore", "pipe", "ignore"] });
-  listen.stdout.on("data", piece => (heard += piece));
-  try {
-    await until("the listener", () => heard);
-    await inPage(`rukenApp.notify({ title: "While it is in use" })`);
-    await new Promise(done => setTimeout(done, 1_500));
-    // Another window takes the keyboard.
-    const other = spawn("xmessage", ["Another window"], { stdio: "ignore" });
+test(
+  "a notice is the computer's own, and only when Ruken isn't in use",
+  { timeout: LONG, skip: !process.env.DBUS_SESSION_BUS_ADDRESS && "no session bus" },
+  async () => {
+    let heard = "";
+    const listen = spawn("dbus-monitor", ["interface='org.freedesktop.Notifications'"], {
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+    listen.stdout.on("data", piece => (heard += piece));
     try {
-      await until("the other window", async () => {
-        spawnSync("sh", ["-c", "xdotool search --name xmessage windowfocus"]);
-        return !(await inPage("return document.hasFocus()"));
-      });
-      await inPage(`rukenApp.notify({ title: "Moss Runner\\nis out", body: "Play it now" })`);
-      await until("the notice", () => heard.includes("Moss Runner is out") && heard.includes("Play it now"));
-      assert.ok(!heard.includes("While it is in use"));
-    } finally { other.kill(); }
-  } finally { listen.kill(); }
-});
+      await until("the listener", () => heard);
+      await inPage(`rukenApp.notify({ title: "While it is in use" })`);
+      await new Promise(done => setTimeout(done, 1_500));
+      // Another window takes the keyboard.
+      const other = spawn("xmessage", ["Another window"], { stdio: "ignore" });
+      try {
+        await until("the other window", async () => {
+          spawnSync("sh", ["-c", "xdotool search --name xmessage windowfocus"]);
+          return !(await inPage("return document.hasFocus()"));
+        });
+        await inPage(`rukenApp.notify({ title: "Moss Runner\\nis out", body: "Play it now" })`);
+        await until("the notice", () => heard.includes("Moss Runner is out") && heard.includes("Play it now"));
+        assert.ok(!heard.includes("While it is in use"));
+      } finally {
+        other.kill();
+      }
+    } finally {
+      listen.kill();
+    }
+  },
+);
 
-test("a page that stays because nothing came in its place is left alone while Ruken answers", { timeout: LONG }, async () => {
-  await inPage(`window.stayed = "here"; setTimeout(() => location.assign("/nothing"), 100)`);
-  await new Promise(done => setTimeout(done, 9_000));
-  assert.equal(await inPage("return window.stayed"), "here");
-});
+test(
+  "a page that stays because nothing came in its place is left alone while Ruken answers",
+  { timeout: LONG },
+  async () => {
+    await inPage(`window.stayed = "here"; setTimeout(() => location.assign("/nothing"), 100)`);
+    await new Promise(done => setTimeout(done, 9_000));
+    assert.equal(await inPage("return window.stayed"), "here");
+  },
+);
 
-test("a page that stays because nothing came in its place gives way to No connection", { timeout: 2 * LONG }, async () => {
-  await inPage(`setTimeout(() => location.assign("/nothing"), 100)`);
-  await until("the address to be asked for", () => asked.filter(path => path === "/nothing").length === 2);
-  const port = portOf(site);
-  await stop(site);
-  await new Promise(done => setTimeout(done, 9_000));
-  site = await serve(port);
-  spawnSync("sh", ["-c", "xdotool search --name '^Ruken$' windowfocus"]);
-  asked = [];
-  key("Return");
-  await at("/feed?tab=fresh");
-  assert.equal(asked[0], "/healthz");
-});
+test(
+  "a page that stays because nothing came in its place gives way to No connection",
+  { timeout: 2 * LONG },
+  async () => {
+    await inPage(`setTimeout(() => location.assign("/nothing"), 100)`);
+    await until("the address to be asked for", () => asked.filter(path => path === "/nothing").length === 2);
+    const port = portOf(site);
+    await stop(site);
+    await new Promise(done => setTimeout(done, 9_000));
+    site = await serve(port);
+    spawnSync("sh", ["-c", "xdotool search --name '^Ruken$' windowfocus"]);
+    asked = [];
+    key("Return");
+    await at("/feed?tab=fresh");
+    assert.equal(asked[0], "/healthz");
+  },
+);
 
 test("with no connection it says so, and Try again goes back to the same page", { timeout: 2 * LONG }, async () => {
   await leave(`location.assign("/search?q=moss&sort=new")`);
@@ -337,23 +417,33 @@ test("with no connection it says so, and Try again goes back to the same page", 
   assert.equal(asked[0], "/healthz");
 });
 
-test("it is still signed in the next time, saves a file that was left, and opens at the link it was started with", { timeout: LONG }, async () => {
-  await inPage(`document.cookie = "kept=yes; max-age=86400; path=/"`);
-  await new Promise(done => setTimeout(done, 2_000));
-  await quit(app);
-  waiting = undefined;
-  // Two files that the last run left: one that came whole, and one that didn't.
-  const room = join(home, "cache/io.ruken.desktop/waiting");
-  for (const [folder, name] of [["whole-1", "kept.csv"], ["1", "half.csv"]] as const) {
-    mkdirSync(join(room, folder), { recursive: true });
-    writeFileSync(join(room, folder, name), name);
-  }
-  app = open("ruken://ruken.io/@fern");
-  await at("/@fern");
-  assert.match(await inPage("return document.cookie"), /kept=yes/);
-  await until("the file that came whole", () => existsSync(join(home, "Downloads/kept.csv")) && readdirSync(room).length === 0);
-  assert.ok(!existsSync(join(home, "Downloads/half.csv")));
-});
+test(
+  "it is still signed in the next time, saves a file that was left, and opens at the link it was started with",
+  { timeout: LONG },
+  async () => {
+    await inPage(`document.cookie = "kept=yes; max-age=86400; path=/"`);
+    await new Promise(done => setTimeout(done, 2_000));
+    await quit(app);
+    waiting = undefined;
+    // Two files that the last run left: one that came whole, and one that didn't.
+    const room = join(home, "cache/io.ruken.desktop/waiting");
+    for (const [folder, name] of [
+      ["whole-1", "kept.csv"],
+      ["1", "half.csv"],
+    ] as const) {
+      mkdirSync(join(room, folder), { recursive: true });
+      writeFileSync(join(room, folder, name), name);
+    }
+    app = open("ruken://ruken.io/@fern");
+    await at("/@fern");
+    assert.match(await inPage("return document.cookie"), /kept=yes/);
+    await until(
+      "the file that came whole",
+      () => existsSync(join(home, "Downloads/kept.csv")) && readdirSync(room).length === 0,
+    );
+    assert.ok(!existsSync(join(home, "Downloads/half.csv")));
+  },
+);
 
 test("a link that only leads away opens once, also when it starts the app", { timeout: LONG }, async () => {
   await quit(app);

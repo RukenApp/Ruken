@@ -14,7 +14,7 @@ test("the frame opens Fresh with the top row, tabs and menu", async ({ page }) =
   await expect(page.getByRole("banner")).toBeVisible();
   await expect(page).toHaveURL(/\/feed$/);
   await expect(page.getByRole("tablist")).toBeVisible();
-  await expect(page.getByRole("tab",{name:words.feed.tabs.fresh})).toHaveAttribute("aria-selected","true");
+  await expect(page.getByRole("tab", { name: words.feed.tabs.fresh })).toHaveAttribute("aria-selected", "true");
   const menu = page.getByRole("navigation", { name: words.menu.label });
   await expect(menu).toBeVisible();
   await expect(menu.getByRole("button", { name: words.menu.feed })).toHaveAttribute("aria-current", "page");
@@ -42,16 +42,18 @@ test("Tab reaches every control and the ring shows only for keyboard focus", asy
       if (!(el instanceof HTMLElement) || el === document.body) return null;
       return {
         name: el.id || el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName,
-        ring: el.matches(":focus-visible") && [el, el.parentElement].some(node => node && getComputedStyle(node).outlineStyle !== "none"),
+        ring:
+          el.matches(":focus-visible") &&
+          [el, el.parentElement].some(node => node && getComputedStyle(node).outlineStyle !== "none"),
       };
     });
     if (focused === null || reached.includes(focused.name)) break;
     expect(focused.ring, `the ring shows on "${focused.name}"`).toBe(true);
     reached.push(focused.name);
   }
-  const shown = await page.locator("dialog[open] :is(button:enabled, input:enabled, a[href]):visible").evaluateAll((all) =>
-    all.map((el) => el.id || el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName),
-  );
+  const shown = await page
+    .locator("dialog[open] :is(button:enabled, input:enabled, a[href]):visible")
+    .evaluateAll(all => all.map(el => el.id || el.getAttribute("aria-label") || el.textContent?.trim() || el.tagName));
   expect(reached.sort()).toEqual(shown.sort());
 
   // A press with the pointer shows no ring.
@@ -73,7 +75,10 @@ test.describe(() => {
     await pageHasSettled(page, "[data-sheet=signin]");
     await padReachesEverything(page);
     const keyboard = page.getByRole("group", { name: words.keyboard.label });
-    for (const [selector, layout] of [["input[type=tel]", "numbers"], ["input[type=password]", "letters"]] as const) {
+    for (const [selector, layout] of [
+      ["input[type=tel]", "numbers"],
+      ["input[type=password]", "letters"],
+    ] as const) {
       const field = page.locator("[data-sheet=signin] " + selector);
       await field.focus();
       await pressPad(page, PAD.a);
@@ -96,7 +101,9 @@ test("the gamepad's middle button and Gamepad help open the help card, and B or 
   const focusedName = () =>
     page.evaluate(() => {
       const el = document.activeElement;
-      return el instanceof HTMLElement && el !== document.body ? (el.getAttribute("aria-label") ?? el.innerText.trim()) : null;
+      return el instanceof HTMLElement && el !== document.body
+        ? (el.getAttribute("aria-label") ?? el.innerText.trim())
+        : null;
     });
 
   // A first press puts the ring on the page; the middle button opens the card, and B shuts it with the ring back.
@@ -125,19 +132,21 @@ test("the gamepad's middle button and Gamepad help open the help card, and B or 
   await expect(help).toBeFocused();
   await pressPad(page, PAD.home);
   await expect(card).toBeVisible();
-  expect(await card.locator(".top").evaluate((el) => parseFloat(getComputedStyle(el).paddingLeft))).toBeLessThan(60);
+  expect(await card.locator(".top").evaluate(el => parseFloat(getComputedStyle(el).paddingLeft))).toBeLessThan(60);
   const close = card.getByRole("button", { name: words.common.close });
   if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await close.tap();
   else await close.click();
   await expect(card).toBeHidden();
 });
 
-test("a card whose code is still on its way opens when it arrives, and shutting it gives the focus back", async ({ page }) => {
+test("a card whose code is still on its way opens when it arrives, and shutting it gives the focus back", async ({
+  page,
+}) => {
   let arrive = () => {};
-  const held = new Promise<void>((done) => (arrive = done));
+  const held = new Promise<void>(done => (arrive = done));
   await openApp(page, "/staff/missing");
   await pageHasSettled(page);
-  await page.route(/\/_app\/immutable\/.+\.js$/, async (route) => {
+  await page.route(/\/_app\/immutable\/.+\.js$/, async route => {
     await held;
     await route.continue();
   });
@@ -156,7 +165,7 @@ test("a card whose code is still on its way opens when it arrives, and shutting 
 test("a card whose code doesn't come still answers the press", async ({ page }) => {
   await openApp(page, "/staff/missing");
   const code = /\/_app\/immutable\/.+\.js$/;
-  await page.route(code, (route) => route.abort());
+  await page.route(code, route => route.abort());
   await page.getByRole("button", { name: words.language.button }).click();
   await expect(page.getByText(words.list.didntLoad)).toBeVisible();
   await page.unroute(code);
@@ -166,7 +175,7 @@ test("a card whose code doesn't come still answers the press", async ({ page }) 
 
 test("signed out, You goes to the sign-in page when its card can't come", async ({ page }) => {
   await openApp(page, "/staff/missing");
-  await page.route(/\/_app\/immutable\/.+\.js$/, (route) => route.abort());
+  await page.route(/\/_app\/immutable\/.+\.js$/, route => route.abort());
   await page.getByRole("button", { name: words.menu.you, exact: true }).click();
   await expect(page).toHaveURL(/\/sign-in\?next=(\/|%2F)me$/);
 });
@@ -182,7 +191,7 @@ test("a page closed while it loads opens ready next time", async ({ context }) =
 
 test("fonts come from the app's own address", async ({ page, baseURL }) => {
   const fonts: string[] = [];
-  page.on("request", (request) => {
+  page.on("request", request => {
     if (request.resourceType() === "font") fonts.push(request.url());
   });
   await openApp(page);
@@ -191,7 +200,7 @@ test("fonts come from the app's own address", async ({ page, baseURL }) => {
   });
   const origin = new URL(baseURL ?? "").origin;
   expect(fonts.length).toBeGreaterThan(0);
-  expect(fonts.filter((url) => new URL(url).origin !== origin)).toEqual([]);
+  expect(fonts.filter(url => new URL(url).origin !== origin)).toEqual([]);
 });
 
 test("the app's own script on first load is under 125 KB compressed", async ({ page }) => {
@@ -203,7 +212,10 @@ test("the app's own script on first load is under 125 KB compressed", async ({ p
   expect(total).toBeLessThan(FEED_SCRIPT_LIMIT);
 });
 
-test("the gamepad's help card has its drawing before anyone asks, so it opens whole with no connection", async ({ page, context }) => {
+test("the gamepad's help card has its drawing before anyone asks, so it opens whole with no connection", async ({
+  page,
+  context,
+}) => {
   await plugInPad(page);
   await openApp(page, "/privacy");
   await pageHasSettled(page);
@@ -218,8 +230,8 @@ test("the gamepad's help card has its drawing before anyone asks, so it opens wh
 
 test("the gamepad's help card opens at once with its labels while its drawing is still coming", async ({ page }) => {
   let arrive = () => {};
-  const held = new Promise<void>((done) => (arrive = done));
-  await page.route(/\/gamepad\.[^/]+\.svg$/, async (route) => {
+  const held = new Promise<void>(done => (arrive = done));
+  await page.route(/\/gamepad\.[^/]+\.svg$/, async route => {
     await held;
     await route.continue();
   });
@@ -239,10 +251,13 @@ test("the gamepad's help card opens at once with its labels while its drawing is
   expect(await figure.boundingBox()).toEqual(before);
 });
 
-test("an open gamepad help card that missed its drawing gets it when the connection returns", async ({ page, context }) => {
+test("an open gamepad help card that missed its drawing gets it when the connection returns", async ({
+  page,
+  context,
+}) => {
   const drawing = /\/gamepad\.[^/]+\.svg$/;
-  await page.route(drawing, (route) => route.abort());
-  const missed = page.waitForEvent("requestfailed", (request) => drawing.test(request.url()));
+  await page.route(drawing, route => route.abort());
+  const missed = page.waitForEvent("requestfailed", request => drawing.test(request.url()));
   await plugInPad(page);
   await openApp(page, "/privacy");
   await missed;
@@ -259,7 +274,7 @@ test("Back from an external entry stays in Ruken in any language", async ({ page
   await plugInPad(page);
   await page.goto("data:text/html,Outside");
   await openApp(page, "/search");
-  await page.locator("[data-pad-back]").evaluate((el) => el.setAttribute("aria-label", "Volver"));
+  await page.locator("[data-pad-back]").evaluate(el => el.setAttribute("aria-label", "Volver"));
   await pressPad(page, PAD.b);
   await expect(page).toHaveURL(/\/feed$/);
 });

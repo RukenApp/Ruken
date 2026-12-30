@@ -6,11 +6,18 @@ import { params } from "../../../src/params/index.ts";
 
 test("old links stay on the same host and keep their query only on GET and HEAD", () => {
   for (const [from, to] of [
-    ["/followed", "/feed/followed"], ["/your-turn", "/feed/your-turn"], ["/g/test-orbit/play", "/play/test-orbit"],
-    ["/make/test-game/take-off", "/make/test-game"], ["/make/test-game/throw-away", "/make/test-game"],
-    ["/me/computers", "/settings/devices"], ["/me/name", "/settings/name"], ["/me/password", "/settings/password"],
-    ["/me/delete", "/settings/delete"], ["/settings/feed/parent", "/settings/feed"],
-    ["/goodbye", "/"], ["/healthz", "/health"],
+    ["/followed", "/feed/followed"],
+    ["/your-turn", "/feed/your-turn"],
+    ["/g/test-orbit/play", "/play/test-orbit"],
+    ["/make/test-game/take-off", "/make/test-game"],
+    ["/make/test-game/throw-away", "/make/test-game"],
+    ["/me/computers", "/settings/devices"],
+    ["/me/name", "/settings/name"],
+    ["/me/password", "/settings/password"],
+    ["/me/delete", "/settings/delete"],
+    ["/settings/feed/parent", "/settings/feed"],
+    ["/goodbye", "/"],
+    ["/healthz", "/health"],
   ] as const) {
     const query = "?next=//elsewhere&x=%2F&x=a+b";
     const url = new URL("https://ruken.example.workers.dev" + from + query);
@@ -31,7 +38,20 @@ test("copies only a single game slug", () => {
 });
 
 test("the registered bare matcher is exactly the handle matcher without @", () => {
-  for (const value of ["", "a", "ab", "abc", "a.b-c", "a..b", "-abc", "@abc", "ABC", "a/b", "a".repeat(30), "a".repeat(31)]) {
+  for (const value of [
+    "",
+    "a",
+    "ab",
+    "abc",
+    "a.b-c",
+    "a..b",
+    "-abc",
+    "@abc",
+    "ABC",
+    "a/b",
+    "a".repeat(30),
+    "a".repeat(31),
+  ]) {
     expect(bare(value)).toBe(at("@" + value));
     const result = params.bare["~standard"].validate(value);
     if (bare(value)) expect(result).toEqual({ value });

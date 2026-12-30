@@ -19,8 +19,18 @@
     void go(resolve("/sign-in") + "?next=" + encodeURIComponent(page.url.pathname));
   }
 </script>
-<ReviewsTile {data} {full} soon={!!page.data.soon} onsignin={signin} retry={invalidateAll}
+
+<ReviewsTile
+  {data}
+  {full}
+  soon={!!page.data.soon}
+  onsignin={signin}
+  retry={invalidateAll}
   onall={() => go(resolve("/g/[slug]/reviews", params))}
   onwrite={() => go(resolve("/g/[slug]/reviews/write", params), { state: { fromPlay } })}
-  ondeleted={() => { notice = w.deleted; void invalidateAll(); }} />
-{#if notice}<Toast message={notice} ongone={() => notice = ""} />{/if}
+  ondeleted={() => {
+    notice = w.deleted;
+    void invalidateAll();
+  }}
+/>
+{#if notice}<Toast message={notice} ongone={() => (notice = "")} />{/if}

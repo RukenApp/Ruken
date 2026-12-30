@@ -9,7 +9,7 @@ describe("rawValues (criterion 1)", () => {
   it("finds every raw colour, size, radius and glass value outside the tokens file", () => {
     const bad = `.a { color: #fff; background: rgb(0 0 0 / .5); border: hsl(10 20% 30%); padding: 12px;
       border-radius: 8px; corner-shape: bevel; backdrop-filter: blur(4px); }`;
-    expect(rawValues(bad).map((one) => one.what)).toEqual([
+    expect(rawValues(bad).map(one => one.what)).toEqual([
       "colour #fff",
       "colour rgb(",
       "colour hsl(",
@@ -46,14 +46,24 @@ describe("typedWords (criterion 9)", () => {
 
 describe("checksWords (slice 1 criterion 5: the words rule covers routes, features and the shell)", () => {
   it("checks the library's blocks, every route and every feature's Svelte files", () => {
-    for (const file of ["src/lib/ui/Button.svelte", "src/routes/+layout.svelte", "src/routes/(public)/privacy/+page.svelte",
-      "src/features/shell/NoConnection.svelte", "src/features/pages/LongRead.svelte"])
+    for (const file of [
+      "src/lib/ui/Button.svelte",
+      "src/routes/+layout.svelte",
+      "src/routes/(public)/privacy/+page.svelte",
+      "src/features/shell/NoConnection.svelte",
+      "src/features/pages/LongRead.svelte",
+    ])
       expect(checksWords(file)).toBe(true);
   });
 
   it("leaves stories, code files and the words themselves alone", () => {
-    for (const file of ["src/stories/Card.stories.svelte", "src/routes/health/+server.ts", "src/lib/words/en.ts",
-      "src/features/shell/analytics.ts", "src/app.html"])
+    for (const file of [
+      "src/stories/Card.stories.svelte",
+      "src/routes/health/+server.ts",
+      "src/lib/words/en.ts",
+      "src/features/shell/analytics.ts",
+      "src/app.html",
+    ])
       expect(checksWords(file)).toBe(false);
   });
 });
@@ -69,14 +79,20 @@ describe("bun lint over a whole tree (slice 1 criterion 5)", () => {
       mkdirSync(join(dir, "src/routes"), { recursive: true });
       mkdirSync(join(dir, "src/features/shell"), { recursive: true });
       writeFileSync(join(dir, "src/routes/+page.svelte"), "<h1>Hello there</h1>");
-      writeFileSync(join(dir, "src/features/shell/Frame.svelte"), '<button aria-label="Close">{words.common.close}</button>');
+      writeFileSync(
+        join(dir, "src/features/shell/Frame.svelte"),
+        '<button aria-label="Close">{words.common.close}</button>',
+      );
       const bad = Bun.spawnSync(["node", lint], { cwd: dir });
       expect(bad.exitCode).toBe(1);
       expect(bad.stderr.toString()).toContain("src/routes/+page.svelte: Hello there is typed in");
       expect(bad.stderr.toString()).toContain('src/features/shell/Frame.svelte: aria-label="Close" is typed in');
 
       writeFileSync(join(dir, "src/routes/+page.svelte"), "<h1>{words.wordmark.name}</h1>");
-      writeFileSync(join(dir, "src/features/shell/Frame.svelte"), "<button aria-label={words.common.close}>{words.common.close}</button>");
+      writeFileSync(
+        join(dir, "src/features/shell/Frame.svelte"),
+        "<button aria-label={words.common.close}>{words.common.close}</button>",
+      );
       expect(Bun.spawnSync(["node", lint], { cwd: dir }).exitCode).toBe(0);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -130,8 +146,8 @@ describe("readsEnglishDirectly (review of PR 83, finding 2)", () => {
 
 it("catches dynamic English imports and template text on either side of a value", () => {
   expect(readsEnglishDirectly("src/routes/+page.svelte", 'import("../lib/words/en.ts")')).toBe(true);
-  expect(typedWords('<p>{`Hello ${name} Try again`}</p>')).toEqual(["Hello", "Try again"]);
-  expect(typedWords('<p>{`${words.greeting}`}</p>')).toEqual([]);
+  expect(typedWords("<p>{`Hello ${name} Try again`}</p>")).toEqual(["Hello", "Try again"]);
+  expect(typedWords("<p>{`${words.greeting}`}</p>")).toEqual([]);
 });
 
 it("skips generated source while still scanning its siblings", () => {
@@ -157,8 +173,18 @@ it("refuses direct imports of a feature's English words", () => {
 
 it("names a bare focus only after a wait for the page to be drawn, in the same function", () => {
   const component = (body: string) => `<script lang="ts">\n${body}\n</script>`;
-  expect(bareFocus(component("  async function close() {\n    await tick();\n    opener?.focus();\n  }"))).toEqual(["opener?.focus();"]);
-  expect(bareFocus(component("  const back = () => void tick().then(() => tile.focus());"))).toEqual(["tick().then(() => tile.focus());"]);
-  expect(bareFocus(component("  async function close() {\n    await tick();\n    giveFocus(opener);\n  }"))).toEqual([]);
-  expect(bareFocus(component("  async function draw() {\n    await tick();\n  }\n  function press() {\n    next.focus();\n  }"))).toEqual([]);
+  expect(bareFocus(component("  async function close() {\n    await tick();\n    opener?.focus();\n  }"))).toEqual([
+    "opener?.focus();",
+  ]);
+  expect(bareFocus(component("  const back = () => void tick().then(() => tile.focus());"))).toEqual([
+    "tick().then(() => tile.focus());",
+  ]);
+  expect(bareFocus(component("  async function close() {\n    await tick();\n    giveFocus(opener);\n  }"))).toEqual(
+    [],
+  );
+  expect(
+    bareFocus(
+      component("  async function draw() {\n    await tick();\n  }\n  function press() {\n    next.focus();\n  }"),
+    ),
+  ).toEqual([]);
 });

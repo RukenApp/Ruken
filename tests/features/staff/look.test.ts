@@ -4,13 +4,32 @@ import { decideGame, decideListing } from "../../../src/features/staff/rooms/gam
 
 // Only a look that says the browser can run an Unreal game may open one. Opened, it counts as played, and then it can be accepted.
 it("takes only a plain yes for a browser that can run an Unreal game", async () => {
-  const told: unknown[] = [], waiting = { id: "game", state: "in_review", pendingPullId: "pull", livePullId: null, pendingSince: null, changedAt: null };
+  const told: unknown[] = [],
+    waiting = {
+      id: "game",
+      state: "in_review",
+      pendingPullId: "pull",
+      livePullId: null,
+      pendingSince: null,
+      changedAt: null,
+    };
   const access = {
-    userId: "staff", slug: "test-game", power: "games", staff: { id: "staff", powers: ["games"] },
+    userId: "staff",
+    slug: "test-game",
+    power: "games",
+    staff: { id: "staff", powers: ["games"] },
     checks: {
-      requireStaff: async () => {}, limit: async () => ({ allowed: true }), gameForReview: async () => waiting,
-      look: async (...[, , runs]: unknown[]) => { told.push(runs); return {}; },
-      lookListing: async (...[, , , runs]: unknown[]) => { told.push(runs); return {}; },
+      requireStaff: async () => {},
+      limit: async () => ({ allowed: true }),
+      gameForReview: async () => waiting,
+      look: async (...[, , runs]: unknown[]) => {
+        told.push(runs);
+        return {};
+      },
+      lookListing: async (...[, , , runs]: unknown[]) => {
+        told.push(runs);
+        return {};
+      },
     },
   } as never;
   for (const runs of [true, false, undefined, "true"]) {

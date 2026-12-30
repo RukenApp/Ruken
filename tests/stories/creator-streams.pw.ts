@@ -4,25 +4,34 @@ import { checkAxe } from "../journeys/inbox/check-page.ts";
 import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
 const stories = Object.values(entries).filter(entry => entry.title === "Creator studio/Link a stream");
 async function open(page: Page, name: string) {
   await page.goto(storyPath(stories.find(story => story.name === name)!.id));
   await storyHasSettled(page);
 }
 
-for (const { name } of stories) test(`#c-link / ${name}`, async ({ page }) => {
-  await open(page, name);
-  await expect(page.getByRole("heading", { name: "Link where you stream" })).toBeVisible();
-  for (const { viewport } of Object.values(LAYOUTS)) {
-    await page.setViewportSize(viewport);
-    expect(await page.locator("section.rk-solid :is(button, p, h1, bdi)").evaluateAll(items => items.filter(item => {
-      const { left, right } = item.getBoundingClientRect();
-      return left < 0 || right > innerWidth + 1;
-    }).map(item => item.textContent))).toEqual([]);
-    await checkAxe(page);
-  }
-});
+for (const { name } of stories)
+  test(`#c-link / ${name}`, async ({ page }) => {
+    await open(page, name);
+    await expect(page.getByRole("heading", { name: "Link where you stream" })).toBeVisible();
+    for (const { viewport } of Object.values(LAYOUTS)) {
+      await page.setViewportSize(viewport);
+      expect(
+        await page.locator("section.rk-solid :is(button, p, h1, bdi)").evaluateAll(items =>
+          items
+            .filter(item => {
+              const { left, right } = item.getBoundingClientRect();
+              return left < 0 || right > innerWidth + 1;
+            })
+            .map(item => item.textContent),
+        ),
+      ).toEqual([]);
+      await checkAxe(page);
+    }
+  });
 
 test("before leaving, the permission is visible and a young member gets no link button", async ({ page }) => {
   await open(page, "link");

@@ -10,13 +10,34 @@
   import { minimumSeconds, stateOf, type Summary } from "./reviews.browser.ts";
   import { tenths } from "../../lib/words/together.ts";
 
-  let { data, full = false, soon, onall, onwrite, onsignin, ondeleted, retry }: {
-    data: Summary | null | undefined; full?: boolean; soon?: boolean; onall?: () => void;
-    onwrite?: () => void; onsignin?: () => void; ondeleted?: () => void; retry?: () => void;
+  let {
+    data,
+    full = false,
+    soon,
+    onall,
+    onwrite,
+    onsignin,
+    ondeleted,
+    retry,
+  }: {
+    data: Summary | null | undefined;
+    full?: boolean;
+    soon?: boolean;
+    onall?: () => void;
+    onwrite?: () => void;
+    onsignin?: () => void;
+    ondeleted?: () => void;
+    retry?: () => void;
   } = $props();
-  const words = getWords(), w = pickReviewWords(words.locale);
+  const words = getWords(),
+    w = pickReviewWords(words.locale);
 </script>
-<div data-reviews-tile data-state={data ? stateOf(data) : data === null ? "failed" : "loading"} data-mine={!!data?.mine}>
+
+<div
+  data-reviews-tile
+  data-state={data ? stateOf(data) : data === null ? "failed" : "loading"}
+  data-mine={!!data?.mine}
+>
   {#snippet content()}
     {#if data}
       {@const score = data.score}
@@ -47,22 +68,63 @@
           <p data-state="cant-yet">{w.wait(Math.ceil((minimumSeconds - data.seconds) / 60))}</p>
         {:else}<Button wide onclick={data.signedIn ? onwrite : onsignin}>{w.write}</Button>{/if}
       {/if}
-      {#if !full}<Button wide variant="quiet" onclick={onall}>{score.count ? w.allCount(score.count) : w.all}</Button>{/if}
-    {:else if data === null}<p>{w.loadFailed}</p><Button onclick={retry}>{words.common.tryAgain}</Button>
+      {#if !full}<Button wide variant="quiet" onclick={onall}>
+          {score.count ? w.allCount(score.count) : w.all}
+        </Button>{/if}
+    {:else if data === null}<p>{w.loadFailed}</p>
+      <Button onclick={retry}>{words.common.tryAgain}</Button>
     {:else}<Spinner />{/if}
   {/snippet}
   {#if full}<section>{@render content()}</section>
   {:else}<Tile title={w.title}>{@render content()}</Tile>{/if}
 </div>
+
 <style>
-  [data-reviews-tile] { min-width: 0; }
-  section { display: grid; gap: var(--space-3); padding: var(--space-4); background: var(--pg-card); border-radius: var(--radius-tile); }
-  .score { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-4); }
-  .score > div { flex: 1; display: grid; gap: var(--space-1); }
-  strong { font: var(--weight-strong) var(--title-lg)/1 var(--font-display); }
-  .bars { max-width: var(--opening-bar); min-width: var(--rail-width); }
-  .bar { display: flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); }
-  .bar span, i { display: block; height: var(--space-2); border-radius: var(--radius-chip); }
-  .bar span { flex: 1; background: var(--pg-bg); }
-  i { background: var(--pg-accent); }
+  [data-reviews-tile] {
+    min-width: 0;
+  }
+  section {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    background: var(--pg-card);
+    border-radius: var(--radius-tile);
+  }
+  .score {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-4);
+  }
+  .score > div {
+    flex: 1;
+    display: grid;
+    gap: var(--space-1);
+  }
+  strong {
+    font: var(--weight-strong) var(--title-lg)/1 var(--font-display);
+  }
+  .bars {
+    max-width: var(--opening-bar);
+    min-width: var(--rail-width);
+  }
+  .bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-size: var(--text-sm);
+  }
+  .bar span,
+  i {
+    display: block;
+    height: var(--space-2);
+    border-radius: var(--radius-chip);
+  }
+  .bar span {
+    flex: 1;
+    background: var(--pg-bg);
+  }
+  i {
+    background: var(--pg-accent);
+  }
 </style>

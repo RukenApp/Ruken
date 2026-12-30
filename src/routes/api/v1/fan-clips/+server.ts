@@ -18,7 +18,8 @@ export const POST: RequestHandler = async event => {
     const body = await readJson(event.request);
     if (!body || Object.keys(body).length !== 3) return problem(400, words.changed);
     const { game, bytes, type } = body;
-    if (typeof game !== "string" || !game || game.length > 100 || typeof bytes !== "number" || typeof type !== "string") return problem(400, words.changed);
+    if (typeof game !== "string" || !game || game.length > 100 || typeof bytes !== "number" || typeof type !== "string")
+      return problem(400, words.changed);
     const result = await startClip(event.locals.root, await owner(caller), { game, bytes, type });
     return "id" in result ? Response.json(result, { status: 201, headers: noStore }) : refused(result.problem);
   });

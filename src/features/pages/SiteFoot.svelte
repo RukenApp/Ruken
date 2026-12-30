@@ -38,23 +38,56 @@
 
 <style>
   footer {
-    display: grid; grid-template-columns: 1.2fr repeat(3, minmax(0, 1fr)) auto;
-    align-items: start; justify-items: start; gap: var(--space-5);
-    width: min(var(--page-width), 100%); margin: var(--target) auto 0;
-    border-top: var(--thin-line) solid var(--wash); padding: var(--space-6) 0 var(--space-7);
+    display: grid;
+    grid-template-columns: 1.2fr repeat(3, minmax(0, 1fr)) auto;
+    align-items: start;
+    justify-items: start;
+    gap: var(--space-5);
+    width: min(var(--page-width), 100%);
+    margin: var(--target) auto 0;
+    border-top: var(--thin-line) solid var(--wash);
+    padding: var(--space-6) 0 var(--space-7);
     font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text);
   }
-  nav { display: grid; gap: var(--line); }
-  b { font-weight: var(--weight-strong); margin-bottom: var(--space-1); }
-  a { display: flex; align-items: center; min-height: var(--target-small); color: var(--sage); text-decoration: none; }
-  a:hover, a:focus-visible { color: var(--chalk); }
-  small { grid-column: 1 / -1; color: var(--sage); font-size: var(--text-sm); }
+  nav {
+    display: grid;
+    gap: var(--line);
+  }
+  b {
+    font-weight: var(--weight-strong);
+    margin-bottom: var(--space-1);
+  }
+  a {
+    display: flex;
+    align-items: center;
+    min-height: var(--target-small);
+    color: var(--sage);
+    text-decoration: none;
+  }
+  a:hover,
+  a:focus-visible {
+    color: var(--chalk);
+  }
+  small {
+    grid-column: 1 / -1;
+    color: var(--sage);
+    font-size: var(--text-sm);
+  }
   @media (max-width: 56.25rem) {
-    footer { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    footer :global(.wordmark) { grid-column: 1 / -1; }
+    footer {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    footer :global(.wordmark) {
+      grid-column: 1 / -1;
+    }
   }
   @media (max-width: 37.5rem) {
-    footer { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    nav:last-of-type, footer :global(.lang) { grid-column: 1 / -1; }
+    footer {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    nav:last-of-type,
+    footer :global(.lang) {
+      grid-column: 1 / -1;
+    }
   }
 </style>

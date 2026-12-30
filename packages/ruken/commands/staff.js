@@ -14,9 +14,10 @@ const base = "/api/v1/staff";
 async function codeFrom(args, ctx) {
   // Never taken for something to tell someone.
   if (args.some(arg => arg.startsWith("--code="))) throw new Told(w.usage);
-  const at = args.lastIndexOf("--code"), typed = at < 0 ? undefined : args.splice(at, 2)[1];
+  const at = args.lastIndexOf("--code"),
+    typed = at < 0 ? undefined : args.splice(at, 2)[1];
   return async () => {
-    const code = (typed ?? await ctx.prompt(w.code)).replace(/\s/g, "");
+    const code = (typed ?? (await ctx.prompt(w.code))).replace(/\s/g, "");
     if (!/^\d{6}$/.test(code)) throw new Told(w.noCode);
     return code;
   };
@@ -26,7 +27,11 @@ async function codeFrom(args, ctx) {
 const read = async (ctx, code, path) => askOrTell(ctx, "GET", base + path, { code: await code() });
 /** @param {Ctx} ctx @param {Code} code @param {string} path @param {object} json */
 async function decide(ctx, code, path, json) {
-  const { says } = await askOrTell(ctx, "POST", base + path, { json, code: await code(), idempotencyKey: crypto.randomUUID() });
+  const { says } = await askOrTell(ctx, "POST", base + path, {
+    json,
+    code: await code(),
+    idempotencyKey: crypto.randomUUID(),
+  });
   ctx.out(line(says));
 }
 /** What waits since when, as a day. @param {string | null} at */
@@ -44,7 +49,16 @@ async function list(ctx, code) {
   const { games, listings, reports, clips, chats } = await read(ctx, code, "");
   if (!games?.length && !listings && !reports?.length && !clips && !chats?.length) return ctx.out(w.none);
   if (games?.length) ctx.out(w.games);
-  for (const one of games ?? []) ctx.out(row([one.game, one.name, w.by(one.maker), w.kinds[/** @type {keyof typeof w.kinds} */ (one.kind)], since(one.since)]));
+  for (const one of games ?? [])
+    ctx.out(
+      row([
+        one.game,
+        one.name,
+        w.by(one.maker),
+        w.kinds[/** @type {keyof typeof w.kinds} */ (one.kind)],
+        since(one.since),
+      ]),
+    );
   if (listings) ctx.out(w.listings(listings));
   if (reports?.length) ctx.out(w.reports);
   for (const one of reports ?? []) {
@@ -74,7 +88,7 @@ async function game([slug, action, mark, ...more], ctx, code) {
     const parts = more.map(typed => {
       const [, part, reason, note] = /^([a-z_]+):([a-z_]+)(?::([^]+))?$/.exec(typed) ?? [];
       if (!part) throw new Told(w.usage);
-      return { part, reason, ...note !== undefined && { note } };
+      return { part, reason, ...(note !== undefined && { note }) };
     });
     return decide(ctx, code, path, { do: "send-back", seen: mark, parts });
   }
@@ -86,7 +100,11 @@ async function game([slug, action, mark, ...more], ctx, code) {
     ctx.out(quoted(value));
     if (before) told(ctx, w.before, [before]);
   }
-  told(ctx, w.updates, view.updates.map((/** @type {{title:string,body:string}} */ one) => `${one.title}\n${one.body}`));
+  told(
+    ctx,
+    w.updates,
+    view.updates.map((/** @type {{title:string,body:string}} */ one) => `${one.title}\n${one.body}`),
+  );
   told(ctx, w.changes, view.changes);
   told(ctx, w.findings, view.findings);
   told(ctx, w.sites, view.sites ? [view.sites] : []);
@@ -113,8 +131,10 @@ async function report([kind, id, action, mark, ...more], ctx, code) {
   if (action) {
     if (!mark || (action !== "leave-up" && action !== "take-down")) throw new Told(w.usage);
     // A game's maker reads what staff write, so it goes with words and no reason from a list.
-    const reason = action === "take-down" && kind !== "game" ? more.shift() : undefined, why = optional(more, "--why", w.usage);
-    if (action === "take-down" ? kind === "game" ? !why : !reason || (why && kind !== "page") : why) throw new Told(w.usage);
+    const reason = action === "take-down" && kind !== "game" ? more.shift() : undefined,
+      why = optional(more, "--why", w.usage);
+    if (action === "take-down" ? (kind === "game" ? !why : !reason || (why && kind !== "page")) : why)
+      throw new Told(w.usage);
     return decide(ctx, code, path, { do: action, seen: mark, reason, why });
   }
   const view = await read(ctx, code, path);
@@ -122,26 +142,37 @@ async function report([kind, id, action, mark, ...more], ctx, code) {
   told(ctx, w.earlier, view.before ?? []);
   if (view.before?.length) ctx.out("");
   for (const one of view.words) ctx.out(quoted(one));
-  told(ctx, w.reports, view.reports.map((/** @type {{says:string,note:string|null}} */ one) => one.note ? `${one.says}: ${one.note}` : one.says));
+  told(
+    ctx,
+    w.reports,
+    view.reports.map((/** @type {{says:string,note:string|null}} */ one) =>
+      one.note ? `${one.says}: ${one.note}` : one.says,
+    ),
+  );
   told(ctx, w.ai, view.ai ? [view.ai] : []);
   if (view.pictures) ctx.out(line(w.look(view.at)));
   ctx.out(line(w.harm(view.at)));
   if (view.own) return ctx.out(line(view.own));
   if (view.down) ctx.out(w.isDown);
   if (!view.reports.length) return;
-  const typed = `report ${view.kind} ${view.id}`, takes = !view.rest && !view.down;
+  const typed = `report ${view.kind} ${view.id}`,
+    takes = !view.rest && !view.down;
   if (view.rest) ctx.out(line(view.rest));
   if (takes && view.reasons.length) {
     ctx.out(w.reasons);
     for (const { code: reason, says } of view.reasons) ctx.out(row([reason, says]));
   }
-  ways(ctx, [`${typed} leave-up ${view.seen}`, ...takes ? [`${typed} take-down ${view.seen} ${view.reasons.length ? w.reason : `--why "${w.words}"`}`] : []]);
+  ways(ctx, [
+    `${typed} leave-up ${view.seen}`,
+    ...(takes ? [`${typed} take-down ${view.seen} ${view.reasons.length ? w.reason : `--why "${w.words}"`}`] : []),
+  ]);
 }
 
 /** @param {string[]} args @param {Ctx} ctx @param {Code} code */
 async function chat([id, action, mark, said, ...more], ctx, code) {
   const path = "/chats/" + segment(id, w.usage);
-  if (action === "answer" && mark && said?.trim() && !more.length) return decide(ctx, code, path, { do: "answer", seen: mark, words: said });
+  if (action === "answer" && mark && said?.trim() && !more.length)
+    return decide(ctx, code, path, { do: "answer", seen: mark, words: said });
   if (action === "close" && mark && said === undefined) return decide(ctx, code, path, { do: "close", seen: mark });
   if (action) throw new Told(w.usage);
   const view = await read(ctx, code, path);
@@ -162,7 +193,9 @@ async function chat([id, action, mark, said, ...more], ctx, code) {
 
 /** @param {string[]} typed @param {Ctx} ctx */
 async function run(typed, ctx) {
-  const args = [...typed], code = await codeFrom(args, ctx), [what, ...rest] = args;
+  const args = [...typed],
+    code = await codeFrom(args, ctx),
+    [what, ...rest] = args;
   if (what === undefined) return list(ctx, code);
   if (what === "game") return game(rest, ctx, code);
   if (what === "report") return report(rest, ctx, code);

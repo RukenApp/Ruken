@@ -7,7 +7,16 @@ import { RULES, rulesFor, type Rules } from "../../../src/features/money/rules.t
  * never edited: payments were split by it. It is the owner's word that moves a rate.
  */
 const KEPT: Rules[] = [
-  { number: 1, from: toMonth("2026-01"), extraPercent: 70, poolPercent: 50, fanPercent: 50, fanMonths: 12, mostSecondsADay: 10_800, leastCents: 2500n },
+  {
+    number: 1,
+    from: toMonth("2026-01"),
+    extraPercent: 70,
+    poolPercent: 50,
+    fanPercent: 50,
+    fanMonths: 12,
+    mostSecondsADay: 10_800,
+    leastCents: 2500n,
+  },
 ];
 
 /** The kept rows that `rows` changed or left out once their month had begun, and the rows it put into a month that had begun. */
@@ -15,7 +24,13 @@ function edited(rows: readonly Rules[], now: Month) {
   const begun = (list: readonly Rules[]) => list.filter(({ from }) => from <= now);
   const same = (a: Rules, b?: Rules) => Bun.deepEquals(a, b, true);
   return [
-    ...begun(KEPT).filter(row => !same(row, rows.find(({ number }) => number === row.number))),
+    ...begun(KEPT).filter(
+      row =>
+        !same(
+          row,
+          rows.find(({ number }) => number === row.number),
+        ),
+    ),
     ...begun(rows).filter(row => !KEPT.some(({ number }) => number === row.number)),
   ].map(({ number }) => number);
 }
@@ -24,9 +39,16 @@ describe("the rates", () => {
   it("are the ones that were promised", () => expect(RULES).toEqual(KEPT));
 
   it("can't change once their month has begun, and can from a later month", () => {
-    const now = toMonth("2027-03"), one = KEPT[0]!, two = { ...one, number: 2, extraPercent: 75 };
+    const now = toMonth("2027-03"),
+      one = KEPT[0]!,
+      two = { ...one, number: 2, extraPercent: 75 };
     expect(edited(RULES, now)).toEqual([]);
-    for (const change of [{ extraPercent: 75 }, { poolPercent: 49 }, { leastCents: 2000n }, { from: toMonth("2026-02") }])
+    for (const change of [
+      { extraPercent: 75 },
+      { poolPercent: 49 },
+      { leastCents: 2000n },
+      { from: toMonth("2026-02") },
+    ])
       expect(edited([{ ...one, ...change }], now)).toEqual([1]);
     expect(edited([], now)).toEqual([1]);
     expect(edited([one, { ...two, from: now }], now)).toEqual([2]);

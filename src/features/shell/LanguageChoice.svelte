@@ -5,7 +5,11 @@
   import { getWords } from "../../lib/ui/words.ts";
   import { installed } from "../../lib/words/loading.ts";
 
-  let { open = $bindable(false), solid = false, onclose }: { open: boolean; solid?: boolean; onclose?: () => void } = $props();
+  let {
+    open = $bindable(false),
+    solid = false,
+    onclose,
+  }: { open: boolean; solid?: boolean; onclose?: () => void } = $props();
   const words = getWords();
   /** A language's name in its own words, starting with a capital: "Français". */
   const named = (language: string) => {
@@ -14,12 +18,17 @@
   };
   const options = installed.map(value => ({ value, label: named(value) }));
   let looking = $state("");
-  let failed = $state(false), saving = $state(false);
+  let failed = $state(false),
+    saving = $state(false);
 
   /** Kept on their account, which also sets this browser's cookie. "nobody" once they aren't signed in any more. */
   async function keep(language: string) {
     try {
-      const response = await fetch("/api/accounts/settings", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ step: "language", language }) });
+      const response = await fetch("/api/accounts/settings", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ step: "language", language }),
+      });
       if (response.status === 403) return "nobody";
       return response.ok && (await response.json()).outcome === "saved" ? "saved" : "failed";
     } catch {
@@ -43,7 +52,8 @@
     }
     const pair = "rk_lang=" + value;
     try {
-      document.cookie = pair + "; Path=/; SameSite=Lax; Max-Age=31536000" + (location.protocol === "https:" ? "; Secure" : "");
+      document.cookie =
+        pair + "; Path=/; SameSite=Lax; Max-Age=31536000" + (location.protocol === "https:" ? "; Secure" : "");
       if (document.cookie.split("; ").includes(pair)) {
         open = false;
         if (value !== words.locale) location.reload();
@@ -56,4 +66,17 @@
   }
 </script>
 
-<LanguageCard {solid} bind:open bind:looking onclose={() => { failed = false; looking = ""; onclose?.(); }} languages={options} picked={words.locale} now={saving ? "saving" : failed ? "failed" : "rest"} onpick={pick} />
+<LanguageCard
+  {solid}
+  bind:open
+  bind:looking
+  onclose={() => {
+    failed = false;
+    looking = "";
+    onclose?.();
+  }}
+  languages={options}
+  picked={words.locale}
+  now={saving ? "saving" : failed ? "failed" : "rest"}
+  onpick={pick}
+/>

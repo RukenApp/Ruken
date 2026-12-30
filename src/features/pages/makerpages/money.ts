@@ -3,7 +3,7 @@ const TEN_DOLLARS = 1000;
 /** `cents` shared by the size of each part. */
 function shared(cents: number, parts: readonly number[]) {
   const whole = parts.reduce((sum, part) => sum + part, 0);
-  return parts.map((part) => cents * part / whole);
+  return parts.map(part => (cents * part) / whole);
 }
 
 /** Round examples of how makers are paid, in cents. Each starts from $10 left after tax and payment fees: no payment

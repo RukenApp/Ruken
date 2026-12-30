@@ -20,9 +20,10 @@ function parseArgs(argv: string[]) {
       continue;
     }
     if (shard) throw new Error("duplicate --shard");
-    const value = arg === "--shard" ? tokens.next().value ?? "" : arg.slice("--shard=".length);
+    const value = arg === "--shard" ? (tokens.next().value ?? "") : arg.slice("--shard=".length);
     const match = /^(\d+)\/(\d+)$/.exec(value);
-    const piece = Number(match?.[1]), total = Number(match?.[2]);
+    const piece = Number(match?.[1]),
+      total = Number(match?.[2]);
     if (!Number.isSafeInteger(piece) || !Number.isSafeInteger(total) || piece < 1 || piece > total) {
       throw new Error("expected --shard=K/N with integers 1 <= K <= N");
     }
@@ -42,8 +43,8 @@ try {
 const { args, shard } = options;
 
 const files = readdirSync("tests", { recursive: true, encoding: "utf8" })
-  .filter((name) => name.endsWith(".pg.ts"))
-  .map((name) => "./tests/" + slashed(name))
+  .filter(name => name.endsWith(".pg.ts"))
+  .map(name => "./tests/" + slashed(name))
   .sort();
 if (files.length === 0) {
   console.error("test:pg: no *.pg.ts files under tests/");
@@ -66,7 +67,12 @@ async function setPostgres(...settings: string[]) {
 }
 // Dropping a test's database makes Postgres write everything out, for every database at once. On a slow disk that held all the
 // workers up for 6 to 12 seconds, past a test's 5. Nothing here has to survive a crash, so it doesn't wait for the disk.
-await setPostgres("max_wal_size = '4GB'", "checkpoint_timeout = '30min'", "checkpoint_completion_target = 0.9", "fsync = off");
+await setPostgres(
+  "max_wal_size = '4GB'",
+  "checkpoint_timeout = '30min'",
+  "checkpoint_completion_target = 0.9",
+  "fsync = off",
+);
 
 // The first test database runs every migration, and the others are copies of it. Made here, it is ready before any test's
 // time starts. Otherwise the workers would each run every migration at the same moment, and keep only one.

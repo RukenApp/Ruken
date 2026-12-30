@@ -83,7 +83,15 @@
   const b = words.buy;
   const send = (event: PaymentEvent, how?: PayNow) => onevent?.(event, how);
   const form = $derived(
-    now === "formLoading" ? "loading" : now === "formFailed" ? "failed" : now === "ready" ? "filled" : now === "filling" ? "blank" : undefined,
+    now === "formLoading"
+      ? "loading"
+      : now === "formFailed"
+        ? "failed"
+        : now === "ready"
+          ? "filled"
+          : now === "filling"
+            ? "blank"
+            : undefined,
   );
   const ended = $derived(now === "askHelp" || now === "storeCancelled" || now === "storeFailed");
   const again = $derived(now === "declined" || now === "offline" || now === "walletNo");
@@ -112,10 +120,19 @@
   </Card>
 {:else}
   <!-- Back leaves only what hasn't been sent. A payment on its way, a wallet's too, is answered first. -->
-  <Card bind:open title={b.title(name)} busy={busy || now === "paying"} onback={!busy && payment.table[now].back ? () => send("back") : undefined} {onclose}>
+  <Card
+    bind:open
+    title={b.title(name)}
+    busy={busy || now === "paying"}
+    onback={!busy && payment.table[now].back ? () => send("back") : undefined}
+    {onclose}
+  >
     <div class="buy" data-state={now} bind:this={box}>
       {#if lines}
-        {#if lines.says}<div class="what">{#if lines.picture}<img src={lines.picture} alt="" />{/if}<p>{lines.says}</p></div>{/if}
+        {#if lines.says}<div class="what">
+            {#if lines.picture}<img src={lines.picture} alt="" />{/if}
+            <p>{lines.says}</p>
+          </div>{/if}
         {#each lines.notes ?? [] as note (note)}<p class="note" role="status">{note}</p>{/each}
       {/if}
       <p class="total"><span>{b.total}</span><b>{price}</b></p>
@@ -123,13 +140,23 @@
         <h3 class:roomy={lines?.stay}>{b.how}</h3>
         {#if saved}<p class="saved"><Icon name="card" size="small" /><span>{b.payWith} {saved}</span></p>{/if}
         <div class="ways first">
-          <Button variant="quiet" onclick={() => send("payNow", "apple")}><Icon name="apple" size="small" />{words.cardForm.applePay}</Button>
-          <Button variant="quiet" onclick={() => send("payNow", "google")}><Icon name="gpay" size="small" />{words.cardForm.googlePay}</Button>
+          <Button variant="quiet" onclick={() => send("payNow", "apple")}>
+            <Icon name="apple" size="small" />{words.cardForm.applePay}
+          </Button>
+          <Button variant="quiet" onclick={() => send("payNow", "google")}>
+            <Icon name="gpay" size="small" />{words.cardForm.googlePay}
+          </Button>
           <Button variant="quiet" onclick={() => send("crypto")}><Icon name="coin" size="small" />{b.crypto}</Button>
-          <Button variant="quiet" onclick={() => send("card")}><Icon name="card" size="small" />{saved ? b.otherCard : b.addCard}</Button>
+          <Button variant="quiet" onclick={() => send("card")}>
+            <Icon name="card" size="small" />{saved ? b.otherCard : b.addCard}
+          </Button>
         </div>
       {:else if form}
-        {#if ownForm}{@render ownForm()}{:else}<CardForm now={form} wallets={false} onretry={() => send("retry")} />{/if}
+        {#if ownForm}{@render ownForm()}{:else}<CardForm
+            now={form}
+            wallets={false}
+            onretry={() => send("retry")}
+          />{/if}
       {:else if now === "declined"}
         <FieldError text={b.declined} />
       {:else if now === "offline"}
@@ -161,7 +188,13 @@
     {#snippet actions()}
       {#if now === "choosing"}
         <!-- With nothing to pay with yet, the ways above are what to press. -->
-        <Button wide state={inApps || saved ? "rest" : "disabled"} onclick={() => (inApps ? send("store") : send("payNow", "saved"))}>{b.pay(price)}</Button>
+        <Button
+          wide
+          state={inApps || saved ? "rest" : "disabled"}
+          onclick={() => (inApps ? send("store") : send("payNow", "saved"))}
+        >
+          {b.pay(price)}
+        </Button>
         {#if lines?.stay}<Button wide variant="quiet" onclick={shut}>{lines.stay}</Button>{/if}
       {:else if form}
         <Button wide state={now === "ready" ? "rest" : "disabled"} onclick={() => send("pay")}>{b.pay(price)}</Button>
@@ -178,30 +211,92 @@
       {:else if ended}
         <Button wide variant="quiet" onclick={shut}>{words.common.close}</Button>
       {/if}
-      {#if lines?.noRefund && !ended}<p class="safe">{now.startsWith("wallet") ? b.walletSafe : `${b.safe} ${lines.noRefund}`}</p>{/if}
+      {#if lines?.noRefund && !ended}<p class="safe">
+          {now.startsWith("wallet") ? b.walletSafe : `${b.safe} ${lines.noRefund}`}
+        </p>{/if}
     {/snippet}
   </Card>
 {/if}
 
 <style>
-  .buy { display: grid; gap: var(--space-3); }
-  .total { display: flex; justify-content: space-between; margin: 0; padding: var(--space-3); border-radius: var(--radius-field); background: var(--felt-raised); font: var(--weight-strong) var(--text-md) / 1 var(--font-text); }
-  h3 { margin: 0; font: var(--weight-strong) var(--text-md) / 1.2 var(--font-text); }
-  .what { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
-  .what p { min-width: 0; overflow-wrap: anywhere; }
-  .what img { flex: none; width: 6rem; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-field); }
-  .buy .note { color: var(--chalk); }
-  .saved { display: flex; align-items: center; gap: var(--space-2); margin: 0; }
-  .ways { display: grid; gap: var(--space-2); }
-  .first { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .first :global(.button) { gap: var(--space-2); padding-inline: var(--space-1); }
-  .first :global(.button:nth-child(n + 3)) { grid-column: 1 / -1; }
+  .buy {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .total {
+    display: flex;
+    justify-content: space-between;
+    margin: 0;
+    padding: var(--space-3);
+    border-radius: var(--radius-field);
+    background: var(--felt-raised);
+    font: var(--weight-strong) var(--text-md) / 1 var(--font-text);
+  }
+  h3 {
+    margin: 0;
+    font: var(--weight-strong) var(--text-md) / 1.2 var(--font-text);
+  }
+  .what {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .what p {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .what img {
+    flex: none;
+    width: 6rem;
+    aspect-ratio: 16 / 9;
+    object-fit: cover;
+    border-radius: var(--radius-field);
+  }
+  .buy .note {
+    color: var(--chalk);
+  }
+  .saved {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+  }
+  .ways {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .first {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .first :global(.button) {
+    gap: var(--space-2);
+    padding-inline: var(--space-1);
+  }
+  .first :global(.button:nth-child(n + 3)) {
+    grid-column: 1 / -1;
+  }
   /* On a phone the ways to pay show without scrolling, also where Keep playing stands under them. */
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    .buy:has(.first) { gap: var(--space-2); }
-    .roomy { display: none; }
+    .buy:has(.first) {
+      gap: var(--space-2);
+    }
+    .roomy {
+      display: none;
+    }
   }
-  .wait { display: flex; align-items: center; gap: var(--space-2); }
-  .qr { display: grid; place-items: center; }
-  .safe { margin: 0; color: var(--sage); font-size: var(--text-sm); }
+  .wait {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .qr {
+    display: grid;
+    place-items: center;
+  }
+  .safe {
+    margin: 0;
+    color: var(--sage);
+    font-size: var(--text-sm);
+  }
 </style>

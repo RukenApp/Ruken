@@ -7,5 +7,6 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
   const viewer = locals.viewer;
   if (!viewer) return empty(401);
   return command(request, readSend, async (id, input) =>
-    input === 404 ? 404 : sendGame(viewer, id, input, () => locals.root.sendLimits()));
+    input === 404 ? 404 : sendGame(viewer, id, input, () => locals.root.sendLimits()),
+  );
 };

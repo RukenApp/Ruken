@@ -14,14 +14,22 @@ export function totals(sessions: readonly Session[]) {
   for (const { gameId, basis, startedAt, beats } of sessions) {
     if (basis === "own_game" || basis === "staff") continue;
     const game = games.get(gameId) ?? { gameId, lastPlayed: startedAt, ms: 0, playtestOnly: true };
-    const ms = countedMs(startedAt.getTime(), beats.map(b => ({ atMs: b.receivedAt.getTime(), attentive: b.attentive })));
+    const ms = countedMs(
+      startedAt.getTime(),
+      beats.map(b => ({ atMs: b.receivedAt.getTime(), attentive: b.attentive })),
+    );
     game.ms += ms;
     if (ms && basis !== "playtest") game.playtestOnly = false;
     if (startedAt > game.lastPlayed) game.lastPlayed = startedAt;
     games.set(gameId, game);
   }
-  return [...games.values()].sort((a, b) => b.lastPlayed.getTime() - a.lastPlayed.getTime())
-    .map(({ ms, playtestOnly, ...row }) => ({ ...row, seconds: Math.floor(ms / 1000), playtestOnly: ms > 0 && playtestOnly }));
+  return [...games.values()]
+    .sort((a, b) => b.lastPlayed.getTime() - a.lastPlayed.getTime())
+    .map(({ ms, playtestOnly, ...row }) => ({
+      ...row,
+      seconds: Math.floor(ms / 1000),
+      playtestOnly: ms > 0 && playtestOnly,
+    }));
 }
 
 export async function playedBy(userId: string) {

@@ -18,9 +18,20 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { together } from "../../lib/words/together.ts";
 
-  type Sample = CryptoState | "loading" | "loadfail" | "blank" | "typing" | "bad" | "filled" | "paying" | "failed" | "offbuy";
-  let { next, onback, clips, available = true, sample }: {
-    next: string; onback: () => void; clips: WallClip[]; available?: boolean; sample?: Sample;
+  type Sample =
+    CryptoState | "loading" | "loadfail" | "blank" | "typing" | "bad" | "filled" | "paying" | "failed" | "offbuy";
+  let {
+    next,
+    onback,
+    clips,
+    available = true,
+    sample,
+  }: {
+    next: string;
+    onback: () => void;
+    clips: WallClip[];
+    available?: boolean;
+    sample?: Sample;
   } = $props();
   const { join: w, common } = getWords();
   const initial = untrack(() => sample);
@@ -31,21 +42,63 @@
   let name = $state(complete ? "Dana Reed" : "");
   let checked = $state(initial === "bad");
   const card = $derived(fakeCardToken(number));
-  const ready = $derived(!!card && /^(0[1-9]|1[0-2])\s*\/?\s*\d{2}(?:\d{2})?$/.test(expires) && /^\d{3,4}$/.test(code) && !!name.trim());
+  const ready = $derived(
+    !!card && /^(0[1-9]|1[0-2])\s*\/?\s*\d{2}(?:\d{2})?$/.test(expires) && /^\d{3,4}$/.test(code) && !!name.trim(),
+  );
   const examples: Partial<Record<Sample, PaymentState>> = {
-    loading: "formLoading", loadfail: "formFailed", failed: "declined", offbuy: "offline", paying: "paying",
-    crypto: "walletPick", cwait: "walletWaiting", scan: "walletScan", cfail: "walletNo",
+    loading: "formLoading",
+    loadfail: "formFailed",
+    failed: "declined",
+    offbuy: "offline",
+    paying: "paying",
+    crypto: "walletPick",
+    cwait: "walletWaiting",
+    scan: "walletScan",
+    cfail: "walletNo",
   };
-  let machine = $state.raw(payment.create(untrack(() => initial ? examples[initial] ?? "filling" : available ? "formLoading" : "formFailed")));
-  let loadingWallet = $state<"cloading" | "cloadfail" | null>(initial === "cloading" || initial === "cloadfail" ? initial : null);
-  const wallet = $derived<CryptoState | null>(loadingWallet ?? ($machine === "walletPick" ? "crypto" :
-    $machine === "walletWaiting" ? "cwait" : $machine === "walletScan" ? "scan" : $machine === "walletNo" ? "cfail" : null));
+  let machine = $state.raw(
+    payment.create(
+      untrack(() => (initial ? (examples[initial] ?? "filling") : available ? "formLoading" : "formFailed")),
+    ),
+  );
+  let loadingWallet = $state<"cloading" | "cloadfail" | null>(
+    initial === "cloading" || initial === "cloadfail" ? initial : null,
+  );
+  const wallet = $derived<CryptoState | null>(
+    loadingWallet ??
+      ($machine === "walletPick"
+        ? "crypto"
+        : $machine === "walletWaiting"
+          ? "cwait"
+          : $machine === "walletScan"
+            ? "scan"
+            : $machine === "walletNo"
+              ? "cfail"
+              : null),
+  );
   const busy = $derived($machine === "paying" || $machine === "paid");
   const failed = $derived($machine === "declined" || $machine === "offline");
   const bad = $derived(!!number && !card && checked);
-  const drawn = $derived(wallet ?? (busy ? "paying" : $machine === "formLoading" ? "loading" :
-    $machine === "formFailed" ? "loadfail" : failed ? ($machine === "offline" ? "offbuy" : "failed") :
-    bad ? "bad" : ready ? "filled" : number || name || code || expires ? "typing" : "blank"));
+  const drawn = $derived(
+    wallet ??
+      (busy
+        ? "paying"
+        : $machine === "formLoading"
+          ? "loading"
+          : $machine === "formFailed"
+            ? "loadfail"
+            : failed
+              ? $machine === "offline"
+                ? "offbuy"
+                : "failed"
+              : bad
+                ? "bad"
+                : ready
+                  ? "filled"
+                  : number || name || code || expires
+                    ? "typing"
+                    : "blank"),
+  );
   let key = $state("");
   let request: AbortController | undefined;
   let previous: Method = "card";
@@ -61,10 +114,11 @@
 
   async function post(values: object) {
     request?.abort();
-    const controller = request = new AbortController();
+    const controller = (request = new AbortController());
     try {
       const response = await fetch("/api/membership/checkout", {
-        method: "POST", headers: { "content-type": "application/json" },
+        method: "POST",
+        headers: { "content-type": "application/json" },
         signal: waitOrLeave(controller.signal),
         body: JSON.stringify({ idempotencyKey: key, next, ...values }),
       });
@@ -116,7 +170,8 @@
       machine = payment.create();
       machine.send("payNow");
     }
-    const paymentToken = method === "card" ? card : method === "crypto" ? (approved ? "approved" : "cancelled") : undefined;
+    const paymentToken =
+      method === "card" ? card : method === "crypto" ? (approved ? "approved" : "cancelled") : undefined;
     const result = await post({ method, paymentToken });
     if (result.reason === "aborted") return;
     if (result.ok) {
@@ -140,15 +195,31 @@
       {#if busy}
         <div class="wait" role="status"><Spinner />{w.joining}</div>
       {:else if drawn === "loadfail"}
-        <FieldError text={w.loadfail} /><p>{w.retry}</p>
+        <FieldError text={w.loadfail} />
+        <p>{w.retry}</p>
         <Button onclick={() => prepare(false)}>{common.tryAgain}</Button>
       {:else if drawn === "loading"}
         <CardForm now="loading" wallets={false} />
       {:else}
         <Note>{together(common.sentence(w.zero + " · " + w.noCharge), w.test)}</Note>
-        <div bind:this={fields} onfocusout={event => { if (event.target instanceof HTMLInputElement && event.target.autocomplete === "cc-number") checked = true; }} oninput={() => { if (failed) fill(); }}>
-          <CardForm bind:number bind:expires bind:code bind:name now={bad ? "wrong" : ready ? "filled" : "blank"}
-            onwallet={choice => choice === "crypto" ? prepare(true) : pay(choice === "apple" ? "apple_pay" : "google_pay")} />
+        <div
+          bind:this={fields}
+          onfocusout={event => {
+            if (event.target instanceof HTMLInputElement && event.target.autocomplete === "cc-number") checked = true;
+          }}
+          oninput={() => {
+            if (failed) fill();
+          }}
+        >
+          <CardForm
+            bind:number
+            bind:expires
+            bind:code
+            bind:name
+            now={bad ? "wrong" : ready ? "filled" : "blank"}
+            onwallet={choice =>
+              choice === "crypto" ? prepare(true) : pay(choice === "apple" ? "apple_pay" : "google_pay")}
+          />
         </div>
         <div class="actions" bind:this={action}>
           {#if failed}
@@ -165,39 +236,103 @@
 </JoinFrame>
 
 {#if wallet}
-  <CryptoCard state={wallet} code={"ruken-preview:" + key} close={fill} back={() => machine = payment.create("walletPick")}
-    choose={scan => { machine = payment.create("walletPick"); machine.send(scan ? "otherPhone" : "thisDevice"); }}
-    retry={() => prepare(true)} respond={yes => pay("crypto", yes)} />
+  <CryptoCard
+    state={wallet}
+    code={"ruken-preview:" + key}
+    close={fill}
+    back={() => (machine = payment.create("walletPick"))}
+    choose={scan => {
+      machine = payment.create("walletPick");
+      machine.send(scan ? "otherPhone" : "thisDevice");
+    }}
+    retry={() => prepare(true)}
+    respond={yes => pay("crypto", yes)}
+  />
 {/if}
 
 <style>
-  h1 { grid-column: 1 / -1; }
-  main { grid-template-columns: minmax(0, 1fr); }
-  .actions, .wait { display: grid; gap: var(--space-2); }
-  .actions :global(button.quiet) { background: var(--felt); }
-  .wait { min-height: var(--list-height); place-content: center; justify-items: center; }
-  main :global(.wallets) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  main :global(.wallets button.button.quiet) { background: var(--chalk); color: var(--felt-deep); padding-inline: var(--space-1); font-size: var(--text-md); gap: var(--space-1); border-radius: var(--radius-field); }
-  main :global(.wallets button:last-child) { grid-column: 1 / -1; }
+  h1 {
+    grid-column: 1 / -1;
+  }
+  main {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .actions,
+  .wait {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .actions :global(button.quiet) {
+    background: var(--felt);
+  }
+  .wait {
+    min-height: var(--list-height);
+    place-content: center;
+    justify-items: center;
+  }
+  main :global(.wallets) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  main :global(.wallets button.button.quiet) {
+    background: var(--chalk);
+    color: var(--felt-deep);
+    padding-inline: var(--space-1);
+    font-size: var(--text-md);
+    gap: var(--space-1);
+    border-radius: var(--radius-field);
+  }
+  main :global(.wallets button:last-child) {
+    grid-column: 1 / -1;
+  }
   @media (min-width: 62.5rem) and (orientation: landscape) {
-    main { grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); }
+    main {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+    }
   }
   @media (max-height: 31.25rem) {
-    main { max-width: var(--card-width-sideways); }
-    main :global(.wallets) { grid-template-columns: 1fr 1fr 1.4fr; }
-    main :global(.wallets button:last-child) { grid-column: auto; }
-    main :global(.wallets button.button.quiet) { min-height: var(--target-small); }
-    .actions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .actions :global(p), .actions :global(button:only-child) { grid-column: 1 / -1; }
-    h1 { display: none; }
+    main {
+      max-width: var(--card-width-sideways);
+    }
+    main :global(.wallets) {
+      grid-template-columns: 1fr 1fr 1.4fr;
+    }
+    main :global(.wallets button:last-child) {
+      grid-column: auto;
+    }
+    main :global(.wallets button.button.quiet) {
+      min-height: var(--target-small);
+    }
+    .actions {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .actions :global(p),
+    .actions :global(button:only-child) {
+      grid-column: 1 / -1;
+    }
+    h1 {
+      display: none;
+    }
   }
   @media (max-width: 37.5rem), (max-height: 31.25rem) {
-    main :global(aside) { order: 2; }
-    main :global(.tile:has(.pay)) { padding-top: var(--space-3); }
-    .actions { position: sticky; bottom: 0; padding-block: var(--space-2); background: var(--pg-card); }
-    main:has(:global(input:focus)) .actions { position: static; }
+    main :global(aside) {
+      order: 2;
+    }
+    main :global(.tile:has(.pay)) {
+      padding-top: var(--space-3);
+    }
+    .actions {
+      position: sticky;
+      bottom: 0;
+      padding-block: var(--space-2);
+      background: var(--pg-card);
+    }
+    main:has(:global(input:focus)) .actions {
+      position: static;
+    }
   }
   @media (max-width: 37.5rem) {
-    main :global(.wallets button.button.quiet) { font-size: var(--text-xs); }
+    main :global(.wallets button.button.quiet) {
+      font-size: var(--text-xs);
+    }
   }
 </style>

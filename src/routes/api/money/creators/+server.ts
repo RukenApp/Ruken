@@ -18,11 +18,16 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
     if (!locals.viewer) return empty(locals.held ? 403 : 401);
     const fields = await fieldsOf(request);
     if (fields instanceof Response) return fields;
-    const { percent, clips, ...more } = fields, deal = { percent, clips };
+    const { percent, clips, ...more } = fields,
+      deal = { percent, clips };
     if (!isPoolDeal(deal) || Object.keys(more).length) return empty(400);
     const { userId } = locals.viewer;
     const limit = await takeShareChange(userId);
-    if (!limit.allowed) return new Response(null, { status: 429, headers: { "cache-control": "private, no-store", "retry-after": String(limit.retryAfterSeconds) } });
+    if (!limit.allowed)
+      return new Response(null, {
+        status: 429,
+        headers: { "cache-control": "private, no-store", "retry-after": String(limit.retryAfterSeconds) },
+      });
     const said = await askPool(userId, deal);
     if ("asked" in said) return Response.json({ outcome: said.agreed ? "agreed" : "asked", id: said.asked });
     const { problem, ...about } = said;

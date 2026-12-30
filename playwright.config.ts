@@ -13,12 +13,19 @@ export default defineConfig({
   expect: { timeout: WAIT_BUDGET_MS },
   reporter: process.env.CI ? [["list"], ["github"]] : "list",
   use: { baseURL: "http://localhost:6007", trace: "off", actionTimeout: WAIT_BUDGET_MS },
-  webServer: { command: "node scripts/serve-catalogue.ts", url: "http://localhost:6007/index.json", reuseExistingServer: !process.env.CI },
+  webServer: {
+    command: "node scripts/serve-catalogue.ts",
+    url: "http://localhost:6007/index.json",
+    reuseExistingServer: !process.env.CI,
+  },
   projects: [
     // A cloud container brings its own Chromium build (PW_CHROMIUM names it); CI uses the image's.
     {
       name: "chromium",
-      use: { ...devices["Desktop Chrome"], launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {} },
+      use: {
+        ...devices["Desktop Chrome"],
+        launchOptions: process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {},
+      },
     },
     { name: "webkit", testIgnore: "long-words.pw.ts", use: { ...devices["Desktop Safari"] } },
   ],

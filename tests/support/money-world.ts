@@ -7,7 +7,17 @@ import { addFix } from "../../src/features/money/store/fixes.ts";
 import { endHold, holdMoney, holdToEnd, studioMonth, type HoldEnd } from "../../src/features/money/store/holds.ts";
 import { postPayments, postRefunds } from "../../src/features/money/store/incoming.ts";
 import { inLedger, type LedgerTx } from "../../src/features/money/store/ledger.ts";
-import { approveCashOut, approvePayday, buildCashOut, buildPayday, holdPayout, movePayout, PaydayRefused, payoutsDue, setAside } from "../../src/features/money/store/payday.ts";
+import {
+  approveCashOut,
+  approvePayday,
+  buildCashOut,
+  buildPayday,
+  holdPayout,
+  movePayout,
+  PaydayRefused,
+  payoutsDue,
+  setAside,
+} from "../../src/features/money/store/payday.ts";
 import { moneyPage, statementPage } from "../../src/features/money/store/statements.ts";
 import type { TestDatabase } from "../features/accounts/database.ts";
 import { asRequest, booksIn, moneyDay, takingsSaying } from "./books.ts";
@@ -21,23 +31,39 @@ import { TestClock } from "./test-clock.ts";
  */
 export function moneyWorld(db: TestDatabase["prisma"]) {
   const books = booksIn(db);
-  let now = new Date(0), made = 0;
-  const passes = () => now = new Date(now.getTime() + 60_000);
+  let now = new Date(0),
+    made = 0;
+  const passes = () => (now = new Date(now.getTime() + 60_000));
   const clock = () => new TestClock(now.toISOString());
-  const inTurn = <T>(work: (tx: LedgerTx) => Promise<T>) => { passes(); return asRequest(db, () => inLedger(work)); };
+  const inTurn = <T>(work: (tx: LedgerTx) => Promise<T>) => {
+    passes();
+    return asRequest(db, () => inLedger(work));
+  };
   const post = () => asRequest(db, () => postPayments(moneyDay(takingsSaying(), now)));
   const owedOf = (studio: string, month: Month) => asRequest(db, () => inLedger(tx => studioMonth(tx, studio, month)));
   const seen = (userId: string) => asRequest(db, () => moneyPage(userId, { on: true, open: true }, clock()));
   const statement = (id: string, userId: string) => asRequest(db, () => statementPage(id, userId, clock()));
 
   return {
-    books, owedOf, seen, statement,
+    books,
+    owedOf,
+    seen,
+    statement,
     now: () => now,
     /** Empties the books and begins at this moment. Ruken has a bank and keeps nothing back. */
     async begin(at: string) {
       await books.clear();
       await empty(db, "RukenWay", "RukenReserve");
-      await db.rukenWay.create({ data: { id: "ruken-bank", kind: "bank", token: "fake-bank:ruken", last4: "7781", byId: "staff", at: new Date(at) } });
+      await db.rukenWay.create({
+        data: {
+          id: "ruken-bank",
+          kind: "bank",
+          token: "fake-bank:ruken",
+          last4: "7781",
+          byId: "staff",
+          at: new Date(at),
+        },
+      });
       now = new Date(at);
     },
     /** Time goes on to noon of this day in Chicago, or an hour later in summer. */
@@ -46,10 +72,13 @@ export function moneyWorld(db: TestDatabase["prisma"]) {
     },
     /** Someone who can be paid: an adult with a bank, a passed check and a form that is done. */
     async payee() {
-      const userId = await books.person(), at = new Date("2027-01-04T12:00:00Z");
+      const userId = await books.person(),
+        at = new Date("2027-01-04T12:00:00Z");
       await db.user.update({ where: { id: userId }, data: { adultOn: new Date("2015-01-01") } });
       await db.payoutPerson.create({ data: { userId, check: "passed", checkAt: at, tax: "done", taxAt: at } });
-      await db.payoutWay.create({ data: { userId, kind: "bank", token: "fake-bank:" + userId, last4: "4417", addedAt: at } });
+      await db.payoutWay.create({
+        data: { userId, kind: "bank", token: "fake-bank:" + userId, last4: "4417", addedAt: at },
+      });
       return userId;
     },
     /** Someone buys the extra of a game: 319 for its studio, 136 for Ruken and 44 of fee. */
@@ -77,12 +106,25 @@ export function moneyWorld(db: TestDatabase["prisma"]) {
     /** The bank says something of a payment. */
     async bank(payment: string, state: "open" | "won" | "lost") {
       passes();
-      const paymentId = "pay-" + payment, { cents } = await db.moneyIn.findUniqueOrThrow({ where: { paymentId } });
-      const said = { id: "dp-" + payment, paymentId, cents, feeCents: 0, reason: "fraudulent", openedAt: now, respondBy: new Date(now.getTime() + 864e6), state };
-      const { posted } = await asRequest(db, () => postDisputes(moneyDay({ ...takingsSaying(), disputes: async () => [said] }, now)));
+      const paymentId = "pay-" + payment,
+        { cents } = await db.moneyIn.findUniqueOrThrow({ where: { paymentId } });
+      const said = {
+        id: "dp-" + payment,
+        paymentId,
+        cents,
+        feeCents: 0,
+        reason: "fraudulent",
+        openedAt: now,
+        respondBy: new Date(now.getTime() + 864e6),
+        state,
+      };
+      const { posted } = await asRequest(db, () =>
+        postDisputes(moneyDay({ ...takingsSaying(), disputes: async () => [said] }, now)),
+      );
       if (posted !== 1) throw new Error(`Nothing was posted of ${payment}, ${state}`);
     },
-    fix: (makerUserId: string, cents: number, about = monthOf(now.getTime())) => inTurn(tx => addFix(tx, "fix" + ++made, { makerUserId, cents, about, says: "Put right." }, now)),
+    fix: (makerUserId: string, cents: number, about = monthOf(now.getTime())) =>
+      inTurn(tx => addFix(tx, "fix" + ++made, { makerUserId, cents, about, says: "Put right." }, now)),
     /** From this month on a studio is shared like this. */
     shares(studio: string, from: Month, percents: Record<string, number>) {
       passes();
@@ -96,7 +138,9 @@ export function moneyWorld(db: TestDatabase["prisma"]) {
     /** Two people agree to a month's list. False when it has nobody. */
     async lists(month: Month) {
       const askId = "list" + ++made;
-      const list = await inTurn(tx => buildPayday(tx, askId, "staff", { readyCents: 100_000_00, heardAt: now }, clock())).catch((error: unknown) => {
+      const list = await inTurn(tx =>
+        buildPayday(tx, askId, "staff", { readyCents: 100_000_00, heardAt: now }, clock()),
+      ).catch((error: unknown) => {
         if (error instanceof PaydayRefused && error.problem === "nobody") return null;
         throw error;
       });
@@ -117,7 +161,8 @@ export function moneyWorld(db: TestDatabase["prisma"]) {
     /** Two people cash out all that is ready for Ruken, and it is on its way. Answers how much that is: nothing while nothing is ready, or one before it hasn't gone yet. */
     async cashesOut() {
       if (await db.payRun.count({ where: { kind: "ruken", state: { in: ["asked", "approved"] } } })) return 0;
-      const cents = Number((await asRequest(db, () => readyNow())).ready.readyCents), askId = "cash" + ++made;
+      const cents = Number((await asRequest(db, () => readyNow())).ready.readyCents),
+        askId = "cash" + ++made;
       if (!cents) return 0;
       const heard = () => ({ readyCents: 100_000_00, heardAt: now });
       await inTurn(tx => buildCashOut(tx, askId, "staff", { cents, wayId: "ruken-bank" }, heard(), clock()));
@@ -129,20 +174,26 @@ export function moneyWorld(db: TestDatabase["prisma"]) {
       return sent.cents;
     },
     /** The provider says what became of a payout, one step after another. */
-    moves: (payout: string, ...to: Asked[]) => inTurn(async tx => movePayout(tx, await holdPayout(tx, payout), to, { providerId: "co:" + payout, reason: "bank", now })),
+    moves: (payout: string, ...to: Asked[]) =>
+      inTurn(async tx =>
+        movePayout(tx, await holdPayout(tx, payout), to, { providerId: "co:" + payout, reason: "bank", now }),
+      ),
 
     /** Holds what a page that was read just now would ask for: all of a studio's month, or one game's share. Answers the hold's id, or why there is none. */
-    hold: (studio: string, month: Month, game: string | null = null) => inTurn(async tx => {
-      const owed = (await studioMonth(tx, studio, month))?.owed ?? 0, held = await holdMoney(tx, { studio, month, game, people: null, says: "plays", owed }, "checker", now);
-      return typeof held === "string" ? { why: held } : { id: held.id };
-    }),
+    hold: (studio: string, month: Month, game: string | null = null) =>
+      inTurn(async tx => {
+        const owed = (await studioMonth(tx, studio, month))?.owed ?? 0,
+          held = await holdMoney(tx, { studio, month, game, people: null, says: "plays", owed }, "checker", now);
+        return typeof held === "string" ? { why: held } : { id: held.id };
+      }),
     /** Two people end one. False when it can't end so. */
-    end: (hold: string, how: HoldEnd) => inTurn(async tx => {
-      const asked = await holdToEnd(tx, hold, how);
-      if (typeof asked === "string") return false;
-      await endHold(tx, hold, how, { askId: "ask" + ++made, cents: asked.cents }, now);
-      return true;
-    }),
+    end: (hold: string, how: HoldEnd) =>
+      inTurn(async tx => {
+        const asked = await holdToEnd(tx, hold, how);
+        if (typeof asked === "string") return false;
+        await endHold(tx, hold, how, { askId: "ask" + ++made, cents: asked.cents }, now);
+        return true;
+      }),
 
     /** Their account is gone, as it is once the 80 days are over: whatever they are owed still, nobody can pay them. Today is their last day. */
     async leaves(userId: string) {
@@ -160,9 +211,24 @@ export function moneyWorld(db: TestDatabase["prisma"]) {
     },
     /** What someone reads of a studio's month: how it stands on Money and since when it is paid, and on its statement when it was or will be paid and what went back. */
     async reads(userId: string, studio: string, month: Month) {
-      const { id } = await db.statement.findUniqueOrThrow({ where: { makerUserId_period: { makerUserId: studio, period: month } }, select: { id: true } });
-      const page = (await seen(userId))!, row = page.studios.flatMap(({ statements }) => statements).find(one => one.id === id)!, one = (await statement(id, userId))!;
-      return { owed: page.pay!.cents, held: page.pay!.held.reduce((all, { cents }) => all + cents, 0), money: [row.mine, row.paidOn], statement: { paid: one.paid, coming: one.coming, fake: one.fake, mine: one.people.find(({ you }) => you)!.mine } };
+      const { id } = await db.statement.findUniqueOrThrow({
+        where: { makerUserId_period: { makerUserId: studio, period: month } },
+        select: { id: true },
+      });
+      const page = (await seen(userId))!,
+        row = page.studios.flatMap(({ statements }) => statements).find(one => one.id === id)!,
+        one = (await statement(id, userId))!;
+      return {
+        owed: page.pay!.cents,
+        held: page.pay!.held.reduce((all, { cents }) => all + cents, 0),
+        money: [row.mine, row.paidOn],
+        statement: {
+          paid: one.paid,
+          coming: one.coming,
+          fake: one.fake,
+          mine: one.people.find(({ you }) => you)!.mine,
+        },
+      };
     },
   };
 }

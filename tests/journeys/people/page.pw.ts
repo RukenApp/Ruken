@@ -40,5 +40,7 @@ test("only you see your page until you put it up", async ({ page, request }, inf
     await page.getByRole("button", { name: "Put my page up" }).click();
     await expect(page).toHaveURL("/make/page");
     expect((await request.get(path)).status()).toBe(200);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

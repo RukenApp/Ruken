@@ -9,13 +9,17 @@ import type { SocialSite } from "./social.ts";
 export type Visitor = Pick<Viewer, "userId" | "ageBand"> | null;
 
 export type PersonTab = "reposts" | "reviews";
-export type PersonItem = { slug: string; name: string; poster: string | null; review?: { stars: number; text: string } };
+export type PersonItem = {
+  slug: string;
+  name: string;
+  poster: string | null;
+  review?: { stars: number; text: string };
+};
 /** The lists only you see, on your own page. */
 export type OwnTabs = Record<"library" | "saved" | "liked", { label: string; list: Snippet }>;
 export type PersonList = { items: PersonItem[]; next: number | null };
 export type ProfileClip = { id: string; name: string } & (
-  | { state: OwnState; poster: string | null }
-  | { state: null; poster: string; watched: number }
+  { state: OwnState; poster: string | null } | { state: null; poster: string; watched: number }
 );
 export interface ProfileChannel {
   place: Place;
@@ -79,7 +83,10 @@ export interface MakerPage {
 
 export type MakerScreen = MakerPage | { state: "loading" } | { state: "gone" } | { state: "failed" };
 export type PageReason = "sexual" | "hateful" | "copied" | "scam" | "other";
-export interface PageReport { reason: PageReason; note: string | null }
+export interface PageReport {
+  reason: PageReason;
+  note: string | null;
+}
 /** What a person decides on a reported page. `why` is for staff and goes in the record. The owner is told `reason` alone. */
 export type PageCall = { why?: string } & ({ do: "leave-up" } | { do: "take-down"; reason: PageReason });
 /** Only `done` changed anything. `changed`: the page or its reports moved on. `missing`: there is no such page, or it is their own. */

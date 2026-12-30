@@ -16,7 +16,18 @@
 </section>
 
 <style>
-  section { display: grid; gap: var(--space-3); padding: var(--space-4); border-radius: var(--radius-card); background: var(--felt-raised); }
-  h2, p { margin: 0; }
-  p { color: var(--sage); }
+  section {
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--radius-card);
+    background: var(--felt-raised);
+  }
+  h2,
+  p {
+    margin: 0;
+  }
+  p {
+    color: var(--sage);
+  }
 </style>

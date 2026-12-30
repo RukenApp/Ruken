@@ -7,8 +7,12 @@ type Db = TestDatabase["prisma"];
 export const files = new MemoryFileStore();
 /** One press, ready to be made. `stale` is a body the server must refuse because what it is about has moved on. */
 export type Made = {
-  params: Record<string, string>; body: object; stale?: object;
-  subject?: { kind: string; id: string }; why?: string; detail?: object;
+  params: Record<string, string>;
+  body: object;
+  stale?: object;
+  subject?: { kind: string; id: string };
+  why?: string;
+  detail?: object;
   /** The AI's call the line is about. */
   aiCallId?: string;
 };
@@ -27,6 +31,18 @@ export type Made = {
  */
 export type Whose = { writer?: string; reporter?: string; maker?: string };
 export type Drive = {
-  press: string; action: string; own?: (keyof Whose)[]; hides?: string; again?: true; same?: true; alone?: true; later?: true; room?: string; limit?: string; also?: string[]; status?: number; by?: StaffJob;
+  press: string;
+  action: string;
+  own?: (keyof Whose)[];
+  hides?: string;
+  again?: true;
+  same?: true;
+  alone?: true;
+  later?: true;
+  room?: string;
+  limit?: string;
+  also?: string[];
+  status?: number;
+  by?: StaffJob;
   make: (db: Db, whose: Whose) => Promise<Made>;
 };

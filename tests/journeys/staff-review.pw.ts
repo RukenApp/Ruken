@@ -9,30 +9,84 @@ import { waitForState } from "../support/wait.ts";
 
 async function fixture(page: Page, info: TestInfo, role?: "curator" | "moderator") {
   const { db } = accountFixture(page, info, "620");
-  const token = crypto.randomUUID(), userId = crypto.randomUUID();
-  const publicId = Array.from(crypto.getRandomValues(new Uint8Array(10)), n => "abcdefghijklmnopqrstuvwxyz234567"[n % 32]).join("");
-  const slug = "staff-" + publicId, name = "Waves " + publicId;
-  await db.user.create({ data: { id: userId, email: userId + "@test.ruken.invalid", name: "Reviewer",
-    adultOn: new Date("1990-01-01"), sessions: { create: { token, expiresAt: new Date("2099-01-01") } },
-    ...(role && { staffAssignments: { create: { role } } }) } });
+  const token = crypto.randomUUID(),
+    userId = crypto.randomUUID();
+  const publicId = Array.from(
+    crypto.getRandomValues(new Uint8Array(10)),
+    n => "abcdefghijklmnopqrstuvwxyz234567"[n % 32],
+  ).join("");
+  const slug = "staff-" + publicId,
+    name = "Waves " + publicId;
+  await db.user.create({
+    data: {
+      id: userId,
+      email: userId + "@test.ruken.invalid",
+      name: "Reviewer",
+      adultOn: new Date("1990-01-01"),
+      sessions: { create: { token, expiresAt: new Date("2099-01-01") } },
+      ...(role && { staffAssignments: { create: { role } } }),
+    },
+  });
   const signature = await makeSignature(token, secret);
-  await page.context().addCookies([{ name: "rk_session", value: encodeURIComponent(token + "." + signature),
-    url: "http://localhost:4173", httpOnly: true }]);
+  await page.context().addCookies([
+    {
+      name: "rk_session",
+      value: encodeURIComponent(token + "." + signature),
+      url: "http://localhost:4173",
+      httpOnly: true,
+    },
+  ]);
   if (role) await passStaffDoor(db, page.context(), userId, { token });
-  const { id } = await db.game.create({ data: { publicId, slug, name, makerUserId: role ? "seed-maker-pixel" : userId,
-    oneLine: "Catch the wave.", ageRating: "age_7", repoFullName: "example/waves", playsOn: "computer_only" } });
+  const { id } = await db.game.create({
+    data: {
+      publicId,
+      slug,
+      name,
+      makerUserId: role ? "seed-maker-pixel" : userId,
+      oneLine: "Catch the wave.",
+      ageRating: "age_7",
+      repoFullName: "example/waves",
+      playsOn: "computer_only",
+    },
+  });
   const at = new Date();
-  await db.gamePull.create({ data: { id: slug, gameId: id, pulledAt: at, commitSha: "a".repeat(40), fileCount: 1,
-    totalBytes: 288, connectHosts: [], files: { create: { path: "index.html", bytes: 288, contentType: "text/html" } },
-    scan: { create: { flags: ["offline_mismatch"], outsideHosts: ["game.example"], saidOffline: true, scannedAt: at } } } });
-  await db.game.update({ where: { id }, data: role === "moderator"
-    ? { state: "live", livePullId: slug, releasedAt: new Date("2099-01-01") }
-    : { state: "waiting", pendingPullId: slug, pendingSince: at, changedAt: at } });
-  return { id, slug, name, db, userId, async close() {
-    await db.session.deleteMany({ where: { token } });
-    await db.game.update({ where: { id }, data: { state: "thrown_away", livePullId: null, pendingSince: null, pendingPullId: null } });
-    await db.$disconnect();
-  } };
+  await db.gamePull.create({
+    data: {
+      id: slug,
+      gameId: id,
+      pulledAt: at,
+      commitSha: "a".repeat(40),
+      fileCount: 1,
+      totalBytes: 288,
+      connectHosts: [],
+      files: { create: { path: "index.html", bytes: 288, contentType: "text/html" } },
+      scan: {
+        create: { flags: ["offline_mismatch"], outsideHosts: ["game.example"], saidOffline: true, scannedAt: at },
+      },
+    },
+  });
+  await db.game.update({
+    where: { id },
+    data:
+      role === "moderator"
+        ? { state: "live", livePullId: slug, releasedAt: new Date("2099-01-01") }
+        : { state: "waiting", pendingPullId: slug, pendingSince: at, changedAt: at },
+  });
+  return {
+    id,
+    slug,
+    name,
+    db,
+    userId,
+    async close() {
+      await db.session.deleteMany({ where: { token } });
+      await db.game.update({
+        where: { id },
+        data: { state: "thrown_away", livePullId: null, pendingSince: null, pendingPullId: null },
+      });
+      await db.$disconnect();
+    },
+  };
 }
 
 test("staff addresses answer 404 to members, makers, and signed-out visitors", async ({ page }, info) => {
@@ -40,14 +94,23 @@ test("staff addresses answer 404 to members, makers, and signed-out visitors", a
   try {
     for (const signedIn of [true, false]) {
       if (!signedIn) await page.context().clearCookies();
-      for (const path of ["/staff", "/staff/games", "/staff/reports", "/staff/games/" + slug, "/staff/reports/" + slug,
-        "/api/staff/games/" + slug, "/api/staff/reports/" + slug]) {
+      for (const path of [
+        "/staff",
+        "/staff/games",
+        "/staff/reports",
+        "/staff/games/" + slug,
+        "/staff/reports/" + slug,
+        "/api/staff/games/" + slug,
+        "/api/staff/reports/" + slug,
+      ]) {
         const result = await page.request.get(path, { maxRedirects: 0 });
         expect(result.status(), path).toBe(404);
         expect(result.headers()["cache-control"], path).toContain("no-store");
       }
     }
-  } finally { await close(); }
+  } finally {
+    await close();
+  }
 });
 
 test("a curator checks flagged files and sends back three parts with different reasons", async ({ page }, info) => {
@@ -80,23 +143,38 @@ test("a curator checks flagged files and sends back three parts with different r
     await expect(dialog.getByRole("alert")).toHaveText("Say what's wrong in your own words.");
     const notes = dialog.getByRole("textbox");
     await expect(notes).toHaveCount(2);
-    for (const note of await notes.all()) if (!await note.inputValue()) await note.fill("The first level is too long.");
+    for (const note of await notes.all())
+      if (!(await note.inputValue())) await note.fill("The first level is too long.");
     await dialog.getByRole("button", { name: "Send it back" }).click();
     await waitForState(page.locator(".staff"), "decided");
     await expect(page.locator(".staff [role=status]")).toBeFocused();
     const review = await db.gameReview.findFirstOrThrow({ where: { gameId: id }, include: { parts: true } });
-    expect(review.parts).toEqual(expect.arrayContaining([expect.objectContaining({ part: "name", reason: "rude" }),
-      expect.objectContaining({ part: "about", note: "Describe how the game plays." }),
-      expect.objectContaining({ part: "files", reason: "not_good_enough", note: "The first level is too long." })]));
-  } finally { await close(); }
+    expect(review.parts).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ part: "name", reason: "rude" }),
+        expect.objectContaining({ part: "about", note: "Describe how the game plays." }),
+        expect.objectContaining({ part: "files", reason: "not_good_enough", note: "The first level is too long." }),
+      ]),
+    );
+  } finally {
+    await close();
+  }
 });
 
 test("a moderator sees anonymous reports and takes the game down for players", async ({ page }, info) => {
   const { id, slug, name, db, close } = await fixture(page, info, "moderator");
   try {
     const reporter = await db.user.create({ data: { email: slug + "@test.ruken.invalid", name: "Private Reporter" } });
-    await db.gameReport.create({ data: { userId: reporter.id, gameId: id, madeAt: new Date(), changedAt: new Date(),
-      reason: "ads", note: "Ads after every level." } });
+    await db.gameReport.create({
+      data: {
+        userId: reporter.id,
+        gameId: id,
+        madeAt: new Date(),
+        changedAt: new Date(),
+        reason: "ads",
+        note: "Ads after every level.",
+      },
+    });
     // Their job is Checker, whatever their old role was, so To check opens as well.
     expect((await page.request.get("/staff/games")).status()).toBe(200);
     await openApp(page, "/staff/reports");
@@ -114,7 +192,9 @@ test("a moderator sees anonymous reports and takes the game down for players", a
     await openApp(page, "/g/" + slug);
     await waitForState(page.locator("[data-game-page]"), "gone");
     await expect(page.getByText("We took it down because it broke our rules.")).toBeVisible();
-  } finally { await close(); }
+  } finally {
+    await close();
+  }
 });
 
 test("a curator sees held changes and plays a waiting game without a player session", async ({ page }, info) => {
@@ -123,7 +203,8 @@ test("a curator sees held changes and plays a waiting game without a player sess
     await openApp(page, "/staff/games/test-tide-racer");
     await expect(page.locator(".staff")).toContainText("Race the tide and catch the stars.");
     await openApp(page, "/staff/games/test-waiting");
-    const play = page.getByRole("button", { name: "Play it yourself" }), session = page.locator(".session");
+    const play = page.getByRole("button", { name: "Play it yourself" }),
+      session = page.locator(".session");
     // A game that does not load says so on the case, and the person is back on the button they pressed.
     const games = `http://localhost:${GAMES_PORT}/**`;
     await page.route(games, route => route.fulfill({ status: 500, body: "" }));
@@ -136,7 +217,10 @@ test("a curator sees held changes and plays a waiting game without a player sess
     const look = "**/api/staff/games/test-waiting";
     await page.evaluate(() => Object.defineProperty(navigator, "gpu", { value: undefined, configurable: true }));
     const asked: unknown[] = [];
-    await page.route(look, route => { asked.push(route.request().postDataJSON().runs); return route.fulfill({ json: { threads: true } }); });
+    await page.route(look, route => {
+      asked.push(route.request().postDataJSON().runs);
+      return route.fulfill({ json: { threads: true } });
+    });
     await play.click();
     await expect(page.getByRole("alert")).toHaveText(browser.how);
     await expect(session).toHaveCount(0);
@@ -154,5 +238,7 @@ test("a curator sees held changes and plays a waiting game without a player sess
     await expect(session).toHaveCount(0);
     await expect(play).toBeFocused();
     expect(await db.playSession.count({ where: { userId } })).toBe(0);
-  } finally { await close(); }
+  } finally {
+    await close();
+  }
 });

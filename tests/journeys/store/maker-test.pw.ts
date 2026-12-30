@@ -6,16 +6,37 @@ import { completeGame, studio } from "../../support/studio.ts";
 import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
-interface Kit { buy(code: string): void; earn(code: string): void; onowned(call: (codes: string[]) => void): void }
-const TEST = "This is a test. Nobody pays.", KEPT = "Only a test. Nothing is kept.";
+interface Kit {
+  buy(code: string): void;
+  earn(code: string): void;
+  onowned(call: (codes: string[]) => void): void;
+}
+const TEST = "This is a test. Nobody pays.",
+  KEPT = "Only a test. Nothing is kept.";
 
-test("a maker tries buying an extra and earning an achievement in their own game, and nothing is sent or kept", async ({ page }, info) => {
-  const fixture = await studio(page, info, "740"), { db, id: userId, button } = fixture;
+test("a maker tries buying an extra and earning an achievement in their own game, and nothing is sent or kept", async ({
+  page,
+}, info) => {
+  const fixture = await studio(page, info, "740"),
+    { db, id: userId, button } = fixture;
   try {
-    const { base, pull: { gameId } } = await completeGame(page, fixture, false);
+    const {
+      base,
+      pull: { gameId },
+    } = await completeGame(page, fixture, false);
     // One that is out, one that nobody has accepted, one with questions left, and an achievement nobody has accepted.
     const extra = { gameId, kind: "keep" as const, says: "Ten levels." };
-    await db.gameExtra.create({ data: { ...extra, code: "moon-island", name: "Moon Island", priceCents: 499, version: 1, position: 0, acceptedAt: new Date() } });
+    await db.gameExtra.create({
+      data: {
+        ...extra,
+        code: "moon-island",
+        name: "Moon Island",
+        priceCents: 499,
+        version: 1,
+        position: 0,
+        acceptedAt: new Date(),
+      },
+    });
     await db.extraDraft.create({ data: { ...extra, code: "cloud-hats", name: "Cloud hats", priceCents: 299 } });
     await db.extraDraft.create({ data: { gameId, kind: "keep", code: "half-done", name: "Half done" } });
     await db.achievementDraft.create({ data: { gameId, code: "first", title: "First fern" } });
@@ -30,11 +51,16 @@ test("a maker tries buying an extra and earning an achievement in their own game
       await openApp(page, base + "/play");
       asked.length = 0;
       const game = (await playing(page)).contentFrame().locator("body");
-      await game.evaluate(body => (window as unknown as { ruken: Kit }).ruken.onowned(codes => { body.dataset.owned = codes.join(" "); }));
+      await game.evaluate(body =>
+        (window as unknown as { ruken: Kit }).ruken.onowned(codes => {
+          body.dataset.owned = codes.join(" ");
+        }),
+      );
       await expect(game).toHaveAttribute("data-owned", "");
       return game;
     };
-    const game = await play(), note = page.locator("[data-play-note]");
+    const game = await play(),
+      note = page.locator("[data-play-note]");
     await game.evaluate(() => (window as unknown as { ruken: Kit }).ruken.earn("first"));
     await expect(note).toContainText("First fern");
     await expect(note).toContainText(KEPT);
@@ -64,7 +90,11 @@ test("a maker tries buying an extra and earning an achievement in their own game
     await expect(extras.locator("[data-extra=buy]")).toContainText("Moon Island");
     await checkPage(page);
     expect(asked).toEqual([]);
-    for (const kept of [db.extraCheckout.count({ where: { userId } }), db.extraPurchase.count({ where: { userId } }), db.playerAchievement.count({ where: { userId } })])
+    for (const kept of [
+      db.extraCheckout.count({ where: { userId } }),
+      db.extraPurchase.count({ where: { userId } }),
+      db.playerAchievement.count({ where: { userId } }),
+    ])
       expect(await kept).toBe(0);
 
     // Opened again, everything is locked, so they can try it as often as they like.

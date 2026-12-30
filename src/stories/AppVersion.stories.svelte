@@ -8,4 +8,6 @@
 </script>
 
 <Story asChild name="A new version is ready"><AppVersionStage /></Story>
-<Story asChild name="This version is too old"><PublicStage><AppVersion path="/feed" what="too old" /></PublicStage></Story>
+<Story asChild name="This version is too old">
+  <PublicStage><AppVersion path="/feed" what="too old" /></PublicStage>
+</Story>

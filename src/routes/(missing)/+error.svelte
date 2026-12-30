@@ -13,14 +13,24 @@
   <div class="missing"><ErrorPage status={page.status} onhome={feed} /></div>
 {:else}
   <!-- Signing in leads to the feed. Coming back here would only say again that nothing is here. -->
-  <PublicFrame path={page.url.pathname} next="/feed" signedIn={false}><ErrorPage status={page.status} onhome={feed} /></PublicFrame>
+  <PublicFrame path={page.url.pathname} next="/feed" signedIn={false}>
+    <ErrorPage status={page.status} onhome={feed} />
+  </PublicFrame>
 {/if}
 
 <style>
   /* As the root's error page: centred in the room between the app's top row and menu. */
-  .missing { display: contents; }
-  .missing > :global(section.page) { min-height: calc(100vh - var(--top-row-height) - var(--menu-clear)); min-height: calc(100dvh - var(--top-row-height) - var(--menu-clear)); }
+  .missing {
+    display: contents;
+  }
+  .missing > :global(section.page) {
+    min-height: calc(100vh - var(--top-row-height) - var(--menu-clear));
+    min-height: calc(100dvh - var(--top-row-height) - var(--menu-clear));
+  }
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    .missing > :global(section.page) { gap: var(--space-2); padding-block: var(--space-2); }
+    .missing > :global(section.page) {
+      gap: var(--space-2);
+      padding-block: var(--space-2);
+    }
   }
 </style>

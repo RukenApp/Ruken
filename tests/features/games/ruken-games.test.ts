@@ -15,5 +15,9 @@ it("lists Ruken's eight games once each, in kinds players can already look for",
 it("gives each one its kinds by name", () => {
   const tiles = rukenGameTiles("en");
   expect(tiles.map(({ id }) => id)).toEqual(rukenGames.map(({ id }) => id));
-  expect(tiles.find(({ id }) => id === "rooftop-golf")).toEqual({ id: "rooftop-golf", name: "Rooftop Golf", kinds: ["Sports", "Short levels"] });
+  expect(tiles.find(({ id }) => id === "rooftop-golf")).toEqual({
+    id: "rooftop-golf",
+    name: "Rooftop Golf",
+    kinds: ["Sports", "Short levels"],
+  });
 });

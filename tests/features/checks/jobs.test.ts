@@ -7,13 +7,27 @@ import { POST as payouts } from "../../../src/routes/jobs/payouts/+server.ts";
 import { POST as staffAi } from "../../../src/routes/jobs/staff-ai/+server.ts";
 import { POST as creators } from "../../../src/routes/jobs/creators/+server.ts";
 import { POST as lookPosts } from "../../../src/routes/jobs/look-posts/+server.ts";
-import { mayCheck, mayReadReports, ownerPhone, readReviewOrder, partsProblem, noteProblem } from "../../../src/features/checks/checks.ts";
+import {
+  mayCheck,
+  mayReadReports,
+  ownerPhone,
+  readReviewOrder,
+  partsProblem,
+  noteProblem,
+} from "../../../src/features/checks/checks.ts";
 
 it("every job here hides itself before reading the command or database", async () => {
   for (const handler of [review, owner, day, staffAi, lookPosts, creators, money, payouts]) {
-    for (const [secret, token] of [[undefined, "undefined"], ["", ""], ["  ", "  "], ["example", ""], ["example", "other"]]) {
+    for (const [secret, token] of [
+      [undefined, "undefined"],
+      ["", ""],
+      ["  ", "  "],
+      ["example", ""],
+      ["example", "other"],
+    ]) {
       const request = new Request("https://example.test/", {
-        method: "POST", headers: token ? { authorization: "Bearer " + token } : {},
+        method: "POST",
+        headers: token ? { authorization: "Bearer " + token } : {},
       });
       expect((await handler({ request, locals: { root: { jobs: { secret } } } } as never)).status).toBe(404);
     }
@@ -39,8 +53,18 @@ it("accepts the first owner's formatted phone and international prefixes", () =>
 });
 
 it("rejects incomplete commands, foreign parts and repeated or incompatible reasons", () => {
-  for (const bad of [null, {}, { do: "drop" }, { do: "look" }, { do: "accept", game: "  " },
-    ...[[], [null], [{ part: "bad", words: "No" }], [{ part: "name" }]].map(parts => ({ do: "send-back", game: "abc", parts }))])
+  for (const bad of [
+    null,
+    {},
+    { do: "drop" },
+    { do: "look" },
+    { do: "accept", game: "  " },
+    ...[[], [null], [{ part: "bad", words: "No" }], [{ part: "name" }]].map(parts => ({
+      do: "send-back",
+      game: "abc",
+      parts,
+    })),
+  ])
     expect(readReviewOrder(bad)).toHaveProperty("problem");
   const fix = { part: "about", reason: "rude" } as const;
   expect(partsProblem([fix, fix])).toBeTruthy();
@@ -58,5 +82,11 @@ it("checks staff's words in a browser that has no isWellFormed", () => {
   try {
     expect(noteProblem("Half a wave \ud83c")).toBeTruthy();
     expect(noteProblem("A whole 🌊")).toBeUndefined();
-  } finally { Object.defineProperty(String.prototype, "isWellFormed", { value: isWellFormed, writable: true, configurable: true }); }
+  } finally {
+    Object.defineProperty(String.prototype, "isWellFormed", {
+      value: isWellFormed,
+      writable: true,
+      configurable: true,
+    });
+  }
 });

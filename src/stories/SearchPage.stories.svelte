@@ -14,20 +14,73 @@
     { name: "Moss Williams", handle: "moss", photo: null, following: true },
   ];
   const makers = [{ name: "Moss Works", handle: "moss-works", photo, following: false, games: 4 }];
-  const signIn = words.search.signIn, madeGames = words.search.games;
+  const signIn = words.search.signIn,
+    madeGames = words.search.games;
 </script>
 
 <Story asChild name="Blank"><Stage><SearchPage onback={() => {}} query="" found={null} longest={80} /></Stage></Story>
-<Story asChild name="Looking"><Stage><SearchPage onback={() => {}} query="moss" looking found={null} longest={80} /></Stage></Story>
-<Story asChild name="GamesOnly"><Stage><SearchPage onback={() => {}} query="runner" found={{ ...empty, games, makers: [] }} longest={80} /></Stage></Story>
-<Story asChild name="Results"><Stage><SearchPage onback={() => {}} query="moss" {madeGames} found={{ ...empty, games, makers }} longest={80} /></Stage></Story>
-<Story asChild name="Nothing"><Stage><SearchPage onback={() => {}} query="zzqx" found={{ ...empty, games: [], makers: [] }} longest={80} /></Stage></Story>
-<Story asChild name="Failed"><Stage><SearchPage onback={() => {}} query="moss" found={null} longest={80} /></Stage></Story>
-<Story asChild name="MembersReady"><Stage><SearchPage onback={() => {}} query="moss" longest={80}
-  {signIn} {madeGames} found={{ games, makers, members, memberState: "ready" }} /></Stage></Story>
-<Story asChild name="MembersNone"><Stage><SearchPage onback={() => {}} query="moss" longest={80}
-  {signIn} {madeGames} found={{ games, makers, members: [], memberState: "none" }} /></Stage></Story>
-<Story asChild name="MembersSignedOut"><Stage><SearchPage onback={() => {}} query="moss" longest={80}
-  {signIn} {madeGames} found={{ games, makers, members: [], memberState: "signed-out" }} /></Stage></Story>
-<Story asChild name="MembersLimited"><Stage><SearchPage onback={() => {}} query="moss" longest={80}
-  {signIn} {madeGames} found={{ games, makers, members: [], memberState: "limited" }} /></Stage></Story>
+<Story asChild name="Looking">
+  <Stage><SearchPage onback={() => {}} query="moss" looking found={null} longest={80} /></Stage>
+</Story>
+<Story asChild name="GamesOnly">
+  <Stage><SearchPage onback={() => {}} query="runner" found={{ ...empty, games, makers: [] }} longest={80} /></Stage>
+</Story>
+<Story asChild name="Results">
+  <Stage>
+    <SearchPage onback={() => {}} query="moss" {madeGames} found={{ ...empty, games, makers }} longest={80} />
+  </Stage>
+</Story>
+<Story asChild name="Nothing">
+  <Stage><SearchPage onback={() => {}} query="zzqx" found={{ ...empty, games: [], makers: [] }} longest={80} /></Stage>
+</Story>
+<Story asChild name="Failed">
+  <Stage><SearchPage onback={() => {}} query="moss" found={null} longest={80} /></Stage>
+</Story>
+<Story asChild name="MembersReady">
+  <Stage>
+    <SearchPage
+      onback={() => {}}
+      query="moss"
+      longest={80}
+      {signIn}
+      {madeGames}
+      found={{ games, makers, members, memberState: "ready" }}
+    />
+  </Stage>
+</Story>
+<Story asChild name="MembersNone">
+  <Stage>
+    <SearchPage
+      onback={() => {}}
+      query="moss"
+      longest={80}
+      {signIn}
+      {madeGames}
+      found={{ games, makers, members: [], memberState: "none" }}
+    />
+  </Stage>
+</Story>
+<Story asChild name="MembersSignedOut">
+  <Stage>
+    <SearchPage
+      onback={() => {}}
+      query="moss"
+      longest={80}
+      {signIn}
+      {madeGames}
+      found={{ games, makers, members: [], memberState: "signed-out" }}
+    />
+  </Stage>
+</Story>
+<Story asChild name="MembersLimited">
+  <Stage>
+    <SearchPage
+      onback={() => {}}
+      query="moss"
+      longest={80}
+      {signIn}
+      {madeGames}
+      found={{ games, makers, members: [], memberState: "limited" }}
+    />
+  </Stage>
+</Story>

@@ -10,6 +10,8 @@ export function isZone(zone: string) {
 /** Notices go out from 9:00 until 20:00 where the person is. */
 export function awake(zone: string, now: number) {
   if (!isZone(zone)) return false;
-  const hour = Number(new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", hourCycle: "h23" }).format(now));
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", { timeZone: zone, hour: "numeric", hourCycle: "h23" }).format(now),
+  );
   return hour >= 9 && hour < 20;
 }

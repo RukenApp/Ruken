@@ -41,12 +41,14 @@ async function shelf(db: Tx, which: Prisma.Sql, userId: string | null): Promise<
 }
 
 /** Whether Ruken has this game's store turned off. Its maker is told in their Store room. */
-export const storeIsOff = async (gameId: string) => await prisma().gameStoreOff.count({ where: { gameId } }) > 0;
+export const storeIsOff = async (gameId: string) => (await prisma().gameStoreOff.count({ where: { gameId } })) > 0;
 
 /** The codes of this game's extras that a person owns, whether or not anyone can buy right now. */
 export async function ownedCodes(userId: string, gameId: string): Promise<string[]> {
   const rows = await prisma().gameExtra.findMany({
-    where: { gameId, extraPurchases: { some: { userId } } }, orderBy: [{ position: "asc" }, { id: "asc" }], select: { code: true },
+    where: { gameId, extraPurchases: { some: { userId } } },
+    orderBy: [{ position: "asc" }, { id: "asc" }],
+    select: { code: true },
   });
   return rows.map(row => row.code);
 }
@@ -54,12 +56,17 @@ export async function ownedCodes(userId: string, gameId: string): Promise<string
 /** Everything a person ever bought, newest first, whatever became of the extra, its game or its maker. */
 export async function ownedExtras(userId: string, db: Tx = prisma()) {
   const bought = await db.extraPurchase.findMany({
-    where: { userId }, orderBy: [{ boughtAt: "desc" }, { id: "desc" }], select: { gameId: true, boughtAt: true, extraId: true },
+    where: { userId },
+    orderBy: [{ boughtAt: "desc" }, { id: "desc" }],
+    select: { gameId: true, boughtAt: true, extraId: true },
   });
   // Prisma asks for a relation of no rows too, and most people who open their You page own nothing.
-  const extras = bought.length ? await db.gameExtra.findMany({
-    where: { id: { in: bought.map(({ extraId }) => extraId) } }, select: { id: true, name: true, kind: true },
-  }) : [];
+  const extras = bought.length
+    ? await db.gameExtra.findMany({
+        where: { id: { in: bought.map(({ extraId }) => extraId) } },
+        select: { id: true, name: true, kind: true },
+      })
+    : [];
   const byId = new Map(extras.map(extra => [extra.id, extra]));
   return bought.map(({ extraId, ...row }) => ({ ...row, ...byId.get(extraId)! }));
 }
@@ -72,7 +79,10 @@ export const inOneGo = <T>(work: (tx: Tx) => Promise<T>) => prisma().$transactio
 
 /** Holds someone who may start a payment. False for anyone else, such as a person who has asked to leave. */
 export async function holdBuyer(tx: Tx, userId: string) {
-  return (await tx.$queryRaw<unknown[]>`SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR UPDATE`).length > 0;
+  return (
+    (await tx.$queryRaw<unknown[]>`SELECT id FROM "User" WHERE id = ${userId} AND status = 'active' FOR UPDATE`)
+      .length > 0
+  );
 }
 
 /**
@@ -80,53 +90,102 @@ export async function holdBuyer(tx: Tx, userId: string) {
  * person take turns, but another sale may still name them as its maker, so two makers can buy from each other at once.
  */
 export async function holdPayer(tx: Tx, userId: string) {
-  const [payer] = await tx.$queryRaw<{ status: string }[]>`SELECT status::text AS status FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
+  const [payer] = await tx.$queryRaw<
+    { status: string }[]
+  >`SELECT status::text AS status FROM "User" WHERE id = ${userId} FOR NO KEY UPDATE`;
   return payer?.status;
 }
 
-export const owns = async (tx: Tx, userId: string, extraId: string) => await tx.extraPurchase.count({ where: { userId, extraId } }) > 0;
+export const owns = async (tx: Tx, userId: string, extraId: string) =>
+  (await tx.extraPurchase.count({ where: { userId, extraId } })) > 0;
 
 /** The one purchase this person has started of this extra. The database allows no second. */
 export const startedCheckout = (tx: Tx, userId: string, extraId: string) =>
   tx.extraCheckout.findFirst({ where: { userId, extraId, state: { in: ["open", "paying"] } } });
 /** Pay was pressed again for a purchase that was started before. `openedAt` is the last press, so the store knows how fresh it is. */
-export const pressAgain = (tx: Tx, id: string, openedAt: Date) => tx.extraCheckout.update({ where: { id }, data: { openedAt } });
+export const pressAgain = (tx: Tx, id: string, openedAt: Date) =>
+  tx.extraCheckout.update({ where: { id }, data: { openedAt } });
 export const checkoutOf = (tx: Tx, id: string) => tx.extraCheckout.findUnique({ where: { id } });
 export const checkoutOfSession = (tx: Tx, providerSessionId: string) =>
   tx.extraCheckout.findUnique({ where: { providerSessionId }, include: { extra: { select: { gameId: true } } } });
 
-export const openCheckout = (tx: Tx, { id, version, priceCents }: Pick<Extra, "id" | "version" | "priceCents">, userId: string, provider: string, openedAt: Date) =>
-  tx.extraCheckout.create({ data: { userId, extraId: id, extraVersion: version, priceCents, provider, openedAt } });
+export const openCheckout = (
+  tx: Tx,
+  { id, version, priceCents }: Pick<Extra, "id" | "version" | "priceCents">,
+  userId: string,
+  provider: string,
+  openedAt: Date,
+) => tx.extraCheckout.create({ data: { userId, extraId: id, extraVersion: version, priceCents, provider, openedAt } });
 /** Only one that nothing is being taken for can be closed. */
-export const closeCheckout = (tx: Tx, id: string) => tx.extraCheckout.updateMany({ where: { id, state: "open" }, data: { state: "closed" } });
+export const closeCheckout = (tx: Tx, id: string) =>
+  tx.extraCheckout.updateMany({ where: { id, state: "open" }, data: { state: "closed" } });
 /** Two tabs get the same session for one checkout, so the first to save it is right for both. */
 export const saveSession = (id: string, providerSessionId: string) =>
   prisma().extraCheckout.updateMany({ where: { id, providerSessionId: null }, data: { providerSessionId } });
-export const startCheckout = (tx: Tx, id: string) => tx.extraCheckout.update({ where: { id, state: "open" }, data: { state: "paying" } });
+export const startCheckout = (tx: Tx, id: string) =>
+  tx.extraCheckout.update({ where: { id, state: "open" }, data: { state: "paying" } });
 
 /** The provider took nothing, so the next try has a new key. Two tabs that saw one refusal count it once. */
 export const reopenCheckout = (tx: Tx, id: string, attempt: number) =>
-  tx.extraCheckout.updateMany({ where: { id, attempt, state: "paying" }, data: { state: "open", attempt: attempt + 1 } });
+  tx.extraCheckout.updateMany({
+    where: { id, attempt, state: "paying" },
+    data: { state: "open", attempt: attempt + 1 },
+  });
 /** The same for a buyer whose account is gone. The purge has run, and nothing else would delete it. */
-export const dropCheckout = (tx: Tx, id: string, attempt: number) => tx.extraCheckout.deleteMany({ where: { id, attempt, state: "paying" } });
+export const dropCheckout = (tx: Tx, id: string, attempt: number) =>
+  tx.extraCheckout.deleteMany({ where: { id, attempt, state: "paying" } });
 
 /** A sale that already took this payment, or that already gave this person this extra. */
-export const saleBefore = (tx: Tx, { userId, extraId }: { userId: string; extraId: string }, providerPaymentId: string) =>
-  tx.extraPurchase.findFirst({ where: { OR: [{ providerPaymentId }, { userId, extraId }] }, select: { checkoutId: true, providerPaymentId: true } });
+export const saleBefore = (
+  tx: Tx,
+  { userId, extraId }: { userId: string; extraId: string },
+  providerPaymentId: string,
+) =>
+  tx.extraPurchase.findFirst({
+    where: { OR: [{ providerPaymentId }, { userId, extraId }] },
+    select: { checkoutId: true, providerPaymentId: true },
+  });
 
 /**
  * Who makes the game now, with the game held. It comes before the sale, whose own keys would take the maker's account first and
  * the game after it. A purge of that maker takes them the other way round.
  */
 export async function holdMaker(tx: Tx, gameId: string) {
-  const [game] = await tx.$queryRaw<{ makerUserId: string }[]>`SELECT "makerUserId" FROM "Game" WHERE id = ${gameId} FOR KEY SHARE`;
+  const [game] = await tx.$queryRaw<
+    { makerUserId: string }[]
+  >`SELECT "makerUserId" FROM "Game" WHERE id = ${gameId} FOR KEY SHARE`;
   if (!game) throw new Error("A sold game is gone");
   return game.makerUserId;
 }
 
 /** The one place a person comes to own an extra. Only `settle` calls it, with a payment that landed. */
-export async function addSale(tx: Tx, checkout: NonNullable<Awaited<ReturnType<typeof checkoutOfSession>>>, makerUserId: string, providerPaymentId: string, at: Date) {
-  const { id, userId, extraId, priceCents, provider, extra: { gameId } } = checkout;
-  await tx.extraPurchase.create({ data: { userId, extraId, gameId, makerUserId, checkoutId: id, provider, providerPaymentId, priceCents, boughtAt: at } });
+export async function addSale(
+  tx: Tx,
+  checkout: NonNullable<Awaited<ReturnType<typeof checkoutOfSession>>>,
+  makerUserId: string,
+  providerPaymentId: string,
+  at: Date,
+) {
+  const {
+    id,
+    userId,
+    extraId,
+    priceCents,
+    provider,
+    extra: { gameId },
+  } = checkout;
+  await tx.extraPurchase.create({
+    data: {
+      userId,
+      extraId,
+      gameId,
+      makerUserId,
+      checkoutId: id,
+      provider,
+      providerPaymentId,
+      priceCents,
+      boughtAt: at,
+    },
+  });
   await tx.extraCheckout.update({ where: { id }, data: { state: "paid", paidAt: at } });
 }

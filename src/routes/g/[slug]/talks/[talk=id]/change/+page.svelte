@@ -6,7 +6,16 @@
   let { data, params }: PageProps = $props();
 </script>
 
-<TalkShell look={data.game.state === "ready" ? data.game.look : null} name={data.name} onback={() => goto(resolve("/g/[slug]/talks/[talk=id]", params))}>
-  <TalkForm slug={params.slug} name={data.name} access="rest" talk={data.talk}
-    onsaved={() => goto(resolve("/g/[slug]/talks/[talk=id]", params), { replace: true, invalidateAll: true })} />
+<TalkShell
+  look={data.game.state === "ready" ? data.game.look : null}
+  name={data.name}
+  onback={() => goto(resolve("/g/[slug]/talks/[talk=id]", params))}
+>
+  <TalkForm
+    slug={params.slug}
+    name={data.name}
+    access="rest"
+    talk={data.talk}
+    onsaved={() => goto(resolve("/g/[slug]/talks/[talk=id]", params), { replace: true, invalidateAll: true })}
+  />
 </TalkShell>

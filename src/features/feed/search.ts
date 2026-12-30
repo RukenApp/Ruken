@@ -16,7 +16,13 @@ type SearchDeps = Pick<FeedRepository, "liveGames" | "makersOf"> & {
   discovery?: (viewerId: string | null, ids: string[]) => Promise<{ allowed: Set<string>; muted: ReadonlySet<string> }>;
   /** Which of these makers the viewer follows. */
   followed?(viewerId: string, makerIds: string[]): Promise<ReadonlySet<string>>;
-  members(viewerId: string, wanted: string, address: string, omit: string[], muted: string[]): Promise<Candidate[] | null>;
+  members(
+    viewerId: string,
+    wanted: string,
+    address: string,
+    omit: string[],
+    muted: string[],
+  ): Promise<Candidate[] | null>;
   media(key: string): string;
 };
 
@@ -55,15 +61,20 @@ export function matchRank(text: string, wanted: string): number | null {
 
 /** The best of several ranks, or null when none matched. */
 function best(ranks: (number | null)[]): number | null {
-  const found = ranks.filter((rank) => rank !== null);
+  const found = ranks.filter(rank => rank !== null);
   return found.length === 0 ? null : Math.min(...found);
 }
 
 /** Matches first by how well, then by name, so the same search always gives the same order. */
-function inOrder<T extends { name: string; slug: string } | { name: string; handle: string }>(matches: { rank: number; item: T }[]): T[] {
-  const key = (item: T) => "slug" in item ? item.slug : item.handle;
+function inOrder<T extends { name: string; slug: string } | { name: string; handle: string }>(
+  matches: { rank: number; item: T }[],
+): T[] {
+  const key = (item: T) => ("slug" in item ? item.slug : item.handle);
   return matches
-    .sort((a, b) => a.rank - b.rank || a.item.name.localeCompare(b.item.name, "en") || key(a.item).localeCompare(key(b.item), "en"))
+    .sort(
+      (a, b) =>
+        a.rank - b.rank || a.item.name.localeCompare(b.item.name, "en") || key(a.item).localeCompare(key(b.item), "en"),
+    )
     .slice(0, SEARCH_MAX)
     .map(({ item }) => item);
 }
@@ -84,22 +95,26 @@ export function createSearch(deps: SearchDeps) {
 
     const live = await deps.liveGames();
     const scope = await deps.discovery?.(viewerId, [...new Set(live.map(g => g.makerUserId))]);
-    const games = live.flatMap((game) => {
+    const games = live.flatMap(game => {
       if (scope && !scope.allowed.has(game.makerUserId)) return [];
       if (!canList(game.ageRating, ageBand)) return [];
-      const clip = [...game.clips.upright, ...game.clips.wide].find((item) => item.ladder.length > 0);
+      const clip = [...game.clips.upright, ...game.clips.wide].find(item => item.ladder.length > 0);
       return clip ? [{ ...game, clip }] : [];
     });
-    const makers = games.length === 0 ? new Map<string, Maker>()
-      : await deps.makersOf([...new Set(games.map((game) => game.makerUserId))]);
+    const makers =
+      games.length === 0
+        ? new Map<string, Maker>()
+        : await deps.makersOf([...new Set(games.map(game => game.makerUserId))]);
 
-    const foundGames = games.flatMap((game) => {
+    const foundGames = games.flatMap(game => {
       const maker = makers.get(game.makerUserId);
       // A game's name counts first; its line and its maker's name find it too, after the games whose name matched.
       const byName = matchRank(plainWords(game.name), wanted);
       const byLine = matchRank(plainWords(game.oneLine), wanted);
       const byMaker = maker && matchRank(plainWords(maker.name), wanted);
-      const rank = byName ?? (byLine !== null ? byLine + 3 : isKind(game.kinds, wanted) ? 6 : byMaker == null ? null : byMaker + 7);
+      const rank =
+        byName ??
+        (byLine !== null ? byLine + 3 : isKind(game.kinds, wanted) ? 6 : byMaker == null ? null : byMaker + 7);
       if (rank === null) return [];
       return [
         {
@@ -140,8 +155,16 @@ export function createSearch(deps: SearchDeps) {
 
     result.games = inOrder(foundGames);
     const listed = inOrder(foundMakers);
-    const followed = viewerId && listed.length ? await deps.followed?.(viewerId, listed.map(({ id }) => id)) : undefined;
-    result.makers = listed.map(({ id, ...maker }) => id === viewerId ? maker : { ...maker, following: followed?.has(id) ?? false });
+    const followed =
+      viewerId && listed.length
+        ? await deps.followed?.(
+            viewerId,
+            listed.map(({ id }) => id),
+          )
+        : undefined;
+    result.makers = listed.map(({ id, ...maker }) =>
+      id === viewerId ? maker : { ...maker, following: followed?.has(id) ?? false },
+    );
     const term = wanted.replace(/^@/, "");
     if ([...wanted].length < 2) return result;
     if (!viewerId) return { ...result, memberState: "signed-out" };
@@ -151,14 +174,16 @@ export function createSearch(deps: SearchDeps) {
     const omit = result.makers.map(maker => maker.handle);
     const rows = await deps.members(viewerId, term, address, omit, [...(scope?.muted ?? [])]);
     if (!rows) return { ...result, memberState: "limited" };
-    result.members = inOrder(rows.flatMap(({ handle, name, photoKey, adult, following }) => {
-      if (omit.includes(handle)) return [];
-      const exact = address === handle;
-      if (!adult && !exact) return [];
-      const rank = exact ? -1 : best([matchRank(plainWords(name), wanted), matchRank(handle, term)]);
-      if (rank === null || rank > 1) return [];
-      return [{ rank, item: { handle, name, following, photo: adult && photoKey ? deps.media(photoKey) : null } }];
-    }));
+    result.members = inOrder(
+      rows.flatMap(({ handle, name, photoKey, adult, following }) => {
+        if (omit.includes(handle)) return [];
+        const exact = address === handle;
+        if (!adult && !exact) return [];
+        const rank = exact ? -1 : best([matchRank(plainWords(name), wanted), matchRank(handle, term)]);
+        if (rank === null || rank > 1) return [];
+        return [{ rank, item: { handle, name, following, photo: adult && photoKey ? deps.media(photoKey) : null } }];
+      }),
+    );
     if (result.members.length) result.memberState = "ready";
     return result;
   }

@@ -11,5 +11,10 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
   if (!viewer) return empty(401);
   if (slugProblem(params.game) || !match(params.review)) return empty(404);
   return command(request, readAnswer, (id, input) =>
-    andLook(locals.root, viewer.userId, answerReview(reviewRepository(undefined, locals.root.looker), viewer, id, params.game, params.review, input)));
+    andLook(
+      locals.root,
+      viewer.userId,
+      answerReview(reviewRepository(undefined, locals.root.looker), viewer, id, params.game, params.review, input),
+    ),
+  );
 };

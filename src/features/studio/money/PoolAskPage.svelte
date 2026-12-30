@@ -12,21 +12,43 @@
   import RoomTop from "../../shell/RoomTop.svelte";
   import "../studio.css";
 
-  let { page, opens = true, paid = false, visit = (path: string) => location.assign(path) }: {
-    page: PoolAskPage; opens?: boolean; paid?: boolean; visit?: (path: string) => void;
+  let {
+    page,
+    opens = true,
+    paid = false,
+    visit = (path: string) => location.assign(path),
+  }: {
+    page: PoolAskPage;
+    opens?: boolean;
+    paid?: boolean;
+    visit?: (path: string) => void;
   } = $props();
-  const words = getWords(), w = pickMoneyPageWords(words.locale), { pool, answer } = w, f = moneyFormat(words.locale);
-  const ask = $derived(page.ask), path = $derived(HOME + "/creators/" + ask.id);
+  const words = getWords(),
+    w = pickMoneyPageWords(words.locale),
+    { pool, answer } = w,
+    f = moneyFormat(words.locale);
+  const ask = $derived(page.ask),
+    path = $derived(HOME + "/creators/" + ask.id);
   const nameOf = (name: string | null) => name ?? w.statement.left;
-  const describe = (deal: PoolDeal | null) => deal?.percent
-    ? f.percent(deal.percent) + " · " + pool.parts(f.percent(deal.clips), f.percent(100 - deal.clips)) : pool.off;
-  const day = $derived(f.day(ask.from + "-01")), maker = $derived(nameOf(ask.asker));
+  const describe = (deal: PoolDeal | null) =>
+    deal?.percent
+      ? f.percent(deal.percent) + " · " + pool.parts(f.percent(deal.clips), f.percent(100 - deal.clips))
+      : pool.off;
+  const day = $derived(f.day(ask.from + "-01")),
+    maker = $derived(nameOf(ask.asker));
   const own = $derived(ask.people.find(person => person.you)?.says);
-  const waiting = $derived(f.list(ask.people.filter(person => person.says !== "yes").map(person => nameOf(person.name))));
-  const refused = $derived(f.list(ask.people.filter(person => person.says === "no").map(person => nameOf(person.name))));
-  let busy = $state<PoolReply>(), changing = $state(false), problem = $state(""), heading = $state<HTMLElement>();
+  const waiting = $derived(
+    f.list(ask.people.filter(person => person.says !== "yes").map(person => nameOf(person.name))),
+  );
+  const refused = $derived(
+    f.list(ask.people.filter(person => person.says === "no").map(person => nameOf(person.name))),
+  );
+  let busy = $state<PoolReply>(),
+    changing = $state(false),
+    problem = $state(""),
+    heading = $state<HTMLElement>();
   const open = $derived(ask.state === "open" && problem !== "missing");
-  const look = (reply: PoolReply) => busy === reply ? "busy" : busy ? "disabled" : "rest";
+  const look = (reply: PoolReply) => (busy === reply ? "busy" : busy ? "disabled" : "rest");
 
   async function press(reply: PoolReply) {
     if (busy) return;
@@ -43,7 +65,11 @@
 </script>
 
 <RoomTop href={opens ? HOME : "/studio"} label={opens ? w.title : w.studioName} say={opens ? w.back : w.studio} />
-<section class="studio rk-solid" data-pool={ask.yours ? "asked" : "to-answer"} data-state={busy ? "busy" : problem && problem !== "missing" ? "failed" : "ready"}>
+<section
+  class="studio rk-solid"
+  data-pool={ask.yours ? "asked" : "to-answer"}
+  data-state={busy ? "busy" : problem && problem !== "missing" ? "failed" : "ready"}
+>
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{open && !ask.yours ? pool.wants(maker) : pool.title}</h1>
     {#if open}<p>{pool.first}</p>{/if}
@@ -51,7 +77,10 @@
   </div>
   {#if !open}
     {#if ask.state === "agreed"}
-      <div class="panel group"><h2>{describe(ask.deal)}</h2><p>{pool.agreed(day)}</p></div>
+      <div class="panel group">
+        <h2>{describe(ask.deal)}</h2>
+        <p>{pool.agreed(day)}</p>
+      </div>
     {:else}<p role="status">{answer.gone}</p>{/if}
   {:else}
     <div class="panel sheet">
@@ -75,7 +104,9 @@
     {:else if ask.yours}
       <p role="status">{refused ? pool.refused(refused) : pool.waiting(waiting)}</p>
       {#if page.again}<p>{pool.again(f.day(page.again))}</p>{/if}
-      <Button wide variant="quiet" state={look("take_back")} onclick={() => press("take_back")}>{w.shares.waiting.back}</Button>
+      <Button wide variant="quiet" state={look("take_back")} onclick={() => press("take_back")}>
+        {w.shares.waiting.back}
+      </Button>
     {:else if own === "waiting" || changing}
       <div class="group">
         {#if !ask.stuck}<Button wide state={look("yes")} onclick={() => press("yes")}>{answer.yes}</Button>{/if}
@@ -83,7 +114,16 @@
       </div>
     {:else}
       <p role="status">{own === "no" ? pool.no(maker) : answer.saidYes(waiting)}</p>
-      <Button wide variant="quiet" onclick={() => { changing = true; void giveLostFocus(() => heading); }}>{answer.change}</Button>
+      <Button
+        wide
+        variant="quiet"
+        onclick={() => {
+          changing = true;
+          void giveLostFocus(() => heading);
+        }}
+      >
+        {answer.change}
+      </Button>
     {/if}
   {/if}
 </section>

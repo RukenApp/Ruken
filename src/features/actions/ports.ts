@@ -5,7 +5,11 @@ export type Player = Pick<Viewer, "userId" | "ageBand" | "teams">;
 export type Mark = "like" | "save" | "repost";
 export type TasteKind = "game" | "maker" | "genre" | "mood";
 export type Direction = "more" | "less" | "none";
-export interface Taste { game: string; kind: TasteKind; direction: Direction }
+export interface Taste {
+  game: string;
+  kind: TasteKind;
+  direction: Direction;
+}
 export interface Target {
   id: string;
   makerUserId: string;
@@ -48,8 +52,13 @@ export type Undo =
   | { type: "fresh"; chips: Chip[]; resetAt: string | null; asked: Asked[] };
 
 type Chip = {
-  id: string; kind: TasteKind; direction: "more" | "less"; value: string;
-  makerUserId: string | null; gameId: string | null; createdAt: string;
+  id: string;
+  kind: TasteKind;
+  direction: "more" | "less";
+  value: string;
+  makerUserId: string | null;
+  gameId: string | null;
+  createdAt: string;
 };
 type Asked = { id: string; gameId: string; askedAt: string; answer: "yes" | "no" | null };
 

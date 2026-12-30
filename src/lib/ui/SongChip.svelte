@@ -13,12 +13,20 @@
     cover,
     now = "rest",
     ontoggle,
-  }: { song: string; artist: string; cover?: string; now?: "rest" | "starting" | "playing" | "cantPlay"; ontoggle?: () => void } = $props();
+  }: {
+    song: string;
+    artist: string;
+    cover?: string;
+    now?: "rest" | "starting" | "playing" | "cantPlay";
+    ontoggle?: () => void;
+  } = $props();
 </script>
 
 <div class="song rk-glass" data-state={now}>
   {#if cover}<img class="cover" src={cover} alt="" />{:else}<span class="cover none"></span>{/if}
-  <span class="words"><b>{song}</b><span>{now === "cantPlay" ? words.song.cantPlay : `${artist} · ${words.song.from}`}</span></span>
+  <span class="words">
+    <b>{song}</b><span>{now === "cantPlay" ? words.song.cantPlay : `${artist} · ${words.song.from}`}</span>
+  </span>
   <button
     type="button"
     class="go"
@@ -31,12 +39,54 @@
 </div>
 
 <style>
-  .song { display: inline-flex; align-items: center; gap: var(--space-3); max-width: 100%; padding: var(--space-1) var(--space-1) var(--space-1) var(--space-1); border-radius: var(--radius-field); color: var(--chalk); }
-  .cover { flex: none; width: var(--face-small); height: var(--face-small); border-radius: var(--radius-box); object-fit: cover; }
-  .none { background: linear-gradient(135deg, var(--coral), var(--done)); }
-  .words { display: grid; min-width: 0; font: var(--weight-strong) var(--text-sm) / 1.25 var(--font-text); }
-  .words b, .words span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .words span { font-weight: var(--weight-text); font-size: var(--text-xs); }
-  .go { display: grid; place-items: center; flex: none; width: var(--target-small); height: var(--target-small); border: 0; border-radius: var(--radius-round); background: var(--wash); color: var(--chalk); cursor: pointer; }
-  [data-state="cantPlay"] .go { opacity: 0.5; cursor: default; }
+  .song {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-3);
+    max-width: 100%;
+    padding: var(--space-1) var(--space-1) var(--space-1) var(--space-1);
+    border-radius: var(--radius-field);
+    color: var(--chalk);
+  }
+  .cover {
+    flex: none;
+    width: var(--face-small);
+    height: var(--face-small);
+    border-radius: var(--radius-box);
+    object-fit: cover;
+  }
+  .none {
+    background: linear-gradient(135deg, var(--coral), var(--done));
+  }
+  .words {
+    display: grid;
+    min-width: 0;
+    font: var(--weight-strong) var(--text-sm) / 1.25 var(--font-text);
+  }
+  .words b,
+  .words span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .words span {
+    font-weight: var(--weight-text);
+    font-size: var(--text-xs);
+  }
+  .go {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--target-small);
+    height: var(--target-small);
+    border: 0;
+    border-radius: var(--radius-round);
+    background: var(--wash);
+    color: var(--chalk);
+    cursor: pointer;
+  }
+  [data-state="cantPlay"] .go {
+    opacity: 0.5;
+    cursor: default;
+  }
 </style>

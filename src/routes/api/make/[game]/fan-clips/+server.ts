@@ -12,10 +12,12 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
   const { viewer } = locals;
   if (!viewer) return new Response(null, { status: 401, headers: noStore });
   const response = await makerChange(params.game, locals, async game => {
-    const body = await bodyOf(request), { on } = body, w = pickMakerWords(asked()).questions;
+    const body = await bodyOf(request),
+      { on } = body,
+      w = pickMakerWords(asked()).questions;
     if (game.state !== "live" && game.state !== "taken_off") throw new GameError(w.missing, 404);
     if (typeof on !== "boolean" || Object.keys(body).length !== 1) throw new GameError(w.invalid);
-    if (!await takePosts(viewer.userId, game.id, on)) throw new GameError(w.missing, 404);
+    if (!(await takePosts(viewer.userId, game.id, on))) throw new GameError(w.missing, 404);
     return { on };
   });
   response.headers.set("cache-control", noStore["cache-control"]);

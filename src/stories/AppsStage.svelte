@@ -10,5 +10,12 @@
 
 <PublicStage path="/apps">
   <Apps system={picked ? "windows" : "mac"} {picked} {offered} />
-  <button type="button" onclick={() => { picked = false; }}>Go back</button>
+  <button
+    type="button"
+    onclick={() => {
+      picked = false;
+    }}
+  >
+    Go back
+  </button>
 </PublicStage>

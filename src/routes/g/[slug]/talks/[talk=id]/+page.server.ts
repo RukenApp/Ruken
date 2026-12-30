@@ -10,6 +10,12 @@ export const load: PageServerLoad = async ({ locals, params, parent }) => {
   const talk = await thread(locals.viewer, params.talk);
   if (!talk || talk.game.slug !== params.slug) error(404);
   const replies = !talk.hidden ? await repliesOf(locals.viewer, talk.id) : null;
-  return { name: game.name, maker: game.maker, talk, replies: replies ?? { replies: [], next: null },
-    access: await access(params.slug, locals), now: systemClock.epochMs() };
+  return {
+    name: game.name,
+    maker: game.maker,
+    talk,
+    replies: replies ?? { replies: [], next: null },
+    access: await access(params.slug, locals),
+    now: systemClock.epochMs(),
+  };
 };

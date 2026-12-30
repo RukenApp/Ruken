@@ -1,7 +1,14 @@
 import { afterAll, beforeAll, expect, it as test } from "bun:test";
 import { repository } from "../../../src/features/accounts/repository.ts";
 import { seed } from "../../../scripts/seed-preview.ts";
-import { makerPage, personItems, outgoing, pageEditor, pageReports, type Visitor } from "../../../src/features/profiles/profiles.ts";
+import {
+  makerPage,
+  personItems,
+  outgoing,
+  pageEditor,
+  pageReports,
+  type Visitor,
+} from "../../../src/features/profiles/profiles.ts";
 import { editorRepository, profileRepository } from "../../../src/features/profiles/repository.ts";
 import { createFakeLinkChecker } from "../../../src/lib/server/link-check.ts";
 import { createFakePictureChecker } from "../../../src/lib/server/picture-check.ts";
@@ -15,8 +22,17 @@ import { databasePerRequest } from "../../../src/lib/server/db.ts";
 
 function it(title: string, body: () => Promise<void>) {
   test(title, async () => {
-    const run = databasePerRequest(() => database.prisma, () => {});
-    await run({ event: {} as never, resolve: async () => { await body(); return new Response(); } });
+    const run = databasePerRequest(
+      () => database.prisma,
+      () => {},
+    );
+    await run({
+      event: {} as never,
+      resolve: async () => {
+        await body();
+        return new Response();
+      },
+    });
   });
 }
 
@@ -34,12 +50,17 @@ beforeAll(async () => {
   database = await startTestDatabase();
   const db = database.prisma;
   await seed(db as unknown as PrismaClient);
-  await db.game.update({ where: { slug: "test-drift" }, data: { ageRating: "age_16", releasedAt: new Date(clock.epochMs()) } });
+  await db.game.update({
+    where: { slug: "test-drift" },
+    data: { ageRating: "age_16", releasedAt: new Date(clock.epochMs()) },
+  });
   await db.game.update({ where: { slug: "test-orbit-hop" }, data: { releasedAt: null } });
   await db.game.update({ where: { slug: "test-tide-racer" }, data: { releasedAt: new Date("2099-01-01") } });
   await db.game.update({ where: { slug: "test-bloom" }, data: { state: "taken_off", livePullId: null } });
 }, 60000);
-afterAll(async () => { await database?.stop(); });
+afterAll(async () => {
+  await database?.stop();
+});
 
 it("filters live tiles by release and the visitor's age, including on your own page", async () => {
   expect((await read(null))?.noindex).toBe(false);
@@ -52,28 +73,47 @@ it("filters live tiles by release and the visitor's age, including on your own p
     expect(slugs.includes("test-drift")).toBe(ageBand !== "under16");
     expect(slugs.includes("test-night")).toBe(ageBand === "adult");
   }
-  expect((await read({ userId: owner, ageBand: "under16" }))!.games.some(game => game.slug === "test-drift")).toBe(false);
+  expect((await read({ userId: owner, ageBand: "under16" }))!.games.some(game => game.slug === "test-drift")).toBe(
+    false,
+  );
 });
 
 it("uses the first upright clip for a tile even when another was uploaded earlier", async () => {
   const { gameClip } = database.prisma;
   const clip = await gameClip.update({
-    where: { id: "seed-clip-testorbit2-upright" }, data: { position: 1 },
+    where: { id: "seed-clip-testorbit2-upright" },
+    data: { position: 1 },
   });
-  await gameClip.create({ data: {
-    gameId: clip.gameId, shape: clip.shape, position: 0, key: "clips/testorbit2/upright-0123456789abcdef.mp4",
-    bytes: clip.bytes, contentType: clip.contentType, encodedAt: clip.encodedAt, ladder: clip.ladder,
-    width: clip.width, height: clip.height, durationMs: clip.durationMs,
-  } });
+  await gameClip.create({
+    data: {
+      gameId: clip.gameId,
+      shape: clip.shape,
+      position: 0,
+      key: "clips/testorbit2/upright-0123456789abcdef.mp4",
+      bytes: clip.bytes,
+      contentType: clip.contentType,
+      encodedAt: clip.encodedAt,
+      ladder: clip.ladder,
+      width: clip.width,
+      height: clip.height,
+      durationMs: clip.durationMs,
+    },
+  });
   const game = (await read(null))!.games.find(game => game.slug === "test-orbit-hop");
   expect(game?.poster).toBe("/media/clips/testorbit2/mp4/upright-0123456789abcdef/poster.jpg");
 });
 
 it("only counts visitors, never calls the page changed for one, and redirects only to public adult links", async () => {
   const db = database.prisma;
-  const counts = () => db.makerPage.findUniqueOrThrow({ where: { handle }, select: {
-    views: true, updatedAt: true, links: { where: { id: "seed-link-link" }, select: { taps: true, updatedAt: true } },
-  } });
+  const counts = () =>
+    db.makerPage.findUniqueOrThrow({
+      where: { handle },
+      select: {
+        views: true,
+        updatedAt: true,
+        links: { where: { id: "seed-link-link" }, select: { taps: true, updatedAt: true } },
+      },
+    });
   const before = await counts();
   const me = { ...visitor, userId: owner };
   expect((await read(me))?.own).toBe(true);
@@ -81,7 +121,11 @@ it("only counts visitors, never calls the page changed for one, and redirects on
   expect(await counts()).toEqual(before);
   expect((await read(null))?.details?.social).toHaveLength(1);
   expect(await tap(null)).toBe("https://pixel.example/");
-  expect(await counts()).toEqual({ ...before, views: before.views + 1, links: [{ ...before.links[0]!, taps: before.links[0]!.taps + 1 }] });
+  expect(await counts()).toEqual({
+    ...before,
+    views: before.views + 1,
+    links: [{ ...before.links[0]!, taps: before.links[0]!.taps + 1 }],
+  });
   await db.user.update({ where: { id: owner }, data: { adultOn: new Date("2028-01-01") } });
   expect((await read(visitor))?.details).toBeNull();
   expect(await tap(visitor)).toBeNull();
@@ -162,14 +206,24 @@ it("lists a new name once and keeps an existing page down when renamed", async (
 
 it("returns only the permitted page and tab fields for each visitor, including an unknown birthday", async () => {
   const db = database.prisma;
-  const userId = "seed-member-five", address = "test-player-five";
+  const userId = "seed-member-five",
+    address = "test-player-five";
   const me = { userId, ageBand: "under18" } as const;
   const friend = { ...visitor, userId: "seed-member-one" };
   const photoKey = "photos/1234567890abcdef.jpg";
   const bannerKey = "pages/banners/abcdef0123456789.png";
   const extra = { bannerKey, changedAt: new Date(clock.epochMs()) };
-  await db.makerPage.update({ where: { userId }, data: { photoKey, oneLine: "Private bio", extra: { upsert: { create: extra, update: extra } },
-    links: { create: { id: "private-link", title: "Private site", url: "https://example.test/", kind: "link", position: 0 } } } });
+  await db.makerPage.update({
+    where: { userId },
+    data: {
+      photoKey,
+      oneLine: "Private bio",
+      extra: { upsert: { create: extra, update: extra } },
+      links: {
+        create: { id: "private-link", title: "Private site", url: "https://example.test/", kind: "link", position: 0 },
+      },
+    },
+  });
   const views = async () => (await db.makerPage.findUniqueOrThrow({ where: { userId } })).views;
   for (const adultOn of [new Date("2030-01-01"), null, new Date("2000-01-01")]) {
     await db.user.update({ where: { id: userId }, data: { adultOn } });
@@ -180,14 +234,26 @@ it("returns only the permitted page and tab fields for each visitor, including a
       const before = await views();
       const page = await makerPage(address, viewer, clock, rows());
       expect(await views()).toBe(before + Number(tabs && viewer !== me));
-      expect(page).toMatchObject({ handle: address, name: "Test Player Five", noindex: true,
-        relation: viewer === me ? "self" : viewer === friend ? "friend" : "none", privacy: tabs ? "open" : "friends",
-        counts: { followers: 1, following: 1, reviews: 1 } });
-      if (full) expect(page?.details).toMatchObject({ banner: "/media/" + bannerKey, photo: "/media/" + photoKey, oneLine: "Private bio",
-        links: [{ id: "private-link", title: "Private site", gameOn: null }] });
+      expect(page).toMatchObject({
+        handle: address,
+        name: "Test Player Five",
+        noindex: true,
+        relation: viewer === me ? "self" : viewer === friend ? "friend" : "none",
+        privacy: tabs ? "open" : "friends",
+        counts: { followers: 1, following: 1, reviews: 1 },
+      });
+      if (full)
+        expect(page?.details).toMatchObject({
+          banner: "/media/" + bannerKey,
+          photo: "/media/" + photoKey,
+          oneLine: "Private bio",
+          links: [{ id: "private-link", title: "Private site", gameOn: null }],
+        });
       else {
         expect(page?.details).toBeNull();
-        expect(JSON.stringify(page)).not.toMatch(/Private bio|private-link|Private site|1234567890abcdef|abcdef0123456789/);
+        expect(JSON.stringify(page)).not.toMatch(
+          /Private bio|private-link|Private site|1234567890abcdef|abcdef0123456789/,
+        );
       }
       expect(await outgoing("private-link", viewer, clock, rows())).toBe(full ? "https://example.test/" : null);
       for (const tab of ["reposts", "reviews"] as const) {
@@ -201,12 +267,16 @@ it("returns only the permitted page and tab fields for each visitor, including a
 
 it("filters both tab bodies and the review count by release, state and viewer age", async () => {
   const db = database.prisma;
-  const userId = "seed-member-one", address = "test-player-one";
+  const userId = "seed-member-one",
+    address = "test-player-one";
   const madeAt = new Date(clock.epochMs());
   for (const slug of ["test-night", "test-tide-racer", "test-bloom", "test-orbit-hop"]) {
     const { id: gameId } = await db.game.findUniqueOrThrow({ where: { slug } });
     await db.gameMark.createMany({ data: [{ userId, gameId, kind: "repost", madeAt }], skipDuplicates: true });
-    await db.playerReview.createMany({ data: [{ userId, gameId, stars: 4, madeAt, changedAt: madeAt, playedSeconds: 900 }], skipDuplicates: true });
+    await db.playerReview.createMany({
+      data: [{ userId, gameId, stars: 4, madeAt, changedAt: madeAt, playedSeconds: 900 }],
+      skipDuplicates: true,
+    });
   }
   for (const viewer of [null, visitor, { ...visitor, ageBand: "under18" as const }]) {
     for (const tab of ["reposts", "reviews"] as const) {
@@ -216,7 +286,8 @@ it("filters both tab bodies and the review count by release, state and viewer ag
       expect(slugs.includes("test-night")).toBe(viewer === visitor);
       expect(slugs).not.toContain("test-bloom");
       expect(slugs).not.toContain("test-tide-racer");
-      if (tab === "reviews") expect((await makerPage(address, viewer, clock, rows()))?.counts.reviews).toBe(slugs.length);
+      if (tab === "reviews")
+        expect((await makerPage(address, viewer, clock, rows()))?.counts.reviews).toBe(slugs.length);
     }
   }
 });

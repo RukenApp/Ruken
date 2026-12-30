@@ -51,8 +51,11 @@ export async function keyed(request: Request, run: (id: string) => Promise<Answe
   return id && commandId.test(id) ? respond(await run(id)) : empty(400);
 }
 
-export async function command<T>(request: Request, parse: (fields: Record<string, unknown>) => T | null,
-  run: (id: string, fields: T) => Promise<Answer>) {
+export async function command<T>(
+  request: Request,
+  parse: (fields: Record<string, unknown>) => T | null,
+  run: (id: string, fields: T) => Promise<Answer>,
+) {
   const fields = await fieldsOf(request);
   if (fields instanceof Response) return fields;
   const input = parse(fields);

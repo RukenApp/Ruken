@@ -13,12 +13,17 @@ import { rulesFor } from "./rules.ts";
  */
 export const FANS_SINCE: string | null = null;
 /** Whether makers have links that bring them fans: from the start of that UTC day on. A preview is always open, because nobody real is there. */
-export const fansOpen = (root: { auth: { production: boolean } }, since: string | null = FANS_SINCE, clock = systemClock) =>
-  !root.auth.production || since !== null && since <= new Date(clock.epochMs()).toISOString().slice(0, 10);
+export const fansOpen = (
+  root: { auth: { production: boolean } },
+  since: string | null = FANS_SINCE,
+  clock = systemClock,
+) => !root.auth.production || (since !== null && since <= new Date(clock.epochMs()).toISOString().slice(0, 10));
 
 /** The first day on which a payment of theirs doesn't count for whoever brought them, from the day of their first one. */
 export const fanEnds = (firstPaid: Day): Day =>
-  Temporal.PlainDate.from(firstPaid).add({ months: rulesFor(monthOfDay(firstPaid)).fanMonths }).toString();
+  Temporal.PlainDate.from(firstPaid)
+    .add({ months: rulesFor(monthOfDay(firstPaid)).fanMonths })
+    .toString();
 
 /** What a maker sees of the fans they brought: how many and how much, and never who. */
 export interface Fans {

@@ -1,7 +1,17 @@
 import type { RequestEvent } from "@sveltejs/kit";
 import { systemClock } from "../../../lib/clock.ts";
 import { pickStaffWords } from "../../../lib/words/staff/index.ts";
-import { APPEAL_KINDS, APPEAL_LONGEST, appealLimit, APPEALS_BY_ID, empty, fieldsOf, LOOK_KINDS, noStore, type LookKind } from "../../actions/actions.ts";
+import {
+  APPEAL_KINDS,
+  APPEAL_LONGEST,
+  appealLimit,
+  APPEALS_BY_ID,
+  empty,
+  fieldsOf,
+  LOOK_KINDS,
+  noStore,
+  type LookKind,
+} from "../../actions/actions.ts";
 import { ownsAs } from "../../accounts/accounts.ts";
 import { ownsPaused } from "../../studios/studios.ts";
 import { gate } from "../../creators/creators.ts";
@@ -9,7 +19,16 @@ import { GameError } from "../../games/games.ts";
 import { mayLockPosts } from "../../looks/looks.ts";
 import { namesOf } from "../../record/record.ts";
 import { may } from "../jobs.ts";
-import { answerAppeal, appealState, appealsToAnswer, appealsWaiting, askAbout, lookSeat, openAppeals, takeSecondLook } from "../repository.ts";
+import {
+  answerAppeal,
+  appealState,
+  appealsToAnswer,
+  appealsWaiting,
+  askAbout,
+  lookSeat,
+  openAppeals,
+  takeSecondLook,
+} from "../repository.ts";
 import { LOOK_WHY_LONGEST, type LookRow, type LooksWaiting, type LookView } from "./appeals.browser.ts";
 import { pressOf } from "./record.ts";
 import type { Access, PressRun } from "./shell.ts";
@@ -28,8 +47,10 @@ type Named = { kind?: unknown; id?: unknown; as?: unknown };
  * goes with it. Nobody asks about a private message until the day staff can lock one: the same Privacy page says what an ask keeps and who reads it.
  */
 function asking({ viewer, held, root }: App.Locals, { kind: named, id }: Named) {
-  const kind = APPEAL_KINDS.find(one => one === named), userId = held?.userId ?? viewer?.userId;
-  if (!userId || !kind || !!held !== (kind === "hold") || kind === "message" && !mayLockPosts(root.looks)) return null;
+  const kind = APPEAL_KINDS.find(one => one === named),
+    userId = held?.userId ?? viewer?.userId;
+  if (!userId || !kind || !!held !== (kind === "hold") || (kind === "message" && !mayLockPosts(root.looks)))
+    return null;
   if (!APPEALS_BY_ID.includes(kind)) return id == null ? { userId, kind, thing: null } : null;
   if (kind === "fan_clip" && typeof id === "string" && /^[\w-]{1,64}\.[1-9]\d{0,8}$/.test(id))
     return gate(root, "peopleLook") && gate(root, "uploads") ? { userId, kind, thing: id } : null;
@@ -40,12 +61,13 @@ function asking({ viewer, held, root }: App.Locals, { kind: named, id }: Named) 
 async function standing(locals: App.Locals, named: Named) {
   // A studio Ruken paused can't speak for itself, so its Owners ask for it. The ask is the studio's: one for all of them.
   if (named.kind === "hold" && locals.viewer && typeof named.id === "string") {
-    const state = await ownsPaused(locals.viewer.userId, named.id) ? await appealState(named.id, "hold", null) : null;
+    const state = (await ownsPaused(locals.viewer.userId, named.id)) ? await appealState(named.id, "hold", null) : null;
     return state && { userId: named.id, kind: "hold" as const, thing: null, state };
   }
   const ask = asking(locals, named);
   if (!ask) return null;
-  const theirs = locals.viewer ? ownsAs(locals.viewer) : [ask.userId], as = named.as ?? "me";
+  const theirs = locals.viewer ? ownsAs(locals.viewer) : [ask.userId],
+    as = named.as ?? "me";
   // What has no id of its own is on the page they asked from, whichever studio they work in by now.
   for (const userId of ask.thing !== null ? theirs : as === "me" ? [ask.userId] : theirs.filter(id => id === as)) {
     const state = await appealState(userId, ask.kind, ask.thing);
@@ -56,7 +78,11 @@ async function standing(locals: App.Locals, named: Named) {
 
 /** Whether the person can ask about it, or already did. Anything they can't ask about is a plain 404, whatever the reason. */
 export async function readAppeal({ locals, url }: Pick<RequestEvent, "locals" | "url">): Promise<Response> {
-  const ask = await standing(locals, { kind: url.searchParams.get("kind"), id: url.searchParams.get("id"), as: url.searchParams.get("as") });
+  const ask = await standing(locals, {
+    kind: url.searchParams.get("kind"),
+    id: url.searchParams.get("id"),
+    as: url.searchParams.get("as"),
+  });
   return ask ? Response.json({ state: ask.state }, { headers: noStore }) : empty(404);
 }
 
@@ -75,9 +101,12 @@ export async function askLookAgain({ locals, request }: Pick<RequestEvent, "loca
   if (!why) return empty(400);
   if (state !== "open") return Response.json({ state }, { status: 409, headers: noStore });
   const limit = await appealLimit(ask.userId);
-  if (!limit.allowed) return new Response(null, { status: 429, headers: { ...noStore, "retry-after": String(limit.retryAfterSeconds) } });
+  if (!limit.allowed)
+    return new Response(null, { status: 429, headers: { ...noStore, "retry-after": String(limit.retryAfterSeconds) } });
   const no = await askAbout(ask.userId, ask.kind, ask.thing, why);
-  return no === "missing" ? empty(404) : Response.json({ state: "asked" }, { status: no ? 409 : 200, headers: noStore });
+  return no === "missing"
+    ? empty(404)
+    : Response.json({ state: "asked" }, { status: no ? 409 : 200, headers: noStore });
 }
 
 /** The kinds this person could look at again. A suspension and a strike are for those who may lift one. */
@@ -90,7 +119,7 @@ const reader = ({ staff, userId }: Access) => ({ id: userId, owner: may(staff.jo
 /** How many asks wait for this person's job, and how many of those someone else answers, for the rooms that link to the list of them. */
 export async function looksWaiting(access: Access): Promise<LooksWaiting> {
   const n = await appealsWaiting(kindsFor(access), reader(access));
-  return { n, others: n && n - await looksToAnswer(access) };
+  return { n, others: n && n - (await looksToAnswer(access)) };
 }
 
 /** How many of them this person can answer now, for their Desk. */
@@ -100,22 +129,49 @@ export const looksToAnswer = (access: Access) => appealsToAnswer(kindsFor(access
 export async function lookAgainRoom(access: Access): Promise<LookView> {
   const asks = await openAppeals(kindsFor(access), reader(access));
   const name = await namesOf(asks.flatMap(({ userId, decision }) => [userId, ...decision.first]));
-  const rows = await Promise.all(asks.map(async ({ id, kind, userId, words: says, askedAt, decision }): Promise<LookRow[]> => {
-    const seat = await lookSeat(access.staff, decision);
-    return seat ? [{ id, kind, who: { id: userId, name: name(userId) }, handle: decision.handle ?? null, ...kind === "fan_clip" && (decision.sentBack ? { sentBack: decision.sentBack } : { clip: decision.subject.subjectId }), says, at: askedAt.toISOString(),
-      reason: decision.reason, note: decision.note, shown: decision.shown, wasOff: decision.wasOff, strike: decision.strike, first: { names: decision.first.map(name), at: decision.at.toISOString() }, seat }] : [];
-  }));
+  const rows = await Promise.all(
+    asks.map(async ({ id, kind, userId, words: says, askedAt, decision }): Promise<LookRow[]> => {
+      const seat = await lookSeat(access.staff, decision);
+      return seat
+        ? [
+            {
+              id,
+              kind,
+              who: { id: userId, name: name(userId) },
+              handle: decision.handle ?? null,
+              ...(kind === "fan_clip" &&
+                (decision.sentBack ? { sentBack: decision.sentBack } : { clip: decision.subject.subjectId })),
+              says,
+              at: askedAt.toISOString(),
+              reason: decision.reason,
+              note: decision.note,
+              shown: decision.shown,
+              wasOff: decision.wasOff,
+              strike: decision.strike,
+              first: { names: decision.first.map(name), at: decision.at.toISOString() },
+              seat,
+            },
+          ]
+        : [];
+    }),
+  );
   return { now: systemClock.epochMs(), rows: rows.flat() };
 }
 
 /** Changes the first call or keeps it. Whoever made it can't, unless nobody else could. */
 export const answerLook: PressRun = async (access, fields, { params, locals }) => {
   if (!kindsFor(access).length) return empty(404);
-  const { do: act } = fields, why = typed(fields.why, LOOK_WHY_LONGEST);
-  if (act !== "change" && act !== "keep" || !why || Object.keys(fields).length !== 2) return empty(400);
+  const { do: act } = fields,
+    why = typed(fields.why, LOOK_WHY_LONGEST);
+  if ((act !== "change" && act !== "keep") || !why || Object.keys(fields).length !== 2) return empty(400);
   const limit = await takeSecondLook(access.userId);
-  if (!limit.allowed) return new Response(null, { status: 429, headers: { ...noStore, "retry-after": String(limit.retryAfterSeconds) } });
-  const no = await answerAppeal(params.id ?? "", { staff: access.staff, press: pressOf(access) }, { change: act === "change", why, phoneKey: locals.root.bans.phoneKey });
+  if (!limit.allowed)
+    return new Response(null, { status: 429, headers: { ...noStore, "retry-after": String(limit.retryAfterSeconds) } });
+  const no = await answerAppeal(
+    params.id ?? "",
+    { staff: access.staff, press: pressOf(access) },
+    { change: act === "change", why, phoneKey: locals.root.bans.phoneKey },
+  );
   if (no === "missing") return empty(404);
   if (no) throw new GameError(words.changed, 409);
   return Response.json({ changed: act === "change" });

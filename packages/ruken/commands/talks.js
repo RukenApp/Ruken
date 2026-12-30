@@ -24,12 +24,16 @@ async function run(args, ctx) {
     await save(ctx, post + "/report", { reason: rest[0], note: optional(rest.slice(1), "--note", usage) });
     return ctx.out(words.reported);
   }
-  if ((action !== "pin" && action !== "close") || rest.length > 1 ||
-      (rest.length && rest[0] !== "on" && rest[0] !== "off")) throw new Told(usage);
+  if (
+    (action !== "pin" && action !== "close") ||
+    rest.length > 1 ||
+    (rest.length && rest[0] !== "on" && rest[0] !== "off")
+  )
+    throw new Told(usage);
   const on = rest[0] !== "off";
   const pin = action === "pin";
   await save(ctx, post + (pin ? "/pin" : "/closed"), { on });
-  ctx.out(pin ? (on ? words.pinned : words.unpinned) : (on ? words.closed : words.reopened));
+  ctx.out(pin ? (on ? words.pinned : words.unpinned) : on ? words.closed : words.reopened);
 }
 
 export const talks = [{ name: "talks", usage: words.usage, summary: words.summary, common: false, run }];

@@ -24,7 +24,9 @@ async function maker(page: Page, info: TestInfo, area: string) {
   return { db, profile, editor, handle, finish, button, link, field, state, save };
 }
 
-test("a maker changes the address, name, one line, photo, colours, and links one question at a time", async ({ page }, info) => {
+test("a maker changes the address, name, one line, photo, colours, and links one question at a time", async ({
+  page,
+}, info) => {
   await plugInPad(page);
   const { db, profile, editor, handle, finish, button, link, field, state, save } = await maker(page, info, "766");
   const address = handle + "-new";
@@ -104,12 +106,18 @@ test("a maker changes the address, name, one line, photo, colours, and links one
     await button("Wada 2").click();
     await expect(button("Wada 2")).toHaveAttribute("aria-pressed", "true");
     const invalid = await page.request.post(home + "/colours", {
-      headers: { origin: info.project.use.baseURL!, accept: "application/json", "x-sveltekit-action": "true" }, form: { value: "999" },
+      headers: { origin: info.project.use.baseURL!, accept: "application/json", "x-sveltekit-action": "true" },
+      form: { value: "999" },
     });
     expect(invalid.status()).toBe(400);
     expect(await invalid.text()).toContain("Pick one of the colours shown.");
     await save();
-    expect(await read()).toMatchObject({ name: "Fern Arcade", handle: address, oneLine: "Games for rainy days.", themeId: 2 });
+    expect(await read()).toMatchObject({
+      name: "Fern Arcade",
+      handle: address,
+      oneLine: "Games for rainy days.",
+      themeId: 2,
+    });
 
     await link("Links").click();
     await link("Add a link").click();
@@ -149,9 +157,15 @@ test("a maker changes the address, name, one line, photo, colours, and links one
     await changed.getByRole("button", { name: "Remove" }).click();
     await expect(changed).toHaveCount(0);
 
-    await db.pageLink.createMany({ data: Array.from({ length: 29 }, (_, i) => ({
-      pageId: profile.id, title: "Extra " + i, position: i + 2, url: "https://example.org/", kind: "link" as const,
-    })) });
+    await db.pageLink.createMany({
+      data: Array.from({ length: 29 }, (_, i) => ({
+        pageId: profile.id,
+        title: "Extra " + i,
+        position: i + 2,
+        url: "https://example.org/",
+        kind: "link" as const,
+      })),
+    });
     await link("Add a link").click();
     await field.fill("One more");
     await button("Next").click();
@@ -161,7 +175,9 @@ test("a maker changes the address, name, one line, photo, colours, and links one
     await state("failed");
     await expect(editor.getByRole("alert")).toHaveText("You can have up to 30 links.");
     expect(await db.pageLink.count({ where: { pageId: profile.id } })).toBe(30);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a maker takes the page down so others get the missing page and puts it back", async ({ page, browser }, info) => {
@@ -182,10 +198,14 @@ test("a maker takes the page down so others get the missing page and puts it bac
     await button("Take down").click();
     await state("failed");
     const pending = Promise.withResolvers<void>();
-    await page.route(path + "?as=me", async route => {
-      await pending.promise;
-      await route.fulfill({ status: 503 });
-    }, { times: 1 });
+    await page.route(
+      path + "?as=me",
+      async route => {
+        await pending.promise;
+        await route.fulfill({ status: 503 });
+      },
+      { times: 1 },
+    );
     await field.fill(handle);
     await button("Take down").click();
     await state("saving");

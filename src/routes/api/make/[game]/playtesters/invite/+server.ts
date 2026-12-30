@@ -14,5 +14,6 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
   if (!viewer) return empty(401);
   if (slugProblem(params.game)) return empty(404);
   return command(request, readInvite, (id, to) =>
-    inviteFriend(viewer.userId, id, params.game, to, locals.root.opensAt, undefined, locals.person?.userId));
+    inviteFriend(viewer.userId, id, params.game, to, locals.root.opensAt, undefined, locals.person?.userId),
+  );
 };

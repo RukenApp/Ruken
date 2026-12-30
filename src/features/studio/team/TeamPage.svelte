@@ -22,26 +22,61 @@
   import "./team.css";
 
   type Open = "invite" | "role" | "owner" | "remove" | "leave" | "who" | "close";
-  let { visit = (path: string) => location.assign(path), reload, team, edits = false, sample }: {
-    visit?: (path: string) => void; /** Reads the team again after a change. */ reload: () => Promise<void>; team: TeamView; /** Someone can be let edit here. */ edits?: boolean;
-    /** For the catalogue: the card that is open, whose, and what was wrong. */ sample?: { open?: Open; who?: string; problem?: string };
+  let {
+    visit = (path: string) => location.assign(path),
+    reload,
+    team,
+    edits = false,
+    sample,
+  }: {
+    visit?: (path: string) => void;
+    /** Reads the team again after a change. */ reload: () => Promise<void>;
+    team: TeamView;
+    /** Someone can be let edit here. */ edits?: boolean;
+    /** For the catalogue: the card that is open, whose, and what was wrong. */ sample?: {
+      open?: Open;
+      who?: string;
+      problem?: string;
+    };
   } = $props();
-  const w = pickStudiosWords(getWords().locale), { team: t, invite: i, change: c, leave: l } = w;
+  const w = pickStudiosWords(getWords().locale),
+    { team: t, invite: i, change: c, leave: l } = w;
 
-  let open = $state<Open | undefined>(untrack(() => sample?.open)), problem = $state(untrack(() => sample?.problem ?? "")), busy = $state(false), told = $state("");
+  let open = $state<Open | undefined>(untrack(() => sample?.open)),
+    problem = $state(untrack(() => sample?.problem ?? "")),
+    busy = $state(false),
+    told = $state("");
   let who = $state<TeamPerson | undefined>(untrack(() => team.people.find(({ handle }) => handle === sample?.who)));
-  let address = $state(""), role = $state<string>(untrack(() => sample?.open === "role" && who?.role || "numbers")), next = $state<string>(untrack(() => team.people.find(person => !person.you && person.mayOwn)?.handle ?? "*keep"));
-  let heading = $state<HTMLElement>(), saving = $state("");
-  const owner = $derived(team.role === "owner"), me = $derived(team.people.find(({ you }) => you));
-  const said = $derived(wrongOf(problem, w)), heirs = $derived(team.people.filter(person => !person.you && person.mayOwn));
-  const heir = $derived(heirs.find(({ handle }) => handle === next)), name = $derived(who?.name ?? "");
-  const given = $derived(ROLES.filter(value => value !== "edit" || edits || team.people.some(person => person.role === "edit")));
-  const roles = $derived(given.toReversed().map(value => {
-    const off = value !== "numbers" && open === "role" && !who?.mayOwn;
-    return { value, title: w.role[value], line: !off ? w.roleLine[value] : value === "owner" ? c.notOwner : c.notEditor, off };
-  }));
-  const ends = $derived([...heirs.map(({ handle, name }) => ({ value: handle, title: name, line: l.heir })),
-    { value: "*keep", title: l.keep, line: l.keepLine }, { value: "*off", title: l.off, line: l.offLine }]);
+  let address = $state(""),
+    role = $state<string>(untrack(() => (sample?.open === "role" && who?.role) || "numbers")),
+    next = $state<string>(untrack(() => team.people.find(person => !person.you && person.mayOwn)?.handle ?? "*keep"));
+  let heading = $state<HTMLElement>(),
+    saving = $state("");
+  const owner = $derived(team.role === "owner"),
+    me = $derived(team.people.find(({ you }) => you));
+  const said = $derived(wrongOf(problem, w)),
+    heirs = $derived(team.people.filter(person => !person.you && person.mayOwn));
+  const heir = $derived(heirs.find(({ handle }) => handle === next)),
+    name = $derived(who?.name ?? "");
+  const given = $derived(
+    ROLES.filter(value => value !== "edit" || edits || team.people.some(person => person.role === "edit")),
+  );
+  const roles = $derived(
+    given.toReversed().map(value => {
+      const off = value !== "numbers" && open === "role" && !who?.mayOwn;
+      return {
+        value,
+        title: w.role[value],
+        line: !off ? w.roleLine[value] : value === "owner" ? c.notOwner : c.notEditor,
+        off,
+      };
+    }),
+  );
+  const ends = $derived([
+    ...heirs.map(({ handle, name }) => ({ value: handle, title: name, line: l.heir })),
+    { value: "*keep", title: l.keep, line: l.keepLine },
+    { value: "*off", title: l.off, line: l.offLine },
+  ]);
 
   function show(card: Open, person?: TeamPerson) {
     problem = "";
@@ -90,7 +125,8 @@
   function saveRole() {
     if (role === who!.role) open = undefined;
     else if (role === "owner") show("owner", who);
-    else void send({ do: "role", who: who!.handle, role }, () => (role === "edit" ? c.saved.edit : c.saved.numbers)(name));
+    else
+      void send({ do: "role", who: who!.handle, role }, () => (role === "edit" ? c.saved.edit : c.saved.numbers)(name));
   }
   async function shown(on: boolean) {
     saving = "saving";
@@ -99,16 +135,21 @@
     saving = answer.done ? "" : "failed";
     await tick();
   }
-  const seen = (on: boolean) => on ? t.shown : t.hidden;
+  const seen = (on: boolean) => (on ? t.shown : t.hidden);
 </script>
 
-{#snippet face(person: { name: string; photo: string | null })}<Face name={person.name} src={person.photo ?? undefined} />{/snippet}
+{#snippet face(person: { name: string; photo: string | null })}<Face
+    name={person.name}
+    src={person.photo ?? undefined}
+  />{/snippet}
 
 <RoomTop href="/make" label={t.back} />
 <section class="studio studios rk-solid" id="team" data-state="ready">
   <div class="group">
     <h1 bind:this={heading} tabindex="-1">{t.title(team.name)}</h1>
-    <p class="hint">{t.count(team.people.length)} · <a href={resolve("/[handle=at]", { handle: "@" + team.handle })}>{t.page}</a></p>
+    <p class="hint">
+      {t.count(team.people.length)} · <a href={resolve("/[handle=at]", { handle: "@" + team.handle })}>{t.page}</a>
+    </p>
   </div>
   {#if owner}<Button wide onclick={() => show("invite")}>{t.invite}</Button>{/if}
   <ul class="panel" data-people>
@@ -118,9 +159,16 @@
         {#if person.you}
           <Row title={t.you(person.name)} {line}>{#snippet picture()}{@render face(person)}{/snippet}</Row>
           {#if person.young}<p class="hint young">{t.young}</p>
-          {:else}<Switch checked={person.shown} title={t.show} state={saving === "saving" ? "saving" : saving === "failed" ? "failed" : "rest"} onchange={shown} />{/if}
+          {:else}<Switch
+              checked={person.shown}
+              title={t.show}
+              state={saving === "saving" ? "saving" : saving === "failed" ? "failed" : "rest"}
+              onchange={shown}
+            />{/if}
         {:else if owner}
-          <Row title={person.name} {line} onclick={() => show("role", person)}>{#snippet picture()}{@render face(person)}{/snippet}</Row>
+          <Row title={person.name} {line} onclick={() => show("role", person)}>
+            {#snippet picture()}{@render face(person)}{/snippet}
+          </Row>
         {:else}
           <Row title={person.name} {line}>{#snippet picture()}{@render face(person)}{/snippet}</Row>
         {/if}
@@ -128,8 +176,17 @@
     {/each}
     {#each team.asked as person (person.handle)}
       <li class="asked">
-        <Row title={person.name} line={t.waiting(w.role[person.role])}>{#snippet picture()}{@render face(person)}{/snippet}</Row>
-        <Button variant="quiet" state={busy ? "disabled" : "rest"} aria-label={t.takeBackOf(person.name)} onclick={() => send({ do: "take-back", who: person.handle }, () => i.back(person.name))}>{t.takeBack}</Button>
+        <Row title={person.name} line={t.waiting(w.role[person.role])}>
+          {#snippet picture()}{@render face(person)}{/snippet}
+        </Row>
+        <Button
+          variant="quiet"
+          state={busy ? "disabled" : "rest"}
+          aria-label={t.takeBackOf(person.name)}
+          onclick={() => send({ do: "take-back", who: person.handle }, () => i.back(person.name))}
+        >
+          {t.takeBack}
+        </Button>
       </li>
     {/each}
   </ul>
@@ -142,12 +199,34 @@
   {#if me}<Button variant="remove" onclick={() => show(team.last ? "who" : "leave")}>{t.leave(team.name)}</Button>{/if}
 </section>
 
-<Card bind:open={() => open === "invite", on => shut("invite", on)} title={i.title(team.name)} {busy} holdsWords={!!address.trim()}>
+<Card
+  bind:open={() => open === "invite", on => shut("invite", on)}
+  title={i.title(team.name)}
+  {busy}
+  holdsWords={!!address.trim()}
+>
   <form id="invite" class="card" onsubmit={invite}>
-    <TextField label={i.address} bind:value={address} hint={i.example} error={problem ? said : undefined} autocomplete="off" oninput={() => { problem = ""; }} />
+    <TextField
+      label={i.address}
+      bind:value={address}
+      hint={i.example}
+      error={problem ? said : undefined}
+      autocomplete="off"
+      oninput={() => {
+        problem = "";
+      }}
+    />
     <ChoiceList choices={roles} bind:value={role} label={i.role} />
   </form>
-  {#snippet actions()}<Button wide type="submit" form="invite" state={busy ? "busy" : address.trim() ? "rest" : "disabled"} busyWord={i.busy}>{i.go}</Button>{/snippet}
+  {#snippet actions()}<Button
+      wide
+      type="submit"
+      form="invite"
+      state={busy ? "busy" : address.trim() ? "rest" : "disabled"}
+      busyWord={i.busy}
+    >
+      {i.go}
+    </Button>{/snippet}
 </Card>
 
 <Card bind:open={() => open === "role", on => shut("role", on)} title={c.title(name)} {busy}>
@@ -155,36 +234,120 @@
   {#snippet actions()}
     {#if problem}<FieldError text={said} />{/if}
     <Button wide state={busy ? "busy" : "rest"} busyWord={c.busy} onclick={saveRole}>{c.save}</Button>
-    <Button wide variant="remove" state={busy ? "disabled" : "rest"} onclick={() => show("remove", who)}>{c.remove(name)}</Button>
+    <Button wide variant="remove" state={busy ? "disabled" : "rest"} onclick={() => show("remove", who)}>
+      {c.remove(name)}
+    </Button>
   {/snippet}
 </Card>
 
-<ConfirmCard bind:open={() => open === "owner", on => shut("owner", on)} question={c.owner(name)} line={c.ownerLine(name)} yes={c.ownerYes} keep={c.keep}
-  error={said || undefined} state={busy ? "busy" : "rest"} busyWord={c.busy} onyes={() => send({ do: "role", who: who!.handle, role: "owner" }, () => c.saved.owner(name))} />
-<ConfirmCard bind:open={() => open === "remove", on => shut("remove", on)} question={c.removeAsk(name)} line={c.removeLine(name)} yes={c.removeYes} keep={c.keep} danger
-  error={said || undefined} state={busy ? "busy" : "rest"} busyWord={c.busy} onyes={() => send({ do: "remove", who: who!.handle }, () => c.removed(name))} />
-<ConfirmCard bind:open={() => open === "leave", on => shut("leave", on)} question={l.ask(team.name)} line={l.line} yes={l.yes} keep={l.stay} danger
-  error={said || undefined} state={busy ? "busy" : "rest"} busyWord={l.busy} onyes={() => go({ do: "leave" })} />
+<ConfirmCard
+  bind:open={() => open === "owner", on => shut("owner", on)}
+  question={c.owner(name)}
+  line={c.ownerLine(name)}
+  yes={c.ownerYes}
+  keep={c.keep}
+  error={said || undefined}
+  state={busy ? "busy" : "rest"}
+  busyWord={c.busy}
+  onyes={() => send({ do: "role", who: who!.handle, role: "owner" }, () => c.saved.owner(name))}
+/>
+<ConfirmCard
+  bind:open={() => open === "remove", on => shut("remove", on)}
+  question={c.removeAsk(name)}
+  line={c.removeLine(name)}
+  yes={c.removeYes}
+  keep={c.keep}
+  danger
+  error={said || undefined}
+  state={busy ? "busy" : "rest"}
+  busyWord={c.busy}
+  onyes={() => send({ do: "remove", who: who!.handle }, () => c.removed(name))}
+/>
+<ConfirmCard
+  bind:open={() => open === "leave", on => shut("leave", on)}
+  question={l.ask(team.name)}
+  line={l.line}
+  yes={l.yes}
+  keep={l.stay}
+  danger
+  error={said || undefined}
+  state={busy ? "busy" : "rest"}
+  busyWord={l.busy}
+  onyes={() => go({ do: "leave" })}
+/>
 
 <Card bind:open={() => open === "who", on => shut("who", on)} title={l.who(team.name)} {busy}>
-  <div class="card"><p>{l.whoLine}</p><ChoiceList choices={ends} bind:value={next} label={l.who(team.name)} /></div>
+  <div class="card">
+    <p>{l.whoLine}</p>
+    <ChoiceList choices={ends} bind:value={next} label={l.who(team.name)} />
+  </div>
   {#snippet actions()}
     {#if problem}<FieldError text={said} />{/if}
-    <Button wide state={busy ? "busy" : "rest"} busyWord={l.busy} onclick={() => heir ? go({ do: "hand-over", who: heir.handle }) : show("close")}>{heir ? l.go(heir.name) : l.next}</Button>
-    <Button wide variant="quiet" state={busy ? "disabled" : "rest"} onclick={() => { open = undefined; }}>{l.stay}</Button>
+    <Button
+      wide
+      state={busy ? "busy" : "rest"}
+      busyWord={l.busy}
+      onclick={() => (heir ? go({ do: "hand-over", who: heir.handle }) : show("close"))}
+    >
+      {heir ? l.go(heir.name) : l.next}
+    </Button>
+    <Button
+      wide
+      variant="quiet"
+      state={busy ? "disabled" : "rest"}
+      onclick={() => {
+        open = undefined;
+      }}
+    >
+      {l.stay}
+    </Button>
   {/snippet}
 </Card>
-<ConfirmCard bind:open={() => open === "close", on => shut("close", on)} question={l.sure(team.name)} line={next === "*off" ? l.sureOff : l.sureKeep} yes={l.sureYes} keep={l.stay} danger
-  error={said || undefined} state={busy ? "busy" : "rest"} busyWord={l.busy} onyes={() => go({ do: "close", games: next === "*off" ? "off" : "keep" })} />
+<ConfirmCard
+  bind:open={() => open === "close", on => shut("close", on)}
+  question={l.sure(team.name)}
+  line={next === "*off" ? l.sureOff : l.sureKeep}
+  yes={l.sureYes}
+  keep={l.stay}
+  danger
+  error={said || undefined}
+  state={busy ? "busy" : "rest"}
+  busyWord={l.busy}
+  onyes={() => go({ do: "close", games: next === "*off" ? "off" : "keep" })}
+/>
 
-{#if told}<Toast message={told} ongone={() => { told = ""; }} />{/if}
+{#if told}<Toast
+    message={told}
+    ongone={() => {
+      told = "";
+    }}
+  />{/if}
 
 <style>
-  .asked { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
-  .asked :global(.row) { flex: 1 1 14rem; width: auto; }
-  .card { display: grid; gap: var(--space-4); }
-  p { margin: 0; }
-  .young { padding-bottom: var(--space-3); }
-  section > :global(.button.remove) { justify-self: start; }
-  section:not(:lang(en)) > :global(.button.remove) { overflow-wrap: anywhere; }
+  .asked {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .asked :global(.row) {
+    flex: 1 1 14rem;
+    width: auto;
+  }
+  .card {
+    display: grid;
+    gap: var(--space-4);
+  }
+  p {
+    margin: 0;
+  }
+  .young {
+    padding-bottom: var(--space-3);
+  }
+  section > :global(.button.remove) {
+    justify-self: start;
+  }
+  section:not(:lang(en)) > :global(.button.remove) {
+    overflow-wrap: anywhere;
+  }
 </style>

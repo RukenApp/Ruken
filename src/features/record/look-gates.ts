@@ -21,4 +21,5 @@ const LOOK_GATES: Readonly<Record<LookSwitch, readonly LookGate[]>> = {
  * What a switch still waits for, with this checker. While that is anything it counts as off, whatever its row says. The preview's
  * made-up checker sends nothing to anyone, so there the switches can be tried.
  */
-export const gatesOf = (name: LookSwitch, checker: Looker["name"]): readonly LookGate[] => checker === "fake" ? [] : LOOK_GATES[name];
+export const gatesOf = (name: LookSwitch, checker: Looker["name"]): readonly LookGate[] =>
+  checker === "fake" ? [] : LOOK_GATES[name];

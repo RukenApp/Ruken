@@ -14,11 +14,22 @@
   import phone from "./art/feed-phone.jpg";
   import type { SentBackNotes } from "./notes.ts";
 
-  let { notes, aiFirst = aiLooksFirst, fans = false }: { notes: SentBackNotes; aiFirst?: boolean; /** Makers have links that bring them fans. */ fans?: boolean } = $props();
+  let {
+    notes,
+    aiFirst = aiLooksFirst,
+    fans = false,
+  }: {
+    notes: SentBackNotes;
+    aiFirst?: boolean;
+    /** Makers have links that bring them fans. */ fans?: boolean;
+  } = $props();
   const { makers: w, looks } = pickMakerPagesWords(getWords().locale);
   const look = $derived(aiFirst ? looks.ai : looks.person);
   const steps = $derived([w.join, w.add, w.try, { title: w.wait.title, detail: `${look} ${w.wait.detail}` }, w.out]);
-  const start: MenuLink[] = [{ label: w.send, href: "/make" }, { label: w.guide, href: "/help/get-your-game-on-ruken" }];
+  const start: MenuLink[] = [
+    { label: w.send, href: "/make" },
+    { label: w.guide, href: "/help/get-your-game-on-ruken" },
+  ];
 </script>
 
 <div class="read" data-state="ready">
@@ -28,7 +39,9 @@
       <PlayNote title={w.noteTitle} text={notes.breaks} />
     </Idea>
     <Idea title={w.tools} text={w.anyTools}>
-      <ul>{#each w.engines as engine (engine)}<li>{engine}</li>{/each}</ul>
+      <ul>
+        {#each w.engines as engine (engine)}<li>{engine}</li>{/each}
+      </ul>
     </Idea>
     <Idea title={w.yours} text={w.keep} />
     <Idea title={w.find} text={w.feed}>
@@ -49,16 +62,54 @@
 </div>
 
 <style>
-  .read { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--site-gap); }
-  p { margin: 0; font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text); text-wrap: pretty; }
-  .quiet { color: var(--sage); }
-  ul { display: flex; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; gap: var(--space-1) 1.625rem; color: var(--pay-light); font: var(--weight-text) 1.75rem / 1.35 var(--font-display); }
+  .read {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--site-gap);
+  }
+  p {
+    margin: 0;
+    font: var(--weight-text) var(--text-md) / var(--line-text) var(--font-text);
+    text-wrap: pretty;
+  }
+  .quiet {
+    color: var(--sage);
+  }
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    gap: var(--space-1) 1.625rem;
+    color: var(--pay-light);
+    font: var(--weight-text) 1.75rem / 1.35 var(--font-display);
+  }
   /* Each picture's own shape, so both stand the same height. */
-  .feeds { display: grid; grid-template-columns: 1440fr 416fr; gap: 0.875rem; width: 100%; }
-  img { display: block; width: 100%; height: auto; border: var(--thin-line) solid var(--site-line); border-radius: var(--radius-small); }
+  .feeds {
+    display: grid;
+    grid-template-columns: 1440fr 416fr;
+    gap: 0.875rem;
+    width: 100%;
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: auto;
+    border: var(--thin-line) solid var(--site-line);
+    border-radius: var(--radius-small);
+  }
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    ul { gap: var(--space-1) 1.25rem; font-size: 1.4375rem; }
-    .feeds { grid-template-columns: minmax(0, 1fr); }
-    img + img { width: 72%; justify-self: center; }
+    ul {
+      gap: var(--space-1) 1.25rem;
+      font-size: 1.4375rem;
+    }
+    .feeds {
+      grid-template-columns: minmax(0, 1fr);
+    }
+    img + img {
+      width: 72%;
+      justify-self: center;
+    }
   }
 </style>

@@ -10,7 +10,8 @@
   let { data }: PageProps = $props();
   const { clip: w } = pickCreatorsWords(getWords().locale);
   /** Its page is gone, so Back doesn't come here again. */
-  const leave = (deleted: boolean) => goto(resolve("/studio/creator"), { replace: true, state: deleted ? { clipDeleted: true } : {} });
+  const leave = (deleted: boolean) =>
+    goto(resolve("/studio/creator"), { replace: true, state: deleted ? { clipDeleted: true } : {} });
 </script>
 
 <svelte:head><title>{w.of(data.clip.game.name)}</title></svelte:head>

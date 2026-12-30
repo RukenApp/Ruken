@@ -72,9 +72,7 @@ const CODE_LIMITS: readonly NumberLimit[] = [
 
 /** The limited paths, relative to /api/auth. */
 const LIMITS: Readonly<Record<string, readonly NumberLimit[]>> = {
-  "/sign-in/phone-number": [
-    { rule: { max: 5, windowMs: ONE_MINUTE_MS }, perClientAddress: true, code: RATE_LIMITED },
-  ],
+  "/sign-in/phone-number": [{ rule: { max: 5, windowMs: ONE_MINUTE_MS }, perClientAddress: true, code: RATE_LIMITED }],
   "/phone-number/send-otp": CODE_LIMITS,
   "/phone-number/request-password-reset": CODE_LIMITS,
 };
@@ -160,8 +158,8 @@ export function authLimitsPlugin(options: AuthLimitsOptions): BetterAuthPlugin {
     hooks: {
       before: [
         {
-          matcher: (ctx) => ctx.path !== undefined && ctx.path in LIMITS,
-          handler: createAuthMiddleware(async (ctx) => {
+          matcher: ctx => ctx.path !== undefined && ctx.path in LIMITS,
+          handler: createAuthMiddleware(async ctx => {
             const limits = LIMITS[ctx.path];
             const number = numberOf(ctx.body);
             if (limits === undefined || number === undefined) return;
@@ -190,8 +188,8 @@ export function authLimitsPlugin(options: AuthLimitsOptions): BetterAuthPlugin {
         {
           // Asking for a code and typing one are closed while codes are paused. A request refused here has used up
           // nothing else.
-          matcher: (ctx) => ctx.path !== undefined && CODE_PATHS.has(ctx.path),
-          handler: createAuthMiddleware(async (ctx) => {
+          matcher: ctx => ctx.path !== undefined && CODE_PATHS.has(ctx.path),
+          handler: createAuthMiddleware(async ctx => {
             const number = numberOf(ctx.body);
             if (number === undefined) return;
             if (await codesPausedFor({ limiter, secret }, number)) throw codesPausedError();
@@ -200,8 +198,8 @@ export function authLimitsPlugin(options: AuthLimitsOptions): BetterAuthPlugin {
       ],
       after: [
         {
-          matcher: (ctx) => ctx.path !== undefined && TYPING_PATHS.has(ctx.path),
-          handler: createAuthMiddleware(async (ctx) => {
+          matcher: ctx => ctx.path !== undefined && TYPING_PATHS.has(ctx.path),
+          handler: createAuthMiddleware(async ctx => {
             const number = numberOf(ctx.body);
             const returned = ctx.context.returned;
             if (number === undefined || !isAPIError(returned)) return;

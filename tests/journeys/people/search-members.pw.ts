@@ -22,7 +22,7 @@ test("search finds members for a signed-in member", async ({ page }, info) => {
     await expect(members).toContainText("@test-player-two");
     await checkPage(page);
     const follow = members.locator("[data-following]");
-    for (let i = 0; i < 10 && !await follow.evaluate(el => el === document.activeElement); i++)
+    for (let i = 0; i < 10 && !(await follow.evaluate(el => el === document.activeElement)); i++)
       await page.keyboard.press(tabKey(page));
     await expect(follow).toBeFocused();
     await page.keyboard.press("Enter");
@@ -34,7 +34,8 @@ test("search finds members for a signed-in member", async ({ page }, info) => {
     const who = members.getByRole("button", { name: /@test-player-two/ });
     await who.focus();
     // Follow is beside the name, or under it where the two don't fit.
-    const name = (await who.boundingBox())!, stacked = (await follow.boundingBox())!.y >= name.y + name.height;
+    const name = (await who.boundingBox())!,
+      stacked = (await follow.boundingBox())!.y >= name.y + name.height;
     await pressPad(page, stacked ? PAD.down : PAD.right);
     await expect(follow).toBeFocused();
     await pressPad(page, PAD.a);
@@ -43,7 +44,9 @@ test("search finds members for a signed-in member", async ({ page }, info) => {
     await expect(who).toBeFocused();
     await pressPad(page, PAD.a);
     await expect(page).toHaveURL("/@test-player-two");
-  } finally { await account.finish(); }
+  } finally {
+    await account.finish();
+  }
 });
 
 test("an under-18 is found only by their address", async ({ page }, info) => {
@@ -62,5 +65,7 @@ test("an under-18 is found only by their address", async ({ page }, info) => {
       await expect(group.getByText("T", { exact: true })).toBeVisible();
       await checkPage(page);
     }
-  } finally { await account.finish(); }
+  } finally {
+    await account.finish();
+  }
 });

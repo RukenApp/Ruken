@@ -14,13 +14,18 @@ export async function member(page: Page, info: TestInfo, area: string) {
   const madeAt = new Date(Date.now() - 60_000);
   const posted = { madeAt, changedAt: madeAt };
   return {
-    db, userId, screen, posted,
+    db,
+    userId,
+    screen,
+    posted,
     async talk(count = 1) {
       const { id: talkId } = await db.talk.create({ data: { userId, gameId, title: "The last jump", ...posted } });
-      await db.talkReply.createMany({ data: Array.from({ length: count }, (_, i) => {
-        const at = new Date(+madeAt - i);
-        return { talkId, userId: actor, words: "Answer " + i, madeAt: at, changedAt: at };
-      }) });
+      await db.talkReply.createMany({
+        data: Array.from({ length: count }, (_, i) => {
+          const at = new Date(+madeAt - i);
+          return { talkId, userId: actor, words: "Answer " + i, madeAt: at, changedAt: at };
+        }),
+      });
       return talkId;
     },
     async open(state = "ready") {

@@ -19,7 +19,7 @@ writeFileSync("src/lib/ui/art/gamepad.svg", `${pad.art}\n`);
 const jobs = Object.fromEntries(
   Object.entries(pad.jobs).map(([job, { d, dots, at }]) => [
     job,
-    { d, dots: [...dots.matchAll(/cx="([\d.]+)" cy="([\d.]+)"/g)].map((m) => [Number(m[1]), Number(m[2])]), at },
+    { d, dots: [...dots.matchAll(/cx="([\d.]+)" cy="([\d.]+)"/g)].map(m => [Number(m[1]), Number(m[2])]), at },
   ]),
 );
 writeFileSync(

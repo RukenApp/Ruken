@@ -21,7 +21,7 @@ export function watchPlayer(machine: Player, clock: Clock = realClock) {
     if (timer !== undefined) clock.clearTimeout(timer);
     timer = undefined;
   }
-  const unsubscribe = machine.subscribe((state) => {
+  const unsubscribe = machine.subscribe(state => {
     if (state !== "loading" && state !== "stalled") cancel();
     else if (timer === undefined) timer = clock.setTimeout(() => machine.send("fail"), WAIT_BUDGET_MS);
   });
@@ -32,7 +32,11 @@ export function watchPlayer(machine: Player, clock: Clock = realClock) {
 }
 
 /** A browser may accept the first press but deny audible autoplay on the next element. */
-export async function playClip(clip: Pick<HTMLVideoElement, "muted" | "play">, current: () => boolean, refused: () => void) {
+export async function playClip(
+  clip: Pick<HTMLVideoElement, "muted" | "play">,
+  current: () => boolean,
+  refused: () => void,
+) {
   try {
     await clip.play();
   } catch (error) {

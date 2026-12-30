@@ -12,5 +12,5 @@ for (;;) {
   );
   if (up) break;
   if (Date.now() > until) throw new Error(`${address} never answered.`);
-  await new Promise((done) => setTimeout(done, 500));
+  await new Promise(done => setTimeout(done, 500));
 }

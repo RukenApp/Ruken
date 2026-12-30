@@ -9,7 +9,7 @@ const box = (left: number, top: number, width = 50, height = 50): Box => ({
 });
 
 // A screen of controls in a three by three grid, 100px apart.
-const grid = [0, 1, 2].flatMap((row) => [0, 1, 2].map((column) => box(column * 100, row * 100)));
+const grid = [0, 1, 2].flatMap(row => [0, 1, 2].map(column => box(column * 100, row * 100)));
 const middle = grid[4] ?? box(100, 100);
 
 describe("nextBox", () => {
@@ -22,7 +22,7 @@ describe("nextBox", () => {
     expect(nextBox(middle, grid, way)).toBe(expected);
   });
 
-  it.each(["up", "left"] as const)("finds nothing %j from the top left corner", (way) => {
+  it.each(["up", "left"] as const)("finds nothing %j from the top left corner", way => {
     expect(nextBox(grid[0] ?? middle, grid, way)).toBe(-1);
   });
 
@@ -106,11 +106,11 @@ describe("nextBox", () => {
     away: b(20, 924, 223.5, 968),
   });
   const go = (boxes: Record<string, Box>, from: string, way: Way): string | undefined => {
-    const others = Object.keys(boxes).filter((name) => name !== from);
+    const others = Object.keys(boxes).filter(name => name !== from);
     return others[
       nextBox(
         boxes[from] ?? middle,
-        others.map((name) => boxes[name] ?? middle),
+        others.map(name => boxes[name] ?? middle),
         way,
       )
     ];
@@ -119,34 +119,31 @@ describe("nextBox", () => {
   it.each([
     ["a computer", computer],
     ["a tablet", tablet],
-  ] as const)(
-    "reaches every Change button on Check and send on %s, whatever the name's length",
-    (_, layout) => {
-      for (const shift of [-30, -6, 0, 6, 30]) {
-        const boxes = layout(shift);
-        const reached = new Set(["send"]);
-        const waiting = ["send"];
-        while (waiting.length > 0) {
-          const from = waiting.shift() ?? "";
-          for (const way of ["up", "down", "left", "right"] as const) {
-            const found = go(boxes, from, way);
-            if (found !== undefined && !reached.has(found)) {
-              reached.add(found);
-              waiting.push(found);
-            }
+  ] as const)("reaches every Change button on Check and send on %s, whatever the name's length", (_, layout) => {
+    for (const shift of [-30, -6, 0, 6, 30]) {
+      const boxes = layout(shift);
+      const reached = new Set(["send"]);
+      const waiting = ["send"];
+      while (waiting.length > 0) {
+        const from = waiting.shift() ?? "";
+        for (const way of ["up", "down", "left", "right"] as const) {
+          const found = go(boxes, from, way);
+          if (found !== undefined && !reached.has(found)) {
+            reached.add(found);
+            waiting.push(found);
           }
         }
-        expect(
-          Object.keys(boxes).filter((name) => !reached.has(name)),
-          `name's button moved ${String(shift)}px`,
-        ).toEqual([]);
-        // Right along the row of three goes to the next one in that row, not up to the name.
-        expect(go(boxes, "who", "right")).toBe("other");
-        // Down from the wide video's Change is the name's, just below, not who it's for further down the column.
-        expect(go(boxes, "changeWide", "down")).toBe("name");
       }
-    },
-  );
+      expect(
+        Object.keys(boxes).filter(name => !reached.has(name)),
+        `name's button moved ${String(shift)}px`,
+      ).toEqual([]);
+      // Right along the row of three goes to the next one in that row, not up to the name.
+      expect(go(boxes, "who", "right")).toBe("other");
+      // Down from the wide video's Change is the name's, just below, not who it's for further down the column.
+      expect(go(boxes, "changeWide", "down")).toBe("name");
+    }
+  });
 
   // Seeded walk: wherever the controls are, a move never goes the wrong way, and going there and back returns
   // to a control that lies the first way round.
@@ -158,9 +155,7 @@ describe("nextBox", () => {
     };
     const ways: Way[] = ["up", "down", "left", "right"];
     for (let screen = 0; screen < 300; screen++) {
-      const boxes = Array.from({ length: 12 }, () =>
-        box(random() * 1000, random() * 700, 48 + random() * 100, 48),
-      );
+      const boxes = Array.from({ length: 12 }, () => box(random() * 1000, random() * 700, 48 + random() * 100, 48));
       const fromIndex = Math.floor(random() * boxes.length);
       const from = boxes[fromIndex] ?? middle;
       const others = boxes.filter((_, index) => index !== fromIndex);

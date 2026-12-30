@@ -1,25 +1,151 @@
 /* The values are the website's own (src/lib/ui/tokens.css). */
-@font-face { font-family: "Young Serif"; src: url("fonts/young-serif-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Schibsted Grotesk"; font-weight: 400; src: url("fonts/schibsted-grotesk-latin-400-normal.woff2") format("woff2"); }
-@font-face { font-family: "Schibsted Grotesk"; font-weight: 600; src: url("fonts/schibsted-grotesk-latin-600-normal.woff2") format("woff2"); }
-:root { color-scheme: dark; --font-display: "Young Serif", Georgia, serif; --font-text: "Schibsted Grotesk", system-ui, sans-serif; --felt: #112f2c; --raised: #004f46; --chalk: #fff; --sage: #b4cdc2; --pay: #006eb8; --pay-light: #a7d4e4; --wrong: #ffaa9b; }
-* { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--felt); color: var(--chalk); font: 400 1.05rem/1.45 var(--font-text); text-align: center; cursor: default; user-select: none; }
-main { display: grid; gap: 16px; justify-items: center; max-width: 30rem; }
-.mark { width: 96px; height: 96px; border-radius: 32px; display: grid; place-items: center; background: var(--raised); color: var(--pay-light); }
-svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-.mark svg { width: 48px; height: 48px; }
-h1 { margin: 0; font: 400 2.5rem/1.15 var(--font-display); }
-p { margin: 0; color: var(--sage); font-size: 1.25rem; }
-.still { color: var(--wrong); font-weight: 600; }
-.still:empty { display: none; }
-button { min-height: 56px; padding: 0 28px; border: 0; border-radius: 30px; background: none; color: var(--chalk); font: 600 1.05rem/1 var(--font-text); }
-button:focus { outline: none; }
-button:focus-visible { outline: 3px solid var(--chalk); outline-offset: 2px; }
-.main { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-width: 240px; background: var(--pay); }
-.spin { display: none; width: 22px; height: 22px; border-radius: 50%; border: 3px solid rgb(255 255 255 / 0.35); border-top-color: var(--chalk); animation: spin 0.9s linear infinite; }
-[data-state="trying"] .spin { display: block; }
-[data-state="trying"] .rest { display: none; }
-[hidden] { display: none; }
-@keyframes spin { to { rotate: 1turn; } }
-@media (max-height: 500px) { main { gap: 10px; } .mark { width: 64px; height: 64px; border-radius: 22px; } .mark svg { width: 32px; height: 32px; } h1 { font-size: 1.9rem; } }
+@font-face {
+  font-family: "Young Serif";
+  src: url("fonts/young-serif-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-weight: 400;
+  src: url("fonts/schibsted-grotesk-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Schibsted Grotesk";
+  font-weight: 600;
+  src: url("fonts/schibsted-grotesk-latin-600-normal.woff2") format("woff2");
+}
+:root {
+  color-scheme: dark;
+  --font-display: "Young Serif", Georgia, serif;
+  --font-text: "Schibsted Grotesk", system-ui, sans-serif;
+  --felt: #112f2c;
+  --raised: #004f46;
+  --chalk: #fff;
+  --sage: #b4cdc2;
+  --pay: #006eb8;
+  --pay-light: #a7d4e4;
+  --wrong: #ffaa9b;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: var(--felt);
+  color: var(--chalk);
+  font: 400 1.05rem/1.45 var(--font-text);
+  text-align: center;
+  cursor: default;
+  user-select: none;
+}
+main {
+  display: grid;
+  gap: 16px;
+  justify-items: center;
+  max-width: 30rem;
+}
+.mark {
+  width: 96px;
+  height: 96px;
+  border-radius: 32px;
+  display: grid;
+  place-items: center;
+  background: var(--raised);
+  color: var(--pay-light);
+}
+svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.mark svg {
+  width: 48px;
+  height: 48px;
+}
+h1 {
+  margin: 0;
+  font: 400 2.5rem/1.15 var(--font-display);
+}
+p {
+  margin: 0;
+  color: var(--sage);
+  font-size: 1.25rem;
+}
+.still {
+  color: var(--wrong);
+  font-weight: 600;
+}
+.still:empty {
+  display: none;
+}
+button {
+  min-height: 56px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 30px;
+  background: none;
+  color: var(--chalk);
+  font: 600 1.05rem/1 var(--font-text);
+}
+button:focus {
+  outline: none;
+}
+button:focus-visible {
+  outline: 3px solid var(--chalk);
+  outline-offset: 2px;
+}
+.main {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 240px;
+  background: var(--pay);
+}
+.spin {
+  display: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 3px solid rgb(255 255 255 / 0.35);
+  border-top-color: var(--chalk);
+  animation: spin 0.9s linear infinite;
+}
+[data-state="trying"] .spin {
+  display: block;
+}
+[data-state="trying"] .rest {
+  display: none;
+}
+[hidden] {
+  display: none;
+}
+@keyframes spin {
+  to {
+    rotate: 1turn;
+  }
+}
+@media (max-height: 500px) {
+  main {
+    gap: 10px;
+  }
+  .mark {
+    width: 64px;
+    height: 64px;
+    border-radius: 22px;
+  }
+  .mark svg {
+    width: 32px;
+    height: 32px;
+  }
+  h1 {
+    font-size: 1.9rem;
+  }
+}

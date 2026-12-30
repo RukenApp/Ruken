@@ -5,7 +5,8 @@ import { readScreen, viewerOf } from "../private.server.ts";
 import type { PageServerLoad } from "./$types";
 
 export const load: PageServerLoad = async event => {
-  const viewer = viewerOf(event), buying = storePaymentsOf(event.locals.root).name !== "off";
+  const viewer = viewerOf(event),
+    buying = storePaymentsOf(event.locals.root).name !== "off";
   const read = await readScreen(owned(viewer, buying).then(screen => ({ screen })));
   // Nobody can buy yet and they own nothing, so there is no such page.
   if (read && !read.screen) error(404);

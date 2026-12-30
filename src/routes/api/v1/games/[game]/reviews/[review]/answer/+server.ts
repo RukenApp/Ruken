@@ -3,4 +3,16 @@ import { answerReview, readAnswer, reviewRepository } from "../../../../../../..
 import { changePost } from "../../../../social.server.ts";
 
 export const PUT = changePost(readAnswer, ({ game, event }, viewer, id, input) =>
-  andLook(event.locals.root, viewer.userId, answerReview(reviewRepository(undefined, event.locals.root.looker), viewer, id, game.slug, event.params.review!, input)));
+  andLook(
+    event.locals.root,
+    viewer.userId,
+    answerReview(
+      reviewRepository(undefined, event.locals.root.looker),
+      viewer,
+      id,
+      game.slug,
+      event.params.review!,
+      input,
+    ),
+  ),
+);

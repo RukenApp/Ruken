@@ -11,11 +11,23 @@
   import RoomTop from "../shell/RoomTop.svelte";
   import "./studio.css";
 
-  let { slug, name, kind, next, state: phase, children }: {
-    slug: string; name: string; kind: "review" | "talk"; next?: string | null; state: string;
+  let {
+    slug,
+    name,
+    kind,
+    next,
+    state: phase,
+    children,
+  }: {
+    slug: string;
+    name: string;
+    kind: "review" | "talk";
+    next?: string | null;
+    state: string;
     children: Snippet<[(id: string) => void]>;
   } = $props();
-  const words = getWords(), w = pickMakerWords(words.locale).social;
+  const words = getWords(),
+    w = pickMakerWords(words.locale).social;
   let language = $state(false);
   let report = $state<{ id: string; load: ReturnType<typeof loadPostReport> }>();
   function flag(id: string) {
@@ -28,11 +40,13 @@
   <h1>{kind === "review" ? w.reviews : w.talks}</h1>
   {#if phase === "empty"}<p class="panel">{kind === "review" ? w.noReviews : w.noTalks}</p>{/if}
   {@render children(flag)}
-  {#if next}<a href={resolve("/make/" + slug + "/" + kind + "s?cursor=" + encodeURIComponent(next))}>{w.more}<Icon name="next" /></a>{/if}
+  {#if next}<a href={resolve("/make/" + slug + "/" + kind + "s?cursor=" + encodeURIComponent(next))}>
+      {w.more}<Icon name="next" />
+    </a>{/if}
 </section>
 {#if report}
   {#await report.load then PostReport}
-    <PostReport {kind} id={report.id} onclose={() => report = undefined} onlanguage={() => language = true} />
+    <PostReport {kind} id={report.id} onclose={() => (report = undefined)} onlanguage={() => (language = true)} />
   {:catch}
     <Button onclick={() => report && flag(report.id)}>{words.common.tryAgain}</Button>
   {/await}

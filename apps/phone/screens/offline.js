@@ -8,7 +8,7 @@ const network = document.querySelector("#network");
 
 const all = JSON.parse(document.querySelector("#words").textContent);
 /** A language and the letters it is written in, as src/lib/words/languages.ts matches them. */
-const written = (tag) => {
+const written = tag => {
   try {
     const { language, script } = new Intl.Locale(tag).maximize();
     return `${language}-${script}`;
@@ -17,7 +17,10 @@ const written = (tag) => {
   }
 };
 const have = Object.keys(all);
-const language = navigator.languages.map(tag => have.find(one => one === tag) ?? have.find(one => written(one) === written(tag))).find(Boolean) ?? "en";
+const language =
+  navigator.languages
+    .map(tag => have.find(one => one === tag) ?? have.find(one => written(one) === written(tag)))
+    .find(Boolean) ?? "en";
 const words = all[language];
 document.documentElement.lang = language;
 for (const spot of document.querySelectorAll("[data-word]")) spot.textContent = words[spot.dataset.word];
@@ -53,7 +56,9 @@ again.onclick = () => {
   if (says.has("asks")) location.href = "ruken-app://again";
   else goThere();
 };
-network.onclick = () => { location.href = "ruken-app://network-settings"; };
+network.onclick = () => {
+  location.href = "ruken-app://network-settings";
+};
 // Only now that the buttons work, as this says the screen is ready.
 show();
 
@@ -63,7 +68,13 @@ const buttons = [again, network];
 function pad() {
   const [now] = navigator.getGamepads().filter(Boolean);
   const pressed = index => now?.buttons[index]?.pressed;
-  const press = pressed(0) ? "go" : pressed(12) || now?.axes[1] < -0.5 ? "up" : pressed(13) || now?.axes[1] > 0.5 ? "down" : "";
+  const press = pressed(0)
+    ? "go"
+    : pressed(12) || now?.axes[1] < -0.5
+      ? "up"
+      : pressed(13) || now?.axes[1] > 0.5
+        ? "down"
+        : "";
   if (press && press !== held) {
     if (press === "go") document.activeElement?.click();
     else {

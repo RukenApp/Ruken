@@ -24,7 +24,9 @@
     <Idea title={w.getsIn}><Ticks lines={w.reasons} /></Idea>
     <Idea title={w.sentBack} line={w.notes}>
       <div class="notes">
-        <div class="first"><PlayNote title={w.notYet} text={notes.not_good_enough} example={w.example} line={w.exampleNote} /></div>
+        <div class="first">
+          <PlayNote title={w.notYet} text={notes.not_good_enough} example={w.example} line={w.exampleNote} />
+        </div>
         {#each [notes.breaks, notes.wont_start, notes.ads, notes.not_listed] as text (text)}<PlayNote {text} />{/each}
       </div>
     </Idea>
@@ -35,8 +37,23 @@
 </div>
 
 <style>
-  .read { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--site-gap); }
-  .notes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-4); width: 100%; }
-  .first { grid-column: 1 / -1; }
-  @media (max-width: 37.5rem) and (orientation: portrait) { .notes { grid-template-columns: minmax(0, 1fr); } }
+  .read {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--site-gap);
+  }
+  .notes {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+    width: 100%;
+  }
+  .first {
+    grid-column: 1 / -1;
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .notes {
+      grid-template-columns: minmax(0, 1fr);
+    }
+  }
 </style>

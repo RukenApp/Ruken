@@ -30,5 +30,5 @@ export interface RukenGameTile {
 export function rukenGameTiles(wanted: string | readonly string[]): RukenGameTile[] {
   const names = pickMakerWords(wanted).questions.kinds;
   const games: readonly (RukenGame & { id: RukenGameId })[] = rukenGames;
-  return games.map(({ id, name, kinds }) => ({ id, name, kinds: kinds.map((kind) => names[kind]) }));
+  return games.map(({ id, name, kinds }) => ({ id, name, kinds: kinds.map(kind => names[kind]) }));
 }

@@ -4,4 +4,11 @@
   let { data }: { data: PageData } = $props();
 </script>
 
-<JoinPage onback={() => location.assign(backFromPaywall(data.next))} next={data.next} clips={data.clips} signedOut={data.signedOut} member={data.member} game={data.game} />
+<JoinPage
+  onback={() => location.assign(backFromPaywall(data.next))}
+  next={data.next}
+  clips={data.clips}
+  signedOut={data.signedOut}
+  member={data.member}
+  game={data.game}
+/>

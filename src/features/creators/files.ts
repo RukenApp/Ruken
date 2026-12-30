@@ -17,7 +17,8 @@ export type ClipType = keyof typeof ENDINGS;
 
 const folderOf = (post: string, round: number) => `fan/${post}/${String(round)}/`;
 /** Where a clip's file is as it came. No address opens it. */
-export const originalOf = (post: string, round: number, type: ClipType) => `${folderOf(post, round)}original.${ENDINGS[type]}`;
+export const originalOf = (post: string, round: number, type: ClipType) =>
+  `${folderOf(post, round)}original.${ENDINGS[type]}`;
 
 /** A lock or a rebuild in progress. This lies outside the folder the encoder replaces. */
 export const fanHoldOf = (key: string) => key.split("/").slice(0, 3).join("/") + "/held";
@@ -25,7 +26,9 @@ export const fanHoldOf = (key: string) => key.split("/").slice(0, 3).join("/") +
 const SHOWN = /^(?:(?:240|360|480|720|1080)\.mp4|poster\.jpg)$/;
 /** Where a size or the poster of a clip is. Null for anything else, so nobody can ask for the original, the stills or the sound. */
 export const clipFileKey = (post: string, round: string, file: string) =>
-  POST.test(post) && ROUND.test(round) && SHOWN.test(file) ? ladderFolderOf(originalOf(post, Number(round), "video/mp4")) + file : null;
+  POST.test(post) && ROUND.test(round) && SHOWN.test(file)
+    ? ladderFolderOf(originalOf(post, Number(round), "video/mp4")) + file
+    : null;
 
 /** What a file is, by its first 12 bytes and never by its name. Null: no MP4, MOV or WebM. What is really in it the encoder finds out. */
 function typeOf(start: Uint8Array): ClipType | null {
@@ -56,14 +59,18 @@ async function startOf(reader: ReadableStreamDefaultReader<Uint8Array>, least: n
 }
 
 /** Whatever can't be deleted now, the hourly sweep finds: no row names it. */
-const orSweep = (work: Promise<unknown>) => work.catch((cause: unknown) => { console.error("A fan clip's file is left for the sweep:", cause); });
+const orSweep = (work: Promise<unknown>) =>
+  work.catch((cause: unknown) => {
+    console.error("A fan clip's file is left for the sweep:", cause);
+  });
 
 /**
  * Deletes all there is of one clip. `sent`: it was sent once, so what our AI looks at stays for the sweep. A look can still run then, or have
  * said harm and wait for its lock, which failed and is tried again.
  */
 export async function dropClip(files: FileStore, post: string, round: number, sent: boolean) {
-  const folder = folderOf(post, round), stays = lookFolderOf(originalOf(post, round, "video/mp4"));
+  const folder = folderOf(post, round),
+    stays = lookFolderOf(originalOf(post, round, "video/mp4"));
   if (!sent) await files.deleteAll(folder);
   else for (const key of await files.list(folder)) if (!key.startsWith(stays)) await files.delete(key);
 }
@@ -78,9 +85,16 @@ export type FileAnswer = "taken" | "missing" | "size" | "type" | "sample" | "day
  * Takes a clip as it comes in, the first of a post or a new one, and never holds more of it than a piece. All that can be refused is refused
  * before a byte is stored or a number is given out. One that stops half way throws, and leaves the post as it was.
  */
-export async function takeClipFile(root: Pick<AppRoot, "auth" | "files">, userId: string, postId: string, body: ReadableStream<Uint8Array>, bytes: number,
-  clock = systemClock): Promise<FileAnswer> {
-  const { files } = root, reader = body.getReader();
+export async function takeClipFile(
+  root: Pick<AppRoot, "auth" | "files">,
+  userId: string,
+  postId: string,
+  body: ReadableStream<Uint8Array>,
+  bytes: number,
+  clock = systemClock,
+): Promise<FileAnswer> {
+  const { files } = root,
+    reader = body.getReader();
   const refuse = (why: FileAnswer) => {
     void reader.cancel().catch(() => {});
     return why;
@@ -90,8 +104,9 @@ export async function takeClipFile(root: Pick<AppRoot, "auth" | "files">, userId
   if (!anything && !isSampleSize(bytes)) return refuse("sample");
   // A sample is small, so all of it is read before any of it is stored.
   let start: Uint8Array | null = await startOf(reader, anything ? 12 : bytes + 1);
-  if (start.length > bytes || !anything && start.length !== bytes) return refuse("size");
-  if (!anything && !isSample({ bytes: start.length, sha256: createHash("sha256").update(start).digest("hex") })) return refuse("sample");
+  if (start.length > bytes || (!anything && start.length !== bytes)) return refuse("size");
+  if (!anything && !isSample({ bytes: start.length, sha256: createHash("sha256").update(start).digest("hex") }))
+    return refuse("sample");
   const type = typeOf(start);
   if (!type) return refuse("type");
   const round = await startUpload(userId, postId, clock).catch(problem => {
@@ -101,13 +116,14 @@ export async function takeClipFile(root: Pick<AppRoot, "auth" | "files">, userId
   if (typeof round === "string") return refuse(round);
 
   const key = originalOf(postId, round, type);
-  let left = bytes, wrong = false;
+  let left = bytes,
+    wrong = false;
   const passing = new ReadableStream<Uint8Array>({
     async pull(controller) {
       const next = start ?? (await reader.read()).value;
       start = null;
       left -= next?.length ?? 0;
-      wrong = left < 0 || !next && left > 0;
+      wrong = left < 0 || (!next && left > 0);
       if (wrong) controller.error(new Error("Not the size that was said"));
       else if (next) controller.enqueue(next);
       else controller.close();

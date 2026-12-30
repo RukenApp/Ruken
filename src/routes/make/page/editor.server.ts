@@ -27,7 +27,8 @@ export async function submission(event: RequestEvent) {
 }
 
 /** What each address in here ends with for someone on a team, so all of it stays with the studio it was opened for. */
-export const keepAs = ({ locals: { person, studio } }: Pick<RequestEvent, "locals">) => person?.teams?.length ? "?as=" + (studio?.id ?? "me") : "";
+export const keepAs = ({ locals: { person, studio } }: Pick<RequestEvent, "locals">) =>
+  person?.teams?.length ? "?as=" + (studio?.id ?? "me") : "";
 
 export function finish(event: RequestEvent, problem: EditorProblem | null, path = "/make/page") {
   if (problem) return fail(400, problem);

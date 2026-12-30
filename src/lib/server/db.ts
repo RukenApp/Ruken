@@ -22,7 +22,14 @@ export type RequestConnection = Awaited<ReturnType<PrismaPg["connect"]>>;
 /** The calls Prisma's client makes of an adapter, answered by whichever connection the running request opened. */
 type RequestScopedAdapter = Pick<
   RequestConnection,
-  "queryRaw" | "executeRaw" | "executeScript" | "startTransaction" | "getConnectionInfo" | "dispose" | "provider" | "adapterName"
+  | "queryRaw"
+  | "executeRaw"
+  | "executeScript"
+  | "startTransaction"
+  | "getConnectionInfo"
+  | "dispose"
+  | "provider"
+  | "adapterName"
 >;
 
 /**
@@ -72,10 +79,10 @@ function requestScopedAdapter(connect: () => Promise<RequestConnection>) {
     provider: "postgres" as const,
     // The adapter this one stands for, which is the name Prisma expects for Postgres through `pg`.
     adapterName: "@prisma/adapter-pg",
-    queryRaw: async (query) => (await connectionOfRequest()).queryRaw(query),
-    executeRaw: async (query) => (await connectionOfRequest()).executeRaw(query),
-    executeScript: async (script) => (await connectionOfRequest()).executeScript(script),
-    startTransaction: async (isolationLevel) => (await connectionOfRequest()).startTransaction(isolationLevel),
+    queryRaw: async query => (await connectionOfRequest()).queryRaw(query),
+    executeRaw: async query => (await connectionOfRequest()).executeRaw(query),
+    executeScript: async script => (await connectionOfRequest()).executeScript(script),
+    startTransaction: async isolationLevel => (await connectionOfRequest()).startTransaction(isolationLevel),
     // Asked before any query, so it cannot wait for a request's connection. These are the `pg` adapter's own answers.
     getConnectionInfo: () => ({ schemaName: undefined, maxBindValues: undefined, supportsRelationJoins: true }),
     // Each request's connection is closed by `databasePerRequest`; the shared adapter holds nothing to give back.
@@ -100,7 +107,7 @@ function batchPerRequest(client: PrismaClient): void {
   const DataLoader = shared.constructor as PrismaDataLoaderClass;
   handler.dataloader = {
     options: shared.options,
-    request: (query) => {
+    request: query => {
       const request = requests.getStore();
       // Outside a request nothing can reach the database anyway (the adapter refuses), so Prisma's own loader will do.
       if (request === undefined) return shared.request(query);
@@ -126,7 +133,11 @@ export function createSharedClient(
  * `afterAnswer` is the Worker's waitUntil: the close runs there, after the answer has gone, so a connection that never
  * opens, a query that never ends or a close that fails can neither delay nor change the answer.
  */
-export function databasePerRequest(open: () => PrismaClient, afterAnswer: (work: Promise<unknown>) => void, history = true): Handle {
+export function databasePerRequest(
+  open: () => PrismaClient,
+  afterAnswer: (work: Promise<unknown>) => void,
+  history = true,
+): Handle {
   return ({ event, resolve }) => {
     const request: RequestDatabase = { open, client: undefined, connection: undefined, loader: undefined, history };
     return requests.run(request, async () => {
@@ -135,10 +146,12 @@ export function databasePerRequest(open: () => PrismaClient, afterAnswer: (work:
       } finally {
         if (request.connection !== undefined) {
           afterAnswer(
-            request.connection.then(
-              (connection) => connection.dispose(),
-              () => {},
-            ).catch(() => {}),
+            request.connection
+              .then(
+                connection => connection.dispose(),
+                () => {},
+              )
+              .catch(() => {}),
           );
         }
       }

@@ -41,7 +41,11 @@ it("retries a refused audible start muted and turns the speaker off", async () =
       if (!this.muted) throw new DOMException("Denied", "NotAllowedError");
     },
   };
-  await playClip(next, () => true, () => sound.keepSound(false));
+  await playClip(
+    next,
+    () => true,
+    () => sound.keepSound(false),
+  );
   sound.playing();
   expect(starts).toEqual([false, true]);
   expect(get(sound)).toEqual({ muted: true, cue: false });
@@ -50,7 +54,10 @@ it("retries a refused audible start muted and turns the speaker off", async () =
 it("a late refusal from a departed clip cannot silence the new one", async () => {
   const sound = createSound();
   sound.keepSound(true);
-  await playClip({ muted: false, play: () => Promise.reject(new DOMException("Denied", "NotAllowedError")) },
-    () => false, () => sound.keepSound(false));
+  await playClip(
+    { muted: false, play: () => Promise.reject(new DOMException("Denied", "NotAllowedError")) },
+    () => false,
+    () => sound.keepSound(false),
+  );
   expect(sound.soundWanted()).toBe(true);
 });

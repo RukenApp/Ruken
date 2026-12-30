@@ -47,17 +47,17 @@ test("Fresh redirects, plays muted and fits the viewport with one row of tabs", 
   await expect(page).toHaveURL(/\/feed$/);
   await expect(feed(page)).toHaveAttribute("data-sound-cue", "on");
   await expect(video).toHaveJSProperty("muted", true);
-  const contained = await clip.evaluate((node) => node.classList.contains("contained"));
+  const contained = await clip.evaluate(node => node.classList.contains("contained"));
   await expectFit(contained ? "contain" : "cover");
   await waitForState(page.locator("[data-id]").nth(1).locator(".clip"), "ready");
   await page.evaluate(() => document.fonts.ready);
   expect(await layoutProblems(page)).toEqual([]);
   const tabs = await page
     .getByRole("tab")
-    .evaluateAll((nodes) => nodes.map((n) => [n.getBoundingClientRect().top, n.scrollWidth <= n.clientWidth]));
+    .evaluateAll(nodes => nodes.map(n => [n.getBoundingClientRect().top, n.scrollWidth <= n.clientWidth]));
   expect(tabs).toHaveLength(3);
-  expect(new Set(tabs.map((t) => t[0])).size).toBe(1);
-  expect(tabs.every((t) => t[1])).toBeTruthy();
+  expect(new Set(tabs.map(t => t[0])).size).toBe(1);
+  expect(tabs.every(t => t[1])).toBeTruthy();
   const { width, height } = page.viewportSize()!;
   if ((width >= 1100 && height >= 600) || (height <= 500 && width > height)) {
     const nav = (await page.locator("nav.menu").boundingBox())!;
@@ -85,7 +85,7 @@ test("sound follows one active clip and a reload is muted", async ({ page }) => 
   await expect(feed(page)).toHaveAttribute("data-sound-cue", "off");
   await step(page, "ArrowDown");
   await expect(current(page).locator("video")).toHaveJSProperty("muted", false);
-  expect(await page.locator("video").evaluateAll((v) => v.filter((x) => !(x as HTMLVideoElement).paused).length)).toBe(1);
+  expect(await page.locator("video").evaluateAll(v => v.filter(x => !(x as HTMLVideoElement).paused).length)).toBe(1);
   expect(await page.locator("video").count()).toBeLessThanOrEqual(3);
   await page.keyboard.press("m");
   await expect(current(page).locator("video")).toHaveJSProperty("muted", true);
@@ -112,7 +112,7 @@ test("the gamepad and sideways swipes switch tabs and retain Fresh", async ({ pa
 });
 test("every signed-out action asks first and both account destinations return to the feed", async ({ page }) => {
   const missing: string[] = [];
-  page.on("response", (r) => {
+  page.on("response", r => {
     if (r.status() === 404) missing.push(r.url());
   });
   await ready(page);
@@ -194,7 +194,7 @@ test("Search opens the shared game first and swiping keeps its address", async (
   for (const slug of ["test-night", "missing"]) expect((await request.get("/g/" + slug)).status()).toBe(404);
 });
 test("failed clips keep Play and retry one size smaller or skip", async ({ page }) => {
-  await page.route("**/360.mp4", (r) => r.abort());
+  await page.route("**/360.mp4", r => r.abort());
   await openApp(page, "/g/test-orbit-hop");
   await button(page, "Back").click();
   await waitForState(current(page).locator(".clip"), "failed");
@@ -292,7 +292,7 @@ test("tabs wait for Enter and search replacements leave Back inside Ruken", asyn
 });
 test("feed, account cards and search controls have no missing destination", async ({ page }) => {
   const missing: string[] = [];
-  page.on("response", (r) => {
+  page.on("response", r => {
     if (r.status() === 404) missing.push(r.url());
   });
   await ready(page, "/g/test-tide-racer");
@@ -322,13 +322,19 @@ test("feed, account cards and search controls have no missing destination", asyn
 });
 
 async function ring(page: Page, shown: boolean) {
-  await expect.poll(() => page.evaluate(() => {
-    const active = document.activeElement!;
-    return [active.matches(":focus-visible"), getComputedStyle(active).outlineStyle !== "none"];
-  })).toEqual([shown, shown]);
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const active = document.activeElement!;
+        return [active.matches(":focus-visible"), getComputedStyle(active).outlineStyle !== "none"];
+      }),
+    )
+    .toEqual([shown, shown]);
 }
 
-test("keyboard and gamepad reach feed controls with rings while pointer clicks and scrolling stay clear", async ({ page }) => {
+test("keyboard and gamepad reach feed controls with rings while pointer clicks and scrolling stay clear", async ({
+  page,
+}) => {
   await plugInPad(page);
   await ready(page);
   await page.keyboard.press(tabKey(page));
@@ -373,7 +379,7 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
   await pressPad(page, PAD.left);
   await expect(button(page, "Play")).toBeFocused();
   await ring(page, true);
-  const play = await stops.evaluateAll((els) => els.findIndex((el) => el === document.activeElement));
+  const play = await stops.evaluateAll(els => els.findIndex(el => el === document.activeElement));
   for (let i = play - 1; i >= 0; i--) {
     await pressPad(page, PAD.left);
     await expect(stops.nth(i)).toBeFocused();
@@ -385,8 +391,8 @@ test("keyboard and gamepad reach feed controls with rings while pointer clicks a
     await expect(stops.nth(i)).toBeFocused();
     await ring(page, true);
   }
-  await page.route("**/api/feed?*", (route) => route.fulfill({ json: { clips: [], next: null } }));
-  await page.locator("[data-moving]").evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
+  await page.route("**/api/feed?*", route => route.fulfill({ json: { clips: [], next: null } }));
+  await page.locator("[data-moving]").evaluate(el => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
   await waitForState(feed(page), "end");
   const primary = button(page, "Play").or(button(page, "Wishlist"));
   await page.keyboard.press("ArrowUp");
@@ -404,9 +410,27 @@ test("feed controls fit short portraits and landscape tablets with browser bars"
   await ready(page);
   await page.evaluate(() => document.fonts.ready);
   for (const [width, height] of [
-    [1024, 640], [1080, 660], [1133, 590], [1024, 768], [768, 560], [844, 390],
-    [1440, 900], [360, 640], [820, 1180], [640, 680], [601, 640],
-    [600, 501], [601, 609], [768, 801], [667, 375], [1100, 600], [1133, 650], [1024, 520], [360, 540], [844, 320], [667, 300],
+    [1024, 640],
+    [1080, 660],
+    [1133, 590],
+    [1024, 768],
+    [768, 560],
+    [844, 390],
+    [1440, 900],
+    [360, 640],
+    [820, 1180],
+    [640, 680],
+    [601, 640],
+    [600, 501],
+    [601, 609],
+    [768, 801],
+    [667, 375],
+    [1100, 600],
+    [1133, 650],
+    [1024, 520],
+    [360, 540],
+    [844, 320],
+    [667, 300],
   ] as const) {
     await test.step(`${width}x${height}`, async () => {
       await page.setViewportSize({ width, height });
@@ -421,8 +445,9 @@ test("feed controls fit short portraits and landscape tablets with browser bars"
       const info = (await page.locator(".info").boundingBox())!;
       const rail = (await page.locator(".rail").boundingBox())!;
       const search = (await button(page, "Search").boundingBox())!;
-      const labels = await page.getByRole("tab").evaluateAll((els) =>
-        els.map((el) => [el.getBoundingClientRect().top, el.scrollWidth <= el.clientWidth]));
+      const labels = await page
+        .getByRole("tab")
+        .evaluateAll(els => els.map(el => [el.getBoundingClientRect().top, el.scrollWidth <= el.clientWidth]));
       expect(labels).toHaveLength(3);
       expect(new Set(labels.map(([top]) => top)).size).toBe(1);
       expect(labels.every(([, fits]) => fits)).toBe(true);
@@ -461,17 +486,22 @@ test("feed controls fit short portraits and landscape tablets with browser bars"
 test("Fresh prefetches across rounds without moving or replacing earlier clips", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   let pages = 0;
-  page.on("response", (response) => {
+  page.on("response", response => {
     if (response.ok() && new URL(response.url()).pathname === "/api/feed") pages++;
   });
   await ready(page);
   const entries = page.locator("[data-entry]");
-  const keys = () => entries.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-entry")));
+  const keys = () => entries.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-entry")));
   let before = await keys();
   // Round zero has every seed exactly once. Other journeys can publish games alongside them.
   const slugs = await entries.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-slug")));
   expect(slugs.filter(slug => slug?.startsWith("test-")).sort()).toEqual([
-    "test-bloom", "test-drift", "test-mossy-maze", "test-orbit-hop", "test-soon", "test-tide-racer",
+    "test-bloom",
+    "test-drift",
+    "test-mossy-maze",
+    "test-orbit-hop",
+    "test-soon",
+    "test-tide-racer",
   ]);
   expect(new Set(slugs).size).toBe(before.length);
   expect(pages).toBe(0);
@@ -491,13 +521,13 @@ test("Fresh prefetches across rounds without moving or replacing earlier clips",
     await expect(page.getByText("That's all for now")).toHaveCount(0);
   }
   expect(pages).toBeGreaterThanOrEqual(2);
-  const ids = await entries.evaluateAll((nodes) => nodes.map((node) => node.getAttribute("data-id")));
+  const ids = await entries.evaluateAll(nodes => nodes.map(node => node.getAttribute("data-id")));
   expect(ids.some((id, i) => id === ids[i - 1])).toBe(false);
 });
 
 test("dismissing the sign-in card by pointer leaves no ring on You", async ({ page, hasTouch }) => {
   await ready(page);
-  const press = (name: string) => hasTouch ? button(page, name).tap() : button(page, name).click();
+  const press = (name: string) => (hasTouch ? button(page, name).tap() : button(page, name).click());
   await press("You");
   await expect(page.getByRole("dialog", { name: "Sign in first" })).toBeVisible();
   await press("Close");
@@ -555,9 +585,13 @@ test("Back restores the visible clip after swiping through a shared game feed", 
   await expect(page).toHaveURL("/g/test-orbit-hop");
   await waitForState(current(page).locator(".clip"), "playing");
   await expect(current(page)).toHaveAttribute("data-entry", entry!);
-  await expect.poll(() => current(page).evaluate(clip => {
-    const pager = clip.parentElement!;
-    return pager.scrollTop / pager.clientHeight;
-  })).toBeCloseTo(1);
+  await expect
+    .poll(() =>
+      current(page).evaluate(clip => {
+        const pager = clip.parentElement!;
+        return pager.scrollTop / pager.clientHeight;
+      }),
+    )
+    .toBeCloseTo(1);
   await expect(current(page)).toBeInViewport({ ratio: 0.99 });
 });

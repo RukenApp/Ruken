@@ -16,7 +16,7 @@ import { catchPostHog } from "../support/stand-ins.ts";
 import { waitForState } from "../support/wait.ts";
 
 const consentNow = async (page: Page) =>
-  (await page.context().cookies()).find((cookie) => cookie.name === "rk_consent")?.value;
+  (await page.context().cookies()).find(cookie => cookie.name === "rk_consent")?.value;
 const breaks = (page: Page) => page.getByRole("switch", { name: new RegExp(legal.cookiePage.breaks.title) });
 const likes = (page: Page) => page.getByRole("switch", { name: new RegExp(legal.cookiePage.likes.title) });
 const choices = (page: Page) => page.getByRole("group", { name: legal.cookiePage.choices.title });
@@ -30,9 +30,9 @@ async function flip(page: Page, which: ReturnType<typeof breaks>): Promise<void>
 
 /** PostHog's own cookies and stored keys (ph_<key>_posthog and the like) left in the browser. */
 async function postHogLeftovers(page: Page): Promise<string[]> {
-  const cookies = (await page.context().cookies()).map((cookie) => cookie.name);
+  const cookies = (await page.context().cookies()).map(cookie => cookie.name);
   const stored = await page.evaluate(() => [...Object.keys(localStorage), ...Object.keys(sessionStorage)]);
-  return [...cookies, ...stored].filter((name) => /^(__)?ph_/.test(name));
+  return [...cookies, ...stored].filter(name => /^(__)?ph_/.test(name));
 }
 
 /** The reading pages stand in the public pages' frame, without the app's menu, at every size. */
@@ -73,7 +73,7 @@ test("a chip on a reading page jumps to its part", async ({ page }) => {
   const heading = page.getByRole("heading", { name: legal.privacy.delete.title });
   await expect(heading).toBeInViewport();
   await expect(heading).toBeFocused();
-  expect(await page.locator("header").evaluate((el) => el.getBoundingClientRect().top)).toBe(0);
+  expect(await page.locator("header").evaluate(el => el.getBoundingClientRect().top)).toBe(0);
   expect(await layoutProblems(page)).toEqual([]);
   await page.evaluate(() => scrollTo(0, 0));
   if (await fold.isVisible()) await fold.click();
@@ -104,8 +104,8 @@ test("a chip lands its part's heading whole on the screen, below the top row", a
     // Read once the page has stopped moving: two frames in a row with the heading in the same place.
     const where = () =>
       heading.evaluate(
-        (el) =>
-          new Promise<{ top: number; bottom: number; under: number; screen: number }>((done) => {
+        el =>
+          new Promise<{ top: number; bottom: number; under: number; screen: number }>(done => {
             let last = Number.NaN;
             const look = () => {
               const box = el.getBoundingClientRect();
@@ -122,7 +122,9 @@ test("a chip lands its part's heading whole on the screen, below the top row", a
       );
     const box = await where();
     // Each jump clears the sticky header.
-    expect(box.top, `${path}: "${part}" starts on the screen, under the top row`).toBeGreaterThanOrEqual(Math.max(0, box.under) - 1);
+    expect(box.top, `${path}: "${part}" starts on the screen, under the top row`).toBeGreaterThanOrEqual(
+      Math.max(0, box.under) - 1,
+    );
     expect(box.bottom, `${path}: "${part}" ends on the screen`).toBeLessThanOrEqual(box.screen);
   }
 });
@@ -150,7 +152,9 @@ test("the Cookies page saves a choice, reads it back, changes it and takes it ba
     const row = await breaks(page).boundingBox();
     expect(saved.x + saved.width).toBeLessThanOrEqual(row?.x ?? 0);
   }
-  expect(await consentNow(page)).toMatch(COVERED_SINCE === null ? /^v2\.\d{4}-\d{2}-\d{2}\.10$/ : /^v3\.\d{4}-\d{2}-\d{2}\.10$/);
+  expect(await consentNow(page)).toMatch(
+    COVERED_SINCE === null ? /^v2\.\d{4}-\d{2}-\d{2}\.10$/ : /^v3\.\d{4}-\d{2}-\d{2}\.10$/,
+  );
   await expect(pageRoot(page)).toHaveAttribute("data-errors", "on");
 
   // Read back: the next visit draws what was saved.
@@ -200,12 +204,21 @@ test("Cookies remembers a saved choice after client navigation", async ({ page }
 });
 
 /** `pretend` is what the page says only because the money here is pretend. Production has none of it, so nothing else may name the company. */
-async function checkDraft(page: Page, copy: typeof legal.terms | typeof legal.privacy, date: Date, pretend: readonly string[] = []) {
+async function checkDraft(
+  page: Page,
+  copy: typeof legal.terms | typeof legal.privacy,
+  date: Date,
+  pretend: readonly string[] = [],
+) {
   await expect(page.getByText(/Coinflow/i)).toHaveText(pretend.filter(line => /Coinflow/i.test(line)));
-  await expect(page.locator("article")).toContainText(/until Ruken launches\. We don't take a card or payment method|until Ruken launches\. You don't give a card or payment method/);
+  await expect(page.locator("article")).toContainText(
+    /until Ruken launches\. We don't take a card or payment method|until Ruken launches\. You don't give a card or payment method/,
+  );
   await waitForState(page.locator(".long-read"), "ready");
   const article = page.getByRole("article");
-  await expect(article.getByText(site.longRead.changed(makeFormat({ language: legal.locale }).date(date)))).toBeVisible();
+  await expect(
+    article.getByText(site.longRead.changed(makeFormat({ language: legal.locale }).date(date))),
+  ).toBeVisible();
   await expect(article.getByText(copy.draft)).toHaveCount(LAWYER_READ ? 0 : 1);
   for (const line of copy.short) await expect(article.locator("#short").getByText(line)).toBeVisible();
   await expect(page.locator("footer")).toBeVisible();
@@ -218,7 +231,9 @@ async function inventory(page: Page) {
   await expect(page.locator("article dd")).toHaveText(items.map(item => item.purpose + " " + item.duration));
 }
 
-test("terms open for anyone, say they are a draft, and lead to the maker agreement and to privacy", async ({ page }) => {
+test("terms open for anyone, say they are a draft, and lead to the maker agreement and to privacy", async ({
+  page,
+}) => {
   await openApp(page, "/terms", "unset");
   await expect(pageRoot(page)).toHaveAttribute("data-consent-notice", "open");
   await openApp(page, "/terms");
@@ -253,10 +268,22 @@ test("sign-up links to the terms and to privacy, and the keyboard alone reaches 
 test("the Privacy page names what marks, follows, sends, reviews and talks keep", async ({ page }) => {
   await openApp(page, "/privacy");
   const article = page.getByRole("article");
-  for (const phrase of ["Like, Save or Repost", "More or less like this", "Makers and games you follow",
-    "follow you back", "who sent which game to whom", "we never tell the sender", "stars and words",
-    "talks and replies with your name", "reports made on yours", "We keep the id for a day.",
-    "playtest", "GitHub", "report a maker's page"]) await expect(article).toContainText(phrase);
+  for (const phrase of [
+    "Like, Save or Repost",
+    "More or less like this",
+    "Makers and games you follow",
+    "follow you back",
+    "who sent which game to whom",
+    "we never tell the sender",
+    "stars and words",
+    "talks and replies with your name",
+    "reports made on yours",
+    "We keep the id for a day.",
+    "playtest",
+    "GitHub",
+    "report a maker's page",
+  ])
+    await expect(article).toContainText(phrase);
 });
 
 test("Privacy explains member pages, friend activity and limits", async ({ page }) => {
@@ -274,7 +301,8 @@ test("Privacy explains member pages, friend activity and limits", async ({ page 
     "Signed-out visitors can still see public adult pages",
     "mute the person once the report goes through",
     "We clear blocks, mutes and restrictions in both directions",
-  ]) await expect(article.getByText(phrase)).toBeVisible();
+  ])
+    await expect(article.getByText(phrase)).toBeVisible();
 });
 
 test("Privacy explains inbox activity, maker questions and report decisions", async ({ page }) => {
@@ -284,7 +312,8 @@ test("Privacy explains inbox activity, maker questions and report decisions", as
     "Your inbox. We work out your inbox from things already on Ruken: answers to you, likes, follows, and games you follow or wishlisted. We keep when you last looked and which kinds you asked us to flag.",
     "Questions to a maker. When you ask a maker for help, the maker's team can read your question and what you write after it. Ruken staff read it only if you or the maker reports a message. Then they see that message and the ones before it. We delete it when you delete your account.",
     "Reports. When you report something, we keep a note of what we decided for 90 days so we can tell you. We never tell anyone who made a report.",
-  ]) await expect(article).toContainText(line);
+  ])
+    await expect(article).toContainText(line);
 });
 
 test("the Cookies page lists every cookie and keeps a changed switch", async ({ page }) => {

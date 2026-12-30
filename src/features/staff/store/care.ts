@@ -20,25 +20,64 @@ const thingOf = (thingId: string) => {
 
 /** What they put up, as it is now. Null once it was deleted, or while only the Owner may see it. */
 async function postNow({ kind, id }: ReturnType<typeof thingOf>, seenAt: Date) {
-  const db = prisma(), post = await postOf(db, kind, id);
-  if (!post || post.lockedAt || await waitsForCase({ kind, thingId: id }, db) || isPost(kind) && await wordsLocked({ kind, id }, db)) return null;
+  const db = prisma(),
+    post = await postOf(db, kind, id);
+  if (
+    !post ||
+    post.lockedAt ||
+    (await waitsForCase({ kind, thingId: id }, db)) ||
+    (isPost(kind) && (await wordsLocked({ kind, id }, db)))
+  )
+    return null;
   // The file of a picture that was refused is gone, and a locked one is the Owner's.
-  if (isPicture(kind) && !await db.mediaCheck.count({ where: { id, state: { not: "refused" } } })) return null;
-  const { wrote, place: { game, answers, address }, changedAt, hiddenAt } = post;
-  return { words: isPicture(kind) ? null : wrote, picture: isPicture(kind) ? "/media/" + wrote : null, game, to: answers, address,
-    version: changedAt.toISOString(), up: !hiddenAt, changed: changedAt > seenAt };
+  if (isPicture(kind) && !(await db.mediaCheck.count({ where: { id, state: { not: "refused" } } }))) return null;
+  const {
+    wrote,
+    place: { game, answers, address },
+    changedAt,
+    hiddenAt,
+  } = post;
+  return {
+    words: isPicture(kind) ? null : wrote,
+    picture: isPicture(kind) ? "/media/" + wrote : null,
+    game,
+    to: answers,
+    address,
+    version: changedAt.toISOString(),
+    up: !hiddenAt,
+    changed: changedAt > seenAt,
+  };
 }
 
 /** The cards that wait, the longest first, and whether there are more than fit. */
 export async function careCards() {
-  const all = await waitingCare(), cards = [];
+  const all = await waitingCare(),
+    cards = [];
   for (const { id, thingId, personId, at } of all.slice(0, MOST_POSTS)) {
-    const thing = thingOf(thingId), post = await postNow(thing, at);
-    const person = await prisma().user.findUnique({ where: { id: personId }, select: { name: true, countryCode: true, makerPage: { select: { handle: true } } } });
-    const wrote = await prisma().aiFlag.findFirst({ where: { personId, kind: "care", decision: "wrote" }, orderBy: { decidedAt: "desc" }, select: { decidedAt: true } });
+    const thing = thingOf(thingId),
+      post = await postNow(thing, at);
+    const person = await prisma().user.findUnique({
+      where: { id: personId },
+      select: { name: true, countryCode: true, makerPage: { select: { handle: true } } },
+    });
+    const wrote = await prisma().aiFlag.findFirst({
+      where: { personId, kind: "care", decision: "wrote" },
+      orderBy: { decidedAt: "desc" },
+      select: { decidedAt: true },
+    });
     // An account can go while this is read.
-    if (person) cards.push({ id, personId, at, name: person.name, kind: thing.kind, thingId: thing.id, country: person.countryCode, wroteAt: wrote?.decidedAt ?? null,
-      post: post && { ...post, address: post.address || (person.makerPage ? "/@" + person.makerPage.handle : null) } });
+    if (person)
+      cards.push({
+        id,
+        personId,
+        at,
+        name: person.name,
+        kind: thing.kind,
+        thingId: thing.id,
+        country: person.countryCode,
+        wroteAt: wrote?.decidedAt ?? null,
+        post: post && { ...post, address: post.address || (person.makerPage ? "/@" + person.makerPage.handle : null) },
+      });
   }
   return { cards, more: all.length > MOST_POSTS };
 }
@@ -47,20 +86,32 @@ export async function careCards() {
  * A person's answer to one card. `wrote` sends the message: this row is what the inbox shows it from, so it is sent once. `left` says that
  * nobody has to write. Neither counts as a call on the post, and our AI goes on asking about it as before.
  */
-export const answerCare = (id: string, by: Decider, answer: "wrote" | "left", at: Date) => prisma().$transaction(async (tx): Promise<"done" | "own" | "gone"> => {
-  await tx.$queryRaw`SELECT id FROM "AiFlag" WHERE id = ${id} FOR UPDATE`;
-  const card = await tx.aiFlag.findFirst({ where: { id, kind: "care", decidedAt: null }, select: { thingId: true, personId: true } });
-  if (!card) return "gone";
-  const press = await decided(tx, by, { writer: card.personId, reporters: [] });
-  if (!press) return "own";
-  await tx.aiFlag.update({ where: { id }, data: { decision: answer, decidedAt: at, decidedById: press.actorId } });
-  const thing = thingOf(card.thingId), [action, subjectKind, subjectId] = answer === "wrote" ? ["held.care_write", "account", card.personId] : ["held.care_leave", thing.kind, thing.id];
-  await appendRecord(tx, { actor: "person", ...press, at, action, room: "held", subjectKind, subjectId });
-  return "done";
-});
+export const answerCare = (id: string, by: Decider, answer: "wrote" | "left", at: Date) =>
+  prisma().$transaction(async (tx): Promise<"done" | "own" | "gone"> => {
+    await tx.$queryRaw`SELECT id FROM "AiFlag" WHERE id = ${id} FOR UPDATE`;
+    const card = await tx.aiFlag.findFirst({
+      where: { id, kind: "care", decidedAt: null },
+      select: { thingId: true, personId: true },
+    });
+    if (!card) return "gone";
+    const press = await decided(tx, by, { writer: card.personId, reporters: [] });
+    if (!press) return "own";
+    await tx.aiFlag.update({ where: { id }, data: { decision: answer, decidedAt: at, decidedById: press.actorId } });
+    const thing = thingOf(card.thingId),
+      [action, subjectKind, subjectId] =
+        answer === "wrote" ? ["held.care_write", "account", card.personId] : ["held.care_leave", thing.kind, thing.id];
+    await appendRecord(tx, { actor: "person", ...press, at, action, room: "held", subjectKind, subjectId });
+    return "done";
+  });
 
 /** Whose card this is, while it waits. */
-export const careFor = async (id: string) => (await prisma().aiFlag.findFirst({ where: { id, kind: "care", decidedAt: null }, select: { personId: true } }))?.personId;
+export const careFor = async (id: string) =>
+  (await prisma().aiFlag.findFirst({ where: { id, kind: "care", decidedAt: null }, select: { personId: true } }))
+    ?.personId;
 /** Their phone number and where they live, for a call to 911. The line that says why is written first, as on their account page. */
-export const careDetails = (personId: string, by: Presser, why: string) => underWhy(personId, by, { why, detail: { why: "danger" } }, async (tx, phone, email) =>
-  ({ phone, email, ...await tx.user.findUniqueOrThrow({ where: { id: personId }, select: { countryCode: true, regionCode: true } }) }));
+export const careDetails = (personId: string, by: Presser, why: string) =>
+  underWhy(personId, by, { why, detail: { why: "danger" } }, async (tx, phone, email) => ({
+    phone,
+    email,
+    ...(await tx.user.findUniqueOrThrow({ where: { id: personId }, select: { countryCode: true, regionCode: true } })),
+  }));

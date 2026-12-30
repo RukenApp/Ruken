@@ -32,7 +32,10 @@ it("measures the real MP4 track, enforces both ends and falls back to a fragment
   expect(clipLength(Buffer.concat([bytes.subarray(0, end), fragment]))?.durationMs).toBe(20000);
 });
 
-const webm = Buffer.from("1a45dfa38018538067ff1549a966922ad7b1830f424044898840cd4c00000000001654ae6b8cae8ae088b0820500ba8202d0", "hex");
+const webm = Buffer.from(
+  "1a45dfa38018538067ff1549a966922ad7b1830f424044898840cd4c00000000001654ae6b8cae8ae088b0820500ba8202d0",
+  "hex",
+);
 
 it("accepts MIME parameters and mixed case without bypassing container checks", () => {
   expect(clipFormat(" Video/WebM ; codecs=vp9", webm)).toBe("webm");
@@ -58,19 +61,40 @@ it("reads PNG, JPEG and WebP headers and refuses small, malformed or oversized i
     "89504e470d0a1a0a0000000d494844520000028000000300",
     "ffd8ffe000041111ffc2000b080300028001011100",
     "524946461600000057454250565038580a000000000000007f0200ff0200",
-  ]) expect(pictureInfo(Buffer.from(hex, "hex"))).toMatchObject({ width: 640, height: 768 });
+  ])
+    expect(pictureInfo(Buffer.from(hex, "hex"))).toMatchObject({ width: 640, height: 768 });
   expect(() => pictureInfo(readFileSync("src/stories/clips/ladder/tall/poster.jpg"))).toThrow("640");
   expect(() => pictureInfo(new Uint8Array(24))).toThrow("PNG");
 });
 
 it("stores no picture or banner over 5 MB, and reads its size where no words can hold a false one", async () => {
-  const files = new MemoryFileStore(), stored: unknown[] = [];
-  const store = (bytes: Uint8Array, banner = false) => storePicture(files, { publicId: "abcdefghij" } as MakerGame, bytes, () => "0123456789abcdef",
-    async row => { stored.push(row); }, banner);
+  const files = new MemoryFileStore(),
+    stored: unknown[] = [];
+  const store = (bytes: Uint8Array, banner = false) =>
+    storePicture(
+      files,
+      { publicId: "abcdefghij" } as MakerGame,
+      bytes,
+      () => "0123456789abcdef",
+      async row => {
+        stored.push(row);
+      },
+      banner,
+    );
   for (const banner of [false, true]) await expect(store(new Uint8Array(5_000_001), banner)).rejects.toThrow("5 MB");
   // A mark that isn't a part, and then a comment with a second size in it.
-  const says = (width: number, height: number, real: { width: number; height: number }) => jpegFile({ ...real, before: [JFIF, [0xff, 0xd0, 0, 8],
-    segment(0xfe, join([1, 2], segment(0xc0, [8, height >> 8, height & 255, width >> 8, width & 255, 1, 1, 0x11, 0])))] });
+  const says = (width: number, height: number, real: { width: number; height: number }) =>
+    jpegFile({
+      ...real,
+      before: [
+        JFIF,
+        [0xff, 0xd0, 0, 8],
+        segment(
+          0xfe,
+          join([1, 2], segment(0xc0, [8, height >> 8, height & 255, width >> 8, width & 255, 1, 1, 0x11, 0])),
+        ),
+      ],
+    });
   await expect(store(says(1280, 720, { width: 100, height: 100 }))).rejects.toThrow("640");
   await expect(store(says(1280, 720, { width: 640, height: 640 }), true)).rejects.toThrow("1200");
   expect(stored).toEqual([]);
@@ -79,13 +103,14 @@ it("stores no picture or banner over 5 MB, and reads its size where no words can
 });
 
 it("refuses absent or excessive lengths without consuming either upload body", async () => {
-  for (const limit of [5_000_000, 30_000_000]) for (const status of [411, 413]) {
-    const headers = new Headers();
-    if (status === 413) headers.set("content-length", String(limit + 1));
-    const request = new Request("https://ruken.test", { method: "POST", headers, body: "x" });
-    await expect(uploadBytes(request, limit, () => "large")).rejects.toMatchObject({ status });
-    expect(request.bodyUsed).toBe(false);
-  }
+  for (const limit of [5_000_000, 30_000_000])
+    for (const status of [411, 413]) {
+      const headers = new Headers();
+      if (status === 413) headers.set("content-length", String(limit + 1));
+      const request = new Request("https://ruken.test", { method: "POST", headers, body: "x" });
+      await expect(uploadBytes(request, limit, () => "large")).rejects.toMatchObject({ status });
+      expect(request.bodyUsed).toBe(false);
+    }
 });
 
 it("hides the encoder job without the bearer secret", async () => {

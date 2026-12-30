@@ -11,7 +11,8 @@ import { pickSiteWords } from "../../../src/lib/words/site/index.ts";
 import { load } from "../../../src/routes/(public)/+layout.server.ts";
 
 it("says a person looks at every game for as long as ruken.io's AI is off", () => {
-  const [, live] = /\bai: production\s*\?\s*\{ decisions: (\w+)\(/.exec(readFileSync("src/lib/server/root.ts", "utf8")) ?? [];
+  const [, live] =
+    /\bai: production\s*\?\s*\{ decisions: (\w+)\(/.exec(readFileSync("src/lib/server/root.ts", "utf8")) ?? [];
   expect(live, "root.ts names ruken.io's AI").toBeString();
   expect(aiLooksFirst).toBe(live !== "createOffDecisions");
 });
@@ -37,13 +38,24 @@ it("draws on the server, with the way in for a visitor and the way back for a me
   Object.assign(globalThis, { framePage: shown });
   const state = {
     name: "app-state",
-    resolveId: (id: string) => id === "$app/state" ? "\0app-state" : undefined,
-    load: (id: string) => id === "\0app-state" ? "export const page = globalThis.framePage;" : undefined,
+    resolveId: (id: string) => (id === "$app/state" ? "\0app-state" : undefined),
+    load: (id: string) => (id === "\0app-state" ? "export const page = globalThis.framePage;" : undefined),
   };
-  const app = await createServer({ root, configFile: false, logLevel: "silent", plugins: [state, svelte()], server: { middlewareMode: true, hmr: false }, appType: "custom" });
+  const app = await createServer({
+    root,
+    configFile: false,
+    logLevel: "silent",
+    plugins: [state, svelte()],
+    server: { middlewareMode: true, hmr: false },
+    appType: "custom",
+  });
   try {
     const { render } = (await app.ssrLoadModule("svelte/server")) as typeof import("svelte/server");
-    const Frame = ((await app.ssrLoadModule("/src/features/pages/frame/PublicFrame.svelte")) as { default: Component<Record<string, unknown>> }).default;
+    const Frame = (
+      (await app.ssrLoadModule("/src/features/pages/frame/PublicFrame.svelte")) as {
+        default: Component<Record<string, unknown>>;
+      }
+    ).default;
     const draw = (signedIn: boolean) => render(Frame, { props: { path: "/about", signedIn, children: () => {} } }).body;
     expect(draw(false)).toContain('href="/sign-in?next=%2Fabout"');
     expect(draw(false)).toContain('href="/cookies"');

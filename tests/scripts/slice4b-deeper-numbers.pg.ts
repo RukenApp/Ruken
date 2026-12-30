@@ -8,7 +8,9 @@ import { audit, fingerprint, oneByOne, statementsOf, undone, whole } from "../su
 
 const database = process.env.TEST_DATABASE_URL;
 if (!database) throw new Error("TEST_DATABASE_URL is required");
-const folders = readdirSync("prisma/migrations").filter(folder => /^\d/.test(folder)).sort();
+const folders = readdirSync("prisma/migrations")
+  .filter(folder => /^\d/.test(folder))
+  .sort();
 const sql = (folder: string) => readFileSync(`prisma/migrations/${folder}/migration.sql`, "utf8");
 /** Found by name, so a new date changes nothing here. */
 const unit = folders.find(folder => folder.endsWith("_slice4b_deeper_numbers"))!;
@@ -41,20 +43,32 @@ const existing = `
 `;
 const CLIP = "upright-0123456789abcdef";
 const came = (play = "play-player") => `INSERT INTO "PlayCame" VALUES ('${play}','feed','phone');`;
-const day = (game = "g", clip = CLIP, shown = 1) => `INSERT INTO "ClipDay" ("gameId",clip,day,shown) VALUES ('${game}','${clip}','2026-12-27',${shown});`;
+const day = (game = "g", clip = CLIP, shown = 1) =>
+  `INSERT INTO "ClipDay" ("gameId",clip,day,shown) VALUES ('${game}','${clip}','2026-12-27',${shown});`;
 const TABLES = ["PlayCame", "ClipDay"];
 
 it("only creates, and its rollback locks, checks and then drops", () => {
   expect(() => audit(sql(unit))).not.toThrow();
   const statements = statementsOf(rollback);
-  expect(statements.filter(statement => !statement.startsWith("DO $$"))).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'",
-    'LOCK TABLE "PlayCame", "ClipDay" IN ACCESS EXCLUSIVE MODE', 'DROP TABLE "PlayCame"', 'DROP TABLE "ClipDay"', 'DROP TYPE "CameFrom"', 'DROP TYPE "PlayedOn"', "COMMIT"]);
+  expect(statements.filter(statement => !statement.startsWith("DO $$"))).toEqual([
+    "BEGIN",
+    "SET LOCAL lock_timeout = '5s'",
+    'LOCK TABLE "PlayCame", "ClipDay" IN ACCESS EXCLUSIVE MODE',
+    'DROP TABLE "PlayCame"',
+    'DROP TABLE "ClipDay"',
+    'DROP TYPE "CameFrom"',
+    'DROP TYPE "PlayedOn"',
+    "COMMIT",
+  ]);
   expect(statements[3]).toStartWith("DO $$");
 });
 
 it("adds two tables and their two lists and nothing else, refuses to drop a row, restores an empty database exactly and applies again", async () => {
-  const name = `ruken_slice4b_numbers_${crypto.randomUUID().replaceAll("-", "")}`, address = new URL("/" + name, database).href;
-  const admin = new pg.Client({ connectionString: database }), db = new pg.Client({ connectionString: address }), second = new pg.Client({ connectionString: address });
+  const name = `ruken_slice4b_numbers_${crypto.randomUUID().replaceAll("-", "")}`,
+    address = new URL("/" + name, database).href;
+  const admin = new pg.Client({ connectionString: database }),
+    db = new pg.Client({ connectionString: address }),
+    second = new pg.Client({ connectionString: address });
   await admin.connect();
   try {
     await admin.query(`CREATE DATABASE "${name}"`);
@@ -74,21 +88,34 @@ it("adds two tables and their two lists and nothing else, refuses to drop a row,
 
     // Two tables more, and every older one is as it was.
     const forward = await whole(db);
-    expect(forward.tables.map(table => table.tablename as string).sort()).toEqual([...before.tables.map(table => table.tablename as string), ...TABLES].sort());
+    expect(forward.tables.map(table => table.tablename as string).sort()).toEqual(
+      [...before.tables.map(table => table.tablename as string), ...TABLES].sort(),
+    );
     expect(forward.functions).toEqual(before.functions);
     expect(await fingerprint(db, TABLES)).toEqual(before.tables);
 
     // A play and a clip's day have one row or none. Neither row lets its play or game go, and a clip is only ever a file's name.
     await undone(db, came() + day());
-    for (const [bad, constraint] of [[came() + came(), "PlayCame_pkey"], [came("nobody"), "PlayCame_sessionId_fkey"], [day() + day(), "ClipDay_pkey"], [day("nobody"), "ClipDay_gameId_fkey"],
-      [day("g", "moss"), "ClipDay_clip_check"], [day("g", CLIP, -1), "ClipDay_counts_check"]] as const)
+    for (const [bad, constraint] of [
+      [came() + came(), "PlayCame_pkey"],
+      [came("nobody"), "PlayCame_sessionId_fkey"],
+      [day() + day(), "ClipDay_pkey"],
+      [day("nobody"), "ClipDay_gameId_fkey"],
+      [day("g", "moss"), "ClipDay_clip_check"],
+      [day("g", CLIP, -1), "ClipDay_counts_check"],
+    ] as const)
       await expect(undone(db, bad), bad).rejects.toMatchObject({ constraint });
-    const { rows } = await db.query(`SELECT confdeltype FROM pg_constraint WHERE conname IN ('PlayCame_sessionId_fkey','ClipDay_gameId_fkey')`);
+    const { rows } = await db.query(
+      `SELECT confdeltype FROM pg_constraint WHERE conname IN ('PlayCame_sessionId_fkey','ClipDay_gameId_fkey')`,
+    );
     expect(rows).toEqual([{ confdeltype: "r" }, { confdeltype: "r" }]);
     await undone(db, came() + day() + olderWrites("older"));
 
     // The rollback refuses a row, as one query and as `psql -f` sends it.
-    for (const [table, row] of [["PlayCame", came()], ["ClipDay", day()]] as const) {
+    for (const [table, row] of [
+      ["PlayCame", came()],
+      ["ClipDay", day()],
+    ] as const) {
       await db.query(row);
       const populated = await whole(db);
       await expect(undone(db, rollback)).rejects.toThrow(`slice4b rollback refused: "${table}" holds rows`);
@@ -109,9 +136,13 @@ it("adds two tables and their two lists and nothing else, refuses to drop a row,
     await db.query(sql(unit));
     expect(await whole(db)).toEqual(forward);
     for (const folder of folders) if (folder > unit) await db.query(sql(folder));
-    execFileSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"], {
-      env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: address, DIRECT_DATABASE_URL: address },
-    });
+    execFileSync(
+      "pnpm",
+      ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"],
+      {
+        env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: address, DIRECT_DATABASE_URL: address },
+      },
+    );
   } finally {
     await Promise.allSettled([db.end(), second.end()]);
     await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);

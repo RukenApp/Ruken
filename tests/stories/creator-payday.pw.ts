@@ -5,7 +5,9 @@ import { padReachesEverything, plugInPad } from "../support/pad.ts";
 import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
 for (const name of ["Payday creators", "WhoCanBePaid held creator pay", "StudioInbox creator money"]) {
   const story = Object.values(entries).find(row => row.type === "story" && row.name === name);
   for (const { viewport } of Object.values(LAYOUTS)) {

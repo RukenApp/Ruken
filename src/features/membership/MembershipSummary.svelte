@@ -19,15 +19,42 @@
 </aside>
 
 <style>
-  aside { display: grid; gap: var(--space-4); }
-  div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--space-2); align-items: center; }
-  .total { border-top: var(--line) solid var(--wash); padding-top: var(--space-2); }
-  strong { font: var(--weight-text) var(--title-md)/1 var(--font-display); }
-  p { color: var(--sage); }
+  aside {
+    display: grid;
+    gap: var(--space-4);
+  }
+  div {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: var(--space-2);
+    align-items: center;
+  }
+  .total {
+    border-top: var(--line) solid var(--wash);
+    padding-top: var(--space-2);
+  }
+  strong {
+    font: var(--weight-text) var(--title-md)/1 var(--font-display);
+  }
+  p {
+    color: var(--sage);
+  }
   @media (max-width: 37.5rem), (max-height: 31.25rem) {
-    aside :global(.wall), aside > p, aside :global(.tile header) { display: none; }
-    aside :global(.tile) { padding-block: var(--space-3); }
-    aside :global(.tile .body) { gap: var(--space-1); }
-    .total { border: 0; padding: 0; }
+    aside :global(.wall),
+    aside > p,
+    aside :global(.tile header) {
+      display: none;
+    }
+    aside :global(.tile) {
+      padding-block: var(--space-3);
+    }
+    aside :global(.tile .body) {
+      gap: var(--space-1);
+    }
+    .total {
+      border: 0;
+      padding: 0;
+    }
   }
 </style>

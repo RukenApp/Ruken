@@ -17,9 +17,53 @@
   import { giveFocus } from "../../lib/ui/give-focus.ts";
   import { gapIn, together } from "../../lib/words/together.ts";
 
-  let { settings, eventsOf, games = 0, gamesLabel, fromPeople = false, membershipLabel, membershipValue, peopleLabel, peopleValue, friendsLabel, textsLabel, textsValue, emailsLabel, emailsValue, videoLabel, videoValue, section, kept = false, visit = (path: string) => location.assign(path), sample, lastPay, deleteReady = true }: {
-    settings: Settings; /** Whose events a no deletes, as the page has it. */ eventsOf?: string | null; games?: number; gamesLabel?: string; fromPeople?: boolean; membershipLabel?: string; membershipValue?: string; peopleLabel?: string; peopleValue?: string; friendsLabel?: string; textsLabel?: string; textsValue?: string; emailsLabel?: string; emailsValue?: string; videoLabel?: string; videoValue?: string; visit?: (path: string) => void; section?: Section; kept?: boolean; sample?: "phone" | "email" | "confirm" | "ask";
-    /** For someone who is owed money, on the delete card and while the 14 days run: when it goes and what is paid first, in place of the first line. */ lastPay?: Snippet<[day: string]>;
+  let {
+    settings,
+    eventsOf,
+    games = 0,
+    gamesLabel,
+    fromPeople = false,
+    membershipLabel,
+    membershipValue,
+    peopleLabel,
+    peopleValue,
+    friendsLabel,
+    textsLabel,
+    textsValue,
+    emailsLabel,
+    emailsValue,
+    videoLabel,
+    videoValue,
+    section,
+    kept = false,
+    visit = (path: string) => location.assign(path),
+    sample,
+    lastPay,
+    deleteReady = true,
+  }: {
+    settings: Settings;
+    /** Whose events a no deletes, as the page has it. */ eventsOf?: string | null;
+    games?: number;
+    gamesLabel?: string;
+    fromPeople?: boolean;
+    membershipLabel?: string;
+    membershipValue?: string;
+    peopleLabel?: string;
+    peopleValue?: string;
+    friendsLabel?: string;
+    textsLabel?: string;
+    textsValue?: string;
+    emailsLabel?: string;
+    emailsValue?: string;
+    videoLabel?: string;
+    videoValue?: string;
+    visit?: (path: string) => void;
+    section?: Section;
+    kept?: boolean;
+    sample?: "phone" | "email" | "confirm" | "ask";
+    /** For someone who is owed money, on the delete card and while the 14 days run: when it goes and what is paid first, in place of the first line. */ lastPay?: Snippet<
+      [day: string]
+    >;
     deleteReady?: boolean;
   } = $props();
   let peopleRow = $state<HTMLDivElement>();
@@ -28,12 +72,16 @@
   });
   const words = getWords();
   const w = words.settings;
-  const date = $derived(new Intl.DateTimeFormat(words.locale, { day: "numeric", month: "long", timeZone: "America/Chicago" }).format(settings.date));
+  const date = $derived(
+    new Intl.DateTimeFormat(words.locale, { day: "numeric", month: "long", timeZone: "America/Chicago" }).format(
+      settings.date,
+    ),
+  );
   let language = $state(untrack(() => section === "language"));
-  const onlanguage = () => language = true;
+  const onlanguage = () => (language = true);
   const onback = () => visit("/settings");
   const onclose = () => visit("/feed");
-  const navigate = (path: string) => settings.deleting ? undefined : () => visit(path);
+  const navigate = (path: string) => (settings.deleting ? undefined : () => visit(path));
   let errors = $state(untrack(() => settings.consent.errors));
   // Save answers both switches, so a yes the cookie card still has to ask about starts off here, as it does there.
   let analytics = $state(untrack(() => settings.consent.analytics && settings.consent.answered !== false));
@@ -47,7 +95,9 @@
     failure = "";
     signedOut = false;
   });
-  const status = $derived(busy ? "saving" : failure ? "failed" : settings.deleting ? "deleting" : kept ? "saved" : "rest");
+  const status = $derived(
+    busy ? "saving" : failure ? "failed" : settings.deleting ? "deleting" : kept ? "saved" : "rest",
+  );
 
   const deleteBlocked = $derived(section === "delete" && !deleteReady);
   async function save() {
@@ -55,7 +105,10 @@
     busy = true;
     try {
       if (section === "cookies") {
-        document.cookie = consentCookie(consentValue({ errors, analytics }, new Date()), location.protocol === "https:");
+        document.cookie = consentCookie(
+          consentValue({ errors, analytics }, new Date()),
+          location.protocol === "https:",
+        );
         const saved = readConsent(undefined, document.cookie);
         if (saved.day && saved.errors === errors && saved.analytics === analytics) {
           const how = analytics ? "gone" : await forgetEvents(eventsOf);
@@ -67,11 +120,17 @@
       } else {
         const result = await change("delete");
         if (result.outcome === "deleting") return onback();
-        if (result.outcome === "staff") { failure = w.staff; return; }
+        if (result.outcome === "staff") {
+          failure = w.staff;
+          return;
+        }
       }
       failure = words.common.didntSave;
-    } catch { failure = words.gettingIn.noconn; }
-    finally { busy = false; }
+    } catch {
+      failure = words.gettingIn.noconn;
+    } finally {
+      busy = false;
+    }
   }
 </script>
 
@@ -79,28 +138,47 @@
   <Card open look="solid" title={words.feed.settings} {onclose} {onlanguage}>
     <div data-state={status} data-settings="settings" class="list">
       {#if settings.deleting}
-        <div role="status" class="banner">{#if lastPay}{@render lastPay(date)}{:else}<strong>{w.goes(date)}</strong>{gapIn(words.locale)}{w.until}{/if}</div>
+        <div role="status" class="banner">
+          {#if lastPay}{@render lastPay(date)}{:else}<strong>{w.goes(date)}</strong>{gapIn(words.locale)}{w.until}{/if}
+        </div>
       {:else if kept}<p role="status">{w.kept}</p>{/if}
       <div class="rows">
         <Row title={w.name} value={settings.name} onclick={navigate("/settings/name")} />
-        <Row title={w.phone} value={settings.ending ? "•••• " + settings.ending : w.add} onclick={navigate("/settings/phone")} />
+        <Row
+          title={w.phone}
+          value={settings.ending ? "•••• " + settings.ending : w.add}
+          onclick={navigate("/settings/phone")}
+        />
         <Row title={words.field.email} value={settings.email || w.add} onclick={navigate("/settings/email")} />
         <Row title={words.gettingIn.password} onclick={navigate("/settings/password")} />
         <Row title={w.devices} value={w.places(settings.count)} onclick={navigate("/settings/devices")} />
         <Row title={words.languageCard.title} value={words.language.name} onclick={navigate("/settings/language")} />
-        <Row title={words.cookies.title} value={w.cookies(Number(errors) + Number(analytics))} onclick={navigate("/settings/cookies")} />
-        {#if membershipLabel}<Row title={membershipLabel} value={membershipValue} onclick={navigate("/settings/membership")} />{/if}
+        <Row
+          title={words.cookies.title}
+          value={w.cookies(Number(errors) + Number(analytics))}
+          onclick={navigate("/settings/cookies")}
+        />
+        {#if membershipLabel}<Row
+            title={membershipLabel}
+            value={membershipValue}
+            onclick={navigate("/settings/membership")}
+          />{/if}
         {#if textsLabel}<Row title={textsLabel} value={textsValue} onclick={navigate("/settings/texts")} />{/if}
         {#if emailsLabel}<Row title={emailsLabel} value={emailsValue} onclick={navigate("/settings/emails")} />{/if}
         {#if settings.teen}<Row title={w.feed} onclick={navigate("/settings/feed")} />{/if}
         {#if friendsLabel}<Row title={friendsLabel} onclick={navigate("/settings/friends")} />{/if}
         {#if peopleLabel}
-          <div bind:this={peopleRow}><Row title={peopleLabel} value={peopleValue} onclick={navigate("/settings/people")} /></div>
+          <div bind:this={peopleRow}>
+            <Row title={peopleLabel} value={peopleValue} onclick={navigate("/settings/people")} />
+          </div>
         {/if}
         {#if videoLabel}<Row title={videoLabel} value={videoValue} onclick={navigate("/settings/video")} />{/if}
         {#if !settings.deleting && gamesLabel}
-          <Row title={gamesLabel} value={games ? String(games) : undefined}
-            onclick={navigate(games ? "/make" : "/studio")} />
+          <Row
+            title={gamesLabel}
+            value={games ? String(games) : undefined}
+            onclick={navigate(games ? "/make" : "/studio")}
+          />
         {/if}
       </div>
       <div class="rows">
@@ -112,7 +190,7 @@
     </div>
     {#snippet actions()}
       {#if settings.deleting}
-        <form method="post" action="?/keep" onsubmit={() => busy = true}>
+        <form method="post" action="?/keep" onsubmit={() => (busy = true)}>
           <Button type="submit" wide state={busy ? "busy" : "rest"}>{w.keep}</Button>
         </form>
       {:else}
@@ -126,7 +204,14 @@
 {:else if section === "devices" && settings.devices}
   <DevicesCard devices={settings.devices} {onback} {onclose} {onlanguage} />
 {:else if section === "cookies" || section === "delete"}
-  <Card open look="solid" title={section === "cookies" ? words.cookies.title : w.question} {onback} {onclose} {onlanguage}>
+  <Card
+    open
+    look="solid"
+    title={section === "cookies" ? words.cookies.title : w.question}
+    {onback}
+    {onclose}
+    {onlanguage}
+  >
     <div class="details" data-state={status} data-settings={section}>
       {#if section === "cookies"}
         <p>{words.cookies.line}</p>
@@ -144,8 +229,15 @@
     </div>
     {#snippet actions()}
       <div class="pair">
-        <Button wide variant={section === "delete" ? "danger" : "main"} state={busy ? "busy" : deleteBlocked ? "disabled" : "rest"}
-          busyWord={words.common.saving} onclick={signedOut ? () => visit("/sign-in?next=/settings/cookies") : save}>{section === "delete" ? w.delete : signedOut ? words.common.signIn : words.cookies.save}</Button>
+        <Button
+          wide
+          variant={section === "delete" ? "danger" : "main"}
+          state={busy ? "busy" : deleteBlocked ? "disabled" : "rest"}
+          busyWord={words.common.saving}
+          onclick={signedOut ? () => visit("/sign-in?next=/settings/cookies") : save}
+        >
+          {section === "delete" ? w.delete : signedOut ? words.common.signIn : words.cookies.save}
+        </Button>
         {#if section === "delete"}<Button wide variant="quiet" onclick={onback}>{w.keep}</Button>{/if}
       </div>
     {/snippet}
@@ -153,38 +245,117 @@
 {:else if section !== "language" && section !== "devices" && section !== "membership" && section !== "video" && section !== "people" && section !== "friends" && section !== "texts" && section !== "emails"}
   <AccountFields {settings} {section} {sample} {onback} {onclose} {onlanguage} />
 {/if}
-<LanguagePicker solid bind:open={language} onclose={() => { if (section === "language") onback(); }} />
+<LanguagePicker
+  solid
+  bind:open={language}
+  onclose={() => {
+    if (section === "language") onback();
+  }}
+/>
 
 <style>
-  .list { display: grid; gap: var(--space-3); }
-  .rows, .banner { background: var(--felt-raised); border-radius: var(--radius-box); }
-  .rows { overflow: hidden; }
-  .rows :global(.row) { min-height: var(--row-dense); padding: var(--space-2) var(--space-4); border-radius: var(--radius-none); }
-  .rows :global(.value) { flex: 0 1 auto; max-width: 48%; overflow: hidden; text-overflow: ellipsis; }
-  .rows :global(.words) { min-width: min-content; }
-  .rows :global(.title) { overflow-wrap: break-word; line-height: var(--line-tight); }
-  .rows > :global(.row:first-child) { border-top: 0; }
-  .rows > div { display: contents; }
-  .banner { padding: var(--space-3); color: var(--sage); }
-  .banner strong { display: block; color: var(--coral); font-size: var(--text-lg); }
-  .details, .pair { display: grid; gap: var(--space-2); }
-  .out { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; }
-  .out :global(.button) { padding: 0 var(--space-2); line-height: var(--line-tight); }
+  .list {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .rows,
+  .banner {
+    background: var(--felt-raised);
+    border-radius: var(--radius-box);
+  }
+  .rows {
+    overflow: hidden;
+  }
+  .rows :global(.row) {
+    min-height: var(--row-dense);
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-none);
+  }
+  .rows :global(.value) {
+    flex: 0 1 auto;
+    max-width: 48%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .rows :global(.words) {
+    min-width: min-content;
+  }
+  .rows :global(.title) {
+    overflow-wrap: break-word;
+    line-height: var(--line-tight);
+  }
+  .rows > :global(.row:first-child) {
+    border-top: 0;
+  }
+  .rows > div {
+    display: contents;
+  }
+  .banner {
+    padding: var(--space-3);
+    color: var(--sage);
+  }
+  .banner strong {
+    display: block;
+    color: var(--coral);
+    font-size: var(--text-lg);
+  }
+  .details,
+  .pair {
+    display: grid;
+    gap: var(--space-2);
+  }
+  .out {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+  }
+  .out :global(.button) {
+    padding: 0 var(--space-2);
+    line-height: var(--line-tight);
+  }
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    .out { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
-    .out :global(.remove) { font-size: var(--text-md); }
+    .out {
+      grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    }
+    .out :global(.remove) {
+      font-size: var(--text-md);
+    }
   }
   /* More rows show at once: two in a line on a computer, three on a sideways phone, which leaves out the values. */
   @media (min-width: 68.75rem) and (min-height: 37.5rem) {
-    .rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-    .rows :global(.row) { gap: var(--space-2); padding: var(--space-2) var(--space-3); border-top: 0; }
+    .rows {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .rows :global(.row) {
+      gap: var(--space-2);
+      padding: var(--space-2) var(--space-3);
+      border-top: 0;
+    }
   }
   @media (orientation: landscape) and (max-height: 31.25rem) {
-    .rows { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-    .rows :global(.row) { min-height: var(--target-small); padding: var(--space-1) var(--space-3); border-top: 0; font-size: var(--text-sm); }
+    .rows {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+    .rows :global(.row) {
+      min-height: var(--target-small);
+      padding: var(--space-1) var(--space-3);
+      border-top: 0;
+      font-size: var(--text-sm);
+    }
     /* No room for the values. A screen reader still reads them. */
-    .rows :global(.row) { position: relative; }
-    .rows :global(.value) { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
-    .pair:has(> :nth-child(2)) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rows :global(.row) {
+      position: relative;
+    }
+    .rows :global(.value) {
+      position: absolute;
+      width: var(--thin-line);
+      height: var(--thin-line);
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .pair:has(> :nth-child(2)) {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 </style>

@@ -8,4 +8,5 @@ export function payer(event: RequestEvent) {
   return maker(event, "private, no-store");
 }
 /** Where those pages go back to: Money, or the Studio for someone Money doesn't open for. Both the delete card and a link of their own can bring them here. */
-export const backOf = async (userId: string) => await moneyOpens(userId) ? "/studio/money" as const : "/studio" as const;
+export const backOf = async (userId: string) =>
+  (await moneyOpens(userId)) ? ("/studio/money" as const) : ("/studio" as const);

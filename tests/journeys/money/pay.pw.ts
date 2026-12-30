@@ -13,15 +13,21 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 const way = (page: Page, step: string) => expect(page.locator("[data-pay-way]")).toHaveAttribute("data-pay-way", step);
 async function payee(page: Page, info: Parameters<typeof player>[1], area: string) {
   const { db, id, password, finish } = await player(page, info, area);
-  return { db, id, password, async finish() {
-    await db.payoutWay.deleteMany({ where: { userId: id } });
-    await db.payoutPerson.deleteMany({ where: { userId: id } });
-    await finish();
-  } };
+  return {
+    db,
+    id,
+    password,
+    async finish() {
+      await db.payoutWay.deleteMany({ where: { userId: id } });
+      await db.payoutPerson.deleteMany({ where: { userId: id } });
+      await finish();
+    },
+  };
 }
 
 test("a maker adds a bank after their password", async ({ page }, info) => {
-  const { db, id, password, finish } = await payee(page, info, "821"), paid = page.locator("[data-pay]");
+  const { db, id, password, finish } = await payee(page, info, "821"),
+    paid = page.locator("[data-pay]");
   try {
     await openApp(page, "/studio/money/pay");
     await expect(paid).toHaveAttribute("data-pay", "no-way");
@@ -44,9 +50,13 @@ test("a maker adds a bank after their password", async ({ page }, info) => {
     await form.getByLabel("The ID check").selectOption("passed");
     await form.getByRole("button", { name: "Save the bank" }).click();
     await way(page, "saved");
-    await expect(page.locator("[data-pay-way]")).toContainText("Your share goes to the bank ending 4410 once the tax form is in.");
+    await expect(page.locator("[data-pay-way]")).toContainText(
+      "Your share goes to the bank ending 4410 once the tax form is in.",
+    );
     await checkPage(page);
-    expect(await db.payoutWay.findMany({ where: { userId: id } })).toMatchObject([{ kind: "bank", token: "fake-bank-4410", last4: "4410", country: "US" }]);
+    expect(await db.payoutWay.findMany({ where: { userId: id } })).toMatchObject([
+      { kind: "bank", token: "fake-bank-4410", last4: "4410", country: "US" },
+    ]);
     await expect(button(page, "Fill it in")).toBeVisible();
     await button(page, "Later").click();
     await expect(paid).toHaveAttribute("data-pay", "tax");
@@ -64,11 +74,14 @@ test("a maker adds a bank after their password", async ({ page }, info) => {
     await button(page, "Close the form").click();
     await way(page, "pick");
     expect(await db.payoutWay.count({ where: { userId: id } })).toBe(1);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a maker adds a wallet and sees it twice", async ({ page }, info) => {
-  const { db, id, password, finish } = await payee(page, info, "822"), field = page.getByLabel("Your USDC wallet address");
+  const { db, id, password, finish } = await payee(page, info, "822"),
+    field = page.getByLabel("Your USDC wallet address");
   try {
     await openApp(page, "/studio/money/pay/add?wallet");
     await way(page, "address");
@@ -76,7 +89,9 @@ test("a maker adds a wallet and sees it twice", async ({ page }, info) => {
     // Two numbers that swapped places. The address's own letters say so.
     await field.fill(WALLET.replace("6053", "0653"));
     await button(page, "Save").click();
-    await expect(page.getByRole("alert")).toHaveText("That wallet address doesn't look right. Check it, then try again.");
+    await expect(page.getByRole("alert")).toHaveText(
+      "That wallet address doesn't look right. Check it, then try again.",
+    );
     await field.fill(WALLET);
     await button(page, "Save").click();
     await way(page, "twice");
@@ -90,7 +105,9 @@ test("a maker adds a wallet and sees it twice", async ({ page }, info) => {
     await expect(page.locator("[data-pay-way]")).toContainText("One more thing: Coinflow checks who you are");
     await checkPage(page);
     expect(page.url()).not.toContain(WALLET);
-    expect(await db.payoutWay.findMany({ where: { userId: id } })).toMatchObject([{ kind: "usdc", address: WALLET, network: "Base", last4: "eAed" }]);
+    expect(await db.payoutWay.findMany({ where: { userId: id } })).toMatchObject([
+      { kind: "usdc", address: WALLET, network: "Base", last4: "eAed" },
+    ]);
 
     // Their page opens the form for the check, and what it says of a bank changes nothing.
     await button(page, "Done").click();
@@ -104,15 +121,21 @@ test("a maker adds a wallet and sees it twice", async ({ page }, info) => {
     await expect(paid).toHaveAttribute("data-pay", "tax");
     await expect(paid).toContainText("USDC to your wallet, ending eAed");
     expect(await db.payoutWay.count({ where: { userId: id } })).toBe(1);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a maker sends the tax form", async ({ page }, info) => {
-  const { db, id, password, finish } = await payee(page, info, "823"), tax = page.locator("[data-tax]"), form = page.frameLocator("iframe");
+  const { db, id, password, finish } = await payee(page, info, "823"),
+    tax = page.locator("[data-tax]"),
+    form = page.frameLocator("iframe");
   const isIt = (state: string) => expect(tax).toHaveAttribute("data-tax", state);
   try {
     // They have a wallet and were checked, so the tax form is all that is missing.
-    await db.payoutWay.create({ data: { userId: id, kind: "usdc", address: WALLET, network: "Base", last4: "eAed", addedAt: new Date() } });
+    await db.payoutWay.create({
+      data: { userId: id, kind: "usdc", address: WALLET, network: "Base", last4: "eAed", addedAt: new Date() },
+    });
     await db.payoutPerson.create({ data: { userId: id, check: "passed", checkAt: new Date() } });
     await openApp(page, "/studio/money/pay");
     await waitForState(pageRoot(page), "ready");
@@ -128,7 +151,9 @@ test("a maker sends the tax form", async ({ page }, info) => {
     // A form that is left sends nothing.
     await form.getByRole("button", { name: "Leave the form" }).click();
     await isIt("none");
-    await expect(page.getByRole("alert")).toHaveText("We haven't heard that the form is done. If you sent it, come back a little later. If you didn't, open it again.");
+    await expect(page.getByRole("alert")).toHaveText(
+      "We haven't heard that the form is done. If you sent it, come back a little later. If you didn't, open it again.",
+    );
     // The proof still stands, so the form opens at once.
     await button(page, "Open the form").click();
     await form.getByLabel("What happens to the form").selectOption("fix");
@@ -142,16 +167,23 @@ test("a maker sends the tax form", async ({ page }, info) => {
     await isIt("done");
     await expect(tax).toContainText("Somewhere else");
     await checkPage(page);
-    expect(await db.payoutPerson.findUnique({ where: { userId: id } })).toMatchObject({ check: "passed", tax: "done", taxWhere: "other" });
+    expect(await db.payoutPerson.findUnique({ where: { userId: id } })).toMatchObject({
+      check: "passed",
+      tax: "done",
+      taxWhere: "other",
+    });
 
     // Nothing stands in the way now.
     await openApp(page, "/studio/money/pay");
     await expect(page.locator("[data-pay]")).toHaveAttribute("data-pay", "ready");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a maker adds a bank with the keyboard alone", async ({ page }, info) => {
-  const { db, id, password, finish } = await payee(page, info, "806"), keys = handOn(page, "keys");
+  const { db, id, password, finish } = await payee(page, info, "806"),
+    keys = handOn(page, "keys");
   try {
     await openApp(page, "/studio/money/pay/add");
     await waitForState(pageRoot(page), "ready");
@@ -165,12 +197,16 @@ test("a maker adds a bank with the keyboard alone", async ({ page }, info) => {
     await page.keyboard.press("Enter");
     await way(page, "saved");
     expect(await db.payoutWay.findMany({ where: { userId: id } })).toMatchObject([{ kind: "bank", last4: "4410" }]);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 async function walletWith(hand: Hand, area: string, page: Page, info: TestInfo) {
   // All small, so it has no checksum, and quick to type one key at a time.
-  const { db, id, password, finish } = await payee(page, info, area), at = handOn(page, hand), plain = "0x" + "1".repeat(38) + "2a";
+  const { db, id, password, finish } = await payee(page, info, area),
+    at = handOn(page, hand),
+    plain = "0x" + "1".repeat(38) + "2a";
   try {
     if (hand === "pad") await plugInPad(page);
     await openApp(page, "/studio/money/pay/add");
@@ -191,10 +227,18 @@ async function walletWith(hand: Hand, area: string, page: Page, info: TestInfo) 
     await at.type(page.getByLabel("Your password"), password);
     await at.press(page.getByRole("dialog").getByRole("button", { name: "Save", exact: true }));
     await way(page, "saved");
-    expect(await db.payoutWay.findMany({ where: { userId: id } })).toMatchObject([{ kind: "usdc", address: plain, last4: "112a" }]);
-  } finally { await finish(); }
+    expect(await db.payoutWay.findMany({ where: { userId: id } })).toMatchObject([
+      { kind: "usdc", address: plain, last4: "112a" },
+    ]);
+  } finally {
+    await finish();
+  }
 }
 
-test("a maker adds a wallet with the keyboard alone", async ({ page }, info) => { await walletWith("keys", "818", page, info); });
+test("a maker adds a wallet with the keyboard alone", async ({ page }, info) => {
+  await walletWith("keys", "818", page, info);
+});
 
-test("a maker adds a wallet with a gamepad alone", async ({ page }, info) => { await walletWith("pad", "819", page, info); });
+test("a maker adds a wallet with a gamepad alone", async ({ page }, info) => {
+  await walletWith("pad", "819", page, info);
+});

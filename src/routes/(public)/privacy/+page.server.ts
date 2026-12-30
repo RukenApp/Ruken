@@ -4,4 +4,14 @@ import { noticesOpen, playerEmailsOpen } from "../../../features/notices/notices
 import { editorsOpen, historyOpen, studiosOpen } from "../../../features/studios/studios.ts";
 import type { PageServerLoad } from "./$types";
 
-export const load: PageServerLoad = ({ locals }) => ({ pays: moneyOn(locals.root), shares: sharesOpen(locals.root), fans: fansOpen(locals.root), team: studiosOpen(locals.root), editors: editorsOpen(locals.root), history: historyOpen(locals.root), deeper: deeperOpen(locals.root), notices: noticesOpen(locals.root), playerEmails: playerEmailsOpen(locals.root) });
+export const load: PageServerLoad = ({ locals }) => ({
+  pays: moneyOn(locals.root),
+  shares: sharesOpen(locals.root),
+  fans: fansOpen(locals.root),
+  team: studiosOpen(locals.root),
+  editors: editorsOpen(locals.root),
+  history: historyOpen(locals.root),
+  deeper: deeperOpen(locals.root),
+  notices: noticesOpen(locals.root),
+  playerEmails: playerEmailsOpen(locals.root),
+});

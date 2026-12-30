@@ -7,7 +7,11 @@
 </script>
 
 {#if page.status === 404}
-  <GamePageScreen game={{ state: "missing" }} onback={() => goto(resolve("/feed"))} visit={() => goto(resolve("/search"))} />
+  <GamePageScreen
+    game={{ state: "missing" }}
+    onback={() => goto(resolve("/feed"))}
+    visit={() => goto(resolve("/search"))}
+  />
 {:else}
   <ErrorPage status={page.status} onhome={() => goto(resolve("/feed"))} />
 {/if}

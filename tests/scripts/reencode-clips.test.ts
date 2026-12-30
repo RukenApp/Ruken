@@ -7,14 +7,24 @@ import { join } from "node:path";
 import { ffmpegArgs } from "../../cloudflare/encoder/ladder.ts";
 import { checkStarts, dockerEncoder, folderStore, r2Store, run } from "../../scripts/reencode-clips.ts";
 import { CLIPS } from "../../scripts/seed-preview.ts";
-import { factsKeyOf, ladderFolderOf, type Encoder, type LadderRepository, recordLadder } from "../../src/features/games/ladders.ts";
+import {
+  factsKeyOf,
+  ladderFolderOf,
+  type Encoder,
+  type LadderRepository,
+  recordLadder,
+} from "../../src/features/games/ladders.ts";
 import { databasePerRequest } from "../../src/lib/server/db.ts";
 import { GET } from "../../src/routes/media/[...key]/+server.ts";
 import { MemoryFileStore } from "../support/memory-file-store.ts";
 
 const local = { DATABASE_URL: "postgres://localhost/test" };
-const live = { DATABASE_URL: "postgres://ep-live.example.neon.tech/db", R2_BUCKET: "ruken-games",
-  CLOUDFLARE_ACCOUNT_ID: "a".repeat(32), CLOUDFLARE_API_TOKEN: "fake" };
+const live = {
+  DATABASE_URL: "postgres://ep-live.example.neon.tech/db",
+  R2_BUCKET: "ruken-games",
+  CLOUDFLARE_ACCOUNT_ID: "a".repeat(32),
+  CLOUDFLARE_API_TOKEN: "fake",
+};
 const approved = "--owner-approved=2026-12-16T13:00:00Z";
 const first = CLIPS[0]!;
 const held = CLIPS[1]!;
@@ -30,11 +40,18 @@ function setup() {
   mkdirSync(folder);
   const plan = join(dir, "plan.json");
   const files = folderStore(folder);
-  const rows = [{ table: "GameClip" as const, key: first.key }, { table: "GameHeldClip" as const, key: held.key }];
+  const rows = [
+    { table: "GameClip" as const, key: first.key },
+    { table: "GameHeldClip" as const, key: held.key },
+  ];
   const updates: string[] = [];
   const db = {
-    async clips() { return rows; },
-    async realAccounts() { return 0; },
+    async clips() {
+      return rows;
+    },
+    async realAccounts() {
+      return 0;
+    },
     async updateGameClip(key: string, data: Parameters<LadderRepository["updateGameClip"]>[1]) {
       updates.push(key);
       const row = rows.find(r => r.key === key && r.table === "GameClip");
@@ -49,20 +66,27 @@ function setup() {
 
 it("rejects unsafe targets, approvals, CI and missing mutation flags before connecting", async () => {
   let calls = 0;
-  const connect = async () => { calls++; throw new Error(); };
+  const connect = async () => {
+    calls++;
+    throw new Error();
+  };
   for (const [env, args] of [
-    [{ ...live, DIRECT_DATABASE_URL: live.DATABASE_URL, PREVIEW_DATABASE_HOST: " EP-LIVE.example.neon.tech " },
-      ["encode", "--write", "--production", "--bucket=ruken-games", approved]],
+    [
+      { ...live, DIRECT_DATABASE_URL: live.DATABASE_URL, PREVIEW_DATABASE_HOST: " EP-LIVE.example.neon.tech " },
+      ["encode", "--write", "--production", "--bucket=ruken-games", approved],
+    ],
     [{ ...local, R2_BUCKET: "ruken-games" }, ["plan", "--folder=.", "--bucket="]],
     [local, ["plan", "--folder=.", "--bucket="]],
-    [live, ["plan"]], [live, ["plan", "--production"]],
+    [live, ["plan"]],
+    [live, ["plan", "--production"]],
     [live, ["encode", "--write", "--production", "--owner-approved=2026-02-30T13:00:00Z"]],
     [live, ["plan", "--production", "--owner-approved=2026-12-16T13:00:00+00:00"]],
     [{ ...live, GITHUB_ACTIONS: "true" }, ["clean-hls", "--delete", "--production", approved]],
     [{ ...live, R2_BUCKET: "ruken-preview-games" }, ["plan", "--preview"]],
     [{ ...local, R2_BUCKET: "ruken-games" }, ["plan", "--folder=."]],
     [{ DATABASE_URL: "postgres://localhost/test?host=live" }, ["plan", "--folder=."]],
-    [local, ["encode", "--folder=."]], [local, ["clean-hls", "--folder=."]],
+    [local, ["encode", "--folder=."]],
+    [local, ["clean-hls", "--folder=."]],
   ] as const) {
     await expect(run([...args], env, { connect })).rejects.toThrow();
   }
@@ -74,14 +98,26 @@ it("refuses a plan file in or under the bucket folder before connecting, and tak
   const bucket = join(dir, "bucket");
   const outside = join(dir, "bucket-plans");
   // A name that starts with two dots is still a folder inside the bucket.
-  for (const path of [join(bucket, "clips/deep"), join(bucket, "..plans"), outside]) mkdirSync(path, { recursive: true });
+  for (const path of [join(bucket, "clips/deep"), join(bucket, "..plans"), outside])
+    mkdirSync(path, { recursive: true });
   // A folder link outside the bucket that leads back in ("junction" is the kind Windows lets anyone make).
   symlinkSync(join(bucket, "clips"), join(dir, "link"), "junction");
   let calls = 0;
-  const plan = (folder: string) => run(["plan", "--folder=" + bucket, "--plan-file=" + join(folder, "plan.json")], local,
-    { connect: async () => { calls++; return connect(); } });
-  for (const inside of [bucket, join(bucket, "clips"), join(bucket, "clips/deep"), join(bucket, "..plans"),
-    join(dir, "link"), join(dir, "link/deep")])
+  const plan = (folder: string) =>
+    run(["plan", "--folder=" + bucket, "--plan-file=" + join(folder, "plan.json")], local, {
+      connect: async () => {
+        calls++;
+        return connect();
+      },
+    });
+  for (const inside of [
+    bucket,
+    join(bucket, "clips"),
+    join(bucket, "clips/deep"),
+    join(bucket, "..plans"),
+    join(dir, "link"),
+    join(dir, "link/deep"),
+  ])
     await expect(plan(inside), inside).rejects.toThrow("Refused");
   expect(calls).toBe(0);
   for (const beside of [dir, outside]) expect((await plan(beside)).clips).toBe(2);
@@ -102,8 +138,12 @@ it("checks for real accounts on preview before accessing storage", async () => {
   const { db, plan, connect } = setup();
   const files = new MemoryFileStore();
   db.realAccounts = async () => 1;
-  const env = { ...live, R2_BUCKET: "ruken-preview-games", PREVIEW_DATABASE_HOST: "ep-preview.example.neon.tech",
-    DATABASE_URL: "postgres://ep-preview.example.neon.tech/db" };
+  const env = {
+    ...live,
+    R2_BUCKET: "ruken-preview-games",
+    PREVIEW_DATABASE_HOST: "ep-preview.example.neon.tech",
+    DATABASE_URL: "postgres://ep-preview.example.neon.tech/db",
+  };
   const args = ["plan", "--preview", "--plan-file=" + plan];
   await expect(run(args, env, { files, connect })).rejects.toThrow();
   expect(files.reads).toEqual([]);
@@ -153,8 +193,14 @@ it("plans, encodes both shapes once, probes and serves the ladder, then deletes 
     const key = url.pathname.slice("/media/".length);
     if (request.headers.get("range") === "bytes=0-1") ranges.push(key);
     // No clip here was ever locked.
-    return databasePerRequest(() => ({ childSafetyCase: { findMany: async () => [] } }) as never, () => {})({ event: {} as never,
-      resolve: async () => GET({ request, params: { key }, locals: { root: { files, looks: { postLockSince: null } } } } as never) });
+    return databasePerRequest(
+      () => ({ childSafetyCase: { findMany: async () => [] } }) as never,
+      () => {},
+    )({
+      event: {} as never,
+      resolve: async () =>
+        GET({ request, params: { key }, locals: { root: { files, looks: { postLockSince: null } } } } as never),
+    });
   }) as unknown as typeof fetch;
   const job = (...steps: string[]) => run([...steps, ...args], local, { connect, encode, http });
   try {
@@ -162,8 +208,10 @@ it("plans, encodes both shapes once, probes and serves the ladder, then deletes 
     const dry = await job("plan");
     expect(dry).toMatchObject({ clips: 2, held: 1, hls: 8, existing: 0 });
     const saved = JSON.parse(readFileSync(plan, "utf8"));
-    expect(saved.clips).toMatchObject([{ key: first.key, table: "GameClip", original: true, made: false },
-      { key: held.key, table: "GameHeldClip", original: true, made: false }]);
+    expect(saved.clips).toMatchObject([
+      { key: first.key, table: "GameClip", original: true, made: false },
+      { key: held.key, table: "GameHeldClip", original: true, made: false },
+    ]);
     expect([...saved.clips[0].hls, ...saved.clips[1].hls].sort()).toEqual(hls.sort());
     expect(await files.list("clips/").then(keys => keys.sort())).toEqual(before);
     expect(updates).toEqual([]);
@@ -267,8 +315,10 @@ it("keeps HLS on invalid facts, a wrong length, a non-faststart file or an incor
   expect((await clean()).failed).toBe(1);
   files.get = get;
   const http = (async () => new Response(video)) as unknown as typeof fetch;
-  expect((await run(["clean-hls", "--delete", "--media-base=http://localhost", ...args],
-    local, { files, connect, http })).failed).toBe(1);
+  expect(
+    (await run(["clean-hls", "--delete", "--media-base=http://localhost", ...args], local, { files, connect, http }))
+      .failed,
+  ).toBe(1);
   expect(await files.head(ready)).not.toBeNull();
 }, 60000);
 
@@ -292,7 +342,9 @@ it("repairs a missing recording once and refuses cleanup for any database mismat
     expect(await files.head(ready)).not.toBeNull();
   };
   const update = db.updateGameClip;
-  db.updateGameClip = async () => { throw new Error("interrupted"); };
+  db.updateGameClip = async () => {
+    throw new Error("interrupted");
+  };
   await expect(job("encode", "--write")).rejects.toThrow("interrupted");
   expect(await files.head(factsKeyOf(first.key))).not.toBeNull();
   await blocked();
@@ -339,47 +391,74 @@ it("lists R2 objects beyond a full page and preserves the opaque cursor", async 
   const result = Array.from({ length: 1000 }, (_, i) => ({ ...object, key: "clips/" + i }));
   const cursor = "a+/=";
   let calls = 0;
-  const store = r2Store("bucket", live, fakeHttp(request => {
-    const query = new URL(request.url).searchParams;
-    expect(query.get("prefix")).toBe("clips/");
-    expect(query.get("per_page")).toBe("1000");
-    expect(query.get("cursor")).toBe(calls ? cursor : null);
-    return Response.json(calls++ ? { success: true, result: [object], result_info: { is_truncated: false } } :
-      { success: true, result, result_info: { is_truncated: true, cursor } });
-  }));
+  const store = r2Store(
+    "bucket",
+    live,
+    fakeHttp(request => {
+      const query = new URL(request.url).searchParams;
+      expect(query.get("prefix")).toBe("clips/");
+      expect(query.get("per_page")).toBe("1000");
+      expect(query.get("cursor")).toBe(calls ? cursor : null);
+      return Response.json(
+        calls++
+          ? { success: true, result: [object], result_info: { is_truncated: false } }
+          : { success: true, result, result_info: { is_truncated: true, cursor } },
+      );
+    }),
+  );
   expect(await store.list("clips/")).toEqual([...result.map(o => o.key), first.key]);
   expect(calls).toBe(2);
 });
 
 it("rejects malformed R2 responses and missing, invalid or repeated cursors", async () => {
   const page = { success: true, result: [object] };
-  for (const value of [null, {}, { result: [] }, { ...page, success: false }, { ...page, result: {} },
+  for (const value of [
+    null,
+    {},
+    { result: [] },
+    { ...page, success: false },
+    { ...page, result: {} },
     { ...page, result_info: { is_truncated: "false" } },
     ...[undefined, "", 3, "repeat"].map(cursor => ({ ...page, result_info: { is_truncated: true, cursor } })),
-    ...[null, { ...object, key: 1 }, { ...object, etag: null }, { ...object, size: -1 },
-      { ...object, size: 1.2 }, { ...object, size: "3" }].map(entry => ({ ...page, result: [entry] }))]) {
+    ...[
+      null,
+      { ...object, key: 1 },
+      { ...object, etag: null },
+      { ...object, size: -1 },
+      { ...object, size: 1.2 },
+      { ...object, size: "3" },
+    ].map(entry => ({ ...page, result: [entry] })),
+  ]) {
     let calls = 0;
-    const store = r2Store("bucket", live, fakeHttp(() => Response.json(++calls <= 2 ? value : page)));
+    const store = r2Store(
+      "bucket",
+      live,
+      fakeHttp(() => Response.json(++calls <= 2 ? value : page)),
+    );
     await expect(store.list("clips/")).rejects.toThrow("Refused");
   }
 });
 
 it("reads R2 metadata and ranges, handles missing keys, uploads and deletes", async () => {
   const methods: string[] = [];
-  const store = r2Store("bucket", live, fakeHttp(async request => {
-    expect(request.headers.get("authorization")).toBe("Bearer fake");
-    expect(request.redirect).toBe("error");
-    const url = new URL(request.url);
-    if (url.search) return Response.json({ success: true, result: [object] });
-    expect(url.pathname.endsWith("/bucket/objects/" + first.key)).toBe(true);
-    methods.push(request.method);
-    if (request.method === "GET") {
-      expect(request.headers.get("range")).toBe("bytes=1-2");
-      return new Response(marker, { status: 206 });
-    }
-    if (request.method === "PUT") expect(new Uint8Array(await request.arrayBuffer())).toEqual(marker);
-    return new Response(null, { status: methods.length === 4 ? 404 : 204 });
-  }));
+  const store = r2Store(
+    "bucket",
+    live,
+    fakeHttp(async request => {
+      expect(request.headers.get("authorization")).toBe("Bearer fake");
+      expect(request.redirect).toBe("error");
+      const url = new URL(request.url);
+      if (url.search) return Response.json({ success: true, result: [object] });
+      expect(url.pathname.endsWith("/bucket/objects/" + first.key)).toBe(true);
+      methods.push(request.method);
+      if (request.method === "GET") {
+        expect(request.headers.get("range")).toBe("bytes=1-2");
+        return new Response(marker, { status: 206 });
+      }
+      if (request.method === "PUT") expect(new Uint8Array(await request.arrayBuffer())).toEqual(marker);
+      return new Response(null, { status: methods.length === 4 ? 404 : 204 });
+    }),
+  );
   expect(await store.head(first.key)).toMatchObject({ size: 3, etag: "tag" });
   expect(await store.head(held.key)).toBeNull();
   expect(await store.get(held.key)).toBeNull();
@@ -397,6 +476,7 @@ it("rejects R2 HTTP errors, including through the job's injected transport", asy
   const store = r2Store("bucket", live, http);
   await expect(store.put(first.key, marker)).rejects.toThrow("Refused");
   await expect(store.delete(first.key)).rejects.toThrow("Refused");
-  await expect(run(["plan", "--production", approved, "--plan-file=" + plan], live, { connect, http }))
-    .rejects.toThrow("Refused");
+  await expect(run(["plan", "--production", approved, "--plan-file=" + plan], live, { connect, http })).rejects.toThrow(
+    "Refused",
+  );
 });

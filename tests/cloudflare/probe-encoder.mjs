@@ -2,7 +2,17 @@
 import assert from "node:assert/strict";
 import { execFileSync, fork } from "node:child_process";
 import { once } from "node:events";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -22,10 +32,24 @@ const ffmpeg = (...args) => execFileSync("ffmpeg", ["-v", "error", "-y", ...args
  *   frames: { media_type: string, key_frame: number, pts_time: string }[]}}
  */
 function probe(path) {
-  return JSON.parse(execFileSync("ffprobe", [
-    "-v", "error", "-show_streams", "-show_format", "-show_frames",
-    "-show_entries", "frame=media_type,key_frame,pts_time", "-of", "json", path,
-  ], { encoding: "utf8" }));
+  return JSON.parse(
+    execFileSync(
+      "ffprobe",
+      [
+        "-v",
+        "error",
+        "-show_streams",
+        "-show_format",
+        "-show_frames",
+        "-show_entries",
+        "frame=media_type,key_frame,pts_time",
+        "-of",
+        "json",
+        path,
+      ],
+      { encoding: "utf8" },
+    ),
+  );
 }
 
 /**
@@ -53,7 +77,10 @@ function checkMp4(path, width, height, hasAudio) {
   }
   const pictures = frames.filter(frame => frame.media_type === "video");
   assert.equal(pictures[0]?.key_frame, 1);
-  assert.deepEqual(pictures.filter(frame => frame.key_frame).map(frame => Number(frame.pts_time)), [0, 2, 4]);
+  assert.deepEqual(
+    pictures.filter(frame => frame.key_frame).map(frame => Number(frame.pts_time)),
+    [0, 2, 4],
+  );
   assert.deepEqual([video.width, video.height], [width, height]);
   assert.equal(video.tags?.rotate, undefined);
   assert(!video.side_data_list?.some(data => data.rotation !== undefined));
@@ -103,22 +130,42 @@ async function fixture(port, side, upright, hasAudio, look = false) {
   try {
     const plain = join(dir, "source.mp4");
     const turned = join(dir, "turned.mp4");
-    const long = side * 16 / 9;
-    ffmpeg("-f", "lavfi", "-i", `testsrc2=size=${long}x${side}:rate=8`,
+    const long = (side * 16) / 9;
+    ffmpeg(
+      "-f",
+      "lavfi",
+      "-i",
+      `testsrc2=size=${long}x${side}:rate=8`,
       ...(hasAudio ? ["-f", "lavfi", "-i", "sine=sample_rate=48000"] : []),
-      "-t", "4.25", "-c:v", "libx264", "-preset", "ultrafast",
-      "-metadata", "title=private-fixture", "-metadata", "location=+12.3400+056.7800/",
-      "-metadata:s:v", "handler_name=private-fixture", plain);
+      "-t",
+      "4.25",
+      "-c:v",
+      "libx264",
+      "-preset",
+      "ultrafast",
+      "-metadata",
+      "title=private-fixture",
+      "-metadata",
+      "location=+12.3400+056.7800/",
+      "-metadata:s:v",
+      "handler_name=private-fixture",
+      plain,
+    );
     if (upright) ffmpeg("-display_rotation", "90", "-i", plain, "-c", "copy", turned);
     const response = await fetch(`http://127.0.0.1:${port}/encode`, {
-      method: "POST", headers: { connection: "close", ...(look && { "x-look": "1" }) }, body: readFileSync(upright ? turned : plain),
+      method: "POST",
+      headers: { connection: "close", ...(look && { "x-look": "1" }) },
+      body: readFileSync(upright ? turned : plain),
     });
     if (!response.ok) throw new Error(await response.text());
     rmSync(plain);
     if (upright) rmSync(turned);
     execFileSync("tar", ["-xz", "-C", dir], { input: Buffer.from(await response.arrayBuffer()) });
     const sizes = versionsFor(side, long).map(v => v.short);
-    assert.deepEqual(readdirSync(dir).sort(), [...sizes.map(s => `${s}.mp4`), "poster.jpg", "facts.json", ...(look ? ["look"] : [])].sort());
+    assert.deepEqual(
+      readdirSync(dir).sort(),
+      [...sizes.map(s => `${s}.mp4`), "poster.jpg", "facts.json", ...(look ? ["look"] : [])].sort(),
+    );
     if (look) checkLook(join(dir, "look"), upright, hasAudio);
     const width = upright ? side : long;
     const height = upright ? long : side;
@@ -129,7 +176,7 @@ async function fixture(port, side, upright, hasAudio, look = false) {
     assert.equal(Math.min(poster.width, poster.height), Math.min(side, 720));
     assert.equal(poster.width < poster.height, upright);
     for (const size of sizes) {
-      const other = Math.round(size * long / side / 2) * 2;
+      const other = Math.round((size * long) / side / 2) * 2;
       checkMp4(join(dir, `${size}.mp4`), upright ? size : other, upright ? other : size, hasAudio);
     }
     console.log(`Verified ${width}x${height} ${hasAudio ? "AAC" : "silent"}: ${sizes.join(", ")} + poster and facts`);
@@ -139,21 +186,33 @@ async function fixture(port, side, upright, hasAudio, look = false) {
 }
 
 // The server finds this in place of ffmpeg. It writes down each run and its number, and hangs while the file `slow` is there.
-const watch = mkdtempSync(join(tmpdir(), "watch-")), bin = join(watch, "bin"), work = join(watch, "work"), runs = join(watch, "runs"), slow = join(watch, "slow");
+const watch = mkdtempSync(join(tmpdir(), "watch-")),
+  bin = join(watch, "bin"),
+  work = join(watch, "work"),
+  runs = join(watch, "runs"),
+  slow = join(watch, "slow");
 for (const dir of [bin, work]) mkdirSync(dir);
-writeFileSync(join(bin, "ffmpeg"), `#!/bin/sh
+writeFileSync(
+  join(bin, "ffmpeg"),
+  `#!/bin/sh
 echo "$$" >> "${runs}"
 if [ -f "${slow}" ]; then exec sleep 600; fi
 export PATH="${process.env.PATH ?? ""}"
 exec ffmpeg "$@"
-`);
+`,
+);
 chmodSync(join(bin, "ffmpeg"), 0o755);
 
 /**
  * How long a file says it is.
  * @param {string} path
  */
-const secondsOf = path => Number(execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], { encoding: "utf8" }));
+const secondsOf = path =>
+  Number(
+    execFileSync("ffprobe", ["-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", path], {
+      encoding: "utf8",
+    }),
+  );
 /**
  * Sends one as a fan clip, and says what came back and how often ffmpeg ran for it. Nothing of it may be left, neither a file nor a program.
  * @param {number} port
@@ -163,9 +222,12 @@ const secondsOf = path => Number(execFileSync("ffprobe", ["-v", "error", "-show_
 async function sendFan(port, clip, limit = 600_000) {
   rmSync(runs, { force: true });
   const response = await fetch(`http://127.0.0.1:${port}/encode`, {
-    method: "POST", headers: { connection: "close", "x-look": "1", "x-limit-ms": String(limit) }, body: clip,
+    method: "POST",
+    headers: { connection: "close", "x-look": "1", "x-limit-ms": String(limit) },
+    body: clip,
   });
-  const body = Buffer.from(await response.arrayBuffer()), ran = existsSync(runs) ? readFileSync(runs, "utf8").trim().split("\n").map(Number) : [];
+  const body = Buffer.from(await response.arrayBuffer()),
+    ran = existsSync(runs) ? readFileSync(runs, "utf8").trim().split("\n").map(Number) : [];
   for (const pid of ran) assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
   // It cleans up once its answer has gone.
   for (let i = 0; i < 250 && readdirSync(work).length; i++) await sleep(20);
@@ -178,15 +240,33 @@ async function sendFan(port, clip, limit = 600_000) {
  * @param {number} port
  */
 async function fanClips(port) {
-  const dir = mkdtempSync(join(tmpdir(), "fan-")), source = join(dir, "source.mp4");
+  const dir = mkdtempSync(join(tmpdir(), "fan-")),
+    source = join(dir, "source.mp4");
   /**
    * @param {number} seconds
    * @param {boolean} [still]
    */
   const made = (seconds, still = false) => {
-    ffmpeg("-f", "lavfi", "-i", still ? "color=size=320x180:rate=1" : "testsrc2=size=320x180:rate=8", ...(still ? [] : ["-f", "lavfi", "-i", "sine=sample_rate=48000"]),
-      "-t", String(seconds), "-c:v", "libx264", "-preset", "ultrafast",
-      "-metadata", "title=private-fixture", "-metadata", "location=+12.3400+056.7800/", "-metadata", "creation_time=2024-02-03T04:05:06Z", source);
+    ffmpeg(
+      "-f",
+      "lavfi",
+      "-i",
+      still ? "color=size=320x180:rate=1" : "testsrc2=size=320x180:rate=8",
+      ...(still ? [] : ["-f", "lavfi", "-i", "sine=sample_rate=48000"]),
+      "-t",
+      String(seconds),
+      "-c:v",
+      "libx264",
+      "-preset",
+      "ultrafast",
+      "-metadata",
+      "title=private-fixture",
+      "-metadata",
+      "location=+12.3400+056.7800/",
+      "-metadata",
+      "creation_time=2024-02-03T04:05:06Z",
+      source,
+    );
     return readFileSync(source);
   };
   /**
@@ -195,16 +275,24 @@ async function fanClips(port) {
    */
   const no = (refused, ran) => ({ status: 422, refused, ran, body: Buffer.from(refused) });
   try {
-    const good = made(20), { status, body, ran } = await sendFan(port, good);
+    const good = made(20),
+      { status, body, ran } = await sendFan(port, good);
     assert.deepEqual([status, ran], [200, 2]);
     execFileSync("tar", ["-xz", "-C", dir], { input: body });
-    const facts = JSON.parse(readFileSync(join(dir, "facts.json"), "utf8")), measured = secondsOf(join(dir, "240.mp4")) * 1000;
+    const facts = JSON.parse(readFileSync(join(dir, "facts.json"), "utf8")),
+      measured = secondsOf(join(dir, "240.mp4")) * 1000;
     // The length is that of what plays, not of what came.
-    assert.deepEqual(facts, { width: 320, height: 180, hasAudio: true, durationMs: Math.round(measured), sizes: [240] });
+    assert.deepEqual(facts, {
+      width: 320,
+      height: 180,
+      hasAudio: true,
+      durationMs: Math.round(measured),
+      sizes: [240],
+    });
     assert(Math.abs(measured - 20_000) < 200);
     assert.equal(readdirSync(join(dir, "look")).length, 21);
-    for (const name of ["240.mp4", "poster.jpg", "look/001.jpg", "look/sound.m4a"]) for (const word of ["private-fixture", "+12.3400"])
-      assert(!readFileSync(join(dir, name)).includes(word));
+    for (const name of ["240.mp4", "poster.jpg", "look/001.jpg", "look/sound.m4a"])
+      for (const word of ["private-fixture", "+12.3400"]) assert(!readFileSync(join(dir, name)).includes(word));
     for (const name of ["240.mp4", "look/sound.m4a"]) {
       const { streams, format } = probe(join(dir, name));
       for (const { tags } of [format, ...streams]) assert.equal(tags?.creation_time, undefined);
@@ -217,9 +305,22 @@ async function fanClips(port) {
     // This one says 30 seconds, and holds 5 minutes.
     // ffprobe can recover an MP4's length from its tracks. WebM has one Duration in milliseconds.
     const webm = join(dir, "long.webm");
-    ffmpeg("-f", "lavfi", "-i", "testsrc2=size=320x180:rate=2", "-t", "300", "-c:v", "libvpx", "-deadline", "realtime", webm);
+    ffmpeg(
+      "-f",
+      "lavfi",
+      "-i",
+      "testsrc2=size=320x180:rate=2",
+      "-t",
+      "300",
+      "-c:v",
+      "libvpx",
+      "-deadline",
+      "realtime",
+      webm,
+    );
     assert.equal(secondsOf(webm), 300);
-    const lies = readFileSync(webm), at = lies.indexOf(Buffer.from([0x44, 0x89, 0x88]));
+    const lies = readFileSync(webm),
+      at = lies.indexOf(Buffer.from([0x44, 0x89, 0x88]));
     assert(at > 0);
     assert.equal(lies.readDoubleBE(at + 3), 300_000);
     lies.writeDoubleBE(30_000, at + 3);
@@ -243,7 +344,8 @@ async function fanClips(port) {
  * @param {number} port
  */
 async function minute(port) {
-  const clip = readFileSync("/minute"), started = performance.now();
+  const clip = readFileSync("/minute"),
+    started = performance.now();
   const { status, body } = await sendFan(port, clip);
   const elapsedMs = Math.round(performance.now() - started);
   assert.equal(status, 200);
@@ -252,14 +354,19 @@ async function minute(port) {
     execFileSync("tar", ["-xz", "-C", dir], { input: body });
     const { durationMs } = JSON.parse(readFileSync(join(dir, "facts.json"), "utf8"));
     assert(Math.abs(durationMs - 60_000) <= 500);
-    const kept = readdirSync(dir).filter(name => name !== "look").reduce((size, name) => size + statSync(join(dir, name)).size, 0);
+    const kept = readdirSync(dir)
+      .filter(name => name !== "look")
+      .reduce((size, name) => size + statSync(join(dir, name)).size, 0);
     console.log({ durationMs, elapsedMs, originalBytes: clip.length, transferBytes: body.length, keptBytes: kept });
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
 }
 
-const server = fork("server.ts", [], { execArgv: [], env: { ...process.env, PORT: "0", TMPDIR: work, PATH: bin + delimiter + (process.env.PATH ?? "") } });
+const server = fork("server.ts", [], {
+  execArgv: [],
+  env: { ...process.env, PORT: "0", TMPDIR: work, PATH: bin + delimiter + (process.env.PATH ?? "") },
+});
 const startup = new AbortController();
 try {
   const [{ port }] = await Promise.race([

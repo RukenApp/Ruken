@@ -6,7 +6,7 @@ import type { FakeRows } from "./store/fake-rows.ts";
 export const fakeTakings = (rows: Pick<FakeRows, "between">): Takings => ({
   name: "fake",
   // 2.9% to the nearest cent and 30 cents, as the price list has it. Giving a payment back costs nothing more.
-  costs: async ({ cents }) => ({ feeCents: Math.round(cents * 29 / 1000) + 30, taxCents: 0, refundFeeCents: 0 }),
+  costs: async ({ cents }) => ({ feeCents: Math.round((cents * 29) / 1000) + 30, taxCents: 0, refundFeeCents: 0 }),
   disputes: async () => [],
   answer: async () => "done",
   report: month => rows.between(startOf(`${month}-01`), startOf(`${addMonths(month, 1)}-01`)),

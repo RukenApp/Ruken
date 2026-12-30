@@ -7,8 +7,26 @@ import type { AppRoot as Root } from "../../lib/server/root.ts";
 import { createRateLimiter, placeOf } from "../../lib/server/rate-limit.ts";
 import { bannedPhoneKey } from "../../lib/server/keys.ts";
 import { isMadeUpNumber } from "../../lib/server/text.ts";
-import { birthdayOf, database, helperKeysOf, inviteOpen, isWaiting, joinWithInvite, removeHelperKey, repository, standingRows, stopWaiting } from "./repository.ts";
-import { DELETION_WAIT_DAYS, requestDeletion, restoreOnSignIn, purgeDueAccounts, type LeaverMoney, type PurgeDeps } from "./deletion.ts";
+import {
+  birthdayOf,
+  database,
+  helperKeysOf,
+  inviteOpen,
+  isWaiting,
+  joinWithInvite,
+  removeHelperKey,
+  repository,
+  standingRows,
+  stopWaiting,
+} from "./repository.ts";
+import {
+  DELETION_WAIT_DAYS,
+  requestDeletion,
+  restoreOnSignIn,
+  purgeDueAccounts,
+  type LeaverMoney,
+  type PurgeDeps,
+} from "./deletion.ts";
 import { createAuth, sessionInfo, CLIENT_IP_HEADER, SIGNED_IN_HEADER } from "./auth.ts";
 import type { CodeWent } from "./changed-hands.ts";
 import { cookiePolicy } from "./cookies.ts";
@@ -28,7 +46,41 @@ export { textCountryOpenThenForget } from "./opening-text.ts";
 export { fitText, messagesIn } from "./text-words.ts";
 export { saidReason } from "./standing.ts";
 export { tellLetIn } from "./let-in.ts";
-export { emptyEditions, forgetOldSignInTries, roleFor, closable, closeForGood, closeStudio, heldAt, lockComputers, mayOwn, maySendFor, heldParts, livesQuiet, moveEdits, moveSends, NEWS_WAITS, noFiles, notForGood, notLive, quietTeam, selvesOf, selvesOfAll, staffRolesOf, startPurge, stopSelling, stopSends, teamsOf, undoHold, undoStrike, unsendEditions, unsign, voicesOf, type StandingRefusal, stopWaiting } from "./repository.ts";
+export {
+  emptyEditions,
+  forgetOldSignInTries,
+  roleFor,
+  closable,
+  closeForGood,
+  closeStudio,
+  heldAt,
+  lockComputers,
+  mayOwn,
+  maySendFor,
+  heldParts,
+  livesQuiet,
+  moveEdits,
+  moveSends,
+  NEWS_WAITS,
+  noFiles,
+  notForGood,
+  notLive,
+  quietTeam,
+  selvesOf,
+  selvesOfAll,
+  staffRolesOf,
+  startPurge,
+  stopSelling,
+  stopSends,
+  teamsOf,
+  undoHold,
+  undoStrike,
+  unsendEditions,
+  unsign,
+  voicesOf,
+  type StandingRefusal,
+  stopWaiting,
+} from "./repository.ts";
 export * from "./cookies.ts";
 export { editsAs, isTheirs, keptRole, ownsAs, roleOf, type Team, type TeamRole } from "./teams.ts";
 export * from "./forward.ts";
@@ -55,7 +107,7 @@ async function codeFailure(response: Response) {
   const { code } = await response.json().catch(() => ({}));
   if (response.status === 429 || code === "TOO_MANY_ATTEMPTS") return "many" as const;
   if (code === "OTP_EXPIRED" || code === "OTP_NOT_FOUND") return "old" as const;
-  return code === "INVALID_OTP" ? "wrong" as const : "failed" as const;
+  return code === "INVALID_OTP" ? ("wrong" as const) : ("failed" as const);
 }
 
 export function accountsOf(root: Root, db = database(), clock = systemClock, request?: Request) {
@@ -69,21 +121,42 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
   let resetWent: Promise<CodeWent> | null = null;
   function auth() {
     if (!secret) throw new Error("Authentication unavailable");
-    return instance ??= createAuth({
-      ...root.auth, prisma: db, clock, texter: root.texter, mailer: root.mailer,
-      cookies: cookiePolicy(baseURL), runInBackground: root.runInBackground, resetGoes: way => { resetWent = way; }, language: root.language,
-    });
-  }
-  function postPhone(path: "send-otp" | "verify" | "request-password-reset" | "reset-password" | "signin", address: string, body: object, signedIn = false) {
-    return auth().handler(new Request(new URL(path === "signin" ? "/api/auth/sign-in/phone-number" : "/api/auth/phone-number/" + path, baseURL), {
-      method: "POST",
-      headers: {
-        ...(request && { "user-agent": sessionLabel(request, root.placeOf(request)) }),
-        "content-type": "application/json", origin: new URL(baseURL).origin, [CLIENT_IP_HEADER]: address,
-        ...(signedIn && { [SIGNED_IN_HEADER]: "1" }),
+    return (instance ??= createAuth({
+      ...root.auth,
+      prisma: db,
+      clock,
+      texter: root.texter,
+      mailer: root.mailer,
+      cookies: cookiePolicy(baseURL),
+      runInBackground: root.runInBackground,
+      resetGoes: way => {
+        resetWent = way;
       },
-      body: JSON.stringify(body),
+      language: root.language,
     }));
+  }
+  function postPhone(
+    path: "send-otp" | "verify" | "request-password-reset" | "reset-password" | "signin",
+    address: string,
+    body: object,
+    signedIn = false,
+  ) {
+    return auth().handler(
+      new Request(
+        new URL(path === "signin" ? "/api/auth/sign-in/phone-number" : "/api/auth/phone-number/" + path, baseURL),
+        {
+          method: "POST",
+          headers: {
+            ...(request && { "user-agent": sessionLabel(request, root.placeOf(request)) }),
+            "content-type": "application/json",
+            origin: new URL(baseURL).origin,
+            [CLIENT_IP_HEADER]: address,
+            ...(signedIn && { [SIGNED_IN_HEADER]: "1" }),
+          },
+          body: JSON.stringify(body),
+        },
+      ),
+    );
   }
   /**
    * Work that must reach its end once it has begun, even when the person closes the sheet and the browser drops the request.
@@ -92,29 +165,42 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
   function finishAnyway<T>(work: () => Promise<T>) {
     return new Promise<T>((done, failed) => root.runInBackground(() => work().then(done, failed)));
   }
-  async function checkSignUp(number: string, browser: string, code: string, address: string, country = "", invite = "") {
+  async function checkSignUp(
+    number: string,
+    browser: string,
+    code: string,
+    address: string,
+    country = "",
+    invite = "",
+  ) {
     if (!(await limiter.hit(`api:signup:${address}`, { max: 10, windowMs: 900_000 })).allowed) return "many" as const;
     const kept = await takePending(pending, { number, browser });
-    if (!kept || await rows.isTaken(number, bannedPhoneKey(secret))) return "old" as const;
+    if (!kept || (await rows.isTaken(number, bannedPhoneKey(secret)))) return "old" as const;
     return finishAnyway(async () => {
       const response = await postPhone("verify", address, { phoneNumber: number, code });
       if (!response.ok) return await codeFailure(response);
       const { user } = await response.json();
       let waits: boolean;
       try {
-        waits = await makeAccount(pending, { userId: user.id, number, ...kept, invite: root.inviteOnly ? invite : null });
+        waits = await makeAccount(pending, {
+          userId: user.id,
+          number,
+          ...kept,
+          invite: root.inviteOnly ? invite : null,
+        });
       } catch {
         await removeHalfMadeAccount(db, user.id);
         return "failed" as const;
       }
-      return { ...await joined(response, user.id, kept.adultOn), waits };
+      return { ...(await joined(response, user.id, kept.adultOn)), waits };
     });
     async function joined(response: Response, userId: string, adultOn: Date) {
       if (!isEmail(number)) root.runInBackground(() => root.texter.codeUsed(number));
       const adult = isAdultOn(adultOn, clock);
       // Kept at once where no state is asked for, so the right help line shows even if they leave before "About you", which
       // asks again. The account is theirs whether this works or not.
-      if (adult && countryOf(country)?.emailOnly) await rows.savePlace(userId, country, null, secret).catch(() => "failed");
+      if (adult && countryOf(country)?.emailOnly)
+        await rows.savePlace(userId, country, null, secret).catch(() => "failed");
       return { cookies: response.headers.getSetCookie(), adult };
     }
   }
@@ -128,15 +214,30 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     auth,
     clock,
     nameOf,
-    credentials: credentials({ db, clock, root, auth, limiter, send: (path, address, body) => postPhone(path, address, body, true), codeFailure, codeWent: async () => await resetWent ?? "failed" }),
+    credentials: credentials({
+      db,
+      clock,
+      root,
+      auth,
+      limiter,
+      send: (path, address, body) => postPhone(path, address, body, true),
+      codeFailure,
+      codeWent: async () => (await resetWent) ?? "failed",
+    }),
     available: rows.available,
     revoke: rows.revoke,
     playerOf: rows.playerOf,
     async settings(id: string, consent: Settings["consent"], country: string | null, date?: Date): Promise<Settings> {
       const { refused, ...summary } = await rows.settings(id);
       const state = summary.teen ? await this.parents().stateOf(id) : "none";
-      return { ...summary, consent, country, parent: state === "none" && refused ? "no" : state,
-        date: date ?? new Date(clock.epochMs() + DELETION_WAIT_DAYS * 86400000), deleting: !!date };
+      return {
+        ...summary,
+        consent,
+        country,
+        parent: state === "none" && refused ? "no" : state,
+        date: date ?? new Date(clock.epochMs() + DELETION_WAIT_DAYS * 86400000),
+        deleting: !!date,
+      };
     },
     sessions: rows.sessions,
     saveLanguage: rows.saveLanguage,
@@ -154,8 +255,17 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     /** Lets someone in who still waits when Ruken opens to all, so that they aren't shut out if it is invite only again. */
     comeIn: (userId: string) => db.$transaction(tx => stopWaiting(tx, userId)),
     /** Signed in, but waiting to be let in, which is only while Ruken is invite only. */
-    waits: async (number: string) => root.inviteOnly && await isWaiting(db, number),
-    async beginSignUp(input: { country: string; region: string | null; phone: string; email?: string; birthDate: BirthDate; password: string; browser: string; address: string }) {
+    waits: async (number: string) => root.inviteOnly && (await isWaiting(db, number)),
+    async beginSignUp(input: {
+      country: string;
+      region: string | null;
+      phone: string;
+      email?: string;
+      birthDate: BirthDate;
+      password: string;
+      browser: string;
+      address: string;
+    }) {
       const country = countryOf(input.country);
       if (!country) return "closed";
       if (regionSetsAge(country) && !country.subdivisions?.some(r => r.code === input.region)) return "no-region";
@@ -165,13 +275,14 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       if (!number || (!production && !isEmail(number) && !isMadeUpNumber(number))) return "bad-phone";
       if (!input.browser || input.password.length < 8 || input.password.length > 128) return "invalid";
       // New addresses are free to make and numbers are not, so one place gets fewer goes at them in a day.
-      if (isEmail(number) && !(await limiter.hit(`api:signup-email:${placeOf(input.address)}`, EMAIL_SIGN_UPS)).allowed) return "too-many";
+      if (isEmail(number) && !(await limiter.hit(`api:signup-email:${placeOf(input.address)}`, EMAIL_SIGN_UPS)).allowed)
+        return "too-many";
       const context = await auth().$context;
       const passwordHash = await context.password.hash(input.password);
       await keepPending(pending, { number, browser: input.browser, passwordHash, adultOn: new Date(age.adultOn) });
       const response = await postPhone("send-otp", input.address, { phoneNumber: number });
       if (!response.ok) return response.status === 429 ? "too-many" : "not-sent";
-      return await rows.isTaken(number, bannedPhoneKey(secret)) ? "taken" : "sent";
+      return (await rows.isTaken(number, bannedPhoneKey(secret))) ? "taken" : "sent";
     },
     checkSignUp,
     async finishSignUp(number: string, browser: string, code: string, address: string, invite = "") {
@@ -199,16 +310,28 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
       if (!secret) return 503;
       const entry = COUNTRIES.find(c => c.code === country && !c.open);
       const typed = email ? typedEmail(email, production) : null;
-      if (!entry || (email ? !typed : !/^\+[1-9]\d{7,14}$/.test(phone) || (production && !phone.startsWith(entry.dialing)) ||
-          (!production && !isMadeUpNumber(phone)))) return 400;
-      if (!(await limiter.hit(`api:waitlist:${hashNumber(address, secret)}`, { max: 10, windowMs: 3600000 })).allowed) return 429;
+      if (
+        !entry ||
+        (email
+          ? !typed
+          : !/^\+[1-9]\d{7,14}$/.test(phone) ||
+            (production && !phone.startsWith(entry.dialing)) ||
+            (!production && !isMadeUpNumber(phone)))
+      )
+        return 400;
+      if (!(await limiter.hit(`api:waitlist:${hashNumber(address, secret)}`, { max: 10, windowMs: 3600000 })).allowed)
+        return 429;
       await rows.waitlist(country, typed ?? phone);
       return 200;
     },
-    parents: (teenPersonal = false) => createParentAsks({
-      db, clock, texting: () => ({ secret, texter: root.texter, mailer: root.mailer, production, language: root.language }), teenPersonal: () => teenPersonal,
-      limits: () => readParentAskLimits(root.parentAsks.limits, console.warn),
-    }),
+    parents: (teenPersonal = false) =>
+      createParentAsks({
+        db,
+        clock,
+        texting: () => ({ secret, texter: root.texter, mailer: root.mailer, production, language: root.language }),
+        teenPersonal: () => teenPersonal,
+        limits: () => readParentAskLimits(root.parentAsks.limits, console.warn),
+      }),
     async startAgeCheck(userId: string, returnUrl: string) {
       const session = await verifier.startSession({ userId, returnUrl });
       await rows.recordAttempt(userId, production ? "didit" : "fake", session.sessionId);
@@ -233,7 +356,8 @@ export function accountsOf(root: Root, db = database(), clock = systemClock, req
     readKey: (header: string | null) => computers.readKey(deps, header),
     ageBandOf: async (id: string) => ageBand((await birthdayOf(db, id))?.adultOn ?? null, clock),
     whoIs: rows.whoIs,
-    uploadAllowed: async (id: string) => (await limiter.hit(`api:v1-upload:${id}`, { max: 30, windowMs: 3600000 })).allowed,
+    uploadAllowed: async (id: string) =>
+      (await limiter.hit(`api:v1-upload:${id}`, { max: 30, windowMs: 3600000 })).allowed,
     allowed: async (id: string) => (await limiter.hit(`api:v1:${id}`, { max: 120, windowMs: 60000 })).allowed,
     computersOf: (id: string) => computers.computersOf(deps, id),
     renameComputer: (userId: string, id: string, name: string) => computers.renameComputer(deps, userId, id, name),

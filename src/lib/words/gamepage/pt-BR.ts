@@ -10,21 +10,35 @@ export const words = {
   unreposted: "Repost retirado",
   comesOut: (date: string, time: string) => `Sai em ${date}, ${time}`,
   today: (time: string, hours: number, minutes: number) =>
-    `Sai hoje às ${time} · em ` + [
+    `Sai hoje às ${time} · em ` +
+    [
       hours && n(hours, { one: "# hora", other: "# horas" }),
       (minutes || !hours) && n(minutes, { one: "# minuto", other: "# minutos" }),
-    ].filter(Boolean).join(" e "),
+    ]
+      .filter(Boolean)
+      .join(" e "),
   under: (size: string) => `Menos de ${size}`,
-  updated: (when: string) => `Atualizado ${when}`, ago: agoIn("pt-BR", "agora mesmo"), comes: "Sai em", played: "pessoas jogaram", noDownload: "Sem download",
+  updated: (when: string) => `Atualizado ${when}`,
+  ago: agoIn("pt-BR", "agora mesmo"),
+  comes: "Sai em",
+  played: "pessoas jogaram",
+  noDownload: "Sem download",
   own: { title: "Este jogo é seu", line: "Você vê o que os jogadores veem.", edit: "Editar no estúdio" },
-  retired: "Aposentada", few: "Menos de 10 têm",
+  retired: "Aposentada",
+  few: "Menos de 10 têm",
   outNow: "Já saiu! Estava na sua lista de desejos.",
   report: {
-    review: "Denunciar esta avaliação", answer: "Denunciar esta resposta", talk: "Denunciar esta conversa", reply: "Denunciar esta resposta",
-    change: "Salvar alterações", withdraw: "Retirar minha denúncia",
+    review: "Denunciar esta avaliação",
+    answer: "Denunciar esta resposta",
+    talk: "Denunciar esta conversa",
+    reply: "Denunciar esta resposta",
+    change: "Salvar alterações",
+    withdraw: "Retirar minha denúncia",
     reasons: {
-      not_for_kids: "Não é adequado para crianças", hateful: "É ofensivo ou de ódio",
-      scam: "É golpe ou pede senhas", private_info: "Mostra dados pessoais de alguém",
+      not_for_kids: "Não é adequado para crianças",
+      hateful: "É ofensivo ou de ódio",
+      scam: "É golpe ou pede senhas",
+      private_info: "Mostra dados pessoais de alguém",
     },
   },
 } satisfies GamePageWords;

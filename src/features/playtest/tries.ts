@@ -13,7 +13,9 @@ const TOKEN = /^[a-z2-7]{10}$/;
 
 /** Ten letters and digits that nobody mixes up, as someone may type them. It is no secret: the account decides who plays. */
 function newToken() {
-  return Array.from(crypto.getRandomValues(new Uint8Array(10)), b => "abcdefghijklmnopqrstuvwxyz234567"[b % 32]).join("");
+  return Array.from(crypto.getRandomValues(new Uint8Array(10)), b => "abcdefghijklmnopqrstuvwxyz234567"[b % 32]).join(
+    "",
+  );
 }
 
 /** The address a maker opens on a phone, or sends to their playtesters. */
@@ -26,17 +28,26 @@ export interface TryLink {
 }
 
 /** What someone who opens a try link gets. `stopped` is for an old link and an unknown one, and names nothing. Its maker makes a new one. */
-export type Tried = { to: "stopped" } | { to: "missing" } | { to: "renew"; /** Its try page, which sends them on to the game when it has nothing to try. */ slug: string } | { to: "own"; slug: string } | { to: "play"; slug: string; /** What an 18+ check says is in the files. */ marks: MakerGame["contentMarks"] }
+export type Tried =
+  | { to: "stopped" }
+  | { to: "missing" }
+  | { to: "renew"; /** Its try page, which sends them on to the game when it has nothing to try. */ slug: string }
+  | { to: "own"; slug: string }
+  | { to: "play"; slug: string; /** What an 18+ check says is in the files. */ marks: MakerGame["contentMarks"] }
   | { to: "page"; slug: string; /** The game isn't out, so its page says who can play it now. */ soon: boolean };
 
-export function tries({ opensAt }: { opensAt: Date | null }, now = new Date(systemClock.epochMs()),
-  store: TryStore = tryRepository()) {
+export function tries(
+  { opensAt }: { opensAt: Date | null },
+  now = new Date(systemClock.epochMs()),
+  store: TryStore = tryRepository(),
+) {
   const lasts = (madeAt: Date) => {
     const until = new Date(madeAt.getTime() + TRY_DAYS * DAY_MS);
     return until > now ? until : null;
   };
   const shown = ({ token, madeAt }: { token: string; madeAt: Date }): TryLink => ({ token, until: lasts(madeAt) });
-  const make = async (gameId: string, old?: string) => shown(await store.make(gameId, { token: newToken(), madeAt: now }, old));
+  const make = async (gameId: string, old?: string) =>
+    shown(await store.make(gameId, { token: newToken(), madeAt: now }, old));
 
   /** The game, for whoever made it: the person, or a studio they own. This address isn't in Studio, so nobody acts for one here yet. */
   async function ownGame(slug: string, viewer: Player) {
@@ -75,7 +86,7 @@ export function tries({ opensAt }: { opensAt: Date | null }, now = new Date(syst
       if ((await playtests({ opensAt }, undefined, now).viewOf(slug, viewer)).action === "play") {
         const { ageRating, contentMarks, heldContentMarks } = row.game;
         // The new files may hold more than the game that is live. "None of these" says nothing beside a mark.
-        const marks = [...new Set([...ageRating === "age_18" ? contentMarks : [], ...heldContentMarks])];
+        const marks = [...new Set([...(ageRating === "age_18" ? contentMarks : []), ...heldContentMarks])];
         return { to: "play", slug, marks: marks.length > 1 ? marks.filter(mark => mark !== "none") : marks };
       }
       // Someone on the team who only sees its numbers isn't a playtester to be, so its page has nothing to tell them.

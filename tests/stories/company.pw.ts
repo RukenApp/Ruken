@@ -4,7 +4,10 @@ import { expect, test } from "@playwright/test";
 import { words as w } from "../../src/lib/words/company/en.ts";
 import { storyHasSettled, storyPath } from "./support/story.ts";
 
-for (const [who, look, other] of [["person", "today", "ai"], ["ai", "later", "person"]] as const)
+for (const [who, look, other] of [
+  ["person", "today", "ai"],
+  ["ai", "later", "person"],
+] as const)
   for (const name of ["about", "press"])
     test(`${name} says who looks at a game, once: ${look}`, async ({ page }) => {
       await page.goto(storyPath(`pages-company--${name}-${look}`));
@@ -15,9 +18,14 @@ for (const [who, look, other] of [["person", "today", "ai"], ["ai", "later", "pe
 
 test("a copy the browser refuses never says Copied", async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", { value: {
-      writeText: async () => { document.body.dataset.asked = "yes"; throw new Error("refused"); },
-    } });
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async () => {
+          document.body.dataset.asked = "yes";
+          throw new Error("refused");
+        },
+      },
+    });
   });
   await page.goto(storyPath("pages-company--press-today"));
   await storyHasSettled(page);

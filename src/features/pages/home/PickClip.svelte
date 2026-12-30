@@ -19,7 +19,8 @@
   /** How fast this connection is. The poster has just come from the same place, so it answers before any clip has. */
   function speed() {
     const poster = createClipRate();
-    for (const one of performance.getEntriesByName(new URL(clip.poster, location.href).href, "resource")) poster.record(bodyOnly(one as PerformanceResourceTiming));
+    for (const one of performance.getEntriesByName(new URL(clip.poster, location.href).href, "resource"))
+      poster.record(bodyOnly(one as PerformanceResourceTiming));
     return clipRate.read() ?? poster.read();
   }
 
@@ -28,10 +29,13 @@
     try {
       const { default: loaded } = await import("../../../lib/ui/ClipPlayer.svelte");
       const size = pickSize({
-        sizes: clip.files.map((one) => one.size), boxShortPx: box.clientHeight, pixelRatio: devicePixelRatio,
-        kbps: speed(), ...qualityInput(),
+        sizes: clip.files.map(one => one.size),
+        boxShortPx: box.clientHeight,
+        pixelRatio: devicePixelRatio,
+        kbps: speed(),
+        ...qualityInput(),
       });
-      file = clip.files.find((one) => one.size === size)!.url;
+      file = clip.files.find(one => one.size === size)!.url;
       Player = loaded;
     } catch {
       asks = true;
@@ -49,11 +53,14 @@
       asks = true;
       return;
     }
-    const near = new IntersectionObserver((seen) => {
-      if (!seen.some((one) => one.intersectionRatio >= 0.5)) return;
-      near.disconnect();
-      void start();
-    }, { threshold: 0.5 });
+    const near = new IntersectionObserver(
+      seen => {
+        if (!seen.some(one => one.intersectionRatio >= 0.5)) return;
+        near.disconnect();
+        void start();
+      },
+      { threshold: 0.5 },
+    );
     const watch = () => near.observe(box);
     if (document.readyState === "complete") watch();
     else addEventListener("load", watch, { once: true });
@@ -64,21 +71,67 @@
   });
 </script>
 
-<div class="clip" class:contained={clip.contained} style:aspect-ratio={clip.contained ? undefined : shape} bind:this={box} tabindex="-1" data-clip={Player ? "player" : asks ? "asks" : "poster"}>
+<div
+  class="clip"
+  class:contained={clip.contained}
+  style:aspect-ratio={clip.contained ? undefined : shape}
+  bind:this={box}
+  tabindex="-1"
+  data-clip={Player ? "player" : asks ? "asks" : "poster"}
+>
   <img src={clip.poster} alt={Player ? "" : w.clip(name)} elementtiming="pick" fetchpriority="high" />
   {#if Player}
-    <div class="player"><Player framed fixedWide loop controls wide={file} poster={clip.poster} contained={clip.contained} label={w.clip(name)} /></div>
+    <div class="player">
+      <Player
+        framed
+        fixedWide
+        loop
+        controls
+        wide={file}
+        poster={clip.poster}
+        contained={clip.contained}
+        label={w.clip(name)}
+      />
+    </div>
   {:else if asks}
-    <span class="ask"><Button overClip variant="quiet" onclick={press}><Icon name="play" filled />{w.playClip}</Button></span>
+    <span class="ask">
+      <Button overClip variant="quiet" onclick={press}><Icon name="play" filled />{w.playClip}</Button>
+    </span>
   {/if}
 </div>
 
 <style>
-  .clip { position: relative; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--menu-radius); background: var(--felt-deep); }
-  .clip:focus { outline: none; box-shadow: none; }
-  img { display: block; width: 100%; height: 100%; object-fit: cover; }
-  .contained img { object-fit: contain; }
-  .player { position: absolute; inset: 0; }
-  .player > :global(.clip) { height: 100%; aspect-ratio: auto; }
-  .ask { position: absolute; bottom: var(--space-3); left: var(--space-3); }
+  .clip {
+    position: relative;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: var(--menu-radius);
+    background: var(--felt-deep);
+  }
+  .clip:focus {
+    outline: none;
+    box-shadow: none;
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .contained img {
+    object-fit: contain;
+  }
+  .player {
+    position: absolute;
+    inset: 0;
+  }
+  .player > :global(.clip) {
+    height: 100%;
+    aspect-ratio: auto;
+  }
+  .ask {
+    position: absolute;
+    bottom: var(--space-3);
+    left: var(--space-3);
+  }
 </style>

@@ -7,5 +7,6 @@
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
 </script>
+
 <svelte:head><title>{pickMoneyWords(getWords().locale).fans.title}</title></svelte:head>
 <FansPage fans={data.fans} paid={data.paid} origin={page.url.origin} />

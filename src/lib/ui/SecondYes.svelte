@@ -56,10 +56,31 @@
 </div>
 
 <style>
-  .second { display: grid; gap: var(--space-3); width: 100%; }
-  .line { display: flex; align-items: center; gap: var(--space-2); margin: 0; font: var(--weight-strong) var(--text-md) / 1.3 var(--font-text); }
-  .yes { color: var(--pay-light); }
-  .no { color: var(--coral); }
-  .why { margin: 0; color: var(--sage); }
-  .two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
+  .second {
+    display: grid;
+    gap: var(--space-3);
+    width: 100%;
+  }
+  .line {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font: var(--weight-strong) var(--text-md) / 1.3 var(--font-text);
+  }
+  .yes {
+    color: var(--pay-light);
+  }
+  .no {
+    color: var(--coral);
+  }
+  .why {
+    margin: 0;
+    color: var(--sage);
+  }
+  .two {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
 </style>

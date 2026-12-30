@@ -60,15 +60,11 @@ const PRIVATE_WORDS = ["comeback", "surprises", "echo", "spacing", "sky"];
 /** Every file under a folder, as absolute paths. */
 function filesUnder(folder: string): string[] {
   return readdirSync(folder, { recursive: true, withFileTypes: true })
-    .filter((entry) => entry.isFile())
-    .map((entry) => join(entry.parentPath, entry.name));
+    .filter(entry => entry.isFile())
+    .map(entry => join(entry.parentPath, entry.name));
 }
 
-const files = [
-  ...filesUnder(join(ROOT, "src")),
-  ...filesUnder(join(ROOT, "cloudflare")),
-  join(ROOT, "wrangler.jsonc"),
-];
+const files = [...filesUnder(join(ROOT, "src")), ...filesUnder(join(ROOT, "cloudflare")), join(ROOT, "wrangler.jsonc")];
 
 /** What in a text breaks the boundary, as plain words. */
 function breaches(text: string): string[] {
@@ -77,8 +73,7 @@ function breaches(text: string): string[] {
     if (new RegExp(`(?<![\\w-])${key}(?![\\w-])`).test(text)) found.push(key);
   }
   for (const word of PRIVATE_WORDS) {
-    if (new RegExp(`\\.${word}\\b|(?<![\\w-])${word}\\s*\\??:|["'\`]${word}["'\`]`).test(text))
-      found.push(word);
+    if (new RegExp(`\\.${word}\\b|(?<![\\w-])${word}\\s*\\??:|["'\`]${word}["'\`]`).test(text)) found.push(word);
   }
   if (/signals\//.test(text)) found.push("signals/");
   if (/FEED_SETTINGS/.test(text)) found.push("FEED_SETTINGS");
@@ -87,8 +82,8 @@ function breaches(text: string): string[] {
 
 describe("the feed's private boundary", () => {
   it("no file the app is built from names a private feed setting, signals/ or FEED_SETTINGS", () => {
-    const found = files.flatMap((file) =>
-      breaches(readFileSync(file, "utf8")).map((what) => `${relative(ROOT, file)}: ${what}`),
+    const found = files.flatMap(file =>
+      breaches(readFileSync(file, "utf8")).map(what => `${relative(ROOT, file)}: ${what}`),
     );
     expect(found).toEqual([]);
   });

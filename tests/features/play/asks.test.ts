@@ -1,13 +1,24 @@
 import { expect, it } from "bun:test";
 import { CLOSED_MAX, createAsks, QUIET_MS, STALE_MS } from "../../../src/features/play/asks.ts";
 
-const free = () => true, yes = async () => true;
+const free = () => true,
+  yes = async () => true;
 function asks() {
-  let now = 0, looked = 0;
+  let now = 0,
+    looked = 0;
   const made = createAsks(() => now);
   return {
-    quiet: made.quiet, closed: made.closed, looked: () => looked, pass: (ms: number) => { now += ms; },
-    ask: (allowed: () => Promise<boolean> = yes, page: () => boolean = free) => made.take(page, () => { looked++; return allowed(); }),
+    quiet: made.quiet,
+    closed: made.closed,
+    looked: () => looked,
+    pass: (ms: number) => {
+      now += ms;
+    },
+    ask: (allowed: () => Promise<boolean> = yes, page: () => boolean = free) =>
+      made.take(page, () => {
+        looked++;
+        return allowed();
+      }),
   };
 }
 
@@ -51,7 +62,12 @@ it("asks Ruken nothing while the page itself knows the answer", async () => {
 });
 
 it("looks up one ask at a time, and one that was refused or failed keeps the game quiet as long as a closed card", async () => {
-  for (const refused of [async () => false, async () => { throw new Error("no answer"); }]) {
+  for (const refused of [
+    async () => false,
+    async () => {
+      throw new Error("no answer");
+    },
+  ]) {
     const { ask, pass, looked } = asks();
     expect(await Promise.all([ask(refused), ask(), ask()])).toEqual([false, false, false]);
     expect(looked()).toBe(1);
@@ -64,7 +80,12 @@ it("looks up one ask at a time, and one that was refused or failed keeps the gam
 
 it("drops an answer that comes too late, when the game was paused, or after a card the person opened has gone", async () => {
   const late = asks();
-  expect(await late.ask(async () => { late.pass(STALE_MS + 1); return true; })).toBe(false);
+  expect(
+    await late.ask(async () => {
+      late.pass(STALE_MS + 1);
+      return true;
+    }),
+  ).toBe(false);
   // On a slow connection a game could otherwise have the store read without an end.
   late.pass(QUIET_MS - 1);
   expect(await late.ask()).toBe(false);
@@ -72,7 +93,20 @@ it("drops an answer that comes too late, when the game was paused, or after a ca
   late.pass(1);
   expect(await late.ask()).toBe(true);
   let playing = true;
-  expect(await asks().ask(async () => { playing = false; return true; }, () => playing)).toBe(false);
+  expect(
+    await asks().ask(
+      async () => {
+        playing = false;
+        return true;
+      },
+      () => playing,
+    ),
+  ).toBe(false);
   const closed = asks();
-  expect(await closed.ask(async () => { closed.quiet(); return true; })).toBe(false);
+  expect(
+    await closed.ask(async () => {
+      closed.quiet();
+      return true;
+    }),
+  ).toBe(false);
 });

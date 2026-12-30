@@ -12,18 +12,43 @@ export const load: PageServerLoad = async event => {
   const { locals, params, url, parent, setHeaders, cookies } = event;
   setHeaders({ "cache-control": "private, no-store" });
   const { languages } = await parent();
-  const reader = (gate(locals.root, "uploads") || gate(locals.root, "streams")) ? fileReader(locals, cookies) : undefined;
-  const profile = await makerPage(params.handle.slice(1), locals.viewer, undefined, undefined, languages, reportsOpen(locals.root), reader);
+  const reader = gate(locals.root, "uploads") || gate(locals.root, "streams") ? fileReader(locals, cookies) : undefined;
+  const profile = await makerPage(
+    params.handle.slice(1),
+    locals.viewer,
+    undefined,
+    undefined,
+    languages,
+    reportsOpen(locals.root),
+    reader,
+  );
   if (!profile) error(404);
   if (profile.noindex) setHeaders({ "x-robots-tag": "noindex" });
-  const maker = locals.viewer && !profile.own && await actionRepository().maker(profile.handle);
-  const following = !!(maker && locals.viewer && (await followedAmong(locals.viewer.userId, [maker.userId])).has(maker.userId));
-  const team = profile.privacy !== "friends" && profile.relation !== "blocked" ? await peopleOn(profile.handle, locals.viewer?.userId ?? null) : [];
+  const maker = locals.viewer && !profile.own && (await actionRepository().maker(profile.handle));
+  const following = !!(
+    maker &&
+    locals.viewer &&
+    (await followedAmong(locals.viewer.userId, [maker.userId])).has(maker.userId)
+  );
+  const team =
+    profile.privacy !== "friends" && profile.relation !== "blocked"
+      ? await peopleOn(profile.handle, locals.viewer?.userId ?? null)
+      : [];
   const list = url.searchParams.get("list");
-  const initialList = profile.privacy !== "friends" && profile.relation !== "blocked" &&
-    (list === "followers" || list === "following") ? list : null;
+  const initialList =
+    profile.privacy !== "friends" && profile.relation !== "blocked" && (list === "followers" || list === "following")
+      ? list
+      : null;
   const own = profile.own && locals.viewer ? await ownLists(event, locals.viewer) : undefined;
-  return { profile, own, team, following, initialList: initialList as FollowTab | null, viewerHandle: locals.viewer?.handle ?? null, fullBleed: true,
+  return {
+    profile,
+    own,
+    team,
+    following,
+    initialList: initialList as FollowTab | null,
+    viewerHandle: locals.viewer?.handle ?? null,
+    fullBleed: true,
     // Their own page is about themselves, whichever studio they work in.
-    keep: locals.viewer?.teams?.length ? "?as=me" : "" };
+    keep: locals.viewer?.teams?.length ? "?as=me" : "",
+  };
 };

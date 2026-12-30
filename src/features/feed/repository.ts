@@ -11,18 +11,31 @@ import type { Counts, EncodedClip, FeedRepository, ListedGame, Maker, PlayDayRow
 const PLAY_SESSION_LIFE_MS = 24 * 60 * 60 * 1000;
 
 async function discovery(viewerId: string | null, ids: string[]) {
-  const [{ muted }, rows] = await Promise.all([apartOf(viewerId), prisma().user.findMany({
-    where: { id: { in: ids }, status: "active", ...notApart(viewerId) }, select: { id: true },
-  })]);
+  const [{ muted }, rows] = await Promise.all([
+    apartOf(viewerId),
+    prisma().user.findMany({
+      where: { id: { in: ids }, status: "active", ...notApart(viewerId) },
+      select: { id: true },
+    }),
+  ]);
   return { allowed: new Set(rows.map(row => row.id)), muted };
 }
 
 const memberRule = { max: 30, windowMs: 60_000 };
 
 /** `pulse` says whether a game may show how many play it. While it may not, no read names the table of the makers' switches, so the feed works without it. */
-export function feedRepository(clock: Clock = systemClock, pulse: () => boolean = () => false): FeedRepository & {
+export function feedRepository(
+  clock: Clock = systemClock,
+  pulse: () => boolean = () => false,
+): FeedRepository & {
   discovery: typeof discovery;
-  members: (viewerId: string, wanted: string, address: string, omit: string[], muted: string[]) => Promise<Candidate[] | null>;
+  members: (
+    viewerId: string,
+    wanted: string,
+    address: string,
+    omit: string[],
+    muted: string[],
+  ) => Promise<Candidate[] | null>;
 } {
   const db = prisma();
 
@@ -75,9 +88,10 @@ export function feedRepository(clock: Clock = systemClock, pulse: () => boolean 
   async function unpausedAmong(userIds: readonly string[]) {
     const running = { liftedAt: null, OR: [{ until: null }, { until: { gt: new Date(clock.epochMs()) } }] };
     const rows = await db.user.findMany({
-      where: { id: { in: [...userIds] }, status: "active", holds: { none: running } }, select: { id: true },
+      where: { id: { in: [...userIds] }, status: "active", holds: { none: running } },
+      select: { id: true },
     });
-    return new Set(rows.map((row) => row.id));
+    return new Set(rows.map(row => row.id));
   }
 
   async function markCounts(gameIds: readonly string[]) {
@@ -102,7 +116,7 @@ export function feedRepository(clock: Clock = systemClock, pulse: () => boolean 
         AND b."receivedAt" >= ${since}
         AND b."receivedAt" <= ${now}
       GROUP BY s."gameId"`;
-    return new Map(rows.map((row) => [row.gameId, Number(row.beats)]));
+    return new Map(rows.map(row => [row.gameId, Number(row.beats)]));
   }
 
   async function playDays(since: Date, now: Date, gameIds: readonly string[]): Promise<PlayDayRow[]> {
@@ -130,7 +144,7 @@ export function feedRepository(clock: Clock = systemClock, pulse: () => boolean 
           AND b."receivedAt" <= ${now}
       ) beat
       GROUP BY "userId", "gameId", basis, day`;
-    return rows.map((row) => ({
+    return rows.map(row => ({
       userId: row.userId,
       gameId: row.gameId,
       day: row.day,
@@ -157,11 +171,16 @@ export function feedRepository(clock: Clock = systemClock, pulse: () => boolean 
             (p.handle LIKE ${prefix} OR lower(p.name) LIKE ${prefix} OR lower(p.name) LIKE ${"% " + prefix})))
         ORDER BY (p.handle = ${address}) DESC, p.handle LIMIT 200`);
     },
-    discovery, soonGames: () => games(null, true),
+    discovery,
+    soonGames: () => games(null, true),
     liveGames: () => games(null),
-    liveGameBySlug: async (slug) => (await games([slug]))[0] ?? null,
-    liveGamesBySlug: (slugs) => games(slugs),
-    makersOf, unpausedAmong, markCounts, memberBeatsByGame, playDays,
+    liveGameBySlug: async slug => (await games([slug]))[0] ?? null,
+    liveGamesBySlug: slugs => games(slugs),
+    makersOf,
+    unpausedAmong,
+    markCounts,
+    memberBeatsByGame,
+    playDays,
   };
 }
 
@@ -171,12 +190,20 @@ export async function earlyButtons(ids: string[], viewer: { userId: string; team
   const rows = await prisma().game.findMany({
     where: { id: { in: ids } },
     select: {
-      id: true, makerUserId: true,
+      id: true,
+      makerUserId: true,
       wishlist: { where: { userId }, select: { id: true } },
       playtesters: { where: { userId, state: "in" }, select: { id: true } },
     },
   });
-  return new Map(rows.map(row => [row.id, {
-    own: isTheirs(viewer, row.makerUserId), testing: !!row.playtesters.length, wishlisted: !!row.wishlist.length,
-  }]));
+  return new Map(
+    rows.map(row => [
+      row.id,
+      {
+        own: isTheirs(viewer, row.makerUserId),
+        testing: !!row.playtesters.length,
+        wishlisted: !!row.wishlist.length,
+      },
+    ]),
+  );
 }

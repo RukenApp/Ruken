@@ -9,8 +9,10 @@ export const PUT: RequestHandler = async event => {
   if (!gate(event.locals.root, "/api/v1/fan-clips/[post=id]")) return empty(404);
   return creator(event, async caller => {
     const body = await readJson(event.request);
-    if (!body || body.send !== true || Object.keys(body).some(key => key !== "says" && key !== "send")) return problem(400, words.changed);
-    if (body.says !== undefined && body.says !== null && typeof body.says !== "string") return problem(400, words.changed);
+    if (!body || body.send !== true || Object.keys(body).some(key => key !== "says" && key !== "send"))
+      return problem(400, words.changed);
+    if (body.says !== undefined && body.says !== null && typeof body.says !== "string")
+      return problem(400, words.changed);
     const says = body.says?.trim() || null;
     if (says && ([...says].length > SAYS_MOST || says.includes("\0"))) return problem(400, words.changed);
     const result = await sendClip(event.locals.root, await owner(caller), event.params.post, { says, send: true });
@@ -23,5 +25,8 @@ export const PUT: RequestHandler = async event => {
 export const DELETE: RequestHandler = async event => {
   if (!gate(event.locals.root, "/api/v1/fan-clips/[post=id]")) return empty(404);
   return creator(event, async ({ userId }) =>
-    await deletePost(event.locals.root, userId, event.params.post, lockReportedPost) ? empty(204) : problem(404, words.missing));
+    (await deletePost(event.locals.root, userId, event.params.post, lockReportedPost))
+      ? empty(204)
+      : problem(404, words.missing),
+  );
 };

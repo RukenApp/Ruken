@@ -1,20 +1,28 @@
 import type { RequestHandler } from "@sveltejs/kit";
-import { accountsOf, cookiePolicy, copyAuthCookies, newBrowserValue, PENDING_MS } from "../../../../features/accounts/accounts.ts";
+import {
+  accountsOf,
+  cookiePolicy,
+  copyAuthCookies,
+  newBrowserValue,
+  PENDING_MS,
+} from "../../../../features/accounts/accounts.ts";
 import { lookSoon } from "../../../../features/looks/looks.ts";
 import { switches } from "../../../../features/staff/staff.ts";
 import { asked } from "../../../../lib/words/asked.ts";
 import { pickSiteWords } from "../../../../lib/words/site/index.ts";
 
 const browserKey = "rk_signup_browser";
-const reply = (outcome: string, extra = {}) => Response.json({ outcome, ...extra }, { headers: { "cache-control": "no-store" } });
+const reply = (outcome: string, extra = {}) =>
+  Response.json({ outcome, ...extra }, { headers: { "cache-control": "no-store" } });
 
 export const POST: RequestHandler = async ({ locals, request, cookies, url, getClientAddress }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
   const data = await request.json().catch(() => null);
   if (!data || typeof data !== "object") return reply("failed");
-  const field = (key: string): string => typeof data[key] === "string" ? data[key] : "";
+  const field = (key: string): string => (typeof data[key] === "string" ? data[key] : "");
   const step = field("step");
-  const { root } = locals, viewer = locals.viewer ?? locals.waiting;
+  const { root } = locals,
+    viewer = locals.viewer ?? locals.waiting;
   const accounts = accountsOf(root, undefined, undefined, request);
   const country = field("country");
   const region = field("region") || null;
@@ -43,16 +51,31 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
   const invite = field("invite");
   const address = getClientAddress();
   // The code makes the account, so somebody halfway waits too.
-  if ((step === "signup" || step === "code") && !(await switches()).sign_ups) return reply("joining-closed", { says: pickSiteWords(asked()).closed.signUps });
+  if ((step === "signup" || step === "code") && !(await switches()).sign_ups)
+    return reply("joining-closed", { says: pickSiteWords(asked()).closed.signUps });
   if (step === "signup") {
     const browser = newBrowserValue();
     const birthDate = { year: Number(field("year")), month: Number(field("month")), day: Number(field("day")) };
     const result = await accounts.beginSignUp({ country, region, phone, email, birthDate, password, browser, address });
-    if (result === "sent") cookies.set(browserKey, browser, {
-      path: "/", httpOnly: true, sameSite: "lax", secure: cookiePolicy(url.origin).secure, maxAge: PENDING_MS / 1000,
-    });
-    const states = { closed: "country-closed", "no-region": "noprovince", "too-young": "too-young", invalid: "nobday", "bad-phone": "badphone",
-      "too-many": "many", "not-sent": "failed", sent: "sent", taken: "taken" };
+    if (result === "sent")
+      cookies.set(browserKey, browser, {
+        path: "/",
+        httpOnly: true,
+        sameSite: "lax",
+        secure: cookiePolicy(url.origin).secure,
+        maxAge: PENDING_MS / 1000,
+      });
+    const states = {
+      closed: "country-closed",
+      "no-region": "noprovince",
+      "too-young": "too-young",
+      invalid: "nobday",
+      "bad-phone": "badphone",
+      "too-many": "many",
+      "not-sent": "failed",
+      sent: "sent",
+      taken: "taken",
+    };
     return reply(states[result]);
   }
   const number = accounts.nameOf({ country, phone, email });

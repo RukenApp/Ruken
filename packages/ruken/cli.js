@@ -28,7 +28,32 @@ import { PREFIX } from "./words/prefix.js";
 
 /** Every command: its name, how it is typed, one plain sentence, whether the short help shows it, and what runs it. */
 export /** @type {import("./lib/types.js").Command[]} */
-const COMMANDS = [...account, ...games, ...picks, ...github, ...page, ...media, ...look, ...playtest, ...numbers, ...money, ...inbox, ...talks, ...reviews, ...extras, ...achievements, ...languages, ...kit, ...studios, ...keys, ...notices, ...player, ...me, ...staff, mcp(main)];
+const COMMANDS = [
+  ...account,
+  ...games,
+  ...picks,
+  ...github,
+  ...page,
+  ...media,
+  ...look,
+  ...playtest,
+  ...numbers,
+  ...money,
+  ...inbox,
+  ...talks,
+  ...reviews,
+  ...extras,
+  ...achievements,
+  ...languages,
+  ...kit,
+  ...studios,
+  ...keys,
+  ...notices,
+  ...player,
+  ...me,
+  ...staff,
+  mcp(main),
+];
 
 /**
  * Runs one command line. `ctx` holds everything that touches the world (the network, the files, the screen), so a test
@@ -41,7 +66,7 @@ export async function main(/** @type {string[]} */ args, /** @type {import("./li
       help(ctx, first === "help" ? rest[0] : undefined);
       return 0;
     }
-    const command = COMMANDS.find((one) => one.name === first);
+    const command = COMMANDS.find(one => one.name === first);
     if (command === undefined) throw new Told(general.unknownCommand(first));
     await command.run(rest, ctx);
     return 0;
@@ -61,12 +86,12 @@ export async function main(/** @type {string[]} */ args, /** @type {import("./li
  */
 function help(ctx, which) {
   if (which !== undefined && which !== "all") {
-    const one = COMMANDS.find((command) => command.name === which);
+    const one = COMMANDS.find(command => command.name === which);
     if (one === undefined) throw new Told(general.unknownCommand(which));
     ctx.out(general.helpOne(one.usage, one.summary));
     return;
   }
-  const shown = which === "all" ? COMMANDS : COMMANDS.filter((command) => command.common);
+  const shown = which === "all" ? COMMANDS : COMMANDS.filter(command => command.common);
   ctx.out(general.helpTop);
   for (const command of shown) ctx.out(`  ${command.usage}\n    ${command.summary}`);
   if (which !== "all") ctx.out(general.helpMore(PREFIX));

@@ -1,6 +1,9 @@
 export function send(path: string, body: object, id = crypto.randomUUID()) {
-  return fetch("/api/" + path, { method: path.endsWith("/state") ? "PUT" : "POST",
-    headers: { "Content-Type": "application/json", "Idempotency-Key": id }, body: JSON.stringify(body) });
+  return fetch("/api/" + path, {
+    method: path.endsWith("/state") ? "PUT" : "POST",
+    headers: { "Content-Type": "application/json", "Idempotency-Key": id },
+    body: JSON.stringify(body),
+  });
 }
 
 export async function destination(response: Response): Promise<string> {
@@ -11,7 +14,9 @@ export async function destination(response: Response): Promise<string> {
 
 /** What the server answered when it wasn't a yes. */
 export class Refused extends Error {
-  constructor(readonly status: number) { super(); }
+  constructor(readonly status: number) {
+    super();
+  }
 }
 
 export function retryableSend() {

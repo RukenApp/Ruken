@@ -23,14 +23,18 @@ describe("ageCheck", () => {
   });
 
   it("asks for 14 in Quebec, from Chicago midnight on the 14th birthday", () => {
-    const born = { year: 2012, month: 10, day: 14 }, quebec = minAgeIn("CA", "QC");
+    const born = { year: 2012, month: 10, day: 14 },
+      quebec = minAgeIn("CA", "QC");
     expect(ageCheck(born, justBeforeMidnight, quebec)).toEqual({ kind: "too-young" });
     expect(ageCheck(born, justBeforeMidnight, minAgeIn("CA", "ON"))).toEqual({ kind: "minor", adultOn: "2030-10-14" });
     expect(ageCheck(born, atMidnight, quebec)).toEqual({ kind: "minor", adultOn: "2030-10-14" });
     // Born 29 February 2012: the 14th birthday in 2026 is 1 March.
     const leap = { year: 2012, month: 2, day: 29 };
     expect(ageCheck(leap, new TestClock("2026-02-28T18:00:00Z"), quebec)).toEqual({ kind: "too-young" });
-    expect(ageCheck(leap, new TestClock("2026-03-01T18:00:00Z"), quebec)).toEqual({ kind: "minor", adultOn: "2030-03-01" });
+    expect(ageCheck(leap, new TestClock("2026-03-01T18:00:00Z"), quebec)).toEqual({
+      kind: "minor",
+      adultOn: "2030-03-01",
+    });
   });
 
   it("puts a 29 February birthday on 1 March in a year without one", () => {
@@ -89,12 +93,17 @@ describe("ageCheck", () => {
 describe("hasTurned", () => {
   it("finds the same 13th and 14th birthdays from the stored 18th as sign-up finds from the birth date", () => {
     for (const years of [13, 14]) {
-      for (const born of [{ year: 2012, month: 2, day: 28 }, { year: 2012, month: 2, day: 29 }, { year: 2012, month: 3, day: 1 }]) {
+      for (const born of [
+        { year: 2012, month: 2, day: 28 },
+        { year: 2012, month: 2, day: 29 },
+        { year: 2012, month: 3, day: 1 },
+      ]) {
         for (const day of ["02-27", "02-28", "03-01"]) {
           const clock = new TestClock(`${2012 + years}-${day}T18:00:00Z`);
           const { adultOn } = ageCheck(born, clock, 0) as { adultOn: string };
-          expect(hasTurned(years, new Date(adultOn), clock), `${years}, ${JSON.stringify(born)}, ${day}`)
-            .toBe(ageCheck(born, clock, years).kind !== "too-young");
+          expect(hasTurned(years, new Date(adultOn), clock), `${years}, ${JSON.stringify(born)}, ${day}`).toBe(
+            ageCheck(born, clock, years).kind !== "too-young",
+          );
         }
       }
     }

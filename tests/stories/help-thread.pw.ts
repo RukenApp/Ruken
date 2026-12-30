@@ -5,7 +5,9 @@ import { join } from "node:path";
 import { words } from "../../src/lib/words/gethelp/en.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const { entries } = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> };
+const { entries } = JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
 
 test("while the help chat is shut, a question still waiting leads to Help", async ({ page }) => {
   const story = Object.values(entries).find(({ title, name }) => title === "GetHelp" && name === "HelpThread waiting")!;

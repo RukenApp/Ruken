@@ -18,5 +18,12 @@ type Browser = { gpu?: unknown; userAgentData?: { platform: string; brands: { br
  * A link opened inside another Android app opens in a WebView, which calls itself Chromium and doesn't have it.
  */
 export function runsUnreal({ gpu, userAgentData: says } = navigator as Browser) {
-  return !!gpu && !!says && !says.brands.some(({ brand }) => brand === "Android WebView") && says.brands.some(({ brand, version }) => brand === "Chromium" && +version >= (says.platform === "Android" ? 146 : 137));
+  return (
+    !!gpu &&
+    !!says &&
+    !says.brands.some(({ brand }) => brand === "Android WebView") &&
+    says.brands.some(
+      ({ brand, version }) => brand === "Chromium" && +version >= (says.platform === "Android" ? 146 : 137),
+    )
+  );
 }

@@ -11,8 +11,10 @@ export interface GameCall {
   userId: string;
 }
 
-export function onGame(run: (call: GameCall) => Promise<Response | { slug: string } | void>,
-  validate?: (event: RequestEvent) => Response | null) {
+export function onGame(
+  run: (call: GameCall) => Promise<Response | { slug: string } | void>,
+  validate?: (event: RequestEvent) => Response | null,
+) {
   return api(async event => {
     const error = validate?.(event);
     if (error) return error;

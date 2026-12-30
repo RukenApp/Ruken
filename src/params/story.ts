@@ -1,7 +1,5 @@
-export const ids = [
-  "friends", "open", "studio",
-] as const;
+export const ids = ["friends", "open", "studio"] as const;
 
-export function match(value: string): value is typeof ids[number] {
+export function match(value: string): value is (typeof ids)[number] {
   return ids.some(id => id === value);
 }

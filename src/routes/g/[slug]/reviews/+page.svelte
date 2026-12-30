@@ -12,9 +12,16 @@
   const w = pickReviewWords(getWords().locale);
   const fromPlay = $derived(Boolean(page.state?.fromPlay) || page.url.searchParams.has("fromPlay"));
 </script>
+
 {#if data.game.state === "ready"}
-  <ReviewShell look={data.game.look} name={data.game.name} heading={w.count(data.reviews.score.count)} {fromPlay}
-    onback={() => goto(resolve("/g/[slug]", params))} onkeep={() => goto(resolve("/play/[slug]", params))}>
+  <ReviewShell
+    look={data.game.look}
+    name={data.game.name}
+    heading={w.count(data.reviews.score.count)}
+    {fromPlay}
+    onback={() => goto(resolve("/g/[slug]", params))}
+    onkeep={() => goto(resolve("/play/[slug]", params))}
+  >
     <ReviewsSlot full {fromPlay} />
     {#if data.notice}<Toast message={data.notice} />{/if}
   </ReviewShell>

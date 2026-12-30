@@ -16,8 +16,16 @@ const BUILT = join(import.meta.dirname, "../../.svelte-kit/cloudflare/_app/immut
 
 /** A new player, and an Unreal engine in the game. No other journey plays this one, and each browser here has a file of its own. */
 async function withEngine(page: Page, run: () => Promise<void>) {
-  const member = await player(page), db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.TEST_DATABASE_URL! }) });
-  const { id } = await db.gameFile.create({ data: { pullId: game.pullId, path: `Drift/Binaries/Wasm/${crypto.randomUUID()}.wasm`, bytes: 1, contentType: "application/wasm" } });
+  const member = await player(page),
+    db = new PrismaClient({ adapter: new PrismaPg({ connectionString: process.env.TEST_DATABASE_URL! }) });
+  const { id } = await db.gameFile.create({
+    data: {
+      pullId: game.pullId,
+      path: `Drift/Binaries/Wasm/${crypto.randomUUID()}.wasm`,
+      bytes: 1,
+      contentType: "application/wasm",
+    },
+  });
   try {
     await run();
   } finally {
@@ -27,10 +35,15 @@ async function withEngine(page: Page, run: () => Promise<void>) {
   }
 }
 
-test("an Unreal game gets its threads where the browser has them, and any other browser says which to use", async ({ page, browserName }) => {
+test("an Unreal game gets its threads where the browser has them, and any other browser says which to use", async ({
+  page,
+  browserName,
+}) => {
   await withEngine(page, async () => {
     // A test machine has no graphics card to offer.
-    await page.addInitScript(() => { if (!("gpu" in navigator)) Object.defineProperty(navigator, "gpu", { value: {} }); });
+    await page.addInitScript(() => {
+      if (!("gpu" in navigator)) Object.defineProperty(navigator, "gpu", { value: {} });
+    });
     await openApp(page, "/play/" + game.slug);
     if (browserName === "chromium") {
       const frame = await playing(page);
@@ -53,12 +66,17 @@ test("an Unreal game gets its threads where the browser has them, and any other 
   });
 });
 
-test("a card that didn't come is asked for again, and the game never starts in its place", async ({ page, browserName }) => {
+test("a card that didn't come is asked for again, and the game never starts in its place", async ({
+  page,
+  browserName,
+}) => {
   await withEngine(page, async () => {
     // Without WebGPU no browser can run it.
     await page.addInitScript(() => Object.defineProperty(navigator, "gpu", { value: undefined }));
     // The card's words come in a file of their own, and only that one is lost.
-    const files = readdirSync(BUILT, { recursive: true, encoding: "utf8" }).filter(file => file.endsWith(".js") && readFileSync(join(BUILT, file), "utf8").includes("can't run here"));
+    const files = readdirSync(BUILT, { recursive: true, encoding: "utf8" }).filter(
+      file => file.endsWith(".js") && readFileSync(join(BUILT, file), "utf8").includes("can't run here"),
+    );
     expect(files).toHaveLength(1);
     const lost = "**/" + basename(files[0]!);
     await page.route(lost, route => route.abort());

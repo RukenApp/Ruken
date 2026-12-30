@@ -5,9 +5,14 @@ import { GameError } from "./fields.ts";
 
 const words = inAsked(pickMakerWords);
 /** How many clips of one shape a game can have, and how many pictures. The database holds to both. */
-export const CLIPS_MOST = 5, PICTURES_MOST = 10;
+export const CLIPS_MOST = 5,
+  PICTURES_MOST = 10;
 
-export function nextPosition(rows: { public: { position: number }[]; held: { position: number }[] }, limit: number, full: string) {
+export function nextPosition(
+  rows: { public: { position: number }[]; held: { position: number }[] },
+  limit: number,
+  full: string,
+) {
   const taken = new Set([...rows.public, ...rows.held].map(row => row.position));
   for (let n = 0; n < limit; n++) if (!taken.has(n)) return n;
   throw new GameError(full);
@@ -19,7 +24,8 @@ export function isHeld(rows: { public: { key: string }[]; held: { key: string }[
   throw new GameError(words.questions.missing, 404);
 }
 
-export const randomKey = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
+export const randomKey = () =>
+  Array.from(crypto.getRandomValues(new Uint8Array(8)), b => b.toString(16).padStart(2, "0")).join("");
 
 export async function storeUpload<T>(files: FileStore, key: string, bytes: Uint8Array, insert: () => Promise<T>) {
   await files.put(key, bytes);

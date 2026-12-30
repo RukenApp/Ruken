@@ -9,5 +9,8 @@ import { systemClock, type Clock } from "../../lib/clock.ts";
 export const NOTICE_TEXTS_SINCE: string | null = null;
 
 /** A preview is always open, because nobody real is there and its texts go nowhere. */
-export const noticeTextsOpen = (root: { auth: { production: boolean } }, since: string | null = NOTICE_TEXTS_SINCE, clock: Clock = systemClock) =>
-  !root.auth.production || since !== null && since <= new Date(clock.epochMs()).toISOString().slice(0, 10);
+export const noticeTextsOpen = (
+  root: { auth: { production: boolean } },
+  since: string | null = NOTICE_TEXTS_SINCE,
+  clock: Clock = systemClock,
+) => !root.auth.production || (since !== null && since <= new Date(clock.epochMs()).toISOString().slice(0, 10));

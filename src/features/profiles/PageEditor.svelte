@@ -18,7 +18,7 @@
   const { pageEditor: w, checks: c, hid } = pickProfileWords(locale);
   const news = (kind: "photo" | "banner") => {
     const check = profile.checks[kind];
-    return check ? check.state === "held" ? c.held : c.refused[kind] : undefined;
+    return check ? (check.state === "held" ? c.held : c.refused[kind]) : undefined;
   };
   /** A name or a line of theirs that others don't see says so in its row. */
   const line = (kind: "name" | "line", up: string) => {
@@ -48,8 +48,19 @@
     {/if}
     <nav aria-label={w.title}>
       {#each rooms as room (room.id)}
-        {@const check = room.id === "photo" || room.id === "banner" ? profile.checks[room.id]?.state : room.id === "name" ? profile.hid.name : room.id === "about" ? profile.hid.line : null}
-        <a data-check={check} href={resolve(kept(`/make/page/${room.id}`))} aria-label={check ? together(common.sentence(w.rooms[room.id]), room.line) : w.rooms[room.id]}>
+        {@const check =
+          room.id === "photo" || room.id === "banner"
+            ? profile.checks[room.id]?.state
+            : room.id === "name"
+              ? profile.hid.name
+              : room.id === "about"
+                ? profile.hid.line
+                : null}
+        <a
+          data-check={check}
+          href={resolve(kept(`/make/page/${room.id}`))}
+          aria-label={check ? together(common.sentence(w.rooms[room.id]), room.line) : w.rooms[room.id]}
+        >
           {#if room.id === "photo" && profile.photo}
             <Row title={w.rooms.photo} line={room.line}>
               {#snippet picture()}<Face src={profile.photo ?? undefined} name={profile.name} />{/snippet}
@@ -70,13 +81,52 @@
 </EditorForm>
 
 <style>
-  nav, .banner { border-radius: var(--radius-small); background: var(--felt-raised); padding: 0 var(--space-3); }
-  .banner { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--space-3); padding: var(--space-4); }
-  a { display: flex; align-items: center; min-height: var(--target-small); color: var(--sage); text-decoration: none; border-radius: var(--radius-field); }
-  a :global(.row) { min-width: 0; }
-  a:first-child :global(.row) { border: none; }
-  .see, .take { justify-content: center; font-weight: var(--weight-strong); }
-  .see { min-height: var(--target); background: var(--pay); color: var(--chalk); border-radius: var(--radius-button); font-size: var(--text-lg); }
-  .take { color: var(--coral); }
-  p { margin: 0; text-align: center; color: var(--sage); }
+  nav,
+  .banner {
+    border-radius: var(--radius-small);
+    background: var(--felt-raised);
+    padding: 0 var(--space-3);
+  }
+  .banner {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    padding: var(--space-4);
+  }
+  a {
+    display: flex;
+    align-items: center;
+    min-height: var(--target-small);
+    color: var(--sage);
+    text-decoration: none;
+    border-radius: var(--radius-field);
+  }
+  a :global(.row) {
+    min-width: 0;
+  }
+  a:first-child :global(.row) {
+    border: none;
+  }
+  .see,
+  .take {
+    justify-content: center;
+    font-weight: var(--weight-strong);
+  }
+  .see {
+    min-height: var(--target);
+    background: var(--pay);
+    color: var(--chalk);
+    border-radius: var(--radius-button);
+    font-size: var(--text-lg);
+  }
+  .take {
+    color: var(--coral);
+  }
+  p {
+    margin: 0;
+    text-align: center;
+    color: var(--sage);
+  }
 </style>

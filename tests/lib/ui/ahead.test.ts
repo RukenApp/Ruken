@@ -7,10 +7,14 @@ function start() {
   let ids = 0;
   let fetched = 0;
   const page = { busy: true };
-  const stop = ahead(() => fetched++, {
-    setTimeout: (run) => (waiting.set(++ids, run), ids),
-    clearTimeout: (id) => void waiting.delete(id as number),
-  }, () => page.busy);
+  const stop = ahead(
+    () => fetched++,
+    {
+      setTimeout: run => (waiting.set(++ids, run), ids),
+      clearTimeout: id => void waiting.delete(id as number),
+    },
+    () => page.busy,
+  );
   const look = () => {
     const due = [...waiting.values()];
     waiting.clear();
@@ -47,10 +51,14 @@ it("fetches nothing for a page the person has left", () => {
 });
 
 it("says on the page that something is still to come, until the last of it is asked for or left", () => {
-  const real = globalThis.document, marked: boolean[] = [];
-  globalThis.document = { documentElement: { toggleAttribute: (_: string, on: boolean) => marked.push(on) } } as unknown as Document;
+  const real = globalThis.document,
+    marked: boolean[] = [];
+  globalThis.document = {
+    documentElement: { toggleAttribute: (_: string, on: boolean) => marked.push(on) },
+  } as unknown as Document;
   try {
-    const one = start(), other = start();
+    const one = start(),
+      other = start();
     one.page.busy = false;
     one.look();
     expect(marked).toEqual([true, true, true]);

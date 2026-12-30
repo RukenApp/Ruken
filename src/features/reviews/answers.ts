@@ -7,7 +7,13 @@ export function readAnswer(fields: Record<string, unknown>) {
   return words && Object.keys(fields).length === 1 ? { words } : null;
 }
 
-export function answerReview(repo: ReviewRepository, viewer: Player, id: string, game: string, reviewId: string,
-  input: { words: string }) {
+export function answerReview(
+  repo: ReviewRepository,
+  viewer: Player,
+  id: string,
+  game: string,
+  reviewId: string,
+  input: { words: string },
+) {
   return repo.save(viewer, id, { kind: "answer", game, reviewId, words: input.words });
 }

@@ -17,18 +17,37 @@ const LATER = ["shares", "fans", "paid"];
 
 /** `pays`: somebody can be paid here (`moneyOn`). Without that no page speaks of it. */
 export function helpPages(pays: boolean): HelpPage[] {
-  const w = pickHelpWords("en"), { terms, privacy } = pickLegalWords("en");
+  const w = pickHelpWords("en"),
+    { terms, privacy } = pickLegalWords("en");
   /** What an answer has on its own page beside its lines (HelpAnswer.svelte). */
   const more: Partial<Record<keyof typeof w.answers, unknown[]>> = {
-    "get-your-game-on-ruken": [w.need, w.needs, w.guide, w.later, w.change, w.fixes, w.fix], github: [w.github, w.folder, w.setup], "record-screen": [w.recording], "how-the-feed-works": [w.feed],
+    "get-your-game-on-ruken": [w.need, w.needs, w.guide, w.later, w.change, w.fixes, w.fix],
+    github: [w.github, w.folder, w.setup],
+    "record-screen": [w.recording],
+    "how-the-feed-works": [w.feed],
   };
   return [
-    ...Object.entries(w.answers).filter(([id]) => pays || id !== "mpaid").map(([id, { title, ...answer }]) =>
-      ({ id: "/help/" + id, title, text: textOf(answer, more[id as keyof typeof more]) })),
-    { id: "/terms", title: terms.title, text: textOf(terms) }, { id: "/privacy", title: privacy.title, text: textOf(...Object.entries(privacy).flatMap(([part, words]) => LATER.includes(part) ? [] : [words])) },
+    ...Object.entries(w.answers)
+      .filter(([id]) => pays || id !== "mpaid")
+      .map(([id, { title, ...answer }]) => ({
+        id: "/help/" + id,
+        title,
+        text: textOf(answer, more[id as keyof typeof more]),
+      })),
+    { id: "/terms", title: terms.title, text: textOf(terms) },
+    {
+      id: "/privacy",
+      title: privacy.title,
+      text: textOf(...Object.entries(privacy).flatMap(([part, words]) => (LATER.includes(part) ? [] : [words]))),
+    },
   ];
 }
 
 /** Help's own answers, for staff to start one of theirs from. The steps are the ones on the page. */
-export const savedAnswers = (pays: boolean) => Object.entries(pickHelpWords("en").answers).filter(([id]) => pays || id !== "mpaid")
-  .map(([, answer]) => ({ title: answer.title, words: [...answer.lines, ..."note" in answer ? [answer.note] : []].join("\n") }));
+export const savedAnswers = (pays: boolean) =>
+  Object.entries(pickHelpWords("en").answers)
+    .filter(([id]) => pays || id !== "mpaid")
+    .map(([, answer]) => ({
+      title: answer.title,
+      words: [...answer.lines, ...("note" in answer ? [answer.note] : [])].join("\n"),
+    }));

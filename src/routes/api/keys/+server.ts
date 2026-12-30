@@ -20,10 +20,13 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
   if (!historyOpen(locals.root)) return shut(empty(404));
   if (!locals.person) return shut(empty(locals.held ? 403 : 401));
-  const { userId } = locals.person, fields = await fieldsOf(request);
+  const { userId } = locals.person,
+    fields = await fieldsOf(request);
   if (fields instanceof Response) return shut(fields);
-  if (!await mayPress(userId)) return say({ problem: "many" });
-  const { do: what, as, id, name, role, on } = fields, makerId = as === "me" ? userId : as, accounts = accountsOf(locals.root);
+  if (!(await mayPress(userId))) return say({ problem: "many" });
+  const { do: what, as, id, name, role, on } = fields,
+    makerId = as === "me" ? userId : as,
+    accounts = accountsOf(locals.root);
   if (typeof makerId !== "string") return shut(empty(400));
   const is = await roleFor(undefined, systemClock, userId, makerId);
   if (what === "remove" && typeof id === "string") {
@@ -31,7 +34,8 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
     return say({ done: true });
   }
   if (!is) return say({ problem: "gone" });
-  if (what === "make" && typeof name === "string" && typeof role === "string" && isRole(role)) return say(await accounts.makeHelperKey({ userId, makerId, role, name }));
+  if (what === "make" && typeof name === "string" && typeof role === "string" && isRole(role))
+    return say(await accounts.makeHelperKey({ userId, makerId, role, name }));
   if (what === "github" && typeof on === "boolean") {
     if (is !== "owner") return say({ problem: "gone" });
     await setGitHubSend(makerId, on ? userId : null, new Date(systemClock.epochMs()));

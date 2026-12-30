@@ -6,7 +6,14 @@ import { session } from "./analytics-storage.ts";
 export { forgetAnalytics, isPostHogName } from "./analytics-storage.ts";
 
 /** The owner's six events, in the funnel's order (clip, Play, played). */
-export const ANALYTICS_EVENTS = ["clip viewed", "Play tapped", "play started", "signed up", "followed", "sent"] as const;
+export const ANALYTICS_EVENTS = [
+  "clip viewed",
+  "Play tapped",
+  "play started",
+  "signed up",
+  "followed",
+  "sent",
+] as const;
 
 export type AnalyticsEvent = (typeof ANALYTICS_EVENTS)[number];
 
@@ -17,10 +24,30 @@ export const POSTHOG_HOST = "https://eu.i.posthog.com";
  * it and the site someone came from, and an address can name a person: a profile, or a maker's own link. So whatever isn't here
  * stays on the device, also what a later PostHog adds.
  */
-const SENT = new Set(["token", "distinct_id", "id", "$session_id", "$window_id", "$device_id", "$insert_id", "$time", "$lib", "$lib_version",
-  "$process_person_profile", "$is_identified", "$os", "$os_version", "$browser", "$browser_version", "$device_type"]);
+const SENT = new Set([
+  "token",
+  "distinct_id",
+  "id",
+  "$session_id",
+  "$window_id",
+  "$device_id",
+  "$insert_id",
+  "$time",
+  "$lib",
+  "$lib_version",
+  "$process_person_profile",
+  "$is_identified",
+  "$os",
+  "$os_version",
+  "$browser",
+  "$browser_version",
+  "$device_type",
+]);
 export const withoutAddresses = ({ uuid, event, timestamp, properties }: CaptureResult): CaptureResult => ({
-  uuid, event, timestamp, properties: Object.fromEntries(Object.entries(properties).filter(([name]) => SENT.has(name))),
+  uuid,
+  event,
+  timestamp,
+  properties: Object.fromEntries(Object.entries(properties).filter(([name]) => SENT.has(name))),
 });
 
 /**

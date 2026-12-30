@@ -9,7 +9,7 @@ import type { PageServerLoad } from "./$types";
 export const load: PageServerLoad = async ({ locals, setHeaders, isDataRequest, parent }) => {
   setHeaders({ "cache-control": "no-store" });
   const pending = feedViewer(locals)
-    .then((viewer) => feedOf(locals.root).page(null, ...viewer))
+    .then(viewer => feedOf(locals.root).page(null, ...viewer))
     .then(page => withBadges(page, locals))
     .catch(() => null);
   // Leave room for hydration and the round trip within the shared budget.
@@ -17,7 +17,7 @@ export const load: PageServerLoad = async ({ locals, setHeaders, isDataRequest, 
   let timer: ReturnType<typeof setTimeout> | undefined;
   const first = await Promise.race([
     pending,
-    new Promise<null | undefined>((resolve) => {
+    new Promise<null | undefined>(resolve => {
       timer = setTimeout(() => resolve(isDataRequest ? null : undefined), deadline);
     }),
   ]);

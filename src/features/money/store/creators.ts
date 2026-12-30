@@ -2,7 +2,16 @@ import { randomBytes } from "node:crypto";
 import { CALENDAR_ZONE } from "../../../lib/clock.ts";
 import { Prisma } from "../../../lib/server/generated/prisma/client.ts";
 import { addMonths, toMonth, type Month } from "../calendar.ts";
-import { CREATOR_RULES, MOST_POOL_CENTS, creatorStatementOf, shareCreators, type BroughtPlayer, type CreatorShares, type PoolDeal, type TurnedPlayer } from "../creators.ts";
+import {
+  CREATOR_RULES,
+  MOST_POOL_CENTS,
+  creatorStatementOf,
+  shareCreators,
+  type BroughtPlayer,
+  type CreatorShares,
+  type PoolDeal,
+  type TurnedPlayer,
+} from "../creators.ts";
 import { plain, sum, type StudioMonth } from "../month.ts";
 import { postCreatorLines } from "./creator-lines.ts";
 import { dealsOf } from "./creator-pool.ts";
@@ -11,7 +20,8 @@ import { hashOf, postEntries, type LedgerEntry, type LedgerLine, type LedgerTx }
 import { COVERS, REACHED } from "./months.ts";
 import { splitsOf } from "./shares.ts";
 
-const SECONDS = 15 * 60, DAYS = 30;
+const SECONDS = 15 * 60,
+  DAYS = 30;
 
 interface Reached extends BroughtPlayer {
   period: string;
@@ -89,41 +99,66 @@ function reachedBy(tx: LedgerTx, month: Month, makers: string[], creator?: strin
 /** Both limits follow the original payment across games and months, even if a later refund took some cents back. */
 async function paymentsOf(tx: LedgerTx, rows: Reached[]) {
   const payments = new Map<string, { poolCents: bigint; broughtCents: Map<string, bigint> }>();
-  for (const { moneyInId, poolCents } of rows) payments.set(moneyInId, { poolCents: BigInt(Math.min(poolCents, MOST_POOL_CENTS)), broughtCents: new Map() });
+  for (const { moneyInId, poolCents } of rows)
+    payments.set(moneyInId, { poolCents: BigInt(Math.min(poolCents, MOST_POOL_CENTS)), broughtCents: new Map() });
   if (!payments.size) return payments;
   const previous = await tx.$queryRaw<{ moneyInId: string; creatorUserId: string; cents: bigint }[]>`
     SELECT "moneyInId", "creatorUserId", sum("cents") AS cents FROM "PlayerCounted"
     WHERE "moneyInId" = ANY(${[...payments.keys()]}) GROUP BY "moneyInId", "creatorUserId"`;
-  for (const { moneyInId, creatorUserId, cents } of previous) payments.get(moneyInId)!.broughtCents.set(creatorUserId, cents);
+  for (const { moneyInId, creatorUserId, cents } of previous)
+    payments.get(moneyInId)!.broughtCents.set(creatorUserId, cents);
   return payments;
 }
 
 /** The current count and the final use the same rules. A player who waited still needs a deal in their own month, and no share in it. */
 async function eligible(tx: LedgerTx, month: Month, leftOut: ReadonlySet<string>, creator?: string) {
-  const posts = creator ? await tx.creatorPost.findMany({ where: { creatorUserId: creator, shownAt: { not: null } },
-    select: { game: { select: { makerUserId: true } } }, distinct: ["gameId"] }) : null;
-  const versions = await tx.poolVersion.findMany({ where: { fromPeriod: { lte: month }, percent: { gt: 0 },
-    studioUserId: { not: CUSTODIAN, ...posts && { in: posts.map(p => p.game.makerUserId) } } },
-    select: { studioUserId: true }, distinct: ["studioUserId"] });
+  const posts = creator
+    ? await tx.creatorPost.findMany({
+        where: { creatorUserId: creator, shownAt: { not: null } },
+        select: { game: { select: { makerUserId: true } } },
+        distinct: ["gameId"],
+      })
+    : null;
+  const versions = await tx.poolVersion.findMany({
+    where: {
+      fromPeriod: { lte: month },
+      percent: { gt: 0 },
+      studioUserId: { not: CUSTODIAN, ...(posts && { in: posts.map(p => p.game.makerUserId) }) },
+    },
+    select: { studioUserId: true },
+    distinct: ["studioUserId"],
+  });
   const deals = new Map<string, PoolDeal>();
   if (!versions.length) return { rows: [], deals };
-  const deal = await dealsOf(versions.map(row => row.studioUserId), tx);
+  const deal = await dealsOf(
+    versions.map(row => row.studioUserId),
+    tx,
+  );
   for (const { studioUserId } of versions) {
     const current = deal(studioUserId, month);
     if (current?.percent) deals.set(studioUserId, current);
   }
   if (!deals.size) return { rows: [], deals };
-  const makers = [...deals.keys()], splits = await splitsOf(makers, tx), shares = new Map<string, Set<string> | null>();
-  const rows = (await reachedBy(tx, month, makers, creator)).filter(({ gameId, studioUserId, period, creatorUserId, playerUserId }) => {
-    if (leftOut.has(gameId)) return false;
-    const key = studioUserId + ":" + period;
-    if (!shares.has(key)) {
-      const own = toMonth(period);
-      shares.set(key, own !== month && !deal(studioUserId, own)?.percent ? null : new Set(splits(studioUserId, own).map(({ userId }) => userId)));
-    }
-    const people = shares.get(key);
-    return people && !people.has(creatorUserId) && !people.has(playerUserId);
-  });
+  const makers = [...deals.keys()],
+    splits = await splitsOf(makers, tx),
+    shares = new Map<string, Set<string> | null>();
+  const rows = (await reachedBy(tx, month, makers, creator)).filter(
+    ({ gameId, studioUserId, period, creatorUserId, playerUserId }) => {
+      if (leftOut.has(gameId)) return false;
+      const key = studioUserId + ":" + period;
+      if (!shares.has(key)) {
+        const own = toMonth(period);
+        shares.set(
+          key,
+          own !== month && !deal(studioUserId, own)?.percent
+            ? null
+            : new Set(splits(studioUserId, own).map(({ userId }) => userId)),
+        );
+      }
+      const people = shares.get(key);
+      return people && !people.has(creatorUserId) && !people.has(playerUserId);
+    },
+  );
   return { rows, deals };
 }
 
@@ -132,21 +167,42 @@ export async function broughtSoFar(tx: LedgerTx, month: Month, creator: string):
   return rows.length < 10 ? "few" : Math.floor(rows.length / 10) * 10;
 }
 
-async function countPlayers(tx: LedgerTx, month: Month, studios: StudioMonth[], leftOut: ReadonlySet<string>): Promise<CreatorShares> {
+async function countPlayers(
+  tx: LedgerTx,
+  month: Month,
+  studios: StudioMonth[],
+  leftOut: ReadonlySet<string>,
+): Promise<CreatorShares> {
   const { rows, deals } = await eligible(tx, month, leftOut);
   if (!deals.size) return { players: [], studios: [] };
-  const players = rows.map(({ gameId, playerUserId, creatorUserId, studioUserId, postId, kind, moneyInId }) =>
-    ({ gameId, playerUserId, creatorUserId, studioUserId, postId, kind, moneyInId }));
+  const players = rows.map(({ gameId, playerUserId, creatorUserId, studioUserId, postId, kind, moneyInId }) => ({
+    gameId,
+    playerUserId,
+    creatorUserId,
+    studioUserId,
+    postId,
+    kind,
+    moneyInId,
+  }));
   return shareCreators({ studios, deals, players, payments: await paymentsOf(tx, rows) });
 }
 
 /** One studio can get money back even in a month when it made nothing, or after its deal ended. */
-export async function payCreators(tx: LedgerTx, month: Month, studios: StudioMonth[], leftOut: ReadonlySet<string>, at: Date): Promise<StudioMonth[]> {
+export async function payCreators(
+  tx: LedgerTx,
+  month: Month,
+  studios: StudioMonth[],
+  leftOut: ReadonlySet<string>,
+  at: Date,
+): Promise<StudioMonth[]> {
   // Keep the eligibility sort and the insert trigger's transition table in memory for this final.
   await tx.$executeRaw`SET LOCAL work_mem = '32MB'`;
   const shared = await countPlayers(tx, month, studios, leftOut);
-  const players = [...shared.players].sort((a, b) => a.gameId.localeCompare(b.gameId) || a.playerUserId.localeCompare(b.playerUserId));
-  if (players.length) await tx.$executeRaw`
+  const players = [...shared.players].sort(
+    (a, b) => a.gameId.localeCompare(b.gameId) || a.playerUserId.localeCompare(b.playerUserId),
+  );
+  if (players.length)
+    await tx.$executeRaw`
     INSERT INTO "PlayerCounted" ("gameId", "playerUserId", "creatorUserId", "studioUserId", "postId", kind, "moneyInId", cents, period, rules, at)
     SELECT * FROM unnest(
       ${players.map(p => p.gameId)}::text[], ${players.map(p => p.playerUserId)}::text[], ${players.map(p => p.creatorUserId)}::text[],
@@ -155,11 +211,14 @@ export async function payCreators(tx: LedgerTx, month: Month, studios: StudioMon
     ) AS player CROSS JOIN (VALUES (${month}::text, ${CREATOR_RULES}::int, ${at}::timestamptz)) AS batch`;
   await postCreatorLines(tx, month, at);
   // A hold already posted its own entry. Only its studio's statement needs the line.
-  const lines = await tx.creatorLine.findMany({ where: { period: month, kind: { not: "fake_pool" } },
-    select: { studioUserId: true, creatorUserId: true, playerUserId: true, kind: true, cents: true } });
+  const lines = await tx.creatorLine.findMany({
+    where: { period: month, kind: { not: "fake_pool" } },
+    select: { studioUserId: true, creatorUserId: true, playerUserId: true, kind: true, cents: true },
+  });
   if (!shared.players.length && !lines.length) return studios;
 
-  const turns: TurnedPlayer[] = [], moves: { studioUserId: string; creatorUserId: string; cents: bigint }[] = [...shared.players];
+  const turns: TurnedPlayer[] = [],
+    moves: { studioUserId: string; creatorUserId: string; cents: bigint }[] = [...shared.players];
   const back = new Map<string, bigint>();
   for (const { studioUserId, creatorUserId, playerUserId, kind, cents } of lines) {
     const amount = kind === "player_again" ? -BigInt(cents) : BigInt(cents);
@@ -170,20 +229,29 @@ export async function payCreators(tx: LedgerTx, month: Month, studios: StudioMon
     }
   }
   const entries = [...Map.groupBy(moves, row => row.studioUserId)].map(([studio, rows]): LedgerEntry => ({
-    key: `creators:${month}:${studio}`, period: month, kind: "release", lines: [
+    key: `creators:${month}:${studio}`,
+    period: month,
+    kind: "release",
+    lines: [
       [`studios:${month}`, sum(rows.map(row => row.cents))],
       ...rows.map(({ creatorUserId, cents }): LedgerLine => [`maker:${creatorUserId}:payable`, -cents]),
     ],
   }));
   if (entries.length) await postEntries(tx, entries);
 
-  const brought = Map.groupBy(shared.players, row => row.creatorUserId), turned = Map.groupBy(turns, row => row.creatorUserId);
+  const brought = Map.groupBy(shared.players, row => row.creatorUserId),
+    turned = Map.groupBy(turns, row => row.creatorUserId);
   const people = new Set([...brought.keys(), ...turned.keys()]);
   if (people.size) {
     // Keep the 24-character route id shape. Pass JSON as text so the driver never interprets its arrays as SQL arrays.
     const statements = [...people].map(id => {
       const document = creatorStatementOf(id, month, brought.get(id) ?? [], turned.get(id));
-      return { id: "c" + randomBytes(12).toString("hex").slice(1), creator: id, document: JSON.stringify(document), hash: hashOf(document) };
+      return {
+        id: "c" + randomBytes(12).toString("hex").slice(1),
+        creator: id,
+        document: JSON.stringify(document),
+        hash: hashOf(document),
+      };
     });
     await tx.$executeRaw`
       INSERT INTO "CreatorStatement" (id, "creatorUserId", period, document, "totalsHash", at)
@@ -197,7 +265,10 @@ export async function payCreators(tx: LedgerTx, month: Month, studios: StudioMon
   for (const { makerUserId, percent, games, cents } of shared.studios) {
     if (!cents) continue;
     const studio = months.get(makerUserId)!;
-    const creators = { percent, games: games.map(game => ({ gameId: game.gameId, madeCents: plain(game.madeCents), cents: plain(game.cents) })) };
+    const creators = {
+      percent,
+      games: games.map(game => ({ gameId: game.gameId, madeCents: plain(game.madeCents), cents: plain(game.cents) })),
+    };
     months.set(makerUserId, { ...studio, lines: [...studio.lines, { key: "creators", cents: -cents, creators }] });
   }
   for (const [makerUserId, cents] of back) {

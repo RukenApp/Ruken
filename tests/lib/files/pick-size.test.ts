@@ -44,7 +44,16 @@ it("smooths completed downloads only in this tab", () => {
 it("judges a small file by its bytes, not by the wait before them", () => {
   const poster = (responseStart: number, responseEnd: number) => {
     const rate = createClipRate();
-    rate.record(bodyOnly({ transferSize: 87418, encodedBodySize: 87118, startTime: 0, duration: responseEnd, responseStart, responseEnd } as PerformanceResourceTiming));
+    rate.record(
+      bodyOnly({
+        transferSize: 87418,
+        encodedBodySize: 87118,
+        startTime: 0,
+        duration: responseEnd,
+        responseStart,
+        responseEnd,
+      } as PerformanceResourceTiming),
+    );
     return pickSize({ ...base, boxShortPx: 360, kbps: rate.read() });
   };
   expect(poster(290, 330)).toBe(720);

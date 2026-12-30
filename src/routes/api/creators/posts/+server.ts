@@ -18,7 +18,15 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
   const body = await fieldsOf(request);
   if (body instanceof Response) return body;
   const { game, bytes, type } = body;
-  if (Object.keys(body).length !== 3 || typeof game !== "string" || !game || game.length > 100 || typeof bytes !== "number" || typeof type !== "string") return empty(400);
+  if (
+    Object.keys(body).length !== 3 ||
+    typeof game !== "string" ||
+    !game ||
+    game.length > 100 ||
+    typeof bytes !== "number" ||
+    typeof type !== "string"
+  )
+    return empty(400);
   const result = await startClip(locals.root, locals.viewer, { game, bytes, type });
   return Response.json(result, { headers: noStore, status: "id" in result ? 201 : 409 });
 };

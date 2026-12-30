@@ -11,7 +11,9 @@ test("a restricted reply shows only to its writer", async ({ page, browser, requ
   const db = owner.db;
   const now = new Date();
   await db.makerPage.create({ data: { handle, listed: true, name: "Fern", userId: writer.id } });
-  const talk = await db.talk.create({ data: { userId: owner.id, gameId: "seed-game-orbit", title: "How high?", madeAt: now, changedAt: now } });
+  const talk = await db.talk.create({
+    data: { userId: owner.id, gameId: "seed-game-orbit", title: "How high?", madeAt: now, changedAt: now },
+  });
   try {
     const path = "/api/talks/" + talk.id + "/replies";
     const words = "Jump twice";

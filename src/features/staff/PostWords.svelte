@@ -7,7 +7,8 @@
   import type { CallWords } from "./rooms/first-week.browser.ts";
 
   let { post }: { post: CallWords } = $props();
-  const words = pickStaffWords(getWords().locale), kinds = { ...words.kind, ...words.lookOver.kind };
+  const words = pickStaffWords(getWords().locale),
+    kinds = { ...words.kind, ...words.lookOver.kind };
 </script>
 
 <Tile title={[kinds[post.kind], post.game].filter(Boolean).join(" · ")}>
@@ -18,7 +19,13 @@
 </Tile>
 
 <style>
-  b { font-weight: var(--weight-strong); }
+  b {
+    font-weight: var(--weight-strong);
+  }
   /* A card makes its paragraphs faint, and this is what the call is about. */
-  .words.words { color: var(--chalk); white-space: pre-wrap; overflow-wrap: anywhere; }
+  .words.words {
+    color: var(--chalk);
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
 </style>

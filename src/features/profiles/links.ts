@@ -45,7 +45,10 @@ export function linkTitleProblem(raw: string, words = pickProfileWords(asked()).
 }
 
 /** What is wrong with a link a maker typed, in a person's words, or null when it is fine. First problem found wins. */
-export function linkProblem(input: { title: string; url: string }, words = pickProfileWords(asked()).makerPage): string | null {
+export function linkProblem(
+  input: { title: string; url: string },
+  words = pickProfileWords(asked()).makerPage,
+): string | null {
   const problem = linkTitleProblem(input.title, words);
   if (problem) return problem;
   // Measured twice: as typed (so a huge paste is refused before it is parsed) and as kept (a short address with
@@ -103,7 +106,10 @@ export interface LinkInput {
   kind: "link" | "game_elsewhere" | "social";
 }
 
-export function readLink(input: LinkInput, words = pickProfileWords(asked()).makerPage): LinkInput | { problem: string } {
+export function readLink(
+  input: LinkInput,
+  words = pickProfileWords(asked()).makerPage,
+): LinkInput | { problem: string } {
   if (!["link", "game_elsewhere", "social"].includes(input.kind)) return { problem: words.kind };
   const problem = linkProblem(input, words);
   const url = cleanLinkUrl(input.url);

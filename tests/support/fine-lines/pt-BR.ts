@@ -45,5 +45,8 @@ export const fine: Fine = {
   "numbers:devices.tablet": { "left in English": "Brazil calls it a tablet" },
   "help:answers.unreal.lines.1": { "has English in it": "The names of Unreal's own menus" },
   "help:engines.command": { "left in English": "A command, typed as it is" },
-  "help:engines.fix.unity.0": { "has English in it": "The name of Unity's own setting", "players?": "Player Settings is a room in Unity, and no player" },
+  "help:engines.fix.unity.0": {
+    "has English in it": "The name of Unity's own setting",
+    "players?": "Player Settings is a room in Unity, and no player",
+  },
 };

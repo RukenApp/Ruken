@@ -3,7 +3,8 @@ import { problem, readJson } from "../../../api.server.ts";
 import { onGame } from "../../../games/game-call.server.ts";
 
 export const GET = onGame(async ({ game, event, userId }) =>
-  Response.json(await computerPlaytests(event.locals.root).pageFor(game.slug, userId)));
+  Response.json(await computerPlaytests(event.locals.root).pageFor(game.slug, userId)),
+);
 
 export const PATCH = onGame(async ({ game, event, userId }) => {
   const body = await readJson(event.request);

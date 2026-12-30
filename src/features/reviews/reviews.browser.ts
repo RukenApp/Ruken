@@ -13,13 +13,21 @@ export type { ReviewInput };
 export { minimumSeconds } from "./rules.ts";
 
 type Post = { name: string; madeAt: Date; changedAt: Date; hidden: Hidden | false };
-export type Review = Post & ReviewInput & {
-  id: string; photo: string | null; mine: boolean; fromPlaytest: boolean; playedSeconds: number | null;
-  yes: number; no: number; voted: string | null; answer: Post & { words: string } | null;
-};
+export type Review = Post &
+  ReviewInput & {
+    id: string;
+    photo: string | null;
+    mine: boolean;
+    fromPlaytest: boolean;
+    playedSeconds: number | null;
+    yes: number;
+    no: number;
+    voted: string | null;
+    answer: (Post & { words: string }) | null;
+  };
 type Result = { score: ReturnType<typeof reviewScore>; reviews: Review[]; cursor?: string | null; mine: Review | null };
 export type Summary = Result & { slug: string; draftKey?: string; seconds: number; signedIn: boolean; maker: boolean };
-export const stateOf = ({ score }: Summary) => !score.count ? "none" : score.mean === null ? "short" : "scored";
+export const stateOf = ({ score }: Summary) => (!score.count ? "none" : score.mean === null ? "short" : "scored");
 
 export function save(slug: string, id: string, body: ReviewInput | null) {
   return send("/api/games/" + slug + "/review", body ? { method: "PUT", id, body } : { method: "DELETE", id });
@@ -30,7 +38,9 @@ export function helpful(review: string, id: string, vote: string | null) {
 export async function read(slug: string, sort: string, cursor?: string | null): Promise<Result> {
   const query = new URLSearchParams({ sort });
   if (cursor) query.set("cursor", cursor);
-  const response = await fetch("/api/games/" + slug + "/reviews?" + query, { signal: AbortSignal.timeout(WAIT_BUDGET_MS) });
+  const response = await fetch("/api/games/" + slug + "/reviews?" + query, {
+    signal: AbortSignal.timeout(WAIT_BUDGET_MS),
+  });
   if (!response.ok) throw new Error();
   return response.json();
 }

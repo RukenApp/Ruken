@@ -8,7 +8,9 @@ import { audit, fingerprint, oneByOne, statementsOf, undone, whole } from "../su
 
 const database = process.env.TEST_DATABASE_URL;
 if (!database) throw new Error("TEST_DATABASE_URL is required");
-const folders = readdirSync("prisma/migrations").filter(folder => /^\d/.test(folder)).sort();
+const folders = readdirSync("prisma/migrations")
+  .filter(folder => /^\d/.test(folder))
+  .sort();
 const sql = (folder: string) => readFileSync(`prisma/migrations/${folder}/migration.sql`, "utf8");
 /** Found by name, so a new date changes nothing here. */
 const unit = folders.find(folder => folder.endsWith("_slice4b_studios"))!;
@@ -17,20 +19,33 @@ const TABLES = ["Studio", "StudioMember", "StudioInvite"];
 
 const people = `INSERT INTO "User" (id,name,email,"updatedAt") SELECT id,id,id||'@test.ruken.invalid',now() FROM unnest(ARRAY['fern','frog','mia','jo']) AS id;`;
 const studio = (id = "fern") => `INSERT INTO "Studio" ("userId","startedAt") VALUES ('${id}',now());`;
-const member = (who = "mia", at = "fern", working = true) => `INSERT INTO "StudioMember" ("studioId","userId",role,"joinedAt",working) VALUES ('${at}','${who}','owner',now(),${working});`;
-const invite = (who = "jo", by = "mia", id = "i") => `INSERT INTO "StudioInvite" (id,"studioId","userId",role,"byId",at) VALUES ('${id}','fern','${who}','numbers','${by}',now());`;
+const member = (who = "mia", at = "fern", working = true) =>
+  `INSERT INTO "StudioMember" ("studioId","userId",role,"joinedAt",working) VALUES ('${at}','${who}','owner',now(),${working});`;
+const invite = (who = "jo", by = "mia", id = "i") =>
+  `INSERT INTO "StudioInvite" (id,"studioId","userId",role,"byId",at) VALUES ('${id}','fern','${who}','numbers','${by}',now());`;
 
 it("only creates, and its rollback locks, checks and then drops", () => {
   expect(() => audit(sql(unit))).not.toThrow();
   const back = statementsOf(rollback);
-  expect(back.filter(statement => !statement.startsWith("DO $$"))).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'",
-    'LOCK TABLE "Studio", "StudioMember", "StudioInvite" IN ACCESS EXCLUSIVE MODE', 'DROP TABLE "StudioInvite"', 'DROP TABLE "StudioMember"', 'DROP TABLE "Studio"', 'DROP TYPE "StudioRole"', "COMMIT"]);
+  expect(back.filter(statement => !statement.startsWith("DO $$"))).toEqual([
+    "BEGIN",
+    "SET LOCAL lock_timeout = '5s'",
+    'LOCK TABLE "Studio", "StudioMember", "StudioInvite" IN ACCESS EXCLUSIVE MODE',
+    'DROP TABLE "StudioInvite"',
+    'DROP TABLE "StudioMember"',
+    'DROP TABLE "Studio"',
+    'DROP TYPE "StudioRole"',
+    "COMMIT",
+  ]);
   expect(back[3]).toStartWith("DO $$");
 });
 
 it("adds the teams and nothing else, keeps each rule, refuses to drop a studio, restores an empty database exactly and applies again", async () => {
-  const name = `ruken_slice4b_studios_${crypto.randomUUID().replaceAll("-", "")}`, address = new URL("/" + name, database).href;
-  const admin = new pg.Client({ connectionString: database }), db = new pg.Client({ connectionString: address }), second = new pg.Client({ connectionString: address });
+  const name = `ruken_slice4b_studios_${crypto.randomUUID().replaceAll("-", "")}`,
+    address = new URL("/" + name, database).href;
+  const admin = new pg.Client({ connectionString: database }),
+    db = new pg.Client({ connectionString: address }),
+    second = new pg.Client({ connectionString: address });
   await admin.connect();
   try {
     await admin.query(`CREATE DATABASE "${name}"`);
@@ -49,17 +64,24 @@ it("adds the teams and nothing else, keeps each rule, refuses to drop a studio, 
     await db.query(sql(unit));
 
     const forward = await whole(db);
-    expect(forward.tables.map(table => table.tablename as string).sort()).toEqual([...before.tables.map(table => table.tablename as string), ...TABLES].sort());
+    expect(forward.tables.map(table => table.tablename as string).sort()).toEqual(
+      [...before.tables.map(table => table.tablename as string), ...TABLES].sort(),
+    );
     expect(forward.functions).toEqual(before.functions);
     expect(await fingerprint(db, TABLES)).toEqual(before.tables);
 
     await undone(db, studio() + member() + member("jo", "fern", false) + invite("frog"));
     for (const [bad, constraint] of [
-      [studio() + member("fern"), "StudioMember_self_check"], [studio() + member() + member(), "StudioMember_pkey"],
-      [studio() + studio("frog") + member() + member("mia", "frog"), "StudioMember_working_key"], [member(), "StudioMember_studioId_fkey"],
-      [studio() + invite("fern"), "StudioInvite_self_check"], [studio() + invite("mia"), "StudioInvite_self_check"], [studio() + invite() + invite("jo", "mia", "two"), "StudioInvite_studioId_userId_key"],
+      [studio() + member("fern"), "StudioMember_self_check"],
+      [studio() + member() + member(), "StudioMember_pkey"],
+      [studio() + studio("frog") + member() + member("mia", "frog"), "StudioMember_working_key"],
+      [member(), "StudioMember_studioId_fkey"],
+      [studio() + invite("fern"), "StudioInvite_self_check"],
+      [studio() + invite("mia"), "StudioInvite_self_check"],
+      [studio() + invite() + invite("jo", "mia", "two"), "StudioInvite_studioId_userId_key"],
       [studio() + member() + `DELETE FROM "Studio";`, "StudioMember_studioId_fkey"],
-    ] as const) await expect(undone(db, bad), bad).rejects.toMatchObject({ constraint });
+    ] as const)
+      await expect(undone(db, bad), bad).rejects.toMatchObject({ constraint });
 
     // The rollback refuses a studio, as one query and as `psql -f` sends it.
     await db.query(studio());
@@ -75,9 +97,13 @@ it("adds the teams and nothing else, keeps each rule, refuses to drop a studio, 
     await db.query(sql(unit));
     expect(await whole(db)).toEqual(forward);
     for (const folder of folders) if (folder > unit) await db.query(sql(folder));
-    execFileSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"], {
-      env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: address, DIRECT_DATABASE_URL: address },
-    });
+    execFileSync(
+      "pnpm",
+      ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"],
+      {
+        env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: address, DIRECT_DATABASE_URL: address },
+      },
+    );
   } finally {
     await Promise.allSettled([db.end(), second.end()]);
     await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);

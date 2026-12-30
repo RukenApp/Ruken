@@ -10,9 +10,13 @@ export const words = {
     extra: { title: "Extras nuevos", line: "En juegos que tienes" },
     wishlist: { title: "Salen juegos de tu lista de deseos", line: "" },
   },
-  stopped: { title: "Enviaste STOP, así que están desactivados", line: "Envía START al mismo número y luego activa lo que quieras.",
-    account: "Hasta entonces tampoco podemos enviarte SMS sobre tu cuenta, como cuando cambia tu contraseña. Los códigos para iniciar sesión siguen llegando." },
+  stopped: {
+    title: "Enviaste STOP, así que están desactivados",
+    line: "Envía START al mismo número y luego activa lo que quieras.",
+    account:
+      "Hasta entonces tampoco podemos enviarte SMS sobre tu cuenta, como cuando cambia tu contraseña. Los códigos para iniciar sesión siguen llegando.",
+  },
   fine: "Un enlace como máximo en cada SMS, siempre de ruken.io. Responde STOP a cualquier SMS para dejar de recibirlos todos. Pueden aplicarse tarifas de mensajes y datos.",
   failed: "No se guardó. Revisa tu Wi‑Fi o tus datos e inténtalo de nuevo.",
-  count: (on: number) => on === 0 ? "Desactivados" : on === 1 ? "1 activado" : `${on} activados`,
+  count: (on: number) => (on === 0 ? "Desactivados" : on === 1 ? "1 activado" : `${on} activados`),
 } satisfies TextWordsShape;

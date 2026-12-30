@@ -8,47 +8,84 @@ import { NoAnswer } from "./store/incoming.ts";
 
 type Answer<Call extends (...input: never[]) => unknown> = z.ZodType<Awaited<ReturnType<Call>>>;
 
-const id = z.string().min(1).max(200), cents = z.int().nonnegative(), yes = z.literal(true);
+const id = z.string().min(1).max(200),
+  cents = z.int().nonnegative(),
+  yes = z.literal(true);
 const down = z.strictObject({ down: yes });
 const HERE = "https://here.invalid";
 /** Where people are sent to give a bank or a tax number: a page over https. The fake's form is a page of our own. */
-const form = (port: Payouts["name"] | TaxForms["name"]): z.ZodType<{ url: string } | Down> => z.union([z.strictObject({
-  url: z.string().refine(url => port === "fake" && url.startsWith("/")
-    ? URL.canParse(url, HERE) && new URL(url, HERE).origin === HERE
-    : URL.canParse(url) && new URL(url).protocol === "https:"),
-}), down]);
+const form = (port: Payouts["name"] | TaxForms["name"]): z.ZodType<{ url: string } | Down> =>
+  z.union([
+    z.strictObject({
+      url: z
+        .string()
+        .refine(url =>
+          port === "fake" && url.startsWith("/")
+            ? URL.canParse(url, HERE) && new URL(url, HERE).origin === HERE
+            : URL.canParse(url) && new URL(url).protocol === "https:",
+        ),
+    }),
+    down,
+  ]);
 const fault = z.enum(["bank", "wallet", "person", "other"]);
 
 const costs: Answer<Takings["costs"]> = z.union([
-  z.strictObject({ feeCents: cents, taxCents: cents, refundFeeCents: cents.optional() }), z.strictObject({ wait: yes }),
+  z.strictObject({ feeCents: cents, taxCents: cents, refundFeeCents: cents.optional() }),
+  z.strictObject({ wait: yes }),
 ]);
 const oneDispute: z.ZodType<ProviderDispute> = z.strictObject({
-  id, paymentId: id, cents: cents.positive(), feeCents: cents, reason: z.string(), openedAt: z.date(), respondBy: z.date(),
+  id,
+  paymentId: id,
+  cents: cents.positive(),
+  feeCents: cents,
+  reason: z.string(),
+  openedAt: z.date(),
+  respondBy: z.date(),
   state: z.enum(["open", "answered", "won", "lost"]),
 });
 const disputeRows = z.union([z.array(z.unknown()), down]);
 const answered: Answer<Takings["answer"]> = z.enum(["done", "too-late", "unsure"]);
 const report: Answer<Takings["report"]> = z.union([
-  z.array(z.strictObject({ id, kind: z.enum(["payment", "refund", "dispute"]), cents: cents.positive() })), down,
+  z.array(z.strictObject({ id, kind: z.enum(["payment", "refund", "dispute"]), cents: cents.positive() })),
+  down,
 ]);
-const person: Answer<Payouts["person"]> = z.union([z.strictObject({
-  check: z.enum(["none", "waiting", "passed", "failed"]),
-  bank: z.strictObject({ token: id, last4: z.string().regex(/^\d{4}$/), country: z.string().regex(/^[A-Z]{2}$/) }).nullable(),
-}), down]);
-const held: Answer<Payouts["held"]> = z.union([z.strictObject({ readyCents: cents, comingCents: cents, owedCents: cents }), down]);
+const person: Answer<Payouts["person"]> = z.union([
+  z.strictObject({
+    check: z.enum(["none", "waiting", "passed", "failed"]),
+    bank: z
+      .strictObject({ token: id, last4: z.string().regex(/^\d{4}$/), country: z.string().regex(/^[A-Z]{2}$/) })
+      .nullable(),
+  }),
+  down,
+]);
+const held: Answer<Payouts["held"]> = z.union([
+  z.strictObject({ readyCents: cents, comingCents: cents, owedCents: cents }),
+  down,
+]);
 const sent: Answer<Payouts["send"]> = z.union([
-  z.strictObject({ sent: id }), z.strictObject({ refused: fault }), z.strictObject({ short: yes }), z.strictObject({ seen: yes }), z.strictObject({ unsure: yes }),
+  z.strictObject({ sent: id }),
+  z.strictObject({ refused: fault }),
+  z.strictObject({ short: yes }),
+  z.strictObject({ seen: yes }),
+  z.strictObject({ unsure: yes }),
 ]);
 const found: Answer<Payouts["find"]> = z.union([
-  z.strictObject({ id, status: z.enum(["sent", "paid", "failed", "returned", "stuck"]), reason: fault.optional(), feeCents: cents.optional() }),
-  z.strictObject({ none: yes }), down,
+  z.strictObject({
+    id,
+    status: z.enum(["sent", "paid", "failed", "returned", "stuck"]),
+    reason: fault.optional(),
+    feeCents: cents.optional(),
+  }),
+  z.strictObject({ none: yes }),
+  down,
 ]);
 const taxState: Answer<TaxForms["state"]> = z.union([z.strictObject({ state: z.enum(["none", "done", "fix"]) }), down]);
 
 /** Asks, and reads the answer, or throws. The log says which call it was, and never an id, an amount or what came back. */
 async function readOrThrow<T>(call: string, shape: z.ZodType<T>, ask: () => Promise<unknown>): Promise<T> {
-  try { return shape.parse(await ask()); }
-  catch (error) {
+  try {
+    return shape.parse(await ask());
+  } catch (error) {
     console.error(`The provider's answer to ${call} can't be used: ${error instanceof Error ? error.name : "unknown"}`);
     throw new NoAnswer();
   }
@@ -61,7 +98,8 @@ const DOWN: Down = { down: true };
 async function readDisputes(ask: () => Promise<unknown>): Promise<(ProviderDispute | { unread: true })[] | Down> {
   const rows = await read("disputes", disputeRows, DOWN, ask);
   if (!Array.isArray(rows)) return rows;
-  const each = rows.map(row => oneDispute.safeParse(row).data ?? { unread: true as const }), unread = each.filter(row => "unread" in row).length;
+  const each = rows.map(row => oneDispute.safeParse(row).data ?? { unread: true as const }),
+    unread = each.filter(row => "unread" in row).length;
   if (unread) console.error(`Disputes the provider sent that can't be read: ${unread} of ${rows.length}`);
   return unread && unread === rows.length ? DOWN : each;
 }

@@ -5,10 +5,22 @@ import { extname, join, normalize } from "node:path";
 
 const root = join(process.cwd(), "storybook-static");
 const port = Number(process.env.PORT ?? 6007);
-const types: Record<string, string> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".png": "image/png", ".mp4": "video/mp4" };
+const types: Record<string, string> = {
+  ".html": "text/html",
+  ".js": "text/javascript",
+  ".css": "text/css",
+  ".json": "application/json",
+  ".woff2": "font/woff2",
+  ".svg": "image/svg+xml",
+  ".png": "image/png",
+  ".mp4": "video/mp4",
+};
 
 createServer(async (request, response) => {
-  const path = normalize(decodeURIComponent(new URL(request.url ?? "/", "http://x").pathname)).replace(/^(\.\.[/\\])+/, "");
+  const path = normalize(decodeURIComponent(new URL(request.url ?? "/", "http://x").pathname)).replace(
+    /^(\.\.[/\\])+/,
+    "",
+  );
   const file = join(root, path.endsWith("/") ? `${path}index.html` : path);
   try {
     const body = await readFile(file);
@@ -22,7 +34,12 @@ createServer(async (request, response) => {
         response.writeHead(416, { "content-range": `bytes */${body.length}` }).end();
         return;
       }
-      response.writeHead(206, { "content-type": type, "accept-ranges": "bytes", "content-range": `bytes ${start}-${end}/${body.length}`, "content-length": end - start + 1 });
+      response.writeHead(206, {
+        "content-type": type,
+        "accept-ranges": "bytes",
+        "content-range": `bytes ${start}-${end}/${body.length}`,
+        "content-length": end - start + 1,
+      });
       response.end(body.subarray(start, end + 1));
       return;
     }

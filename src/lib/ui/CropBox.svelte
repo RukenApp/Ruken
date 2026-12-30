@@ -10,7 +10,8 @@
   const words = getWords();
 
   let {
-    src, wide = false,
+    src,
+    wide = false,
     size = $bindable(1),
     x = $bindable(0),
     y = $bindable(0),
@@ -53,7 +54,8 @@
 <div class="crop" data-state={moving ? "moving" : size > 1 ? "bigger" : "rest"}>
   <button
     type="button"
-    class="frame" class:wide
+    class="frame"
+    class:wide
     aria-label={together(words.common.sentence(words.crop.label), words.crop.move)}
     aria-pressed={moving}
     data-pad-scope={moving ? "" : undefined}
@@ -63,12 +65,12 @@
       if (dragged) dragged = false;
       else moving = !moving;
     }}
-    onpointerdown={(event) => {
+    onpointerdown={event => {
       from = { x, y, px: event.clientX, py: event.clientY };
       dragged = false;
       event.currentTarget.setPointerCapture(event.pointerId);
     }}
-    onpointermove={(event) => {
+    onpointermove={event => {
       if (from === undefined) return;
       const across = event.currentTarget.clientWidth || 1;
       const nx = from.x + ((event.clientX - from.px) / across) * 100;
@@ -83,16 +85,60 @@
     <img {src} alt="" draggable="false" style="transform: translate({x}%, {y}%) scale({size})" />
   </button>
   <div class="row">
-    <Button variant="quiet" state={size <= 1 ? "disabled" : "rest"} onclick={() => (size = Math.max(1, size - STEP))}>{words.crop.smaller}</Button>
-    <Button variant="quiet" state={size >= MOST ? "disabled" : "rest"} onclick={() => (size = Math.min(MOST, size + STEP))}>{words.crop.bigger}</Button>
+    <Button variant="quiet" state={size <= 1 ? "disabled" : "rest"} onclick={() => (size = Math.max(1, size - STEP))}>
+      {words.crop.smaller}
+    </Button>
+    <Button
+      variant="quiet"
+      state={size >= MOST ? "disabled" : "rest"}
+      onclick={() => (size = Math.min(MOST, size + STEP))}
+    >
+      {words.crop.bigger}
+    </Button>
   </div>
 </div>
 
 <style>
-  .crop { display: grid; justify-items: center; gap: var(--space-4); width: 100%; }
-  .frame[aria-pressed="true"] { box-shadow: 0 0 0 var(--ring-width) var(--pay-light); cursor: move; }
-  .frame { width: var(--crop-size); aspect-ratio: 1; padding: 0; border: 0; overflow: hidden; border-radius: var(--radius-round); corner-shape: var(--corner-round); background: var(--felt-deep); box-shadow: 0 0 0 var(--ring-width) var(--chalk); touch-action: none; cursor: grab; }
-  .frame.wide { width: 100%; aspect-ratio: 3; border-radius: var(--radius-box); }
-  img { display: block; width: 100%; height: 100%; object-fit: cover; transform-origin: center; user-select: none; }
-  .row { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-3); }
+  .crop {
+    display: grid;
+    justify-items: center;
+    gap: var(--space-4);
+    width: 100%;
+  }
+  .frame[aria-pressed="true"] {
+    box-shadow: 0 0 0 var(--ring-width) var(--pay-light);
+    cursor: move;
+  }
+  .frame {
+    width: var(--crop-size);
+    aspect-ratio: 1;
+    padding: 0;
+    border: 0;
+    overflow: hidden;
+    border-radius: var(--radius-round);
+    corner-shape: var(--corner-round);
+    background: var(--felt-deep);
+    box-shadow: 0 0 0 var(--ring-width) var(--chalk);
+    touch-action: none;
+    cursor: grab;
+  }
+  .frame.wide {
+    width: 100%;
+    aspect-ratio: 3;
+    border-radius: var(--radius-box);
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform-origin: center;
+    user-select: none;
+  }
+  .row {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-3);
+  }
 </style>

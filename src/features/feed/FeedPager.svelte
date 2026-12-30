@@ -15,7 +15,16 @@
     failed = $bindable(),
     controls,
     children,
-  }: { items: ListedItem<Item>[]; index: number; covered: boolean; onclip: () => void; playing: (id: string) => void; failed: boolean; controls?: Snippet; children: Snippet } = $props();
+  }: {
+    items: ListedItem<Item>[];
+    index: number;
+    covered: boolean;
+    onclip: () => void;
+    playing: (id: string) => void;
+    failed: boolean;
+    controls?: Snippet;
+    children: Snippet;
+  } = $props();
   let pager: HTMLElement;
   let moving = $state(false),
     played = $state("");
@@ -107,7 +116,7 @@
       height = 0;
       return;
     }
-    untrack(() => early && pager.scrollTop ? scroll() : restore(index));
+    untrack(() => (early && pager.scrollTop ? scroll() : restore(index)));
     early = false;
   });
   onMount(() => {
@@ -122,7 +131,7 @@
           clipRate.record(entry as PerformanceResourceTiming);
     };
     record(performance.getEntriesByType("resource"));
-    const observer = new PerformanceObserver((list) => record(list.getEntries()));
+    const observer = new PerformanceObserver(list => record(list.getEntries()));
     observer.observe({ entryTypes: ["resource"] });
     return () => {
       sizes.disconnect();
@@ -132,9 +141,24 @@
   });
 </script>
 
-<div class="pager" inert={covered} tabindex="-1" data-moving={covered ? undefined : moving ? "yes" : "no"} data-pad={covered ? undefined : "line"} bind:this={pager} onscroll={scroll} onfocusin={resume}>
+<div
+  class="pager"
+  inert={covered}
+  tabindex="-1"
+  data-moving={covered ? undefined : moving ? "yes" : "no"}
+  data-pad={covered ? undefined : "line"}
+  bind:this={pager}
+  onscroll={scroll}
+  onfocusin={resume}
+>
   {#each items as item, i (item.entryKey)}
-    <section data-id={item.id} data-entry={item.entryKey} data-slug={item.slug} data-current={!covered && i === index} inert={i !== index}>
+    <section
+      data-id={item.id}
+      data-entry={item.entryKey}
+      data-slug={item.slug}
+      data-current={!covered && i === index}
+      inert={i !== index}
+    >
       {#if Math.abs(i - index) <= 1}
         <FeedClip
           {onclip}
@@ -142,20 +166,20 @@
           active={!covered && i === index}
           ahead={i === index + 1 && played === items[index]?.entryKey}
           next={() => move(1)}
-          failure={(bad) => (failed = bad)}
+          failure={bad => (failed = bad)}
           playing={() => {
             played = item.entryKey;
             playing(item.id);
           }}
         />
       {:else}
-        <picture
-          ><source media="(orientation: portrait)" srcset={item.upright?.poster ?? item.wide?.poster} /><img
+        <picture>
+          <source media="(orientation: portrait)" srcset={item.upright?.poster ?? item.wide?.poster} /><img
             loading="lazy"
             alt=""
             src={item.wide?.poster ?? item.upright?.poster}
-          /></picture
-        >
+          />
+        </picture>
       {/if}
     </section>
   {/each}
@@ -167,18 +191,58 @@
   <!-- The browser scrolls the pager only for a touch that starts inside it, so the controls stay in it, pinned over the clips. -->
   {#if controls}<div class="controls"><div>{@render controls()}</div></div>{/if}
 </div>
+
 <style>
-  .pager { position: absolute; inset: 0; overflow-y: auto; scroll-snap-type: y mandatory; overscroll-behavior: contain; scrollbar-width: none; container-type: size; }
-  .controls { position: sticky; bottom: 0; height: 0; }
-  .controls > div { position: absolute; inset: auto 0 0; height: 100cqh; pointer-events: none; }
-  section,
-  img { width: 100%; height: 100%; object-fit: cover; scroll-snap-align: start; scroll-snap-stop: always; }
-  section { position: relative; }
-  section:not(.last)::after { content: ""; position: absolute; inset: 0; background: var(--feed-shade); pointer-events: none; }
-  .last { display: grid; place-items: center; padding: var(--feed-bottom) var(--space-3); }
-  @media (max-height: 31.25rem) and (orientation: landscape),
-         (min-width: 68.75rem) and (min-height: 37.5rem) {
-    .last { padding-block: var(--target-big) var(--space-2); }
+  .pager {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    scroll-snap-type: y mandatory;
+    overscroll-behavior: contain;
+    scrollbar-width: none;
+    container-type: size;
   }
-  .last:has(> :global([data-state="end"])) { align-content: start; padding-top: var(--feed-empty-top); }
+  .controls {
+    position: sticky;
+    bottom: 0;
+    height: 0;
+  }
+  .controls > div {
+    position: absolute;
+    inset: auto 0 0;
+    height: 100cqh;
+    pointer-events: none;
+  }
+  section,
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    scroll-snap-align: start;
+    scroll-snap-stop: always;
+  }
+  section {
+    position: relative;
+  }
+  section:not(.last)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: var(--feed-shade);
+    pointer-events: none;
+  }
+  .last {
+    display: grid;
+    place-items: center;
+    padding: var(--feed-bottom) var(--space-3);
+  }
+  @media (max-height: 31.25rem) and (orientation: landscape), (min-width: 68.75rem) and (min-height: 37.5rem) {
+    .last {
+      padding-block: var(--target-big) var(--space-2);
+    }
+  }
+  .last:has(> :global([data-state="end"])) {
+    align-content: start;
+    padding-top: var(--feed-empty-top);
+  }
 </style>

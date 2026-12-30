@@ -12,15 +12,21 @@ const door = "/staff/sign-in";
 
 async function person(page: Page, info: TestInfo, area: string) {
   // Sign-ins are counted by address, so each test and layout signs in from its own.
-  const at = (Number(area) - 851) * info.config.projects.length + info.config.projects.findIndex(({ name }) => name === info.project.name);
+  const at =
+    (Number(area) - 851) * info.config.projects.length +
+    info.config.projects.findIndex(({ name }) => name === info.project.name);
   await page.context().setExtraHTTPHeaders({ "cf-connecting-ip": "198.51.100." + (at + 1) });
   const account = await settingsFixture(page, info, area);
   const { db, id } = account;
-  return { ...account,
+  return {
+    ...account,
     at: (state: string) => waitForState(page.locator("[data-staff-sign-in]"), state),
     press: (name: string) => page.getByRole("button", { name, exact: true }).click(),
     numbers: page.getByRole("textbox", { name: "The 6 numbers" }),
-    lines: async () => (await db.staffRecord.findMany({ where: { actorId: id }, select: { action: true } })).map(({ action }) => action).sort(),
+    lines: async () =>
+      (await db.staffRecord.findMany({ where: { actorId: id }, select: { action: true } }))
+        .map(({ action }) => action)
+        .sort(),
     async finish() {
       await takeOffStaff(db, id);
       await account.finish();
@@ -33,13 +39,17 @@ const wrong = async () => String((Number(await shown()) + 1) % 1_000_000).padSta
 
 test("staff addresses answer 404 without a staff session", async ({ page }, info) => {
   const { db, id, phone, password, finish } = await person(page, info, "851");
-  const pages = ["/staff", "/staff/desk", "/staff/games", "/staff/reports", "/staff/games/test-waiting"], api = "/api/staff/games/test-waiting";
+  const pages = ["/staff", "/staff/desk", "/staff/games", "/staff/reports", "/staff/games/test-waiting"],
+    api = "/api/staff/games/test-waiting";
   const get = (path: string) => page.request.get(path, { maxRedirects: 0 });
   const origin = info.project.use.baseURL!;
   /** A press on the door's own form, as the page sends it, with everything the answer says. */
   const signIn = async (typed: string) => {
-    const answer = await page.request.post(door + "?/sign-in", { maxRedirects: 0, form: { country: "US", phone: phone.slice(2), password: typed },
-      headers: { origin, accept: "application/json", "x-sveltekit-action": "true" } });
+    const answer = await page.request.post(door + "?/sign-in", {
+      maxRedirects: 0,
+      form: { country: "US", phone: phone.slice(2), password: typed },
+      headers: { origin, accept: "application/json", "x-sveltekit-action": "true" },
+    });
     const headers = answer.headers();
     delete headers.date;
     return { status: answer.status(), headers, body: await answer.text() };
@@ -66,7 +76,9 @@ test("staff addresses answer 404 without a staff session", async ({ page }, info
       expect(answer.headers()["x-robots-tag"]).toBe("noindex");
     }
     expect((await get(api)).status()).toBe(401);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a new staff member sets up a code app", async ({ page }, info) => {
@@ -78,7 +90,8 @@ test("a new staff member sets up a code app", async ({ page }, info) => {
     await at("password");
     await expect(page).toHaveTitle("Staff sign-in");
     await checkPage(page);
-    const number = page.getByRole("textbox", { name: "Your phone number" }), typed = page.getByRole("textbox", { name: "Your password" });
+    const number = page.getByRole("textbox", { name: "Your phone number" }),
+      typed = page.getByRole("textbox", { name: "Your password" });
     // Choosing a country hands the focus back to the button that opened the list.
     const country = page.getByRole("button", { name: "Country code +1" });
     await country.press("Enter");
@@ -97,24 +110,34 @@ test("a new staff member sets up a code app", async ({ page }, info) => {
     await press("Sign in");
     await at("set-up");
     await expect(page.getByText("Welcome to Ruken staff, Dana")).toBeVisible();
-    await expect(page.getByRole("img", { name: "A picture to scan with your code app" })).toHaveAttribute("data-state", "ready");
+    await expect(page.getByRole("img", { name: "A picture to scan with your code app" })).toHaveAttribute(
+      "data-state",
+      "ready",
+    );
     await checkPage(page);
     await press("Type a code instead");
     await checkPage(page);
     const secret = await typedKey(page);
     await numbers.fill(String((Number(await shown(secret)) + 1) % 1_000_000).padStart(6, "0"));
     await press("Done");
-    await expect(page.getByRole("alert")).toHaveText("Those numbers didn't work. Check you put in this key, then type the newest 6 numbers.");
+    await expect(page.getByRole("alert")).toHaveText(
+      "Those numbers didn't work. Check you put in this key, then type the newest 6 numbers.",
+    );
     await expect(numbers).toBeFocused();
     await numbers.fill(await shown(secret));
     await press("Done");
     await expect(page).toHaveURL("/staff/desk");
     await waitForState(page.locator(".staff"), "ready");
-    expect(await db.staffMember.findUnique({ where: { userId: id }, select: { job: true, endedAt: true } })).toEqual({ job: "checker", endedAt: null });
+    expect(await db.staffMember.findUnique({ where: { userId: id }, select: { job: true, endedAt: true } })).toEqual({
+      job: "checker",
+      endedAt: null,
+    });
     expect(await lines()).toEqual(["sign_in.set_up"]);
     const [cookie] = (await page.context().cookies()).filter(({ name }) => name === "rk_staff");
     expect(cookie).toMatchObject({ httpOnly: true, sameSite: "Strict", path: "/" });
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("set-up opened somewhere else shows a new picture and says so", async ({ page }, info) => {
@@ -130,19 +153,29 @@ test("set-up opened somewhere else shows a new picture and says so", async ({ pa
     // Someone else with the password opens set-up before the first person has finished.
     const token = crypto.randomUUID();
     await db.session.create({ data: { userId: id, token, expiresAt: new Date(Date.now() + 3600_000) } });
-    await other.addCookies([{ name: "rk_session", value: encodeURIComponent(token + "." + await makeSignature(token, authSecret)),
-      url: info.project.use.baseURL!, httpOnly: true }]);
+    await other.addCookies([
+      {
+        name: "rk_session",
+        value: encodeURIComponent(token + "." + (await makeSignature(token, authSecret))),
+        url: info.project.use.baseURL!,
+        httpOnly: true,
+      },
+    ]);
     expect(await (await other.request.get(door)).text()).toContain("Set up your code app");
 
     await numbers.fill(await shown(old));
     await press("Done");
-    await expect(page.getByRole("alert")).toHaveText("Set-up was opened somewhere else. Scan this new picture. Wasn't you? Change your password.");
+    await expect(page.getByRole("alert")).toHaveText(
+      "Set-up was opened somewhere else. Scan this new picture. Wasn't you? Change your password.",
+    );
     await expect(numbers).toBeFocused();
     await expect(page.getByRole("img", { name: "A picture to scan with your code app" })).toBeVisible();
     await expect(page.getByRole("button", { name: "Change your password" })).toBeVisible();
     await checkPage(page);
     await press("Type a code instead");
-    await expect(page.getByRole("alert")).toHaveText("Set-up was opened somewhere else. Put in this new key. Wasn't you? Change your password.");
+    await expect(page.getByRole("alert")).toHaveText(
+      "Set-up was opened somewhere else. Put in this new key. Wasn't you? Change your password.",
+    );
     const next = await typedKey(page);
     expect(next).not.toEqual(old);
 
@@ -151,7 +184,9 @@ test("set-up opened somewhere else shows a new picture and says so", async ({ pa
     await numbers.fill(await shown(next));
     await press("Done");
     await at("password");
-    await expect(page.getByText("Type your password again to set up your code app. You'll get a new picture to scan.")).toBeVisible();
+    await expect(
+      page.getByText("Type your password again to set up your code app. You'll get a new picture to scan."),
+    ).toBeVisible();
     await page.getByRole("textbox", { name: "Your password" }).fill(password);
     await press("Sign in");
     await at("set-up");
@@ -178,7 +213,8 @@ test("six numbers open the Desk", async ({ page }, info) => {
     await expect(page.getByText("New phone or computer?")).toHaveCount(0);
     await checkPage(page);
     // Keys alone: Tab reaches the boxes, and Enter signs in.
-    for (let i = 0; i < 8 && !await numbers.evaluate(el => el === document.activeElement); i++) await page.keyboard.press(tabKey(page));
+    for (let i = 0; i < 8 && !(await numbers.evaluate(el => el === document.activeElement)); i++)
+      await page.keyboard.press(tabKey(page));
     await page.keyboard.type(await shown());
     await page.keyboard.press("Enter");
     await expect(page).toHaveURL("/staff/desk");
@@ -189,7 +225,9 @@ test("six numbers open the Desk", async ({ page }, info) => {
     await expect(page).toHaveURL("/staff/desk");
     await page.request.post("/sign-out", { headers: { origin: info.project.use.baseURL! } });
     expect((await page.request.get("/staff/games", { maxRedirects: 0 })).status()).toBe(404);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("wrong numbers say so and too many lock", async ({ page }, info) => {
@@ -204,7 +242,9 @@ test("wrong numbers say so and too many lock", async ({ page }, info) => {
       await numbers.fill(await wrong());
       await press("Sign in");
       await at("wrong");
-      await expect(page.getByRole("alert")).toHaveText("Those numbers didn't work. They change every 30 seconds, so type the new ones.");
+      await expect(page.getByRole("alert")).toHaveText(
+        "Those numbers didn't work. They change every 30 seconds, so type the new ones.",
+      );
       await expect(numbers).toHaveValue("");
     }
     await checkPage(page);
@@ -249,9 +289,13 @@ test("a lost phone asks a Lead", async ({ page }, info) => {
     await putOnStaff(db, lead.id, "lead", false);
     await openApp(page, door);
     await at("code");
-    const card = page.getByRole("dialog", { name: "Lost your phone?" }), link = page.getByRole("button", { name: "Lost your phone?" });
+    const card = page.getByRole("dialog", { name: "Lost your phone?" }),
+      link = page.getByRole("button", { name: "Lost your phone?" });
     // By keys, so the focus has somewhere to go back to: closing the card puts it on the link again.
-    for (const close of [() => page.keyboard.press("Escape"), () => card.getByRole("button", { name: "Close" }).press("Enter")]) {
+    for (const close of [
+      () => page.keyboard.press("Escape"),
+      () => card.getByRole("button", { name: "Close" }).press("Enter"),
+    ]) {
       await link.press("Enter");
       await at("lost");
       await close();

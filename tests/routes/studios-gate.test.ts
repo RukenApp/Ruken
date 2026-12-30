@@ -5,16 +5,32 @@ import { isHttpError, isRedirect } from "@sveltejs/kit";
 mock.module("$app/env", () => ({ version: "test" }));
 mock.module("../../src/lib/server/generated/prisma/client.ts", () => import("../support/generated/prisma/client.ts"));
 const { onTeams } = await import("../../src/routes/studio/studios.server.ts");
-const start = await import("../../src/routes/api/studios/+server.ts"), team = await import("../../src/routes/api/studios/[studio=id]/+server.ts");
+const start = await import("../../src/routes/api/studios/+server.ts"),
+  team = await import("../../src/routes/api/studios/[studio=id]/+server.ts");
 
-const origin = "https://example.test", mia = { userId: "mia", ageBand: "adult" };
+const origin = "https://example.test",
+  mia = { userId: "mia", ageBand: "adult" };
 function event(production: boolean, viewer: object | null, from = origin) {
   const url = new URL("/studio/switch", origin);
-  return { url, params: { studio: "a".repeat(24) }, setHeaders() {}, request: new Request(url, { method: "POST", headers: { origin: from }, body: "{}" }),
-    locals: { viewer, person: viewer, held: null, root: { auth: { production } } } } as never;
+  return {
+    url,
+    params: { studio: "a".repeat(24) },
+    setHeaders() {},
+    request: new Request(url, { method: "POST", headers: { origin: from }, body: "{}" }),
+    locals: { viewer, person: viewer, held: null, root: { auth: { production } } },
+  } as never;
 }
-afterEach(() => { setSystemTime(); });
-const thrown = (act: () => unknown) => { try { act(); return null; } catch (error) { return error; } };
+afterEach(() => {
+  setSystemTime();
+});
+const thrown = (act: () => unknown) => {
+  try {
+    act();
+    return null;
+  } catch (error) {
+    return error;
+  }
+};
 
 test("in production there are no pages about a team and no address to press, whoever comes, until the owner's day", async () => {
   setSystemTime(new Date(Date.parse(STUDIOS_SINCE!) - 1));

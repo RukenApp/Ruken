@@ -27,7 +27,10 @@ test("blocking hides each from the other", async ({ page }, info) => {
     await expect(top(page)).toHaveAttribute("data-relation", "none");
     await button(page, "Undo").click();
     await expect(top(page)).toHaveAttribute("data-relation", "blocked");
-  } finally { await remove(page, "block"); await account.finish(); }
+  } finally {
+    await remove(page, "block");
+    await account.finish();
+  }
 });
 
 test("a blocked visitor finds nothing there", async ({ page, browser }, info) => {
@@ -37,10 +40,12 @@ test("a blocked visitor finds nothing there", async ({ page, browser }, info) =>
   const handle = "fern-" + account.id.slice(0, 8);
   const other = "moss-" + guest.id.slice(0, 8);
   try {
-    await account.db.makerPage.createMany({ data: [
-      { userId: account.id, name: "Fern", handle, listed: true },
-      { userId: guest.id, name: "Moss", handle: other, listed: true },
-    ] });
+    await account.db.makerPage.createMany({
+      data: [
+        { userId: account.id, name: "Fern", handle, listed: true },
+        { userId: guest.id, name: "Moss", handle: other, listed: true },
+      ],
+    });
     await choose(page, "Block", other);
     await button(page, "Block").click();
     await expect(top(page)).toHaveAttribute("data-relation", "blocked");

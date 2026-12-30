@@ -7,7 +7,7 @@ export const GET: RequestHandler = async ({ params: { token }, locals: { root, v
   setHeaders({ "cache-control": "private, no-store", "referrer-policy": "no-referrer" });
   if (viewer) redirect(303, "/feed");
   const accounts = accountsOf(root);
-  if (waiting) redirect(303, await accounts.joinWithInvite(waiting.userId, token) ? "/feed" : "/waiting");
+  if (waiting) redirect(303, (await accounts.joinWithInvite(waiting.userId, token)) ? "/feed" : "/waiting");
   if (!root.inviteOnly) redirect(303, "/sign-up");
-  redirect(303, "/sign-up?invite=" + (await accounts.inviteWorks(token) ? token : "old"));
+  redirect(303, "/sign-up?invite=" + ((await accounts.inviteWorks(token)) ? token : "old"));
 };

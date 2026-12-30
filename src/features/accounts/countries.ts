@@ -35,74 +35,90 @@ function byEmail(code: string, dialing: string, languages: string[]): CountryEnt
 
 const names = new Intl.DisplayNames(["en"], { type: "region" });
 export const COUNTRIES: readonly CountryEntry[] = [
-  { code: "US", name: "United States", dialing: "+1", languages: ["en", "es"], open: true, subdivisionKind: "state", subdivisions: [
-    { code: "AK", name: "Alaska" },
-    { code: "AL", name: "Alabama" },
-    { code: "AR", name: "Arkansas" },
-    { code: "AZ", name: "Arizona" },
-    { code: "CA", name: "California" },
-    { code: "CO", name: "Colorado" },
-    { code: "CT", name: "Connecticut" },
-    { code: "DC", name: "District of Columbia" },
-    { code: "DE", name: "Delaware" },
-    { code: "FL", name: "Florida" },
-    { code: "GA", name: "Georgia" },
-    { code: "HI", name: "Hawaii" },
-    { code: "IA", name: "Iowa" },
-    { code: "ID", name: "Idaho" },
-    { code: "IL", name: "Illinois" },
-    { code: "IN", name: "Indiana" },
-    { code: "KS", name: "Kansas" },
-    { code: "KY", name: "Kentucky" },
-    { code: "LA", name: "Louisiana" },
-    { code: "MA", name: "Massachusetts" },
-    { code: "MD", name: "Maryland" },
-    { code: "ME", name: "Maine" },
-    { code: "MI", name: "Michigan" },
-    { code: "MN", name: "Minnesota" },
-    { code: "MO", name: "Missouri" },
-    { code: "MS", name: "Mississippi" },
-    { code: "MT", name: "Montana" },
-    { code: "NC", name: "North Carolina" },
-    { code: "ND", name: "North Dakota" },
-    { code: "NE", name: "Nebraska" },
-    { code: "NH", name: "New Hampshire" },
-    { code: "NJ", name: "New Jersey" },
-    { code: "NM", name: "New Mexico" },
-    { code: "NV", name: "Nevada" },
-    { code: "NY", name: "New York" },
-    { code: "OH", name: "Ohio" },
-    { code: "OK", name: "Oklahoma" },
-    { code: "OR", name: "Oregon" },
-    { code: "PA", name: "Pennsylvania" },
-    { code: "RI", name: "Rhode Island" },
-    { code: "SC", name: "South Carolina" },
-    { code: "SD", name: "South Dakota" },
-    { code: "TN", name: "Tennessee" },
-    { code: "TX", name: "Texas" },
-    { code: "UT", name: "Utah" },
-    { code: "VA", name: "Virginia" },
-    { code: "VT", name: "Vermont" },
-    { code: "WA", name: "Washington" },
-    { code: "WI", name: "Wisconsin" },
-    { code: "WV", name: "West Virginia" },
-    { code: "WY", name: "Wyoming" },
-  ] },
-  { code: "CA", name: "Canada", dialing: "+1", languages: ["en", "fr"], open: true, subdivisionKind: "province", subdivisions: [
-    { code: "AB", name: "Alberta" },
-    { code: "BC", name: "British Columbia" },
-    { code: "MB", name: "Manitoba" },
-    { code: "NB", name: "New Brunswick" },
-    { code: "NL", name: "Newfoundland and Labrador" },
-    { code: "NS", name: "Nova Scotia" },
-    { code: "NT", name: "Northwest Territories" },
-    { code: "NU", name: "Nunavut" },
-    { code: "ON", name: "Ontario" },
-    { code: "PE", name: "Prince Edward Island" },
-    { code: "QC", name: "Quebec", minAge: MIN_AGE_QUEBEC },
-    { code: "SK", name: "Saskatchewan" },
-    { code: "YT", name: "Yukon" },
-  ] },
+  {
+    code: "US",
+    name: "United States",
+    dialing: "+1",
+    languages: ["en", "es"],
+    open: true,
+    subdivisionKind: "state",
+    subdivisions: [
+      { code: "AK", name: "Alaska" },
+      { code: "AL", name: "Alabama" },
+      { code: "AR", name: "Arkansas" },
+      { code: "AZ", name: "Arizona" },
+      { code: "CA", name: "California" },
+      { code: "CO", name: "Colorado" },
+      { code: "CT", name: "Connecticut" },
+      { code: "DC", name: "District of Columbia" },
+      { code: "DE", name: "Delaware" },
+      { code: "FL", name: "Florida" },
+      { code: "GA", name: "Georgia" },
+      { code: "HI", name: "Hawaii" },
+      { code: "IA", name: "Iowa" },
+      { code: "ID", name: "Idaho" },
+      { code: "IL", name: "Illinois" },
+      { code: "IN", name: "Indiana" },
+      { code: "KS", name: "Kansas" },
+      { code: "KY", name: "Kentucky" },
+      { code: "LA", name: "Louisiana" },
+      { code: "MA", name: "Massachusetts" },
+      { code: "MD", name: "Maryland" },
+      { code: "ME", name: "Maine" },
+      { code: "MI", name: "Michigan" },
+      { code: "MN", name: "Minnesota" },
+      { code: "MO", name: "Missouri" },
+      { code: "MS", name: "Mississippi" },
+      { code: "MT", name: "Montana" },
+      { code: "NC", name: "North Carolina" },
+      { code: "ND", name: "North Dakota" },
+      { code: "NE", name: "Nebraska" },
+      { code: "NH", name: "New Hampshire" },
+      { code: "NJ", name: "New Jersey" },
+      { code: "NM", name: "New Mexico" },
+      { code: "NV", name: "Nevada" },
+      { code: "NY", name: "New York" },
+      { code: "OH", name: "Ohio" },
+      { code: "OK", name: "Oklahoma" },
+      { code: "OR", name: "Oregon" },
+      { code: "PA", name: "Pennsylvania" },
+      { code: "RI", name: "Rhode Island" },
+      { code: "SC", name: "South Carolina" },
+      { code: "SD", name: "South Dakota" },
+      { code: "TN", name: "Tennessee" },
+      { code: "TX", name: "Texas" },
+      { code: "UT", name: "Utah" },
+      { code: "VA", name: "Virginia" },
+      { code: "VT", name: "Vermont" },
+      { code: "WA", name: "Washington" },
+      { code: "WI", name: "Wisconsin" },
+      { code: "WV", name: "West Virginia" },
+      { code: "WY", name: "Wyoming" },
+    ],
+  },
+  {
+    code: "CA",
+    name: "Canada",
+    dialing: "+1",
+    languages: ["en", "fr"],
+    open: true,
+    subdivisionKind: "province",
+    subdivisions: [
+      { code: "AB", name: "Alberta" },
+      { code: "BC", name: "British Columbia" },
+      { code: "MB", name: "Manitoba" },
+      { code: "NB", name: "New Brunswick" },
+      { code: "NL", name: "Newfoundland and Labrador" },
+      { code: "NS", name: "Nova Scotia" },
+      { code: "NT", name: "Northwest Territories" },
+      { code: "NU", name: "Nunavut" },
+      { code: "ON", name: "Ontario" },
+      { code: "PE", name: "Prince Edward Island" },
+      { code: "QC", name: "Quebec", minAge: MIN_AGE_QUEBEC },
+      { code: "SK", name: "Saskatchewan" },
+      { code: "YT", name: "Yukon" },
+    ],
+  },
   closed("AD", "+376", ["ca"]),
   closed("AE", "+971", ["ar"]),
   closed("AF", "+93", ["prs", "ps", "tk"]),
@@ -352,7 +368,23 @@ export const COUNTRIES: readonly CountryEntry[] = [
   closed("YT", "+262", ["fr"]),
   closed("ZA", "+27", ["af", "en", "nr", "nso", "st", "ss", "tn", "ts", "ve", "xh", "zu"]),
   closed("ZM", "+260", ["en"]),
-  closed("ZW", "+263", ["bwg", "en", "kck", "khi", "ndc", "nd", "ny", "sn", "st", "toi", "tn", "ts", "ve", "xh", "zib"]),
+  closed("ZW", "+263", [
+    "bwg",
+    "en",
+    "kck",
+    "khi",
+    "ndc",
+    "nd",
+    "ny",
+    "sn",
+    "st",
+    "toi",
+    "tn",
+    "ts",
+    "ve",
+    "xh",
+    "zib",
+  ]),
 ];
 
 export const OPEN_COUNTRIES = COUNTRIES.filter(country => country.open);
@@ -362,7 +394,9 @@ export function countryOf(code: string): CountryEntry | null {
 }
 
 /** The countries whose people send and get no private messages. */
-export const NO_MESSAGES: readonly string[] = COUNTRIES.filter(country => country.noMessages).map(country => country.code);
+export const NO_MESSAGES: readonly string[] = COUNTRIES.filter(country => country.noMessages).map(
+  country => country.code,
+);
 
 /** Whether we text people there. Only then can a phone number from there be somebody's. */
 export const textsReach = (country: CountryEntry): boolean => country.open && !country.emailOnly;
@@ -374,11 +408,14 @@ const IN_ENGLISH = [...COUNTRIES].sort(openFirst);
 export function countriesIn(locale: string): readonly CountryEntry[] {
   if (locale === "en") return IN_ENGLISH;
   const names = new Intl.DisplayNames([locale], { type: "region" });
-  return COUNTRIES.map(country => ({ ...country, name: names.of(country.code) ?? country.name })).sort((a, b) => openFirst(a, b) || a.name.localeCompare(b.name, locale));
+  return COUNTRIES.map(country => ({ ...country, name: names.of(country.code) ?? country.name })).sort(
+    (a, b) => openFirst(a, b) || a.name.localeCompare(b.name, locale),
+  );
 }
 
 /** One country's name in `locale`. */
-export const countryName = (code: string, locale: string) => countriesIn(locale).find(country => country.code === code)?.name ?? code;
+export const countryName = (code: string, locale: string) =>
+  countriesIn(locale).find(country => country.code === code)?.name ?? code;
 
 /** How old someone who lives there must be to make an account. */
 export function minAgeIn(countryCode: string | null, regionCode: string | null): number {
@@ -389,7 +426,9 @@ export function minAgeIn(countryCode: string | null, regionCode: string | null):
 /** Where someone lives, as in "Ontario, Canada", as far as their account says. */
 export function livesIn(countryCode: string | null, regionCode: string | null): string | null {
   const country = COUNTRIES.find(({ code }) => code === countryCode);
-  return country ? [country.subdivisions?.find(({ code }) => code === regionCode)?.name, country.name].filter(Boolean).join(", ") : null;
+  return country
+    ? [country.subdivisions?.find(({ code }) => code === regionCode)?.name, country.name].filter(Boolean).join(", ")
+    : null;
 }
 
 /**

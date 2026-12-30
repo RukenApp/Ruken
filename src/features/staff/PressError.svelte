@@ -9,6 +9,19 @@
 <p role="alert" data-state="wrong"><Icon name="info" /><span>{text}</span></p>
 
 <style>
-  p { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: var(--space-3); margin: 0; padding: var(--space-3); border-radius: var(--radius-box); background: var(--felt-deep); color: var(--chalk); font: var(--weight-strong) var(--text-sm) / var(--line-tight) var(--font-text); }
-  p :global(.icon) { color: var(--wrong); }
+  p {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: center;
+    gap: var(--space-3);
+    margin: 0;
+    padding: var(--space-3);
+    border-radius: var(--radius-box);
+    background: var(--felt-deep);
+    color: var(--chalk);
+    font: var(--weight-strong) var(--text-sm) / var(--line-tight) var(--font-text);
+  }
+  p :global(.icon) {
+    color: var(--wrong);
+  }
 </style>

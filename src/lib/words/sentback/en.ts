@@ -20,7 +20,8 @@ export const words = {
       not_good_enough: (name: string) => `${name} works, but it isn't good enough for Ruken yet. Change this first:`,
     },
     plays_on: {
-      needs_keyboard: (name: string) => `${name} needs a keyboard. Add touch controls, or take touch off what it plays with.`,
+      needs_keyboard: (name: string) =>
+        `${name} needs a keyboard. Add touch controls, or take touch off what it plays with.`,
     },
     upright_video: {
       sideways: "It's sideways. Turn it the right way up.",
@@ -49,7 +50,8 @@ export const words = {
       wrong_facts: (name: string) => `Something you picked isn't true of ${name}. Pick only what is.`,
     },
     pictures: {
-      not_this_game: (name: string) => `Your pictures need to show ${name} being played. Add pictures of the game itself.`,
+      not_this_game: (name: string) =>
+        `Your pictures need to show ${name} being played. Add pictures of the game itself.`,
       not_allowed: "Something in your pictures isn't allowed on Ruken. Take it out and add another.",
     },
     release: {
@@ -83,7 +85,8 @@ export const words = {
     },
     edition: {
       wont_play: "We couldn't play this version. Fix its files, then send it again.",
-      other_game: (name: string) => `This isn't ${name}. A version is the same game made another way. Add another game on its own.`,
+      other_game: (name: string) =>
+        `This isn't ${name}. A version is the same game made another way. Add another game on its own.`,
       wrong_age: "This version has things in it that you didn't tell us about. Answer what's in it again.",
     },
   },

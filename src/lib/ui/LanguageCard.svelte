@@ -33,10 +33,18 @@
   const l = words.languageCard;
   const want = $derived(looking.trim().toLowerCase());
   const shown = $derived(
-    want === "" ? languages : languages.filter((one) => `${one.label} ${one.aside ?? ""}`.toLowerCase().includes(want)),
+    want === "" ? languages : languages.filter(one => `${one.label} ${one.aside ?? ""}`.toLowerCase().includes(want)),
   );
   const look = $derived(
-    now !== "rest" ? now : shown.length === 0 ? "nothing" : want !== "" ? "typing" : picked === undefined ? "list" : "picked",
+    now !== "rest"
+      ? now
+      : shown.length === 0
+        ? "nothing"
+        : want !== ""
+          ? "typing"
+          : picked === undefined
+            ? "list"
+            : "picked",
   );
 </script>
 
@@ -54,7 +62,17 @@
 </Card>
 
 <style>
-  .language { display: grid; gap: var(--space-3); }
-  .none { color: var(--sage); }
-  .saving { display: flex; align-items: center; gap: var(--space-2); color: var(--sage); }
+  .language {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .none {
+    color: var(--sage);
+  }
+  .saving {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    color: var(--sage);
+  }
 </style>

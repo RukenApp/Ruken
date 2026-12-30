@@ -46,14 +46,14 @@ describe("rate limits on the RateLimit table", () => {
     const clock = new TestClock("2026-10-07T12:00:00Z");
     const limiter = createRateLimiter(database.prisma, clock);
     const results = await Promise.all(Array.from({ length: 10 }, () => limiter.hit("api:test:e", rule)));
-    expect(results.filter((result) => result.allowed)).toHaveLength(3);
+    expect(results.filter(result => result.allowed)).toHaveLength(3);
   });
 
   it("refuses a rule whose window is longer than the time counters are kept", async () => {
     const limiter = createRateLimiter(database.prisma, new TestClock("2026-10-07T12:00:00Z"));
-    await expect(
-      limiter.hit("api:test:long", { max: 1, windowMs: RATE_LIMIT_ROWS_KEPT_MS + 1 }),
-    ).rejects.toThrow(/window/);
+    await expect(limiter.hit("api:test:long", { max: 1, windowMs: RATE_LIMIT_ROWS_KEPT_MS + 1 })).rejects.toThrow(
+      /window/,
+    );
   });
 
   it("counts a window without adding to it", async () => {

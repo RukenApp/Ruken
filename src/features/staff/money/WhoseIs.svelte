@@ -18,18 +18,52 @@
   import { whoseIs, type Whose } from "../rooms/plays.browser.ts";
 
   /** For the catalogue. */
-  export interface Sample { why?: Why; whose?: Whose; says?: string; busy?: boolean }
-  let { row, payment, law, sample, blocked, asking = $bindable(false) }: {
-    /** Which row of the page it is about. */ row?: { studio: string; month: string; game: string; account: string }; /** Or which payment. */ payment?: string; law: boolean; sample?: Sample; blocked: boolean; asking?: boolean;
+  export interface Sample {
+    why?: Why;
+    whose?: Whose;
+    says?: string;
+    busy?: boolean;
+  }
+  let {
+    row,
+    payment,
+    law,
+    sample,
+    blocked,
+    asking = $bindable(false),
+  }: {
+    /** Which row of the page it is about. */ row?: { studio: string; month: string; game: string; account: string };
+    /** Or which payment. */ payment?: string;
+    law: boolean;
+    sample?: Sample;
+    blocked: boolean;
+    asking?: boolean;
   } = $props();
-  const { locale } = getWords(), words = pickStaffWords(locale), desk = pickMoneyDeskWords(locale), d = words.details, first = untrack(() => sample);
-  let open = $state(!!first && !first.whose), why = $state<string>(first?.why ?? ""), whose = $state.raw(first?.whose), says = $state(first?.says ?? ""), busy = $state(!!first?.busy), language = $state(false);
+  const { locale } = getWords(),
+    words = pickStaffWords(locale),
+    desk = pickMoneyDeskWords(locale),
+    d = words.details,
+    first = untrack(() => sample);
+  let open = $state(!!first && !first.whose),
+    why = $state<string>(first?.why ?? ""),
+    whose = $state.raw(first?.whose),
+    says = $state(first?.says ?? ""),
+    busy = $state(!!first?.busy),
+    language = $state(false);
   let tile: HTMLElement;
   const w = $derived(payment ? desk.payment.whose : desk.plays.whoseIs);
-  $effect.pre(() => { asking = open; });
+  $effect.pre(() => {
+    asking = open;
+  });
   /** The card took the focus, and the button it was opened from could not take it back while the card was up. */
   const refocus = () => void tick().then(() => giveFocus(tile?.querySelector("button"), { preventScroll: true }));
-  const choices = $derived(WHYS.filter(one => one !== "law" || law).map(value => ({ value, title: d.why[value], line: value === "law" ? d.why.lead : undefined })));
+  const choices = $derived(
+    WHYS.filter(one => one !== "law" || law).map(value => ({
+      value,
+      title: d.why[value],
+      line: value === "law" ? d.why.lead : undefined,
+    })),
+  );
 
   function hide() {
     [open, whose, why, says] = [false, undefined, "", ""];
@@ -37,7 +71,9 @@
   async function show() {
     if (busy || !why) return;
     [busy, says] = [true, ""];
-    const answer = payment ? await whoPaidIt(payment, why as Why, words) : await whoseIs({ ...row!, why: why as Why }, words);
+    const answer = payment
+      ? await whoPaidIt(payment, why as Why, words)
+      : await whoseIs({ ...row!, why: why as Why }, words);
     busy = false;
     if ("says" in answer) {
       says = answer.says;
@@ -54,27 +90,79 @@
 <div bind:this={tile} data-whose data-state={whose ? "open" : open ? "asking" : "closed"} inert={blocked}>
   <Tile title={w.title}>
     {#if whose}
-      <Button wide variant="quiet" onclick={() => { hide(); refocus(); }}>{d.hide}</Button>
-      <Row icon="you" title={whose.name} line={whose.href ? words.openAccount : undefined} href={whose.href ?? undefined} />
+      <Button
+        wide
+        variant="quiet"
+        onclick={() => {
+          hide();
+          refocus();
+        }}
+      >
+        {d.hide}
+      </Button>
+      <Row
+        icon="you"
+        title={whose.name}
+        line={whose.href ? words.openAccount : undefined}
+        href={whose.href ?? undefined}
+      />
       <p class="hint" role="status">{w.seen(d.why[why as Why])}</p>
     {:else}
       <p class="hint">{w.line}</p>
-      <Button wide variant="quiet" onclick={() => { why = ""; open = true; }}>{w.show}</Button>
+      <Button
+        wide
+        variant="quiet"
+        onclick={() => {
+          why = "";
+          open = true;
+        }}
+      >
+        {w.show}
+      </Button>
     {/if}
   </Tile>
 </div>
 {#if open}
-  <Card open scrolls look="solid" title={w.question} {busy} onlanguage={() => language = true} onclose={() => { hide(); refocus(); }}>
-    <div inert={busy}><ChoiceList label={w.question} {choices} bind:value={() => why, one => { why = one; says = ""; }} /></div>
+  <Card
+    open
+    scrolls
+    look="solid"
+    title={w.question}
+    {busy}
+    onlanguage={() => (language = true)}
+    onclose={() => {
+      hide();
+      refocus();
+    }}
+  >
+    <div inert={busy}>
+      <ChoiceList
+        label={w.question}
+        {choices}
+        bind:value={
+          () => why,
+          one => {
+            why = one;
+            says = "";
+          }
+        }
+      />
+    </div>
     {#snippet actions()}
       <p class="hint">{d.hint}</p>
       {#if says}<FieldError text={says} />{/if}
-      <Button wide state={busy ? "busy" : why ? "rest" : "disabled"} busyWord={words.shell.loading} onclick={show}>{w.show}</Button>
+      <Button wide state={busy ? "busy" : why ? "rest" : "disabled"} busyWord={words.shell.loading} onclick={show}>
+        {w.show}
+      </Button>
     {/snippet}
   </Card>
 {/if}
 {#if language}<LanguagePicker bind:open={language} />{/if}
 
 <style>
-  .hint { margin: 0; color: var(--sage); font-size: var(--text-sm); }
+  .hint {
+    margin: 0;
+    color: var(--sage);
+    font-size: var(--text-sm);
+  }
 </style>

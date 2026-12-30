@@ -24,4 +24,8 @@ export interface HowView {
 }
 
 export const howAddress = (slug: string) => "/staff/how/" + slug;
-export const stepsOf = (body: string) => body.split("\n").map(step => step.trim()).filter(Boolean);
+export const stepsOf = (body: string) =>
+  body
+    .split("\n")
+    .map(step => step.trim())
+    .filter(Boolean);

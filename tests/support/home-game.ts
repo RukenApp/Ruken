@@ -5,7 +5,11 @@ import { chicagoDayOf, systemClock } from "../../src/lib/clock.ts";
 
 const today = chicagoDayOf(systemClock.epochMs());
 export const HOME_GAME = {
-  id: "journey-game-home", publicId: "testhomeg5", pullId: "journey-pull-home",
+  id: "journey-game-home",
+  publicId: "testhomeg5",
+  pullId: "journey-pull-home",
   slug: picks.filter(({ from }) => from <= today).at(-1)!.slug,
-  name: "Test Home Game", oneLine: "Bounce from floor to floor.", maker: "Test Home Maker",
+  name: "Test Home Game",
+  oneLine: "Bounce from floor to floor.",
+  maker: "Test Home Maker",
 } as const;

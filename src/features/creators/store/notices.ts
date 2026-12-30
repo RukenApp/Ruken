@@ -5,13 +5,30 @@ import type { CreatorNews } from "../notices.ts";
 import { NOTICE_KINDS, type ClipFailed, type NoticeKind, type Why } from "../states.ts";
 
 /** What a creator is told, and the reason with each kind that has one. */
-type Told = { kind: "sent_back" | "taken_down"; why: Why } | { kind: "failed"; why: ClipFailed } | { kind: Exclude<NoticeKind, "sent_back" | "taken_down" | "failed">; why?: undefined };
+type Told =
+  | { kind: "sent_back" | "taken_down"; why: Why }
+  | { kind: "failed"; why: ClipFailed }
+  | { kind: Exclude<NoticeKind, "sent_back" | "taken_down" | "failed">; why?: undefined };
 /**
  * Tells a creator what became of a post or of their streams, in the transaction that does it. The first `failed` with `ours` of a day also
  * takes one off that person's five, so whoever fails a clip for a fault of ours has to write it.
  */
-export async function tellCreator(tx: Prisma.TransactionClient, userId: string, told: Told & { postId?: string; gameId?: string }, at: Date): Promise<void> {
-  await tx.creatorNotice.create({ data: { userId, kind: told.kind, why: told.why ?? null, postId: told.postId ?? null, gameId: told.gameId ?? null, at } });
+export async function tellCreator(
+  tx: Prisma.TransactionClient,
+  userId: string,
+  told: Told & { postId?: string; gameId?: string },
+  at: Date,
+): Promise<void> {
+  await tx.creatorNotice.create({
+    data: {
+      userId,
+      kind: told.kind,
+      why: told.why ?? null,
+      postId: told.postId ?? null,
+      gameId: told.gameId ?? null,
+      at,
+    },
+  });
 }
 
 /** A creator's own lines. One of a post that they deleted stays, and names no post any more. */

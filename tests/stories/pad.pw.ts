@@ -10,12 +10,15 @@ import { PAD, plugInPad, pressPad } from "../support/pad.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
 const entries = Object.values(
-  (JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> })
-    .entries,
+  (
+    JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as {
+      entries: Record<string, StoryEntry>;
+    }
+  ).entries,
 );
 
 async function open(page: Page, name: string): Promise<void> {
-  const story = entries.find((entry) => entry.type === "story" && entry.name === name);
+  const story = entries.find(entry => entry.type === "story" && entry.name === name);
   if (story === undefined) throw new Error(`No story named "${name}"`);
   await plugInPad(page);
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -24,7 +27,9 @@ async function open(page: Page, name: string): Promise<void> {
 }
 
 const focusedName = (page: Page) =>
-  page.evaluate(() => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent?.trim());
+  page.evaluate(
+    () => document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.textContent?.trim(),
+  );
 
 test("Back closes a card", async ({ page }) => {
   await open(page, "Card, open");
@@ -93,15 +98,16 @@ test("the right stick scrolls", async ({ page }) => {
   await open(page, "Card, long");
   await pressPad(page, PAD.down);
   const card = page.locator("dialog");
-  const before = await card.evaluate((el) => el.scrollTop);
+  const before = await card.evaluate(el => el.scrollTop);
   await page.evaluate(async () => {
-    const pad = (window as unknown as { standInPad: { stick(y: number): void; frames(n: number): Promise<void> } }).standInPad;
+    const pad = (window as unknown as { standInPad: { stick(y: number): void; frames(n: number): Promise<void> } })
+      .standInPad;
     pad.stick(1);
     await pad.frames(3);
     pad.stick(0);
     await pad.frames(2);
   });
-  expect(await card.evaluate((el) => el.scrollTop)).toBeGreaterThan(before);
+  expect(await card.evaluate(el => el.scrollTop)).toBeGreaterThan(before);
 });
 
 test("an open card scrolls with the right stick before any move puts the ring in it", async ({ page }) => {
@@ -110,13 +116,14 @@ test("an open card scrolls with the right stick before any move puts the ring in
   await expect(card).toHaveAttribute("data-state", "open");
   expect(await page.evaluate(() => document.activeElement?.tagName)).toBe("DIALOG");
   await page.evaluate(async () => {
-    const pad = (window as unknown as { standInPad: { stick(y: number): void; frames(n: number): Promise<void> } }).standInPad;
+    const pad = (window as unknown as { standInPad: { stick(y: number): void; frames(n: number): Promise<void> } })
+      .standInPad;
     pad.stick(1);
     await pad.frames(3);
     pad.stick(0);
     await pad.frames(2);
   });
-  await expect.poll(() => card.evaluate((el) => el.scrollTop)).toBeGreaterThan(0);
+  await expect.poll(() => card.evaluate(el => el.scrollTop)).toBeGreaterThan(0);
 });
 
 // Sideways the help card is short and wide: the whole drawing and every label show above its Done row, at the size the
@@ -133,13 +140,13 @@ for (const [layout, viewport] of Object.entries({
     await page.setViewportSize(viewport);
     const card = page.locator("dialog");
     await expect(card).toHaveAttribute("data-state", "open");
-    const seen = await card.evaluate((dialog) => {
+    const seen = await card.evaluate(dialog => {
       const box = (el: Element) => el.getBoundingClientRect();
       const view = box(dialog);
       const top = box(dialog.querySelector(".top")!);
       const actions = box(dialog.querySelector(".actions")!);
       const fig = box(dialog.querySelector("figure")!);
-      const labels = [...dialog.querySelectorAll("figure .label")].map((el) => ({
+      const labels = [...dialog.querySelectorAll("figure .label")].map(el => ({
         text: el.textContent,
         r: box(el),
         size: parseFloat(getComputedStyle(el).fontSize),
@@ -149,20 +156,25 @@ for (const [layout, viewport] of Object.entries({
         top: top.toJSON(),
         actions: actions.toJSON(),
         fig: fig.toJSON(),
-        labels: labels.map((l) => ({ ...l, r: l.r.toJSON() })),
+        labels: labels.map(l => ({ ...l, r: l.r.toJSON() })),
         scrolls: dialog.scrollHeight > dialog.clientHeight + 1,
       };
     });
     type Box = { left: number; right: number; top: number; bottom: number };
-    const apart = (a: Box, b: Box) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
+    const apart = (a: Box, b: Box) =>
+      a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1;
     if (layout === "sideways") expect(seen.scrolls, "the card fits the short screen without scrolling").toBe(false);
     expect(seen.fig.top).toBeGreaterThanOrEqual(seen.top.bottom - 1);
     expect(apart(seen.fig, seen.actions), "the drawing is clear of the Done row").toBe(true);
     expect(seen.fig.bottom, "the whole drawing is inside the card").toBeLessThanOrEqual(seen.view.bottom);
     // The redrawn pad (520 by 356) is a little taller than the mockup's box (520 by 330), so the same height gives a
     // few pixels less width sideways than the mockup's 400.
-    expect(seen.fig.width, "the drawing is about as big as the mockup draws it").toBeGreaterThanOrEqual(Math.min(380, viewport.width - 80));
-    const expected = (["move", "scroll", "choose", "back", "tabs", "menu-l", "menu-r", "help"] as const).map((job) => words.pad.jobs[job]);
+    expect(seen.fig.width, "the drawing is about as big as the mockup draws it").toBeGreaterThanOrEqual(
+      Math.min(380, viewport.width - 80),
+    );
+    const expected = (["move", "scroll", "choose", "back", "tabs", "menu-l", "menu-r", "help"] as const).map(
+      job => words.pad.jobs[job],
+    );
     expect(seen.labels.map(({ text }) => text)).toEqual(expected);
     for (const { text, r, size } of seen.labels) {
       expect(r.top, `${text} is below the top row`).toBeGreaterThanOrEqual(seen.top.bottom - 1);
@@ -223,7 +235,20 @@ test("the numbers keyboard has only numbers, Delete and Done", async ({ page }) 
   await open(page, "GamepadKeyboard, numbers");
   const keys = page.getByRole("group", { name: "Keyboard" });
   await expect(keys).toHaveAttribute("data-state", "numbers");
-  await expect(keys.getByRole("button")).toHaveText(["1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "Delete", "Done"]);
+  await expect(keys.getByRole("button")).toHaveText([
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "0",
+    "Delete",
+    "Done",
+  ]);
 });
 
 test("123 and ABC keep the ring on a key", async ({ page }) => {
@@ -239,7 +264,9 @@ test("123 and ABC keep the ring on a key", async ({ page }) => {
   await expect.poll(() => focusedName(page)).toBe("123");
 });
 
-test("A on a field in a card brings the keyboard up; Done moves on to the next control and Back returns", async ({ page }) => {
+test("A on a field in a card brings the keyboard up; Done moves on to the next control and Back returns", async ({
+  page,
+}) => {
   await open(page, "Card, with fields");
   const card = page.locator("dialog");
   const field = card.getByRole("textbox", { name: "Your name" });
@@ -270,7 +297,9 @@ for (const size of [
   { width: 844, height: 390 },
   { width: 1440, height: 900 },
 ])
-  test(`with the keyboard up, the card's field and button stay above it (${size.width}x${size.height})`, async ({ page }) => {
+  test(`with the keyboard up, the card's field and button stay above it (${size.width}x${size.height})`, async ({
+    page,
+  }) => {
     await open(page, "Card, typing with the gamepad");
     await page.setViewportSize(size);
     const keys = page.getByRole("group", { name: "Keyboard" });
@@ -289,14 +318,20 @@ for (const size of [
           // The whole drawn box, not just the input inside it.
           const field = (input.closest(".rk-field") ?? input).getBoundingClientRect();
           const row = document.querySelector("dialog .actions")!.getBoundingClientRect();
-          const main = [...document.querySelectorAll("dialog button")].find((one) => one.textContent?.includes("Make my account"))!.getBoundingClientRect();
-          return field.top >= 0 && field.bottom <= row.top && field.bottom <= top && main.top >= 0 && main.bottom <= top;
+          const main = [...document.querySelectorAll("dialog button")]
+            .find(one => one.textContent?.includes("Make my account"))!
+            .getBoundingClientRect();
+          return (
+            field.top >= 0 && field.bottom <= row.top && field.bottom <= top && main.top >= 0 && main.bottom <= top
+          );
         }),
       )
       .toBe(true);
   });
 
-test("a list in a card opens over it: the pad lights a choice, A picks it, and Back closes only the list", async ({ page }) => {
+test("a list in a card opens over it: the pad lights a choice, A picks it, and Back closes only the list", async ({
+  page,
+}) => {
   await open(page, "Card, with fields");
   const card = page.locator("dialog");
   const month = card.getByRole("button", { name: /^Month/ });
@@ -323,7 +358,9 @@ test("a list in a card opens over it: the pad lights a choice, A picks it, and B
   await expect.poll(() => focusedName(page)).not.toMatch(/^Month/);
 });
 
-test("on a sideways phone the pad reaches a card's fields before its button row, and scrolls each clear of it", async ({ page }) => {
+test("on a sideways phone the pad reaches a card's fields before its button row, and scrolls each clear of it", async ({
+  page,
+}) => {
   await open(page, "Card, with fields");
   await page.setViewportSize({ width: 844, height: 390 });
   await page.evaluate(() => document.documentElement.setAttribute("data-pad", "on"));
@@ -333,14 +370,20 @@ test("on a sideways phone the pad reaches a card's fields before its button row,
   const seen: string[] = [];
   for (let at = 0; at < 4; at++) {
     await pressPad(page, PAD.down);
-    seen.push(await page.evaluate(() => (document.activeElement?.getAttribute("autocomplete") ?? document.activeElement?.textContent ?? "").trim()));
+    seen.push(
+      await page.evaluate(() =>
+        (document.activeElement?.getAttribute("autocomplete") ?? document.activeElement?.textContent ?? "").trim(),
+      ),
+    );
   }
   expect(seen.indexOf("name"), seen.join(" / ")).toBeGreaterThanOrEqual(0);
-  expect(seen.indexOf("name")).toBeLessThan(seen.findIndex((one) => one.includes("Make my account")));
+  expect(seen.indexOf("name")).toBeLessThan(seen.findIndex(one => one.includes("Make my account")));
   // The ringed name field sat clear of the button row when it had the focus.
   await card.locator("input[autocomplete=name]").focus();
   const clear = await page.evaluate(() => {
-    const field = (document.querySelector("dialog input[autocomplete=name]")!.closest(".rk-field") as HTMLElement).getBoundingClientRect();
+    const field = (
+      document.querySelector("dialog input[autocomplete=name]")!.closest(".rk-field") as HTMLElement
+    ).getBoundingClientRect();
     const row = document.querySelector("dialog .actions")!.getBoundingClientRect();
     return field.bottom <= row.top;
   });
@@ -377,16 +420,24 @@ test("the pad picks up the picture in CropBox, moves it, and puts it down", asyn
   await expect(frame).not.toBeFocused();
 });
 
-test("on a short sideways phone a list's card keeps its buttons clear of Close, and shows what the pad types", async ({ page }) => {
+test("on a short sideways phone a list's card keeps its buttons clear of Close, and shows what the pad types", async ({
+  page,
+}) => {
   await open(page, "AccountCall lift no why");
   await page.setViewportSize({ width: 844, height: 320 });
-  const card = page.locator("dialog"), why = card.getByRole("textbox");
+  const card = page.locator("dialog"),
+    why = card.getByRole("textbox");
   await why.focus();
   await page.evaluate(() => document.documentElement.setAttribute("data-pad", "on"));
   await expect(card.getByLabel("Gamepad buttons", { exact: true })).toBeVisible();
   const boxes = await page.evaluate(() => {
     const at = (query: string) => [...document.querySelectorAll(query)].at(-1)!.getBoundingClientRect();
-    return { close: at("dialog .top button").bottom, row: at("dialog .actions").top, foot: at("dialog .actions").bottom, card: at("dialog").bottom };
+    return {
+      close: at("dialog .top button").bottom,
+      row: at("dialog .actions").top,
+      foot: at("dialog .actions").bottom,
+      card: at("dialog").bottom,
+    };
   });
   expect(boxes.row).toBeGreaterThanOrEqual(boxes.close);
   expect(boxes.foot).toBeLessThanOrEqual(boxes.card);
@@ -408,14 +459,26 @@ test("a card stays where it is as the gamepad keyboard goes, so the next press l
   await pressPad(page, PAD.a);
   await expect(page.getByRole("group", { name: "Keyboard" })).toHaveAttribute("data-state", "letters");
   await pressPad(page, PAD.menu);
-  expect(await page.evaluate(() => document.querySelector("dialog")!.getAnimations().filter(({ playState }) => playState === "running").length)).toBe(0);
+  expect(
+    await page.evaluate(
+      () =>
+        document
+          .querySelector("dialog")!
+          .getAnimations()
+          .filter(({ playState }) => playState === "running").length,
+    ),
+  ).toBe(0);
 });
 
-for (const size of [{ width: 844, height: 320 }, { width: 667, height: 330 }]) {
+for (const size of [
+  { width: 844, height: 320 },
+  { width: 667, height: 330 },
+]) {
   test(`the paused page shows its three buttons without a scroll (${size.width}x${size.height})`, async ({ page }) => {
     await open(page, "HeldPage, paused");
     await page.setViewportSize(size);
-    for (const name of ["Get help", "Sign out", "Delete my account"]) await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
+    for (const name of ["Get help", "Sign out", "Delete my account"])
+      await expect(page.getByRole("button", { name })).toBeInViewport({ ratio: 1 });
   });
   test(`the strike card shows that reasons follow (${size.width}x${size.height})`, async ({ page }) => {
     await open(page, "AccountCall strike asking");

@@ -13,7 +13,7 @@
   const tabs = Object.entries(w.lists).map(([value, label]) => ({ value, label }));
 </script>
 
-<Card open onlanguage={() => language = true} look="solid" title={w.title} onclose={() => visit("/me")}>
+<Card open onlanguage={() => (language = true)} look="solid" title={w.title} onclose={() => visit("/me")}>
   <section data-you="lists" data-tab={tab} data-state={load ?? (games.length ? "ready" : "empty")}>
     <PrivateLine />
     <Tabs manual {tabs} label={w.title} value={tab} onchange={next => visit("/me/" + next)} />
@@ -23,7 +23,15 @@
 <LanguagePicker solid bind:open={language} />
 
 <style>
-  section { display: grid; gap: var(--space-3); }
-  section :global(.rk-tab) { font-size: var(--text-sm); padding: 0; }
-  section :global(.rk-tab svg) { display: none; }
+  section {
+    display: grid;
+    gap: var(--space-3);
+  }
+  section :global(.rk-tab) {
+    font-size: var(--text-sm);
+    padding: 0;
+  }
+  section :global(.rk-tab svg) {
+    display: none;
+  }
 </style>

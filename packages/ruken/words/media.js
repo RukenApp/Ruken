@@ -14,5 +14,6 @@ export const media = {
   /** @param {string} id */
   saved: id => `Saved post ${id}.`,
   /** @param {{position:number, bytes:number, state?:string, held:boolean, key?:string}} row */
-  row: row => `${row.position}. ${row.bytes} bytes${row.state ? " · " + row.state : ""}${row.held ? " · waiting for review" : ""}${row.key ? " · " + row.key : ""}`,
+  row: row =>
+    `${row.position}. ${row.bytes} bytes${row.state ? " · " + row.state : ""}${row.held ? " · waiting for review" : ""}${row.key ? " · " + row.key : ""}`,
 };

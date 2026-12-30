@@ -12,7 +12,7 @@ import {
 
 describe("the feed's tabs", () => {
   it("are Fresh, Followed then Your turn, each with its own address", () => {
-    expect(TABS.map((tab) => [tab.key, tab.href])).toEqual([
+    expect(TABS.map(tab => [tab.key, tab.href])).toEqual([
       ["fresh", "/feed"],
       ["followed", "/feed/followed"],
       ["your-turn", "/feed/your-turn"],
@@ -60,7 +60,7 @@ function wheel(
 
 /** A two-finger swipe on a trackpad as a browser reports it: a push of wheel moves, then the long coast to a stop. */
 const trackpadSwipe = (way: 1 | -1): [number, number][] =>
-  [12, 30, 45, 50, 40, 30, 22, 16, 12, 9, 7, 5, 4, 3, 2, 2, 1, 1, 1, 1, 1, 1, 1].map((dx) => [way * dx, 1]);
+  [12, 30, 45, 50, 40, 30, 22, 16, 12, 9, 7, 5, 4, 3, 2, 2, 1, 1, 1, 1, 1, 1, 1].map(dx => [way * dx, 1]);
 
 describe("a trackpad swipe", () => {
   it("to the left (the page scrolled right) brings the next tab, and to the right the one before", () => {
@@ -89,7 +89,7 @@ describe("a trackpad swipe", () => {
   });
 
   it("a sideways swipe while a scroll up or down still coasts steps", () => {
-    const scroll: [number, number][] = [10, 30, 50, 60, 45, 30, 20, 12, 8, 5, 3, 2, 1].map((dy) => [0, dy]);
+    const scroll: [number, number][] = [10, 30, 50, 60, 45, 30, 20, 12, 8, 5, 3, 2, 1].map(dy => [0, dy]);
     expect(wheel([...scroll, ...trackpadSwipe(1)]).steps).toEqual([1]);
   });
 
@@ -121,14 +121,11 @@ describe("a trackpad swipe", () => {
         dy: held.reduce((sum, move) => sum + move.dy, 0),
         at: held.at(-1)?.at ?? 0,
       };
-      expect(
-        stepsOf([...moves.slice(0, from), summed, ...moves.slice(to)]),
-        `summed ${String(from)}`,
-      ).toEqual([1]);
+      expect(stepsOf([...moves.slice(0, from), summed, ...moves.slice(to)]), `summed ${String(from)}`).toEqual([1]);
     }
     const wobbly: [number, number][] = [
       12, 30, 45, 50, 40, 32, 34, 25, 26, 18, 19, 12, 13, 8, 9, 5, 6, 3, 4, 2, 2, 1,
-    ].map((dx) => [dx, 0]);
+    ].map(dx => [dx, 0]);
     expect(wheel(wobbly).steps).toEqual([1]);
   });
 

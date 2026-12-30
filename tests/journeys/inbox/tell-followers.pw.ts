@@ -9,14 +9,17 @@ test("an update reaches the maker's followers when asked", async ({ page, browse
   const fixture = await studio(page, info, "847");
   const { db, slug, button, id: makerId } = fixture;
   const newReader = () => browser.newPage({ baseURL, viewport: page.viewportSize() });
-  const reader = await newReader(), second = await newReader();
+  const reader = await newReader(),
+    second = await newReader();
   const fan = await member(reader, info, "848");
   const both = await member(second, info, "849");
   try {
     const { base, pull, link } = await completeGame(page, fixture);
     const followedAt = new Date();
     await db.makerPage.update({ where: { userId: makerId }, data: { name: "Pixel Fern" } });
-    await db.makerFollow.createMany({ data: [fan, both].map(({ userId }) => ({ makerId, followerId: userId, followedAt })) });
+    await db.makerFollow.createMany({
+      data: [fan, both].map(({ userId }) => ({ makerId, followerId: userId, followedAt })),
+    });
     await db.gameFollow.create({ data: { gameId: pull.gameId, userId: both.userId, followedAt } });
     await openApp(page, base + "/page");
     for (const title of ["Quiet news", "Windy cliffs"]) {
@@ -40,7 +43,8 @@ test("an update reaches the maker's followers when asked", async ({ page, browse
     await expect(page.getByText("We're looking at it. Come back here to see when it's live.")).toBeVisible();
     const current = await db.game.findUniqueOrThrow({ where: { slug } });
     const result = await page.request.post("/jobs/review", {
-      headers: { authorization: "Bearer local-journeys-only" }, data: { do: "accept", game: slug, seen: current.changedAt!.toISOString() },
+      headers: { authorization: "Bearer local-journeys-only" },
+      data: { do: "accept", game: slug, seen: current.changedAt!.toISOString() },
     });
     expect(result.status(), await result.text()).toBe(200);
     await fan.open();

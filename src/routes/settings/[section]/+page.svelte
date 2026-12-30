@@ -31,65 +31,115 @@
 
 {#if data.section === "people"}
   {#await PeopleList() then List}
-    <List onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
-      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))} />
+    <List
+      onback={() => goto(resolve("/settings"))}
+      onclose={() => goto(resolve("/feed"))}
+      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}
+    />
   {/await}
 {:else if data.section === "friends" && data.settings.friends}
   {@const values = data.settings.friends}
   {#await FriendsSee() then Friends}
     {#key values}
-      <Friends {values} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
-        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))} />
+      <Friends
+        {values}
+        onback={() => goto(resolve("/settings"))}
+        onclose={() => goto(resolve("/feed"))}
+        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}
+      />
     {/key}
   {/await}
 {:else if data.section === "texts" && data.texts}
   {@const choices = data.texts}
   {#await TextsWeSend() then Texts}
     {#key choices}
-      <Texts {choices} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
-        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))} />
+      <Texts
+        {choices}
+        onback={() => goto(resolve("/settings"))}
+        onclose={() => goto(resolve("/feed"))}
+        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}
+      />
     {/key}
   {/await}
 {:else if data.section === "emails" && data.emails}
   {@const choices = data.emails}
   {#await PlayerEmails() then Emails}
     {#key choices}
-      <Emails {choices} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
-        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))} />
+      <Emails
+        {choices}
+        onback={() => goto(resolve("/settings"))}
+        onclose={() => goto(resolve("/feed"))}
+        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}
+      />
     {/key}
   {/await}
 {:else if data.section === "membership" && data.membership}
   {@const membership = data.membership}
   {#await loadMembershipSettings() then Membership}
-    <Membership {membership} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
-      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))} onjoin={() => goto(resolve("/join"))} />
+    <Membership
+      {membership}
+      onback={() => goto(resolve("/settings"))}
+      onclose={() => goto(resolve("/feed"))}
+      onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}
+      onjoin={() => goto(resolve("/join"))}
+    />
   {/await}
 {:else if data.chips}
-  <YourFeed chips={data.chips} personal={data.settings.learning} parent={data.settings.parent}
-    onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))} />
+  <YourFeed
+    chips={data.chips}
+    personal={data.settings.learning}
+    parent={data.settings.parent}
+    onback={() => goto(resolve("/settings"))}
+    onclose={() => goto(resolve("/feed"))}
+  />
 {:else if data.section === "video"}
   <VideoQuality onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))} />
 {:else}
   {#key screenTries}
     {#await settingsScreen()}
-      <Card open look="solid" title={words.feed.settings} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
-        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}>
+      <Card
+        open
+        look="solid"
+        title={words.feed.settings}
+        onback={() => goto(resolve("/settings"))}
+        onclose={() => goto(resolve("/feed"))}
+        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}
+      >
         <Spinner />
       </Card>
     {:then screen}
       {#snippet lastPay(day: string)}
         {#if known}
           {#key known}
-            <LazyLastPayLines lastPay={known} {day} onfirst={path => location.assign(path)} onready={ready => { payReady = ready; }} />
+            <LazyLastPayLines
+              lastPay={known}
+              {day}
+              onfirst={path => location.assign(path)}
+              onready={ready => {
+                payReady = ready;
+              }}
+            />
           {/key}
         {/if}
       {/snippet}
       {#key data.settings}
-        <screen.default settings={data.settings} eventsOf={data.eventsOf} section={data.section} deleteReady={!known || payReady} lastPay={known ? lastPay : undefined} />
+        <screen.default
+          settings={data.settings}
+          eventsOf={data.eventsOf}
+          section={data.section}
+          deleteReady={!known || payReady}
+          lastPay={known ? lastPay : undefined}
+        />
       {/key}
     {:catch}
-      <Card open look="solid" title={words.feed.settings} onback={() => goto(resolve("/settings"))} onclose={() => goto(resolve("/feed"))}
-        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}>
+      <Card
+        open
+        look="solid"
+        title={words.feed.settings}
+        onback={() => goto(resolve("/settings"))}
+        onclose={() => goto(resolve("/feed"))}
+        onlanguage={() => goto(resolve("/settings/[section]", { section: "language" }))}
+      >
         <p role="alert">{words.buy.loadFailedLine}</p>
         <Button wide onclick={retryScreen}>{words.common.tryAgain}</Button>
       </Card>

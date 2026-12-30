@@ -6,8 +6,18 @@ import type { InvitesView } from "./invites.browser.ts";
 export { default as Owner } from "../Owner.svelte";
 
 /** Someone at work, and what a press about them sends back. */
-export interface Worker { id: string; name: string; job: StaffJob; ticks: Tick[]; version: string }
-export interface Away { from: string; until: string; cover: { id: string; name: string } | null }
+export interface Worker {
+  id: string;
+  name: string;
+  job: StaffJob;
+  ticks: Tick[];
+  version: string;
+}
+export interface Away {
+  from: string;
+  until: string;
+  cover: { id: string; name: string } | null;
+}
 /** How one outside service is, and never its key. `free` and `own` are set up: on a free plan, or with a bill nobody reads here. */
 export type ServiceUse = "free" | "own" | "notUsed";
 export interface OwnerView {
@@ -28,4 +38,8 @@ export interface OwnerView {
   invites: InvitesView;
   services: { name: keyof StaffWords["owner"]["services"]["names"]; use: ServiceUse }[];
 }
-export interface Looks { id: string; name: string | null; n: number }
+export interface Looks {
+  id: string;
+  name: string | null;
+  n: number;
+}

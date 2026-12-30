@@ -15,10 +15,13 @@ import { checkPage } from "./inbox/check-page.ts";
 
 test.use({ baseURL: BOOKS_ORIGIN });
 
-const w = words.gettingIn, o = staffWords.owner;
-const card = (page: Page) => page.getByRole("dialog"), button = (page: Page, name: string) => card(page).getByRole("button", { name, exact: true });
+const w = words.gettingIn,
+  o = staffWords.owner;
+const card = (page: Page) => page.getByRole("dialog"),
+  button = (page: Page, name: string) => card(page).getByRole("button", { name, exact: true });
 const field = (page: Page, name: string) => card(page).getByLabel(name).and(page.locator("input"));
-const sheet = (page: Page, name: string, state = "blank") => waitForState(page.locator(`[data-sheet="${name}"]`), state);
+const sheet = (page: Page, name: string, state = "blank") =>
+  waitForState(page.locator(`[data-sheet="${name}"]`), state);
 async function pick(page: Page, label: string | RegExp, choice: string) {
   await card(page).getByRole("button", { name: label, exact: true }).click();
   await page.getByRole("searchbox").fill(choice);
@@ -30,26 +33,34 @@ async function checkCard(page: Page) {
 }
 /** A visitor in a browser of their own. */
 async function visitor(page: Page, info: TestInfo) {
-  const context = await page.context().browser()!.newContext({ ...info.project.use, baseURL: BOOKS_ORIGIN }), guest = await context.newPage();
+  const context = await page
+      .context()
+      .browser()!
+      .newContext({ ...info.project.use, baseURL: BOOKS_ORIGIN }),
+    guest = await context.newPage();
   await somewhereElse(guest);
   return { guest, leave: () => context.close() };
 }
 /** The code that went to their number or address. */
 async function codeFor(page: Page, to: string) {
-  const read = async () => (await (await page.request.get("/api/test-sink/texts", { params: { number: to } })).json())?.code as string;
+  const read = async () =>
+    (await (await page.request.get("/api/test-sink/texts", { params: { number: to } })).json())?.code as string;
   await expect.poll(read).toMatch(/^\d{6}$/);
   return read();
 }
 /** Fills in the rest of the card, and the two after it, up to the last press. */
 async function join(page: Page, to: string, name: string) {
-  const byEmail = to.includes("@"), by = byEmail ? emailWords.gettingIn.text : w.text;
+  const byEmail = to.includes("@"),
+    by = byEmail ? emailWords.gettingIn.text : w.text;
   await field(page, w.pickPassword).fill("eight123");
   await pick(page, words.field.month, "March");
   await pick(page, words.field.day, "14");
   await pick(page, words.field.year, "1990");
   await button(page, by).click();
   await sheet(page, "code", "waiting");
-  await card(page).getByLabel(byEmail ? emailWords.code.label : words.code.label, { exact: true }).fill(await codeFor(page, to));
+  await card(page)
+    .getByLabel(byEmail ? emailWords.code.label : words.code.label, { exact: true })
+    .fill(await codeFor(page, to));
   await sheet(page, "name");
   await field(page, w.display).fill(name);
   await card(page).getByLabel(w.address).fill(name.toLowerCase());
@@ -58,19 +69,28 @@ async function join(page: Page, to: string, name: string) {
   await pick(page, /^State/, "Texas");
 }
 
-test("the Owner's link lets someone in, and someone without one waits until the Owner lets them in", async ({ page }, info) => {
+test("the Owner's link lets someone in, and someone without one waits until the Owner lets them in", async ({
+  page,
+}, info) => {
   test.slow();
   await withOwnBooks(page, info, async ({ db, noor }) => {
     await db.staffMember.updateMany({ where: { userId: noor.id }, data: { job: "owner" } });
-    await db.staffAssignment.createMany({ data: rolesOf("owner").map(role => ({ userId: noor.id, role })), skipDuplicates: true });
+    await db.staffAssignment.createMany({
+      data: rolesOf("owner").map(role => ({ userId: noor.id, role })),
+      skipDuplicates: true,
+    });
     await db.invite.deleteMany();
-    const room = page.locator('[data-staff-room="owner"]'), email = `dana${phoneOf(info, "830").slice(1)}@example.com`, phone = phoneOf(info, "831");
+    const room = page.locator('[data-staff-room="owner"]'),
+      email = `dana${phoneOf(info, "830").slice(1)}@example.com`,
+      phone = phoneOf(info, "831");
 
     await openApp(page, "/staff/owner");
     await waitForState(room, "ready");
     await expect(room).toContainText(o.waiting.none);
     await room.getByRole("button", { name: o.invites.make }).click();
-    await card(page).getByRole("radio", { name: o.invites.people(5), exact: true }).click();
+    await card(page)
+      .getByRole("radio", { name: o.invites.people(5), exact: true })
+      .click();
     await checkCard(page);
     await button(page, o.invites.go).click();
     await expect(card(page)).toContainText(o.invites.ready);
@@ -80,7 +100,8 @@ test("the Owner's link lets someone in, and someone without one waits until the 
     await button(page, o.invites.done).click();
 
     // Someone with the link is in at once.
-    const dana = await visitor(page, info), river = await visitor(page, info);
+    const dana = await visitor(page, info),
+      river = await visitor(page, info);
     try {
       await openApp(dana.guest, "/i/" + token);
       await expect(card(dana.guest).getByRole("heading")).toHaveText(invites.signUp.invited);
@@ -96,7 +117,10 @@ test("the Owner's link lets someone in, and someone without one waits until the 
       await openApp(river.guest, "/sign-up");
       await expect(card(river.guest).getByRole("heading")).toHaveText(invites.join);
       await expect(card(river.guest)).toContainText(invites.waiting.email);
-      await card(river.guest).getByRole("group", { name: emailWords.way }).getByRole("button", { name: emailWords.ways.phone }).click();
+      await card(river.guest)
+        .getByRole("group", { name: emailWords.way })
+        .getByRole("button", { name: emailWords.ways.phone })
+        .click();
       await checkCard(river.guest);
       await card(river.guest).getByLabel(words.field.phone, { exact: true }).fill(phone);
       await join(river.guest, phone, "River");

@@ -29,9 +29,27 @@ export function rawValues(text: string): { what: string }[] {
 // Spoken names: any letters in them are words a person hears.
 const SPOKEN = new Set(["aria-label", "aria-description", "title", "alt", "placeholder"]);
 // Attributes whose values are addresses, styling or drawing, never words.
-const NOT_WORDS = new Set(["class", "style", "href", "src", "srcset", "sizes", "id", "d", "viewbox", "points", "transform", "xmlns", "accept", "autocomplete", "rel", "media"]);
+const NOT_WORDS = new Set([
+  "class",
+  "style",
+  "href",
+  "src",
+  "srcset",
+  "sizes",
+  "id",
+  "d",
+  "viewbox",
+  "points",
+  "transform",
+  "xmlns",
+  "accept",
+  "autocomplete",
+  "rel",
+  "media",
+]);
 // A quoted value reads as words when it starts with a capital or holds a space: "Save game", not "main" or "rest".
-const reads = (value: string) => /[A-Za-z]/.test(value) && (/^\s*[A-Z]/.test(value) || /[A-Za-z]\s+[A-Za-z]/.test(value));
+const reads = (value: string) =>
+  /[A-Za-z]/.test(value) && (/^\s*[A-Z]/.test(value) || /[A-Za-z]\s+[A-Za-z]/.test(value));
 
 /** Where each top-level {expression} of the markup starts and ends. */
 function expressions(markup: string): { from: number; to: number }[] {
@@ -44,8 +62,10 @@ function expressions(markup: string): { from: number; to: number }[] {
     if (depth > 0 && quote) {
       if (ch === "\\") at++;
       else if (ch === quote) quote = "";
-    } else if (depth > 0 && ch === "/" && markup[at + 1] === "/") at = markup.indexOf("\n", at) === -1 ? markup.length : markup.indexOf("\n", at);
-    else if (depth > 0 && ch === "/" && markup[at + 1] === "*") at = markup.indexOf("*/", at) === -1 ? markup.length : markup.indexOf("*/", at) + 1;
+    } else if (depth > 0 && ch === "/" && markup[at + 1] === "/")
+      at = markup.indexOf("\n", at) === -1 ? markup.length : markup.indexOf("\n", at);
+    else if (depth > 0 && ch === "/" && markup[at + 1] === "*")
+      at = markup.indexOf("*/", at) === -1 ? markup.length : markup.indexOf("*/", at) + 1;
     else if (depth > 0 && (ch === '"' || ch === "'" || ch === "`")) quote = ch;
     else if (ch === "{") {
       if (depth++ === 0) from = at;
@@ -60,16 +80,16 @@ function expressions(markup: string): { from: number; to: number }[] {
  */
 export function typedWords(text: string): string[] {
   const markup = text
-    .replace(/<script[\s\S]*?<\/script>/g, (all) => " ".repeat(all.length))
-    .replace(/<style[\s\S]*?<\/style>/g, (all) => " ".repeat(all.length))
-    .replace(/<!--[\s\S]*?-->/g, (all) => " ".repeat(all.length));
+    .replace(/<script[\s\S]*?<\/script>/g, all => " ".repeat(all.length))
+    .replace(/<style[\s\S]*?<\/style>/g, all => " ".repeat(all.length))
+    .replace(/<!--[\s\S]*?-->/g, all => " ".repeat(all.length));
   const marks: { at: number; what: string }[] = [];
   const spans = expressions(markup);
   // Strings written inside {expressions}: {"Hello"}, {open ? "Close it" : "Open it"}, label={"Save"}.
   // Left out: an event handler's code, and a string compared with ===, which is a key name ("Escape"), not words.
   for (const { from, to } of spans) {
     if (/\bon\w+=$/.test(markup.slice(Math.max(0, from - 40), from))) continue;
-    const code = markup.slice(from, to).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, (all) => " ".repeat(all.length));
+    const code = markup.slice(from, to).replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, all => " ".repeat(all.length));
     for (const m of code.matchAll(/"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)'|`((?:[^`\\]|\\.)*)`/g)) {
       const value = m[1] ?? m[2] ?? m[3] ?? "";
       const at = m.index ?? 0;
@@ -88,14 +108,15 @@ export function typedWords(text: string): string[] {
     const value = (m[2] ?? m[3] ?? "").trim();
     const key = name.toLowerCase();
     if (key.startsWith("data-") || key.startsWith("on") || NOT_WORDS.has(key)) continue;
-    if (SPOKEN.has(key) ? /[A-Za-z]/.test(value) : reads(value)) marks.push({ at: m.index ?? 0, what: `${name}="${value}"` });
+    if (SPOKEN.has(key) ? /[A-Za-z]/.test(value) : reads(value))
+      marks.push({ at: m.index ?? 0, what: `${name}="${value}"` });
   }
   // Words between tags.
   for (const m of bare.matchAll(/>([^<>]*)</g)) {
     const words = (m[1] ?? "").trim();
     if (/[A-Za-z]/.test(words)) marks.push({ at: m.index ?? 0, what: words });
   }
-  return marks.sort((a, b) => a.at - b.at).map((mark) => mark.what);
+  return marks.sort((a, b) => a.at - b.at).map(mark => mark.what);
 }
 
 /** Svelte files whose words must come from the words files: the library's blocks, every route and every feature. */
@@ -115,13 +136,15 @@ export function readsEnglishDirectly(file: string, text: string): boolean {
 /** Each bare `.focus(` that comes after a wait for the page to be drawn, in the same function or value of a component. */
 export function bareFocus(text: string): string[] {
   const script = /<script lang="ts">([\s\S]*?)<\/script>/.exec(text)?.[1] ?? "";
-  return script.split(/^(?= {2}(?:export )?(?:async function|function|const|let|\$effect|onMount)\b)/m)
-    .flatMap((part) => part.slice(part.search(/\b(?:tick|shown|drawn)\(\)|$/)).split("\n"))
-    .filter((line) => /\.focus\(/.test(line)).map((line) => line.trim());
+  return script
+    .split(/^(?= {2}(?:export )?(?:async function|function|const|let|\$effect|onMount)\b)/m)
+    .flatMap(part => part.slice(part.search(/\b(?:tick|shown|drawn)\(\)|$/)).split("\n"))
+    .filter(line => /\.focus\(/.test(line))
+    .map(line => line.trim());
 }
 
 function walk(dir: string): string[] {
-  return readdirSync(dir).flatMap((name) => {
+  return readdirSync(dir).flatMap(name => {
     if (name === "generated") return [];
     const path = join(dir, name);
     return statSync(path).isDirectory() ? walk(path) : [path];
@@ -145,7 +168,9 @@ if (process.argv[1]?.endsWith("library-lint.ts")) {
     }
     if (checksWords(file))
       for (const line of bareFocus(text)) {
-        console.error(`${file}: ${line} can be refused in Safari after a change; use giveFocus (src/lib/ui/give-focus.ts)`);
+        console.error(
+          `${file}: ${line} can be refused in Safari after a change; use giveFocus (src/lib/ui/give-focus.ts)`,
+        );
         bad++;
       }
     if (checksWords(file))

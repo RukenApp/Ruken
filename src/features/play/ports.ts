@@ -12,15 +12,22 @@ export interface GamePreview {
 }
 
 /** The small line over a game. `percent` is "few" while fewer than 10 players have it, and null while the game is too new for numbers. `test` says that its maker is only trying it. */
-export type GameNote = ({ kind: "achievement"; title: string; percent: number | "few" | null } | { kind: "owned"; name: string }) & { test?: boolean };
+export type GameNote = (
+  { kind: "achievement"; title: string; percent: number | "few" | null } | { kind: "owned"; name: string }
+) & { test?: boolean };
 
 /** Takes what a game reports in one play. The kit's is above this feature, so a route hands it to the play screen. `say` is for an
  * event, or for a stat with its value, and `close` for a game that has gone. */
-export type MakeReporter = (session: { id: string; token: string }, tell: (note: GameNote) => void) =>
-  { earn(code: string): void; say?(code: string, stat?: number): void; close?(): void };
+export type MakeReporter = (
+  session: { id: string; token: string },
+  tell: (note: GameNote) => void,
+) => { earn(code: string): void; say?(code: string, stat?: number): void; close?(): void };
 
 /** An extra this person owns. A game is told its code and nothing else. */
-export interface OwnedExtra { code: string; name: string }
+export interface OwnedExtra {
+  code: string;
+  name: string;
+}
 
 /** A game's store while it is played. The store is above this feature, so a route hands it over as the context `play-store`. */
 export interface PlayStore {
@@ -62,14 +69,27 @@ export interface PlayRepository {
   addPass(row: PassOwner & PassRow & { madeAt: Date }): Promise<void>;
   /** Whether the files of this pull run on threads, as Unreal's do. */
   usesThreads(pullId: string): Promise<boolean>;
-  addSession(row: PassOwner & {
-    id: string; passId: string; basis: PlayBasis; tokenHash: string; startedAt: Date;
-  }): Promise<void>;
+  addSession(
+    row: PassOwner & {
+      id: string;
+      passId: string;
+      basis: PlayBasis;
+      tokenHash: string;
+      startedAt: Date;
+    },
+  ): Promise<void>;
   session(id: string): Promise<{
-    tokenHash: string; startedAt: Date; gameId: string; userId: string | null; basis: PlayBasis;
+    tokenHash: string;
+    startedAt: Date;
+    gameId: string;
+    userId: string | null;
+    basis: PlayBasis;
   } | null>;
   /** `over` when the player was suspended after the session began. */
-  appendBeat(row: { sessionId: string; receivedAt: Date; attentive: boolean }, minimumGapMs: number): Promise<"recorded" | "follow" | "too_soon" | "over">;
+  appendBeat(
+    row: { sessionId: string; receivedAt: Date; attentive: boolean },
+    minimumGapMs: number,
+  ): Promise<"recorded" | "follow" | "too_soon" | "over">;
   reportBroken(viewer: Pick<PlayViewer, "userId" | "ageBand">, gameId: string, now: Date): Promise<boolean>;
 }
 

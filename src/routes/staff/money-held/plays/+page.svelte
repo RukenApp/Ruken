@@ -9,5 +9,9 @@
 
 <!-- Ticks belong to one game or one creator in one studio and month. -->
 {#key `${month}:${studio?.id}:${game?.id ?? creator?.id}`}
-  <HeldPlays view={data.view} onagain={invalidateAll} onvisit={query => goto(resolve(`/staff/money-held/plays?${query}`), { replace: true, reset: false })} />
+  <HeldPlays
+    view={data.view}
+    onagain={invalidateAll}
+    onvisit={query => goto(resolve(`/staff/money-held/plays?${query}`), { replace: true, reset: false })}
+  />
 {/key}

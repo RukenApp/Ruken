@@ -6,5 +6,9 @@
 <p class="line" {id} data-state="rest">{text}</p>
 
 <style>
-  .line { margin: 0; font: var(--weight-text) var(--text-sm) / var(--line-tight) var(--font-text); color: var(--sage); }
+  .line {
+    margin: 0;
+    font: var(--weight-text) var(--text-sm) / var(--line-tight) var(--font-text);
+    color: var(--sage);
+  }
 </style>

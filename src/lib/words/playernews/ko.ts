@@ -9,7 +9,7 @@ export const words = {
     wishlist: { title: "내 위시리스트", line: "위시리스트에 있는 게임이 출시됐을 때" },
   },
   failed: "저장하지 못했어요. Wi‑Fi나 데이터를 확인하고 다시 시도해 주세요.",
-  count: (on: number) => on === 0 ? "꺼짐" : `${on}개 켜짐`,
+  count: (on: number) => (on === 0 ? "꺼짐" : `${on}개 켜짐`),
   mail: {
     subject: "Ruken 게임 소식",
     playtest: (game: string) => `${game} 플레이테스트에 참여하게 됐어요`,

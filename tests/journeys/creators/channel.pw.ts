@@ -5,7 +5,8 @@ import { inTurn, waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 
 test("a creator links their Twitch, keeps it, and unlinks it", async ({ page }, info) => {
-  const { db, id: userId, button, finish } = await studio(page, info, "761"), streams = page.locator("section[data-channel]");
+  const { db, id: userId, button, finish } = await studio(page, info, "761"),
+    streams = page.locator("section[data-channel]");
   try {
     // The pretend Twitch has a few channels for every layout, and one channel belongs to one person at a time.
     await inTurn(db, "fake-channel", async () => {
@@ -24,7 +25,9 @@ test("a creator links their Twitch, keeps it, and unlinks it", async ({ page }, 
         const row = streams.locator('[data-place="twitch"]');
         await expect(row).toContainText("rosa_ended");
         await checkPage(page);
-        expect(await db.creatorChannel.findMany({ where: { userId } })).toMatchObject([{ place: "twitch", name: "rosa_ended", unlinkedAt: null }]);
+        expect(await db.creatorChannel.findMany({ where: { userId } })).toMatchObject([
+          { place: "twitch", name: "rosa_ended", unlinkedAt: null },
+        ]);
 
         await button("Unlink Twitch?").click();
         await waitForState(streams, "confirm");
@@ -38,7 +41,9 @@ test("a creator links their Twitch, keeps it, and unlinks it", async ({ page }, 
         await button("Unlink Twitch?").click();
         await page.route("**/api/creators/streams/twitch", route => route.abort("internetdisconnected"), { times: 1 });
         await button("Unlink").click();
-        await expect(streams.getByRole("alert")).toHaveText("Twitch didn't unlink. Check your Wi-Fi or data, then try again.");
+        await expect(streams.getByRole("alert")).toHaveText(
+          "Twitch didn't unlink. Check your Wi-Fi or data, then try again.",
+        );
         expect(await db.creatorChannel.count({ where: { userId, unlinkedAt: null } })).toBe(1);
         await button("Unlink").click();
         await waitForState(streams, "ready");
@@ -51,5 +56,7 @@ test("a creator links their Twitch, keeps it, and unlinks it", async ({ page }, 
         await db.creatorChannel.deleteMany({ where: { userId } });
       }
     });
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

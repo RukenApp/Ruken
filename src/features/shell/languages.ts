@@ -8,13 +8,20 @@ const COPIED = ".account";
 
 /** The cookie's language, and whether it is an account's. The next person to sign in here never picked that one. */
 export function languageHere(cookies: { get(name: string): string | undefined }) {
-  const value = cookies.get(LANGUAGE_COOKIE) ?? "", copied = value.endsWith(COPIED);
+  const value = cookies.get(LANGUAGE_COOKIE) ?? "",
+    copied = value.endsWith(COPIED);
   return { language: copied ? value.slice(0, -COPIED.length) : value, copied };
 }
 
 /** Copies an account's language to this browser, so the page is in it from the first request, also once they sign out. */
 export function copyLanguage(cookies: Cookies, language: string, secure: boolean) {
-  cookies.set(LANGUAGE_COOKIE, language + COPIED, { path: "/", sameSite: "lax", maxAge: 31_536_000, httpOnly: false, secure });
+  cookies.set(LANGUAGE_COOKIE, language + COPIED, {
+    path: "/",
+    sameSite: "lax",
+    maxAge: 31_536_000,
+    httpOnly: false,
+    secure,
+  });
 }
 
 /** The language a request is answered in: the one picked on the Language card, else the first the browser asks for that Ruken has. */
@@ -40,7 +47,7 @@ export function wantedLanguages(header: string | null): string[] {
     if (!TAG.test(tag)) return;
     let weight = 1;
     for (const param of params) {
-      const [key, value] = param.split("=").map((piece) => piece.trim());
+      const [key, value] = param.split("=").map(piece => piece.trim());
       if (key === "q") weight = value !== undefined && /^\d(?:\.\d{0,3})?$/.test(value) ? Number(value) : NaN;
     }
     if (!(weight > 0)) return;

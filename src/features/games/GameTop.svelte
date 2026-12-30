@@ -2,13 +2,27 @@
 <script module lang="ts">
   type Phase = "rest" | "saving";
   export interface GameControls {
-    handle?: string | null; own?: boolean; staff?: boolean;
-    following?: boolean; updates?: boolean; wishlisted?: boolean; reposted?: boolean;
-    followState?: Phase; updatesState?: Phase; wishlistState?: Phase; repostState?: Phase;
-    onfollow?: () => void; onupdates?: () => void; onwishlist?: () => void; onrepost?: () => void;
-    onshare?: () => void; onedit?: () => void; now?: Date;
+    handle?: string | null;
+    own?: boolean;
+    staff?: boolean;
+    following?: boolean;
+    updates?: boolean;
+    wishlisted?: boolean;
+    reposted?: boolean;
+    followState?: Phase;
+    updatesState?: Phase;
+    wishlistState?: Phase;
+    repostState?: Phase;
+    onfollow?: () => void;
+    onupdates?: () => void;
+    onwishlist?: () => void;
+    onrepost?: () => void;
+    onshare?: () => void;
+    onedit?: () => void;
+    now?: Date;
   }
 </script>
+
 <script lang="ts">
   import { pickSize, clipRate } from "../../lib/files/pick-size.ts";
   import { qualityInput } from "../../lib/files/video-quality.ts";
@@ -35,24 +49,61 @@
   import { gameSize, type GamePage } from "./page.ts";
   import { tenths } from "../../lib/words/together.ts";
 
-  let { game, notes, badge, soon, picked, onplay, onshare, ontag, moving, paused,
-    handle, own, staff, following, updates = false, wishlisted = false, reposted = false, now,
-    followState, updatesState = "rest", wishlistState = "rest", repostState = "rest",
-    onfollow, onupdates, onwishlist, onrepost, onedit }: GameControls & {
-    notes?: Snippet<[() => void]>; badge?: boolean; soon?: boolean; picked?: boolean;
-    game: GamePage; onplay: () => void; onshare: () => void; ontag: (tag: string) => void;
-    moving: boolean; paused: boolean;
+  let {
+    game,
+    notes,
+    badge,
+    soon,
+    picked,
+    onplay,
+    onshare,
+    ontag,
+    moving,
+    paused,
+    handle,
+    own,
+    staff,
+    following,
+    updates = false,
+    wishlisted = false,
+    reposted = false,
+    now,
+    followState,
+    updatesState = "rest",
+    wishlistState = "rest",
+    repostState = "rest",
+    onfollow,
+    onupdates,
+    onwishlist,
+    onrepost,
+    onedit,
+  }: GameControls & {
+    notes?: Snippet<[() => void]>;
+    badge?: boolean;
+    soon?: boolean;
+    picked?: boolean;
+    game: GamePage;
+    onplay: () => void;
+    onshare: () => void;
+    ontag: (tag: string) => void;
+    moving: boolean;
+    paused: boolean;
   } = $props();
-  const words = getWords(), w = words.gamePage;
+  const words = getWords(),
+    w = words.gamePage;
   const score = $derived((page.data.reviews as { score: { mean: number | null; count: number } } | null)?.score);
   const reviews = pickReviewWords(words.locale);
   const copy = pickGamePageWords(words.locale);
   const kinds: Record<string, string> = pickMakerWords(words.locale).questions.kinds;
   const format = makeFormat({ language: words.locale, timeZone: "America/Chicago" });
   const month = new Intl.DateTimeFormat(words.locale, { month: "short", year: "numeric", timeZone: "America/Chicago" });
-  const updated = $derived(now && game.updates[0] ? copy.updated(copy.ago(now.getTime() - game.updates[0].date.getTime())) : undefined);
+  const updated = $derived(
+    now && game.updates[0] ? copy.updated(copy.ago(now.getTime() - game.updates[0].date.getTime())) : undefined,
+  );
   let local = $state(false);
-  onMount(() => { local = true; });
+  onMount(() => {
+    local = true;
+  });
   const release = $derived.by(() => {
     const at = game.released;
     if (!at) return;
@@ -61,7 +112,9 @@
     if (!local) return "\u00a0";
     const day = new Intl.DateTimeFormat(words.locale, { day: "numeric", month: "long" });
     const time = new Intl.DateTimeFormat(words.locale, {
-      hour: "numeric", minute: at.getMinutes() ? "2-digit" : undefined, timeZoneName: "short",
+      hour: "numeric",
+      minute: at.getMinutes() ? "2-digit" : undefined,
+      timeZoneName: "short",
     }).format(at);
     if (!now || at.toDateString() !== now.toDateString()) return copy.comesOut(day.format(at), time);
     const minutes = Math.max(1, Math.ceil(remaining / 60000));
@@ -74,20 +127,32 @@
       row.querySelector("button")?.setAttribute("aria-pressed", String(wishlisted));
     });
   }
-  let viewing = $state(false), at = $state(0);
+  let viewing = $state(false),
+    at = $state(0);
   // The viewer comes once the page is in, so the play page, which has this page ready for Back, never waits for it.
   let early = $state(false);
-  onMount(() => ahead(() => { early = true; }));
+  onMount(() =>
+    ahead(() => {
+      early = true;
+    }),
+  );
   let box: HTMLDivElement | undefined = $state();
   let clip: HTMLVideoElement | undefined = $state();
   export async function grow() {
     if (!box || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
     const { left, top, width, height } = box.getBoundingClientRect();
     const style = getComputedStyle(box);
-    const animation = box.animate([
-      { transform: "none" },
-      { transform: `translate(${-left}px, ${-top}px) scale(${innerWidth / width}, ${innerHeight / height})` },
-    ], { duration: cssTimeMs(style.getPropertyValue("--move-card")), easing: style.getPropertyValue("--move-ease"), fill: "forwards" });
+    const animation = box.animate(
+      [
+        { transform: "none" },
+        { transform: `translate(${-left}px, ${-top}px) scale(${innerWidth / width}, ${innerHeight / height})` },
+      ],
+      {
+        duration: cssTimeMs(style.getPropertyValue("--move-card")),
+        easing: style.getPropertyValue("--move-ease"),
+        fill: "forwards",
+      },
+    );
     await animation.finished;
   }
   const showPlay = $derived(!picked && (!soon || own || staff));
@@ -108,70 +173,147 @@
   const trailer = $derived(inline.find(item => item.kind === "video"));
   const sizeIn = (unitDisplay: "short" | "long") => gameSize(game.bytes, words.locale, copy.under, unitDisplay);
 </script>
+
 {#if game.media.length}
   <section class="gallery" aria-label={w.media}>
     <div bind:this={box} data-moving={moving ? "yes" : "no"}>
       {#if trailer}
-        <ClipPlayer framed fixedWide solidSound loop onclip={() => { at = 0; viewing = true; }} active={!viewing && !paused}
-          bind:video={clip} wide={trailer.src} poster={trailer.poster} label={game.name} />
+        <ClipPlayer
+          framed
+          fixedWide
+          solidSound
+          loop
+          onclip={() => {
+            at = 0;
+            viewing = true;
+          }}
+          active={!viewing && !paused}
+          bind:video={clip}
+          wide={trailer.src}
+          poster={trailer.poster}
+          label={game.name}
+        />
         <span class="along"><ClipLine video={clip} /></span>
       {:else if game.media[0]}<img src={game.media[0].src} alt={game.media[0].label} />{/if}
     </div>
-    <MediaStrip items={game.media} picked={at} onpick={(i) => { at = i; viewing = true; }}>
+    <MediaStrip
+      items={game.media}
+      picked={at}
+      onpick={i => {
+        at = i;
+        viewing = true;
+      }}
+    >
       {#snippet still(item, i)}<img src={game.media[i]?.poster} alt={item.label} />{/snippet}
     </MediaStrip>
-    <Later bind:open={viewing} {early} load={() => import("../../lib/ui/MediaViewer.svelte")} items={full} {at} onat={(to: number) => { at = to; }} {onshare}>
+    <Later
+      bind:open={viewing}
+      {early}
+      load={() => import("../../lib/ui/MediaViewer.svelte")}
+      items={full}
+      {at}
+      onat={(to: number) => {
+        at = to;
+      }}
+      {onshare}
+    >
       {#snippet still(item: GamePage["media"][number])}<img src={item.poster} alt={item.label} />{/snippet}
     </Later>
   </section>
 {/if}
 <section class="heading" class:full={!game.media.length}>
-  <h1>{game.name}{#if badge} <span class="badge" role="img" aria-label={words.playtest.badge} title={words.playtest.badge}><Icon name="pad" /></span>{/if}</h1>
+  <h1>
+    {game.name}{#if badge}
+      <span class="badge" role="img" aria-label={words.playtest.badge} title={words.playtest.badge}>
+        <Icon name="pad" />
+      </span>{/if}
+  </h1>
   <div class="maker">
     <Face src={game.makerPhoto ?? undefined} name={game.maker} size="small" />
     <strong>{game.maker}</strong>
     {#if !own}
       {#if handle}<FollowButton {following} state={followState} onclick={onfollow} />{/if}
-      <IconButton size="small" icon="bell" label={copy.bell(game.name)} on={updates} aria-pressed={updates}
-        data-state={updatesState === "rest" ? updates ? "on" : "off" : updatesState}
-        aria-busy={updatesState === "saving"} onclick={onupdates} />
+      <IconButton
+        size="small"
+        icon="bell"
+        label={copy.bell(game.name)}
+        on={updates}
+        aria-pressed={updates}
+        data-state={updatesState === "rest" ? (updates ? "on" : "off") : updatesState}
+        aria-busy={updatesState === "saving"}
+        onclick={onupdates}
+      />
     {/if}
   </div>
   {#if game.line}<p class="line">{game.line}</p>{/if}
   <div class="tags">
     <b>{w.ages[game.age]}</b>
     {#if game.tags.length}
-      <Chips chips={game.tags.map(tag => kinds[tag] ?? tag).map(value => ({ value, label: value }))} value={[]} label={w.tags} onpick={ontag} />
+      <Chips
+        chips={game.tags.map(tag => kinds[tag] ?? tag).map(value => ({ value, label: value }))}
+        value={[]}
+        label={w.tags}
+        onpick={ontag}
+      />
     {/if}
   </div>
   <div class="numbers">
-    <div>{w.reviews}<strong>{score?.mean == null ? reviews.fresh : tenths(score.mean, words.locale)}</strong>
-      <small>{score?.mean && score.mean >= 4.5 ? reviews.loved : score?.count ? reviews.count(score.count) : reviews.none}</small></div>
-    {#if game.week !== null}<div>{w.week}<strong>{typeof game.week === "number" ? format.number(game.week) : game.week}</strong>
-      <small>{copy.played}</small></div>{/if}
-    <div>{soon ? copy.comes : w.out}<strong>{game.released ? month.format(game.released) : w.dash}</strong>
-      {#if updated && !soon}<small>{updated}</small>{/if}</div>
-    <div>{w.size}<strong><span aria-hidden="true">{sizeIn("short")}</span><span class="unseen">{sizeIn("long")}</span></strong>
-      <small>{copy.noDownload}</small></div>
+    <div>
+      {w.reviews}<strong>{score?.mean == null ? reviews.fresh : tenths(score.mean, words.locale)}</strong>
+      <small>
+        {score?.mean && score.mean >= 4.5 ? reviews.loved : score?.count ? reviews.count(score.count) : reviews.none}
+      </small>
+    </div>
+    {#if game.week !== null}<div>
+        {w.week}<strong>{typeof game.week === "number" ? format.number(game.week) : game.week}</strong>
+        <small>{copy.played}</small>
+      </div>{/if}
+    <div>
+      {soon ? copy.comes : w.out}<strong>{game.released ? month.format(game.released) : w.dash}</strong>
+      {#if updated && !soon}<small>{updated}</small>{/if}
+    </div>
+    <div>
+      {w.size}<strong>
+        <span aria-hidden="true">{sizeIn("short")}</span><span class="unseen">{sizeIn("long")}</span>
+      </strong>
+      <small>{copy.noDownload}</small>
+    </div>
   </div>
   {#if release}<strong class="release" class:out={!soon}>{release}</strong>{/if}
   <div class="actions">
     {#if showPlay}<PlayButton onclick={onplay} />{/if}
     {#if soon && (showPlay || picked)}
-      <IconButton icon={wishlisted ? "check" : "heart"} label={wishlisted ? words.play.wishlisted : words.play.wishlist}
-        on={wishlisted} aria-pressed={wishlisted} aria-busy={wishlistState === "saving"}
+      <IconButton
+        icon={wishlisted ? "check" : "heart"}
+        label={wishlisted ? words.play.wishlisted : words.play.wishlist}
+        on={wishlisted}
+        aria-pressed={wishlisted}
+        aria-busy={wishlistState === "saving"}
         data-state={wishlistState === "saving" ? "busy" : wishlisted ? "wishlisted" : "wishlist"}
-        onclick={wishlistState === "saving" ? undefined : onwishlist} />
+        onclick={wishlistState === "saving" ? undefined : onwishlist}
+      />
     {:else if soon}
       <div class="wishlist" class:wished={wishlisted} {@attach wishlistPressed}>
-        <PlayButton kind={wishlisted ? "wishlisted" : "wishlist"} onclick={onwishlist}
-          state={wishlistState === "saving" ? "busy" : wishlistState} />
+        <PlayButton
+          kind={wishlisted ? "wishlisted" : "wishlist"}
+          onclick={onwishlist}
+          state={wishlistState === "saving" ? "busy" : wishlistState}
+        />
       </div>
     {/if}
-    <Button variant="plain" aria-label={words.rail.repost} aria-pressed={reposted}
-      data-state={repostState === "rest" ? reposted ? "on" : "off" : repostState}
-      aria-busy={repostState === "saving"} onclick={onrepost}><Icon name="repost" /><span class="word">{words.rail.repost}</span></Button>
-    <Button variant="plain" aria-label={words.common.share} data-share onclick={onshare}><Icon name="share" /><span class="word">{words.common.share}</span></Button>
+    <Button
+      variant="plain"
+      aria-label={words.rail.repost}
+      aria-pressed={reposted}
+      data-state={repostState === "rest" ? (reposted ? "on" : "off") : repostState}
+      aria-busy={repostState === "saving"}
+      onclick={onrepost}
+    >
+      <Icon name="repost" /><span class="word">{words.rail.repost}</span>
+    </Button>
+    <Button variant="plain" aria-label={words.common.share} data-share onclick={onshare}>
+      <Icon name="share" /><span class="word">{words.common.share}</span>
+    </Button>
   </div>
   {#if notes}<div class="notes">{@render notes(onplay)}</div>{/if}
   {#if own}
@@ -181,92 +323,338 @@
     </div>
   {/if}
 </section>
+
 <style>
   /* What takes the focus stays clear of the top row, or a gamepad skips what is beside it. */
-  section :global(button) { scroll-margin-block-start: calc(var(--top-row-height) + var(--space-2)); }
-  .badge { display: inline-flex; vertical-align: middle; color: var(--pg-accent); --icon: var(--space-6); }
-  .maker { display: flex; gap: var(--space-2); align-items: center; }
-  .maker strong { margin-right: auto; min-width: 0; }
-  .maker:not(:lang(en)) strong { min-width: min-content; overflow-wrap: break-word; }
-  .maker :global(.follow) { padding-inline: var(--space-3); color: var(--pg-text); }
-  .maker :global(.round:not(.rk-glass)), .actions :global(.round:not(.rk-glass)) { background: var(--pg-bg); color: var(--pg-text); }
-  .maker :global(.follow.on), .maker :global(.round.on:not(.rk-glass)), .actions :global(.round.on:not(.rk-glass)) { background: var(--pg-text); color: var(--pg-card); box-shadow: none; }
-  .release { color: var(--pg-accent); }
-  .release:not(.out) { min-block-size: 2lh; }
-  .out { background: var(--pg-bg); color: var(--pg-text); border-radius: var(--radius-field); padding: var(--space-3); }
-  section { min-width: 0; display: grid; gap: var(--space-3); padding: var(--space-5); border-radius: var(--radius-tile); background: var(--pg-card); }
-  [data-moving] { position: relative; overflow: hidden; border-radius: var(--radius-field); transform-origin: top left; }
-  .along { position: absolute; inset: auto 0 0; }
-  .line { margin: 0; color: var(--pg-soft); }
-  [data-moving="yes"] { z-index: var(--layer-dim); }
-  .gallery { padding: var(--space-2); gap: var(--space-1); align-self: start; grid-template-columns: minmax(0, 1fr); }
-  img { width: 100%; display: block; }
-  .heading { align-content: start; grid-template-columns: minmax(0, 1fr); }
-  .full { grid-column: 1 / -1; }
-  h1 { font: var(--pg-title-weight) var(--title-lg)/1.05 var(--pg-font); margin: 0; }
-  .tags, .actions { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-  .tags b, .tags :global(.rk-chip) { background: var(--pg-bg); }
-  .tags b { padding: var(--space-2) var(--space-3); border-radius: var(--radius-chip); }
+  section :global(button) {
+    scroll-margin-block-start: calc(var(--top-row-height) + var(--space-2));
+  }
+  .badge {
+    display: inline-flex;
+    vertical-align: middle;
+    color: var(--pg-accent);
+    --icon: var(--space-6);
+  }
+  .maker {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+  }
+  .maker strong {
+    margin-right: auto;
+    min-width: 0;
+  }
+  .maker:not(:lang(en)) strong {
+    min-width: min-content;
+    overflow-wrap: break-word;
+  }
+  .maker :global(.follow) {
+    padding-inline: var(--space-3);
+    color: var(--pg-text);
+  }
+  .maker :global(.round:not(.rk-glass)),
+  .actions :global(.round:not(.rk-glass)) {
+    background: var(--pg-bg);
+    color: var(--pg-text);
+  }
+  .maker :global(.follow.on),
+  .maker :global(.round.on:not(.rk-glass)),
+  .actions :global(.round.on:not(.rk-glass)) {
+    background: var(--pg-text);
+    color: var(--pg-card);
+    box-shadow: none;
+  }
+  .release {
+    color: var(--pg-accent);
+  }
+  .release:not(.out) {
+    min-block-size: 2lh;
+  }
+  .out {
+    background: var(--pg-bg);
+    color: var(--pg-text);
+    border-radius: var(--radius-field);
+    padding: var(--space-3);
+  }
+  section {
+    min-width: 0;
+    display: grid;
+    gap: var(--space-3);
+    padding: var(--space-5);
+    border-radius: var(--radius-tile);
+    background: var(--pg-card);
+  }
+  [data-moving] {
+    position: relative;
+    overflow: hidden;
+    border-radius: var(--radius-field);
+    transform-origin: top left;
+  }
+  .along {
+    position: absolute;
+    inset: auto 0 0;
+  }
+  .line {
+    margin: 0;
+    color: var(--pg-soft);
+  }
+  [data-moving="yes"] {
+    z-index: var(--layer-dim);
+  }
+  .gallery {
+    padding: var(--space-2);
+    gap: var(--space-1);
+    align-self: start;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  img {
+    width: 100%;
+    display: block;
+  }
+  .heading {
+    align-content: start;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .full {
+    grid-column: 1 / -1;
+  }
+  h1 {
+    font: var(--pg-title-weight) var(--title-lg)/1.05 var(--pg-font);
+    margin: 0;
+  }
+  .tags,
+  .actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+  }
+  .tags b,
+  .tags :global(.rk-chip) {
+    background: var(--pg-bg);
+  }
+  .tags b {
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-chip);
+  }
   @media (max-width: 25rem) {
-    .maker:not(:lang(en)) :global(.follow) { padding-inline: var(--space-2); gap: var(--space-2); font-size: var(--text-sm); }
-    .actions:not(:lang(en)) :global(.play) { gap: var(--space-2); font-size: var(--text-xl); }
-    .wishlist:not(:lang(en)) :global(.play) { font-size: var(--text-lg); }
+    .maker:not(:lang(en)) :global(.follow) {
+      padding-inline: var(--space-2);
+      gap: var(--space-2);
+      font-size: var(--text-sm);
+    }
+    .actions:not(:lang(en)) :global(.play) {
+      gap: var(--space-2);
+      font-size: var(--text-xl);
+    }
+    .wishlist:not(:lang(en)) :global(.play) {
+      font-size: var(--text-lg);
+    }
   }
   /* Beside three round buttons a word longer than any of our languages has would run out of it. */
-  .actions:not(:lang(en)) :global(.play) { overflow-wrap: anywhere; }
-  @media (min-width: 25.0625rem) { .actions:has(> :global(.round)):not(:lang(en)) :global(.play) { gap: var(--space-1); padding-inline: var(--space-1); font-size: var(--text-lg); } }
-  .actions { align-items: stretch; container-type: inline-size; }
+  .actions:not(:lang(en)) :global(.play) {
+    overflow-wrap: anywhere;
+  }
+  @media (min-width: 25.0625rem) {
+    .actions:has(> :global(.round)):not(:lang(en)) :global(.play) {
+      gap: var(--space-1);
+      padding-inline: var(--space-1);
+      font-size: var(--text-lg);
+    }
+  }
+  .actions {
+    align-items: stretch;
+    container-type: inline-size;
+  }
   /* Play has a row of its own, over Repost and Share with their words. An upright phone has them beside it as pictures. */
-  .actions :global(.button.plain) { flex: 1 1 0; gap: var(--space-2); padding: 0 var(--space-2); background: var(--pg-bg); color: var(--pg-text); font-size: var(--text-md); }
-  .actions :global(.button.plain[aria-pressed="true"]) { background: var(--pg-text); color: var(--pg-card); }
-  .actions :global(.round) { height: auto; min-height: var(--target); }
-  .wishlist { display: flex; flex: 1 1 100%; min-width: 0; }
-  .actions :global(.play) { flex: 1 1 100%; min-width: 0; padding-inline: var(--space-3); }
-  .actions:has(> :global(.round)) :global(.play) { flex-basis: calc(100% - var(--target) - var(--space-2)); }
-  .wishlist :global(.play) { font-size: var(--text-lg); gap: var(--space-2); }
-  .wishlist.wished :global(.play:not(.rk-glass-pay)) { color: var(--pg-text); background: var(--pg-bg); }
-  .own { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-3); padding: var(--space-3); border-radius: var(--radius-field); background: var(--pg-bg); }
-  .own p { flex: 1 1 10rem; margin: 0; color: var(--pg-soft); font-size: var(--text-sm); }
-  .own b { display: block; color: var(--pg-text); font-size: var(--text-md); }
-  .own:not(:lang(en)) { overflow-wrap: break-word; }
-  .own :global(.button) { min-height: var(--target-small); padding-inline: var(--space-4); gap: var(--space-2); font-size: var(--text-md); }
-  .numbers { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-2); }
-  .numbers div { display: grid; align-content: start; gap: var(--space-1); background: var(--pg-bg); padding: var(--space-3); border-radius: var(--radius-field); color: var(--pg-soft); font-size: var(--text-sm); }
-  .numbers div:first-child:nth-last-child(3) { grid-column: 1 / -1; }
-  .numbers strong { color: var(--pg-text); font-size: var(--title-sm); line-height: var(--line-tight); }
-  .numbers small { font-size: inherit; line-height: var(--line-tight); }
-  .unseen { position: absolute; width: var(--thin-line); height: var(--thin-line); overflow: hidden; clip-path: inset(50%); }
+  .actions :global(.button.plain) {
+    flex: 1 1 0;
+    gap: var(--space-2);
+    padding: 0 var(--space-2);
+    background: var(--pg-bg);
+    color: var(--pg-text);
+    font-size: var(--text-md);
+  }
+  .actions :global(.button.plain[aria-pressed="true"]) {
+    background: var(--pg-text);
+    color: var(--pg-card);
+  }
+  .actions :global(.round) {
+    height: auto;
+    min-height: var(--target);
+  }
+  .wishlist {
+    display: flex;
+    flex: 1 1 100%;
+    min-width: 0;
+  }
+  .actions :global(.play) {
+    flex: 1 1 100%;
+    min-width: 0;
+    padding-inline: var(--space-3);
+  }
+  .actions:has(> :global(.round)) :global(.play) {
+    flex-basis: calc(100% - var(--target) - var(--space-2));
+  }
+  .wishlist :global(.play) {
+    font-size: var(--text-lg);
+    gap: var(--space-2);
+  }
+  .wishlist.wished :global(.play:not(.rk-glass-pay)) {
+    color: var(--pg-text);
+    background: var(--pg-bg);
+  }
+  .own {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    padding: var(--space-3);
+    border-radius: var(--radius-field);
+    background: var(--pg-bg);
+  }
+  .own p {
+    flex: 1 1 10rem;
+    margin: 0;
+    color: var(--pg-soft);
+    font-size: var(--text-sm);
+  }
+  .own b {
+    display: block;
+    color: var(--pg-text);
+    font-size: var(--text-md);
+  }
+  .own:not(:lang(en)) {
+    overflow-wrap: break-word;
+  }
+  .own :global(.button) {
+    min-height: var(--target-small);
+    padding-inline: var(--space-4);
+    gap: var(--space-2);
+    font-size: var(--text-md);
+  }
+  .numbers {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+  }
+  .numbers div {
+    display: grid;
+    align-content: start;
+    gap: var(--space-1);
+    background: var(--pg-bg);
+    padding: var(--space-3);
+    border-radius: var(--radius-field);
+    color: var(--pg-soft);
+    font-size: var(--text-sm);
+  }
+  .numbers div:first-child:nth-last-child(3) {
+    grid-column: 1 / -1;
+  }
+  .numbers strong {
+    color: var(--pg-text);
+    font-size: var(--title-sm);
+    line-height: var(--line-tight);
+  }
+  .numbers small {
+    font-size: inherit;
+    line-height: var(--line-tight);
+  }
+  .unseen {
+    position: absolute;
+    width: var(--thin-line);
+    height: var(--thin-line);
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
   /* An upright tablet has room for the boxes in one row. */
   @media (min-width: 37.5625rem) and (orientation: portrait) {
-    .numbers { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
-    .numbers div:first-child:nth-last-child(3) { grid-column: auto; }
-    .actions :global(.play), .wishlist { flex: 1; }
-    .actions:has(> :global(.round)) :global(.play) { flex-basis: 0; }
-    .actions :global(.button.plain) { flex: none; padding-inline: var(--space-5); }
+    .numbers {
+      grid-template-columns: none;
+      grid-auto-flow: column;
+      grid-auto-columns: minmax(0, 1fr);
+    }
+    .numbers div:first-child:nth-last-child(3) {
+      grid-column: auto;
+    }
+    .actions :global(.play),
+    .wishlist {
+      flex: 1;
+    }
+    .actions:has(> :global(.round)) :global(.play) {
+      flex-basis: 0;
+    }
+    .actions :global(.button.plain) {
+      flex: none;
+      padding-inline: var(--space-5);
+    }
   }
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    .word { display: none; }
-    .own { order: -1; }
-    .actions :global(.play), .wishlist { flex: 1; }
-    .actions:has(> :global(.round)) :global(.play) { flex-basis: 0; }
-    .actions :global(.button.plain) { flex: none; width: var(--target); padding: 0; }
+    .word {
+      display: none;
+    }
+    .own {
+      order: -1;
+    }
+    .actions :global(.play),
+    .wishlist {
+      flex: 1;
+    }
+    .actions:has(> :global(.round)) :global(.play) {
+      flex-basis: 0;
+    }
+    .actions :global(.button.plain) {
+      flex: none;
+      width: var(--target);
+      padding: 0;
+    }
     @container (max-width: 21rem) {
-      .actions :global(.button.plain), .actions :global(.round) { width: var(--target-small); }
-      .wishlist :global(.play) { font-size: var(--text-md); }
+      .actions :global(.button.plain),
+      .actions :global(.round) {
+        width: var(--target-small);
+      }
+      .wishlist :global(.play) {
+        font-size: var(--text-md);
+      }
     }
   }
   @media (max-width: 37.5rem), (max-height: 31.25rem) {
-    h1 { font-size: var(--title-md); }
-    .heading { padding: var(--space-3); gap: var(--space-2); }
-    .actions, .notes, .release { order: -1; }
-    h1, .maker { order: -2; }
-    .actions :global(.play) { min-height: var(--target); padding-inline: var(--space-2); }
-    .numbers div { padding: var(--space-2); }
+    h1 {
+      font-size: var(--title-md);
+    }
+    .heading {
+      padding: var(--space-3);
+      gap: var(--space-2);
+    }
+    .actions,
+    .notes,
+    .release {
+      order: -1;
+    }
+    h1,
+    .maker {
+      order: -2;
+    }
+    .actions :global(.play) {
+      min-height: var(--target);
+      padding-inline: var(--space-2);
+    }
+    .numbers div {
+      padding: var(--space-2);
+    }
   }
   /* With Play and the wishlist both there, a sideways phone has room for one row only, so Repost and Share are pictures. */
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    .actions:has(> :global(.round)) .word { display: none; }
-    .actions:has(> :global(.round)) :global(.play) { flex: 1 1 0; }
-    .actions:has(> :global(.round)) :global(.button.plain) { flex: none; width: var(--target); padding: 0; }
+    .actions:has(> :global(.round)) .word {
+      display: none;
+    }
+    .actions:has(> :global(.round)) :global(.play) {
+      flex: 1 1 0;
+    }
+    .actions:has(> :global(.round)) :global(.button.plain) {
+      flex: none;
+      width: var(--target);
+      padding: 0;
+    }
   }
 </style>

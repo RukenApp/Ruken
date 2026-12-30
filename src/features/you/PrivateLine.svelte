@@ -7,5 +7,12 @@
 <p><Icon name="lock" size="small" />{w.private}</p>
 
 <style>
-  p { display: flex; gap: var(--space-2); align-items: center; color: var(--sage); margin: 0; font-size: var(--text-sm); }
+  p {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    color: var(--sage);
+    margin: 0;
+    font-size: var(--text-sm);
+  }
 </style>

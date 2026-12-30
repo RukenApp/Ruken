@@ -9,9 +9,22 @@ export const POST: RequestHandler = async ({ request, locals }) => {
   if (!gate(locals.root, "/jobs/look-clip")) return empty(404);
   if (!hasJobSecret(request, locals.root.jobs.secret)) return empty(404);
   const input: unknown = await request.json().catch(() => null);
-  if (!input || typeof input !== "object" || !("post" in input) || !("round" in input) ||
-    typeof input.post !== "string" || !/^[a-z][a-z0-9]{23}$/.test(input.post) ||
-    typeof input.round !== "number" || !Number.isSafeInteger(input.round) || input.round < 1 || input.round > 999_999_999) return empty(400);
+  if (
+    !input ||
+    typeof input !== "object" ||
+    !("post" in input) ||
+    !("round" in input) ||
+    typeof input.post !== "string" ||
+    !/^[a-z][a-z0-9]{23}$/.test(input.post) ||
+    typeof input.round !== "number" ||
+    !Number.isSafeInteger(input.round) ||
+    input.round < 1 ||
+    input.round > 999_999_999
+  )
+    return empty(400);
   await fanClipsToEncode(locals.root.files, undefined, { post: input.post, round: input.round });
-  return Response.json({ taken: await lookAtClip(locals.root, clipIdOf(input.post, input.round)) }, { headers: noStore });
+  return Response.json(
+    { taken: await lookAtClip(locals.root, clipIdOf(input.post, input.round)) },
+    { headers: noStore },
+  );
 };

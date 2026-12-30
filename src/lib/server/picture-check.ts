@@ -23,8 +23,14 @@ export function createOffPictureChecker(): PictureChecker {
 
 /** The seeded test pictures, by the SHA-256 of the file (tests/support/pictures). */
 const SEEDED = new Map<string, Finding>([
-  ["6b0191c7b3fe38448766dd781523ca3d45027df159f5948d4e5d20ba1cd157a3", { verdict: "no", sure: 97, saw: "seeded_refused" }],
-  ["b6f31890d8e516dc8e73b95dd78d676a5993bf3da514cfa1b1ddd256a313c269", { verdict: "unsure", sure: 40, saw: "seeded_unsure" }],
+  [
+    "6b0191c7b3fe38448766dd781523ca3d45027df159f5948d4e5d20ba1cd157a3",
+    { verdict: "no", sure: 97, saw: "seeded_refused" },
+  ],
+  [
+    "b6f31890d8e516dc8e73b95dd78d676a5993bf3da514cfa1b1ddd256a313c269",
+    { verdict: "unsure", sure: 40, saw: "seeded_unsure" },
+  ],
 ]);
 
 /** Everything passes but the seeded test pictures. For previews and tests; production never gets it. */
@@ -50,12 +56,19 @@ const kept = (saw: string) => [...saw.replaceAll("\0", "")].slice(0, SAW_MAX).jo
 /** Asks a check, and never fails: a throw, no answer in time, or an answer of the wrong shape is `unsure`. */
 export async function askCheck(check: () => Promise<Finding>, clock: Clock = realClock): Promise<Finding> {
   let timer: unknown;
-  const late = new Promise<null>(resolve => { timer = clock.setTimeout(() => resolve(null), CHECK_BUDGET_MS); });
+  const late = new Promise<null>(resolve => {
+    timer = clock.setTimeout(() => resolve(null), CHECK_BUDGET_MS);
+  });
   try {
     const found = await Promise.race([check(), late]);
     if (!found) return noAnswer;
     const { verdict, sure, saw } = found;
-    const sound = ["fine", "no", "unsure"].includes(verdict) && Number.isInteger(sure) && sure >= 0 && sure <= 100 && typeof saw === "string";
+    const sound =
+      ["fine", "no", "unsure"].includes(verdict) &&
+      Number.isInteger(sure) &&
+      sure >= 0 &&
+      sure <= 100 &&
+      typeof saw === "string";
     return sound ? { verdict, sure, saw: kept(saw) } : noAnswer;
   } catch {
     return noAnswer;

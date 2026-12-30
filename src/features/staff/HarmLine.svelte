@@ -6,16 +6,34 @@
   import { pickStaffWords } from "../../lib/words/staff/index.ts";
   import { harmOfPost, type Beside } from "./views.ts";
 
-  let { id, owner, beside, address }: {
-    id: string; /** The person looking is the Owner, who has nobody to tell. */ owner: boolean; beside: Beside; /** Where it is. What is hidden already waits in Held. */ address?: string | null;
+  let {
+    id,
+    owner,
+    beside,
+    address,
+  }: {
+    id: string;
+    /** The person looking is the Owner, who has nobody to tell. */ owner: boolean;
+    beside: Beside;
+    /** Where it is. What is hidden already waits in Held. */ address?: string | null;
   } = $props();
-  const { held: { harm } } = pickStaffWords(getWords().locale);
+  const {
+    held: { harm },
+  } = pickStaffWords(getWords().locale);
 </script>
 
 <p {id}>{harmOfPost(harm, { owner }, beside)}</p>
 {#if address}<code>{address}</code>{/if}
 
 <style>
-  p { margin: 0; color: var(--coral-light); font-weight: var(--weight-strong); line-height: var(--line-tight); }
-  code { overflow-wrap: anywhere; user-select: all; }
+  p {
+    margin: 0;
+    color: var(--coral-light);
+    font-weight: var(--weight-strong);
+    line-height: var(--line-tight);
+  }
+  code {
+    overflow-wrap: anywhere;
+    user-select: all;
+  }
 </style>

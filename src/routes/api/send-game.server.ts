@@ -1,5 +1,13 @@
 import { gameFilesOf } from "../../features/gamefiles/gamefiles.ts";
-import { askedOf, GameError, mustBeWhole, ownGameOr404, recordClips, type gamesBy, type MakerGame } from "../../features/games/games.ts";
+import {
+  askedOf,
+  GameError,
+  mustBeWhole,
+  ownGameOr404,
+  recordClips,
+  type gamesBy,
+  type MakerGame,
+} from "../../features/games/games.ts";
 import { asked as theirs } from "../../lib/words/asked.ts";
 import { pickChangesWords } from "../../lib/words/changes/index.ts";
 import { newGamesOpen } from "./new-games.server.ts";
@@ -10,11 +18,19 @@ import { newGamesOpen } from "./new-games.server.ts";
  * of its files, which starts from this very version. With `asked` it comes from
  * the page that shows what is new, the one place where an Owner sends someone else's work.
  */
-export async function sendGame(root: App.Locals["root"], games: ReturnType<typeof gamesBy>, game: MakerGame, seen?: Date | null, asked = false) {
-  const { slug, makerUserId: userId } = game, files = root?.files;
+export async function sendGame(
+  root: App.Locals["root"],
+  games: ReturnType<typeof gamesBy>,
+  game: MakerGame,
+  seen?: Date | null,
+  asked = false,
+) {
+  const { slug, makerUserId: userId } = game,
+    files = root?.files;
   if (game.hand?.edits) return games.askOwner(slug, userId, files);
   await newGamesOpen();
-  if (seen !== undefined && +(seen ?? 0) !== +(game.changedAt ?? 0)) throw new GameError(pickChangesWords(theirs()).wrong.changed, 409);
+  if (seen !== undefined && +(seen ?? 0) !== +(game.changedAt ?? 0))
+    throw new GameError(pickChangesWords(theirs()).wrong.changed, 409);
   if (asked) {
     if (!(await askedOf(game))?.waits) throw new GameError(pickChangesWords(theirs()).wrong.gone, 409);
   } else if (game.hand) {
@@ -24,17 +40,24 @@ export async function sendGame(root: App.Locals["root"], games: ReturnType<typeo
   if (!["draft", "sent_back", "taken_off", "live"].includes(game.state)) return games.sendForReview(slug, userId);
   // One that is off goes back with the files players had, as its own button does.
   if (game.state === "taken_off")
-    return await gameFilesOf(root).settle(game, newGamesOpen, true) ? undefined : games.putBack(slug, userId, seen);
+    return (await gameFilesOf(root).settle(game, newGamesOpen, true)) ? undefined : games.putBack(slug, userId, seen);
   // Files that came in a .zip are here already. A new copy, for new websites, goes in the step that sends it.
   if (await gameFilesOf(root).settle(game, newGamesOpen, true)) return;
-  if (game.state === "live" && !game.heldAnswers?.files && !game.pendingPullId &&
-      (game.heldAnswers || game.heldBannerKey || game.hasHeldMedia))
+  if (
+    game.state === "live" &&
+    !game.heldAnswers?.files &&
+    !game.pendingPullId &&
+    (game.heldAnswers || game.heldBannerKey || game.hasHeldMedia)
+  )
     return games.sendLiveChanges(slug, userId, files, seen);
   if (!(game.heldAnswers?.files ?? game).repoFullName)
-    return game.state === "live" ? games.sendLiveChanges(slug, userId, files, seen) : games.sendForReview(slug, userId, files, seen);
+    return game.state === "live"
+      ? games.sendLiveChanges(slug, userId, files, seen)
+      : games.sendForReview(slug, userId, files, seen);
   if (files) await recordClips(files, game.id);
   if (game.state === "live") {
-    if (await gameFilesOf(root).sendSame(game, newGamesOpen, () => games.sendLiveChanges(slug, userId, files, seen))) return;
+    if (await gameFilesOf(root).sendSame(game, newGamesOpen, () => games.sendLiveChanges(slug, userId, files, seen)))
+      return;
     mustBeWhole(await ownGameOr404(games, slug, userId));
   }
   await gameFilesOf(root).pull(game, newGamesOpen, true);

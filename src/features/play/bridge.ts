@@ -32,7 +32,9 @@ function parse(data: unknown): GameMessage | null {
     case "ruken:buy":
       return { type, code };
     case "ruken:stat":
-      return typeof value === "number" && Number.isInteger(value) && Math.abs(value) <= STAT_MOST ? { type, code, value } : null;
+      return typeof value === "number" && Number.isInteger(value) && Math.abs(value) <= STAT_MOST
+        ? { type, code, value }
+        : null;
     default:
       return null;
   }

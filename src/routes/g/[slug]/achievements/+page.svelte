@@ -6,6 +6,9 @@
   let { data, params }: PageProps = $props();
 </script>
 
-<GamePageScreen game={data.game} inner="achievements"
+<GamePageScreen
+  game={data.game}
+  inner="achievements"
   onback={() => goto(resolve("/g/[slug]", { slug: params.slug }))}
-  visit={path => goto(path === "/search" ? resolve("/search") : resolve("/feed"))} />
+  visit={path => goto(path === "/search" ? resolve("/search") : resolve("/feed"))}
+/>

@@ -11,18 +11,25 @@ export const words = {
     person: "A person plays every game that gets in. No game goes out without that.",
     ai: "Our AI looks first and turns down only the obvious noes, such as a game that doesn't start or has ads. A person plays everything else.",
   },
-  see: "See the games", join: "Join free", choose: "How we choose", floorFifty,
+  see: "See the games",
+  join: "Join free",
+  choose: "How we choose",
+  floorFifty,
   about: {
-    title: "About - Ruken", description: "Ruken is a place to find quick, fun games and play them right in your browser.",
+    title: "About - Ruken",
+    description: "Ruken is a place to find quick, fun games and play them right in your browser.",
     headline: "What is Ruken?",
     intro: `Ruken is a place to find quick, fun games and play them right in your browser. ${plays}`,
     anyone: "You don't have to be a gamer.",
     ages: `Ruken is for people ${MIN_AGE} and up, or ${MIN_AGE_QUEBEC} and up in Quebec. Outside ${YOUNGER_PLACES}, it's for people ${ADULT_AGE} and up.`,
-    short: "Short, good games for the bus, the couch or your break. Watch a few seconds first. Play the ones you like. Five minutes or an hour, and stop any time.",
+    short:
+      "Short, good games for the bus, the couch or your break. Watch a few seconds first. Play the ones you like. Five minutes or an hour, and stop any time.",
     /** The sentence from `looks` comes before `getsIn`. */
-    picky: "Why we're picky", getsIn: "Only the good ones go out. Getting in means something.",
+    picky: "Why we're picky",
+    getsIn: "Only the good ones go out. Getting in means something.",
     who: "Who makes the games",
-    makers: "Makers do. They keep their games. From launch, they get paid when people play. Ruken is making eight games of its own too. When they're out, they're free forever, with no sign-in, and they take nothing from the makers' pool.",
+    makers:
+      "Makers do. They keep their games. From launch, they get paid when people play. Ruken is making eight games of its own too. When they're out, they're free forever, with no sign-in, and they take nothing from the makers' pool.",
     forMakers: "For makers",
     never: "What we never do",
     // Help says these four in the same words.
@@ -34,16 +41,21 @@ export const words = {
     ],
     open: "Built in the open.",
     code: "Most of Ruken's code is on GitHub for anyone to read. The parts that pick what's in your feed and stop cheats stay private.",
-    seeCode: "See the code on GitHub", github: "https://github.com/RukenApp/Ruken",
+    seeCode: "See the code on GitHub",
+    github: "https://github.com/RukenApp/Ruken",
     close: "See for yourself.",
   },
   news: {
-    title: "News - Ruken", headline: "News", intro: "What's new on Ruken.",
+    title: "News - Ruken",
+    headline: "News",
+    intro: "What's new on Ruken.",
     postTitle: (name: string) => `${name} - Ruken`,
     /** `main` is what each post's blue button says, and `more` its last link. posts.ts says where both go. */
     posts: {
       friends: {
-        title: "Your own page, and friends", line: "Follow someone who follows you back and you're friends.", main: "Make your page",
+        title: "Your own page, and friends",
+        line: "Follow someone who follows you back and you're friends.",
+        main: "Make your page",
         text: [
           "Everyone on Ruken now has a page, with your name, a picture and one line about you. You can take yours down any time.",
           "If you're under 18, your page is for friends only. Others see just your name, address, counts and Follow. Nobody else, even a friend, sees your picture.",
@@ -52,7 +64,10 @@ export const words = {
         ],
       },
       open: {
-        title: "Ruken is open", line: "Quick, fun games in your browser, and a person plays every one before it goes out.", main: "See the games", more: "How we choose",
+        title: "Ruken is open",
+        line: "Quick, fun games in your browser, and a person plays every one before it goes out.",
+        main: "See the games",
+        more: "How we choose",
         text: [
           "Ruken is open at ruken.io. It's a place to find quick, fun games and play them right in your browser, on your phone, tablet or computer.",
           `${plays} There are no ads, and there's nothing to download.`,
@@ -61,7 +76,10 @@ export const words = {
         ],
       },
       studio: {
-        title: "Send your game in from Studio", line: "Add your game step by step, try it, then send it for a check.", main: "Send your game in", more: "Read the maker guide",
+        title: "Send your game in from Studio",
+        line: "Add your game step by step, try it, then send it for a check.",
+        main: "Send your game in",
+        more: "Read the maker guide",
         text: [
           "Makers can now send a game in from Studio. It asks one thing at a time: your game's name, its files on GitHub, clips of it being played, and what's in it.",
           "You can try your game first, then press Send for a check. Nothing goes out until a person has played it. If something needs fixing, the note says what.",
@@ -70,8 +88,11 @@ export const words = {
     },
   },
   press: {
-    title: "Press kit - Ruken", headline: "Press kit", intro: "Our name, colours and screens, ready to use.",
-    short: "Ruken in one paragraph", copy: "Copy this",
+    title: "Press kit - Ruken",
+    headline: "Press kit",
+    intro: "Our name, colours and screens, ready to use.",
+    short: "Ruken in one paragraph",
+    copy: "Copy this",
     paragraph: `Ruken is a website for quick, fun games. You find a game and play it right in your browser, on a phone, tablet or computer. ${plays} There are no ads. Ruken is free until launch, and then costs $9.99 a month. From then on, half of every membership goes to the people who make the games, after tax and payment fees. Ruken is making eight games of its own too. When they're out, they're free forever, with no sign-in.`,
     know: "Good to know",
     facts: {
@@ -90,8 +111,16 @@ export const words = {
     },
     colours: "Colours",
     /** By their names in src/lib/ui/tokens.css, which has their codes. */
-    named: { felt: "Deep Slate Green", "felt-raised": "Dusky Green", pay: "Blue", "pay-light": "Pale King's Blue", sage: "Glaucous Green", chalk: "White" },
-    screens: "Screens", taken: "Taken on ruken.io on December 22, 2026",
+    named: {
+      felt: "Deep Slate Green",
+      "felt-raised": "Dusky Green",
+      pay: "Blue",
+      "pay-light": "Pale King's Blue",
+      sage: "Glaucous Green",
+      chalk: "White",
+    },
+    screens: "Screens",
+    taken: "Taken on ruken.io on December 22, 2026",
     computer: { line: "The feed, on a computer", alt: "The feed on a computer, showing Floor Fifty" },
     phone: { line: "The feed, on a phone", alt: "The feed on a phone, showing Floor Fifty" },
   },

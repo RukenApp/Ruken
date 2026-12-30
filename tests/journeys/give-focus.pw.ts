@@ -9,7 +9,9 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
  *  every change, which hides that, so this is a journey. */
 async function openWithStylesOnTheWay(page: Page, path: string) {
   await openApp(page, path);
-  await page.route("**/on-its-way.css", () => { /* It never comes. */ });
+  await page.route("**/on-its-way.css", () => {
+    /* It never comes. */
+  });
   const asked = page.waitForRequest("**/on-its-way.css");
   await page.evaluate(() => {
     document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: "/on-its-way.css" }));
@@ -28,7 +30,9 @@ test("a card gives the focus back to the button that opened it while styles are 
   await expect(more).toBeFocused();
 });
 
-test("a card over the picture viewer, then the viewer, give the focus back while styles are on their way", async ({ page }) => {
+test("a card over the picture viewer, then the viewer, give the focus back while styles are on their way", async ({
+  page,
+}) => {
   await openWithStylesOnTheWay(page, "/g/test-orbit-hop");
   const opener = page.getByRole("button", { name: /^Picture / }).first();
   await opener.focus();

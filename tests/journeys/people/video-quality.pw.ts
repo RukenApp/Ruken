@@ -36,7 +36,9 @@ test("the choice is kept on this device", async ({ page }, info) => {
     await expect(best).toBeChecked();
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await expect(row).toContainText("Best");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("Save data plays the small size", async ({ page }, info) => {
@@ -64,12 +66,17 @@ test("Save data plays the small size", async ({ page }, info) => {
     await openApp(page, "/g/test-orbit-hop");
     await expect(page.locator(".gallery > div video").first()).toHaveAttribute("src", /\/240\.mp4$/);
     await checkAxe(page);
-    await page.getByRole("button", { name: /^Video / }).last().click();
+    await page
+      .getByRole("button", { name: /^Video / })
+      .last()
+      .click();
     const viewer = page.getByRole("dialog", { name: "Pictures and videos" });
     await waitForState(viewer, "video");
     await expect(viewer.locator("video")).toHaveAttribute("src", /\/240\.mp4$/);
     await checkAxe(page);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("the pad can pick Save data for a visit with storage disabled", async ({ page }, info) => {
@@ -77,13 +84,17 @@ test("the pad can pick Save data for a visit with storage disabled", async ({ pa
   try {
     await plugInPad(page);
     await page.addInitScript(() => {
-      Object.defineProperty(window, "localStorage", { get() { throw new DOMException("Blocked", "SecurityError"); } });
+      Object.defineProperty(window, "localStorage", {
+        get() {
+          throw new DOMException("Blocked", "SecurityError");
+        },
+      });
     });
     await openApp(page, "/settings/video");
     const card = page.locator("[data-quality]");
     await waitForState(card, "rest");
     const auto = page.getByRole("radio", { name: /^Auto/ });
-    for (let i = 0; i < 6 && !await auto.evaluate(el => el === document.activeElement); i++)
+    for (let i = 0; i < 6 && !(await auto.evaluate(el => el === document.activeElement)); i++)
       await pressPad(page, PAD.down);
     await expect(auto).toBeFocused();
     await pressPad(page, PAD.down);
@@ -93,5 +104,7 @@ test("the pad can pick Save data for a visit with storage disabled", async ({ pa
     const current = page.locator("[data-current=true]");
     await waitForState(current.locator(".clip"), "playing");
     await expect(current.locator("video")).toHaveAttribute("src", /\/240\.mp4$/);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

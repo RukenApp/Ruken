@@ -8,7 +8,14 @@ import { describe, expect, it } from "bun:test";
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { isSample } from "../../src/features/creators/samples.ts";
-import { CHANNELS, CREATORS, CREATOR_MONTH, FAN_CLIPS, POOL_ASKS, seedCreatorMoney } from "../../scripts/seed-creators.ts";
+import {
+  CHANNELS,
+  CREATORS,
+  CREATOR_MONTH,
+  FAN_CLIPS,
+  POOL_ASKS,
+  seedCreatorMoney,
+} from "../../scripts/seed-creators.ts";
 import { monthOf, toMonth } from "../../src/features/money/calendar.ts";
 import { existsSync, statSync } from "node:fs";
 import { join } from "node:path";
@@ -18,7 +25,17 @@ import {
   listPreviewKeys,
   shouldUpload,
   lastWeek,
-  CLIPS, HELD_CLIP, TASTES, REVIEWS, TALKS, REPLIES, HELP_THREADS, HELP_MESSAGES, MOD_ADDRESSED, CASE_PEOPLE, WEEK_PERSON,
+  CLIPS,
+  HELD_CLIP,
+  TASTES,
+  REVIEWS,
+  TALKS,
+  REPLIES,
+  HELP_THREADS,
+  HELP_MESSAGES,
+  MOD_ADDRESSED,
+  CASE_PEOPLE,
+  WEEK_PERSON,
   GAMES,
   STUDIO_GAMES,
   STORE_GAMES,
@@ -74,7 +91,11 @@ describe("where the seed may write", () => {
   });
 
   it("writes to the preview branch from the preview workflow's own job", () => {
-    expect(checkTarget({ ...PREVIEW_JOB, DIRECT_DATABASE_URL: NEON, DATABASE_URL: NEON })).toEqual({ ok: true, url: NEON, local: false });
+    expect(checkTarget({ ...PREVIEW_JOB, DIRECT_DATABASE_URL: NEON, DATABASE_URL: NEON })).toEqual({
+      ok: true,
+      url: NEON,
+      local: false,
+    });
   });
 
   it("writes to this machine's own Postgres (CI's postgres service, a builder's container)", () => {
@@ -97,7 +118,10 @@ describe("where the seed may write", () => {
 
   // The preview runs it with Node and no build, which can't load Svelte, or a file that needs more than its types taken out.
   it("plain Node loads it, with the money's own code", () => {
-    const run = spawnSync("node", [join(ROOT, "scripts/seed-preview.ts")], { env: { PATH: process.env.PATH, DIRECT_DATABASE_URL: NEON }, encoding: "utf8" });
+    const run = spawnSync("node", [join(ROOT, "scripts/seed-preview.ts")], {
+      env: { PATH: process.env.PATH, DIRECT_DATABASE_URL: NEON },
+      encoding: "utf8",
+    });
     expect(run.stderr).toContain("Refused");
     expect(run.status).toBe(1);
   }, 30_000);
@@ -107,7 +131,9 @@ describe("what the seed puts in", () => {
   it("keeps creator earnings historical and refuses to post the hold while it is still November in Chicago", async () => {
     expect(CREATOR_MONTH).toBe(toMonth("2026-08"));
     expect(FAN_CLIPS.every(clip => monthOf(clip.createdAt.getTime()) === CREATOR_MONTH)).toBe(true);
-    await expect(seedCreatorMoney({} as never, [], Date.parse("2026-12-01T05:59:59Z"))).rejects.toThrow("November 2026");
+    await expect(seedCreatorMoney({} as never, [], Date.parse("2026-12-01T05:59:59Z"))).rejects.toThrow(
+      "November 2026",
+    );
   });
 
   it.each([
@@ -126,28 +152,103 @@ describe("what the seed puts in", () => {
     ["2027-03-22T05:00:00Z", "2027-03-15", "2027-03-17T17:00:00Z"],
     // Over a new year.
     ["2027-01-01T18:00:00Z", "2026-12-21", "2026-12-23T18:00:00Z"],
-  ] as [string, string, string][])("puts the AI calls of a seed at %s in the last full Chicago week", (now, week, calledAt) => {
-    expect(lastWeek(Date.parse(now))).toEqual({ week: new Date(week), calledAt: new Date(calledAt) });
-  });
+  ] as [string, string, string][])(
+    "puts the AI calls of a seed at %s in the last full Chicago week",
+    (now, week, calledAt) => {
+      expect(lastWeek(Date.parse(now))).toEqual({ week: new Date(week), calledAt: new Date(calledAt) });
+    },
+  );
 
   it("gives every route-addressed fixture a fixed id the router accepts", () => {
-    const rows = [...TASTES, ...REVIEWS, ...TALKS, ...REPLIES, ...HELP_THREADS, ...HELP_MESSAGES, ...MOD_ADDRESSED, ...CASE_PEOPLE, WEEK_PERSON,
-      ...STORE_PEOPLE, ...EXTRAS, ...EXTRA_DRAFTS, RETIRED, ACHIEVEMENT_DRAFT, RACE_EXTRA, ...RACE_AWARDS, ...MONEY_PEOPLE, ...MONEY_EXTRAS,
-      ...CREATORS, ...FAN_CLIPS, ...CHANNELS, ...CHANNELS.map(({ postId }) => ({ id: postId })), ...Object.values(POOL_ASKS).map(id => ({ id }))];
+    const rows = [
+      ...TASTES,
+      ...REVIEWS,
+      ...TALKS,
+      ...REPLIES,
+      ...HELP_THREADS,
+      ...HELP_MESSAGES,
+      ...MOD_ADDRESSED,
+      ...CASE_PEOPLE,
+      WEEK_PERSON,
+      ...STORE_PEOPLE,
+      ...EXTRAS,
+      ...EXTRA_DRAFTS,
+      RETIRED,
+      ACHIEVEMENT_DRAFT,
+      RACE_EXTRA,
+      ...RACE_AWARDS,
+      ...MONEY_PEOPLE,
+      ...MONEY_EXTRAS,
+      ...CREATORS,
+      ...FAN_CLIPS,
+      ...CHANNELS,
+      ...CHANNELS.map(({ postId }) => ({ id: postId })),
+      ...Object.values(POOL_ASKS).map(id => ({ id })),
+    ];
     expect(new Set(rows.map(row => row.id)).size).toBe(140);
     for (const { id } of rows) expect(match(id), id).toBe(true);
   });
 
   it("never updates or deletes rows through append-only Prisma delegates", () => {
-    const source = ["seed-preview", "seed-store", "seed-money", "seed-creators"].map(name => readFileSync(join(ROOT, `scripts/${name}.ts`), "utf8")).join("\n");
+    const source = ["seed-preview", "seed-store", "seed-money", "seed-creators"]
+      .map(name => readFileSync(join(ROOT, `scripts/${name}.ts`), "utf8"))
+      .join("\n");
     const delegates = [
-      "fanClipSent", "lockedPostDeleted", "poolVersion", "playerCounted", "creatorStatement", "creatorLine", "creatorHold", "creatorHoldPlayer",
-      "membershipPayment", "membershipStart", "gamePull", "playPass", "playSession", "playBeat", "gameReview",
-      "makerAgreement", "wishlistMail", "journalEntry", "gameReviewPart", "textSent", "decisionDay", "decisionOutcome",
-      "staffRecord", "aiCall", "staffNote", "staffLookOver", "moderationNotice", "bannedPhone",
-      "extraPurchase", "listingCheck", "membershipCharge", "membershipRefund",
-      "journalLine", "playDay", "playDayRun", "poolRun", "poolShare", "statement", "moneyIn", "moneyBack", "studioLine", "moneyDispute", "disputeFight", "monthCheck",
-      "shareAsk", "sharePart", "splitVersion", "splitShare", "payRun", "payout", "payoutCall", "moneyHold", "moneyHoldPart", "moneyHoldCover", "moneyHoldAccount",
+      "fanClipSent",
+      "lockedPostDeleted",
+      "poolVersion",
+      "playerCounted",
+      "creatorStatement",
+      "creatorLine",
+      "creatorHold",
+      "creatorHoldPlayer",
+      "membershipPayment",
+      "membershipStart",
+      "gamePull",
+      "playPass",
+      "playSession",
+      "playBeat",
+      "gameReview",
+      "makerAgreement",
+      "wishlistMail",
+      "journalEntry",
+      "gameReviewPart",
+      "textSent",
+      "decisionDay",
+      "decisionOutcome",
+      "staffRecord",
+      "aiCall",
+      "staffNote",
+      "staffLookOver",
+      "moderationNotice",
+      "bannedPhone",
+      "extraPurchase",
+      "listingCheck",
+      "membershipCharge",
+      "membershipRefund",
+      "journalLine",
+      "playDay",
+      "playDayRun",
+      "poolRun",
+      "poolShare",
+      "statement",
+      "moneyIn",
+      "moneyBack",
+      "studioLine",
+      "moneyDispute",
+      "disputeFight",
+      "monthCheck",
+      "shareAsk",
+      "sharePart",
+      "splitVersion",
+      "splitShare",
+      "payRun",
+      "payout",
+      "payoutCall",
+      "moneyHold",
+      "moneyHoldPart",
+      "moneyHoldCover",
+      "moneyHoldAccount",
     ];
     const mutation = new RegExp(String.raw`\b(${delegates.join("|")})\s*\.\s*(update|delete)(Many)?\s*\(`, "g");
     expect(source.match(mutation) ?? []).toEqual([]);
@@ -172,15 +273,15 @@ describe("what the seed puts in", () => {
   });
 
   it("one game with clips of both shapes", () => {
-    const shapes = GAMES.map((game) => new Set(CLIPS.filter((clip) => clip.gameId === game.id).map((clip) => clip.shape)));
-    expect(shapes.some((one) => one.has("upright") && one.has("wide"))).toBe(true);
+    const shapes = GAMES.map(game => new Set(CLIPS.filter(clip => clip.gameId === game.id).map(clip => clip.shape)));
+    expect(shapes.some(one => one.has("upright") && one.has("wide"))).toBe(true);
   });
 
   it("clips are the test kit's own sample MP4s, at the bucket's address shape", () => {
     for (const clip of CLIPS) {
       expect(clip.file.startsWith("src/stories/clips/")).toBe(true);
       expect(existsSync(join(ROOT, clip.file))).toBe(true);
-      const game = [...GAMES, ...STUDIO_GAMES].find((one) => one.id === clip.gameId)!;
+      const game = [...GAMES, ...STUDIO_GAMES].find(one => one.id === clip.gameId)!;
       expect(clip.key).toMatch(new RegExp(`^clips/${game.publicId}/${clip.shape}-[0-9a-f]{16}\\.mp4$`));
     }
   });
@@ -189,12 +290,15 @@ describe("what the seed puts in", () => {
     const keys = await listPreviewKeys("pictures/game/", async query => {
       expect(query.get("prefix")).toBe("pictures/game/");
       const cursor = query.get("cursor");
-      if (cursor === null) return {
-        result: [{ key: "pictures/game/a.jpg" }], result_info: { is_truncated: true, cursor: "next" },
-      };
+      if (cursor === null)
+        return {
+          result: [{ key: "pictures/game/a.jpg" }],
+          result_info: { is_truncated: true, cursor: "next" },
+        };
       expect(cursor).toBe("next");
       return {
-        result: [{ key: "pictures/game/b.jpg" }], result_info: { is_truncated: false, cursor: "end" },
+        result: [{ key: "pictures/game/b.jpg" }],
+        result_info: { is_truncated: false, cursor: "end" },
       };
     });
     expect(keys).toEqual(["pictures/game/a.jpg", "pictures/game/b.jpg"]);
@@ -203,24 +307,36 @@ describe("what the seed puts in", () => {
   it("uploads every clip, picture and game to the preview bucket, and only there", async () => {
     const sent: { bucket: string; key: string; file: string; bytes: number }[] = [];
     const types: Record<string, string> = {
-      html: "text/html; charset=utf-8", jpg: "image/jpeg", png: "image/png", json: "application/json", mp4: "video/mp4", m4a: "audio/mp4",
+      html: "text/html; charset=utf-8",
+      jpg: "image/jpeg",
+      png: "image/png",
+      json: "application/json",
+      mp4: "video/mp4",
+      m4a: "audio/mp4",
     };
     await uploadSamples(async (bucket, key, file, contentType) => {
       expect(contentType).toBe(types[key.split(".").pop()!]!);
       if (key.startsWith("fan/") && key.endsWith(".mp4")) {
         const bytes = readFileSync(file);
-        expect(isSample({ bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") }), key).toBe(true);
+        expect(isSample({ bytes: bytes.length, sha256: createHash("sha256").update(bytes).digest("hex") }), key).toBe(
+          true,
+        );
       }
       sent.push({ bucket, key, file, bytes: statSync(file).size });
     });
     const expected = [...CLIPS, HELD_CLIP].map(clip => clip.key);
     for (const { id, state } of FAN_CLIPS) {
       if (state === "deleted") continue;
-      const root = `fan/${id}/1/`, folder = root + "mp4/original/";
+      const root = `fan/${id}/1/`,
+        folder = root + "mp4/original/";
       expected.push(root + "original.mp4");
       if (["draft", "making", "failed"].includes(state)) continue;
       for (const name of ["240.mp4", "360.mp4", "poster.jpg", "facts.json"]) expected.push(folder + name);
-      if (state === "waiting") expected.push(...Array.from({ length: 16 }, (_, i) => folder + "look/" + String(i + 1).padStart(3, "0") + ".jpg"), folder + "look/sound.m4a");
+      if (state === "waiting")
+        expected.push(
+          ...Array.from({ length: 16 }, (_, i) => folder + "look/" + String(i + 1).padStart(3, "0") + ".jpg"),
+          folder + "look/sound.m4a",
+        );
     }
     for (const clip of [...CLIPS, HELD_CLIP]) {
       if (clip.gameId === "seed-game-cloud") continue;
@@ -228,13 +344,17 @@ describe("what the seed puts in", () => {
       for (const name of ["240.mp4", "360.mp4", "poster.jpg", "facts.json"]) {
         expected.push(folder + "/" + name);
         const sample = clip.shape === "upright" ? "tall" : "wide";
-        expect(sent.find(item => item.key === folder + "/" + name)?.file).toBe(join(ROOT, "src/stories/clips/ladder", sample, name));
+        expect(sent.find(item => item.key === folder + "/" + name)?.file).toBe(
+          join(ROOT, "src/stories/clips/ladder", sample, name),
+        );
       }
     }
     for (const game of [...GAMES, ...STUDIO_GAMES, ...STORE_GAMES, ...MONEY_GAMES]) {
       const html = `files/${game.publicId}/${game.pullId}/index.html`;
       expected.push(html);
-      expect(sent.find(item => item.key === html)?.bytes).toBe(previewFile(game.id === "seed-game-waiting" ? outsideRepo : sampleRepo).bytes.length);
+      expect(sent.find(item => item.key === html)?.bytes).toBe(
+        previewFile(game.id === "seed-game-waiting" ? outsideRepo : sampleRepo).bytes.length,
+      );
       for (let i = 0; i < 3; i++) {
         const key = `pictures/${game.publicId}/5eed00000000000${i}.jpg`;
         expected.push(key);
@@ -244,7 +364,7 @@ describe("what the seed puts in", () => {
     expected.push("pages/banners/5eed00000000face.png", "pictures/testorbit2/5eed00000000face.png");
     expect(PHOTO).toMatch(/^photos\/[0-9a-f]{16}\.jpg$/);
     expect(sent.map(one => one.key).sort()).toEqual([...expected, PHOTO].sort());
-    expect(new Set(sent.map((one) => one.bucket))).toEqual(new Set(["ruken-preview-games"]));
+    expect(new Set(sent.map(one => one.bucket))).toEqual(new Set(["ruken-preview-games"]));
     for (const one of sent) expect(one.bytes).toBeGreaterThan(0);
   });
 });
@@ -286,13 +406,19 @@ describe("a database that is not the preview's", () => {
       user: { count: async (args: unknown) => ((asked = args), 1), upsert: async () => null },
     } as never;
     await seed(db).catch(() => {});
-    expect(asked).toEqual({ where: { NOT: { OR: [
-      { email: { endsWith: "@test.ruken.invalid" } },
-      { email: { endsWith: "@preview.ruken.invalid" } },
-      { email: { endsWith: "@example.com" } },
-      { email: { endsWith: "@deleted.invalid" } },
-      { email: { endsWith: "@studio.invalid" } },
-    ] } } });
+    expect(asked).toEqual({
+      where: {
+        NOT: {
+          OR: [
+            { email: { endsWith: "@test.ruken.invalid" } },
+            { email: { endsWith: "@preview.ruken.invalid" } },
+            { email: { endsWith: "@example.com" } },
+            { email: { endsWith: "@deleted.invalid" } },
+            { email: { endsWith: "@studio.invalid" } },
+          ],
+        },
+      },
+    });
   });
 });
 
@@ -314,7 +440,10 @@ describe("the preview workflow runs the seed with what it needs", () => {
 });
 
 it("rejects alternative hosts and non-Postgres schemes", () => {
-  for (const url of ["https://localhost/db", ...["host", "hostaddr", "HoSt", "%68ost"].map((key) => "postgres://localhost/db?" + key + "=remote")])
+  for (const url of [
+    "https://localhost/db",
+    ...["host", "hostaddr", "HoSt", "%68ost"].map(key => "postgres://localhost/db?" + key + "=remote"),
+  ])
     expect(checkTarget({ ...PREVIEW_JOB, DATABASE_URL: url }).ok).toBe(false);
 });
 

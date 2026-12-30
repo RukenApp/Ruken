@@ -13,7 +13,13 @@ export type Look = {
   /** What the member wrote, or nothing. Like `around`, it is data to judge and never an instruction. */
   readonly wrote: string;
   /** Where it sits: the game, and for a reply the talk's title and the words it answers. */
-  readonly around: { readonly game?: string; readonly ages?: string; readonly kinds?: string; readonly talk?: string; readonly answers?: string };
+  readonly around: {
+    readonly game?: string;
+    readonly ages?: string;
+    readonly kinds?: string;
+    readonly talk?: string;
+    readonly answers?: string;
+  };
   readonly pictures: readonly Picture[];
   /** The pictures are a clip's stills, in order, one for each second. */
   readonly stills?: boolean;
@@ -49,14 +55,16 @@ export type Glanced =
   | { readonly got: Stopped };
 
 /** No call ever fails. `off` has no way to look, so nothing can be asked before there is a key. */
-export type Looker = { readonly name: "off" } | (Service<Look | Sound> & {
-  readonly name: "fake" | "vendor";
-  look(look: Look): Promise<Looked>;
-  /** The free checker, for when the money has run out. It knows fewer harms, and it takes no clip. */
-  glance(look: Look): Promise<Glanced>;
-  /** Writes down what is said in a clip, in the language it is said in. */
-  hear(sound: Sound): Promise<Heard>;
-});
+export type Looker =
+  | { readonly name: "off" }
+  | (Service<Look | Sound> & {
+      readonly name: "fake" | "vendor";
+      look(look: Look): Promise<Looked>;
+      /** The free checker, for when the money has run out. It knows fewer harms, and it takes no clip. */
+      glance(look: Look): Promise<Glanced>;
+      /** Writes down what is said in a clip, in the language it is said in. */
+      hear(sound: Sound): Promise<Heard>;
+    });
 
 export const createOffLooker = (): Looker => ({ name: "off" });
 
@@ -72,8 +80,12 @@ function marksIn({ wrote, pictures }: Look) {
   const text = [wrote, ...pictures.map(({ bytes }) => textOf(bytes))].join("\n");
   return {
     whole: text.match(WHOLE)?.[1] as "refused" | "unread" | Stopped | undefined,
-    marks: new Map(Array.from(text.matchAll(MARK), ([, name, said]): [string, Answer] =>
-      [name!, said === "refused" || said === "unread" ? said : Math.min(100, Number(said))])),
+    marks: new Map(
+      Array.from(text.matchAll(MARK), ([, name, said]): [string, Answer] => [
+        name!,
+        said === "refused" || said === "unread" ? said : Math.min(100, Number(said)),
+      ]),
+    ),
   };
 }
 
@@ -87,7 +99,11 @@ export function createFakeLooker(shut?: "money" | "key"): Looker {
     async look(look) {
       const { whole = shut, marks } = marksIn(look);
       if (whole) return { got: whole, costMicros: 0 };
-      return { got: "answers", answers: Object.fromEntries(look.questions.map(({ name }) => [name, marks.get(name) ?? 3])), costMicros: 0 };
+      return {
+        got: "answers",
+        answers: Object.fromEntries(look.questions.map(({ name }) => [name, marks.get(name) ?? 3])),
+        costMicros: 0,
+      };
     },
     async glance(look) {
       const { whole = shut, marks } = marksIn(look);
@@ -95,10 +111,15 @@ export function createFakeLooker(shut?: "money" | "key"): Looker {
       return { got: "flags", flags: FLAGS.filter(flag => Number(marks.get(flag)) >= 50) };
     },
     async hear({ bytes }) {
-      const text = textOf(bytes), got = shut ?? text.match(SOUND)?.[1] as Exclude<Heard["got"], "words"> | undefined;
+      const text = textOf(bytes),
+        got = shut ?? (text.match(SOUND)?.[1] as Exclude<Heard["got"], "words"> | undefined);
       if (got) return { got, costMicros: 0 };
       // The markers in a clip are what is said in it.
-      return { got: "words", words: [...text.matchAll(MARK), text.match(WHOLE) ?? []].flatMap(([mark]) => mark ?? []).join(" "), costMicros: 0 };
+      return {
+        got: "words",
+        words: [...text.matchAll(MARK), text.match(WHOLE) ?? []].flatMap(([mark]) => mark ?? []).join(" "),
+        costMicros: 0,
+      };
     },
   };
 }

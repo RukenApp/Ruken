@@ -1,7 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import { tarGz } from "../../support/tar.ts";
 import {
-  PHOTO_KEY, recordLadder, LADDER_RETRY_MS,
+  PHOTO_KEY,
+  recordLadder,
+  LADDER_RETRY_MS,
   LADDER_TRIES,
   clipLook,
   clipsToEncode,
@@ -42,7 +44,8 @@ const LADDER = {
 };
 
 describe("a fan clip on the line", () => {
-  const key = "fan/abcdefghijklmnopqrstuvwx/2/original.mov", folder = ladderFolderOf(key);
+  const key = "fan/abcdefghijklmnopqrstuvwx/2/original.mov",
+    folder = ladderFolderOf(key);
   const pieces = { ...LADDER, "facts.json": JSON.stringify({ ...FACTS, durationMs: 15_000 }), "look/001.jpg": "first" };
   const filesForFan = async () => {
     const files = new MemoryFileStore();
@@ -53,11 +56,16 @@ describe("a fan clip on the line", () => {
   test("only its own route can serve a size, and a late alarm leaves it alone after the original goes", async () => {
     const files = await filesForFan();
     expect(isFanClipKey(key)).toBe(true);
-    for (const wrong of [key.replace("/2/", "/0/"), key.replace("/2/", "/../"), key + ".txt", CLIP]) expect(isFanClipKey(wrong)).toBe(false);
+    for (const wrong of [key.replace("/2/", "/0/"), key.replace("/2/", "/../"), key + ".txt", CLIP])
+      expect(isFanClipKey(wrong)).toBe(false);
     expect(isLadderKey(folder + "240.mp4")).toBe(false);
     const deps = { files, now: () => NOW, encode: () => tarOf({ ...pieces, "a.mp4": "no", "look/no.jpg": "no" }) };
     expect(await makeFanLadder(deps, key)).toBe("done");
-    expect((await files.list(folder)).sort()).toEqual(Object.keys(pieces).map(name => folder + name).sort());
+    expect((await files.list(folder)).sort()).toEqual(
+      Object.keys(pieces)
+        .map(name => folder + name)
+        .sort(),
+    );
     expect(await fanFacts(files, key)).toMatchObject({ tries: 1, durationMs: 15_000 });
     expect((await clipLook(files, key))?.stills).toHaveLength(1);
     await files.delete(key);
@@ -72,13 +80,20 @@ describe("a fan clip on the line", () => {
 
   test.each(["look/001.jpg", "look/sound.m4a"])("a missing %s leaves no facts mark", async missing => {
     const files = await filesForFan();
-    const encode = () => tarOf({ ...pieces, "facts.json": JSON.stringify({ ...FACTS, durationMs: 15_000, hasAudio: true }), "look/sound.m4a": "voice", [missing]: "" });
+    const encode = () =>
+      tarOf({
+        ...pieces,
+        "facts.json": JSON.stringify({ ...FACTS, durationMs: 15_000, hasAudio: true }),
+        "look/sound.m4a": "voice",
+        [missing]: "",
+      });
     expect(await makeFanLadder({ files, now: () => NOW, encode }, key)).toBe("retry");
     expect(await files.list(folder)).toEqual([failedMarkOf(key)]);
   });
 
   test("a partial tar leaves only its try, and the next complete one publishes once", async () => {
-    const files = await filesForFan(), deps = { files, now: () => NOW };
+    const files = await filesForFan(),
+      deps = { files, now: () => NOW };
     const encode = () => tarOf({ ...pieces, "360.mp4": "" });
     expect(await makeFanLadder({ ...deps, encode }, key)).toBe("retry");
     expect(await files.list(folder)).toEqual([failedMarkOf(key)]);
@@ -89,8 +104,14 @@ describe("a fan clip on the line", () => {
 
   test.each(["too_short", "too_long", "too_slow", "unreadable"])("%s is final on the first try", async why => {
     const files = await filesForFan();
-    const encode = encoderOver({ fetch: (async () => new Response(null, { status: 422, headers: { "x-refused": why } })) as unknown as typeof fetch },
-      "http://encoder", new AbortController().signal);
+    const encode = encoderOver(
+      {
+        fetch: (async () =>
+          new Response(null, { status: 422, headers: { "x-refused": why } })) as unknown as typeof fetch,
+      },
+      "http://encoder",
+      new AbortController().signal,
+    );
     for (let i = 0; i < 2; i++) expect(await makeFanLadder({ files, encode, now: () => NOW }, key)).toBe("done");
     expect(await failureOf(files, key)).toEqual({ tries: 1, at: NOW, why });
     expect(await files.list(folder)).toEqual([failedMarkOf(key)]);
@@ -100,7 +121,7 @@ describe("a fan clip on the line", () => {
 /** An encoder that answers LADDER and counts the bytes it was sent, with a hook run before it answers. */
 function encoderOf(before: () => Promise<void> = () => Promise.resolve()) {
   const sent: number[] = [];
-  const encode: Encoder = async (original) => {
+  const encode: Encoder = async original => {
     sent.push((await new Response(original).arrayBuffer()).byteLength);
     await before();
     return tarOf(LADDER);
@@ -129,7 +150,16 @@ describe("where a clip's ladder is kept", () => {
   test("only the five sizes and poster may be served", () => {
     for (const name of ["240.mp4", "360.mp4", "480.mp4", "720.mp4", "1080.mp4", "poster.jpg"])
       expect(isLadderKey(FOLDER + name)).toBe(true);
-    for (const name of ["facts.json", "failed", "999.mp4", "../240.mp4", "240/0.mp4", "main.m3u8", "look/001.jpg", "look/sound.m4a"])
+    for (const name of [
+      "facts.json",
+      "failed",
+      "999.mp4",
+      "../240.mp4",
+      "240/0.mp4",
+      "main.m3u8",
+      "look/001.jpg",
+      "look/sound.m4a",
+    ])
       expect(isLadderKey(FOLDER + name)).toBe(false);
     expect(isLadderKey(CLIP)).toBe(false);
     expect(isLadderKey(FOLDER.replace("upright", "sideways") + "240.mp4")).toBe(false);
@@ -137,8 +167,15 @@ describe("where a clip's ladder is kept", () => {
 
   test("only exact maker photo keys are public", () => {
     for (const ext of ["jpg", "png", "webp"]) expect(PHOTO_KEY.test("photos/0123456789abcdef." + ext)).toBe(true);
-    for (const name of ["0123456789abcdef.svg", "0123456789abcdef.html", "0123456789abcdef.png.exe",
-      "123456789abcdef.png", "0123456789ABCDEF.png", "x/0123456789abcdef.png", "0123456789abcdef0.png"])
+    for (const name of [
+      "0123456789abcdef.svg",
+      "0123456789abcdef.html",
+      "0123456789abcdef.png.exe",
+      "123456789abcdef.png",
+      "0123456789ABCDEF.png",
+      "x/0123456789abcdef.png",
+      "0123456789abcdef0.png",
+    ])
       expect(PHOTO_KEY.test("photos/" + name)).toBe(false);
   });
 });
@@ -146,7 +183,11 @@ describe("where a clip's ladder is kept", () => {
 test("records only a completed ladder against the original clip key", async () => {
   const files = await storeWithClip();
   const calls: unknown[] = [];
-  const repo = { async updateGameClip(key: string, data: unknown) { calls.push([key, data]); } };
+  const repo = {
+    async updateGameClip(key: string, data: unknown) {
+      calls.push([key, data]);
+    },
+  };
   await recordLadder(repo, files, CLIP);
   expect(calls).toEqual([]);
   await makeLadder({ files, encode: encoderOf().encode, now: () => NOW }, CLIP);
@@ -162,8 +203,7 @@ describe("encoding a clip", () => {
     expect(await makeLadder({ files, encode, now: () => NOW }, CLIP)).toBe("made");
 
     expect(sent).toEqual([VIDEO.length]);
-    for (const [name, content] of Object.entries(LADDER))
-      expect(await textOf(files, `${FOLDER}${name}`)).toBe(content);
+    for (const [name, content] of Object.entries(LADDER)) expect(await textOf(files, `${FOLDER}${name}`)).toBe(content);
     expect(files.keys().at(-1)).toBe(factsKeyOf(CLIP));
   });
 
@@ -184,7 +224,7 @@ describe("encoding a clip", () => {
 
     expect(await makeLadder({ files, encode, now: () => NOW }, CLIP)).toBe("made");
 
-    expect(files.keys().filter((key) => !key.startsWith(FOLDER) && key !== CLIP)).toEqual([]);
+    expect(files.keys().filter(key => !key.startsWith(FOLDER) && key !== CLIP)).toEqual([]);
     expect(await files.head(`${FOLDER}240/run.sh`)).toBeNull();
   });
 
@@ -243,7 +283,7 @@ describe("removing a clip's ladder", () => {
     await makeLadder({ files, encode: encoderOf().encode, now: () => NOW }, CLIP);
     const deleted: string[] = [];
     const remove = files.delete.bind(files);
-    files.delete = (key) => (deleted.push(key), remove(key));
+    files.delete = key => (deleted.push(key), remove(key));
 
     await deleteLadderOf(files, CLIP);
 
@@ -315,17 +355,28 @@ test("an incomplete tar cannot publish facts even when they arrive first", async
 });
 
 describe("what our AI looks at in a clip", () => {
-  const SILENT = { "look/002.jpg": "second", "look/001.jpg": "first" }, LOOK = { ...SILENT, "look/sound.m4a": "words" };
+  const SILENT = { "look/002.jpg": "second", "look/001.jpg": "first" },
+    LOOK = { ...SILENT, "look/sound.m4a": "words" };
   const made = async (facts: Partial<typeof FACTS>, look: Record<string, string>, wanted = true) => {
-    const files = await storeWithClip(), encode: Encoder = () => tarOf({ ...LADDER, ...look, "facts.json": JSON.stringify({ ...FACTS, ...facts }) });
+    const files = await storeWithClip(),
+      encode: Encoder = () => tarOf({ ...LADDER, ...look, "facts.json": JSON.stringify({ ...FACTS, ...facts }) });
     expect(await makeLadder({ files, encode, now: () => NOW, look: wanted }, CLIP)).toBe("made");
     return files;
   };
   const read = async (files: MemoryFileStore) => {
-    const look = await clipLook(files, CLIP), text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
-    return look && { stills: look.stills.map(({ bytes, contentType }) => [text(bytes), contentType]), sound: look.sound && [text(look.sound.bytes), look.sound.ms] };
+    const look = await clipLook(files, CLIP),
+      text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+    return (
+      look && {
+        stills: look.stills.map(({ bytes, contentType }) => [text(bytes), contentType]),
+        sound: look.sound && [text(look.sound.bytes), look.sound.ms],
+      }
+    );
   };
-  const stills = [["first", "image/jpeg"], ["second", "image/jpeg"]];
+  const stills = [
+    ["first", "image/jpeg"],
+    ["second", "image/jpeg"],
+  ];
 
   test("is kept in order beside the sizes, and goes alone or with them", async () => {
     const files = await made({ hasAudio: true }, LOOK);
@@ -341,10 +392,12 @@ describe("what our AI looks at in a clip", () => {
   test("is not kept unless it was asked for", async () => {
     expect(await (await made({}, LOOK, false)).list(lookFolderOf(CLIP))).toEqual([]);
     const asked: (string | null)[] = [];
-    const encode = encoderOver({ fetch: (async (_: unknown, init?: RequestInit) => {
-      asked.push(new Headers(init?.headers).get("x-look"));
-      return new Response("x");
-    }) as unknown as typeof fetch });
+    const encode = encoderOver({
+      fetch: (async (_: unknown, init?: RequestInit) => {
+        asked.push(new Headers(init?.headers).get("x-look"));
+        return new Response("x");
+      }) as unknown as typeof fetch,
+    });
     for (const look of [undefined, false, true]) await encode(new Blob(["x"]).stream(), look);
     expect(asked).toEqual([null, null, "1"]);
   });

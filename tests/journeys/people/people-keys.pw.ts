@@ -8,11 +8,11 @@ import { button, remove, target, top } from "./person.ts";
 async function block(page: Page, info: TestInfo, pad: boolean) {
   const account = await player(page, info, pad ? "759" : "758");
   if (pad) await plugInPad(page);
-  const press = () => pad ? pressPad(page, PAD.a) : page.keyboard.press("Enter");
+  const press = () => (pad ? pressPad(page, PAD.a) : page.keyboard.press("Enter"));
   async function reach(control: Locator, direction: number) {
     // While a card rises, its lower buttons are off the screen, so the pad's first press would land on one at its top.
     await pageHasSettled(page);
-    for (let i = 0; i < 9 && !await control.evaluate(el => el === document.activeElement); i++) {
+    for (let i = 0; i < 9 && !(await control.evaluate(el => el === document.activeElement)); i++) {
       if (pad) await pressPad(page, direction);
       else await page.keyboard.press(tabKey(page));
     }
@@ -29,7 +29,10 @@ async function block(page: Page, info: TestInfo, pad: boolean) {
     await reach(button(page, "Block"), PAD.up);
     await expect(top(page)).toHaveAttribute("data-relation", "blocked");
     await expect(more).toBeFocused();
-  } finally { await remove(page, "block"); await account.finish(); }
+  } finally {
+    await remove(page, "block");
+    await account.finish();
+  }
 }
 
 test("block works with keys alone", async ({ page }, info) => block(page, info, false));

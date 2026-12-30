@@ -54,7 +54,7 @@ export function isLadderKey(key: string): boolean {
 /** The clip that a size or a poster was made from. Its address doesn't say which type of file that was, so this is each it can be. */
 export function clipsBehind(ladderKey: string): string[] {
   const [clips, game, , name] = ladderKey.split("/");
-  return ["mp4", "webm", "mov"].map((type) => `${clips}/${game}/${name}.${type}`);
+  return ["mp4", "webm", "mov"].map(type => `${clips}/${game}/${name}.${type}`);
 }
 
 /** Removes a clip's ladder: the facts mark first, so nothing is served while the pieces go. */
@@ -98,8 +98,9 @@ const json = (value: unknown) => new TextEncoder().encode(JSON.stringify(value))
  * knows the last alarm died. Only the alarm can make that decision, never the hourly reader. */
 export async function makeFanLadder(deps: LadderDeps, key: string): Promise<"done" | "retry" | "busy"> {
   const { files } = deps;
-  if (!isFanClipKey(key) || await files.head(factsKeyOf(key)) || !await files.head(key)) return "done";
-  const mark = failedMarkOf(key), before = await failureOf(files, key);
+  if (!isFanClipKey(key) || (await files.head(factsKeyOf(key))) || !(await files.head(key))) return "done";
+  const mark = failedMarkOf(key),
+    before = await failureOf(files, key);
   const tries = (before?.tries ?? 0) + 1;
   // Discard a partial tar after a crash, without losing the count.
   const clear = async () => {
@@ -126,7 +127,7 @@ export async function makeFanLadder(deps: LadderDeps, key: string): Promise<"don
     const why = problem instanceof Refused ? problem.why : tries === LADDER_TRIES ? "ours" : undefined;
     if (why) await files.put(mark, json({ tries, at: deps.now(), why }));
     await clear();
-    if (!await files.head(key)) {
+    if (!(await files.head(key))) {
       await files.delete(mark);
       return "done";
     }
@@ -142,7 +143,7 @@ export async function makeLadder(deps: LadderDeps, clipKey: string, fanTry = 0):
   const { files } = deps;
   const fan = isFanClipKey(clipKey);
   if (!fan && !isClipKey(clipKey)) return "gone";
-  if (fan && await files.head(factsKeyOf(clipKey))) return "made";
+  if (fan && (await files.head(factsKeyOf(clipKey)))) return "made";
   const folder = ladderFolderOf(clipKey);
   try {
     const original = await files.get(clipKey);
@@ -152,7 +153,8 @@ export async function makeLadder(deps: LadderDeps, clipKey: string, fanTry = 0):
     }
     await files.delete(factsKeyOf(clipKey));
     let facts: Uint8Array | undefined;
-    let stills = 0, sound = false;
+    let stills = 0,
+      sound = false;
     const stored = new Set<string>();
     for await (const entry of tarEntries(await deps.encode(original.body, deps.look))) {
       const name = entry.path.replace(/^\.\//, "");
@@ -168,15 +170,16 @@ export async function makeLadder(deps: LadderDeps, clipKey: string, fanTry = 0):
       }
     }
     if (!facts) throw new Error("Missing ladder facts.");
-    const measured = parseFacts(facts), { sizes } = measured;
+    const measured = parseFacts(facts),
+      { sizes } = measured;
     if (fan) {
       if (measured.durationMs < FAN_CLIP.leastMs) throw new Refused("too_short");
       if (measured.durationMs > FAN_CLIP.mostMs) throw new Refused("too_long");
-      if (!stills || measured.hasAudio && !sound) throw new Error("Incomplete ladder.");
+      if (!stills || (measured.hasAudio && !sound)) throw new Error("Incomplete ladder.");
       facts = json({ ...measured, tries: fanTry });
     }
-    if (!stored.has("poster.jpg") || stored.size !== sizes.length + 1 ||
-        sizes.some((size) => !stored.has(`${size}.mp4`))) throw new Error("Incomplete ladder.");
+    if (!stored.has("poster.jpg") || stored.size !== sizes.length + 1 || sizes.some(size => !stored.has(`${size}.mp4`)))
+      throw new Error("Incomplete ladder.");
     if (!fan) await files.delete(failedMarkOf(clipKey));
     if ((await files.head(clipKey)) === null) {
       await files.deleteAll(folder);
@@ -260,9 +263,7 @@ export function encoderOver(target: { fetch: typeof fetch }, base = "http://enco
       throw new Error("Fan encoder failed");
     }
     if (!answer.ok || answer.body === null)
-      throw new Error(
-        `The encoder answered ${String(answer.status)}: ${(await answer.text()).slice(0, 300)}`,
-      );
+      throw new Error(`The encoder answered ${String(answer.status)}: ${(await answer.text()).slice(0, 300)}`);
     return answer.body;
   };
 }
@@ -290,9 +291,13 @@ function parseFacts(bytes: Uint8Array): LadderFacts {
   const facts = raw as LadderFacts;
   const { width, height, durationMs, hasAudio, sizes } = facts;
   const expected = ladderSizes(width, height);
-  if (![width, height, durationMs].every(n => Number.isSafeInteger(n) && n > 0) ||
-      typeof hasAudio !== "boolean" || !Array.isArray(sizes) ||
-      sizes.length !== expected.length || sizes.some((size, index) => size !== expected[index]))
+  if (
+    ![width, height, durationMs].every(n => Number.isSafeInteger(n) && n > 0) ||
+    typeof hasAudio !== "boolean" ||
+    !Array.isArray(sizes) ||
+    sizes.length !== expected.length ||
+    sizes.some((size, index) => size !== expected[index])
+  )
     throw new Error("Invalid ladder facts.");
   return facts;
 }
@@ -310,14 +315,19 @@ async function bytesOf(files: FileStore, key: string): Promise<Uint8Array | null
 
 /** Null when not all of it is there, or the clip goes on after the last still, so a part of a clip is never taken for the whole. */
 export async function clipLook(files: FileStore, clipKey: string): Promise<ClipLook | null> {
-  const folder = lookFolderOf(clipKey), mark = await bytesOf(files, factsKeyOf(clipKey));
+  const folder = lookFolderOf(clipKey),
+    mark = await bytesOf(files, factsKeyOf(clipKey));
   const facts = mark && parseFacts(mark);
   if (!facts || facts.durationMs > LOOK_SECONDS * 1000) return null;
   const keys = (await files.list(folder)).filter(key => key.endsWith(".jpg")).sort();
-  if (isFanClipKey(clipKey) && keys.some((key, i) => key !== folder + String(i + 1).padStart(3, "0") + ".jpg")) return null;
-  const [sound, ...found] = await Promise.all([facts.hasAudio ? bytesOf(files, folder + "sound.m4a") : null, ...keys.map(key => bytesOf(files, key))]);
-  const stills = found.flatMap(bytes => bytes ? [{ bytes, contentType: "image/jpeg" }] : []);
-  if (!stills.length || stills.length < keys.length || facts.hasAudio && !sound) return null;
+  if (isFanClipKey(clipKey) && keys.some((key, i) => key !== folder + String(i + 1).padStart(3, "0") + ".jpg"))
+    return null;
+  const [sound, ...found] = await Promise.all([
+    facts.hasAudio ? bytesOf(files, folder + "sound.m4a") : null,
+    ...keys.map(key => bytesOf(files, key)),
+  ]);
+  const stills = found.flatMap(bytes => (bytes ? [{ bytes, contentType: "image/jpeg" }] : []));
+  if (!stills.length || stills.length < keys.length || (facts.hasAudio && !sound)) return null;
   return { stills, sound: sound ? { bytes: sound, ms: facts.durationMs } : null };
 }
 
@@ -328,7 +338,7 @@ export async function dropClipLook(files: FileStore, clipKey: string): Promise<v
 
 /** The clips that have it now. Its folder doesn't say which type of file each was, so all are called mp4 here: the folder and the id are the same. */
 export async function clipsWithLook(files: FileStore): Promise<string[]> {
-  const names = (await files.list("clips/")).flatMap((key) => {
+  const names = (await files.list("clips/")).flatMap(key => {
     const found = /^clips\/([a-z2-7]{10})\/mp4\/((?:upright|wide)-[0-9a-f]{16})\/look\//.exec(key);
     return found ? [`clips/${found[1]!}/${found[2]!}.mp4`] : [];
   });
@@ -337,7 +347,10 @@ export async function clipsWithLook(files: FileStore): Promise<string[]> {
 
 export interface LadderRepository {
   /** Set encodedAt with the repository clock in the same update, matching only this original key. */
-  updateGameClip(clipKey: string, data: { width: number; height: number; durationMs: number; ladder: number[] }): Promise<void>;
+  updateGameClip(
+    clipKey: string,
+    data: { width: number; height: number; durationMs: number; ladder: number[] },
+  ): Promise<void>;
 }
 
 export async function recordLadder(repo: LadderRepository, files: FileStore, clipKey: string): Promise<void> {

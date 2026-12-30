@@ -15,11 +15,23 @@
   import { minimumSeconds, stateOf, type Summary } from "./reviews.browser.ts";
   import { tenths } from "../../lib/words/together.ts";
 
-  let { data, refresh, onall, onback, onkeep, startWriting = false }: {
+  let {
+    data,
+    refresh,
+    onall,
+    onback,
+    onkeep,
+    startWriting = false,
+  }: {
     /** For the catalogue: opens on the form. */ startWriting?: boolean;
-    data?: Summary | null; refresh?: () => Promise<Summary>; onall: () => void; onback: () => void; onkeep: () => void;
+    data?: Summary | null;
+    refresh?: () => Promise<Summary>;
+    onall: () => void;
+    onback: () => void;
+    onkeep: () => void;
   } = $props();
-  const words = getWords(), w = pickReviewWords(words.locale);
+  const words = getWords(),
+    w = pickReviewWords(words.locale);
   let current = $derived(data);
   let writing = $state(untrack(() => startWriting));
   let notice = $state("");
@@ -41,10 +53,26 @@
       if (state === "ready" || state === "empty") current = result;
     });
   }
-  onMount(() => { if (refresh) load(); return () => loader?.stop(); });
+  onMount(() => {
+    if (refresh) load();
+    return () => loader?.stop();
+  });
 </script>
-<section data-reviews-glance data-state={current ? stateOf(current) : current === null ? "failed" : "loading"} data-mine={!!current?.mine}>
-  <header><IconButton icon="back" size="small" label={words.common.back} onclick={() => writing ? writing = false : onback()} /><h2>{writing ? current?.mine ? w.change : w.write : w.title}</h2></header>
+
+<section
+  data-reviews-glance
+  data-state={current ? stateOf(current) : current === null ? "failed" : "loading"}
+  data-mine={!!current?.mine}
+>
+  <header>
+    <IconButton
+      icon="back"
+      size="small"
+      label={words.common.back}
+      onclick={() => (writing ? (writing = false) : onback())}
+    />
+    <h2>{writing ? (current?.mine ? w.change : w.write) : w.title}</h2>
+  </header>
   {#if current && writing}<ReviewForm data={current} ondone={load} {onkeep} />
   {:else}
     <div class="middle">
@@ -61,43 +89,98 @@
           </div>
         {/if}
         <ReviewList data={current} mode="glance" />
-        {#if !current.maker && current.seconds < minimumSeconds}<p data-state="cant-yet">{w.wait(Math.ceil((minimumSeconds - current.seconds) / 60))}</p>{/if}
-      {:else if current === null}<p>{w.loadFailed}</p><Button onclick={() => load()}>{words.common.tryAgain}</Button>
+        {#if !current.maker && current.seconds < minimumSeconds}<p data-state="cant-yet">
+            {w.wait(Math.ceil((minimumSeconds - current.seconds) / 60))}
+          </p>{/if}
+      {:else if current === null}<p>{w.loadFailed}</p>
+        <Button onclick={() => load()}>{words.common.tryAgain}</Button>
       {:else}<Spinner />{/if}
     </div>
     {#if current}
       <div class="actions">
         <Button variant="quiet" onclick={onall}>{w.all}</Button>
         {#if !current.maker && current.seconds >= minimumSeconds}
-        <Button variant="quiet" onclick={() => writing = true}>{#if current.mine}<span class="long">{w.change}</span><span class="short">{w.changeShort}</span>{:else}{w.write}{/if}</Button>
+          <Button variant="quiet" onclick={() => (writing = true)}>
+            {#if current.mine}<span class="long">{w.change}</span><span class="short">
+                {w.changeShort}
+              </span>{:else}{w.write}{/if}
+          </Button>
         {/if}
       </div>
     {/if}
     <Button wide data-pad-first="" onclick={onkeep}><Icon name="play" filled />{w.keepPlaying}</Button>
   {/if}
-  {#if notice}<Toast message={notice} place="top" ongone={() => notice = ""} />{/if}
+  {#if notice}<Toast message={notice} place="top" ongone={() => (notice = "")} />{/if}
 </section>
+
 <style>
-  section { display: flex; flex-direction: column; flex: 1 1 auto; overflow: hidden; min-height: 0; gap: var(--space-2); }
-  header, .actions, section > :global(.button) { flex: none; }
-  header, .sum, .actions { display: flex; align-items: center; gap: var(--space-2); }
-  .actions :global(button) { flex: 1; padding-inline: var(--space-2); font-size: var(--text-md); }
-  .middle { flex: 1 1 auto; overflow: auto; min-height: 0; padding: var(--space-2); }
-  h2 { margin: 0; font: var(--weight-text) var(--title-sm)/1 var(--font-display); }
-  .sum { flex-wrap: wrap; margin-bottom: var(--space-3); }
-  strong { font: var(--weight-strong) var(--title-lg)/1 var(--font-display); }
+  section {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    overflow: hidden;
+    min-height: 0;
+    gap: var(--space-2);
+  }
+  header,
+  .actions,
+  section > :global(.button) {
+    flex: none;
+  }
+  header,
+  .sum,
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .actions :global(button) {
+    flex: 1;
+    padding-inline: var(--space-2);
+    font-size: var(--text-md);
+  }
+  .middle {
+    flex: 1 1 auto;
+    overflow: auto;
+    min-height: 0;
+    padding: var(--space-2);
+  }
+  h2 {
+    margin: 0;
+    font: var(--weight-text) var(--title-sm)/1 var(--font-display);
+  }
+  .sum {
+    flex-wrap: wrap;
+    margin-bottom: var(--space-3);
+  }
+  strong {
+    font: var(--weight-strong) var(--title-lg)/1 var(--font-display);
+  }
   /* Writing takes the whole screen on a phone and all its width sideways, so every question is there at once. */
   @media (max-width: 37.5rem) and (orientation: portrait) {
     :global(dialog[data-play-card][data-state="reviews"]:has([data-review-form])) {
-      inset: 0; width: 100%; height: 100%; max-height: 100dvh; border-radius: var(--radius-none); padding: calc(var(--space-4) + var(--window-top)) var(--space-4) var(--space-4);
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      max-height: 100dvh;
+      border-radius: var(--radius-none);
+      padding: calc(var(--space-4) + var(--window-top)) var(--space-4) var(--space-4);
     }
   }
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    :global(dialog[data-play-card][data-state="reviews"]:has([data-review-form])) { width: calc(100% - 2 * var(--gap)); }
+    :global(dialog[data-play-card][data-state="reviews"]:has([data-review-form])) {
+      width: calc(100% - 2 * var(--gap));
+    }
   }
-  .short { display: none; }
+  .short {
+    display: none;
+  }
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    .short { display: inline; }
-    .long { display: none; }
+    .short {
+      display: inline;
+    }
+    .long {
+      display: none;
+    }
   }
 </style>

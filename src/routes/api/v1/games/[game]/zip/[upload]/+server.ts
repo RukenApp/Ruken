@@ -15,4 +15,6 @@ export const POST = onGame(async ({ game, event }) => {
   await gameFilesOf(event.locals.root).land(game, event.params.upload!, newGamesOpen);
 });
 
-export const DELETE = onGame(async ({ game, event }) => gameFilesOf(event.locals.root).uploads(game).drop(event.params.upload!));
+export const DELETE = onGame(async ({ game, event }) =>
+  gameFilesOf(event.locals.root).uploads(game).drop(event.params.upload!),
+);

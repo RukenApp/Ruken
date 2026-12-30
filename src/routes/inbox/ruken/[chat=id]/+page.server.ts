@@ -15,5 +15,13 @@ export const load: PageServerLoad = async ({ locals, params, parent, setHeaders 
     return "failed" as const;
   });
   if (!chat) error(404);
-  return { chat: chat === "failed" ? null : chat, failed: chat === "failed", now: systemClock.epochMs(), title: pickHelpChatWords((await parent()).languages).title, menu: true, topRow: false, backTo: "/inbox" };
+  return {
+    chat: chat === "failed" ? null : chat,
+    failed: chat === "failed",
+    now: systemClock.epochMs(),
+    title: pickHelpChatWords((await parent()).languages).title,
+    menu: true,
+    topRow: false,
+    backTo: "/inbox",
+  };
 };

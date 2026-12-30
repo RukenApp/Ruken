@@ -8,5 +8,10 @@
 <div class="dim" data-state="on" aria-hidden="true" {onclick}></div>
 
 <style>
-  .dim { position: fixed; inset: 0; z-index: var(--layer-dim); background: var(--dim); }
+  .dim {
+    position: fixed;
+    inset: 0;
+    z-index: var(--layer-dim);
+    background: var(--dim);
+  }
 </style>

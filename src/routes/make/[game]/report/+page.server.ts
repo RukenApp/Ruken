@@ -8,7 +8,7 @@ import type { PageServerLoad } from "./$types";
 export const load: PageServerLoad = async event => {
   const { game, userId } = await owned(event, event.params.game);
   const pull = testPlayPullId(game);
-  const report = pull && await gameFilesOf(event.locals.root).makerReport(userId, pull);
+  const report = pull && (await gameFilesOf(event.locals.root).makerReport(userId, pull));
   if (!report) error(404);
   return { menu: false, game: roomGame(game), report };
 };

@@ -26,10 +26,16 @@ async function seesStop(why: Locator, says: string) {
 const isFocused = (target: Locator) => target.evaluate(el => el === document.activeElement);
 
 test("a new picture is checked before anyone else sees it", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "868"), { id, room, open, card, said, line, finish } = await staff(page, info, "869");
-  const visitor = await browser.newContext({ ...info.project.use, extraHTTPHeaders: { "cf-connecting-ip": "192.0.2.61" } });
+  const fern = await maker(browser, info, "868"),
+    { id, room, open, card, said, line, finish } = await staff(page, info, "869");
+  const visitor = await browser.newContext({
+    ...info.project.use,
+    extraHTTPHeaders: { "cf-connecting-ip": "192.0.2.61" },
+  });
   try {
-    const held = await fern.photo("unsure"), picture = "/media/" + held.key, theirs = await visitor.newPage();
+    const held = await fern.photo("unsure"),
+      picture = "/media/" + held.key,
+      theirs = await visitor.newPage();
     const hidden = await theirs.request.get(picture);
     expect([hidden.status(), hidden.headers()["cache-control"]]).toEqual([404, "no-store"]);
     await open();
@@ -55,11 +61,14 @@ test("a new picture is checked before anyone else sees it", async ({ page, brows
 });
 
 test("a held picture is blurred until tapped", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "870"), { as, open, card, finish } = await staff(page, info, "871");
+  const fern = await maker(browser, info, "870"),
+    { as, open, card, finish } = await staff(page, info, "871");
   try {
-    const held = await fern.photo("unsure"), picture = "/media/" + held.key;
+    const held = await fern.photo("unsure"),
+      picture = "/media/" + held.key;
     await open();
-    const image = card(held).locator("img"), look = card(held).locator("[data-blur]");
+    const image = card(held).locator("img"),
+      look = card(held).locator("[data-blur]");
     const blur = () => image.evaluate(el => getComputedStyle(el).filter);
     await image.scrollIntoViewIfNeeded();
     await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
@@ -105,14 +114,19 @@ test("a held picture is blurred until tapped", async ({ page, browser }, info) =
 });
 
 test("a refused picture tells its owner", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "872"), { id, open, card, said, line, finish } = await staff(page, info, "875");
+  const fern = await maker(browser, info, "872"),
+    { id, open, card, said, line, finish } = await staff(page, info, "875");
   try {
     const held = await fern.photo("refused");
     await open();
     await card(held).getByRole("button", { name: "Keep it out" }).click();
-    const why = page.getByRole("dialog", { name: "Keep it out?" }), go = why.getByRole("button", { name: "Keep it out", exact: true });
+    const why = page.getByRole("dialog", { name: "Keep it out?" }),
+      go = why.getByRole("button", { name: "Keep it out", exact: true });
     await expect(why).toContainText("We tell them why. They can ask us once to look again.");
-    await seesStop(why, "This deletes it. If it could harm a child, go back and press \"Lock it: it could harm a child\" instead.");
+    await seesStop(
+      why,
+      'This deletes it. If it could harm a child, go back and press "Lock it: it could harm a child" instead.',
+    );
     await expect(go).toBeDisabled();
     await expect(why.getByRole("radio", { name: "That site isn't safe" })).toHaveCount(0);
     await check(page);
@@ -134,9 +148,11 @@ test("a refused picture tells its owner", async ({ page, browser }, info) => {
 });
 
 test("a held link is let in", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "876"), { id, room, open, card, said, line, finish } = await staff(page, info, "877");
+  const fern = await maker(browser, info, "876"),
+    { id, room, open, card, said, line, finish } = await staff(page, info, "877");
   try {
-    const picture = await fern.photo("unsure"), held = await fern.link("My shop");
+    const picture = await fern.photo("unsure"),
+      held = await fern.link("My shop");
     await open();
     await room.getByRole("radio", { name: "Links", exact: true }).click();
     await expect(card(picture)).toHaveCount(0);
@@ -159,9 +175,12 @@ test("a held link is let in", async ({ page, browser }, info) => {
 });
 
 test("a Checker answers a post the AI wasn't sure about", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "943"), { id, room, open, finish } = await staff(page, info, "944");
+  const fern = await maker(browser, info, "943"),
+    { id, room, open, finish } = await staff(page, info, "944");
   try {
-    const kept = await fern.talk("Free coins"), taken = await fern.talk("More free coins"), post = (talk: string) => room.locator(`[data-flagged-post="${talk}"]`);
+    const kept = await fern.talk("Free coins"),
+      taken = await fern.talk("More free coins"),
+      post = (talk: string) => room.locator(`[data-flagged-post="${talk}"]`);
     await open();
     await expect(post(kept)).toContainText("Send me your password.");
     await expect(post(kept).locator('[data-ai="sure"]')).toContainText("Hide it until a person looks");
@@ -176,10 +195,17 @@ test("a Checker answers a post the AI wasn't sure about", async ({ page, browser
     await check(page);
     await why.getByRole("button", { name: "Take it down", exact: true }).click();
     await waitForState(post(taken), "down");
-    expect([await fern.flag(kept), await fern.flag(taken)]).toEqual([{ decision: "left_up", decidedById: id }, { decision: "taken_down", decidedById: id }]);
+    expect([await fern.flag(kept), await fern.flag(taken)]).toEqual([
+      { decision: "left_up", decidedById: id },
+      { decision: "taken_down", decidedById: id },
+    ]);
     expect(await fern.notices()).toEqual([{ kind: "message_taken_down", reason: "scam" }]);
     // Anyone else reads the one that stayed, and not the other.
-    for (const [talk, status] of [[kept, 200], [taken, 404]] as const) expect((await page.request.get("/g/test-orbit-hop/talks/" + talk)).status()).toBe(status);
+    for (const [talk, status] of [
+      [kept, 200],
+      [taken, 404],
+    ] as const)
+      expect((await page.request.get("/g/test-orbit-hop/talks/" + talk)).status()).toBe(status);
     // Nothing else may be waiting by now.
     await openApp(page, "/staff/held");
     await expect(room).toHaveAttribute("data-state", /^(ready|empty)$/);
@@ -191,10 +217,13 @@ test("a Checker answers a post the AI wasn't sure about", async ({ page, browser
 });
 
 test("a Checker writes to someone who may need help", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "949"), { db, id, room, open, finish } = await staff(page, info, "950");
+  const fern = await maker(browser, info, "949"),
+    { db, id, room, open, finish } = await staff(page, info, "950");
   try {
     // tests/features/looks/care.pg.ts has our AI find one.
-    const words = "I don't want to be here any more, says " + fern.name, { talk, card } = await fern.needsHelp(words), one = room.locator(`[data-care="${card}"]`);
+    const words = "I don't want to be here any more, says " + fern.name,
+      { talk, card } = await fern.needsHelp(words),
+      one = room.locator(`[data-care="${card}"]`);
     await open();
     await expect(one).toContainText(words);
     await expect(room.locator("article").first()).toHaveAttribute("data-care", /.+/);
@@ -202,7 +231,9 @@ test("a Checker writes to someone who may need help", async ({ page, browser }, 
     await one.getByRole("button", { name: "Show what 911 needs" }).click();
     await expect(one.locator("dl")).toBeFocused();
     await expect(one.locator("dl")).toContainText("Lives in");
-    expect(await db.staffRecord.findMany({ where: { actorId: id }, select: { action: true, subjectId: true, why: true } })).toContainEqual({ action: "account.details", subjectId: fern.id, why: "Someone may be in danger" });
+    expect(
+      await db.staffRecord.findMany({ where: { actorId: id }, select: { action: true, subjectId: true, why: true } }),
+    ).toContainEqual({ action: "account.details", subjectId: fern.id, why: "Someone may be in danger" });
     await one.getByRole("button", { name: "Send them our message" }).click();
     const sure = page.getByRole("dialog", { name: "Send this message?" });
     await expect(sure).toContainText("call or text 988");
@@ -215,7 +246,10 @@ test("a Checker writes to someone who may need help", async ({ page, browser }, 
     // Their talk stays up, and they alone read our message, which doesn't say again what they wrote.
     expect((await page.request.get("/g/test-orbit-hop/talks/" + talk)).status()).toBe(200);
     await openApp(fern.page, "/inbox");
-    const row = fern.page.locator("[data-inbox]").getByRole("listitem").filter({ hasText: "A message from the people at Ruken" });
+    const row = fern.page
+      .locator("[data-inbox]")
+      .getByRole("listitem")
+      .filter({ hasText: "A message from the people at Ruken" });
     await expect(row).toContainText("You're not in trouble.");
     await expect(row).not.toContainText(words);
     await expect(row.getByRole("link", { name: "Call 988" })).toHaveAttribute("href", "tel:988");
@@ -231,11 +265,17 @@ test("a Checker writes to someone who may need help", async ({ page, browser }, 
 });
 
 test("a clearly bad review is hidden, its writer is told, and staff put it back", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "945"), { id, room, open, finish } = await staff(page, info, "946");
+  const fern = await maker(browser, info, "945"),
+    { id, room, open, finish } = await staff(page, info, "946");
   try {
     // tests/features/staff/hide.pg.ts has our AI hide one. Turned on here, it would look at what every other journey posts.
-    const words = "Free coins from " + fern.name, review = await fern.hiddenReview(words), mine = fern.page.locator(".review[data-state=own]");
-    const reads = async () => { await openApp(fern.page, "/g/test-tide-racer/reviews"); await expect(mine).toBeVisible(); };
+    const words = "Free coins from " + fern.name,
+      review = await fern.hiddenReview(words),
+      mine = fern.page.locator(".review[data-state=own]");
+    const reads = async () => {
+      await openApp(fern.page, "/g/test-tide-racer/reviews");
+      await expect(mine).toBeVisible();
+    };
     const hears = async (what: string) => {
       const seen = fern.page.waitForResponse("**/api/inbox/seen");
       await openApp(fern.page, "/inbox");
@@ -268,11 +308,16 @@ test("a clearly bad review is hidden, its writer is told, and staff put it back"
   }
 });
 
-test("a hidden name shows a stand-in until staff put it back, or its owner picks a new one", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "947"), { id, room, open, finish } = await staff(page, info, "948");
+test("a hidden name shows a stand-in until staff put it back, or its owner picks a new one", async ({
+  page,
+  browser,
+}, info) => {
+  const fern = await maker(browser, info, "947"),
+    { id, room, open, finish } = await staff(page, info, "948");
   try {
     // tests/features/looks/labels.pg.ts has our AI hide one.
-    const says = fern.page.locator('[data-check="waits"]'), heading = (name: string) => fern.page.getByRole("heading", { name, exact: true });
+    const says = fern.page.locator('[data-check="waits"]'),
+      heading = (name: string) => fern.page.getByRole("heading", { name, exact: true });
     const first = room.locator(`[data-flagged-label="${await fern.hiddenName("Free Coins Here")}"]`);
     await openApp(fern.page, fern.path);
     await expect(heading("Player 4821")).toBeVisible();
@@ -286,7 +331,10 @@ test("a hidden name shows a stand-in until staff put it back, or its owner picks
     await first.getByRole("button", { name: "Put it back" }).click();
     await waitForState(first, "back");
     await expect(first.getByRole("status")).toBeFocused();
-    expect([await fern.flag(fern.id), await fern.notices()]).toEqual([{ decision: "put_back", decidedById: id }, [{ kind: "post_back", reason: null }]]);
+    expect([await fern.flag(fern.id), await fern.notices()]).toEqual([
+      { decision: "put_back", decidedById: id },
+      [{ kind: "post_back", reason: null }],
+    ]);
     await openApp(fern.page, fern.path);
     await expect(heading("Free Coins Here")).toBeVisible();
 
@@ -306,16 +354,17 @@ test("a hidden name shows a stand-in until staff put it back, or its owner picks
 });
 
 test("many held things are decided at once, with keys and a gamepad", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "878"), { open, card, room, said, line, finish } = await staff(page, info, "879");
+  const fern = await maker(browser, info, "878"),
+    { open, card, room, said, line, finish } = await staff(page, info, "879");
   try {
     const held = [await fern.link("One", 0), await fern.link("Two", 1), await fern.link("Three", 2)];
     // By their ids, as the room lists the ones that share a moment.
-    held.sort((a, b) => a.id < b.id ? -1 : 1);
+    held.sort((a, b) => (a.id < b.id ? -1 : 1));
     await plugInPad(page);
     await open();
     const pick = (i: number) => card(held[i]!).getByRole("button", { name: "Pick" });
     const keys = async (target: Locator) => {
-      for (let i = 0; i < 160 && !await isFocused(target); i++) await page.keyboard.press(tabKey(page));
+      for (let i = 0; i < 160 && !(await isFocused(target)); i++) await page.keyboard.press(tabKey(page));
       await expect(target).toBeFocused();
     };
     await keys(pick(0));
@@ -327,7 +376,8 @@ test("many held things are decided at once, with keys and a gamepad", async ({ p
       await expect(pick(i)).toHaveAttribute("aria-pressed", "true");
     }
     await check(page);
-    const all = room.getByRole("button", { name: "Keep them all out" }), why = page.getByRole("dialog", { name: "Keep it out?" });
+    const all = room.getByRole("button", { name: "Keep them all out" }),
+      why = page.getByRole("dialog", { name: "Keep it out?" });
     await keys(all);
     await page.keyboard.press("Enter");
     await expect(why).toBeVisible();
@@ -338,7 +388,10 @@ test("many held things are decided at once, with keys and a gamepad", async ({ p
     // From a tablet up the card fades in, and its words have their full contrast only once it has.
     await pageHasSettled(page, "dialog[open]");
     await check(page);
-    await seesStop(why, "If this link could harm a child, don't open it. Send its address to the owner, then keep it out.");
+    await seesStop(
+      why,
+      "If this link could harm a child, don't open it. Send its address to the owner, then keep it out.",
+    );
     // The reasons are one stop: the pad reaches the first, and goes down them.
     await padTo(page, why.getByRole("radio").first());
     await pressPad(page, PAD.down);
@@ -360,15 +413,22 @@ test("many held things are decided at once, with keys and a gamepad", async ({ p
 });
 
 test("Held says so when someone else got there first, or a press never lands", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "880"), { open, card, said, line, finish } = await staff(page, info, "881");
+  const fern = await maker(browser, info, "880"),
+    { open, card, said, line, finish } = await staff(page, info, "881");
   try {
-    const first = await fern.link("One", 0), second = await fern.link("Two", 1);
+    const first = await fern.link("One", 0),
+      second = await fern.link("Two", 1);
     await open();
-    const elsewhere = await page.request.post("/api/staff/held/" + first.id, { headers: { origin: info.project.use.baseURL! }, data: { do: "show" } });
+    const elsewhere = await page.request.post("/api/staff/held/" + first.id, {
+      headers: { origin: info.project.use.baseURL! },
+      data: { do: "show" },
+    });
     expect(elsewhere.status()).toBe(204);
     await card(first).getByRole("button", { name: "Let it show" }).click();
     await waitForState(card(first), "gone");
-    await expect(card(first)).toContainText("This one isn't waiting any more. Someone decided it, or its owner changed it.");
+    await expect(card(first)).toContainText(
+      "This one isn't waiting any more. Someone decided it, or its owner changed it.",
+    );
     await expect(card(first).getByRole("button")).toHaveCount(0);
     expect(await line(first)).toHaveLength(1);
     await page.route("**/api/staff/held/" + second.id, route => route.abort(), { times: 1 });
@@ -387,13 +447,25 @@ test("Held says so when someone else got there first, or a press never lands", a
 });
 
 test("a lost answer is never called a decision that didn't go through", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "882"), { room, open, card, said, line, finish } = await staff(page, info, "883");
+  const fern = await maker(browser, info, "882"),
+    { room, open, card, said, line, finish } = await staff(page, info, "883");
   try {
-    const lost = await fern.link("One", 0), refused = await fern.link("Two", 1), fine = await fern.link("Three", 2);
+    const lost = await fern.link("One", 0),
+      refused = await fern.link("Two", 1),
+      fine = await fern.link("Three", 2);
     const sent: string[] = [];
-    page.on("request", request => { if (request.method() === "POST") sent.push(request.url().split("/").at(-1)!); });
+    page.on("request", request => {
+      if (request.method() === "POST") sent.push(request.url().split("/").at(-1)!);
+    });
     // The decision is made, and its answer never comes back.
-    await page.route("**/api/staff/held/" + lost.id, async route => { await route.fetch(); await route.abort(); }, { times: 1 });
+    await page.route(
+      "**/api/staff/held/" + lost.id,
+      async route => {
+        await route.fetch();
+        await route.abort();
+      },
+      { times: 1 },
+    );
     await page.route("**/api/staff/held/" + refused.id, route => route.fulfill({ status: 422 }));
     await open();
     for (const row of [lost, refused, fine]) await card(row).getByRole("button", { name: "Pick" }).click();
@@ -420,18 +492,33 @@ test("a lost answer is never called a decision that didn't go through", async ({
 });
 
 test("picks and lists hold while a decision is on its way", async ({ page, browser }, info) => {
-  const fern = await maker(browser, info, "884"), { room, open, card, said, finish } = await staff(page, info, "885");
-  const gate = () => { let open = () => {}; const opened = new Promise<void>(done => { open = done; }); return { open, opened }; };
+  const fern = await maker(browser, info, "884"),
+    { room, open, card, said, finish } = await staff(page, info, "885");
+  const gate = () => {
+    let open = () => {};
+    const opened = new Promise<void>(done => {
+      open = done;
+    });
+    return { open, opened };
+  };
   try {
-    const first = await fern.link("One", 0), second = await fern.link("Two", 1), picked = await fern.link("Three", 2);
+    const first = await fern.link("One", 0),
+      second = await fern.link("Two", 1),
+      picked = await fern.link("Three", 2);
     const hold = async (row: { id: string }) => {
       const held = gate();
-      await page.route("**/api/staff/held/" + row.id, async route => { await held.opened; await route.continue(); });
+      await page.route("**/api/staff/held/" + row.id, async route => {
+        await held.opened;
+        await route.continue();
+      });
       return held;
     };
     await open();
     await card(picked).getByRole("button", { name: "Pick" }).click();
-    const one = await hold(first), bar = ["Clear", "Let them all show", "Keep them all out"].map(name => room.getByRole("button", { name, exact: true }));
+    const one = await hold(first),
+      bar = ["Clear", "Let them all show", "Keep them all out"].map(name =>
+        room.getByRole("button", { name, exact: true }),
+      );
     await card(first).getByRole("button", { name: "Let it show" }).click();
     await waitForState(card(first), "busy");
     for (const button of bar) await expect(button).toBeDisabled();
@@ -442,7 +529,9 @@ test("picks and lists hold while a decision is on its way", async ({ page, brows
     await expect(card(picked).getByRole("button", { name: "Pick" })).toHaveAttribute("aria-pressed", "true");
 
     // The next list is read before the decision lands, and arrives after it.
-    const two = await hold(second), list = gate(), read = gate();
+    const two = await hold(second),
+      list = gate(),
+      read = gate();
     let stale = "";
     await page.route(/\/api\/staff\/held\?/, async route => {
       const response = await route.fetch();

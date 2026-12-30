@@ -6,7 +6,9 @@ import { githubOf } from "./github.ts";
 import { gameFilesRepository } from "./repository.ts";
 
 function mac(payload: string, secret: string) {
-  return createHmac("sha256", secret).update("ruken-github-state-v1:" + payload).digest("base64url");
+  return createHmac("sha256", secret)
+    .update("ruken-github-state-v1:" + payload)
+    .digest("base64url");
 }
 
 export function sealState(userId: string, issuedAt: number, secret: string, game: string | null = null) {
@@ -22,10 +24,13 @@ export function openState(value: string | null, makers: readonly string[], now: 
   const given = Buffer.from(signature);
   if (expected.length !== given.length || !timingSafeEqual(expected, given)) return;
   const sealed = JSON.parse(Buffer.from(payload, "base64url").toString()) as {
-    userId: string; issuedAt: number; game: string | null;
+    userId: string;
+    issuedAt: number;
+    game: string | null;
   };
   const age = now - sealed.issuedAt;
-  if (makers.includes(sealed.userId) && age >= 0 && age <= 3_600_000) return { userId: sealed.userId, game: sealed.game };
+  if (makers.includes(sealed.userId) && age >= 0 && age <= 3_600_000)
+    return { userId: sealed.userId, game: sealed.game };
 }
 
 type Root = Pick<AppRoot, "auth" | "github">;
@@ -37,7 +42,12 @@ export async function startGitHub(root: Root, userId: string, params: URLSearchP
 }
 
 /** `makers` is everyone the person may act for: what they came back with is kept for the one who asked. */
-export async function finishGitHub(root: Root, makers: readonly string[], params: URLSearchParams, clock = systemClock) {
+export async function finishGitHub(
+  root: Root,
+  makers: readonly string[],
+  params: URLSearchParams,
+  clock = systemClock,
+) {
   const state = openState(params.get("state"), makers, clock.epochMs(), root.auth.secret);
   const code = params.get("code");
   if (!state || !code) return null;

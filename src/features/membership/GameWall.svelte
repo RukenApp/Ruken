@@ -2,6 +2,7 @@
 <script module lang="ts">
   export type WallClip = { label: string; src: string; poster?: string };
 </script>
+
 <script lang="ts">
   import ClipPlayer from "../../lib/ui/ClipPlayer.svelte";
   let { clips }: { clips: WallClip[] } = $props();
@@ -20,13 +21,45 @@
 {/if}
 
 <style>
-  .wall { display: grid; grid-template-columns: 1.3fr 1fr; grid-template-rows: repeat(2, minmax(0, 1fr)); gap: var(--space-2); width: 100%; aspect-ratio: 16 / 9; overflow: hidden; border-radius: var(--radius-button); }
-  span { overflow: hidden; border-radius: var(--radius-field); }
-  span:first-child { grid-row: span 2; }
-  span:only-child { grid-column: span 2; }
-  span:last-child:nth-child(2) { grid-row: span 2; }
-  .wall :global(.clip) { min-height: 0; }
-  img { width: 100%; height: 100%; object-fit: cover; }
-  @media (orientation: portrait) { .wall { aspect-ratio: 16 / 6; } }
-  @media (max-height: 31.25rem) { .wall { aspect-ratio: 16 / 5; } }
+  .wall {
+    display: grid;
+    grid-template-columns: 1.3fr 1fr;
+    grid-template-rows: repeat(2, minmax(0, 1fr));
+    gap: var(--space-2);
+    width: 100%;
+    aspect-ratio: 16 / 9;
+    overflow: hidden;
+    border-radius: var(--radius-button);
+  }
+  span {
+    overflow: hidden;
+    border-radius: var(--radius-field);
+  }
+  span:first-child {
+    grid-row: span 2;
+  }
+  span:only-child {
+    grid-column: span 2;
+  }
+  span:last-child:nth-child(2) {
+    grid-row: span 2;
+  }
+  .wall :global(.clip) {
+    min-height: 0;
+  }
+  img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  @media (orientation: portrait) {
+    .wall {
+      aspect-ratio: 16 / 6;
+    }
+  }
+  @media (max-height: 31.25rem) {
+    .wall {
+      aspect-ratio: 16 / 5;
+    }
+  }
 </style>

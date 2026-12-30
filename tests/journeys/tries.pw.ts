@@ -22,15 +22,28 @@ async function barUnderGame(page: Page) {
   expect(game!.height).toBeGreaterThan(row!.height * 4);
 }
 
-test("a maker tries a game before it is sent, on this screen or by its link, and makes a new link when the old one stops", async ({ page, browser }, info) => {
-  const fixture = await studio(page, info, "893"), { db } = fixture;
+test("a maker tries a game before it is sent, on this screen or by its link, and makes a new link when the old one stops", async ({
+  page,
+  browser,
+}, info) => {
+  const fixture = await studio(page, info, "893"),
+    { db } = fixture;
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text: string) => { document.body.dataset.copied = text; } } });
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (text: string) => {
+          document.body.dataset.copied = text;
+        },
+      },
+    });
   });
   const other = await browser.newPage({ viewport: page.viewportSize(), baseURL: "http://localhost:4173" });
   const stranger = await player(other);
   try {
-    const { base, pull: { gameId } } = await completeGame(page, fixture, false);
+    const {
+      base,
+      pull: { gameId },
+    } = await completeGame(page, fixture, false);
     await openApp(page, base + "/check");
     await link(page, w.phone).click();
     await expect(page).toHaveURL(base + "/try");
@@ -83,11 +96,15 @@ test("a maker tries a game before it is sent, on this screen or by its link, and
 });
 
 test("a playtester plays the newest files by the link, and anyone else can ask to", async ({ page, browser }, info) => {
-  const fixture = await studio(page, info, "894"), { db, slug } = fixture;
+  const fixture = await studio(page, info, "894"),
+    { db, slug } = fixture;
   const other = await browser.newPage({ viewport: page.viewportSize(), baseURL: "http://localhost:4173" });
   const someone = await player(other);
   try {
-    const { base, pull: { gameId } } = await completeGame(page, fixture);
+    const {
+      base,
+      pull: { gameId },
+    } = await completeGame(page, fixture);
     await db.game.update({ where: { id: gameId }, data: { playtestAsking: true } });
     await openApp(page, base);
     await page.getByRole("link", { name: w.title }).click();
@@ -142,7 +159,9 @@ test("a playtester plays the newest files by the link, and anyone else can ask t
     await button(other, app.playCard.back).click();
     await expect(other).toHaveURL("/g/" + slug);
     expect(asked.filter(path => /play\/(?!beat)|kit|report/.test(path))).toEqual([]);
-    expect(await db.playSession.findFirstOrThrow({ where: { gameId, userId: { not: fixture.id } } })).toMatchObject({ basis: "playtest" });
+    expect(await db.playSession.findFirstOrThrow({ where: { gameId, userId: { not: fixture.id } } })).toMatchObject({
+      basis: "playtest",
+    });
 
     // Signed out, the link waits behind Sign in.
     await other.context().clearCookies({ name: "rk_session" });

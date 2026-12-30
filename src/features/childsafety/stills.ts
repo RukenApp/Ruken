@@ -4,7 +4,8 @@
 export const STILLS = "stills";
 
 export function packStills(pictures: readonly Uint8Array[]): Uint8Array<ArrayBuffer> {
-  const packed = new Uint8Array(pictures.reduce((sum, { length }) => sum + 4 + length, 0)), view = new DataView(packed.buffer);
+  const packed = new Uint8Array(pictures.reduce((sum, { length }) => sum + 4 + length, 0)),
+    view = new DataView(packed.buffer);
   let at = 0;
   for (const picture of pictures) {
     view.setUint32(at, picture.length);
@@ -15,7 +16,8 @@ export function packStills(pictures: readonly Uint8Array[]): Uint8Array<ArrayBuf
 }
 
 export function unpackStills(packed: ArrayBuffer): Uint8Array<ArrayBuffer>[] {
-  const view = new DataView(packed), pictures: Uint8Array<ArrayBuffer>[] = [];
+  const view = new DataView(packed),
+    pictures: Uint8Array<ArrayBuffer>[] = [];
   for (let at = 0; at + 4 <= packed.byteLength;) {
     const start = at + 4;
     at = start + view.getUint32(at);

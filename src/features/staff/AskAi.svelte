@@ -12,16 +12,35 @@
   import { askAi, QUESTION_LONGEST, type AskAnswer, type DeskView } from "./rooms/desk.browser.ts";
   import { giveFocus } from "../../lib/ui/give-focus.ts";
 
-  export interface Sample { question?: string; asking?: boolean; answer?: AskAnswer; says?: string }
-  let { rest, quiet = false, sample }: { rest: DeskView["rest"]; /** The page has other work, so this isn't its main button. */ quiet?: boolean; /** For the catalogue. */ sample?: Sample } = $props();
-  const staff = pickStaffWords(getWords().locale), w = staff.ask, start = untrack(() => sample);
-  let question = $state(start?.question ?? ""), asking = $state(!!start?.asking), says = $state(start?.says ?? ""), answer = $state.raw(start?.answer);
+  export interface Sample {
+    question?: string;
+    asking?: boolean;
+    answer?: AskAnswer;
+    says?: string;
+  }
+  let {
+    rest,
+    quiet = false,
+    sample,
+  }: {
+    rest: DeskView["rest"];
+    /** The page has other work, so this isn't its main button. */ quiet?: boolean;
+    /** For the catalogue. */ sample?: Sample;
+  } = $props();
+  const staff = pickStaffWords(getWords().locale),
+    w = staff.ask,
+    start = untrack(() => sample);
+  let question = $state(start?.question ?? ""),
+    asking = $state(!!start?.asking),
+    says = $state(start?.says ?? ""),
+    answer = $state.raw(start?.answer);
   let box: HTMLElement;
   /** Why it waits: as the page was read, or as the last question found it. */
-  const said = $derived(answer?.state), rests = $derived(said && said in w.rests ? said as Rest : rest);
-  const now = $derived(rests ? "off" : asking ? "asking" : answer?.state ?? "rest");
+  const said = $derived(answer?.state),
+    rests = $derived(said && said in w.rests ? (said as Rest) : rest);
+  const now = $derived(rests ? "off" : asking ? "asking" : (answer?.state ?? "rest"));
   /** A room by its name, and anything else the AI says it read as it says it. */
-  const placeOf = (name: string) => Object.hasOwn(staff.rooms, name) ? staff.rooms[name as Room] : name;
+  const placeOf = (name: string) => (Object.hasOwn(staff.rooms, name) ? staff.rooms[name as Room] : name);
   const ownerOnly = (room: Room) => room === "owner" || room === "child_safety";
 
   async function ask(event: SubmitEvent) {
@@ -53,10 +72,28 @@
   {:else}
     <Tile title={staff.shell.ai}>
       <form onsubmit={ask}>
-        <TextField label={w.label} placeholder={w.placeholder} most={QUESTION_LONGEST} autocomplete="off" bind:value={question} error={says || undefined}
-          oninput={() => { says = ""; answer = undefined; }} />
+        <TextField
+          label={w.label}
+          placeholder={w.placeholder}
+          most={QUESTION_LONGEST}
+          autocomplete="off"
+          bind:value={question}
+          error={says || undefined}
+          oninput={() => {
+            says = "";
+            answer = undefined;
+          }}
+        />
         <!-- An answer has its own button. Typing the next question brings this one back. -->
-        {#if !answer}<Button wide type="submit" variant={quiet ? "quiet" : "main"} state={asking ? "busy" : "rest"} busyWord={w.asking}>{w.send}</Button>{/if}
+        {#if !answer}<Button
+            wide
+            type="submit"
+            variant={quiet ? "quiet" : "main"}
+            state={asking ? "busy" : "rest"}
+            busyWord={w.asking}
+          >
+            {w.send}
+          </Button>{/if}
       </form>
       {#if answer}
         <div class="answer" data-answer role="status" tabindex="-1">
@@ -64,8 +101,10 @@
             <p>{answer.words}</p>
             <small>{answer.looked.length ? w.from(answer.looked.map(placeOf).join(", ")) : w.kept}</small>
           {:else if answer.state === "no-role"}
-            <p>{(ownerOnly(answer.room) ? w.ownerOnly : w.noRole)(staff.rooms[answer.room])}</p><small>{w.kept}</small>
-          {:else}<p>{w.none}</p><small>{w.kept}</small>{/if}
+            <p>{(ownerOnly(answer.room) ? w.ownerOnly : w.noRole)(staff.rooms[answer.room])}</p>
+            <small>{w.kept}</small>
+          {:else}<p>{w.none}</p>
+            <small>{w.kept}</small>{/if}
         </div>
         <Button variant="quiet" onclick={again}>{w.another}</Button>
       {/if}
@@ -75,8 +114,20 @@
 </div>
 
 <style>
-  .ask, form, .answer { display: grid; gap: var(--space-3); min-width: 0; }
-  .answer { overflow-wrap: anywhere; }
-  .answer:focus { outline: none; }
-  b { font-weight: var(--weight-strong); }
+  .ask,
+  form,
+  .answer {
+    display: grid;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  .answer {
+    overflow-wrap: anywhere;
+  }
+  .answer:focus {
+    outline: none;
+  }
+  b {
+    font-weight: var(--weight-strong);
+  }
 </style>

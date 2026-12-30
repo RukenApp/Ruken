@@ -36,9 +36,7 @@ export class TestClock implements Clock {
   set(at: Temporal.Instant | string): void {
     const target = toInstant(at);
     if (Temporal.Instant.compare(target, this.#now) < 0) {
-      throw new RangeError(
-        `TestClock never moves backwards: ${this.#now.toString()} -> ${target.toString()}`,
-      );
+      throw new RangeError(`TestClock never moves backwards: ${this.#now.toString()} -> ${target.toString()}`);
     }
     this.#now = target;
   }

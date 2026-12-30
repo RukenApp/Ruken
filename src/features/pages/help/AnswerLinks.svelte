@@ -7,7 +7,11 @@
   import { pickHelpWords } from "../../../lib/words/help/index.ts";
   import { answerLink, type Article, type Topic } from "./articles.ts";
 
-  let { ids, from, preview = false }: { ids: readonly Article[]; from?: Topic | "get-your-game-on-ruken"; preview?: boolean } = $props();
+  let {
+    ids,
+    from,
+    preview = false,
+  }: { ids: readonly Article[]; from?: Topic | "get-your-game-on-ruken"; preview?: boolean } = $props();
   const w = pickHelpWords(getWords().locale);
 </script>
 

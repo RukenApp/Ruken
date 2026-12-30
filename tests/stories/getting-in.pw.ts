@@ -8,8 +8,11 @@ import { words as emailWords } from "../../src/lib/words/email/en.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
 const entries = Object.values(
-  (JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as { entries: Record<string, StoryEntry> })
-    .entries,
+  (
+    JSON.parse(readFileSync(join(process.cwd(), "storybook-static/index.json"), "utf8")) as {
+      entries: Record<string, StoryEntry>;
+    }
+  ).entries,
 );
 const w = words.gettingIn;
 
@@ -20,8 +23,10 @@ async function open(page: Page, title: string, name: string) {
   await page.goto(storyPath(story.id));
   await storyHasSettled(page);
 }
-const button = (page: Page, name: string | RegExp) => page.getByRole("dialog").getByRole("button", { name, exact: true });
-const way = (page: Page, name: string) => page.getByRole("group", { name: emailWords.way }).getByRole("button", { name }).click();
+const button = (page: Page, name: string | RegExp) =>
+  page.getByRole("dialog").getByRole("button", { name, exact: true });
+const way = (page: Page, name: string) =>
+  page.getByRole("group", { name: emailWords.way }).getByRole("button", { name }).click();
 async function pickCountry(page: Page, name: string) {
   await button(page, /^Country code/).click();
   await page.getByRole("searchbox").fill(name);
@@ -58,7 +63,10 @@ test("someone from the United States signs in with their phone number while in A
   await page.getByLabel(w.newPassword).and(page.locator("input")).fill("eight1234");
   await button(page, w.save).click();
   await expect.poll(() => sent.length).toBe(3);
-  expect(sent.slice(1)).toMatchObject([{ step: "forgot", country: "US", phone: "3125550142" }, { step: "newpw", country: "US", phone: "3125550142" }]);
+  expect(sent.slice(1)).toMatchObject([
+    { step: "forgot", country: "US", phone: "3125550142" },
+    { step: "newpw", country: "US", phone: "3125550142" },
+  ]);
 
   // A number from Australia can't be anybody's. It says why, and sends nothing.
   await open(page, "Accounts/GettingInSheets", "signin in australia");

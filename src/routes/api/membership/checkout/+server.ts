@@ -10,7 +10,8 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
   if (!locals.viewer) return new Response(null, { status: 401, headers: noStore });
   const body = await request.json().catch(() => null);
   // The address in the maker's link they came from. Who that is, and whether this one counts for them, is looked up here again.
-  const { userId } = locals.viewer, from: unknown = body?.from;
+  const { userId } = locals.viewer,
+    from: unknown = body?.from;
   const maker = fansOpen(locals.root) && typeof from === "string" && match(from) ? await bringing(from, userId) : null;
   const result = await membershipOf(locals.root).joinBeta(userId, body, maker?.userId);
   if (!result) return new Response(null, { status: 400, headers: noStore });

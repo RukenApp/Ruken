@@ -33,7 +33,8 @@ export const onAirAtBeat = (userId: string) => (at: Date) => Prisma.sql`
 
 /** Repeated after a place answers. A beat before a long absence cannot keep a stream up. */
 async function eligible(tx: Tx, { userId, gameId, session }: Playing, clock: Clock) {
-  const now = new Date(clock.epochMs()), fresh = new Date(+now - LONGEST_COUNTED_GAP_MS);
+  const now = new Date(clock.epochMs()),
+    fresh = new Date(+now - LONGEST_COUNTED_GAP_MS);
   const [row] = await tx.$queryRaw<{ adultOn: Date | null; harm: OpenHarm[] }[]>(Prisma.sql`
     SELECT u."adultOn", ${openHarmOn(Prisma.sql`ARRAY(SELECT p.id FROM "CreatorPost" p
       WHERE p."creatorUserId" = u.id AND p.kind = 'stream')`)} AS harm
@@ -64,18 +65,34 @@ async function end(tx: Tx, postId: string, endedAt: Date) {
 }
 
 /** A new game or a new broadcast gets a new post. A cached answer never moves seenAt forward. */
-async function show(tx: Tx, { userId, gameId }: Playing, channelId: string, place: Place, open: Open | undefined, details: Details, now: Date) {
+async function show(
+  tx: Tx,
+  { userId, gameId }: Playing,
+  channelId: string,
+  place: Place,
+  open: Open | undefined,
+  details: Details,
+  now: Date,
+) {
   const { startedAt, seenAt, title, watching } = details;
   if (open && open.gameId === gameId && +open.startedAt === +startedAt) {
-    if (+seenAt > +open.seenAt) await tx.liveStream.update({ where: { postId: open.postId }, data: { seenAt, title, watching } });
+    if (+seenAt > +open.seenAt)
+      await tx.liveStream.update({ where: { postId: open.postId }, data: { seenAt, title, watching } });
     return true;
   }
   if (open) await end(tx, open.postId, now);
-  const count = await tx.creatorPost.count({ where: {
-    creatorUserId: userId, kind: "stream", createdAt: { gte: chicagoDay(now).from }, stream: { place },
-  } });
+  const count = await tx.creatorPost.count({
+    where: {
+      creatorUserId: userId,
+      kind: "stream",
+      createdAt: { gte: chicagoDay(now).from },
+      stream: { place },
+    },
+  });
   if (count >= LIMITS.streamsADay) return false;
-  const post = await tx.creatorPost.create({ data: { kind: "stream", creatorUserId: userId, gameId, state: "live", createdAt: now, shownAt: now } });
+  const post = await tx.creatorPost.create({
+    data: { kind: "stream", creatorUserId: userId, gameId, state: "live", createdAt: now, shownAt: now },
+  });
   await tx.liveStream.create({ data: { postId: post.id, channelId, place, startedAt, seenAt, title, watching } });
   return true;
 }
@@ -87,8 +104,9 @@ export function askNow(playing: Playing, clock: Clock) {
     await turn(tx, userId);
     const asks: Ask[] = [];
     let live = false;
-    if (!await eligible(tx, playing, clock)) return { asks, live };
-    const now = new Date(clock.epochMs()), since = new Date(+now - 60_000);
+    if (!(await eligible(tx, playing, clock))) return { asks, live };
+    const now = new Date(clock.epochMs()),
+      since = new Date(+now - 60_000);
     const rows = await tx.creatorChannel.findMany({ where: { userId, unlinkedAt: null } });
     for (const place of PLACES) {
       const row = rows.find(one => one.place === place);
@@ -97,22 +115,29 @@ export function askNow(playing: Playing, clock: Clock) {
       if (!askedAt || askedAt <= since) asks.push({ id, place, placeUserId, linkedAt, askedAt: now });
       else if (answer === "live") {
         const open = await current(tx, id);
-        if (open && await show(tx, playing, id, place, open, open, now)) live = true;
+        if (open && (await show(tx, playing, id, place, open, open, now))) live = true;
       }
     }
-    if (asks.length) await tx.creatorChannel.updateMany({
-      where: { id: { in: asks.map(one => one.id) } }, data: { askedAt: now, answer: null },
-    });
+    if (asks.length)
+      await tx.creatorChannel.updateMany({
+        where: { id: { in: asks.map(one => one.id) } },
+        data: { askedAt: now, answer: null },
+      });
     return { asks, live };
   });
 }
 
-export function applyAnswer(playing: Playing, { ask, answer, stream }: { ask: Ask; answer: ChannelAnswer; stream: Live | null }, clock: Clock) {
+export function applyAnswer(
+  playing: Playing,
+  { ask, answer, stream }: { ask: Ask; answer: ChannelAnswer; stream: Live | null },
+  clock: Clock,
+) {
   return prisma().$transaction(async tx => {
     await turn(tx, playing.userId);
     const { id, place, askedAt, linkedAt } = ask;
     const channel = await tx.creatorChannel.findFirst({
-      where: { id, userId: playing.userId, unlinkedAt: null, linkedAt, askedAt, answer: null }, select: { goneAt: true },
+      where: { id, userId: playing.userId, unlinkedAt: null, linkedAt, askedAt, answer: null },
+      select: { goneAt: true },
     });
     if (!channel) return false;
     const now = new Date(clock.epochMs());
@@ -120,12 +145,18 @@ export function applyAnswer(playing: Playing, { ask, answer, stream }: { ask: As
     if (answer !== "down") {
       const open = await current(tx, id);
       if (answer === "live" && stream) {
-        if (await eligible(tx, playing, clock)) live = await show(tx, playing, id, place, open, { ...stream, seenAt: now }, now);
+        if (await eligible(tx, playing, clock))
+          live = await show(tx, playing, id, place, open, { ...stream, seenAt: now }, now);
       } else if (open) await end(tx, open.postId, now);
     }
-    await tx.creatorChannel.update({ where: { id }, data: {
-      answer, name: stream?.name, goneAt: answer === "down" ? undefined : answer === "gone" ? channel.goneAt ?? now : null,
-    } });
+    await tx.creatorChannel.update({
+      where: { id },
+      data: {
+        answer,
+        name: stream?.name,
+        goneAt: answer === "down" ? undefined : answer === "gone" ? (channel.goneAt ?? now) : null,
+      },
+    });
     return live;
   });
 }

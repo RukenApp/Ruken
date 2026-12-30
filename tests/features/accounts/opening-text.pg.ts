@@ -6,9 +6,12 @@ import { startTestDatabase, type TestDatabase } from "./database.ts";
 
 // The one text promised by "Tell me when": the number goes once it is sent, stays when it isn't, and is never texted twice.
 
-const waiting = { countryCode: "GB", phoneNumber: "+447700900123" }, clock = new TestClock("2026-12-23T12:00:00Z");
+const waiting = { countryCode: "GB", phoneNumber: "+447700900123" },
+  clock = new TestClock("2026-12-23T12:00:00Z");
 let database: TestDatabase;
-beforeAll(async () => { database = await startTestDatabase(); });
+beforeAll(async () => {
+  database = await startTestDatabase();
+});
 afterAll(() => database?.stop());
 beforeEach(async () => {
   await database.prisma.countryWaitlist.deleteMany();
@@ -20,20 +23,33 @@ const kept = () => database.prisma.countryWaitlist.count({ where: waiting });
 /** Texts the number, and answers how it went and what was sent. */
 async function text(answer: () => Promise<TextResult>, times = 1) {
   const sent: TextMessage[] = [];
-  const send = (message: TextMessage) => { sent.push(message); return answer(); };
+  const send = (message: TextMessage) => {
+    sent.push(message);
+    return answer();
+  };
   const said = spyOn(console, "error").mockImplementation(() => {});
   try {
-    const results = await Promise.all(Array.from({ length: times }, () =>
-      textCountryOpenThenForget({ db: database.prisma, texter: { send }, clock }, waiting, "Ruken is open.")));
+    const results = await Promise.all(
+      Array.from({ length: times }, () =>
+        textCountryOpenThenForget({ db: database.prisma, texter: { send }, clock }, waiting, "Ruken is open."),
+      ),
+    );
     expect(said.mock.calls.flat().join(" ")).not.toContain(waiting.phoneNumber);
     return { results, sent };
-  } finally { said.mockRestore(); }
+  } finally {
+    said.mockRestore();
+  }
 }
 
 it("sends the text and deletes the number, and only for that country", async () => {
   await database.prisma.countryWaitlist.create({ data: { ...waiting, countryCode: "IE" } });
-  expect(await text(went)).toEqual({ results: ["texted"], sent: [{ to: waiting.phoneNumber, line: "news", body: "Ruken is open." }] });
-  expect(await database.prisma.countryWaitlist.findMany({ select: { countryCode: true, notifiedAt: true } })).toEqual([{ countryCode: "IE", notifiedAt: null }]);
+  expect(await text(went)).toEqual({
+    results: ["texted"],
+    sent: [{ to: waiting.phoneNumber, line: "news", body: "Ruken is open." }],
+  });
+  expect(await database.prisma.countryWaitlist.findMany({ select: { countryCode: true, notifiedAt: true } })).toEqual([
+    { countryCode: "IE", notifiedAt: null },
+  ]);
 });
 
 it("sends one text when several runs take the same number", async () => {

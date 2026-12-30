@@ -1,11 +1,25 @@
 import { readFileSync } from "node:fs";
 
-const SIGNS: Record<string, string> = { "&amp;": "&", "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&nbsp;": " " };
+const SIGNS: Record<string, string> = {
+  "&amp;": "&",
+  "&lt;": "<",
+  "&gt;": ">",
+  "&quot;": '"',
+  "&#39;": "'",
+  "&nbsp;": " ",
+};
 
 /** What a person reads in some HTML, one line for each stretch of text between two tags. */
 export function textOf(html: string): string[] {
-  return html.replace(/<!--[\s\S]*?-->/g, "").split(/<[^>]*>/)
-    .map((text) => text.replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (sign) => SIGNS[sign]!).replace(/\s+/g, " ").trim())
+  return html
+    .replace(/<!--[\s\S]*?-->/g, "")
+    .split(/<[^>]*>/)
+    .map(text =>
+      text
+        .replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, sign => SIGNS[sign]!)
+        .replace(/\s+/g, " ")
+        .trim(),
+    )
     .filter(Boolean);
 }
 

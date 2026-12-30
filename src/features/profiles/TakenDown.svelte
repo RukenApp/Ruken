@@ -8,14 +8,24 @@
   let { reason, languages }: { reason: string; languages?: readonly string[] } = $props();
   const words = getWords();
   const w = $derived(pickProfileWords(languages ?? words.locale).takenDown);
-  const why = $derived(Object.hasOwn(w.reasons, reason) ? w.reasons[reason as keyof typeof w.reasons] : w.reasons.other);
+  const why = $derived(
+    Object.hasOwn(w.reasons, reason) ? w.reasons[reason as keyof typeof w.reasons] : w.reasons.other,
+  );
 </script>
 
 <div data-page-down={reason}>
-  <Tile title={w.title}><p>{why}</p><p>{w.line}</p><LookAgainRoom kind="page" /></Tile>
+  <Tile title={w.title}>
+    <p>{why}</p>
+    <p>{w.line}</p>
+    <LookAgainRoom kind="page" />
+  </Tile>
 </div>
 
 <style>
-  div { width: min(100%, var(--card-width-tablet)); }
-  p { margin: 0; }
+  div {
+    width: min(100%, var(--card-width-tablet));
+  }
+  p {
+    margin: 0;
+  }
 </style>

@@ -6,5 +6,6 @@
   import type { PageProps } from "./$types";
   let { data }: PageProps = $props();
 </script>
+
 <svelte:head><title>{pickMoneyPageWords(getWords().locale).tax.title}</title></svelte:head>
 <TaxPage form={data.form} home={data.home} />

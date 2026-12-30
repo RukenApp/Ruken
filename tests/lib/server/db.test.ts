@@ -48,10 +48,7 @@ class FakeClient {
   }
 }
 
-function setUp({
-  connect,
-  close,
-}: { connect?: () => Promise<void>; close?: () => Promise<void> } = {}) {
+function setUp({ connect, close }: { connect?: () => Promise<void>; close?: () => Promise<void> } = {}) {
   const opened: ReturnType<typeof fakeConnection>["seen"][] = [];
   const client = createSharedClient(async () => {
     await connect?.();
@@ -63,10 +60,13 @@ function setUp({
   const after: Promise<unknown>[] = [];
   const handle = databasePerRequest(
     () => client as never,
-    (work) => after.push(work),
+    work => after.push(work),
   );
   const request = <T>(work: () => Promise<T>) =>
-    handle({ event: {} as never, resolve: (async () => new Response(String(await work()))) as never }) as Promise<Response>;
+    handle({
+      event: {} as never,
+      resolve: (async () => new Response(String(await work()))) as never,
+    }) as Promise<Response>;
   const closing = () => Promise.all(after);
   return { opened, request, after, closing };
 }

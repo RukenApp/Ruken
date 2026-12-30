@@ -36,10 +36,22 @@
   } = $props();
   const a = words.appeal;
   const most = 500;
-  const shown = $derived(now === "asked" ? "asked" : now === "sending" ? "sending" : now === "failed" ? "failed" : value.trim() === "" ? "empty" : "typed");
+  const shown = $derived(
+    now === "asked"
+      ? "asked"
+      : now === "sending"
+        ? "sending"
+        : now === "failed"
+          ? "failed"
+          : value.trim() === ""
+            ? "empty"
+            : "typed",
+  );
   // The button that had the focus is off now, so the card takes it, as it does when it opens.
   let box = $state<HTMLElement>();
-  $effect(() => { if (stuck) box?.closest("dialog")?.focus({ preventScroll: true }); });
+  $effect(() => {
+    if (stuck) box?.closest("dialog")?.focus({ preventScroll: true });
+  });
 </script>
 
 {#if now === "asked"}
@@ -56,13 +68,34 @@
     {#snippet actions()}
       <!-- Beside the button, so it is in sight on a short window while the box is not. -->
       {#if now === "failed"}<FieldError text={problem ?? words.share.didntSend} />{/if}
-      <Button wide state={now === "sending" ? "busy" : now === "failed" && !problem ? "failed" : stuck || value.trim() === "" ? "disabled" : "rest"} busyWord={words.common.sending} onclick={() => onsend?.(value)}>{a.send}</Button>
+      <Button
+        wide
+        state={now === "sending"
+          ? "busy"
+          : now === "failed" && !problem
+            ? "failed"
+            : stuck || value.trim() === ""
+              ? "disabled"
+              : "rest"}
+        busyWord={words.common.sending}
+        onclick={() => onsend?.(value)}
+      >
+        {a.send}
+      </Button>
     {/snippet}
   </Card>
 {/if}
 
 <style>
-  .appeal { display: grid; gap: var(--space-3); }
+  .appeal {
+    display: grid;
+    gap: var(--space-3);
+  }
   /* A short window holds the whole box over a two-line refusal and the button. */
-  @media (max-height: 31.25rem) and (orientation: landscape) { .appeal :global(textarea) { height: calc(var(--field-height) * 1.25); min-height: 0; } }
+  @media (max-height: 31.25rem) and (orientation: landscape) {
+    .appeal :global(textarea) {
+      height: calc(var(--field-height) * 1.25);
+      min-height: 0;
+    }
+  }
 </style>

@@ -3,7 +3,8 @@ import { expect, test } from "@playwright/test";
 import { gzipSync } from "node:zlib";
 import { countScript } from "../../support/first-load.ts";
 
-const EARLY = "export const early = 1;", LATE = "export const late = 'fetched ahead';";
+const EARLY = "export const early = 1;",
+  LATE = "export const late = 'fetched ahead';";
 const bytes = (text: string) => gzipSync(text).length;
 const js = (body: string) => ({ contentType: "text/javascript", body });
 
@@ -21,12 +22,14 @@ const PAGE = `<!doctype html><html data-ahead><style>
     document.body.addEventListener("animationend", () => window.answer());
   </script></body></html>`;
 
-test("the first load's count waits for script fetched ahead, and for its answer when that is held back", async ({ page }) => {
+test("the first load's count waits for script fetched ahead, and for its answer when that is held back", async ({
+  page,
+}) => {
   const held = Promise.withResolvers<void>();
   await page.exposeFunction("answer", held.resolve);
-  await page.route("**/made-up", (route) => route.fulfill({ contentType: "text/html", body: PAGE }));
-  await page.route("**/_app/immutable/early.js", (route) => route.fulfill(js(EARLY)));
-  await page.route("**/_app/immutable/late.js", async (route) => {
+  await page.route("**/made-up", route => route.fulfill({ contentType: "text/html", body: PAGE }));
+  await page.route("**/_app/immutable/early.js", route => route.fulfill(js(EARLY)));
+  await page.route("**/_app/immutable/late.js", async route => {
     await held.promise;
     await route.fulfill(js(LATE));
   });

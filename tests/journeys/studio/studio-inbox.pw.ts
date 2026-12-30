@@ -8,7 +8,9 @@ import { question, seen } from "./help.ts";
 test("a maker finds what needs them", async ({ page }, info) => {
   const { db, base, finish } = await question(page, info);
   try {
-    await db.helpThread.createMany({ data: Array.from({ length: 21 }, () => ({ ...base, state: "fixed" as const, fixedAt: base.madeAt })) });
+    await db.helpThread.createMany({
+      data: Array.from({ length: 21 }, () => ({ ...base, state: "fixed" as const, fixedAt: base.madeAt })),
+    });
     await openApp(page, "/studio");
     await waitForState(page.locator("#home"), "ready");
     const inbox = page.locator("[data-studio-inbox]");
@@ -31,16 +33,22 @@ test("a maker finds what needs them", async ({ page }, info) => {
     await checkPage(page);
     await openApp(page, "/studio");
     await expect(page.getByText("1 new in your Studio inbox")).toBeVisible();
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("a maker reads what Ruken decided in the Studio inbox", async ({ page }, info) => {
-  const { db, userId, finish } = await member(page, info, "891"), at = new Date(Date.now() - 60_000);
+  const { db, userId, finish } = await member(page, info, "891"),
+    at = new Date(Date.now() - 60_000);
   try {
-    await db.moderationNotice.createMany({ data: [
-      { userId, kind: "message_report_taken_down", studio: true, at }, { userId, kind: "appeal_kept", studio: true, at },
-      { userId, kind: "strike", reason: "scam", at },
-    ] });
+    await db.moderationNotice.createMany({
+      data: [
+        { userId, kind: "message_report_taken_down", studio: true, at },
+        { userId, kind: "appeal_kept", studio: true, at },
+        { userId, kind: "strike", reason: "scam", at },
+      ],
+    });
     await openApp(page, "/studio");
     const inbox = page.locator("[data-studio-inbox]");
     await seen(page, () => page.getByRole("link", { name: "2 new in your Studio inbox" }).click());
@@ -53,7 +61,9 @@ test("a maker reads what Ruken decided in the Studio inbox", async ({ page }, in
     await checkPage(page);
     await seen(page, () => inbox.getByText("Needs you").click(), "nomatch");
     await expect(inbox).not.toContainText("We looked");
-    await expect.poll(async () => (await db.inboxState.findUnique({ where: { userId } }))?.studioSeenAt.getTime()).toBeGreaterThan(+at);
+    await expect
+      .poll(async () => (await db.inboxState.findUnique({ where: { userId } }))?.studioSeenAt.getTime())
+      .toBeGreaterThan(+at);
     await seen(page, () => openApp(page, "/make/inbox"));
     await expect(inbox.locator("[data-state=rest]")).toHaveCount(2);
   } finally {

@@ -41,9 +41,10 @@ describe("dragSpot", () => {
     });
   });
   it("stays at the top-left in a window too small for the tab", () => {
-    expect(
-      dragSpot({ windowWidth: 20, windowHeight: 50, insets: { top: 10, bottom: 10 }, left: 9, top: 9 }),
-    ).toEqual({ left: 0, top: 10 });
+    expect(dragSpot({ windowWidth: 20, windowHeight: 50, insets: { top: 10, bottom: 10 }, left: 9, top: 9 })).toEqual({
+      left: 0,
+      top: 10,
+    });
   });
 });
 
@@ -93,7 +94,7 @@ describe("readPlace", () => {
     '{"side":"top","height":0.5}',
     '{"side":"left","height":2}',
     '{"side":"left"}',
-  ])("ignores %s", (stored) => {
+  ])("ignores %s", stored => {
     expect(readPlace(stored)).toBeNull();
   });
 });

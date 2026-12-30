@@ -7,7 +7,9 @@ import { LAYOUTS } from "../support/phone.ts";
 import { waitForState } from "../support/wait.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
 async function open(page: Page, title: string, name: string) {
   await page.goto(storyPath(Object.values(entries).find(entry => entry.title === title && entry.name === name)!.id));
   await storyHasSettled(page);
@@ -15,19 +17,35 @@ async function open(page: Page, title: string, name: string) {
 
 for (const [name, game, shown, said] of [
   ["Playing now", "Moss Runner", "310 playing", "About 310 people playing now"],
-  ["Playing now beside a long name", "The Extraordinary Adventures of Captain Marmalade", "990 playing", "About 990 people playing now"],
-  ["Playing now in thousands, with the playtest mark", "Moss Runner", "12.3k playing", "About 12,300 people playing now"],
+  [
+    "Playing now beside a long name",
+    "The Extraordinary Adventures of Captain Marmalade",
+    "990 playing",
+    "About 990 people playing now",
+  ],
+  [
+    "Playing now in thousands, with the playtest mark",
+    "Moss Runner",
+    "12.3k playing",
+    "About 12,300 people playing now",
+  ],
 ] as const)
   test(`${name}: the whole number is there beside the name, or under it on an upright phone`, async ({ page }) => {
     for (const [layout, { viewport }] of Object.entries(LAYOUTS)) {
       await page.setViewportSize(viewport);
       await open(page, "Clips/Feed", name);
-      const mark = page.getByRole("img", { name: said, exact: true }), button = page.locator("h1 button"), words = page.locator("h1 button span").first();
+      const mark = page.getByRole("img", { name: said, exact: true }),
+        button = page.locator("h1 button"),
+        words = page.locator("h1 button span").first();
       await expect(mark).toHaveText(shown);
       await expect(words).toHaveText(game);
       // The heading is the game's name, and the number stands beside it.
       await expect(page.locator(".info h1 [data-pulse]")).toHaveCount(0);
-      const [at, beside, info] = [(await mark.boundingBox())!, (await button.boundingBox())!, (await page.locator(".info").boundingBox())!];
+      const [at, beside, info] = [
+        (await mark.boundingBox())!,
+        (await button.boundingBox())!,
+        (await page.locator(".info").boundingBox())!,
+      ];
       // The number is never cut, and a name that is too long gives way to it.
       expect(await mark.evaluate(one => one.scrollWidth <= one.clientWidth), layout).toBe(true);
       expect(at.x + at.width, layout).toBeLessThanOrEqual(info.x + info.width + 1);
@@ -74,7 +92,9 @@ test("a game's home has no such card while nothing says it is open", async ({ pa
 
 test("a press says what it did, and one that didn't save goes back and says so", async ({ page }) => {
   await open(page, "Studio/Adding a game", "live playing now off");
-  const toggle = card(page).getByRole("switch"), sent: unknown[] = [], address = "**/api/make/moss-runner/playing-now";
+  const toggle = card(page).getByRole("switch"),
+    sent: unknown[] = [],
+    address = "**/api/make/moss-runner/playing-now";
   await page.route(address, route => route.fulfill({ status: 500 }));
   await toggle.click();
   await waitForState(card(page).locator(".rk-switch"), "failed");
@@ -92,5 +112,8 @@ test("a press says what it did, and one that didn't save goes back and says so",
   await toggle.click();
   await expect(card(page)).toHaveAttribute("data-pulse", "hidden");
   await expect(card(page)).toContainText("Off. Turn it on");
-  expect(sent).toEqual([["PUT", true], ["PUT", false]]);
+  expect(sent).toEqual([
+    ["PUT", true],
+    ["PUT", false],
+  ]);
 });

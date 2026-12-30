@@ -5,8 +5,12 @@ import { padReachesEverything, plugInPad } from "../support/pad.ts";
 import { LAYOUTS } from "../support/phone.ts";
 import { storyHasSettled, storyPath, type StoryEntry } from "./support/story.ts";
 
-const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as { entries: Record<string, StoryEntry> };
-const story = Object.values(entries).find(row => row.type === "story" && row.title === "Inbox" && row.name === "InboxRow creators");
+const { entries } = JSON.parse(readFileSync("storybook-static/index.json", "utf8")) as {
+  entries: Record<string, StoryEntry>;
+};
+const story = Object.values(entries).find(
+  row => row.type === "story" && row.title === "Inbox" && row.name === "InboxRow creators",
+);
 
 for (const { viewport } of Object.values(LAYOUTS)) {
   test(`creator decisions in the inbox at ${viewport.width}x${viewport.height}`, async ({ page }) => {

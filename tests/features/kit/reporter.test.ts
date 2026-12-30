@@ -8,15 +8,35 @@ const earned = (title: string) => Response.json({ title, percent: 12 });
 
 /** A play whose server gives these answers in turn, then 204. A wait ends when the test says so. */
 function open(...answers: (Response | null)[]) {
-  const sent: object[] = [], notes: GameNote[] = [], waits: number[] = [];
+  const sent: object[] = [],
+    notes: GameNote[] = [],
+    waits: number[] = [];
   let go = () => {};
   const reporter = createReporter({ id: "play", token: "secret" }, note => notes.push(note), undefined, {
-    send: async body => { sent.push(body); return answers.length ? answers.shift()! : kept(); },
-    wait: ms => { waits.push(ms); return new Promise<void>(resolve => { go = resolve; }); },
+    send: async body => {
+      sent.push(body);
+      return answers.length ? answers.shift()! : kept();
+    },
+    wait: ms => {
+      waits.push(ms);
+      return new Promise<void>(resolve => {
+        go = resolve;
+      });
+    },
   });
   const settle = () => new Promise<void>(resolve => setImmediate(resolve));
-  return { ...reporter, sent, notes, waits, settle, codes: () => sent.map(body => (body as { code: string }).code),
-    async back() { go(); await settle(); } };
+  return {
+    ...reporter,
+    sent,
+    notes,
+    waits,
+    settle,
+    codes: () => sent.map(body => (body as { code: string }).code),
+    async back() {
+      go();
+      await settle();
+    },
+  };
 }
 
 it("sends a code once in a play, however often the game says it, and tells the note", async () => {

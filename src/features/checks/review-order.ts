@@ -24,7 +24,8 @@ export function readReviewOrder(body: unknown): ReviewOrder | { problem: string 
   if (!Array.isArray(parts) || !parts.length) return { problem: words.wrong };
   const fixes: Fix[] = [];
   for (const item of parts as unknown[]) {
-    if (!record(item) || typeof item.part !== "string" || typeof item.words !== "string") return { problem: words.wrong };
+    if (!record(item) || typeof item.part !== "string" || typeof item.words !== "string")
+      return { problem: words.wrong };
     const part = GAME_PARTS.find(part => part === item.part);
     if (!part) return { problem: words.unknown(GAME_PARTS) };
     fixes.push({ part, reason: SOMETHING_ELSE, note: item.words });

@@ -4,13 +4,20 @@ import { words as w } from "../../src/lib/words/app/en.ts";
 import { storyHasSettled, storyPath } from "./support/story.ts";
 
 async function open(page: Page, story: string) {
-  await page.addInitScript(() => { window.open = (...given) => { document.documentElement.dataset.opened = given.join(" "); return null; }; });
+  await page.addInitScript(() => {
+    window.open = (...given) => {
+      document.documentElement.dataset.opened = given.join(" ");
+      return null;
+    };
+  });
   await page.goto(storyPath("app-version--" + story));
   await storyHasSettled(page);
 }
 const opened = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-opened", /\/apps _blank noopener$/);
 
-test("a new version opens Get the apps in their own browser, and Not now lasts while Ruken is open", async ({ page }) => {
+test("a new version opens Get the apps in their own browser, and Not now lasts while Ruken is open", async ({
+  page,
+}) => {
   await open(page, "a-new-version-is-ready");
   const card = page.getByRole("dialog", { name: w.newer.title });
   await card.getByRole("button", { name: w.openSite }).click();

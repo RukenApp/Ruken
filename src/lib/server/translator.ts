@@ -14,13 +14,21 @@ export interface TranslationAsk {
   lines: { from: string; part: string; most: number }[];
 }
 /** One answer for each line, in the same order. Null is a line it left out. */
-export type Translated = { got: "said"; lines: (string | null)[]; costMicros: number } | { got: "down"; costMicros: number };
+export type Translated =
+  { got: "said"; lines: (string | null)[]; costMicros: number } | { got: "down"; costMicros: number };
 export type Translator = Service<TranslationAsk> & { translate(ask: TranslationAsk): Promise<Translated> };
 
-export const createOffTranslator = (): Translator => ({ name: "off", translate: async () => ({ got: "down", costMicros: 0 }) });
+export const createOffTranslator = (): Translator => ({
+  name: "off",
+  translate: async () => ({ got: "down", costMicros: 0 }),
+});
 
 /** Puts the language's name before the English words, so anybody sees that a test wrote it. For previews and tests; production never gets it. */
 export const createFakeTranslator = (): Translator => ({
   name: "fake",
-  translate: async ({ language, lines }) => ({ got: "said", costMicros: 0, lines: lines.map(({ from, most }) => [...`${language}: ${from}`].slice(0, most).join("")) }),
+  translate: async ({ language, lines }) => ({
+    got: "said",
+    costMicros: 0,
+    lines: lines.map(({ from, most }) => [...`${language}: ${from}`].slice(0, most).join("")),
+  }),
 });

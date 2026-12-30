@@ -10,11 +10,34 @@ export type LedgerTx = Prisma.TransactionClient;
 
 /** Every account there is. A month or an id is part of the name of some. */
 type Account =
-  | "coinflow:held" | "bank:disputed" | "platform:costs" | "platform:drawn" | "tax:owed" | "membership:later" | "payouts:sending"
-  | "platform:revenue:extras" | "platform:revenue:premium"
-  | `studios:${string}` | `pool:premium:${string}` | `maker:${string}:payable` | `held:${string}`;
+  | "coinflow:held"
+  | "bank:disputed"
+  | "platform:costs"
+  | "platform:drawn"
+  | "tax:owed"
+  | "membership:later"
+  | "payouts:sending"
+  | "platform:revenue:extras"
+  | "platform:revenue:premium"
+  | `studios:${string}`
+  | `pool:premium:${string}`
+  | `maker:${string}:payable`
+  | `held:${string}`;
 /** What an entry's key begins with. A month that holds an entry with another one, which V1 may have left, never closes. */
-export const ENTRY_KEYS = ["extra", "membership", "later", "refund", "dispute", "pool", "carry", "release", "creators", "hold", "payout", "fix"] as const;
+export const ENTRY_KEYS = [
+  "extra",
+  "membership",
+  "later",
+  "refund",
+  "dispute",
+  "pool",
+  "carry",
+  "release",
+  "creators",
+  "hold",
+  "payout",
+  "fix",
+] as const;
 export type LedgerLine = readonly [account: Account, cents: bigint];
 export interface LedgerEntry {
   /** What happened, by its own id. It is posted once. */
@@ -31,29 +54,48 @@ export class LedgerClash extends Error {
 }
 
 /** The same facts give the same hash, whatever order their keys come in: the database keeps those of a document in an order of its own. */
-export const hashOf = (facts: unknown) => createHash("sha256").update(JSON.stringify(facts, (_, part: unknown) => typeof part === "bigint" ? part.toString()
-  : part instanceof Set ? [...part].sort()
-  : part && typeof part === "object" && !Array.isArray(part) ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => a < b ? -1 : 1))
-  : part)).digest("hex");
+export const hashOf = (facts: unknown) =>
+  createHash("sha256")
+    .update(
+      JSON.stringify(facts, (_, part: unknown) =>
+        typeof part === "bigint"
+          ? part.toString()
+          : part instanceof Set
+            ? [...part].sort()
+            : part && typeof part === "object" && !Array.isArray(part)
+              ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => (a < b ? -1 : 1)))
+              : part,
+      ),
+    )
+    .digest("hex");
 
 /**
  * Everything that posts takes turns. It is the first lock of a transaction, but for a purge's `User` row. Whoever holds it locks no
  * `User` row and asks no provider.
  */
-export const lockLedger = (tx: LedgerTx) => tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('money:ledger', 0))`;
+export const lockLedger = (tx: LedgerTx) =>
+  tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended('money:ledger', 0))`;
 
 /** One change to the books, with nobody else's in between. All of it is kept, or none. A long one, as a month going final, is waited for. */
-export const inLedger = <T>(work: (tx: LedgerTx) => Promise<T>): Promise<T> => prisma().$transaction(async tx => {
-  await lockLedger(tx);
-  return work(tx);
-}, { maxWait: 10_000, timeout: 60_000 });
+export const inLedger = <T>(work: (tx: LedgerTx) => Promise<T>): Promise<T> =>
+  prisma().$transaction(
+    async tx => {
+      await lockLedger(tx);
+      return work(tx);
+    },
+    { maxWait: 10_000, timeout: 60_000 },
+  );
 
 /**
  * The month something posts into: its own while that is open, and the earliest open one after that. Months close in order, so every
  * month up to the last closed one is closed, also one with no row. It writes nothing, so a page may ask too.
  */
 export async function monthFor(db: LedgerTx, month: Month): Promise<Month> {
-  const closed = await db.ledgerPeriod.findFirst({ where: { state: { not: "open" } }, orderBy: { period: "desc" }, select: { period: true } });
+  const closed = await db.ledgerPeriod.findFirst({
+    where: { state: { not: "open" } },
+    orderBy: { period: "desc" },
+    select: { period: true },
+  });
   return closed && closed.period >= month ? addMonths(toMonth(closed.period), 1) : month;
 }
 /** The same month, with its row made when it has none. Only under the ledger's lock. */
@@ -74,22 +116,40 @@ export async function postEntries(tx: LedgerTx, entries: readonly LedgerEntry[])
   const asked = entries.map(({ lines, ...entry }) => {
     const sums = new Map<Account, bigint>();
     for (const [account, cents] of lines) sums.set(account, (sums.get(account) ?? 0n) + cents);
-    const moved = [...sums].filter(([, cents]) => cents).sort(([a], [b]) => a < b ? -1 : 1);
-    if (moved.reduce((all, [, cents]) => all + cents, 0n)) throw new RangeError(`The lines of ${entry.key} don't add up to zero`);
-    return { ...entry, moved, linesHash: createHash("sha256").update(moved.map(line => line.join(" ")).join("\n")).digest("hex") };
+    const moved = [...sums].filter(([, cents]) => cents).sort(([a], [b]) => (a < b ? -1 : 1));
+    if (moved.reduce((all, [, cents]) => all + cents, 0n))
+      throw new RangeError(`The lines of ${entry.key} don't add up to zero`);
+    return {
+      ...entry,
+      moved,
+      linesHash: createHash("sha256")
+        .update(moved.map(line => line.join(" ")).join("\n"))
+        .digest("hex"),
+    };
   });
 
-  const rows = await tx.journalEntry.findMany({ where: { idempotencyKey: { in: asked.map(({ key }) => key) } }, select: { idempotencyKey: true, linesHash: true } });
+  const rows = await tx.journalEntry.findMany({
+    where: { idempotencyKey: { in: asked.map(({ key }) => key) } },
+    select: { idempotencyKey: true, linesHash: true },
+  });
   const kept = new Map(rows.map(({ idempotencyKey, linesHash }) => [idempotencyKey, linesHash]));
-  for (const { key, linesHash } of asked) if (kept.has(key) && kept.get(key) !== linesHash) throw new LedgerClash(`${key} was posted with other lines`);
+  for (const { key, linesHash } of asked)
+    if (kept.has(key) && kept.get(key) !== linesHash) throw new LedgerClash(`${key} was posted with other lines`);
   // The ids are made here, so the lines can name their entries.
-  const fresh = asked.filter(({ key, moved }) => !kept.has(key) && moved.length).map(entry => ({ ...entry, id: randomUUID() }));
+  const fresh = asked
+    .filter(({ key, moved }) => !kept.has(key) && moved.length)
+    .map(entry => ({ ...entry, id: randomUUID() }));
   if (!fresh.length) return 0;
   // One array per column keeps the query size constant. Amounts go as decimal strings, including beyond Number's exact range.
-  const lines = fresh.flatMap(({ id, moved }) => moved.map(([account, amount]) => ({
-    id: "l" + randomBytes(12).toString("hex").slice(1), entryId: id, account, amount: String(amount),
-    makerUserId: /^maker:(.+):payable$/.exec(account)?.[1] ?? null,
-  })));
+  const lines = fresh.flatMap(({ id, moved }) =>
+    moved.map(([account, amount]) => ({
+      id: "l" + randomBytes(12).toString("hex").slice(1),
+      entryId: id,
+      account,
+      amount: String(amount),
+      makerUserId: /^maker:(.+):payable$/.exec(account)?.[1] ?? null,
+    })),
+  );
   await tx.$executeRaw`
     INSERT INTO "JournalEntry" (id, "idempotencyKey", period, kind, "gameId", "linesHash")
     SELECT * FROM unnest(
@@ -106,4 +166,5 @@ export async function postEntries(tx: LedgerTx, entries: readonly LedgerEntry[])
 }
 
 /** Adds one entry, as `postEntries` does. */
-export const postEntry = async (tx: LedgerTx, entry: LedgerEntry): Promise<"posted" | "already"> => await postEntries(tx, [entry]) ? "posted" : "already";
+export const postEntry = async (tx: LedgerTx, entry: LedgerEntry): Promise<"posted" | "already"> =>
+  (await postEntries(tx, [entry])) ? "posted" : "already";

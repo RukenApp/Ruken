@@ -12,10 +12,27 @@ const pool = (page: Page) => page.locator("section[data-pool]");
 const home = "/studio/money/creators";
 
 async function ask({ db, maker, leo, on }: Awaited<ReturnType<typeof twoPeople>>) {
-  const at = new Date(), fromPeriod = splitStarts(+at);
-  const { id: askId } = await db.shareAsk.create({ data: { studioUserId: maker, state: "agreed", askedAt: at, endedAt: at } });
-  await db.splitVersion.create({ data: { studioUserId: maker, fromPeriod, askId, at, shares: { create: [{ userId: maker, percent: 60 }, { userId: leo, percent: 40 }] } } });
-  const asker = await on(maker), other = await on(leo);
+  const at = new Date(),
+    fromPeriod = splitStarts(+at);
+  const { id: askId } = await db.shareAsk.create({
+    data: { studioUserId: maker, state: "agreed", askedAt: at, endedAt: at },
+  });
+  await db.splitVersion.create({
+    data: {
+      studioUserId: maker,
+      fromPeriod,
+      askId,
+      at,
+      shares: {
+        create: [
+          { userId: maker, percent: 60 },
+          { userId: leo, percent: 40 },
+        ],
+      },
+    },
+  });
+  const asker = await on(maker),
+    other = await on(leo);
   for (const page of [asker, other]) await plugInPad(page);
   const hand = handOn(asker, "pad");
   await openApp(asker, "/studio/money");
@@ -46,8 +63,12 @@ test("everyone agrees and it starts next month", async ({ page, browser }, info)
     await expect(pool(other)).toContainText("Everyone said yes");
     await openApp(asker, home);
     await expect(pool(asker)).toHaveAttribute("data-pool", "changing");
-    expect(await people.db.poolVersion.findMany({ where: { studioUserId: people.maker } })).toMatchObject([{ percent: 10, clips: 50, fromPeriod }]);
-  } finally { await people.finish(); }
+    expect(await people.db.poolVersion.findMany({ where: { studioUserId: people.maker } })).toMatchObject([
+      { percent: 10, clips: 50, fromPeriod },
+    ]);
+  } finally {
+    await people.finish();
+  }
 });
 
 test("one no changes nothing, and nobody is asked again for 7 days", async ({ page, browser }, info) => {
@@ -64,5 +85,7 @@ test("one no changes nothing, and nobody is asked again for 7 days", async ({ pa
     await expect(button(asker, "Ask everyone")).toHaveCount(0);
     await expect(pool(asker)).toContainText("Your last question is over");
     expect(await people.db.poolVersion.count({ where: { studioUserId: people.maker } })).toBe(0);
-  } finally { await people.finish(); }
+  } finally {
+    await people.finish();
+  }
 });

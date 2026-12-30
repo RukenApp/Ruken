@@ -12,10 +12,12 @@ import type { GameFile, GameFilesRepository, Pull, Target } from "./ports.ts";
 import { fileScanner, flagsOf } from "./scan.ts";
 import type { Upload } from "./uploads.ts";
 
-const w = inAsked(language => pickMakerWords(language).gameFiles), zip = inAsked(language => pickVersionWords(language).zip);
+const w = inAsked(language => pickMakerWords(language).gameFiles),
+  zip = inAsked(language => pickVersionWords(language).zip);
 const refused = (problem: string) => new GameError(problem, 400, "files");
 /** Files are written a few at a time, and one up to this size is held in memory, so a write that fails for a moment is tried again. */
-const TOGETHER = 4, BUFFER_LIMIT = 8_000_000;
+const TOGETHER = 4,
+  BUFFER_LIMIT = 8_000_000;
 
 interface Deps {
   files: FileStore;
@@ -29,19 +31,28 @@ const targetOf = (game: Game, send = false): Target => ({ ...game, ...mergedAnsw
 async function each<T>(rows: readonly T[], work: (row: T) => Promise<void>) {
   const left = rows.values();
   let failed: { error: unknown } | undefined;
-  await Promise.all(Array.from({ length: TOGETHER }, async () => {
-    for (const row of left) {
-      if (failed) return;
-      try { await work(row); } catch (error) { failed ??= { error }; }
-    }
-  }));
+  await Promise.all(
+    Array.from({ length: TOGETHER }, async () => {
+      for (const row of left) {
+        if (failed) return;
+        try {
+          await work(row);
+        } catch (error) {
+          failed ??= { error };
+        }
+      }
+    }),
+  );
   if (failed) throw failed.error;
 }
 
 /** Writes the files of a new copy, and takes them away again when the copy doesn't land. */
 async function landing(files: FileStore, game: Game, work: (id: string, prefix: string) => Promise<Pull>) {
-  const id = crypto.randomUUID(), prefix = `files/${game.publicId}/${id}/`;
-  try { return await work(id, prefix); } catch (error) {
+  const id = crypto.randomUUID(),
+    prefix = `files/${game.publicId}/${id}/`;
+  try {
+    return await work(id, prefix);
+  } catch (error) {
     await files.deleteAll(prefix).catch(() => {});
     if (error instanceof GameError) throw error;
     if (error instanceof ZipError) throw refused(zip[error.reason]);
@@ -50,7 +61,8 @@ async function landing(files: FileStore, game: Game, work: (id: string, prefix: 
 }
 
 async function startOf(stream: ReadableStream<Uint8Array>, length: number) {
-  const bytes = new Uint8Array(length), reader = stream.getReader();
+  const bytes = new Uint8Array(length),
+    reader = stream.getReader();
   for (let at = 0; at < length;) {
     const { done, value } = await reader.read();
     if (done) break;
@@ -63,7 +75,9 @@ async function startOf(stream: ReadableStream<Uint8Array>, length: number) {
 
 /** What a computer adds by itself is left out, and one folder that holds everything counts as the top. */
 function gameEntries(all: ZipEntry[]) {
-  const entries = all.filter(({ path, kind }) => kind !== "directory" && !path.startsWith("__MACOSX/") && !/(?:^|\/)\.DS_Store$/.test(path));
+  const entries = all.filter(
+    ({ path, kind }) => kind !== "directory" && !path.startsWith("__MACOSX/") && !/(?:^|\/)\.DS_Store$/.test(path),
+  );
   const top = entries[0]?.path.split("/")[0] + "/";
   const wrapped = entries.every(({ path }) => path.startsWith(top));
   return entries.map(entry => ({ entry, path: wrapped ? entry.path.slice(top.length) : entry.path }));
@@ -83,9 +97,12 @@ export function landZip({ files, repository, clock = systemClock }: Deps, game: 
     const entries = gameEntries(await zipEntries(upload));
     const index = entries.find(({ path }) => path === "index.html")?.entry;
     // The sizes the .zip claims are checked here, and what comes out of it can't be more.
-    const page = index && index.size <= MAX_FILE_BYTES ? await startOf(index.stream(), Math.min(index.size, 2_000_000)) : null;
-    const verdict = checkGameFiles(entries.map(({ path, entry }) => ({ path, size: entry.size, kind: entry.kind === "link" ? "link" : "file" })),
-      index ? new TextDecoder().decode(page ?? undefined) : null);
+    const page =
+      index && index.size <= MAX_FILE_BYTES ? await startOf(index.stream(), Math.min(index.size, 2_000_000)) : null;
+    const verdict = checkGameFiles(
+      entries.map(({ path, entry }) => ({ path, size: entry.size, kind: entry.kind === "link" ? "link" : "file" })),
+      index ? new TextDecoder().decode(page ?? undefined) : null,
+    );
     if (!verdict.ok) throw refused(zipWords(verdict.problem, entries));
     const scan = fileScanner(target);
     const manifest = entries.map(({ path, entry }): GameFile & { entry: ZipEntry } => {
@@ -95,10 +112,12 @@ export function landZip({ files, repository, clock = systemClock }: Deps, game: 
     await each(manifest, async ({ path, bytes, entry }) => {
       const reading = scan.start(path, bytes);
       if (bytes > BUFFER_LIMIT) {
-        const read = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({ transform(piece, controller) {
-          reading?.write(piece);
-          controller.enqueue(piece);
-        } });
+        const read = new TransformStream<Uint8Array<ArrayBuffer>, Uint8Array<ArrayBuffer>>({
+          transform(piece, controller) {
+            reading?.write(piece);
+            controller.enqueue(piece);
+          },
+        });
         await files.putStream(prefix + path, entry.stream().pipeThrough(read), bytes);
       } else {
         const body = new Uint8Array(await new Response(entry.stream()).arrayBuffer());
@@ -108,9 +127,21 @@ export function landZip({ files, repository, clock = systemClock }: Deps, game: 
       }
       reading?.finish();
     });
-    const pull = { id, commitSha: null, title: upload.name, fileCount: verdict.fileCount, totalBytes: verdict.totalBytes };
+    const pull = {
+      id,
+      commitSha: null,
+      title: upload.name,
+      fileCount: verdict.fileCount,
+      totalBytes: verdict.totalBytes,
+    };
     await repository.withPull(target, clock, store =>
-      store.land(pull, manifest.map(({ path, bytes, contentType }) => ({ path, bytes, contentType })), scan.result(), upload.name));
+      store.land(
+        pull,
+        manifest.map(({ path, bytes, contentType }) => ({ path, bytes, contentType })),
+        scan.result(),
+        upload.name,
+      ),
+    );
     return pull;
   });
 }
@@ -121,9 +152,14 @@ export function landZip({ files, repository, clock = systemClock }: Deps, game: 
  * made, so what a person checked is what runs. A game from GitHub is copied from there again instead. With `send` a copy that had to be
  * made is sent in the same step, so nobody changes the game in between. Says whether there was one.
  */
-export async function copyFiles({ files, repository, clock = systemClock }: Deps, game: Game & Pick<MakerGame, "pendingPullId" | "livePullId" | "newestPullId">, send = false) {
-  const target = targetOf(game, send), from = game.pendingPullId ?? game.livePullId ?? game.newestPullId;
-  const was = from && await repository.scanned(from);
+export async function copyFiles(
+  { files, repository, clock = systemClock }: Deps,
+  game: Game & Pick<MakerGame, "pendingPullId" | "livePullId" | "newestPullId">,
+  send = false,
+) {
+  const target = targetOf(game, send),
+    from = game.pendingPullId ?? game.livePullId ?? game.newestPullId;
+  const was = from && (await repository.scanned(from));
   if (!was) throw refused(pickMakerWords(asked()).questions.noPull);
   const { connectHosts, scan, ...facts } = was;
   if (connectHosts.join() === target.connectHosts.join()) {

@@ -22,7 +22,7 @@
   {/each}
   {#if slug}
     <a href={resolve("/(public)/legal/maker-agreement")}>{w.read}</a>
-    <form class="split" method="post" onsubmit={() => saving = true} data-state={saving ? "saving" : "ready"}>
+    <form class="split" method="post" onsubmit={() => (saving = true)} data-state={saving ? "saving" : "ready"}>
       <a href={resolve("/make/[game]/[question=question]", { game: slug, question: "when" })}>{w.back}</a>
       <Button type="submit" state={saving ? "busy" : "rest"}>{w.agree}</Button>
     </form>
@@ -30,5 +30,9 @@
 </article>
 
 <style>
-  p { display: grid; grid-template-columns: auto 1fr; gap: var(--space-3); }
+  p {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-3);
+  }
 </style>

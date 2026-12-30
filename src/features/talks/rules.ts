@@ -9,7 +9,8 @@ export function clean(value: unknown, max: number) {
 }
 
 export function readTopic(fields: Fields) {
-  const title = clean(fields.title, 80), body = clean(fields.body, 2000);
+  const title = clean(fields.title, 80),
+    body = clean(fields.body, 2000);
   return Object.keys(fields).length === 2 && title && (fields.body === null || body) ? { title, body } : null;
 }
 
@@ -29,7 +30,9 @@ export function offsetOf(query: URLSearchParams) {
   try {
     const offset = Number(atob(cursor));
     if (offset > 0 && offset <= 2147483647 && offset % pageSize === 0 && btoa(String(offset)) === cursor) return offset;
-  } catch { return null; }
+  } catch {
+    return null;
+  }
   return null;
 }
 

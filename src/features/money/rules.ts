@@ -25,7 +25,16 @@ export interface Rules {
  * payments were split by it: tests/features/money/rules.test.ts keeps each one a second time.
  */
 export const RULES: readonly Rules[] = [
-  { number: 1, from: toMonth("2026-01"), extraPercent: 70, poolPercent: 50, fanPercent: 50, fanMonths: 12, mostSecondsADay: 3 * 3600, leastCents: 2500n },
+  {
+    number: 1,
+    from: toMonth("2026-01"),
+    extraPercent: 70,
+    poolPercent: 50,
+    fanPercent: 50,
+    fanMonths: 12,
+    mostSecondsADay: 3 * 3600,
+    leastCents: 2500n,
+  },
 ];
 
 export function rulesFor(month: Month, rows = RULES): Rules {

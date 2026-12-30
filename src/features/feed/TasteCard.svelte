@@ -13,7 +13,14 @@
   import type { FeedClip } from "./service.ts";
 
   type Row = { kind: TasteKind; label: string; direction: Direction };
-  let { game, onclose, onhide, preview, removeLabel, onremove }: {
+  let {
+    game,
+    onclose,
+    onhide,
+    preview,
+    removeLabel,
+    onremove,
+  }: {
     game: Pick<FeedClip, "slug" | "name" | "maker">;
     onclose: () => void;
     removeLabel?: string;
@@ -21,18 +28,26 @@
     onhide: (slug: string) => void;
     preview?: Row[] | "report" | "thanks";
   } = $props();
-  const words = getWords(), w = pickActionWords(words.locale).taste;
+  const words = getWords(),
+    w = pickActionWords(words.locale).taste;
   const reasons = Object.entries(words.moderation.reasons);
   const initial = untrack(() => preview);
   let rows = $state<Row[]>(Array.isArray(initial) ? initial : []);
   let phase = $state<"loading" | "ready" | "saving" | "failed" | "not-learning">(initial ? "ready" : "loading");
   let report = $state<"rest" | "sending" | "failed" | "thanks" | undefined>(
-    initial === "report" ? "rest" : initial === "thanks" ? "thanks" : undefined);
-  let hidden = $state(true), open = $state(true);
+    initial === "report" ? "rest" : initial === "thanks" ? "thanks" : undefined,
+  );
+  let hidden = $state(true),
+    open = $state(true);
   let pending: ReturnType<typeof startCommand> | undefined;
   const controller = new AbortController();
-  onDestroy(() => { controller.abort(); pending?.leave(); });
-  onMount(() => { if (!initial) void load(); });
+  onDestroy(() => {
+    controller.abort();
+    pending?.leave();
+  });
+  onMount(() => {
+    if (!initial) void load();
+  });
 
   async function load() {
     phase = "loading";
@@ -58,7 +73,10 @@
     });
     pending.machine.subscribe(state => {
       if (state === "sending" || state === "queued") phase = "saving";
-      if (state === "done") { row.direction = direction; phase = "ready"; }
+      if (state === "done") {
+        row.direction = direction;
+        phase = "ready";
+      }
       if (state === "failed") phase = refused ? "not-learning" : "failed";
     });
     pending.tap();
@@ -82,7 +100,10 @@
     pending.machine.subscribe(state => {
       if (state === "sending" || state === "queued") report = "sending";
       if (state === "failed") report = "failed";
-      if (state === "done") { hidden = hide; report = "thanks"; }
+      if (state === "done") {
+        hidden = hide;
+        report = "thanks";
+      }
     });
     pending.tap();
   }
@@ -90,10 +111,17 @@
 
 {#if report}
   {#await import("../../lib/ui/ReportCard.svelte") then card}
-    <card.default bind:open title={w.report} now={report} bind:hidden
+    <card.default
+      bind:open
+      title={w.report}
+      now={report}
+      bind:hidden
       reasons={reasons.filter(([code]) => code !== "other").map(([, label]) => label)}
-      hide={{ title: w.stop, line: w.stopLine }} gone={w.gone}
-      onsend={submit} onclose={() => report === "thanks" && hidden ? onhide(game.slug) : onclose()}>
+      hide={{ title: w.stop, line: w.stopLine }}
+      gone={w.gone}
+      onsend={submit}
+      onclose={() => (report === "thanks" && hidden ? onhide(game.slug) : onclose())}
+    >
       {#snippet what()}<strong>{game.name}</strong>{/snippet}
     </card.default>
   {:catch}
@@ -105,21 +133,28 @@
       {#if phase === "loading"}<Spinner />{/if}
       {#each rows as row (row.kind)}
         <div class="row" data-kind={row.kind} data-direction={row.direction}>
-          <span><strong>{row.kind === "game" ? game.name : row.kind === "maker" ? game.maker?.name ?? row.label : row.label}</strong>
-            <small>{w[row.kind]}</small></span>
+          <span>
+            <strong>
+              {row.kind === "game" ? game.name : row.kind === "maker" ? (game.maker?.name ?? row.label) : row.label}
+            </strong>
+            <small>{w[row.kind]}</small>
+          </span>
           {#each ["less", "more"] as direction (direction)}
             {@const choice = direction === "less" ? "less" : "more"}
             {@const picked = row.direction === choice}
-            <Button variant={picked ? "main" : "quiet"} aria-pressed={picked}
+            <Button
+              variant={picked ? "main" : "quiet"}
+              aria-pressed={picked}
               state={phase === "saving" || phase === "not-learning" ? "disabled" : "rest"}
-              onclick={() => pick(row, choice)}>
+              onclick={() => pick(row, choice)}
+            >
               {#if picked}<Icon name="check" size="small" />{/if}{w[choice]}
             </Button>
           {/each}
         </div>
       {/each}
       {#if phase === "failed"}
-        <Button variant="quiet" onclick={() => pending ? pending.retry() : load()}>{words.common.tryAgain}</Button>
+        <Button variant="quiet" onclick={() => (pending ? pending.retry() : load())}>{words.common.tryAgain}</Button>
       {:else if phase === "not-learning"}<p role="status">{w.notLearning}</p>{/if}
     </div>
     {#snippet actions()}
@@ -131,7 +166,7 @@
             </Button>
           </div>
         {/if}
-        <Button variant="link" wide state={phase === "saving" ? "disabled" : "rest"} onclick={() => report = "rest"}>
+        <Button variant="link" wide state={phase === "saving" ? "disabled" : "rest"} onclick={() => (report = "rest")}>
           <Icon name="flag" size="small" />{w.report}
         </Button>
       </div>
@@ -140,29 +175,79 @@
 {/if}
 
 <style>
-  .foot { border-top: var(--thin-line) solid var(--quiet-line); padding-top: var(--space-1); }
-  .foot :global(.button) { justify-content: start; padding: 0; text-align: left; text-decoration: none; }
-  .remove { display: none; }
-  @media (max-width: 37.5rem) and (orientation: portrait) {
-    .remove { display: block; }
+  .foot {
+    border-top: var(--thin-line) solid var(--quiet-line);
+    padding-top: var(--space-1);
   }
-  [data-taste] { display: grid; gap: var(--space-3); }
-  .row { display: grid; grid-template-columns: minmax(0, 1fr) repeat(2, minmax(var(--target), 24%)); align-items: center; gap: var(--space-2); }
-  .row + .row { border-top: var(--thin-line) solid var(--quiet-line); padding-top: var(--space-3); }
-  strong, small { display: block; overflow-wrap: anywhere; }
-  small { color: var(--sage); }
-  .row :global(.button) { padding: 0; gap: var(--space-1); font-size: var(--text-md); min-height: var(--target-small); }
+  .foot :global(.button) {
+    justify-content: start;
+    padding: 0;
+    text-align: left;
+    text-decoration: none;
+  }
+  .remove {
+    display: none;
+  }
+  @media (max-width: 37.5rem) and (orientation: portrait) {
+    .remove {
+      display: block;
+    }
+  }
+  [data-taste] {
+    display: grid;
+    gap: var(--space-3);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) repeat(2, minmax(var(--target), 24%));
+    align-items: center;
+    gap: var(--space-2);
+  }
+  .row + .row {
+    border-top: var(--thin-line) solid var(--quiet-line);
+    padding-top: var(--space-3);
+  }
+  strong,
+  small {
+    display: block;
+    overflow-wrap: anywhere;
+  }
+  small {
+    color: var(--sage);
+  }
+  .row :global(.button) {
+    padding: 0;
+    gap: var(--space-1);
+    font-size: var(--text-md);
+    min-height: var(--target-small);
+  }
   @media (max-width: 37.5rem), (max-height: 31.25rem) {
-    [data-taste] { gap: var(--space-1); }
-    .row + .row { padding-top: var(--space-1); }
-    .row :global(.button) { font-size: var(--text-sm); }
+    [data-taste] {
+      gap: var(--space-1);
+    }
+    .row + .row {
+      padding-top: var(--space-1);
+    }
+    .row :global(.button) {
+      font-size: var(--text-sm);
+    }
   }
   @media (max-width: 37.5rem) and (orientation: portrait) {
-    .row:not(:lang(en)) { grid-template-columns: minmax(0, 1fr) repeat(2, 33%); }
+    .row:not(:lang(en)) {
+      grid-template-columns: minmax(0, 1fr) repeat(2, 33%);
+    }
   }
   /* Sideways the small line stands beside the name, so the rows and Report fit under each other. */
   @media (max-height: 31.25rem) and (orientation: landscape) {
-    .row :global(.button), .foot :global(.button) { min-height: var(--feed-round-compact); }
-    .row > span { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); }
+    .row :global(.button),
+    .foot :global(.button) {
+      min-height: var(--feed-round-compact);
+    }
+    .row > span {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: baseline;
+      column-gap: var(--space-2);
+    }
   }
 </style>

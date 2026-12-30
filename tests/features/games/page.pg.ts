@@ -9,30 +9,59 @@ import type { PrismaClient } from "../../support/generated/prisma/client.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
 let database: TestDatabase;
-const handle = databasePerRequest(() => database.prisma, () => {});
-const request = (work: () => Promise<void>) => handle({
-  event: {} as never,
-  resolve: async () => { await work(); return new Response(); },
-});
+const handle = databasePerRequest(
+  () => database.prisma,
+  () => {},
+);
+const request = (work: () => Promise<void>) =>
+  handle({
+    event: {} as never,
+    resolve: async () => {
+      await work();
+      return new Response();
+    },
+  });
 beforeAll(async () => {
   database = await startTestDatabase();
   await seed(database.prisma as unknown as PrismaClient);
 }, 60000);
-afterAll(async () => { await database?.stop(); });
+afterAll(async () => {
+  await database?.stop();
+});
 
 const { slug, id, oneLine } = GAMES[0];
-const viewer = { userId: "seed-member-two", sessionId: "test", name: "Player", handle: null,
-  ageBand: "under16", ageVerified: false, isMember: false, isStaff: false } as const;
+const viewer = {
+  userId: "seed-member-two",
+  sessionId: "test",
+  name: "Player",
+  handle: null,
+  ageBand: "under16",
+  ageVerified: false,
+  isMember: false,
+  isStaff: false,
+} as const;
 
 it("filters the feed behind a shared game for under-16 viewers even without analytics consent", async () => {
   await request(async () => {
     const older = GAMES[1];
     const game = await gamePage(slug, viewer);
     async function behind(ageBand: "under16" | "under18") {
-      const { first } = await load({
-        url: new URL("https://ruken.test/g/" + slug), request: new Request("https://ruken.test/g/" + slug), params: { slug }, parent: async () => ({ game }),
-        locals: { viewer: { ...viewer, ageBand }, consent: { analytics: false }, root: { auth: { production: false }, runInBackground: () => {}, privateFeed: () => null, looker: createOffLooker() } },
-      } as never) as { first: FeedPage };
+      const { first } = (await load({
+        url: new URL("https://ruken.test/g/" + slug),
+        request: new Request("https://ruken.test/g/" + slug),
+        params: { slug },
+        parent: async () => ({ game }),
+        locals: {
+          viewer: { ...viewer, ageBand },
+          consent: { analytics: false },
+          root: {
+            auth: { production: false },
+            runInBackground: () => {},
+            privateFeed: () => null,
+            looker: createOffLooker(),
+          },
+        },
+      } as never)) as { first: FeedPage };
       return first.clips.map(clip => clip.slug);
     }
     await database.prisma.game.update({ where: { id: older.id }, data: { ageRating: "age_16" } });
@@ -75,16 +104,27 @@ it("keeps a handed-off game, replaces its maker and never sends secret achieveme
     const db = database.prisma;
     const makerUserId = "ruken-custodian";
     await db.user.update({ where: { id: makerUserId }, data: { name: "Custodian" } });
-    await db.game.update({ where: { id }, data: {
-      makerUserId, state: "live", livePullId: GAMES[0].pullId, ageRating: "age_7", about: null, showsPlayerCount: true,
-    } });
+    await db.game.update({
+      where: { id },
+      data: {
+        makerUserId,
+        state: "live",
+        livePullId: GAMES[0].pullId,
+        ageRating: "age_7",
+        about: null,
+        showsPlayerCount: true,
+      },
+    });
     const award = await db.gameAchievement.update({
-      where: { gameId_code: { gameId: id, code: "first" } }, data: { hidden: true },
+      where: { gameId_code: { gameId: id, code: "first" } },
+      data: { hidden: true },
     });
     const before = await gamePage(slug, viewer);
     expect(before).toMatchObject({ state: "ready", maker: "Ruken", about: oneLine, week: "Fewer than 10" });
     expect(JSON.stringify(before)).not.toContain(award.title);
-    await db.playerAchievement.create({ data: { userId: viewer.userId, achievementId: award.id, earnedAt: award.createdAt } });
+    await db.playerAchievement.create({
+      data: { userId: viewer.userId, achievementId: award.id, earnedAt: award.createdAt },
+    });
     const after = await gamePage(slug, viewer);
     if (after.state !== "ready") throw new Error("Missing game");
     expect(after.achievements[0]).toMatchObject({ title: award.title, earned: true, percent: null });
@@ -95,9 +135,12 @@ it("shows a retired achievement, marked, only to the people who earned it", asyn
   await request(async () => {
     const db = database.prisma;
     const award = await db.gameAchievement.update({
-      where: { gameId_code: { gameId: id, code: "ten" } }, data: { retired: true },
+      where: { gameId_code: { gameId: id, code: "ten" } },
+      data: { retired: true },
     });
-    const { userId } = await db.playerAchievement.create({ data: { userId: "seed-member-three", achievementId: award.id } });
+    const { userId } = await db.playerAchievement.create({
+      data: { userId: "seed-member-three", achievementId: award.id },
+    });
     const shown = async (who: string | null) => {
       const game = await gamePage(slug, who === null ? null : { ...viewer, userId: who });
       if (game.state !== "ready") throw new Error("Missing game");
@@ -117,7 +160,10 @@ it("shows the maker's picture only when their page is listed and they are an adu
       if (game.state !== "ready") throw new Error("Missing game");
       return game;
     };
-    const { makerUserId: userId, about } = await db.game.findUniqueOrThrow({ where: { id }, select: { makerUserId: true, about: true } });
+    const { makerUserId: userId, about } = await db.game.findUniqueOrThrow({
+      where: { id },
+      select: { makerUserId: true, about: true },
+    });
     const page = await db.makerPage.findUniqueOrThrow({ where: { userId }, select: { photoKey: true, listed: true } });
     const { adultOn } = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { adultOn: true } });
     try {

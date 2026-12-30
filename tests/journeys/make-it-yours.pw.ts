@@ -12,27 +12,69 @@ const button = (page: Page, name: string) => page.getByRole("button", { name, ex
 
 async function fixture(page: Page, info: TestInfo) {
   const { db } = accountFixture(page, info, "619");
-  const makerUserId = "seed-maker-pixel", token = crypto.randomUUID();
-  const publicId = Array.from(crypto.getRandomValues(new Uint8Array(10)), x => "abcdefghijklmnopqrstuvwxyz234567"[x % 32]).join("");
-  const slug = "look-" + publicId, path = "/g/" + slug;
-  const { id } = await db.game.create({ data: { makerUserId, slug, publicId, name: "Moon Jump", oneLine: "Hop over stars.", repoFullName: "preview-maker/game",
-    ageRating: "age_3", playsOn: "phone_and_computer" } });
-  const pull = await db.gamePull.create({ data: { id: crypto.randomUUID(), gameId: id, commitSha: "a".repeat(40),
-    fileCount: 1, totalBytes: 10n, connectHosts: [], pulledAt: new Date() } });
-  await db.game.update({ where: { id }, data: { state: "live", livePullId: pull.id, releasedAt: new Date("2099-01-01") } });
+  const makerUserId = "seed-maker-pixel",
+    token = crypto.randomUUID();
+  const publicId = Array.from(
+    crypto.getRandomValues(new Uint8Array(10)),
+    x => "abcdefghijklmnopqrstuvwxyz234567"[x % 32],
+  ).join("");
+  const slug = "look-" + publicId,
+    path = "/g/" + slug;
+  const { id } = await db.game.create({
+    data: {
+      makerUserId,
+      slug,
+      publicId,
+      name: "Moon Jump",
+      oneLine: "Hop over stars.",
+      repoFullName: "preview-maker/game",
+      ageRating: "age_3",
+      playsOn: "phone_and_computer",
+    },
+  });
+  const pull = await db.gamePull.create({
+    data: {
+      id: crypto.randomUUID(),
+      gameId: id,
+      commitSha: "a".repeat(40),
+      fileCount: 1,
+      totalBytes: 10n,
+      connectHosts: [],
+      pulledAt: new Date(),
+    },
+  });
+  await db.game.update({
+    where: { id },
+    data: { state: "live", livePullId: pull.id, releasedAt: new Date("2099-01-01") },
+  });
   await db.session.create({ data: { userId: makerUserId, token, expiresAt: new Date("2099-01-01") } });
   const signature = await makeSignature(token, secret);
-  await page.context().addCookies([{ name: "rk_session", value: encodeURIComponent(token + "." + signature),
-    url: "http://localhost:4173", httpOnly: true }]);
-  return { db, id, path, async close() {
-    await db.session.deleteMany({ where: { token } });
-    await db.game.update({ where: { id }, data: { state: "thrown_away", livePullId: null,
-      heldBannerKey: null, pendingSince: null, pendingPullId: null } });
-    await db.$disconnect();
-  } };
+  await page.context().addCookies([
+    {
+      name: "rk_session",
+      value: encodeURIComponent(token + "." + signature),
+      url: "http://localhost:4173",
+      httpOnly: true,
+    },
+  ]);
+  return {
+    db,
+    id,
+    path,
+    async close() {
+      await db.session.deleteMany({ where: { token } });
+      await db.game.update({
+        where: { id },
+        data: { state: "thrown_away", livePullId: null, heldBannerKey: null, pendingSince: null, pendingPullId: null },
+      });
+      await db.$disconnect();
+    },
+  };
 }
 
-test("a maker picks colours, swaps two, picks a title font, and players see the dressed game page", async ({ page }, info) => {
+test("a maker picks colours, swaps two, picks a title font, and players see the dressed game page", async ({
+  page,
+}, info) => {
   const { path, close } = await fixture(page, info);
   try {
     await openApp(page, path + "?edit=1");
@@ -71,7 +113,9 @@ test("a maker picks colours, swaps two, picks a title font, and players see the 
     await expect(page.getByRole("button", { name: "Edit in studio" })).toHaveCount(0);
     await expect(page.locator("[data-game-page]")).toHaveCSS("background-color", "rgb(246, 140, 80)");
     await expect(page.locator(".heading h1")).toHaveCSS("font-weight", "800");
-  } finally { await close(); }
+  } finally {
+    await close();
+  }
 });
 
 test("a new banner shows Being checked and reaches players only after a staff yes", async ({ page }, info) => {
@@ -93,10 +137,14 @@ test("a new banner shows Being checked and reaches players only after a staff ye
     await expect(page.locator("[data-theme-editor], .bento > img")).toHaveCount(0);
     expect((await page.request.get("/media/" + heldBannerKey)).status()).toBe(404);
     // Simulate the staff decision. The transaction itself is covered in look.pg.ts.
-    await db.game.update({ where: { id }, data: { bannerKey: heldBannerKey, heldBannerKey: null,
-      pendingSince: null, pendingPullId: null, changedAt: null } });
+    await db.game.update({
+      where: { id },
+      data: { bannerKey: heldBannerKey, heldBannerKey: null, pendingSince: null, pendingPullId: null, changedAt: null },
+    });
     await openApp(page, path);
     await expect(page.locator(".bento > img")).toHaveAttribute("src", "/media/" + heldBannerKey);
     expect((await page.request.get("/media/" + heldBannerKey)).status()).toBe(200);
-  } finally { await close(); }
+  } finally {
+    await close();
+  }
 });

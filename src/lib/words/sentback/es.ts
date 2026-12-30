@@ -19,10 +19,12 @@ export const words = {
       pornography: "Ruken no acepta pornografía.",
       gambling: "Las apuestas no están permitidas en Ruken.",
       ads: "Los juegos de Ruken no pueden tener anuncios. Quítalos en GitHub y envíalo otra vez.",
-      not_good_enough: (name: string) => `${name} funciona, pero aún no tiene la calidad que pide Ruken. Cambia primero esto:`,
+      not_good_enough: (name: string) =>
+        `${name} funciona, pero aún no tiene la calidad que pide Ruken. Cambia primero esto:`,
     },
     plays_on: {
-      needs_keyboard: (name: string) => `${name} necesita un teclado. Agrega controles táctiles o quita la pantalla táctil de cómo se juega.`,
+      needs_keyboard: (name: string) =>
+        `${name} necesita un teclado. Agrega controles táctiles o quita la pantalla táctil de cómo se juega.`,
     },
     upright_video: {
       sideways: "Está de lado. Gíralo para que se vea derecho.",
@@ -45,13 +47,15 @@ export const words = {
       wrong_tags: (name: string) => `Algo de lo que elegiste no encaja con ${name}. Elige solo lo que sí encaje.`,
     },
     facts: {
-      languages: (name: string) => `No encontramos en ${name} todos los idiomas que elegiste. Elige solo los que tiene.`,
+      languages: (name: string) =>
+        `No encontramos en ${name} todos los idiomas que elegiste. Elige solo los que tiene.`,
       players: (name: string) => `${name} no se juega como dijiste. Elige cómo se juega de verdad.`,
       flashing_lights: (name: string) => `${name} tiene luces intermitentes. Indícalo para que los jugadores lo sepan.`,
       wrong_facts: (name: string) => `Algo de lo que elegiste no es cierto en ${name}. Elige solo lo que sí lo es.`,
     },
     pictures: {
-      not_this_game: (name: string) => `Tus imágenes deben mostrar cómo se juega ${name}. Agrega imágenes del propio juego.`,
+      not_this_game: (name: string) =>
+        `Tus imágenes deben mostrar cómo se juega ${name}. Agrega imágenes del propio juego.`,
       not_allowed: "Algo en tus imágenes no está permitido en Ruken. Quítalo y agrega otra.",
     },
     release: {
@@ -80,12 +84,14 @@ export const words = {
     },
     language: {
       says_other: "Una parte no dice lo mismo que tu versión en inglés. Lee cada línea otra vez y corrígela.",
-      hard_to_read: "Hay una parte que cuesta leer. Pide a alguien que hable el idioma que la lea contigo y envíala otra vez.",
+      hard_to_read:
+        "Hay una parte que cuesta leer. Pide a alguien que hable el idioma que la lea contigo y envíala otra vez.",
       other_language: "Una parte está en otro idioma. Escribe todas las líneas en el que agregaste.",
     },
     edition: {
       wont_play: "No pudimos jugar esta versión. Arregla sus archivos y envíala otra vez.",
-      other_game: (name: string) => `Esto no es ${name}. Una versión es el mismo juego hecho de otra manera. Si es otro juego, agrégalo aparte.`,
+      other_game: (name: string) =>
+        `Esto no es ${name}. Una versión es el mismo juego hecho de otra manera. Si es otro juego, agrégalo aparte.`,
       wrong_age: "Esta versión contiene cosas que no nos dijiste. Responde otra vez qué contiene.",
     },
   },

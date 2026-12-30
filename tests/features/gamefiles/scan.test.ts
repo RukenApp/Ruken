@@ -5,15 +5,24 @@ const file = (path: string, text: string) => ({ path, bytes: new TextEncoder().e
 const answers = { playsOffline: true, connectHosts: ["cdn.test"] };
 
 it("scans only the six text extensions and separates staff flags from unlisted hosts", () => {
-  const result = scanFiles([
-    file("a.html", "https://CDN.TEST/x http://localhost:8080/a https://www.w3.org/"),
-    file("b.HTM", "ws://Chat.test:8081/socket"), file("c.js", "navigator.serviceWorker . register('sw.js')"),
-    file("d.mjs", "wss://CHAT.TEST:8081/"), file("e.css", "url(http://images.test/pic.png)"),
-    file("f.json", '{"url":"https://other.test"}'), file("g.wasm", "https://hidden.test"),
-  ], answers);
-  expect(result).toEqual({ outsideHosts: ["cdn.test", "chat.test:8081", "images.test", "other.test"],
+  const result = scanFiles(
+    [
+      file("a.html", "https://CDN.TEST/x http://localhost:8080/a https://www.w3.org/"),
+      file("b.HTM", "ws://Chat.test:8081/socket"),
+      file("c.js", "navigator.serviceWorker . register('sw.js')"),
+      file("d.mjs", "wss://CHAT.TEST:8081/"),
+      file("e.css", "url(http://images.test/pic.png)"),
+      file("f.json", '{"url":"https://other.test"}'),
+      file("g.wasm", "https://hidden.test"),
+    ],
+    answers,
+  );
+  expect(result).toEqual({
+    outsideHosts: ["cdn.test", "chat.test:8081", "images.test", "other.test"],
     unlistedHosts: ["chat.test:8081", "images.test", "other.test"],
-    flags: ["unlisted_host", "offline_mismatch", "service_worker"], saidOffline: true });
+    flags: ["unlisted_host", "offline_mismatch", "service_worker"],
+    saidOffline: true,
+  });
   for (const playsOffline of [false, null]) {
     expect(scanFiles([file("ok.js", "https://cdn.test")], { ...answers, playsOffline }).flags).toEqual([]);
   }
@@ -36,20 +45,51 @@ it("lets the kit's own address through, and no other address like it", () => {
   const flags = (text: string) => scanFiles([file("index.html", text)], { playsOffline: true, connectHosts: [] }).flags;
   const line = (address: string) => `<script src="${address}"></script>`;
   const kit = "https://ruken.io/kit.js";
-  for (const text of [line(kit), `<script src='${kit}'></script>`, `<script src=${kit}></script>`,
-    `<script src=${kit} defer></script>`, `<!-- ${kit} -->`, `load(\`${kit}\`)`]) expect(flags(text)).toEqual([]);
+  for (const text of [
+    line(kit),
+    `<script src='${kit}'></script>`,
+    `<script src=${kit}></script>`,
+    `<script src=${kit} defer></script>`,
+    `<!-- ${kit} -->`,
+    `load(\`${kit}\`)`,
+  ])
+    expect(flags(text)).toEqual([]);
   for (const address of [
-    "http://ruken.io/kit.js", "wss://ruken.io/kit.js", "https://ruken.io", "https://ruken.io/", "https://ruken.io/api/kit.js",
-    kit + "?a=1", kit + "#a", kit + "/more", kit + "on", kit + "\\x2fmore", kit + "&#47;more", "https://ruken.io/KIT.js",
-    "https://ruken.io:8443/kit.js", "https://www.ruken.io/kit.js", "https://ruken.io.example/kit.js", "https://ruken.io@example.com/kit.js",
+    "http://ruken.io/kit.js",
+    "wss://ruken.io/kit.js",
+    "https://ruken.io",
+    "https://ruken.io/",
+    "https://ruken.io/api/kit.js",
+    kit + "?a=1",
+    kit + "#a",
+    kit + "/more",
+    kit + "on",
+    kit + "\\x2fmore",
+    kit + "&#47;more",
+    "https://ruken.io/KIT.js",
+    "https://ruken.io:8443/kit.js",
+    "https://www.ruken.io/kit.js",
+    "https://ruken.io.example/kit.js",
+    "https://ruken.io@example.com/kit.js",
   ]) {
     expect(flags(line(address)), address).toEqual(["unlisted_host", "offline_mismatch"]);
     expect(flags(line(kit) + line(address)), address).toEqual(["unlisted_host", "offline_mismatch"]);
   }
   // A browser takes the line break out of each of these and asks for another address.
   for (const text of [
-    line(kit + "\n?a=1"), line(kit + " ?a=1"), line(" " + kit + "\n?a=1"), line("\n" + kit + "\t/more"), line(kit + "'?a=1"), line(kit + "<?a=1"),
-    line(kit + ">?a=1"), line(kit + "\x60?a=1"), `<script src='${kit}"?a=1'></script>`, `<script src='${kit}\n?a=1'></script>`,
-    `<script src=${kit}"?a=1></script>`, `<script src=${kit}'></script>`, `<script src=${kit}<a></script>`,
-  ]) expect(flags(text), text).toEqual(["unlisted_host", "offline_mismatch"]);
+    line(kit + "\n?a=1"),
+    line(kit + " ?a=1"),
+    line(" " + kit + "\n?a=1"),
+    line("\n" + kit + "\t/more"),
+    line(kit + "'?a=1"),
+    line(kit + "<?a=1"),
+    line(kit + ">?a=1"),
+    line(kit + "\x60?a=1"),
+    `<script src='${kit}"?a=1'></script>`,
+    `<script src='${kit}\n?a=1'></script>`,
+    `<script src=${kit}"?a=1></script>`,
+    `<script src=${kit}'></script>`,
+    `<script src=${kit}<a></script>`,
+  ])
+    expect(flags(text), text).toEqual(["unlisted_host", "offline_mismatch"]);
 });

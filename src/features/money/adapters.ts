@@ -9,16 +9,20 @@ import { fakeRows } from "./store/fake-rows.ts";
 type Root = Pick<AppRoot, "auth">;
 
 /** Whoever calls this forgot to ask `moneyOn` first. */
-const no = async () => { throw new Error("Money is off"); };
+const no = async () => {
+  throw new Error("Money is off");
+};
 const off: { takings: Takings; payouts: Payouts; taxForms: TaxForms } = {
   takings: { name: "off", costs: no, disputes: no, answer: no, report: no },
   payouts: { name: "off", bankForm: no, person: no, held: no, send: no, find: no },
   taxForms: { name: "off", form: no, state: no },
 };
 const fakes: typeof off = {
-  takings: readTakings(fakeTakings(fakeRows)), payouts: readPayouts(fakePayouts(fakeRows)), taxForms: readTaxForms(fakeTaxForms(fakeRows)),
+  takings: readTakings(fakeTakings(fakeRows)),
+  payouts: readPayouts(fakePayouts(fakeRows)),
+  taxForms: readTaxForms(fakeTaxForms(fakeRows)),
 };
-const pick = (root: Root) => root.auth.production ? off : fakes;
+const pick = (root: Root) => (root.auth.production ? off : fakes);
 
 /** Production moves no money before the owner turns a provider on, and never uses a fake. */
 export const takingsOf = (root: Root) => pick(root).takings;
@@ -35,4 +39,4 @@ export const moneyOn = (root: Root) => payoutsOf(root).name !== "off";
 export const MONEY_SINCE: string | null = null;
 /** Whether a computer that was let in then may read about money. One from before was let in by a page that didn't say so, and its person lets it in again. */
 export const keyReadsMoney = (root: Root, letInAt: Date, since: string | null = MONEY_SINCE, on = moneyOn(root)) =>
-  !on || !root.auth.production || since !== null && letInAt >= new Date(since);
+  !on || !root.auth.production || (since !== null && letInAt >= new Date(since));

@@ -8,7 +8,13 @@ const STEP = 30_000;
 
 describe("Base32", () => {
   it.each([
-    ["", ""], ["f", "MY"], ["fo", "MZXQ"], ["foo", "MZXW6"], ["foob", "MZXW6YQ"], ["fooba", "MZXW6YTB"], ["foobar", "MZXW6YTBOI"],
+    ["", ""],
+    ["f", "MY"],
+    ["fo", "MZXQ"],
+    ["foo", "MZXW6"],
+    ["foob", "MZXW6YQ"],
+    ["fooba", "MZXW6YTB"],
+    ["foobar", "MZXW6YTBOI"],
   ])("writes and reads RFC 4648's %p as %p, with no padding", (plain, text) => {
     expect(toBase32(bytes(plain))).toBe(text);
     expect(fromBase32(text)).toEqual(bytes(plain));
@@ -20,8 +26,14 @@ describe("Base32", () => {
   });
 
   it.each([
-    ["padding", "MY======"], ["small letters", "my"], ["a space", "MZXW 6YQ"], ["a digit outside the alphabet", "M1"],
-    ["a length Base32 never makes", "MZX"], ["one letter", "A"], ["stray bits at the end", "MZ"], ["a letter outside ASCII", "MÝ"],
+    ["padding", "MY======"],
+    ["small letters", "my"],
+    ["a space", "MZXW 6YQ"],
+    ["a digit outside the alphabet", "M1"],
+    ["a length Base32 never makes", "MZX"],
+    ["one letter", "A"],
+    ["stray bits at the end", "MZ"],
+    ["a letter outside ASCII", "MÝ"],
   ])("refuses %s", (_, text) => {
     expect(fromBase32(text)).toBeNull();
   });
@@ -30,8 +42,12 @@ describe("Base32", () => {
 describe("the code app", () => {
   // The RFC prints eight digits; six digits are the last six of the same number.
   it.each([
-    [59, "94287082"], [1111111109, "07081804"], [1111111111, "14050471"],
-    [1234567890, "89005924"], [2000000000, "69279037"], [20000000000, "65353130"],
+    [59, "94287082"],
+    [1111111109, "07081804"],
+    [1111111111, "14050471"],
+    [1234567890, "89005924"],
+    [2000000000, "69279037"],
+    [20000000000, "65353130"],
   ])("gives RFC 6238's code at %p seconds", async (seconds, printed) => {
     expect(await codeAt(SECRET, seconds * 1000)).toBe(printed.slice(-6));
   });
@@ -78,7 +94,9 @@ describe("matching typed numbers", () => {
   });
 
   it.each(["", "05047", "0504711", "050 471", " 050471", "050471\n", "05047a", "-50471", "٠٥٠٤٧١", "０５０４７１"])(
-    "refuses %p", async (typed) => {
+    "refuses %p",
+    async typed => {
       expect(await matches(SECRET, typed, START, null)).toBeNull();
-    });
+    },
+  );
 });

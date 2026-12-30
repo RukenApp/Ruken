@@ -7,15 +7,34 @@ import { zipEntries, type ZipEntry } from "../../../src/lib/files/zip.ts";
 import { ranged, zipOf, type Zipped } from "../../support/zip.ts";
 
 const text = (entry: ZipEntry) => new Response(entry.stream()).text();
-const reason = (work: Promise<unknown>) => work.then(() => "fine", (error: { reason?: string }) => error.reason ?? String(error));
+const reason = (work: Promise<unknown>) =>
+  work.then(
+    () => "fine",
+    (error: { reason?: string }) => error.reason ?? String(error),
+  );
 const open = async (files: Zipped[], note?: string) => zipEntries(ranged(await zipOf(files, note)));
 
 it("reads files that are stored or deflated, folders, links and a note at the end", async () => {
   const long = "Catch the stars. ".repeat(5000);
-  const found = await open([{ path: "top/" }, { path: "top\\index.html", content: "<p>Hi" }, { path: "top/a é.js", content: long, deflate: true },
-    { path: "top/empty.txt" }, { path: "top/link", content: "/etc/passwd", mode: 0o120777 }, { path: "top/run.sh", content: "x", mode: 0o100755 }], "PK\x05\x06 made by hand");
-  expect(found.map(({ path, kind, size }) => [path, kind, size])).toEqual([["top/", "directory", 0], ["top/index.html", "file", 5],
-    ["top/a é.js", "file", long.length], ["top/empty.txt", "file", 0], ["top/link", "link", 11], ["top/run.sh", "file", 1]]);
+  const found = await open(
+    [
+      { path: "top/" },
+      { path: "top\\index.html", content: "<p>Hi" },
+      { path: "top/a é.js", content: long, deflate: true },
+      { path: "top/empty.txt" },
+      { path: "top/link", content: "/etc/passwd", mode: 0o120777 },
+      { path: "top/run.sh", content: "x", mode: 0o100755 },
+    ],
+    "PK\x05\x06 made by hand",
+  );
+  expect(found.map(({ path, kind, size }) => [path, kind, size])).toEqual([
+    ["top/", "directory", 0],
+    ["top/index.html", "file", 5],
+    ["top/a é.js", "file", long.length],
+    ["top/empty.txt", "file", 0],
+    ["top/link", "link", 11],
+    ["top/run.sh", "file", 1],
+  ]);
   // In any order, and more than once.
   expect(await text(found[2]!)).toBe(long);
   expect(await text(found[1]!)).toBe("<p>Hi");
@@ -40,7 +59,9 @@ it("reads what a real zip program makes, also when it wrote without going back",
     }
     execFileSync("zip", ["-qr", "-P", "synthetic", "locked.zip", "game"], { cwd: folder });
     expect(await reason(zipEntries(ranged(new Uint8Array(readFileSync(join(folder, "locked.zip"))))))).toBe("locked");
-  } finally { rmSync(folder, { recursive: true }); }
+  } finally {
+    rmSync(folder, { recursive: true });
+  }
 });
 
 it("says that a file is broken, whatever is wrong with it", async () => {
@@ -52,11 +73,21 @@ it("says that a file is broken, whatever is wrong with it", async () => {
   };
   const end = good.length - 22;
   for (const [why, bytes] of Object.entries({
-    empty: new Uint8Array(0), "not a .zip": new TextEncoder().encode("<!doctype html>".repeat(9)), "cut off": good.slice(0, -1),
-    "cut at the front": good.slice(4), "a list past the end": with32(end + 16, 0xfffffff0), "a list too long": with32(end + 12, 9_000_000),
-    "a file past the list": with32(end - 14, good.length), "no list": with32(end - 56, 0),
-  })) expect(await reason(zipEntries(ranged(bytes))), why).toBe("broken");
-  for (const files of [[{ path: "a", content: "ok", method: 12 }], [{ path: "a", content: "ok", says: 1 }], [{ path: new Uint8Array([0xff, 0xfe]) }]])
+    empty: new Uint8Array(0),
+    "not a .zip": new TextEncoder().encode("<!doctype html>".repeat(9)),
+    "cut off": good.slice(0, -1),
+    "cut at the front": good.slice(4),
+    "a list past the end": with32(end + 16, 0xfffffff0),
+    "a list too long": with32(end + 12, 9_000_000),
+    "a file past the list": with32(end - 14, good.length),
+    "no list": with32(end - 56, 0),
+  }))
+    expect(await reason(zipEntries(ranged(bytes))), why).toBe("broken");
+  for (const files of [
+    [{ path: "a", content: "ok", method: 12 }],
+    [{ path: "a", content: "ok", says: 1 }],
+    [{ path: new Uint8Array([0xff, 0xfe]) }],
+  ])
     expect(await reason(open(files))).toBe("broken");
   expect(await reason(open([{ path: "a", content: "ok", flags: 1 }]))).toBe("locked");
 });
@@ -66,7 +97,9 @@ it("never gives more bytes than the .zip said, and fails when there are less", a
   for (const says of [10, bomb.length + 1]) {
     const [entry] = await open([{ path: "a", content: bomb, deflate: true, says }]);
     let got = 0;
-    const read = async () => { for await (const piece of entry!.stream()) got += piece.length; };
+    const read = async () => {
+      for await (const piece of entry!.stream()) got += piece.length;
+    };
     expect(await reason(read())).not.toBe("fine");
     expect(got).toBeLessThanOrEqual(says);
   }
@@ -75,8 +108,19 @@ it("never gives more bytes than the .zip said, and fails when there are less", a
   // One that can't be read right now isn't broken.
   const source = ranged(await zipOf([{ path: "a", content: bomb, deflate: true }]));
   let up = true;
-  const [cut] = await zipEntries({ size: source.size, read: (offset, length) => up ? source.read(offset, length)
-    : Promise.resolve(new ReadableStream({ pull() { throw new Error("lost"); } })) });
+  const [cut] = await zipEntries({
+    size: source.size,
+    read: (offset, length) =>
+      up
+        ? source.read(offset, length)
+        : Promise.resolve(
+            new ReadableStream({
+              pull() {
+                throw new Error("lost");
+              },
+            }),
+          ),
+  });
   up = false;
   expect(await reason(text(cut!))).toBe("Error: lost");
 });

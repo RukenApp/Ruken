@@ -14,7 +14,10 @@ export async function passFor(
   const id = existing?.id ?? newPassId();
   const expiresAt = existing?.expiresAt ?? new Date(nowMs + PASS_LIFE_MS);
   const threads = await repository.usesThreads(owner.pullId);
-  const pass = makePass({ id, game: publicId, pull: owner.pullId, connect, ...(threads && { threads }), expiresAtMs: expiresAt.getTime() }, secret);
+  const pass = makePass(
+    { id, game: publicId, pull: owner.pullId, connect, ...(threads && { threads }), expiresAtMs: expiresAt.getTime() },
+    secret,
+  );
   if (!checkPass(pass, secret, nowMs)) throw new Error("Invalid play pass claims.");
   if (!existing) await repository.addPass({ ...owner, id, madeAt: new Date(nowMs), expiresAt });
   return { id, pass, threads };

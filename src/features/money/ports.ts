@@ -25,7 +25,10 @@ export interface Takings {
    * What was kept from one payment and the tax inside it, and what giving it back cost, once it was given back.
    * `wait`: the provider doesn't know yet.
    */
-  costs(payment: { id: string; cents: number }): Promise<{ feeCents: number; taxCents: number; refundFeeCents?: number } | { wait: true }>;
+  costs(payment: {
+    id: string;
+    cents: number;
+  }): Promise<{ feeCents: number; taxCents: number; refundFeeCents?: number } | { wait: true }>;
   /** Every dispute opened, decided or turned round since then. `unread`: there is one here that can't be read, and it has a date too. */
   disputes(since: Date): Promise<(ProviderDispute | { unread: true })[] | Down>;
   /**
@@ -47,7 +50,8 @@ export type Found =
    * `stuck`: it failed, and nothing says the money is back.
    */
   | { id: string; status: "sent" | "paid" | "failed" | "returned" | "stuck"; reason?: Fault; feeCents?: number }
-  | { none: true } | Down;
+  | { none: true }
+  | Down;
 
 /** Money going out. */
 export interface Payouts {
@@ -56,7 +60,12 @@ export interface Payouts {
   bankForm(person: string, back: string): Promise<{ url: string } | Down>;
   /** What the provider knows of them. The token means nothing to anyone else. */
   person(person: string): Promise<
-    { check: "none" | "waiting" | "passed" | "failed"; bank: { token: string; last4: string; country: string } | null } | Down>;
+    | {
+        check: "none" | "waiting" | "passed" | "failed";
+        bank: { token: string; last4: string; country: string } | null;
+      }
+    | Down
+  >;
   /** What the provider holds for Ruken: ready to send, on its way in, and what it will still bill Ruken for. */
   held(): Promise<{ readyCents: number; comingCents: number; owedCents: number } | Down>;
   /**
@@ -65,8 +74,12 @@ export interface Payouts {
    * there. A refusal that could mean something else too is `unsure`, as is anything less certain. Whoever waits stops after 20
    * seconds, and that stops no call: a real adapter cancels its own by then, so nothing is sent once its answer counts as `unsure`.
    */
-  send(payout: { key: string; person: string; to: Way; cents: number }): Promise<
-    { sent: string } | { refused: Fault } | { short: true } | { seen: true } | { unsure: true }>;
+  send(payout: {
+    key: string;
+    person: string;
+    to: Way;
+    cents: number;
+  }): Promise<{ sent: string } | { refused: Fault } | { short: true } | { seen: true } | { unsure: true }>;
   /**
    * What became of a key. `none` means that the provider was never asked to send it, and a day of that has the money paid again. So a search
    * that is behind, reads one page of many or can't be sure answers `down`, never `none`.

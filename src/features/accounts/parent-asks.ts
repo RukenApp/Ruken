@@ -76,7 +76,13 @@ export interface ParentAsksDeps {
   db: AccountDatabase;
   clock: Clock;
   /** What sends the link, and the server's secret for the keyed hash of the parent's number or address. */
-  texting: () => { texter: Texter; mailer: Mailer; secret: string; production: boolean; /** The language of the teen's page. Nobody knows the parent's. */ language?: string };
+  texting: () => {
+    texter: Texter;
+    mailer: Mailer;
+    secret: string;
+    production: boolean;
+    /** The language of the teen's page. Nobody knows the parent's. */ language?: string;
+  };
   /** FEED_PUBLIC's `teenPersonal`: off, a yes is kept but the feed stays calm. */
   teenPersonal: () => boolean;
   /** The private per-number limit (PARENT_ASK_LIMITS); left out, the stand-in. */
@@ -102,11 +108,7 @@ export function createParentAsks(deps: ParentAsksDeps) {
   const rows = parentRepository(db, clock, ASK_DAYS * DAY_MS, TEXTS_A_DAY);
   const openSince = () => new Date(clock.epochMs() - ASK_DAYS * DAY_MS);
 
-  function pageOfRow(row: {
-    askedAt: Date;
-    answer: "yes" | "no" | null;
-    revokedAt: Date | null;
-  }): ParentPage {
+  function pageOfRow(row: { askedAt: Date; answer: "yes" | "no" | null; revokedAt: Date | null }): ParentPage {
     if (row.answer === "yes")
       return row.revokedAt === null ? { kind: "yes", held: deps.teenPersonal() } : { kind: "off" };
     if (row.answer === "no") return { kind: "no" };
@@ -117,7 +119,7 @@ export function createParentAsks(deps: ParentAsksDeps) {
   return {
     async stateOf(teenUserId: string): Promise<AskState> {
       if (await holdsYes(db, teenUserId)) return "yes";
-      return await rows.hasOpen(teenUserId) ? "waiting" : "none";
+      return (await rows.hasOpen(teenUserId)) ? "waiting" : "none";
     },
 
     /**
@@ -138,17 +140,26 @@ export function createParentAsks(deps: ParentAsksDeps) {
       const token = randomBytes(32).toString("base64url");
 
       const limit = (deps.limits?.() ?? STAND_IN_PARENT_ASK_LIMITS).perNumberADay;
-      const kept = await rows.keep(teenUserId, number, hashNumber(isEmail(number) ? inboxOf(number) : number, secret), hashOf(token), limit);
+      const kept = await rows.keep(
+        teenUserId,
+        number,
+        hashNumber(isEmail(number) ? inboxOf(number) : number, secret),
+        hashOf(token),
+        limit,
+      );
       if (typeof kept === "string") return kept;
 
       let sent = false;
       try {
         const { parent, locale } = await messagesIn(null, language);
-        sent = await sendNotice({ texter, mailer }, number, { subject: parent.subject(name), body: parent.body(name, `${origin}/parent/${token}`), button: parent.button, language: locale });
+        sent = await sendNotice({ texter, mailer }, number, {
+          subject: parent.subject(name),
+          body: parent.body(name, `${origin}/parent/${token}`),
+          button: parent.button,
+          language: locale,
+        });
       } catch (error) {
-        console.error(
-          `parent's yes: the text did not go: ${error instanceof Error ? error.name : "unknown error"}`,
-        );
+        console.error(`parent's yes: the text did not go: ${error instanceof Error ? error.name : "unknown error"}`);
       }
       if (sent) return "texted";
       await rows.end(kept.id);
@@ -168,8 +179,9 @@ export function createParentAsks(deps: ParentAsksDeps) {
       if (page.kind === "ended") return page;
       const today = chicagoDayOf(clock.epochMs());
       const adult = row.teen.adultOn?.toISOString().slice(0, 10);
-      const age = adult ? 18 + Number(today.slice(0, 4)) - Number(adult.slice(0, 4)) -
-        Number(today.slice(5) < adult.slice(5)) : null;
+      const age = adult
+        ? 18 + Number(today.slice(0, 4)) - Number(adult.slice(0, 4)) - Number(today.slice(5) < adult.slice(5))
+        : null;
       return { ...page, name: row.teen.name.trim().split(/\s+/)[0] ?? "", age, answeredAt: row.answeredAt };
     },
 

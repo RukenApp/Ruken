@@ -4,14 +4,31 @@ import { waitForState } from "../../support/wait.ts";
 import { checkPage } from "../inbox/check-page.ts";
 import { question } from "./help.ts";
 
-test("a maker adds a language, looks over what our AI wrote, sends it for a check, and takes one off their page", async ({ page, browser }, info) => {
-  const { db, base: { gameId }, finish } = await question(page, info, undefined, ["231"]);
-  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true }), room = page.locator("[data-languages-room]"), one = page.locator("[data-language-screen]"), lines = page.locator("[data-line]");
+test("a maker adds a language, looks over what our AI wrote, sends it for a check, and takes one off their page", async ({
+  page,
+  browser,
+}, info) => {
+  const {
+    db,
+    base: { gameId },
+    finish,
+  } = await question(page, info, undefined, ["231"]);
+  const button = (name: string | RegExp) => page.getByRole("button", { name, exact: true }),
+    room = page.locator("[data-languages-room]"),
+    one = page.locator("[data-language-screen]"),
+    lines = page.locator("[data-line]");
   // Someone whose browser asks for French.
-  const french = await browser.newContext({ baseURL: info.project.use.baseURL, locale: "fr-FR", viewport: page.viewportSize() }), reader = await french.newPage();
+  const french = await browser.newContext({
+      baseURL: info.project.use.baseURL,
+      locale: "fr-FR",
+      viewport: page.viewportSize(),
+    }),
+    reader = await french.newPage();
   try {
     const { slug } = await db.game.findUniqueOrThrow({ where: { id: gameId } });
-    await db.gameUpdate.create({ data: { gameId, title: "Low gravity", body: "Jumps go higher now.", publishedAt: new Date(), waiting: false } });
+    await db.gameUpdate.create({
+      data: { gameId, title: "Low gravity", body: "Jumps go higher now.", publishedAt: new Date(), waiting: false },
+    });
     await openApp(page, "/make/" + slug);
     await page.getByRole("link", { name: /^Languages/ }).click();
     await waitForState(room, "ready");
@@ -48,13 +65,28 @@ test("a maker adds a language, looks over what our AI wrote, sends it for a chec
     await expect(page.getByText("Sent. Players see Français once we've checked it.")).toBeVisible();
     await checkPage(page);
     const { id, lines: kept, state } = await db.languageDraft.findFirstOrThrow({ where: { gameId } });
-    expect([state, kept]).toMatchObject(["waiting", [{ from: "Jump to the stars.", to: "French: Jump to the stars.", by: "ai" }, { to: "French: Low gravity" }, { to: "On saute plus haut.", by: "maker" }]]);
+    expect([state, kept]).toMatchObject([
+      "waiting",
+      [
+        { from: "Jump to the stars.", to: "French: Jump to the stars.", by: "ai" },
+        { to: "French: Low gravity" },
+        { to: "On saute plus haut.", by: "maker" },
+      ],
+    ]);
     await openApp(reader, "/g/" + slug);
     await expect(reader.getByText("Jump to the stars.", { exact: true }).first()).toBeVisible();
 
     // A person at Ruken let it in.
     await db.languageDraft.delete({ where: { id } });
-    await db.gameLanguage.create({ data: { id, gameId, code: "fr", acceptedAt: new Date(), words: (kept as { from: string; to: string }[]).map(({ from, to }) => ({ from, to })) } });
+    await db.gameLanguage.create({
+      data: {
+        id,
+        gameId,
+        code: "fr",
+        acceptedAt: new Date(),
+        words: (kept as { from: string; to: string }[]).map(({ from, to }) => ({ from, to })),
+      },
+    });
     await openApp(reader, "/g/" + slug);
     await expect(reader.locator("[lang=fr]").getByText("On saute plus haut.")).toBeVisible();
     await openApp(page, `/make/${slug}/languages/fr`);

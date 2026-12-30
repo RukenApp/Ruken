@@ -10,26 +10,46 @@
 
   const words = getWords();
   /** While Ruken is invite only, and for someone on its wait list. */
-  const beta = $derived(page.data.beta), waiting = $derived(page.data.waiting ? beta?.waiting : undefined);
+  const beta = $derived(page.data.beta),
+    waiting = $derived(page.data.waiting ? beta?.waiting : undefined);
 
   let {
     open = $bindable(false),
-    feed=false,
+    feed = false,
     line = words.signInAsk.line,
     onsignin,
     onmake,
     onclose,
-  }: { open?: boolean; feed?:boolean; line?: string; onsignin?: () => void; onmake?: () => void; onclose?: () => void } = $props();
+  }: {
+    open?: boolean;
+    feed?: boolean;
+    line?: string;
+    onsignin?: () => void;
+    onmake?: () => void;
+    onclose?: () => void;
+  } = $props();
 </script>
 
 <Card bind:open title={waiting ? waiting.title : words.signInAsk.title} look="card" {onclose}>
-  {#if feed}<div class="marks">{#each ["heart","save","repost","you"] as name (name)}<Icon name={name as "heart"|"save"|"repost"|"you"}/>{/each}</div>{/if}
+  {#if feed}<div class="marks">
+      {#each ["heart", "save", "repost", "you"] as name (name)}<Icon
+          name={name as "heart" | "save" | "repost" | "you"}
+        />{/each}
+    </div>{/if}
   <!-- Someone on the wait list has an account already, so there is nothing to sign in to yet. -->
-  <p data-state={waiting ? "waiting" : "ask"}>{waiting ? waiting.line : feed?words.feed.ask:line}</p>
+  <p data-state={waiting ? "waiting" : "ask"}>{waiting ? waiting.line : feed ? words.feed.ask : line}</p>
   {#if beta && !waiting}<p>{beta.ask}</p>{/if}
   {#snippet actions()}
     {#if waiting}
-      <Button wide onclick={() => { open = false; onclose?.(); }}>{words.gettingIn.clips}</Button>
+      <Button
+        wide
+        onclick={() => {
+          open = false;
+          onclose?.();
+        }}
+      >
+        {words.gettingIn.clips}
+      </Button>
     {:else}
       <div class="pair">
         <Button wide onclick={onsignin}>{words.common.signIn}</Button>
@@ -40,9 +60,19 @@
 </Card>
 
 <style>
-  .marks { display: flex; gap: var(--space-4); justify-content: flex-start; color: var(--pay-light); }
-  .pair { display: grid; gap: var(--space-2); }
+  .marks {
+    display: flex;
+    gap: var(--space-4);
+    justify-content: flex-start;
+    color: var(--pay-light);
+  }
+  .pair {
+    display: grid;
+    gap: var(--space-2);
+  }
   @media (orientation: landscape) and (max-height: 22rem) {
-    .pair { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .pair {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 </style>

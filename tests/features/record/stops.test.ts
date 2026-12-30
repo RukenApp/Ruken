@@ -2,7 +2,9 @@ import { expect, it } from "bun:test";
 import { stopFor } from "../../../src/features/record/stops.ts";
 
 // The stops of the AI moderation spec, section 7, at the owner's $25 a month.
-const limit = 25_000_000, day = 2_500_000, words = 20_000_000;
+const limit = 25_000_000,
+  day = 2_500_000,
+  words = 20_000_000;
 
 it.each([
   ["all of the month", "pictures", limit - 5, 0, 5, null],

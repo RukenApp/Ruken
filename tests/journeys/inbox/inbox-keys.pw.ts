@@ -24,7 +24,9 @@ test("the inbox works with keys alone", async ({ page }, info) => {
     await expect(screen.getByRole("link")).toBeFocused();
     await page.keyboard.press("Space");
     await expect(page).toHaveURL("/g/test-orbit-hop/talks/" + id);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });
 
 test("the inbox works with a gamepad", async ({ page }, info) => {
@@ -43,5 +45,7 @@ test("the inbox works with a gamepad", async ({ page }, info) => {
     await expect(screen.getByRole("link")).toBeFocused();
     await pressPad(page, PAD.b);
     await expect(page).toHaveURL("/feed");
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

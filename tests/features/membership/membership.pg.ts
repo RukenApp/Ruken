@@ -1,7 +1,11 @@
 import { afterAll, beforeAll, expect, it } from "bun:test";
 import { createHmac } from "node:crypto";
 import { membershipOf, premiumAccess } from "../../../src/features/membership/membership.ts";
-import { keepPaymentEvent, membershipRepository, takePaymentEvent } from "../../../src/features/membership/repository.ts";
+import {
+  keepPaymentEvent,
+  membershipRepository,
+  takePaymentEvent,
+} from "../../../src/features/membership/repository.ts";
 import { TestClock } from "../../support/test-clock.ts";
 import { startTestDatabase, type TestDatabase } from "../accounts/database.ts";
 
@@ -11,8 +15,12 @@ const root = {
   payments: { webhookSecret: "synthetic", apiKey: "", merchantId: "", environment: "" },
 };
 let database: TestDatabase;
-beforeAll(async () => { database = await startTestDatabase(); });
-afterAll(async () => { await database?.stop(); });
+beforeAll(async () => {
+  database = await startTestDatabase();
+});
+afterAll(async () => {
+  await database?.stop();
+});
 
 const unavailable = { ok: false, reason: "unavailable" } as const;
 const feed = { ok: true, location: "/join/done?next=%2Ffeed" } as const;
@@ -20,8 +28,12 @@ const feed = { ok: true, location: "/join/done?next=%2Ffeed" } as const;
 async function counts(userId: string) {
   const db = database.prisma;
   const where = { userId };
-  return Promise.all([db.checkoutIntent.count({ where }), db.membershipStart.count({ where }),
-    db.premiumMembership.count({ where }), db.billingCustomer.count({ where })]);
+  return Promise.all([
+    db.checkoutIntent.count({ where }),
+    db.membershipStart.count({ where }),
+    db.premiumMembership.count({ where }),
+    db.billingCustomer.count({ where }),
+  ]);
 }
 
 async function person(id: string) {
@@ -43,12 +55,21 @@ it.each([true, false])("beta joins are idempotent without a payment provider (pr
   expect(await service.joinBeta(userId, { idempotencyKey: "second" })).toEqual(feed);
   expect(await counts(userId)).toEqual([1, 1, 1, 0]);
   expect(await db.checkoutIntent.findFirst({ where })).toMatchObject({
-    provider: "beta", providerSessionId: "beta:" + userId + ":same", state: "completed", returnTo: input.next,
+    provider: "beta",
+    providerSessionId: "beta:" + userId + ":same",
+    state: "completed",
+    returnTo: input.next,
   });
   expect(await db.membershipStart.findFirst({ where })).toMatchObject({ provider: "beta" });
   expect(await db.premiumMembership.findUnique({ where })).toEqual(row);
-  expect(row).toMatchObject({ state: "active", isBetaFree: true, plan: "monthly", provider: "beta",
-    providerSubscriptionId: "beta:sub:" + userId + ":same", stripeSubscriptionId: null });
+  expect(row).toMatchObject({
+    state: "active",
+    isBetaFree: true,
+    plan: "monthly",
+    provider: "beta",
+    providerSubscriptionId: "beta:sub:" + userId + ":same",
+    stripeSubscriptionId: null,
+  });
   expect(premiumAccess(row, +row.currentPeriodEnd + 86400000)).toBe(true);
 
   const other = "generated-" + production;
@@ -68,15 +89,26 @@ it("preserves active Stripe access and allows rejoining after a lapse or the end
   const userId = "paid";
   await person(userId);
   const where = { userId };
-  const paid = await db.premiumMembership.create({ data: {
-    userId, stripeSubscriptionId: "original", plan: "annual", state: "active", currentPeriodEnd: new Date("2027-01-01"),
-  } });
+  const paid = await db.premiumMembership.create({
+    data: {
+      userId,
+      stripeSubscriptionId: "original",
+      plan: "annual",
+      state: "active",
+      currentPeriodEnd: new Date("2027-01-01"),
+    },
+  });
   expect(await service.joinBeta(userId, {})).toEqual(feed);
   expect(await db.premiumMembership.findUnique({ where })).toEqual(paid);
   expect(await counts(userId)).toEqual([0, 0, 1, 0]);
   await db.premiumMembership.update({ where, data: { state: "past_due", pastDueSince: new Date("2026-12-01") } });
   expect(await service.joinBeta(userId, {})).toEqual(feed);
-  expect(await db.premiumMembership.findUnique({ where })).toMatchObject({ state: "active", pastDueSince: null, provider: "beta", stripeSubscriptionId: null });
+  expect(await db.premiumMembership.findUnique({ where })).toMatchObject({
+    state: "active",
+    pastDueSince: null,
+    provider: "beta",
+    stripeSubscriptionId: null,
+  });
   expect(await counts(userId)).toEqual([1, 1, 1, 0]);
   await db.premiumMembership.update({ where, data: { state: "ended" } });
   expect(await service.joinBeta(userId, {})).toEqual(feed);
@@ -101,39 +133,60 @@ it("requires an existing active account", async () => {
 it("production rejects fake checkout and records a signed delivery once", async () => {
   const db = database.prisma;
   const service = membershipOf({ ...root, auth: { ...root.auth, production: true } }, membershipRepository(db), clock);
-  expect(await service.checkout("other", { idempotencyKey: "id", method: "google_pay" })).toEqual({ ok: false, reason: "unavailable" });
+  expect(await service.checkout("other", { idempotencyKey: "id", method: "google_pay" })).toEqual({
+    ok: false,
+    reason: "unavailable",
+  });
   const body = JSON.stringify({ deliveryId: "event" });
-  const digest = createHmac("sha256", root.payments.webhookSecret).update("12." + body).digest("hex");
-  const send = () => service.webhook(new Request("https://example.invalid", {
-    method: "POST", body, headers: { "Coinflow-Signature": "t=12,v1=" + digest },
-  }));
+  const digest = createHmac("sha256", root.payments.webhookSecret)
+    .update("12." + body)
+    .digest("hex");
+  const send = () =>
+    service.webhook(
+      new Request("https://example.invalid", {
+        method: "POST",
+        body,
+        headers: { "Coinflow-Signature": "t=12,v1=" + digest },
+      }),
+    );
   expect(await Promise.all([send(), send()])).toEqual([true, true]);
-  expect(await db.webhookInbox.findMany()).toMatchObject([{ deliveryId: "event", provider: "coinflow", payload: JSON.parse(body) }]);
+  expect(await db.webhookInbox.findMany()).toMatchObject([
+    { deliveryId: "event", provider: "coinflow", payload: JSON.parse(body) },
+  ]);
 });
 
 it("keeps a payment event once, and two takers of it take turns", async () => {
-  const db = database.prisma, at = new Date(clock.epochMs()), deliveryId = "kept";
+  const db = database.prisma,
+    at = new Date(clock.epochMs()),
+    deliveryId = "kept";
   const keep = (cents: number) => keepPaymentEvent({ provider: "fake", deliveryId, payload: { cents } }, at, db);
   await keep(299);
   await Promise.all([keep(1), keep(2)]);
-  expect(await db.webhookInbox.findMany({ where: { deliveryId } })).toMatchObject([{ provider: "fake", payload: { cents: 299 }, processedAt: null }]);
+  expect(await db.webhookInbox.findMany({ where: { deliveryId } })).toMatchObject([
+    { provider: "fake", payload: { cents: 299 }, processedAt: null },
+  ]);
   expect(await db.$transaction(tx => takePaymentEvent(tx, "nobody's"))).toBeUndefined();
 
   let second!: Promise<unknown>;
-  await db.$transaction(async tx => {
-    const event = await takePaymentEvent(tx, deliveryId);
-    expect(event).toMatchObject({ done: false, error: null });
-    second = db.$transaction(async other => {
-      const { done, error } = (await takePaymentEvent(other, deliveryId))!;
-      return { done, error };
-    });
-    void second.catch(() => {});
-    for (const end = Date.now() + 5000; ; await Bun.sleep(10)) {
-      const [row] = await db.$queryRaw<{ n: number }[]>`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
-      if (row!.n) break;
-      if (Date.now() > end) throw new Error("The second taker didn't wait");
-    }
-    await event!.finish(at, "Already theirs");
-  }, { timeout: 10_000 });
+  await db.$transaction(
+    async tx => {
+      const event = await takePaymentEvent(tx, deliveryId);
+      expect(event).toMatchObject({ done: false, error: null });
+      second = db.$transaction(async other => {
+        const { done, error } = (await takePaymentEvent(other, deliveryId))!;
+        return { done, error };
+      });
+      void second.catch(() => {});
+      for (const end = Date.now() + 5000; ; await Bun.sleep(10)) {
+        const [row] = await db.$queryRaw<
+          { n: number }[]
+        >`SELECT count(*)::int AS n FROM pg_stat_activity WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+        if (row!.n) break;
+        if (Date.now() > end) throw new Error("The second taker didn't wait");
+      }
+      await event!.finish(at, "Already theirs");
+    },
+    { timeout: 10_000 },
+  );
   expect(await second).toEqual({ done: true, error: "Already theirs" });
 }, 15_000);

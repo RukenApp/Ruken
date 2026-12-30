@@ -6,13 +6,20 @@ import { codesFor } from "./names.ts";
 import { languageOf } from "./repository.ts";
 
 /** A game's own words in one language. `code` goes on what is shown in it, for a screen reader and for words that run from the right. */
-export interface Spoken { code: string; words: ReadonlyMap<string, string> }
+export interface Spoken {
+  code: string;
+  words: ReadonlyMap<string, string>;
+}
 
-export const spoken = ({ code, words }: { code: string; words: readonly Pair[] }): Spoken => ({ code, words: new Map(words.map(({ from, to }) => [from, to])) });
+export const spoken = ({ code, words }: { code: string; words: readonly Pair[] }): Spoken => ({
+  code,
+  words: new Map(words.map(({ from, to }) => [from, to])),
+});
 
 /** The game's words in the first language of this person's that its maker added, or null when English is what they read. */
 export async function spokenFor(slug: string, wanted: readonly string[]): Promise<Spoken | null> {
-  const codes = codesFor(wanted), found = codes.length ? await languageOf(slug, codes) : null;
+  const codes = codesFor(wanted),
+    found = codes.length ? await languageOf(slug, codes) : null;
   return found && spoken(found);
 }
 
@@ -32,11 +39,17 @@ export function pageIn(page: GamePage, language: Spoken | null): GamePage {
   if (!language) return page;
   const about = language.words.get(page.about);
   return {
-    ...page, ...about !== undefined && { about, aboutIn: language.code },
+    ...page,
+    ...(about !== undefined && { about, aboutIn: language.code }),
     updates: page.updates.map(post => said(post, ["title", "body"], language)),
-    achievements: page.achievements.map(award => award.title === null ? award : said(award, ["title", "description"], language)),
+    achievements: page.achievements.map(award =>
+      award.title === null ? award : said(award, ["title", "description"], language),
+    ),
   };
 }
 
 /** What a game sells as this person reads it. */
-export const extraIn = <T extends { name: string; says: string }>(extra: T, language: Spoken | null): T & { in?: string } => language ? said(extra, ["name", "says"], language) : extra;
+export const extraIn = <T extends { name: string; says: string }>(
+  extra: T,
+  language: Spoken | null,
+): T & { in?: string } => (language ? said(extra, ["name", "says"], language) : extra);

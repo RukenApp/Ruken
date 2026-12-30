@@ -13,7 +13,10 @@ import { pickLegalWords } from "../../../src/lib/words/legal/index.ts";
 
 it("reads the connection address in the request that first queries the shared client", async () => {
   // Bun runs the Node client. The Worker client expects workerd to supply compiled Wasm.
-  await mock.module("../../../src/lib/server/generated/prisma/client.ts", () => import("../../support/generated/prisma/client.ts"));
+  await mock.module(
+    "../../../src/lib/server/generated/prisma/client.ts",
+    () => import("../../support/generated/prisma/client.ts"),
+  );
   const { rootOf } = await import("../../../src/lib/server/root.ts");
   const seen: string[] = [];
   const connect = spyOn(PrismaPg.prototype, "connect").mockImplementation(async function (this: PrismaPg) {
@@ -21,15 +24,19 @@ it("reads the connection address in the request that first queries the shared cl
     throw new Error("stop before opening a socket");
   });
   try {
-    const query = (url: string) => address.run(url, async () => {
-      const { root, client, afterAnswer } = rootOf();
-      await Promise.resolve();
-      const handle = databasePerRequest(client, afterAnswer);
-      await handle({ event: {} as never, resolve: async () => {
-        await root.askDatabase().catch(() => {});
-        return new Response();
-      } });
-    });
+    const query = (url: string) =>
+      address.run(url, async () => {
+        const { root, client, afterAnswer } = rootOf();
+        await Promise.resolve();
+        const handle = databasePerRequest(client, afterAnswer);
+        await handle({
+          event: {} as never,
+          resolve: async () => {
+            await root.askDatabase().catch(() => {});
+            return new Response();
+          },
+        });
+      });
     await Promise.all([query("postgres://localhost/one"), query("postgres://localhost/two")]);
     expect(seen.sort()).toEqual(["postgres://localhost/one", "postgres://localhost/two"]);
   } finally {
@@ -44,8 +51,12 @@ it("names a production encoder by the original clip key and leaves previews unbo
   bindings.ENCODER = {
     idFromName: (name: string) => "object-" + name,
     get: (id: string) => ({
-      async stream(key: string) { streamed.push([id, key]); },
-      async line(key: string) { streamed.push([id, key]); },
+      async stream(key: string) {
+        streamed.push([id, key]);
+      },
+      async line(key: string) {
+        streamed.push([id, key]);
+      },
     }),
   };
   try {
@@ -53,9 +64,16 @@ it("names a production encoder by the original clip key and leaves previews unbo
     expect(rootOf("https://preview.test", false).root.encoder).toBeNull();
     const { root } = rootOf();
     for (const key of ["a", "b", "a"]) await root.encoder!.stream(key);
-    expect(streamed).toEqual([["object-a", "a"], ["object-b", "b"], ["object-a", "a"]]);
+    expect(streamed).toEqual([
+      ["object-a", "a"],
+      ["object-b", "b"],
+      ["object-a", "a"],
+    ]);
     for (const key of ["fan/a", "fan/b"]) await root.encoder!.line(key);
-    expect(streamed.slice(3)).toEqual([["object-fan-clips", "fan/a"], ["object-fan-clips", "fan/b"]]);
+    expect(streamed.slice(3)).toEqual([
+      ["object-fan-clips", "fan/a"],
+      ["object-fan-clips", "fan/b"],
+    ]);
   } finally {
     delete bindings.ENCODER;
   }
@@ -66,10 +84,12 @@ it("uses the bound send rules and stands in for an absent or unavailable service
   const { env } = await import("cloudflare:workers");
   const bindings = env as { PRIVATE?: unknown };
   const limits = () => rootOf().root.sendLimits();
-  const fallback = { rules: [
-    { name: "hour", rule: { max: 60, windowMs: 3600000 } },
-    { name: "day", rule: { max: 300, windowMs: 86400000 } },
-  ] };
+  const fallback = {
+    rules: [
+      { name: "hour", rule: { max: 60, windowMs: 3600000 } },
+      { name: "day", rule: { max: 300, windowMs: 86400000 } },
+    ],
+  };
   expect(await limits()).toEqual(fallback);
   try {
     const custom = { rules: [{ name: "test", rule: { max: 2, windowMs: 3000 } }] };
@@ -77,7 +97,11 @@ it("uses the bound send rules and stands in for an absent or unavailable service
     expect(await limits()).toEqual(custom);
     bindings.PRIVATE = { sendLimits: async () => ({ rules: [] }) };
     expect(await limits()).toEqual(fallback);
-    bindings.PRIVATE = { sendLimits: async () => { throw new Error(); } };
+    bindings.PRIVATE = {
+      sendLimits: async () => {
+        throw new Error();
+      },
+    };
     expect(await limits()).toEqual(fallback);
   } finally {
     delete bindings.PRIVATE;
@@ -85,8 +109,12 @@ it("uses the bound send rules and stands in for an absent or unavailable service
 });
 
 /** The four ports of the staff slice, as one Root hands them out. */
-const portsOf = ({ root }: { root: AppRoot }) =>
-  ({ decisions: root.ai.decisions, writer: root.ai.writer, pictures: root.pictures, links: root.links });
+const portsOf = ({ root }: { root: AppRoot }) => ({
+  decisions: root.ai.decisions,
+  writer: root.ai.writer,
+  pictures: root.pictures,
+  links: root.links,
+});
 const namesOf = (made: { root: AppRoot }): Record<string, string> =>
   Object.fromEntries(Object.entries(portsOf(made)).map(([port, { name }]) => [port, name]));
 
@@ -95,7 +123,9 @@ it("hands production only off and local, sends nothing, and answers no fake's ma
   const { env } = await import("cloudflare:workers");
   const bindings = env as Record<string, unknown>;
   const none = { decisions: "off", writer: "off", pictures: "off", links: "local" };
-  const sent = spyOn(globalThis, "fetch").mockImplementation((() => { throw new Error("no request may leave"); }) as never);
+  const sent = spyOn(globalThis, "fetch").mockImplementation((() => {
+    throw new Error("no request may leave");
+  }) as never);
   // Secrets a vendor might one day use change nothing: no adapter is built that reads one.
   const vendors = ["GEMINI_API_KEY", "ANTHROPIC_API_KEY", "PICTURE_CHECK_API_KEY", "SAFE_BROWSING_API_KEY"];
   try {
@@ -107,10 +137,18 @@ it("hands production only off and local, sends nothing, and answers no fake's ma
     expect(namesOf(made)).toEqual(none);
 
     const { decisions, writer, pictures, links } = portsOf(made);
-    expect(await decisions.decide({ purpose: "post", rule: "", text: "[clearly bad]" })).toMatchObject({ verdict: "unsure", sure: 0 });
-    expect(await writer.write({ purpose: "ask", question: SEEDED_QUESTIONS.ask, facts: {} })).toEqual({ cannot: "off" });
+    expect(await decisions.decide({ purpose: "post", rule: "", text: "[clearly bad]" })).toMatchObject({
+      verdict: "unsure",
+      sure: 0,
+    });
+    expect(await writer.write({ purpose: "ask", question: SEEDED_QUESTIONS.ask, facts: {} })).toEqual({
+      cannot: "off",
+    });
     const bytes = new Uint8Array(readFileSync("tests/support/pictures/refused.png"));
-    expect(await pictures.check({ bytes, contentType: "image/png", kind: "photo" })).toMatchObject({ verdict: "fine", saw: "not_checked" });
+    expect(await pictures.check({ bytes, contentType: "image/png", kind: "photo" })).toMatchObject({
+      verdict: "fine",
+      saw: "not_checked",
+    });
     expect(await links.check({ url: "https://" + UNSAFE_TEST_HOST + "/" })).toMatchObject({ verdict: "fine" });
     expect(sent).not.toHaveBeenCalled();
   } finally {
@@ -121,7 +159,9 @@ it("hands production only off and local, sends nothing, and answers no fake's ma
 
 it("hands the fakes out only when it is not production, and they send nothing", async () => {
   const { rootOf } = await import("../../../src/lib/server/root.ts");
-  const sent = spyOn(globalThis, "fetch").mockImplementation((() => { throw new Error("no request may leave"); }) as never);
+  const sent = spyOn(globalThis, "fetch").mockImplementation((() => {
+    throw new Error("no request may leave");
+  }) as never);
   try {
     const made = rootOf("https://ruken.io", false);
     expect(namesOf(made)).toEqual({ decisions: "fake", writer: "fake", pictures: "fake", links: "fake" });
@@ -139,7 +179,9 @@ it("hands the fakes out only when it is not production, and they send nothing", 
 it("calls OpenAI only in production with its key, and gives that key to nothing else", async () => {
   const { rootOf } = await import("../../../src/lib/server/root.ts");
   const bindings = (await import("cloudflare:workers")).env as { OPENAI_API_KEY?: string };
-  const sent = spyOn(globalThis, "fetch").mockImplementation((() => { throw new Error("no request may leave"); }) as never);
+  const sent = spyOn(globalThis, "fetch").mockImplementation((() => {
+    throw new Error("no request may leave");
+  }) as never);
   try {
     for (const key of [undefined, ""]) {
       bindings.OPENAI_API_KEY = key;
@@ -160,7 +202,8 @@ it("calls OpenAI only in production with its key, and gives that key to nothing 
 
 it("says whether each outside service has a key, and never the key", async () => {
   const { rootOf } = await import("../../../src/lib/server/root.ts");
-  const bindings = (await import("cloudflare:workers")).env as { TWILIO_API_KEY?: string }, before = bindings.TWILIO_API_KEY;
+  const bindings = (await import("cloudflare:workers")).env as { TWILIO_API_KEY?: string },
+    before = bindings.TWILIO_API_KEY;
   try {
     bindings.TWILIO_API_KEY = "made-up-key";
     expect([rootOf().root.uses.twilio, rootOf("https://preview.test", false).root.uses.twilio]).toEqual([true, false]);
@@ -181,7 +224,13 @@ it("derives the seal's key and the banned phones' key from the auth secret, each
   async function expected(secret: string, salt: string) {
     const bytes = (text: string) => new TextEncoder().encode(text);
     const from = await crypto.subtle.importKey("raw", bytes(secret), "HKDF", false, ["deriveBits"]);
-    return new Uint8Array(await crypto.subtle.deriveBits({ name: "HKDF", hash: "SHA-256", salt: bytes(salt), info: bytes("v1") }, from, 256));
+    return new Uint8Array(
+      await crypto.subtle.deriveBits(
+        { name: "HKDF", hash: "SHA-256", salt: bytes(salt), info: bytes("v1") },
+        from,
+        256,
+      ),
+    );
   }
   const before = bindings.BETTER_AUTH_SECRET;
   try {
@@ -204,12 +253,16 @@ it("derives the seal's key and the banned phones' key from the auth secret, each
 
 it("lets nobody lock a post, a message or what is in a game until the live Privacy page says what that keeps, in production and on a preview", async () => {
   const { rootOf } = await import("../../../src/lib/server/root.ts");
-  for (const production of [true, false]) expect(mayLockPosts(rootOf("https://ruken.io", production).root.looks)).toBe(POST_LOCK_SINCE !== null);
+  for (const production of [true, false])
+    expect(mayLockPosts(rootOf("https://ruken.io", production).root.looks)).toBe(POST_LOCK_SINCE !== null);
   expect([null, "2027-01-31"].map(postLockSince => mayLockPosts({ postLockSince }))).toEqual([false, true]);
 
-  const waiting = readFileSync("src/lib/words/legal/en.ts", "utf8").includes("NOT LIVE YET (words that could harm a child)");
+  const waiting = readFileSync("src/lib/words/legal/en.ts", "utf8").includes(
+    "NOT LIVE YET (words that could harm a child)",
+  );
   // It has to name everything that staff can lock then.
-  const all = /other things that could harm a child, [^"]*: a review, an answer, a talk, a reply, a message to a maker, your name, your line, a link, or a clip or picture in your game or in its store\b/;
+  const all =
+    /other things that could harm a child, [^"]*: a review, an answer, a talk, a reply, a message to a maker, your name, your line, a link, or a clip or picture in your game or in its store\b/;
   expect(POST_LOCK_SINCE !== null).toBe(!waiting && all.test(JSON.stringify(pickLegalWords("en").privacy)));
   if (POST_LOCK_SINCE === null) return;
   expect(new Date(POST_LOCK_SINCE).toISOString().slice(0, 10)).toBe(POST_LOCK_SINCE);
@@ -239,7 +292,8 @@ it("makes no key from an empty secret, and still builds the rest of the root", a
 
 it("leads every email to the site, also those the hourly job sends from its own address", async () => {
   const { env } = await import("cloudflare:workers");
-  const bindings = env as Record<string, unknown>, mine = { SITE_ORIGIN: "https://ruken.test", RESEND_API_KEY: "made-up", MAIL_FROM: "Ruken <hi@ruken.test>" };
+  const bindings = env as Record<string, unknown>,
+    mine = { SITE_ORIGIN: "https://ruken.test", RESEND_API_KEY: "made-up", MAIL_FROM: "Ruken <hi@ruken.test>" };
   const before = Object.fromEntries(Object.keys(mine).map(key => [key, bindings[key]]));
   Object.assign(bindings, mine);
   const bodies: string[] = [];
@@ -249,12 +303,18 @@ it("leads every email to the site, also those the hourly job sends from its own 
   }) as unknown as typeof fetch);
   try {
     const { rootOf } = await import("../../../src/lib/server/root.ts");
-    await rootOf("http://ruken.internal", true).root.mailer.send({ to: "mia@example.com", subject: "News", text: "Hello." });
+    await rootOf("http://ruken.internal", true).root.mailer.send({
+      to: "mia@example.com",
+      subject: "News",
+      text: "Hello.",
+    });
     expect(bodies).toHaveLength(1);
     expect(bodies[0]).toContain("https://ruken.test");
     expect(bodies[0]).not.toContain("ruken.internal");
   } finally {
     net.mockRestore();
-    for (const [key, value] of Object.entries(before)) if (value === undefined) Reflect.deleteProperty(bindings, key); else bindings[key] = value;
+    for (const [key, value] of Object.entries(before))
+      if (value === undefined) Reflect.deleteProperty(bindings, key);
+      else bindings[key] = value;
   }
 });

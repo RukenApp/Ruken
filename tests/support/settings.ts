@@ -10,15 +10,30 @@ export async function settingsFixture(page: Page, info: TestInfo, area: string, 
   const password = "eight123";
   const sessionId = crypto.randomUUID();
   const expiresAt = new Date(Date.now() + 3600000);
-  await db.user.create({ data: {
-    id, name: "Dana", email: id + "@test.ruken.invalid", phoneNumber: phone, phoneNumberVerified: true,
-    adultOn: new Date("2020-01-01"), sessions: { create: { id: sessionId, token, expiresAt } },
-    accounts: { create: { accountId: id, providerId: "credential", password: await hashPassword(password) } },
-  } });
+  await db.user.create({
+    data: {
+      id,
+      name: "Dana",
+      email: id + "@test.ruken.invalid",
+      phoneNumber: phone,
+      phoneNumberVerified: true,
+      adultOn: new Date("2020-01-01"),
+      sessions: { create: { id: sessionId, token, expiresAt } },
+      accounts: { create: { accountId: id, providerId: "credential", password: await hashPassword(password) } },
+    },
+  });
   const signed = token + "." + createHmac("sha256", secret).update(token).digest("base64");
-  await page.context().addCookies([{ name: "rk_session", value: encodeURIComponent(signed), url: info.project.use.baseURL! }]);
-  const another = (userAgent: string) => db.session.create({ data: { userId: id, token: crypto.randomUUID(), expiresAt, userAgent } });
-  return { ...fixture, id, sessionId, password, another,
+  await page
+    .context()
+    .addCookies([{ name: "rk_session", value: encodeURIComponent(signed), url: info.project.use.baseURL! }]);
+  const another = (userAgent: string) =>
+    db.session.create({ data: { userId: id, token: crypto.randomUUID(), expiresAt, userAgent } });
+  return {
+    ...fixture,
+    id,
+    sessionId,
+    password,
+    another,
     async finish() {
       await db.commandReceipt.deleteMany({ where: { userId: id } });
       await db.deletionRequest.deleteMany({ where: { userId: id } });

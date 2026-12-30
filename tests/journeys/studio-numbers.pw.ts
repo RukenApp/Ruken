@@ -3,7 +3,9 @@ import { openApp } from "../support/phone.ts";
 import { completeGame, studio } from "../support/studio.ts";
 import { waitForState } from "../support/wait.ts";
 
-test("Numbers shows people played by period and the switch shows the week's count on the game page", async ({ page }, info) => {
+test("Numbers shows people played by period and the switch shows the week's count on the game page", async ({
+  page,
+}, info) => {
   const fixture = await studio(page, info, "746");
   const { db, slug } = fixture;
   try {
@@ -14,8 +16,21 @@ test("Numbers shows people played by period and the switch shows the week's coun
     const id = crypto.randomUUID().replaceAll("-", "").slice(0, 22);
     const now = new Date();
     const userId = "seed-member-one";
-    await db.playPass.create({ data: { id, userId, gameId: pull.gameId, pullId: pull.id, madeAt: now, expiresAt: new Date(+now + 60000) } });
-    await db.playSession.create({ data: { id, userId, gameId: pull.gameId, pullId: pull.id, startedAt: now, basis: "member", passId: id, tokenHash: "a".repeat(64) } });
+    await db.playPass.create({
+      data: { id, userId, gameId: pull.gameId, pullId: pull.id, madeAt: now, expiresAt: new Date(+now + 60000) },
+    });
+    await db.playSession.create({
+      data: {
+        id,
+        userId,
+        gameId: pull.gameId,
+        pullId: pull.id,
+        startedAt: now,
+        basis: "member",
+        passId: id,
+        tokenHash: "a".repeat(64),
+      },
+    });
     for (const name of ["28 days", "12 months", "Since it came out", "7 days"]) {
       await link(name).click();
       await expect(link(name)).toHaveAttribute("aria-current", "page");
@@ -31,5 +46,7 @@ test("Numbers shows people played by period and the switch shows the week's coun
     await waitForState(page.locator(".rk-switch"), "off");
     await openApp(page, "/g/" + slug);
     await expect(page.getByText("Fewer than 10")).toHaveCount(0);
-  } finally { await fixture.finish(); }
+  } finally {
+    await fixture.finish();
+  }
 });

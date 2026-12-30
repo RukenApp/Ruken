@@ -23,11 +23,19 @@
 
   type Phase = "rest" | "asking" | "saving" | "failed" | "done" | "changed";
   type Go = "leave-up" | "take-down";
-  let { view, onback, sample, lock }: { view: ReportedPage; onback?: () => void; sample?: { phase?: Phase; ask?: Go }; lock?: LockSample } = $props();
-  const { locale } = getWords(), reasons = pageReasons(locale);
-  const staff = pickStaffWords(locale), { pageCase: w, shell } = staff;
+  let {
+    view,
+    onback,
+    sample,
+    lock,
+  }: { view: ReportedPage; onback?: () => void; sample?: { phase?: Phase; ask?: Go }; lock?: LockSample } = $props();
+  const { locale } = getWords(),
+    reasons = pageReasons(locale);
+  const staff = pickStaffWords(locale),
+    { pageCase: w, shell } = staff;
   // svelte-ignore state_referenced_locally
-  let phase = $state<Phase>(sample?.phase ?? (sample?.ask ? "asking" : "rest")), ask = $state<Go | undefined>(sample?.ask);
+  let phase = $state<Phase>(sample?.phase ?? (sample?.ask ? "asking" : "rest")),
+    ask = $state<Go | undefined>(sample?.ask);
   // svelte-ignore state_referenced_locally
   let decided = $state<Go | undefined>(sample?.phase === "done" ? "take-down" : undefined);
   let why = $state("");
@@ -35,8 +43,10 @@
   let said = $state<HTMLElement>();
   let opener: HTMLElement | null = null;
   /** The card that locks a picture is over the page, and which ones it locked. */
-  let locking = $state(false), locked = $state<PutUp["kind"][]>([]);
-  const saving = $derived(phase === "saving"), over = $derived(phase === "done" || phase === "changed");
+  let locking = $state(false),
+    locked = $state<PutUp["kind"][]>([]);
+  const saving = $derived(phase === "saving"),
+    over = $derived(phase === "done" || phase === "changed");
   const byRuken = $derived(view.takenDown || (phase === "done" && decided === "take-down"));
 
   /** WebKit gives a clicked button no focus, so the one pressed is remembered and not the one focused. */
@@ -63,11 +73,18 @@
     if (saving) return;
     phase = "saving";
     try {
-      const { status } = await send("/api/staff/reports/page/" + view.handle,
-        { method: "POST", body: { do: go, version: view.version, ...why.trim() && { why }, ...go === "take-down" && { reason } } },
-        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch);
+      const { status } = await send(
+        "/api/staff/reports/page/" + view.handle,
+        {
+          method: "POST",
+          body: { do: go, version: view.version, ...(why.trim() && { why }), ...(go === "take-down" && { reason }) },
+        },
+        ((url, init) => fetch(url, { ...init, signal: AbortSignal.timeout(WAIT_BUDGET_MS) })) as typeof fetch,
+      );
       phase = status === 200 ? "done" : status === 409 ? "changed" : "failed";
-    } catch { phase = "failed"; }
+    } catch {
+      phase = "failed";
+    }
     if (!over) return;
     decided = go;
     ask = undefined;
@@ -81,9 +98,15 @@
   <Tile title={byRuken || !view.listed ? w.page : w.visitor}>
     {#if byRuken || !view.listed}<p>{byRuken ? w.isDown : w.ownerDown}</p>{/if}
     <!-- A reported picture can be the reason for the report, so it waits for a tap like a held one. -->
-    {#if view.banner && !locked.includes("banner")}<BlurredPicture src={view.banner} title={staff.held.banner(view.name)} />{/if}
+    {#if view.banner && !locked.includes("banner")}<BlurredPicture
+        src={view.banner}
+        title={staff.held.banner(view.name)}
+      />{/if}
     <div class="who"><Face size="big" name={view.name} /><b>{view.name}</b></div>
-    {#if view.photo && !locked.includes("photo")}<BlurredPicture src={view.photo} title={staff.held.photo(view.name)} />{/if}
+    {#if view.photo && !locked.includes("photo")}<BlurredPicture
+        src={view.photo}
+        title={staff.held.photo(view.name)}
+      />{/if}
     {#if view.oneLine}<p>{view.oneLine}</p>{/if}
     <!-- The address is for reading. A reported link can be a bad one, so nothing here opens it. -->
     {#each view.links as link, i (i)}<p><b>{link.title}</b><br />{link.url}</p>{/each}
@@ -100,9 +123,13 @@
       {#if view.ai}<AIFinding view={view.ai} would="does" {reasons} />{/if}
       <Tile title={view.own && !over ? staff.notCall : staff.call}>
         {#if over}
-          <p role="status" tabindex="-1" bind:this={said}>{phase === "changed" ? w.changed : decided === "take-down" ? w.downed : w.left}</p>
+          <p role="status" tabindex="-1" bind:this={said}>
+            {phase === "changed" ? w.changed : decided === "take-down" ? w.downed : w.left}
+          </p>
           {#if phase === "changed"}<Button wide onclick={() => location.reload()}>{staff.queue.reopen}</Button>{/if}
-          <Button wide variant={phase === "changed" ? "quiet" : "main"} onclick={() => visit("/staff/reports")}>{staff.reports}</Button>
+          <Button wide variant={phase === "changed" ? "quiet" : "main"} onclick={() => visit("/staff/reports")}>
+            {staff.reports}
+          </Button>
         {:else if !view.reports.length}
           <p>{w.none}</p>
           <Button wide onclick={() => visit("/staff/reports")}>{staff.reports}</Button>
@@ -114,20 +141,54 @@
         {/if}
       </Tile>
     </div>
-    <PutUpPictures at={{ room: "reports", page: view.handle }} name={view.name} pictures={view.pictures} owner={view.owner} sample={lock} blocked={!!ask} bind:asking={locking} onlocked={gone} />
+    <PutUpPictures
+      at={{ room: "reports", page: view.handle }}
+      name={view.name}
+      pictures={view.pictures}
+      owner={view.owner}
+      sample={lock}
+      blocked={!!ask}
+      bind:asking={locking}
+      onlocked={gone}
+    />
     {#if ask}
       {@const go = ask}
       {@const down = go === "take-down"}
-      <ReasonCard title={down ? w.downing : w.leaving} lines={[down ? w.downLine : w.leaveLine]} go={down ? w.down : w.leave} reasons={down ? choicesOf(reasons) : undefined}
-        busyWord={saving ? shell.saving : undefined} problem={phase === "failed" ? staff.failed : undefined} onclose={close} onpick={reason => decide(go, reason)}>
-        {#snippet more()}<TextArea label={staff.standing.note} bind:value={why} most={NOTE_LETTERS} rows={2} />{/snippet}
+      <ReasonCard
+        title={down ? w.downing : w.leaving}
+        lines={[down ? w.downLine : w.leaveLine]}
+        go={down ? w.down : w.leave}
+        reasons={down ? choicesOf(reasons) : undefined}
+        busyWord={saving ? shell.saving : undefined}
+        problem={phase === "failed" ? staff.failed : undefined}
+        onclose={close}
+        onpick={reason => decide(go, reason)}
+      >
+        {#snippet more()}<TextArea
+            label={staff.standing.note}
+            bind:value={why}
+            most={NOTE_LETTERS}
+            rows={2}
+          />{/snippet}
       </ReasonCard>
     {/if}
   {/snippet}
 </StaffPage>
 
 <style>
-  .side { display: grid; gap: var(--space-4); min-width: 0; }
-  .who { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
-  b { min-width: 0; font-weight: var(--weight-strong); }
+  .side {
+    display: grid;
+    gap: var(--space-4);
+    min-width: 0;
+  }
+  .who {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    min-width: 0;
+  }
+  b {
+    min-width: 0;
+    font-weight: var(--weight-strong);
+  }
 </style>

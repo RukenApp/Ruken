@@ -14,22 +14,36 @@ async function keysOf(event: RequestEvent) {
   const makerId = teams.find(one => one.working)?.id ?? personId;
   return { service, personId, makerId, keys: await service.helperKeysOf(personId, makerId) };
 }
-const said = (keys: Awaited<ReturnType<typeof keysOf>>["keys"]) => ({ none: w.cli.none, keys: keys.map(({ name, role, stopped, createdAt, lastUsedAt }) => {
-  const now = systemClock.epochMs();
-  return { name, role: w.role[role], used: stopped ? w.page.stopped : lastUsedAt ? w.page.used(w.ago(now - +lastUsedAt)) : w.page.unused(w.ago(now - +createdAt)) };
-}) });
+const said = (keys: Awaited<ReturnType<typeof keysOf>>["keys"]) => ({
+  none: w.cli.none,
+  keys: keys.map(({ name, role, stopped, createdAt, lastUsedAt }) => {
+    const now = systemClock.epochMs();
+    return {
+      name,
+      role: w.role[role],
+      used: stopped
+        ? w.page.stopped
+        : lastUsedAt
+          ? w.page.used(w.ago(now - +lastUsedAt))
+          : w.page.unused(w.ago(now - +createdAt)),
+    };
+  }),
+});
 
 export const GET = api(async event => Response.json(said((await keysOf(event)).keys)));
 
 /** `{ do: "make", name, role }` shows the key once. `{ do: "remove", name }` ends one. Only the site makes one that does all an Owner may. */
 export const POST = api(async event => {
-  const { service, personId, makerId, keys } = await keysOf(event), { do: what, name, role } = await readJson(event.request) ?? {};
-  if (!await mayPress(personId)) return problem(429, w.wrong.many);
+  const { service, personId, makerId, keys } = await keysOf(event),
+    { do: what, name, role } = (await readJson(event.request)) ?? {};
+  if (!(await mayPress(personId))) return problem(429, w.wrong.many);
   if (typeof name !== "string") return problem(400, w.wrong.name);
   if (what === "make") {
     if (typeof role !== "string" || !isRole(role) || role === "owner") return problem(400, w.cli.role);
     const made = await service.makeHelperKey({ userId: personId, makerId, role, name });
-    return made.key === undefined ? problem(409, w.wrong[made.problem]) : Response.json({ key: made.key, said: w.page.made });
+    return made.key === undefined
+      ? problem(409, w.wrong[made.problem])
+      : Response.json({ key: made.key, said: w.page.made });
   }
   if (what !== "remove") return problem(400, w.wrong.failed);
   const found = keys.filter(key => key.name.toLowerCase() === name.trim().toLowerCase());

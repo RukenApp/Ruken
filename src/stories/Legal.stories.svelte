@@ -11,7 +11,51 @@
 </script>
 
 <Story asChild name="Terms"><main><PublicFrame path="/terms" signedIn={false}><Terms /></PublicFrame></main></Story>
-<Story asChild name="Privacy"><main><PublicFrame path="/privacy" signedIn={false}><Privacy data={{ pays: false, shares: false, fans: false, team: false, editors: false, history: false, deeper: false, notices: false, playerEmails: false }} /></PublicFrame></main></Story>
-<Story asChild name="Privacy where someone can be paid"><main><PublicFrame path="/privacy" signedIn={false}><Privacy data={{ pays: true, shares: true, fans: true, team: true, editors: true, history: true, deeper: true, notices: true, playerEmails: true }} /></PublicFrame></main></Story>
-<Story asChild name="Cookies"><main><PublicFrame path="/cookies" signedIn><Cookies data={{ consent: { errors: false, analytics: false, day: null, answered: false } }} /></PublicFrame></main></Story>
-<Story asChild name="Maker agreement"><main><PublicFrame path="/legal/maker-agreement" signedIn={false}><MakerAgreement /></PublicFrame></main></Story>
+<Story asChild name="Privacy">
+  <main>
+    <PublicFrame path="/privacy" signedIn={false}>
+      <Privacy
+        data={{
+          pays: false,
+          shares: false,
+          fans: false,
+          team: false,
+          editors: false,
+          history: false,
+          deeper: false,
+          notices: false,
+          playerEmails: false,
+        }}
+      />
+    </PublicFrame>
+  </main>
+</Story>
+<Story asChild name="Privacy where someone can be paid">
+  <main>
+    <PublicFrame path="/privacy" signedIn={false}>
+      <Privacy
+        data={{
+          pays: true,
+          shares: true,
+          fans: true,
+          team: true,
+          editors: true,
+          history: true,
+          deeper: true,
+          notices: true,
+          playerEmails: true,
+        }}
+      />
+    </PublicFrame>
+  </main>
+</Story>
+<Story asChild name="Cookies">
+  <main>
+    <PublicFrame path="/cookies" signedIn>
+      <Cookies data={{ consent: { errors: false, analytics: false, day: null, answered: false } }} />
+    </PublicFrame>
+  </main>
+</Story>
+<Story asChild name="Maker agreement">
+  <main><PublicFrame path="/legal/maker-agreement" signedIn={false}><MakerAgreement /></PublicFrame></main>
+</Story>

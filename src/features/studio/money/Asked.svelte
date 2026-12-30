@@ -6,7 +6,9 @@
   import { moneyFormat } from "./written.ts";
 
   let { questions }: { questions: LineQuestion[] } = $props();
-  const { locale } = getWords(), { ask } = pickMoneyWords(locale), f = moneyFormat(locale);
+  const { locale } = getWords(),
+    { ask } = pickMoneyWords(locale),
+    f = moneyFormat(locale);
 </script>
 
 {#each questions as { says, answer, answeredOn }, at (at)}
@@ -18,6 +20,18 @@
 {/each}
 
 <style>
-  .asked { display: grid; grid-column: 1 / -1; gap: var(--space-1); padding: var(--space-2) var(--space-3); margin-bottom: var(--space-3); border-radius: var(--radius-box); background: var(--felt); overflow-wrap: anywhere; }
-  .asked p { margin: 0; white-space: pre-line; }
+  .asked {
+    display: grid;
+    grid-column: 1 / -1;
+    gap: var(--space-1);
+    padding: var(--space-2) var(--space-3);
+    margin-bottom: var(--space-3);
+    border-radius: var(--radius-box);
+    background: var(--felt);
+    overflow-wrap: anywhere;
+  }
+  .asked p {
+    margin: 0;
+    white-space: pre-line;
+  }
 </style>

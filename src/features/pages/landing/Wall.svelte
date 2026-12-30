@@ -14,11 +14,28 @@
 </div>
 
 <style>
-  .wall { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: var(--space-3); }
-  a { border-radius: var(--radius-field); overflow: hidden; }
-  img { display: block; width: 100%; height: 100%; aspect-ratio: 9/16; object-fit: cover; }
+  .wall {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  a {
+    border-radius: var(--radius-field);
+    overflow: hidden;
+  }
+  img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    aspect-ratio: 9/16;
+    object-fit: cover;
+  }
   @media (prefers-reduced-motion: no-preference) {
-    img { transition: transform var(--move-card) var(--move-ease); }
-    a:hover img { transform: scale(1.05); }
+    img {
+      transition: transform var(--move-card) var(--move-ease);
+    }
+    a:hover img {
+      transform: scale(1.05);
+    }
   }
 </style>

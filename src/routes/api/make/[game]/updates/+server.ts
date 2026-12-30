@@ -3,17 +3,16 @@ import { updatesOf, text } from "../../../../../features/games/games.ts";
 import { bodyOf, makerRequest } from "../maker.server.ts";
 
 export const GET: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.has("origin") && request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
+  if (request.headers.has("origin") && request.headers.get("origin") !== url.origin)
+    return new Response(null, { status: 403 });
   if (!locals.viewer) return new Response(null, { status: 401 });
-  return makerRequest(params.game, locals, async (_, game) =>
-    updatesOf(game).list());
+  return makerRequest(params.game, locals, async (_, game) => updatesOf(game).list());
 };
 
 export const POST: RequestHandler = async ({ request, url, locals, params }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
   if (!locals.viewer) return new Response(null, { status: 401 });
-  return makerRequest(params.game, locals, async (_, game) =>
-    updatesOf(game).save(await bodyOf(request)));
+  return makerRequest(params.game, locals, async (_, game) => updatesOf(game).save(await bodyOf(request)));
 };
 
 export const PATCH: RequestHandler = async ({ request, url, locals, params }) => {
@@ -28,6 +27,5 @@ export const PATCH: RequestHandler = async ({ request, url, locals, params }) =>
 export const DELETE: RequestHandler = async ({ request, url, locals, params }) => {
   if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
   if (!locals.viewer) return new Response(null, { status: 401 });
-  return makerRequest(params.game, locals, async (_, game) =>
-    updatesOf(game).remove(text((await bodyOf(request)).id)));
+  return makerRequest(params.game, locals, async (_, game) => updatesOf(game).remove(text((await bodyOf(request)).id)));
 };

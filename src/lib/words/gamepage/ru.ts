@@ -5,26 +5,40 @@ import type { GamePageWords } from "./shape.ts";
 const counts = countsIn("ru");
 
 export const words = {
-  help: (maker) => `Помощь от автора ${maker}`,
-  bell: (game) => `Получать новости о «${game}»`,
+  help: maker => `Помощь от автора ${maker}`,
+  bell: game => `Получать новости о «${game}»`,
   unreposted: "Репост убран",
   comesOut: (date, time) => `Выйдет ${date}, ${time}`,
   today: (time, hours, minutes) =>
-    `Выйдет сегодня в ${time} · через ` + [
+    `Выйдет сегодня в ${time} · через ` +
+    [
       hours && counts(hours, { one: "# час", few: "# часа", other: "# часов" }),
       (minutes || !hours) && counts(minutes, { one: "# минуту", few: "# минуты", other: "# минут" }),
-    ].filter(Boolean).join(" "),
-  under: (size) => `Меньше ${size}`,
-  updated: (when) => `Обновлено ${when}`, ago: agoIn("ru", "только что"), comes: "Выйдет", played: "сыграли", noDownload: "Без скачивания",
+    ]
+      .filter(Boolean)
+      .join(" "),
+  under: size => `Меньше ${size}`,
+  updated: when => `Обновлено ${when}`,
+  ago: agoIn("ru", "только что"),
+  comes: "Выйдет",
+  played: "сыграли",
+  noDownload: "Без скачивания",
   own: { title: "Это ваша игра", line: "Вы видите то же, что и игроки.", edit: "Изменить в студии" },
-  retired: "Больше не выдаётся", few: "Есть меньше чем у 10",
+  retired: "Больше не выдаётся",
+  few: "Есть меньше чем у 10",
   outNow: "Уже вышла! Она была в вашем списке желаний.",
   report: {
-    review: "Пожаловаться на отзыв", answer: "Пожаловаться на ответ", talk: "Пожаловаться на обсуждение", reply: "Пожаловаться на ответ",
-    change: "Сохранить изменения", withdraw: "Отозвать жалобу",
+    review: "Пожаловаться на отзыв",
+    answer: "Пожаловаться на ответ",
+    talk: "Пожаловаться на обсуждение",
+    reply: "Пожаловаться на ответ",
+    change: "Сохранить изменения",
+    withdraw: "Отозвать жалобу",
     reasons: {
-      not_for_kids: "Не подходит детям", hateful: "Оскорбляет или разжигает ненависть",
-      scam: "Это обман или у меня просят пароли", private_info: "Раскрывает чьи-то личные данные",
+      not_for_kids: "Не подходит детям",
+      hateful: "Оскорбляет или разжигает ненависть",
+      scam: "Это обман или у меня просят пароли",
+      private_info: "Раскрывает чьи-то личные данные",
     },
   },
 } satisfies GamePageWords;

@@ -9,11 +9,11 @@ import { player as member, playing } from "../support/playing.ts";
 import { pageHasSettled, waitForState } from "../support/wait.ts";
 
 const feed = (page: Page) => page.locator("[data-feed]");
-const ids = (page: Page) => page.locator("[data-id]").evaluateAll((nodes) => nodes.map((n) => n.getAttribute("data-id")));
+const ids = (page: Page) => page.locator("[data-id]").evaluateAll(nodes => nodes.map(n => n.getAttribute("data-id")));
 /** Only the seeded games, in the order given: another journey's game can come and go in Fresh at any time. */
-const seeded = (all: (string | null)[]) => all.filter((id) => id?.startsWith("seed-game-"));
+const seeded = (all: (string | null)[]) => all.filter(id => id?.startsWith("seed-game-"));
 async function last(page: Page) {
-  await page.locator("[data-moving]").evaluate((el) => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
+  await page.locator("[data-moving]").evaluate(el => el.scrollTo({ top: el.scrollHeight, behavior: "instant" }));
 }
 async function continued(page: Page, before: (string | null)[]) {
   const next = page.locator("[data-id]").nth(before.length);
@@ -31,7 +31,7 @@ test("repeated pages never reorder the list and Watch them again resets it", asy
   await last(page);
   await continued(page, before);
   const grown = await ids(page);
-  await page.route("**/api/feed?*", (route) => route.fulfill({ json: { clips: [], next: null } }));
+  await page.route("**/api/feed?*", route => route.fulfill({ json: { clips: [], next: null } }));
   await last(page);
   await waitForState(feed(page), "end");
   expect(await ids(page)).toEqual(grown);
@@ -47,14 +47,18 @@ test("Fresh keeps playing and prefetching past a caught-up marker", async ({ pag
   const before = await ids(page);
   const end = page.getByRole("heading", { name: "That's all for now" });
   let expected = before;
-  await page.route("**/api/feed?*", async (route) => {
-    const response = await route.fetch();
-    const data: FeedPage = await response.json();
-    expect(data.next).not.toBeNull();
-    expect(data.clips.length).toBeGreaterThan(2);
-    expected = before.concat(data.clips.map((clip) => clip.id));
-    await route.fulfill({ response, json: { ...data, caughtUp: data.clips[1]!.key } });
-  }, { times: 1 });
+  await page.route(
+    "**/api/feed?*",
+    async route => {
+      const response = await route.fetch();
+      const data: FeedPage = await response.json();
+      expect(data.next).not.toBeNull();
+      expect(data.clips.length).toBeGreaterThan(2);
+      expected = before.concat(data.clips.map(clip => clip.id));
+      await route.fulfill({ response, json: { ...data, caughtUp: data.clips[1]!.key } });
+    },
+    { times: 1 },
+  );
   await last(page);
   await continued(page, before);
   expect(await ids(page)).toEqual(expected);
@@ -76,7 +80,7 @@ test("prefetch leaves a swipe between clips in place", async ({ page }) => {
   }, count);
   await expect(page.locator("[data-entry]").nth(count)).toBeAttached();
   await expect(page.locator("[data-entry]").nth(count - 2)).toHaveAttribute("data-current", "true");
-  expect(await pager.evaluate((el) => el.scrollTop)).toBe(top);
+  expect(await pager.evaluate(el => el.scrollTop)).toBe(top);
 });
 test("going offline keeps clips and retry plays the first new clip", async ({ page, context }) => {
   await openApp(page, "/feed");
@@ -105,7 +109,7 @@ test("leaving during pagination returns to a ready feed", async ({ page }) => {
 });
 test("Back keeps the clips someone left, though a first page comes late", async ({ page }) => {
   const errors: string[] = [];
-  page.on("pageerror", (error) => errors.push(error.message));
+  page.on("pageerror", error => errors.push(error.message));
   await openApp(page, "/feed");
   await waitForState(feed(page), "ready");
   const before = await ids(page);
@@ -114,11 +118,15 @@ test("Back keeps the clips someone left, though a first page comes late", async 
   // The answer to Back has no clips yet (-1 is Kit's undefined), so the feed asks again for its first page.
   const address = "**/feed/__data.json*";
   const late = await hold(page, address);
-  await page.route(address, async (route) => {
-    const answer = await (await route.fetch()).json();
-    for (const node of answer.nodes) if (node?.data?.[0] && "first" in node.data[0]) node.data[0].first = -1;
-    await route.fulfill({ json: answer });
-  }, { times: 1 });
+  await page.route(
+    address,
+    async route => {
+      const answer = await (await route.fetch()).json();
+      for (const node of answer.nodes) if (node?.data?.[0] && "first" in node.data[0]) node.data[0].first = -1;
+      await route.fulfill({ json: answer });
+    },
+    { times: 1 },
+  );
   await page.goBack();
   await late.asked;
   await waitForState(feed(page), "ready");
@@ -134,7 +142,7 @@ test("a slow first page shows loading, failure and a working retry", async ({ pa
   await waitForState(feed(page), "loading");
   await waitForState(page.locator("[data-page]"), "ready");
   await waitForState(feed(page), "failed");
-  await page.route("**/feed/**", async (route) => {
+  await page.route("**/feed/**", async route => {
     const response = await route.fetch({ url: route.request().url().replace(":4176/", ":4173/") });
     await route.fulfill({ response });
   });
@@ -154,7 +162,7 @@ test("failed pagination retries without replacing a shown clip", async ({ page }
   await openApp(page, "/feed");
   await waitForState(feed(page), "ready");
   const before = await ids(page);
-  await page.route("**/api/feed?*", (r) => r.fulfill({ status: 503 }), { times: 1 });
+  await page.route("**/api/feed?*", r => r.fulfill({ status: 503 }), { times: 1 });
   await last(page);
   await waitForState(feed(page), "moreFailed");
   await page.getByRole("button", { name: "Try again" }).click();
@@ -167,7 +175,9 @@ async function openFollowed(page: Page) {
   await page.getByRole("tab", { name: "Followed" }).click();
   await expect(page.getByRole("heading", { name: signedOut.Followed })).toBeVisible();
 }
-test("an account button pressed while a tab is on its way opens at once, and the late tab leaves it alone", async ({ page }) => {
+test("an account button pressed while a tab is on its way opens at once, and the late tab leaves it alone", async ({
+  page,
+}) => {
   const sheet = page.locator("[data-sheet]");
   const phone = page.getByLabel(words.field.phone, { exact: true });
   // A tab first asks which page its address is, then for that page's data. A press can land during either.
@@ -200,7 +210,13 @@ test("a tab, Search or Back pressed after an account button wins over its late s
   const fresh = page.getByRole("tab", { name: "Fresh" });
   const later: [() => Promise<unknown>, string][] = [
     [() => fresh.click(), "/feed"],
-    [async () => { await fresh.focus(); await page.keyboard.press("Enter"); }, "/feed"],
+    [
+      async () => {
+        await fresh.focus();
+        await page.keyboard.press("Enter");
+      },
+      "/feed",
+    ],
     [() => pressPad(page, PAD.lb), "/feed"],
     [() => page.goBack(), "/feed"],
     [() => page.getByRole("button", { name: "Search" }).click(), "/search"],
@@ -267,8 +283,14 @@ test("a stuck tab pressed again asks again, and leaves the page behind it alone"
   const turn = page.getByRole("tab", { name: "Your turn" });
   const presses = [
     () => turn.click(),
-    async () => { await turn.focus(); await page.keyboard.press("Enter"); },
-    async () => { await page.getByRole("tab", { name: "Fresh" }).click(); await turn.click(); },
+    async () => {
+      await turn.focus();
+      await page.keyboard.press("Enter");
+    },
+    async () => {
+      await page.getByRole("tab", { name: "Fresh" }).click();
+      await turn.click();
+    },
   ];
   for (const path of ["/feed", "/g/test-orbit-hop"]) {
     for (const again of presses) {
@@ -282,7 +304,7 @@ test("a stuck tab pressed again asks again, and leaves the page behind it alone"
       if (path !== "/feed") await page.getByRole("button", { name: "Back", exact: true }).click();
       await waitForState(page.locator("[data-current=true] .clip"), "playing");
       const loads: string[] = [];
-      page.on("request", (request) => {
+      page.on("request", request => {
         if (new URL(request.url()).pathname === path + "/__data.json") loads.push(request.url());
       });
       await turn.click();
@@ -308,7 +330,9 @@ test("a tab pressed just as another tab's page comes in still opens", async ({ p
     history.pushState = function (state, unused, url) {
       if (new URL(String(url), location.href).pathname === "/feed") {
         document.documentElement.dataset.pressed = "yes";
-        [...document.querySelectorAll<HTMLElement>("[role=tab]")].find((tab) => tab.textContent.includes("Your turn"))!.click();
+        [...document.querySelectorAll<HTMLElement>("[role=tab]")]
+          .find(tab => tab.textContent.includes("Your turn"))!
+          .click();
       }
       push.call(this, state, unused, url);
     };
@@ -327,8 +351,8 @@ test("a tab whose address could not be asked for goes out, and works when presse
   await openApp(page, "/feed");
   await waitForState(feed(page), "ready");
   const address = "**/feed/your-turn/__route.js";
-  await page.route(address, (route) => route.abort());
-  const failed = page.waitForEvent("requestfailed", (request) => request.url().endsWith("/feed/your-turn/__route.js"));
+  await page.route(address, route => route.abort());
+  const failed = page.waitForEvent("requestfailed", request => request.url().endsWith("/feed/your-turn/__route.js"));
   const turn = page.getByRole("tab", { name: "Your turn" });
   await turn.click();
   await failed;
@@ -340,7 +364,7 @@ test("a tab whose address could not be asked for goes out, and works when presse
 test("a swipe made before the page's script arrives keeps its place", async ({ page }) => {
   await presetConsent(page);
   const release = Promise.withResolvers<void>();
-  await page.route("**/_app/immutable/**/*.js", async (route) => {
+  await page.route("**/_app/immutable/**/*.js", async route => {
     await release.promise;
     await route.continue();
   });
@@ -353,7 +377,7 @@ test("a swipe made before the page's script arrives keeps its place", async ({ p
   const id = (await second.getAttribute("data-id"))!;
   // The styles make it scroll, and they can come after the clips.
   await expect(page.locator("[data-moving]")).toHaveCSS("overflow-y", "auto");
-  await second.evaluate((el) => el.scrollIntoView({ behavior: "instant" }));
+  await second.evaluate(el => el.scrollIntoView({ behavior: "instant" }));
   await expect(second).toBeInViewport({ ratio: 0.9 });
   // The server's page still says the first clip is the current one.
   await expect(page.locator("[data-id]").first()).toHaveAttribute("data-current", "true");
@@ -379,16 +403,21 @@ test("playing from a clip and pressing Back returns to that clip", async ({ page
     await expect(page).toHaveURL("/feed");
     await waitForState(current.locator(".clip"), "playing");
     await expect(current).toHaveAttribute("data-entry", entry!);
-  } finally { await cleanup(); }
+  } finally {
+    await cleanup();
+  }
 });
 
-test("More or less like this that doesn't load offers Try again, and a choice that didn't save can be made again", async ({ page }, info) => {
+test("More or less like this that doesn't load offers Try again, and a choice that didn't save can be made again", async ({
+  page,
+}, info) => {
   const { finish, db, id } = await player(page, info, "723");
   try {
     await clip(page, "test-orbit-hop");
     await page.route("**/api/games/*/taste", route => route.fulfill({ status: 503 }), { times: 1 });
     await page.getByRole("button", { name: /^(More|Settings · More or less like this)$/ }).click();
-    const card = page.locator("[data-taste]"), again = card.getByRole("button", { name: "Try again" });
+    const card = page.locator("[data-taste]"),
+      again = card.getByRole("button", { name: "Try again" });
     await waitForState(card, "failed");
     await expect(card.locator("[data-direction]")).toHaveCount(0);
     await again.click();
@@ -406,5 +435,7 @@ test("More or less like this that doesn't load offers Try again, and a choice th
     await row.getByRole("button", { name: /less/i }).click();
     await expect(row).toHaveAttribute("data-direction", "none");
     expect(await db.feedTaste.count({ where: { userId: id } })).toBe(0);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

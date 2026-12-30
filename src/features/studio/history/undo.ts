@@ -7,8 +7,15 @@ import { pickHistoryWords } from "../../../lib/words/history/index.ts";
 import type { AppRoot } from "../../../lib/server/root.ts";
 
 /** Undoes one line of a maker's history, wherever what it changed is kept. An Owner's alone. `makerId` is whose history it is, and `hand` who asks. */
-export async function undoLine(files: AppRoot["files"], makerId: string, hand: Hand | undefined, id: number, clock = systemClock): Promise<{ atOnce: boolean }> {
-  const wrong = pickHistoryWords(asked()).wrong, line = Number.isInteger(id) && id > 0 && id < 2 ** 31 ? await lineIn(makerId, id) : null;
+export async function undoLine(
+  files: AppRoot["files"],
+  makerId: string,
+  hand: Hand | undefined,
+  id: number,
+  clock = systemClock,
+): Promise<{ atOnce: boolean }> {
+  const wrong = pickHistoryWords(asked()).wrong,
+    line = Number.isInteger(id) && id > 0 && id < 2 ** 31 ? await lineIn(makerId, id) : null;
   if (!line) throw new GameError(wrong.closed, 404);
   const game = await ownGameOr404(gamesBy(hand, clock), line.slug, makerId);
   forOwner(game);

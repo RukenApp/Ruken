@@ -6,8 +6,16 @@
   const { Story } = defineMeta({ title: "Creators/Watch a stream" });
   const noop = () => {};
   const viewer = {
-    id: "c00000000000000000000001", creator: "Rosa", photo: null, game: "Moss Runner", maker: "Pixel",
-    following: false, onfollow: noop, onplay: noop, onclose: noop, onreport: noop,
+    id: "c00000000000000000000001",
+    creator: "Rosa",
+    photo: null,
+    game: "Moss Runner",
+    maker: "Pixel",
+    following: false,
+    onfollow: noop,
+    onplay: noop,
+    onclose: noop,
+    onreport: noop,
     frame: "/studio/creator/streams/fake/player?place=twitch&name=rosa",
     channel: "/studio/creator/streams/fake/channel?place=twitch&name=rosa",
   };

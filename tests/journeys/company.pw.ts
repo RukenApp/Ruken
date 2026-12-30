@@ -11,8 +11,16 @@ import { openApp, tabKey } from "../support/phone.ts";
 import { player } from "../support/playing.ts";
 import { pageHasSettled } from "../support/wait.ts";
 
-const ABOUT = "/about", NEWS = "/news", POST = "/news/open", PRESS = "/press";
-const PAGES = [[ABOUT, w.about.headline], [NEWS, w.news.headline], [POST, w.news.posts.open.title], [PRESS, w.press.headline]] as const;
+const ABOUT = "/about",
+  NEWS = "/news",
+  POST = "/news/open",
+  PRESS = "/press";
+const PAGES = [
+  [ABOUT, w.about.headline],
+  [NEWS, w.news.headline],
+  [POST, w.news.posts.open.title],
+  [PRESS, w.press.headline],
+] as const;
 const body = (page: Page) => page.locator("#the-page");
 const heading = (page: Page, name: string) => page.getByRole("heading", { level: 1, name, exact: true });
 const link = (page: Page, name: string) => body(page).getByRole("link", { name, exact: true });
@@ -35,22 +43,34 @@ async function picturesLoad(page: Page) {
   expect(pictures.length).toBeGreaterThan(0);
   for (const picture of pictures) {
     await picture.scrollIntoViewIfNeeded();
-    await expect.poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0)).toBe(true);
+    await expect
+      .poll(() => picture.evaluate((img: HTMLImageElement) => img.complete && img.naturalWidth > 0))
+      .toBe(true);
   }
 }
 /** Keeps what the page copies on its body, where a test can read it in every browser. */
-const catchCopies = (page: Page) => page.addInitScript(() => {
-  Object.defineProperty(navigator, "clipboard", { value: {
-    writeText: async (text: string) => { document.body.dataset.copied = text; },
-  } });
-});
+const catchCopies = (page: Page) =>
+  page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (text: string) => {
+          document.body.dataset.copied = text;
+        },
+      },
+    });
+  });
 
 test("a stranger reads what Ruken is on About's own page, and goes to see the games", async ({ page }) => {
   await open(page, ABOUT, w.about.title);
   await expect(heading(page, w.about.headline)).toBeVisible();
   await expect(page.locator('meta[property="og:image"]')).toHaveAttribute("content", /^https:\/\/ruken\.io\/.+\.jpg$/);
   await expect(body(page).locator("h2")).toHaveText([
-    w.about.anyone, w.about.picky, w.about.who, w.about.never, w.about.open, w.about.close,
+    w.about.anyone,
+    w.about.picky,
+    w.about.who,
+    w.about.never,
+    w.about.open,
+    w.about.close,
   ]);
   await expect(body(page).getByText(w.about.ages, { exact: true })).toBeVisible();
   await expect(body(page).getByText(w.looks.person)).toHaveCount(1);
@@ -89,7 +109,10 @@ test("a post says its name and day to search engines, and a post that isn't ther
   const facts = page.locator('script[type="application/ld+json"]');
   await expect(facts).toHaveCount(1);
   expect(JSON.parse((await facts.textContent())!)).toEqual({
-    "@context": "https://schema.org", "@type": "NewsArticle", headline: w.news.posts.open.title, datePublished: posts.open.on,
+    "@context": "https://schema.org",
+    "@type": "NewsArticle",
+    headline: w.news.posts.open.title,
+    datePublished: posts.open.on,
   });
   expect((await page.request.get("/news/no-such-post")).status()).toBe(404);
 });
@@ -97,18 +120,36 @@ test("a post says its name and day to search engines, and a post that isn't ther
 test("a reporter copies the paragraph about Ruken and downloads each logo", async ({ page }) => {
   await catchCopies(page);
   await open(page, PRESS, w.press.title);
-  await expect(body(page).locator("h2")).toHaveText([w.press.short, w.press.know, w.press.logo, w.press.colours, w.press.screens]);
+  await expect(body(page).locator("h2")).toHaveText([
+    w.press.short,
+    w.press.know,
+    w.press.logo,
+    w.press.colours,
+    w.press.screens,
+  ]);
   await expect(body(page).locator("dd")).toHaveText([
-    w.press.facts.name.text, w.press.facts.where.text, dayOf("open", "en"), w.press.facts.first.text, w.looks.person, w.press.facts.price.text,
+    w.press.facts.name.text,
+    w.press.facts.where.text,
+    dayOf("open", "en"),
+    w.press.facts.first.text,
+    w.looks.person,
+    w.press.facts.price.text,
   ]);
   await body(page).getByRole("button", { name: w.press.copy, exact: true }).click();
   await expect(page.locator("body")).toHaveAttribute("data-copied", w.press.paragraph);
   await expect(body(page).locator("button.copy")).toHaveAttribute("data-state", "copied");
   await picturesLoad(page);
-  for (const [name, file] of [[w.press.logos.white.get, "ruken-logo-white.svg"], [w.press.logos.green.get, "ruken-logo-green.svg"], [w.press.logos.icon.get, "ruken-icon.png"]] as const) {
+  for (const [name, file] of [
+    [w.press.logos.white.get, "ruken-logo-white.svg"],
+    [w.press.logos.green.get, "ruken-logo-green.svg"],
+    [w.press.logos.icon.get, "ruken-icon.png"],
+  ] as const) {
     const [download] = await Promise.all([page.waitForEvent("download"), link(page, name).click()]);
     expect(download.suggestedFilename()).toBe(file);
-    expect(readFileSync(await download.path()).equals(readFileSync("src/features/pages/company/art/" + file)), file).toBe(true);
+    expect(
+      readFileSync(await download.path()).equals(readFileSync("src/features/pages/company/art/" + file)),
+      file,
+    ).toBe(true);
   }
   await expect(page).toHaveURL(PRESS);
 });
@@ -116,24 +157,33 @@ test("a reporter copies the paragraph about Ruken and downloads each logo", asyn
 test("the Press kit's colours are the ones Ruken is drawn in", async ({ page }) => {
   await openApp(page, PRESS);
   const tokens = readFileSync("src/lib/ui/tokens.css", "utf8");
-  const colours = await body(page).locator("li:has(code)").evaluateAll(all => all.map(li => ({
-    code: li.querySelector("code")!.textContent, drawn: getComputedStyle(li.querySelector("i")!).backgroundColor,
-  })));
+  const colours = await body(page)
+    .locator("li:has(code)")
+    .evaluateAll(all =>
+      all.map(li => ({
+        code: li.querySelector("code")!.textContent,
+        drawn: getComputedStyle(li.querySelector("i")!).backgroundColor,
+      })),
+    );
   expect(colours).toHaveLength(shown.length);
   for (const [at, name] of shown.entries()) {
     const { code, drawn } = colours[at]!;
     expect(tokens).toContain(`--${name}: ${code};`);
-    expect(drawn, name).toBe(await page.evaluate(token => {
-      const probe = document.body.appendChild(document.createElement("i"));
-      probe.style.color = `var(--${token})`;
-      const colour = getComputedStyle(probe).color;
-      probe.remove();
-      return colour;
-    }, name));
+    expect(drawn, name).toBe(
+      await page.evaluate(token => {
+        const probe = document.body.appendChild(document.createElement("i"));
+        probe.style.color = `var(--${token})`;
+        const colour = getComputedStyle(probe).color;
+        probe.remove();
+        return colour;
+      }, name),
+    );
   }
 });
 
-test("keys reach everything on About, News, a post and the Press kit, and nothing hides under a bar", async ({ page }) => {
+test("keys reach everything on About, News, a post and the Press kit, and nothing hides under a bar", async ({
+  page,
+}) => {
   for (const [path] of PAGES) {
     await openApp(page, path);
     await pageHasSettled(page);
@@ -146,14 +196,24 @@ test("keys reach everything on About, News, a post and the Press kit, and nothin
         await page.keyboard.press(back ? tabKey(page).replace("Tab", "Shift+Tab") : tabKey(page));
         seen.push(await focused(page));
       }
-      expect(seen.filter(({ hidden }) => hidden), path).toEqual([]);
-      expect(seen.filter(({ inPage }) => inPage).map(({ name }) => name).slice(0, names.length), path)
-        .toEqual(back ? [...names].reverse() : names);
+      expect(
+        seen.filter(({ hidden }) => hidden),
+        path,
+      ).toEqual([]);
+      expect(
+        seen
+          .filter(({ inPage }) => inPage)
+          .map(({ name }) => name)
+          .slice(0, names.length),
+        path,
+      ).toEqual(back ? [...names].reverse() : names);
     }
   }
 });
 
-test("a gamepad's first press lands on each blue button, and Choose copies the Press kit's paragraph", async ({ page }) => {
+test("a gamepad's first press lands on each blue button, and Choose copies the Press kit's paragraph", async ({
+  page,
+}) => {
   await plugInPad(page);
   await catchCopies(page);
   for (const [path] of PAGES) {
@@ -166,7 +226,9 @@ test("a gamepad's first press lands on each blue button, and Choose copies the P
   await expect(page.locator("body")).toHaveAttribute("data-copied", w.press.paragraph);
 });
 
-test("the blue button of About, News, a post and the Press kit is on the first screen at every size", async ({ page }) => {
+test("the blue button of About, News, a post and the Press kit is on the first screen at every size", async ({
+  page,
+}) => {
   const own = page.viewportSize()!;
   for (const path of [...PAGES.map(([path]) => path), "/news/friends", "/news/studio"]) {
     await page.setViewportSize(own);
@@ -176,7 +238,12 @@ test("the blue button of About, News, a post and the Press kit is on the first s
     await expect(main).toHaveCount(1);
     await expect(main).toHaveCSS("background-color", "rgb(0, 110, 184)");
     await expect(main).toBeInViewport({ ratio: 1 });
-    for (const [width, height] of [[1024, 640], [1080, 660], [1133, 590], [1024, 520]] as const) {
+    for (const [width, height] of [
+      [1024, 640],
+      [1080, 660],
+      [1133, 590],
+      [1024, 520],
+    ] as const) {
       await page.setViewportSize({ width, height });
       await expect(main).toBeInViewport({ ratio: 1 });
     }
@@ -189,11 +256,14 @@ test("a member reads About, News, a post and the Press kit, and goes back to the
     for (const [path, name] of PAGES) {
       await openApp(page, path);
       await expect(heading(page, name)).toBeVisible();
-      for (const way of [frame.join.signIn, w.join]) await expect(page.getByRole("link", { name: way, exact: true })).toHaveCount(0);
+      for (const way of [frame.join.signIn, w.join])
+        await expect(page.getByRole("link", { name: way, exact: true })).toHaveCount(0);
       const menu = page.getByRole("button", { name: frame.menu.open, exact: true });
       if (await menu.isVisible()) await menu.click();
       if (path !== POST) {
-        const here = page.getByRole("navigation", { name: frame.menu.name, exact: true }).locator('[aria-current="page"]');
+        const here = page
+          .getByRole("navigation", { name: frame.menu.name, exact: true })
+          .locator('[aria-current="page"]');
         await expect(here).toHaveAttribute("href", path);
       }
       await page.getByRole("link", { name: frame.back, exact: true }).click();
@@ -207,7 +277,9 @@ test("a member reads About, News, a post and the Press kit, and goes back to the
 test("every link on About, News, its posts and the Press kit goes somewhere", async ({ page }) => {
   for (const path of [ABOUT, NEWS, PRESS, ...newestFirst.map(id => "/news/" + id)]) {
     await openApp(page, path);
-    const links = await body(page).locator("a").evaluateAll(all => all.map(a => (a as HTMLAnchorElement).href));
+    const links = await body(page)
+      .locator("a")
+      .evaluateAll(all => all.map(a => (a as HTMLAnchorElement).href));
     expect(links.length).toBeGreaterThan(1);
     const here = new URL(page.url()).origin;
     for (const href of new Set(links)) {

@@ -29,7 +29,9 @@ export function createFakeDecisions(): Decisions {
     name: "fake",
     async decide({ text }) {
       const reasons = [...text.matchAll(REASON)].map(([, words, code]) => ({ marker: `[${words}]`, code }));
-      const found = MARKERS.find(({ marker }) => text.includes(marker) || reasons.some(reason => reason.marker === marker));
+      const found = MARKERS.find(
+        ({ marker }) => text.includes(marker) || reasons.some(reason => reason.marker === marker),
+      );
       const said = reasons.find(({ marker }) => marker === found?.marker)?.code ?? found?.saw;
       return { verdict: found?.verdict ?? "fine", sure: found?.sure ?? 97, saw: said ?? "", costMicros: 0 };
     },

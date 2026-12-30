@@ -18,7 +18,9 @@ const units = [
 ];
 
 async function snapshot() {
-  return (await db.query('SELECT row_to_json(u), row_to_json(g) AS game FROM "User" u CROSS JOIN "Game" g ORDER BY u.id')).rows;
+  return (
+    await db.query('SELECT row_to_json(u), row_to_json(g) AS game FROM "User" u CROSS JOIN "Game" g ORDER BY u.id')
+  ).rows;
 }
 
 let before: Awaited<ReturnType<typeof snapshot>>;
@@ -62,14 +64,25 @@ it("preserves existing rows forward, back and forward and matches Prisma", async
   expect(await snapshot()).toEqual(before);
   for (const folder of readdirSync(migrations).sort())
     if (/^\d/.test(folder) && folder > units.at(-1)!) await db.query(sql(folder));
-  execFileSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"], {
-    env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: connectionString, DIRECT_DATABASE_URL: connectionString },
-  });
+  execFileSync(
+    "pnpm",
+    ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"],
+    {
+      env: {
+        PATH: process.env.PATH,
+        HOME: process.env.HOME,
+        DATABASE_URL: connectionString,
+        DIRECT_DATABASE_URL: connectionString,
+      },
+    },
+  );
 }, 60_000);
 
 async function rejects(table: string, check: string, ...assignments: string[]) {
   for (const assignment of assignments)
-    await expect(db.query(`UPDATE "${table}" SET ${assignment}`)).rejects.toMatchObject({ constraint: `${table}_${check}_check` });
+    await expect(db.query(`UPDATE "${table}" SET ${assignment}`)).rejects.toMatchObject({
+      constraint: `${table}_${check}_check`,
+    });
 }
 
 it("requires a lower-case UUID, command name, digest and bounded object result with consistent undo", async () => {

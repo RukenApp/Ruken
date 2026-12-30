@@ -9,4 +9,5 @@ export async function namedIn(files: FileStore, note: string): Promise<string[]>
 }
 
 /** These originals no longer need sizes. Neither the hourly job nor the encoder should wait for them. */
-export const waitsToGo = async (files: FileStore) => new Set((await Promise.all((await files.list(LATER)).map(note => namedIn(files, note)))).flat());
+export const waitsToGo = async (files: FileStore) =>
+  new Set((await Promise.all((await files.list(LATER)).map(note => namedIn(files, note)))).flat());

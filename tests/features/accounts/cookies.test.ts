@@ -23,7 +23,7 @@ describe("copyAuthCookies", () => {
 
   function fakeCookies(parsed: Record<string, Parsed>) {
     const set = vi.fn<Cookies["set"]>();
-    const parse = vi.fn<Cookies["parse"]>((line) => parsed[line] ?? { name: "", value: "" });
+    const parse = vi.fn<Cookies["parse"]>(line => parsed[line] ?? { name: "", value: "" });
     return { set, parse };
   }
 

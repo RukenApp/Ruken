@@ -21,11 +21,15 @@ test("a stranger sees only the name of an under-18 member", async ({ page }) => 
 
 test("a friend sees more", async ({ page }, info) => {
   const { db, id, finish } = await player(page, info, "765");
-  const teen = "seed-member-five", followedAt = new Date();
+  const teen = "seed-member-five",
+    followedAt = new Date();
   try {
-    await db.makerFollow.createMany({ data: [
-      { followerId: id, makerId: teen, followedAt }, { followerId: teen, makerId: id, followedAt },
-    ] });
+    await db.makerFollow.createMany({
+      data: [
+        { followerId: id, makerId: teen, followedAt },
+        { followerId: teen, makerId: id, followedAt },
+      ],
+    });
     await openApp(page, "/@test-player-five");
     const top = page.locator("[data-maker-page]");
     await expect(top).toHaveAttribute("data-relation", "friend");

@@ -10,25 +10,42 @@ it("deletes the banner before the page and purges limits in both directions", as
   const clock = new TestClock("2026-12-01T12:00:00Z");
   const madeAt = new Date(clock.epochMs());
   const files = new MemoryFileStore();
-  const deps = { prisma, clock, files, secret: "test-secret-that-is-long-enough", money: leavers(false, clock, prisma) };
+  const deps = {
+    prisma,
+    clock,
+    files,
+    secret: "test-secret-that-is-long-enough",
+    money: leavers(false, clock, prisma),
+  };
   const bannerKey = "pages/banners/0123456789abcdef.jpg";
   try {
-    await prisma.user.createMany({ data: ["member", "friend", "other"].map(id => ({
-      id, name: id, email: id + "@test.ruken.invalid",
-    })) });
+    await prisma.user.createMany({
+      data: ["member", "friend", "other"].map(id => ({
+        id,
+        name: id,
+        email: id + "@test.ruken.invalid",
+      })),
+    });
     for (const id of ["member", "friend"]) {
-      await prisma.makerPage.create({ data: {
-        id, userId: id, handle: id, name: id,
-        extra: { create: { bannerKey: id === "member" ? bannerKey : null, changedAt: madeAt } },
-      } });
+      await prisma.makerPage.create({
+        data: {
+          id,
+          userId: id,
+          handle: id,
+          name: id,
+          extra: { create: { bannerKey: id === "member" ? bannerKey : null, changedAt: madeAt } },
+        },
+      });
       await prisma.friendSettings.create({ data: { userId: id, changedAt: madeAt } });
     }
     for (const kind of ["block", "mute", "restrict"] as const)
-      await prisma.personLimit.createMany({ data: [
-        { userId: "member", otherId: "friend", kind, madeAt },
-        { userId: "friend", otherId: "member", kind, madeAt },
-        { userId: "friend", otherId: "other", kind, madeAt },
-      ] });
+      await prisma.personLimit.createMany({
+        data: [
+          { userId: "member", otherId: "friend", kind, madeAt },
+          { userId: "friend", otherId: "member", kind, madeAt },
+          { userId: "friend", otherId: "other", kind, madeAt },
+        ],
+      });
     await files.put(bannerKey, new Uint8Array([1]));
     const remove = files.delete.bind(files);
     files.delete = async key => {

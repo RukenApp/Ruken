@@ -3,7 +3,8 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
 
-  let { video, picture, label, children }: { video?: string; picture?: Snippet; label: string; children?: Snippet } = $props();
+  let { video, picture, label, children }: { video?: string; picture?: Snippet; label: string; children?: Snippet } =
+    $props();
   let still = $state(false);
 
   $effect(() => {
@@ -19,9 +20,37 @@
 </div>
 
 <style>
-  .banner { position: relative; width: 100%; height: calc(var(--target-big) * 3.3); overflow: hidden; border-radius: var(--radius-tile); background: var(--felt-raised); }
-  .pic, video { position: absolute; inset: 0; display: block; width: 100%; height: 100%; object-fit: cover; }
-  .pic :global(> *) { width: 100%; height: 100%; object-fit: cover; }
-  .on { position: absolute; top: var(--space-3); left: var(--space-3); }
-  @media (max-width: 30rem) { .banner { height: calc(var(--target-big) * 2); border-radius: var(--radius-field); } }
+  .banner {
+    position: relative;
+    width: 100%;
+    height: calc(var(--target-big) * 3.3);
+    overflow: hidden;
+    border-radius: var(--radius-tile);
+    background: var(--felt-raised);
+  }
+  .pic,
+  video {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .pic :global(> *) {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .on {
+    position: absolute;
+    top: var(--space-3);
+    left: var(--space-3);
+  }
+  @media (max-width: 30rem) {
+    .banner {
+      height: calc(var(--target-big) * 2);
+      border-radius: var(--radius-field);
+    }
+  }
 </style>

@@ -5,4 +5,5 @@
 export type Service<Ask> = { readonly name: "off" | "fake" } | { readonly name: "vendor"; most(ask: Ask): number };
 
 /** The most one ask can cost. Only a vendor costs anything. */
-export const mostOf = <Ask>(service: Service<Ask>, ask: Ask): number => service.name === "vendor" ? service.most(ask) : 0;
+export const mostOf = <Ask>(service: Service<Ask>, ask: Ask): number =>
+  service.name === "vendor" ? service.most(ask) : 0;

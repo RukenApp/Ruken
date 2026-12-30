@@ -1,10 +1,28 @@
 import { systemClock, type Clock } from "../../lib/clock.ts";
 import type { FileStore } from "../../lib/files/store.ts";
 import { decided, type Decider } from "../actions/actions.ts";
-import { afterLock, clipIdOf, fromLock, originalOf, postForCase, toLock, type ClipType, type LockPost, type RestOfLook } from "../creators/creators.ts";
+import {
+  afterLock,
+  clipIdOf,
+  fromLock,
+  originalOf,
+  postForCase,
+  toLock,
+  type ClipType,
+  type LockPost,
+  type RestOfLook,
+} from "../creators/creators.ts";
 import { appendRecord, type Press } from "../record/record.ts";
 import type { AiLock } from "./ports.ts";
-import { closeCase, closeWords, creatorCase, creatorRead, creatorTransaction, openCase, reportCase } from "./repository.ts";
+import {
+  closeCase,
+  closeWords,
+  creatorCase,
+  creatorRead,
+  creatorTransaction,
+  openCase,
+  reportCase,
+} from "./repository.ts";
 
 type Tx = Parameters<LockPost>[0];
 type Post = NonNullable<Awaited<ReturnType<typeof postForCase>>>;
@@ -16,18 +34,43 @@ async function lock(tx: Tx, post: Post, source: Source, at: Date) {
   const subjectId = clip ? clipIdOf(id, clip.round) : id;
   const key = clip ? originalOf(id, clip.round, clip.type as ClipType) : `words/stream/${id}.txt`;
   const aiCallId = source.by === "ai" ? source.aiCallId : null;
-  const answers = stream ? [stream.place, stream.channel?.name, stream.channel?.placeUserId, stream.startedAt?.toISOString(),
-    stream.seenAt.toISOString(), (stream.endedAt ?? at).toISOString()].filter(Boolean).join("\n") : null;
+  const answers = stream
+    ? [
+        stream.place,
+        stream.channel?.name,
+        stream.channel?.placeUserId,
+        stream.startedAt?.toISOString(),
+        stream.seenAt.toISOString(),
+        (stream.endedAt ?? at).toISOString(),
+      ]
+        .filter(Boolean)
+        .join("\n")
+    : null;
   await toLock(tx, post, at);
   const caseId = await openCase(tx, {
-    kind: clip ? "fan_clip" : "words", subjectId, key, sentAt: post.sentAt ?? post.shownAt, why: null, aiCallId,
-    wasUp: post.state === "shown" || post.state === "live", uploaderId, lockedAt: at,
+    kind: clip ? "fan_clip" : "words",
+    subjectId,
+    key,
+    sentAt: post.sentAt ?? post.shownAt,
+    why: null,
+    aiCallId,
+    wasUp: post.state === "shown" || post.state === "live",
+    uploaderId,
+    lockedAt: at,
     lockedById: source.by === "person" ? source.press.actorId : source.by,
     post: { game: post.game.name, address: "/c/" + id, answers },
   });
   const actor = source.by === "person" ? { actor: "person" as const, ...source.press } : { actor: source.by };
-  await appendRecord(tx, { ...actor, at, action: "child_safety.lock", room: source.by === "person" ? "reports" : "child_safety",
-    subjectKind: clip ? "fan_clip" : "stream", subjectId, ...aiCallId && { aiCallId }, detail: { case: caseId } });
+  await appendRecord(tx, {
+    ...actor,
+    at,
+    action: "child_safety.lock",
+    room: source.by === "person" ? "reports" : "child_safety",
+    subjectKind: clip ? "fan_clip" : "stream",
+    subjectId,
+    ...(aiCallId && { aiCallId }),
+    detail: { case: caseId },
+  });
   return caseId;
 }
 
@@ -35,8 +78,13 @@ async function lock(tx: Tx, post: Post, source: Source, at: Date) {
 export function lockFanClip(subjectId: string, uploaderId: string, { aiCallId }: AiLock, at: Date) {
   return creatorTransaction(async (tx): Promise<{ result: "done"; caseId: string } | { result: "gone" }> => {
     const post = await postForCase(tx, subjectId.split(".")[0]!);
-    if (!post?.clip || post.creatorUserId !== uploaderId || clipIdOf(post.id, post.clip.round) !== subjectId ||
-      post.state !== "waiting" && post.state !== "failed") return { result: "gone" };
+    if (
+      !post?.clip ||
+      post.creatorUserId !== uploaderId ||
+      clipIdOf(post.id, post.clip.round) !== subjectId ||
+      (post.state !== "waiting" && post.state !== "failed")
+    )
+      return { result: "gone" };
     return { result: "done", caseId: await lock(tx, post, { by: "ai", aiCallId }, at) };
   });
 }
@@ -50,17 +98,34 @@ export async function lockReported(tx: Tx, postId: string, at: Date) {
 }
 
 /** A staff press must name the upload they saw and an open report. The owner can act directly. */
-export function lockCreatorPost(id: string, round: number | null, by: Decider, postLockSince: string | null, clock: Clock = systemClock, requireReport = false) {
-  return creatorTransaction(async (tx): Promise<{ result: "done"; caseId: string } | { result: "off" | "gone" | "own" }> => {
-    if (by.job !== "owner" && !postLockSince) return { result: "off" };
-    const post = await postForCase(tx, id);
-    if (!post || post.kind === "clip" && !post.clip || (post.clip?.round ?? null) !== round) return { result: "gone" };
-    if (!["shown", "sent_back", "taken_down", "live", "ended"].includes(post.state) || (requireReport || by.job !== "owner") && !post.reports.length)
-      return { result: "gone" };
-    const press = await decided(tx, by, { writer: post.creatorUserId, maker: post.game.makerUserId, reporters: post.reports.map(one => one.userId) });
-    if (!press) return { result: "own" };
-    return { result: "done", caseId: await lock(tx, post, { by: "person", press }, new Date(clock.epochMs())) };
-  });
+export function lockCreatorPost(
+  id: string,
+  round: number | null,
+  by: Decider,
+  postLockSince: string | null,
+  clock: Clock = systemClock,
+  requireReport = false,
+) {
+  return creatorTransaction(
+    async (tx): Promise<{ result: "done"; caseId: string } | { result: "off" | "gone" | "own" }> => {
+      if (by.job !== "owner" && !postLockSince) return { result: "off" };
+      const post = await postForCase(tx, id);
+      if (!post || (post.kind === "clip" && !post.clip) || (post.clip?.round ?? null) !== round)
+        return { result: "gone" };
+      if (
+        !["shown", "sent_back", "taken_down", "live", "ended"].includes(post.state) ||
+        ((requireReport || by.job !== "owner") && !post.reports.length)
+      )
+        return { result: "gone" };
+      const press = await decided(tx, by, {
+        writer: post.creatorUserId,
+        maker: post.game.makerUserId,
+        reporters: post.reports.map(one => one.userId),
+      });
+      if (!press) return { result: "own" };
+      return { result: "done", caseId: await lock(tx, post, { by: "person", press }, new Date(clock.epochMs())) };
+    },
+  );
 }
 
 export type Rest = (scores: unknown) => RestOfLook;
@@ -68,7 +133,10 @@ type Result = "gone" | "changed" | "off" | "already" | "again" | "kept" | "back"
 
 async function restOf(tx: Tx, post: Post, thingId: string, rest: Rest): Promise<RestOfLook> {
   if (post.clip && !post.deletedWhileLocked && !post.shownAt && !post.why) {
-    const look = await tx.aiLook.findUnique({ where: { kind_thingId: { kind: "fan_clip", thingId } }, select: { scores: true } });
+    const look = await tx.aiLook.findUnique({
+      where: { kind_thingId: { kind: "fan_clip", thingId } },
+      select: { scores: true },
+    });
     return rest(look?.scores);
   }
   return { to: "sent_back", why: "unsure" };
@@ -90,13 +158,13 @@ export function restorePost(id: string, gone: boolean, by: Decider, files: FileS
     const about = await creatorCase(tx, id);
     if (!about || about.found.reportedAt || about.found.notHarmAt) return "gone";
     const { found, post } = about;
-    if (!await by.still(tx)) return "off";
+    if (!(await by.still(tx))) return "off";
     const back = !!post && !post.deletedWhileLocked;
-    if (gone === back || post && post.state !== "locked") return "changed";
+    if (gone === back || (post && post.state !== "locked")) return "changed";
     if (found.kind === "words") {
       // The stream has only one version. A late report of it stands across later cases.
       if (await tx.childSafetyCase.count({ where: { key: found.key, reportedAt: { not: null } } })) return "already";
-      if (!found.settledAt || !await closeWords(tx, id, by, at, back)) return "gone";
+      if (!found.settledAt || !(await closeWords(tx, id, by, at, back))) return "gone";
     } else {
       const closed = await closeCase(tx, id, files, by, at, back);
       if (!closed) return "gone";
@@ -113,7 +181,7 @@ export function reportCreatorCase(id: string, number: string, by: Decider, at: D
   return creatorTransaction(async (tx): Promise<"done" | "gone" | "off"> => {
     const about = await creatorCase(tx, id);
     if (!about) return "gone";
-    if (!await by.still(tx)) return "off";
+    if (!(await by.still(tx))) return "off";
     const found = await reportCase(tx, id, number, by, at);
     if (!found) return "gone";
     if (found.late && about.post && about.post.state !== "locked") await toLock(tx, about.post, at);

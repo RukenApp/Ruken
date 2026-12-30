@@ -22,7 +22,9 @@ export function keepVideoQuality(choice: VideoQuality) {
   }
 }
 
-export function qualityInput(saver = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData ?? false) {
+export function qualityInput(
+  saver = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData ?? false,
+) {
   const choice = pickedVideoQuality();
   return { saveData: choice === "auto" ? saver : choice === "save", best: choice === "best" };
 }

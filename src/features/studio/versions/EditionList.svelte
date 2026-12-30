@@ -9,21 +9,36 @@
   import { pickEditionWords } from "../../../lib/words/editions/index.ts";
   import { EDITION_LOOKS, type MyEdition } from "./edition.ts";
 
-  let { slug, editions, from }: {
-    slug: string; /** Null when they didn't load. */ editions: MyEdition[] | null;
-    /** The branch the one for everyone comes from, or null for the main one. Nothing when its files don't come from GitHub. */ from?: string | null;
+  let {
+    slug,
+    editions,
+    from,
+  }: {
+    slug: string;
+    /** Null when they didn't load. */ editions: MyEdition[] | null;
+    /** The branch the one for everyone comes from, or null for the main one. Nothing when its files don't come from GitHub. */ from?:
+      string | null;
   } = $props();
-  const words = getWords(), { card: w, page } = pickEditionWords(words.locale);
+  const words = getWords(),
+    { card: w, page } = pickEditionWords(words.locale);
   const base = $derived("/make/" + slug + "/versions");
-  const branch = (name: string | null) => name ? w.from(name) : w.main;
+  const branch = (name: string | null) => (name ? w.from(name) : w.main);
   const line = ({ files, adults }: MyEdition) =>
-    [files.zip ?? (files.repo ? [w.its, branch(files.branch)].join(" · ") : w.noFiles), adults ? w.adults : w.all].join(" · ");
+    [files.zip ?? (files.repo ? [w.its, branch(files.branch)].join(" · ") : w.noFiles), adults ? w.adults : w.all].join(
+      " · ",
+    );
   const pill = { draft: page.draft, waiting: page.waiting, sent_back: page.sentBack, live: page.live };
 </script>
 
 <section class="panel sheet" data-editions>
   <h2>{w.title}</h2>
-  <div class="row"><div class="group"><b>{w.everyone}</b><span class="hint">{[w.these, ...from === undefined ? [] : [branch(from)]].join(" · ")}</span></div></div>
+  <div class="row">
+    <div class="group">
+      <b>{w.everyone}</b><span class="hint">
+        {[w.these, ...(from === undefined ? [] : [branch(from)])].join(" · ")}
+      </span>
+    </div>
+  </div>
   {#each editions ?? [] as one (one.code)}
     <div class="row" data-edition={one.code}>
       <div class="group">
@@ -34,7 +49,9 @@
     </div>
     {#if !one.age}
       <div class="row">
-        <div class="group"><b>{w.ages(one.name)}</b><span class="hint">{one.adults ? w.must : page.agesNone}</span></div>
+        <div class="group">
+          <b>{w.ages(one.name)}</b><span class="hint">{one.adults ? w.must : page.agesNone}</span>
+        </div>
         <a href={resolve(`${base}/${one.code}/ages`)} aria-label={w.answer + ": " + w.ages(one.name)}>{w.answer}</a>
       </div>
     {/if}

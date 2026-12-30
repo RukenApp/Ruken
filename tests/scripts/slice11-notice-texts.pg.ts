@@ -8,7 +8,9 @@ import { audit, fingerprint, oneByOne, statementsOf, undone, whole } from "../su
 
 const database = process.env.TEST_DATABASE_URL;
 if (!database) throw new Error("TEST_DATABASE_URL is required");
-const folders = readdirSync("prisma/migrations").filter(folder => /^\d/.test(folder)).sort();
+const folders = readdirSync("prisma/migrations")
+  .filter(folder => /^\d/.test(folder))
+  .sort();
 const sql = (folder: string) => readFileSync(`prisma/migrations/${folder}/migration.sql`, "utf8");
 /** Found by name, so a new date changes nothing here. */
 const unit = folders.find(folder => folder.endsWith("_slice11_notice_texts"))!;
@@ -41,20 +43,31 @@ const existing = `
 `;
 const choice = (user = "player", more = `true,'settings','shown','America/Chicago'`) =>
   `INSERT INTO "TextChoice" ("userId",kind,yes,by,words,zone,at) VALUES ('${user}','extra',${more},now());`;
-const stop = (user = "player", line = "news") => `INSERT INTO "TextStop" ("userId",line,"phoneNumber",at) VALUES ('${user}','${line}','+13125550142',now());`;
+const stop = (user = "player", line = "news") =>
+  `INSERT INTO "TextStop" ("userId",line,"phoneNumber",at) VALUES ('${user}','${line}','+13125550142',now());`;
 
 it("only creates, and its rollback locks, checks and then drops", () => {
   expect(() => audit(sql(unit))).not.toThrow();
   const statements = statementsOf(rollback);
-  expect(statements.filter(statement => !statement.startsWith("DO $$"))).toEqual(["BEGIN", "SET LOCAL lock_timeout = '5s'",
-    'LOCK TABLE "TextChoice", "TextStop" IN ACCESS EXCLUSIVE MODE', 'DROP TABLE "TextStop"', 'DROP TABLE "TextChoice"',
-    'DROP TYPE "TextChoiceBy"', 'DROP TYPE "NoticeTextKind"', "COMMIT"]);
+  expect(statements.filter(statement => !statement.startsWith("DO $$"))).toEqual([
+    "BEGIN",
+    "SET LOCAL lock_timeout = '5s'",
+    'LOCK TABLE "TextChoice", "TextStop" IN ACCESS EXCLUSIVE MODE',
+    'DROP TABLE "TextStop"',
+    'DROP TABLE "TextChoice"',
+    'DROP TYPE "TextChoiceBy"',
+    'DROP TYPE "NoticeTextKind"',
+    "COMMIT",
+  ]);
   expect(statements[3]).toStartWith("DO $$");
 });
 
 it("adds two tables with their kinds and nothing else, refuses to drop a row, restores an empty database exactly and applies again", async () => {
-  const name = `ruken_slice11_texts_${crypto.randomUUID().replaceAll("-", "")}`, address = new URL("/" + name, database).href;
-  const admin = new pg.Client({ connectionString: database }), db = new pg.Client({ connectionString: address }), second = new pg.Client({ connectionString: address });
+  const name = `ruken_slice11_texts_${crypto.randomUUID().replaceAll("-", "")}`,
+    address = new URL("/" + name, database).href;
+  const admin = new pg.Client({ connectionString: database }),
+    db = new pg.Client({ connectionString: address }),
+    second = new pg.Client({ connectionString: address });
   await admin.connect();
   try {
     await admin.query(`CREATE DATABASE "${name}"`);
@@ -74,25 +87,48 @@ it("adds two tables with their kinds and nothing else, refuses to drop a row, re
 
     // Two tables more, and every older one is as it was.
     const forward = await whole(db);
-    expect(forward.tables.map(table => table.tablename as string).sort()).toEqual([...before.tables.map(table => table.tablename as string), "TextChoice", "TextStop"].sort());
+    expect(forward.tables.map(table => table.tablename as string).sort()).toEqual(
+      [...before.tables.map(table => table.tablename as string), "TextChoice", "TextStop"].sort(),
+    );
     expect(forward.functions).toEqual(before.functions);
     expect(forward.types).toHaveLength(before.types.length + 2);
     expect(await fingerprint(db, ["TextChoice", "TextStop"])).toEqual(before.tables);
 
     // A yes says what was shown and where the person is, and a no says neither. A row never changes, and holds its account.
-    await undone(db, choice() + choice("player", "false,'stop',NULL,NULL") + choice("player", "false,'settings',NULL,NULL") + stop() + stop("player", "account"));
+    await undone(
+      db,
+      choice() +
+        choice("player", "false,'stop',NULL,NULL") +
+        choice("player", "false,'settings',NULL,NULL") +
+        stop() +
+        stop("player", "account"),
+    );
     for (const [bad, constraint] of [
-      [choice("player", "true,'settings',NULL,'America/Chicago'"), "TextChoice_words_check"], [choice("player", "true,'settings','shown',NULL"), "TextChoice_words_check"],
-      [choice("player", "false,'settings','shown','America/Chicago'"), "TextChoice_words_check"], [choice("player", "true,'stop','shown','America/Chicago'"), "TextChoice_words_check"],
-      [choice("nobody"), "TextChoice_userId_fkey"], [stop("nobody"), "TextStop_userId_fkey"], [stop() + stop(), "TextStop_pkey"], [stop("player", "other"), "TextStop_line_check"],
-    ] as const) await expect(undone(db, bad), bad).rejects.toMatchObject({ constraint });
-    await expect(undone(db, choice() + `UPDATE "TextChoice" SET at = now();`)).rejects.toThrow("TextChoice is append-only");
+      [choice("player", "true,'settings',NULL,'America/Chicago'"), "TextChoice_words_check"],
+      [choice("player", "true,'settings','shown',NULL"), "TextChoice_words_check"],
+      [choice("player", "false,'settings','shown','America/Chicago'"), "TextChoice_words_check"],
+      [choice("player", "true,'stop','shown','America/Chicago'"), "TextChoice_words_check"],
+      [choice("nobody"), "TextChoice_userId_fkey"],
+      [stop("nobody"), "TextStop_userId_fkey"],
+      [stop() + stop(), "TextStop_pkey"],
+      [stop("player", "other"), "TextStop_line_check"],
+    ] as const)
+      await expect(undone(db, bad), bad).rejects.toMatchObject({ constraint });
+    await expect(undone(db, choice() + `UPDATE "TextChoice" SET at = now();`)).rejects.toThrow(
+      "TextChoice is append-only",
+    );
     await undone(db, choice() + `DELETE FROM "TextChoice";`);
-    for (const held of [choice(), stop()]) await expect(undone(db, held + `DELETE FROM "User" WHERE id = 'player';`)).rejects.toMatchObject({ code: "23503" });
+    for (const held of [choice(), stop()])
+      await expect(undone(db, held + `DELETE FROM "User" WHERE id = 'player';`)).rejects.toMatchObject({
+        code: "23503",
+      });
     await undone(db, choice() + stop() + olderWrites("older"));
 
     // The rollback refuses a row, as one query and as `psql -f` sends it.
-    for (const [row, table] of [[choice(), "TextChoice"], [stop(), "TextStop"]] as const) {
+    for (const [row, table] of [
+      [choice(), "TextChoice"],
+      [stop(), "TextStop"],
+    ] as const) {
       await db.query(row);
       const populated = await whole(db);
       await expect(undone(db, rollback)).rejects.toThrow("slice11 rollback refused");
@@ -113,9 +149,13 @@ it("adds two tables with their kinds and nothing else, refuses to drop a row, re
     await db.query(sql(unit));
     expect(await whole(db)).toEqual(forward);
     for (const folder of folders) if (folder > unit) await db.query(sql(folder));
-    execFileSync("pnpm", ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"], {
-      env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: address, DIRECT_DATABASE_URL: address },
-    });
+    execFileSync(
+      "pnpm",
+      ["exec", "prisma", "migrate", "diff", "--from-config-datasource", "--to-schema", "prisma/schema", "--exit-code"],
+      {
+        env: { PATH: process.env.PATH, HOME: process.env.HOME, DATABASE_URL: address, DIRECT_DATABASE_URL: address },
+      },
+    );
   } finally {
     await Promise.allSettled([db.end(), second.end()]);
     await admin.query(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`);

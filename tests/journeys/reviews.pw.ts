@@ -20,15 +20,32 @@ async function played(page: Page, info: TestInfo, minutes: number) {
     const owner = { userId, gameId: "seed-game-tide", pullId: "seed-pull-tide" };
     const startedAt = new Date(Date.now() - minutes * 60000);
     await db.playPass.create({ data: { ...owner, id, madeAt: startedAt, expiresAt: new Date() } });
-    await db.playSession.create({ data: { ...owner, id, passId: id, startedAt, basis: "member", tokenHash: "a".repeat(64),
-      beats: { create: Array.from({ length: minutes * 2 }, (_, i) => ({
-        receivedAt: new Date(+startedAt + (i + 1) * 30000), attentive: true,
-      })) } } });
+    await db.playSession.create({
+      data: {
+        ...owner,
+        id,
+        passId: id,
+        startedAt,
+        basis: "member",
+        tokenHash: "a".repeat(64),
+        beats: {
+          create: Array.from({ length: minutes * 2 }, (_, i) => ({
+            receivedAt: new Date(+startedAt + (i + 1) * 30000),
+            attentive: true,
+          })),
+        },
+      },
+    });
     return { ...member, userId };
-  } finally { await db.$disconnect(); }
+  } finally {
+    await db.$disconnect();
+  }
 }
 
-test("a player who played 15 minutes writes a review with stars, changes it, and deletes it at once", async ({ page, browser }, info) => {
+test("a player who played 15 minutes writes a review with stars, changes it, and deletes it at once", async ({
+  page,
+  browser,
+}, info) => {
   const member = await played(page, info, 15);
   const form = page.locator("[data-review-form]");
   const mine = page.locator(".review[data-state=own]");
@@ -65,7 +82,9 @@ test("a player who played 15 minutes writes a review with stars, changes it, and
           where: { gameId_userId: { gameId: "seed-game-tide", userId: member.userId } },
           data: { hiddenAt: new Date(), hiddenById, hiddenReason: "other" },
         });
-      } finally { await db.$disconnect(); }
+      } finally {
+        await db.$disconnect();
+      }
       await openApp(page, tide);
     };
     // Our AI hid it and nobody has decided, so it says no more than that.
@@ -83,13 +102,17 @@ test("a player who played 15 minutes writes a review with stars, changes it, and
       await expect(guest.locator("[data-review-list]")).toBeVisible();
       await expect(guest.getByText("Ruken took this down.")).toHaveCount(0);
       await expect(guest.getByText(reviewText)).toHaveCount(0);
-    } finally { await guest.close(); }
+    } finally {
+      await guest.close();
+    }
     await mine.getByText("Delete").click();
     await expect(mine).toHaveCount(0);
     await expect(page.getByText("Your review is deleted")).toBeVisible();
     await openApp(page, tide);
     await expect(mine).toHaveCount(0);
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
 test("a player with nine minutes sees how long is left and cannot write a review", async ({ page }, info) => {
@@ -100,10 +123,14 @@ test("a player with nine minutes sees how long is left and cannot write a review
     await expect(page.getByText(/6 more minutes to go/)).toBeVisible();
     await expect(page.getByRole("radio")).toHaveCount(0);
     await expect(button(page, "Post my review")).toHaveCount(0);
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
-test("the game page shows the score with star bars, sorts all reviews four ways, and counts a Helpful vote once", async ({ page }) => {
+test("the game page shows the score with star bars, sorts all reviews four ways, and counts a Helpful vote once", async ({
+  page,
+}) => {
   const member = await player(page);
   try {
     await openApp(page, game);
@@ -121,13 +148,21 @@ test("the game page shows the score with star bars, sorts all reviews four ways,
       await waitForState(foot, vote);
       await expect(foot.locator(".chip.on")).toHaveCount(vote === "none" ? 0 : 1);
     }
-    for (const [sort, label] of Object.entries({ newest: "Newest", lowest: "Lowest first", playtest: "From playtesters", helpful: "Most helpful" })) {
+    for (const [sort, label] of Object.entries({
+      newest: "Newest",
+      lowest: "Lowest first",
+      playtest: "From playtesters",
+      helpful: "Most helpful",
+    })) {
       await list.getByText(label, { exact: true }).click();
       await expect(list).toHaveAttribute("data-sort", sort);
       await waitForState(list, sort === "playtest" ? "empty" : "ready");
-      if (sort === "lowest") await expect(list.locator(".review").first().locator(".stars")).toHaveAttribute("data-state", "2");
+      if (sort === "lowest")
+        await expect(list.locator(".review").first().locator(".stars")).toHaveAttribute("data-state", "2");
     }
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
 test("the Play card shows a glance of reviews with Keep playing and opens all reviews", async ({ page }) => {
@@ -151,7 +186,9 @@ test("the Play card shows a glance of reviews with Keep playing and opens all re
     await button(page, "Keep playing").click();
     await expect(page).toHaveURL("/play/test-orbit-hop");
     await playing(page);
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
 test("a player reports a review and its maker answer separately", async ({ page }) => {
@@ -172,7 +209,9 @@ test("a player reports a review and its maker answer separately", async ({ page 
       await button(page, "Done").click();
       await expect(report).toHaveCount(0);
     }
-  } finally { await member.cleanup(); }
+  } finally {
+    await member.cleanup();
+  }
 });
 
 test("leaving a slow review sort keeps the late response off the game page", async ({ page }) => {
@@ -187,7 +226,9 @@ test("leaving a slow review sort keeps the late response off the game page", asy
     await waitForState(page.locator("[data-review-list]"), "loading");
     await button(page, "Back").click();
     await expect(page).toHaveURL(game);
-  } finally { held.resolve(); }
+  } finally {
+    held.resolve();
+  }
   await waitForState(page.locator("[data-reviews-tile]"), "scored");
   await expect(page.locator("[data-review-list]")).toHaveAttribute("data-sort", "helpful");
 });

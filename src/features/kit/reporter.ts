@@ -9,27 +9,39 @@ const LONGEST_WAIT_MS = 60_000;
 /** What sends the stats and events is asked for this many times. After that this play sends none. */
 export const LOAD_TRIES = 5;
 
-const post = (body: object): Promise<Response | null> => fetch("/api/play/report", {
-  method: "POST", keepalive: true, headers: { "content-type": "application/json" },
-  body: JSON.stringify(body), signal: AbortSignal.timeout(WAIT_BUDGET_MS),
-}).catch(() => null);
+const post = (body: object): Promise<Response | null> =>
+  fetch("/api/play/report", {
+    method: "POST",
+    keepalive: true,
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(body),
+    signal: AbortSignal.timeout(WAIT_BUDGET_MS),
+  }).catch(() => null);
 
 /** Waits this long, or until the connection is back. */
-const pause = (ms: number) => new Promise<void>(resolve => {
-  const go = () => { clearTimeout(timer); window.removeEventListener("online", go); resolve(); };
-  const timer = setTimeout(go, ms);
-  window.addEventListener("online", go);
-});
+const pause = (ms: number) =>
+  new Promise<void>(resolve => {
+    const go = () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", go);
+      resolve();
+    };
+    const timer = setTimeout(go, ms);
+    window.addEventListener("online", go);
+  });
 
 /** How long the server asks to be left alone, which is no failure of this page's own. */
 export const askedFor = (answer: Response | null) => Number(answer?.headers.get("retry-after")) * 1000;
 /** How long until the same is sent again, or 0 when the answer settles it. */
-export const retryIn = (answer: Response | null, failures: number) => answer && answer.status !== 429 && answer.status < 500 ? 0
-  : askedFor(answer) || Math.min(LONGEST_WAIT_MS, 2000 * 2 ** failures);
+export const retryIn = (answer: Response | null, failures: number) =>
+  answer && answer.status !== 429 && answer.status < 500
+    ? 0
+    : askedFor(answer) || Math.min(LONGEST_WAIT_MS, 2000 * 2 ** failures);
 
 /** What a play said and hasn't sent yet, in as much room as one report has: each stat's lowest and highest value, and how often each event happened. */
 function createKept() {
-  let stats = new Map<string, [low: number, high: number]>(), events = new Map<string, number>();
+  let stats = new Map<string, [low: number, high: number]>(),
+    events = new Map<string, number>();
   const hasRoom = (kept: Map<string, unknown>, code: string) => kept.has(code) || kept.size < SIGNALS_MAX;
   return {
     value(code: string, low: number, high = low) {
@@ -58,15 +70,29 @@ export type Kept = ReturnType<typeof createKept>;
  * `takes` says which of the rest this play sends. They are kept here, and what sends them comes with the first one.
  * `saysYes` is asked before each report: a person can say no to events in another tab while they play.
  */
-export function createReporter({ id: session, token }: { id: string; token: string }, tell: (note: GameNote) => void,
+export function createReporter(
+  { id: session, token }: { id: string; token: string },
+  tell: (note: GameNote) => void,
   takes: { stats: boolean; events: boolean; saysYes?: () => boolean } = { stats: false, events: false },
-  { send, wait, load = () => import("./sender.ts") }: { send: typeof post; wait: typeof pause; load?: () => Promise<typeof import("./sender.ts")> } = { send: post, wait: pause }) {
+  {
+    send,
+    wait,
+    load = () => import("./sender.ts"),
+  }: { send: typeof post; wait: typeof pause; load?: () => Promise<typeof import("./sender.ts")> } = {
+    send: post,
+    wait: pause,
+  },
+) {
   const heard = new Set<string>();
   const unsent: string[] = [];
-  let sending = false, over = false;
+  let sending = false,
+    over = false;
   const kept = createKept();
   /** Sends what is kept. Until what does that is here, it asks for it once. */
-  let go = () => { go = () => {}; void fetchSender(); };
+  let go = () => {
+    go = () => {};
+    void fetchSender();
+  };
   let closed = false;
   async function fetchSender() {
     for (let failures = 0; failures < LOAD_TRIES; failures++) {
@@ -94,7 +120,7 @@ export function createReporter({ id: session, token }: { id: string; token: stri
       failures = 0;
       unsent.shift();
       if (answer.status === 200) {
-        const earned = await answer.json().catch(() => null) as Earned | null;
+        const earned = (await answer.json().catch(() => null)) as Earned | null;
         if (earned) tell({ kind: "achievement", ...earned });
       } else if (!answer.ok) {
         // This play is over, or somebody else signed in: nothing it says can count any more.
@@ -119,6 +145,8 @@ export function createReporter({ id: session, token }: { id: string; token: stri
       go();
     },
     /** The game has closed. What sends the rest isn't asked for again. */
-    close() { closed = true; },
+    close() {
+      closed = true;
+    },
   };
 }

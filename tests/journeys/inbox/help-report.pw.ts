@@ -11,15 +11,27 @@ test("a reported answer reaches staff without a name", async ({ page, browser },
   const { db, userId, finish, open, screen } = await member(page, info, "867");
   const baseURL = info.project.use.baseURL!;
   const studio = await browser.newContext({ baseURL });
-  const moderator = await browser.newPage({ baseURL, viewport: page.viewportSize(), isMobile: info.project.use.isMobile, hasTouch: info.project.use.hasTouch });
-  const maker = "seed-maker-pixel", staff = "seed-staff-one";
+  const moderator = await browser.newPage({
+    baseURL,
+    viewport: page.viewportSize(),
+    isMobile: info.project.use.isMobile,
+    hasTouch: info.project.use.hasTouch,
+  });
+  const maker = "seed-maker-pixel",
+    staff = "seed-staff-one";
   const tokens: string[] = [];
   async function signIn(id: string) {
     const token = crypto.randomUUID();
     tokens.push(token);
     await db.session.create({ data: { userId: id, token, expiresAt: new Date(Date.now() + 3600_000) } });
     const context = id === maker ? studio : moderator.context();
-    await context.addCookies([{ name: "rk_session", url: baseURL, value: encodeURIComponent(token + "." + await makeSignature(token, secret)) }]);
+    await context.addCookies([
+      {
+        name: "rk_session",
+        url: baseURL,
+        value: encodeURIComponent(token + "." + (await makeSignature(token, secret))),
+      },
+    ]);
     if (id === staff) await passStaffDoor(db, context, id, { token });
   }
   async function loseFirstResponse(client: Page, pattern: string) {
@@ -32,17 +44,34 @@ test("a reported answer reaches staff without a name", async ({ page, browser },
     });
     return keys;
   }
-  const madeAt = new Date(Date.now() - 60_000), lastAt = new Date();
-  const tag = userId.slice(0, 8), handle = "private-" + tag, name = "Player " + tag;
+  const madeAt = new Date(Date.now() - 60_000),
+    lastAt = new Date();
+  const tag = userId.slice(0, 8),
+    handle = "private-" + tag,
+    name = "Player " + tag;
   const words = "Send your password " + tag;
   const button = (name: string) => page.getByRole("button", { name, exact: true });
   const dialog = page.getByRole("dialog");
   const thread = page.locator("[data-help-thread]");
   try {
-    await db.user.update({ where: { id: userId }, data: { name, makerPage: { create: { handle, name, listed: true } } } });
-    const { id } = await db.helpThread.create({ data: { gameId, userId, madeAt, lastAt, topic: "save", state: "open",
-      messages: { create: { userId, madeAt, words: "Lost my save.", fromMaker: false } } } });
-    const message = await db.helpMessage.create({ data: { threadId: id, userId: maker, madeAt: lastAt, words, fromMaker: true } });
+    await db.user.update({
+      where: { id: userId },
+      data: { name, makerPage: { create: { handle, name, listed: true } } },
+    });
+    const { id } = await db.helpThread.create({
+      data: {
+        gameId,
+        userId,
+        madeAt,
+        lastAt,
+        topic: "save",
+        state: "open",
+        messages: { create: { userId, madeAt, words: "Lost my save.", fromMaker: false } },
+      },
+    });
+    const message = await db.helpMessage.create({
+      data: { threadId: id, userId: maker, madeAt: lastAt, words, fromMaker: true },
+    });
     async function makerRead() {
       const response = await studio.request.get("/api/make/test-orbit-hop/help/" + id);
       expect(response.status()).toBe(200);

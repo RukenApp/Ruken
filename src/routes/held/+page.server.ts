@@ -10,8 +10,11 @@ export const load: PageServerLoad = async ({ locals, request, setHeaders }) => {
   const { held, root, consent } = locals;
   if (!held) redirect(303, "/feed");
   setHeaders({ "cache-control": "private, no-store" });
-  const [{ date, maker }, look, lastPay] = await Promise.all([accountsOf(root).settings(held.userId, consent, root.placeOf(request).country), appealOnHold(held.userId),
-    lastPayOf(moneyOn(root), held.userId, undefined, undefined, gate(locals.root, "pool"))]);
+  const [{ date, maker }, look, lastPay] = await Promise.all([
+    accountsOf(root).settings(held.userId, consent, root.placeOf(request).country),
+    appealOnHold(held.userId),
+    lastPayOf(moneyOn(root), held.userId, undefined, undefined, gate(locals.root, "pool")),
+  ]);
   return { held: { ...held.held, look }, leaving: { date, maker, lastPay }, menu: false, topRow: false };
 };
 

@@ -65,5 +65,7 @@ test("a switch decides what lights the bell", async ({ page }, info) => {
     await waitForState(screen, "ready");
     expect((await seen).status()).toBe(204);
     await expect(screen.locator("li")).toHaveText([/2 people liked your talk/]);
-  } finally { await finish(); }
+  } finally {
+    await finish();
+  }
 });

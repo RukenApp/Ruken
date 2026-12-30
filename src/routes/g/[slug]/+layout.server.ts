@@ -9,7 +9,10 @@ export const load: LayoutServerLoad = async ({ locals, params, setHeaders, url, 
   setHeaders({ "cache-control": "private, no-store" });
   // Recheck permissions on every inner page and provider return, even for the same slug.
   // Both at once, so nobody waits longer for a page in their language.
-  const [game, language] = await Promise.all([gamePage(params.slug, locals.viewer), inTheirs(params.slug, { request, cookies })]);
+  const [game, language] = await Promise.all([
+    gamePage(params.slug, locals.viewer),
+    inTheirs(params.slug, { request, cookies }),
+  ]);
   if (game.state === "missing") error(404);
   // Nobody can earn one yet, so none is shown.
   if (game.state === "ready" && !reportsOpen(locals.root)) game.achievements = [];

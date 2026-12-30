@@ -7,8 +7,14 @@ export function readPageReport(body: unknown): PageReport | null {
   if ("problem" in input) return null;
   const { reason, note } = input;
   switch (reason) {
-    case "sexual": case "hateful": case "scam": case "copied": case "other": return { reason, note };
-    default: return null;
+    case "sexual":
+    case "hateful":
+    case "scam":
+    case "copied":
+    case "other":
+      return { reason, note };
+    default:
+      return null;
   }
 }
 
@@ -27,7 +33,7 @@ export async function pageReports(userId: string, handle: string, rows = profile
         if (!limit.allowed) return { limited: limit.retryAfterSeconds };
       }
       // Taken down since the page was read.
-      return await rows.save(userId, pageUserId, input) ? null : 404;
+      return (await rows.save(userId, pageUserId, input)) ? null : 404;
     },
   };
 }
