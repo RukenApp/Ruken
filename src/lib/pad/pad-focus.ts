@@ -314,6 +314,141 @@ function hiddenBetween(from: Element, to: Element, card: Element, controls: HTML
   return best;
 }
 
+const upOrDown = (way: Way) => way === "up" || way === "down";
+
+/** A screen that is one row of things (the feed) goes left and right along it: its own controls first, then the rest. */
+function nextAlong(line: Element, from: HTMLElement, controls: HTMLElement[], way: Way): HTMLElement | undefined {
+  // A control pinned over the line stays put when it slides, so it is one of the rest.
+  const own = (control: Element) => line.contains(control) && !line.contains(pinnedIn(control));
+  const row = controls.filter(onScreen).sort((a, b) => Number(own(b)) - Number(own(a)));
+  return row[row.indexOf(from) + (way === "right" ? 1 : -1)];
+}
+
+/** Follows the menu or thumbnail strip to its end before leaving for a nearby control. */
+function nextInGroup(from: HTMLElement, others: HTMLElement[], way: Way): HTMLElement | undefined {
+  const vertical = upOrDown(way);
+  const group = from.closest(vertical ? "[data-pad-column]" : "[data-pad-row]");
+  if (group === null) return undefined;
+  // Tiles in one row can have different heights. Up and down should leave that row.
+  const row = vertical ? from.closest("[data-pad-row]") : null;
+  const lines = others.filter(control => group.contains(control) && !row?.contains(control));
+  return lines[
+    nextBox(
+      from.getBoundingClientRect(),
+      lines.map(control => control.getBoundingClientRect()),
+      way,
+    )
+  ];
+}
+
+/** Where a move goes from a control: in its group first, then into what it holds, then on screen, then in its own box out of sight. */
+function nextFrom(from: HTMLElement, controls: HTMLElement[], way: Way): HTMLElement | undefined {
+  const others = controls.filter(control => control !== from);
+  const grouped = nextInGroup(from, others, way);
+  if (grouped !== undefined) return grouped;
+  // A card's long text takes the focus itself and holds the box to type in. Down goes from the text into that box, and
+  // up or down to the text goes to its top edge: its whole box lies over the box in it and would be nearer every time.
+  const inside = way === "down" ? others.find(control => from.contains(control)) : undefined;
+  if (inside !== undefined) return inside;
+  const place = (control: HTMLElement): Box => {
+    const { left, top, right, bottom } = control.getBoundingClientRect();
+    const holds = upOrDown(way) && controls.some(one => one !== control && control.contains(one));
+    return { left, top, right, bottom: holds ? top : bottom };
+  };
+  const view: View = { from, others, way, place, layer: pinnedIn(from), box: from.getBoundingClientRect() };
+  const shown = others.filter(control => isNext(control, view));
+  const target = shown[nextBox(view.box, shown.map(place), way)];
+  return target !== undefined ? fromShown(target, view) : (hiddenInBox(view) ?? acrossMenu(shown, view));
+}
+
+/** One move: from which control and which way, the other controls, and where each counts as being. */
+interface View {
+  from: HTMLElement;
+  others: HTMLElement[];
+  way: Way;
+  place: (control: HTMLElement) => Box;
+  /** The pinned part the control is in, or null. */
+  layer: Element | null;
+  box: DOMRect;
+}
+
+/** Whether a move can go to a control that is on screen, or that a scroll brings out from under a pinned part. */
+function isNext(control: HTMLElement, { way, place, layer, box }: View): boolean {
+  // One under a message at the foot is next too when scrolling brings it out, so the move doesn't skip it.
+  if (!onScreen(control) && (layer !== null || !clearable(control))) return false;
+  if (layer === null || upOrDown(way)) return true;
+  const other = pinnedIn(control);
+  // From one pinned part, only to another that stands in the same row: the menu, and a long page's list beside it.
+  return other === null || other === layer || inRow(box, place(control));
+}
+
+/** The nearest control on screen, or a better one that isn't: straight on below the fold, or further in the same part. */
+function fromShown(target: HTMLElement, view: View): HTMLElement {
+  const { from, others, way, place, layer, box } = view;
+  const nearer = straightOn(target, view);
+  if (nearer !== target) return nearer;
+  // A move stays in its part of the screen while that part has more that way, even scrolled out of sight: down goes
+  // on through a long page before it drops to the pinned bar, and up through a list of results before the search box.
+  // From one pinned part to the next one that way (the bar up to the cookie card just above it), the move goes there:
+  // the screen behind both is not between them. A list in an open card is, between its title row and its buttons.
+  if (layer !== null && pinned(target)) {
+    const listed = pinnedIn(target) === layer && upOrDown(way) ? hiddenBetween(from, target, layer, others) : null;
+    return listed ?? target;
+  }
+  if (!leaves(from, target, way)) return target;
+  // Not one that is in the window but under a pinned part (the cookie card over the foot of a page): the person
+  // cannot see it, and the next press would start over from the top.
+  const rest = others.filter(control => !leaves(from, control, way) && !covered(control));
+  const further = rest[nextBox(box, rest.map(place), way)];
+  // Left and right don't go aslant past a pinned part in this row: from a long page's text, left goes to the list
+  // of its parts beside it, not down to the foot of the page.
+  const past = !upOrDown(way) && further !== undefined && !inRow(box, place(further)) && inRow(box, place(target));
+  return past ? target : (further ?? target);
+}
+
+/**
+ * One on screen can stand off to the side, while the next one straight on is below the fold and nearer. The page then scrolls to
+ * that one, or the focus would go to and fro between two columns and never reach the foot of its own.
+ */
+function straightOn(target: HTMLElement, { from, others, way, place, layer, box }: View): HTMLElement {
+  if (!upOrDown(way) || inLine(box, place(target)) || leaves(from, target, way)) return target;
+  const next = others.filter(
+    control =>
+      pinnedIn(control) === layer &&
+      scrollerOf(control) === scrollerOf(from) &&
+      inLine(box, place(control)) &&
+      !onScreen(control) &&
+      !covered(control),
+  );
+  return [target, ...next][nextBox(box, [target, ...next].map(place), way)]!;
+}
+
+/**
+ * Nothing that way on screen: the box the focus scrolls in may hold more below or above. Only that box: a result
+ * scrolled up out of its list is not above the search page's Back, which scrolls in no box of its own.
+ */
+function hiddenInBox({ from, others, way, place, layer, box }: View): HTMLElement | undefined {
+  const sameBox = scrollerOf(from);
+  // A pinned column taller than the window (a staff page's side) holds more of its own below, which a scroll shows. The page
+  // beside it goes on there too: with every button of that column below the fold, nothing else would lead to them.
+  const inBox = others.filter(
+    control =>
+      scrollerOf(control) === sameBox && (!pinned(control) || pinnedIn(control) === layer || waitsBelow(control)),
+  );
+  return inBox[nextBox(box, inBox.map(place), way)];
+}
+
+/**
+ * On a sideways phone the menu and header share a row. Keeps their normal Up/Down connection when there is no vertical gap for
+ * nextBox to find.
+ */
+function acrossMenu(shown: HTMLElement[], { way, layer }: View): HTMLElement | undefined {
+  if (way === "up" && layer?.matches("[data-pad-menubar]")) return shown.find(control => control.closest("header"));
+  if (way !== "down" || !layer?.matches("header")) return undefined;
+  const menu = shown.filter(control => control.closest("[data-pad-menubar]"));
+  return menu.find(control => control.hasAttribute("aria-current")) ?? menu[0];
+}
+
 /** Offers a key to the screen, as if it were pressed on the focused control. True when the screen took it. */
 function offerKey(key: string): boolean {
   const target = document.activeElement ?? document.body;
@@ -352,9 +487,9 @@ export function startPad(options: PadOptions): () => void {
     const where = scope();
     const line = where === document ? document.querySelector("[data-pad='line']") : null;
     // The active tab is one stop in a feed line. Shoulders change tabs, sideways moves leave the group.
-    const along = line !== null && (way === "left" || way === "right");
+    const along = line !== null && !upOrDown(way);
     if (!(along && document.activeElement?.closest("[role=tablist]")) && offerKey(ARROWS[way])) {
-      if (line !== null && (way === "up" || way === "down"))
+      if (line !== null && upOrDown(way))
         settle = {
           scroller: line,
           top: line.scrollTop,
@@ -371,145 +506,13 @@ export function startPad(options: PadOptions): () => void {
     if (active instanceof HTMLElement && where.contains(active) && isControl(active) && clearable(active))
       focusOn(active);
     const from = focusedControl(where);
-    if (from === null) {
-      const start = startingControl(where);
-      if (start !== null) focusOn(start);
-      return;
-    }
-    const controls = controlsIn(where);
-    const others = controls.filter(control => control !== from);
-    // A screen that is one row of things (the feed) goes left and right along it: its own controls first, then the rest.
-    if (along) {
-      // A control pinned over the line stays put when it slides, so it is one of the rest.
-      const own = (control: Element) => line.contains(control) && !line.contains(pinnedIn(control));
-      const row = controls.filter(onScreen).sort((a, b) => Number(own(b)) - Number(own(a)));
-      const here = row.indexOf(from);
-      const next = row[here + (way === "right" ? 1 : -1)];
-      if (next !== undefined) focusOn(next);
-      return;
-    }
-    // Follow the menu or thumbnail strip to its end before leaving for a nearby control.
-    const vertical = way === "up" || way === "down";
-    const group = from.closest(vertical ? "[data-pad-column]" : "[data-pad-row]");
-    if (group !== null) {
-      // Tiles in one row can have different heights. Up and down should leave that row.
-      const row = vertical ? from.closest("[data-pad-row]") : null;
-      const lines = others.filter(control => group.contains(control) && !row?.contains(control));
-      const next =
-        lines[
-          nextBox(
-            from.getBoundingClientRect(),
-            lines.map(control => control.getBoundingClientRect()),
-            way,
-          )
-        ];
-      if (next !== undefined) {
-        focusOn(next);
-        return;
-      }
-    }
-    // A card's long text takes the focus itself and holds the box to type in. Down goes from the text into that box, and
-    // up or down to the text goes to its top edge: its whole box lies over the box in it and would be nearer every time.
-    const inside = way === "down" ? others.find(control => from.contains(control)) : undefined;
-    if (inside !== undefined) {
-      focusOn(inside);
-      return;
-    }
-    const place = (control: HTMLElement): Box => {
-      const { left, top, right, bottom } = control.getBoundingClientRect();
-      const holds = (way === "up" || way === "down") && controls.some(one => one !== control && control.contains(one));
-      return { left, top, right, bottom: holds ? top : bottom };
-    };
-    const layer = pinnedIn(from);
-    const box = from.getBoundingClientRect();
-    const shown = others.filter(control => {
-      // One under a message at the foot is next too when scrolling brings it out, so the move doesn't skip it.
-      if (!onScreen(control) && (layer !== null || !clearable(control))) return false;
-      if (layer === null || way === "up" || way === "down") return true;
-      const other = pinnedIn(control);
-      // From one pinned part, only to another that stands in the same row: the menu, and a long page's list beside it.
-      return other === null || other === layer || inRow(box, place(control));
-    });
-    let index = nextBox(box, shown.map(place), way);
-    const target = shown[index];
-    // One on screen that stands off to the side, while the next one straight on is below the fold and nearer: the page scrolls to
-    // that one, or the focus would go to and fro between two columns and never reach the foot of its own.
-    if (
-      target !== undefined &&
-      (way === "up" || way === "down") &&
-      !inLine(box, place(target)) &&
-      !leaves(from, target, way)
-    ) {
-      const next = others.filter(
-        control =>
-          pinnedIn(control) === layer &&
-          scrollerOf(control) === scrollerOf(from) &&
-          inLine(box, place(control)) &&
-          !onScreen(control) &&
-          !covered(control),
-      );
-      const nearest = [target, ...next][nextBox(box, [target, ...next].map(place), way)]!;
-      if (nearest !== target) {
-        focusOn(nearest);
-        return;
-      }
-    }
-    // A move stays in its part of the screen while that part has more that way, even scrolled out of sight: down goes
-    // on through a long page before it drops to the pinned bar, and up through a list of results before the search box.
-    // From one pinned part to the next one that way (the bar up to the cookie card just above it), the move goes there:
-    // the screen behind both is not between them. A list in an open card is, between its title row and its buttons.
-    if (target !== undefined && layer !== null && pinned(target)) {
-      const listed =
-        pinnedIn(target) === layer && (way === "up" || way === "down")
-          ? hiddenBetween(from, target, layer, others)
-          : null;
-      focusOn(listed ?? target);
-      return;
-    }
-    if (target !== undefined && leaves(from, target, way)) {
-      // Not one that is in the window but under a pinned part (the cookie card over the foot of a page): the person
-      // cannot see it, and the next press would start over from the top.
-      const rest = others.filter(control => !leaves(from, control, way) && !covered(control));
-      const further = rest[nextBox(box, rest.map(place), way)];
-      // Left and right don't go aslant past a pinned part in this row: from a long page's text, left goes to the list
-      // of its parts beside it, not down to the foot of the page.
-      const past =
-        (way === "left" || way === "right") &&
-        further !== undefined &&
-        !inRow(box, place(further)) &&
-        inRow(box, place(target));
-      focusOn(past ? target : (further ?? target));
-      return;
-    }
-    if (target !== undefined) {
-      focusOn(target);
-      return;
-    }
-    // Nothing that way on screen: the box the focus scrolls in may hold more below or above. Only that box: a result
-    // scrolled up out of its list is not above the search page's Back, which scrolls in no box of its own.
-    const sameBox = scrollerOf(from);
-    // A pinned column taller than the window (a staff page's side) holds more of its own below, which a scroll shows. The page
-    // beside it goes on there too: with every button of that column below the fold, nothing else would lead to them.
-    const inBox = others.filter(
-      control =>
-        scrollerOf(control) === sameBox && (!pinned(control) || pinnedIn(control) === layer || waitsBelow(control)),
-    );
-    index = nextBox(box, inBox.map(place), way);
-    const hidden = inBox[index];
-    if (hidden !== undefined) {
-      focusOn(hidden);
-      return;
-    }
-    // On a sideways phone the menu and header share a row. Keep their normal Up/Down
-    // connection when there is no vertical gap for nextBox to find.
-    if (way === "up" && layer?.matches("[data-pad-menubar]")) {
-      const first = shown.find(control => control.closest("header"));
-      if (first) focusOn(first);
-    } else if (way === "down" && layer?.matches("header")) {
-      const menu = shown.filter(control => control.closest("[data-pad-menubar]"));
-      const place = menu.find(control => control.hasAttribute("aria-current")) ?? menu[0];
-      if (place) focusOn(place);
-    }
+    const next =
+      from === null
+        ? startingControl(where)
+        : along
+          ? nextAlong(line, from, controlsIn(where), way)
+          : nextFrom(from, controlsIn(where), way);
+    if (next) focusOn(next);
   }
 
   function press(): void {

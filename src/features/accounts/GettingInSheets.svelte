@@ -20,11 +20,25 @@
   import { pickEmailWords } from "../../lib/words/email/index.ts";
   import { pickInviteWords } from "../../lib/words/invites/index.ts";
   import { together } from "../../lib/words/together.ts";
-  import { dialedNumber, rejectedCode } from "./getting-in.ts";
+  import {
+    dialedNumber,
+    dials,
+    formAfter,
+    missingIn,
+    outcomeOf,
+    payloadOf,
+    reasonOf,
+    rejectedCode,
+    routeOf,
+    stepOf,
+    type Filled,
+    type Outcome,
+    type Sheet,
+    type Way,
+  } from "./getting-in.ts";
   import LanguagePicker from "../shell/LanguagePicker.svelte";
   import { resolve } from "$app/paths";
   import { COUNTRIES, countriesIn, countryName, minAgeIn, regionSetsAge, textsReach } from "./countries.ts";
-  import { validHandle } from "./handle.ts";
   import TermsLine from "../../lib/ui/TermsLine.svelte";
 
   const formId = $props.id();
@@ -32,9 +46,6 @@
   const w = words.gettingIn;
   const e = pickEmailWords(words.locale);
   const iv = pickInviteWords(words.locale);
-  type Sheet = keyof typeof w.title;
-  /** What they sign in with. Both go through the same cards and the same checks. */
-  type Way = "phone" | "email";
   type Part = "month" | "day" | "year" | "country" | "region";
   type Choice = { value: string; label: string; aside?: string };
   type Sample = {
@@ -123,8 +134,6 @@
   let dial = $state(untrack(() => (sample || textsReach(selected) ? selected : COUNTRIES[0]!)));
   /** Whether they picked it. Until then it can be a stand-in, which says nothing about where they live. */
   let picked = false;
-  const dials = (at: Sheet) =>
-    at === "signin" || at === "forgot" || at === "newpw" || at === "parent" || at === "parentsent";
   const place = $derived(dials(sheet) ? dial : selected);
   // Where we send no texts, an email is the only way in.
   let way = $state<Way>(
@@ -294,9 +303,10 @@
     // While people wait to be let in, an email surely reaches them, and a text may not.
     if (next === "signup" && inviteOnly && !chose && !phone) way = "email";
     sheet = next;
-    if (next === "signin" || next === "signup" || next === "forgot")
-      onstep?.(next === "signin" ? "/sign-in" : next === "signup" ? "/sign-up" : "/forgot-password");
-    if (next === "name" || next === "about" || next === "parent") onstep?.("/sign-up", next);
+    if (next === "signin") onstep?.("/sign-in");
+    else if (next === "signup") onstep?.("/sign-up");
+    else if (next === "forgot") onstep?.("/forgot-password");
+    else if (next === "name" || next === "about" || next === "parent") onstep?.("/sign-up", next);
   }
   function startWait() {
     clearInterval(timer);
@@ -330,63 +340,44 @@
     clearInterval(timer);
   });
 
+  /** The button of a card that has nothing to send: it leads to another card, or out. True when it did. */
+  function leads(resend: boolean) {
+    if (sheet === "signin" && reason === "locked") turn("forgot");
+    else if (sheet === "signup" && reason === "taken") turn("signin");
+    else if (sheet === "forgot" && reason === "nophone") turn("signup");
+    else if (sheet === "young" || reason === "told") close();
+    else if (sheet === "parentsent" && !resend) ondone?.(waits);
+    else if (sheet === "signup" && !selected.open) turn("nocountry");
+    else if (sheet === "signup" && way === "phone" && selected.emailOnly) useEmail();
+    else return false;
+    return true;
+  }
+  /** Moves the machine of what is sent: a code's own, or the form's. */
+  function begin(verify: boolean) {
+    if (verify) {
+      challenge.send("check");
+      return;
+    }
+    if (formMachine.can("type")) formMachine.send("type");
+    if (formMachine.can("complete")) formMachine.send("complete");
+    formMachine.send(formMachine.can("retry") ? "retry" : "send");
+  }
   async function submit(resend = false) {
-    if (busy || sample || (resend && wait)) return;
-    if (sheet === "signin" && reason === "locked") return turn("forgot");
-    if (sheet === "signup" && reason === "taken") return turn("signin");
-    if (sheet === "forgot" && reason === "nophone") return turn("signup");
-    if (sheet === "young" || reason === "told") return close();
-    if (sheet === "parentsent" && !resend) return ondone?.(waits);
-    if (dials(sheet) && way === "phone" && !textsReach(dial)) {
-      reason = sheet === "parent" || dial.emailOnly ? "notexts" : "nophone";
+    if (busy || sample || (resend && wait) || leads(resend)) return;
+    const filled: Filled = {
+      ...{ sheet, way, dial, selected, subdivision, asksRegion, day, month, year, password, name, handle },
+      ...{ phone, email, digits, invite: invited ? invite : null },
+    };
+    const missing = missingIn(filled, resend);
+    if (missing) {
+      reason = missing;
       return;
     }
-    if (sheet === "signup" && !selected.open) return turn("nocountry");
-    if (sheet === "signup" && way === "phone" && selected.emailOnly) return useEmail();
-    if (sheet === "signup" && !(day && year && month)) {
-      reason = "nobday";
-      return;
-    }
-    if (sheet === "signup" && asksRegion && !subdivision) {
-      reason = "noprovince";
-      return;
-    }
-    if (!resend && fresh && (password.length < 8 || password.length > 128)) {
-      reason = "short";
-      return;
-    }
-    if (sheet === "name" && (!validHandle(handle) || handle.includes("-"))) {
-      reason = "badaddr";
-      return;
-    }
-    const step = resend ? (sheet === "newpw" ? "forgot" : sheet === "code" ? "signup" : "parent") : sheet;
-    const verify = checking && !resend;
+    const step = stepOf(sheet, resend),
+      verify = checking && !resend;
     if (verify && (!challenge.can("check") || digits.length !== 6)) return;
     reason = "";
-    if (verify) challenge.send("check");
-    else {
-      if (formMachine.can("type")) formMachine.send("type");
-      if (formMachine.can("complete")) formMachine.send("complete");
-      formMachine.send(formMachine.can("retry") ? "retry" : "send");
-    }
-    const fields = way === "email" ? { country: place.code, email } : { country: place.code, phone };
-    const payload =
-      step === "name"
-        ? { step, name, handle }
-        : step === "about"
-          ? { step, country: selected.code, region: subdivision }
-          : step === "nocountry"
-            ? way === "email"
-              ? fields
-              : { country: selected.code, phone: number.replace(/[^+0-9]/g, "") }
-            : step === "signup"
-              ? { step, ...fields, ...(regionSetsAge(selected) && { region: subdivision }), password, day, month, year }
-              : step === "signin" || step === "newpw"
-                ? { step, ...fields, password, code: digits }
-                : step === "code"
-                  ? { step, ...fields, code: digits, ...(invited && { invite }) }
-                  : { step, ...fields };
-    const route = step === "nocountry" ? "country-waitlist" : step === "parent" ? "parent-ask" : "getting-in";
+    begin(verify);
     const sending = (request = new AbortController());
     const { signal } = sending;
     let late = false;
@@ -399,97 +390,17 @@
         const cancelled = await fetch("/api/accounts/parent-ask", { method: "DELETE", signal });
         if (!cancelled.ok) throw new Error();
       }
-      const response = await fetch("/api/accounts/" + route, {
+      const response = await fetch(routeOf(step), {
         method: "POST",
         signal,
         headers: { "content-type": "application/json" },
-        body: JSON.stringify(payload),
+        body: JSON.stringify(payloadOf(step, filled)),
       });
       // Signed out since this sheet opened, as when the answer that removed the account never came. The page then starts over.
       if (response.status === 401 && step === "about") return location.reload();
-      const result = response.ok
-        ? await response.json()
-        : { outcome: response.status === 429 ? "many" : response.status === 400 ? "badphone" : "failed" };
+      const result = await outcomeOf(response, number === unanswered);
       if (signal.aborted && !late) return;
-      const outcome = result.told
-        ? "told"
-        : result.outcome === "waiting" && number === unanswered
-          ? "texted"
-          : result.outcome;
-      if (outcome === "joining-closed") {
-        if (verify) challenge = code.create();
-        else formMachine.send("wrong");
-        [reason, closed] = [outcome, result.says];
-        return;
-      }
-      if (verify) {
-        if (outcome === "verified" || outcome === "signed-in") challenge.send("right");
-        else {
-          ({ challenge, digits, reason, tries } = rejectedCode(challenge, digits, tries, outcome));
-          return;
-        }
-      } else
-        formMachine.send(
-          outcome === "locked"
-            ? "locked"
-            : ["signed-in", "sent", "saved", "texted", "told"].includes(outcome)
-              ? "yes"
-              : "wrong",
-        );
-      switch (outcome) {
-        case "signed-in":
-          ondone?.(!!result.waits);
-          break;
-        case "country-closed":
-          turn("nocountry");
-          break;
-        case "too-young":
-          if (step === "about" && !result.removed) reason = outcome;
-          else turn("young");
-          break;
-        case "sent":
-          if (resend) {
-            digits = "";
-            tries = 0;
-            challenge = code.create();
-            challenge.send("resend");
-            formMachine = form.create();
-          } else turn(step === "signup" ? "code" : "newpw");
-          startWait();
-          break;
-        case "verified":
-          [isAdult, waits] = [result.adult, !!result.waits];
-          turn("name");
-          break;
-        case "saved":
-          if (step === "name") turn("about");
-          else if (result.adult) ondone?.(waits);
-          else turn("parent");
-          break;
-        case "texted":
-          turn("parentsent");
-          if (resend) reason = "resent";
-          break;
-        case "taken":
-          suggestions = result.suggestions ?? [];
-          reason = outcome;
-          break;
-        case "bad-phone":
-          reason = "badphone";
-          break;
-        case "too-many":
-          reason = "many";
-          break;
-        case "has-yes":
-          ondone?.(waits);
-          break;
-        case "waiting":
-        case "not-sent":
-          reason = "failed";
-          break;
-        default:
-          reason = outcome;
-      }
+      if (takes(result, verify)) follow(result, step, resend);
     } catch {
       if (signal.aborted && !late) return;
       if (step === "parent") unanswered = number;
@@ -499,6 +410,63 @@
     } finally {
       clearTimeout(limit);
     }
+  }
+  /** Moves the machine by the answer. False when the card stays, and says why. */
+  function takes({ outcome, says }: Outcome, verify: boolean) {
+    if (outcome === "joining-closed") {
+      if (verify) challenge = code.create();
+      else formMachine.send("wrong");
+      [reason, closed] = [outcome, says ?? ""];
+      return false;
+    }
+    if (!verify) formMachine.send(formAfter(outcome));
+    else if (outcome === "verified" || outcome === "signed-in") challenge.send("right");
+    else {
+      ({ challenge, digits, reason, tries } = rejectedCode(challenge, digits, tries, outcome));
+      return false;
+    }
+    return true;
+  }
+  /** Goes on to the card that an answer leads to, or says on this one what is wrong. */
+  function follow({ outcome, ...result }: Outcome, step: Sheet, resend: boolean) {
+    switch (outcome) {
+      case "signed-in":
+        return ondone?.(!!result.waits);
+      case "has-yes":
+        return ondone?.(waits);
+      case "country-closed":
+        return turn("nocountry");
+      case "too-young":
+        if (step === "about" && !result.removed) reason = outcome;
+        else turn("young");
+        return;
+      case "sent":
+        if (resend) sentAgain();
+        else turn(step === "signup" ? "code" : "newpw");
+        return startWait();
+      case "verified":
+        [isAdult, waits] = [!!result.adult, !!result.waits];
+        return turn("name");
+      case "saved":
+        if (step === "name") turn("about");
+        else if (result.adult) ondone?.(waits);
+        else turn("parent");
+        return;
+      case "texted":
+        turn("parentsent");
+        if (resend) reason = "resent";
+        return;
+      case "taken":
+        suggestions = result.suggestions ?? [];
+    }
+    reason = reasonOf(outcome);
+  }
+  function sentAgain() {
+    digits = "";
+    tries = 0;
+    challenge = code.create();
+    challenge.send("resend");
+    formMachine = form.create();
   }
 
   const primary = $derived(
