@@ -14,10 +14,10 @@ export interface Download {
 }
 
 export const downloads: Partial<Record<Exclude<System, "iphone">, Download>> = {
-  mac: { file: "Ruken-mac.dmg", version: "0.1.0", bytes: 5_260_533, sha256: "3954768445f558ea89df25dc6be16ae028098dbc3f4767f3bf05911400981256" },
-  windows: { file: "Ruken-windows.exe", version: "0.1.0", bytes: 2_182_259, sha256: "f67f67a99ca8503a31f7845fa4be67a8288a7211d96c532bcfbd67ffc0e3b6a1" },
-  linux: { file: "Ruken-linux.deb", version: "0.1.0", bytes: 3_956_802, sha256: "97040ae3b8154e787340454272780713c1416bd7ef9662485544f7b5fd22c28f" },
-  android: { file: "Ruken-android.apk", version: "0.1.0", bytes: 1_025_532, sha256: "792f372695353a3a230081b6f0ca44271e6b23cbc60b4a895db8536ab678d974" },
+  mac: { file: "Ruken-mac.dmg", version: "0.1.1", bytes: 5_293_971, sha256: "080729a007c9e581290c77209447d568c1dd83135444ad50536b79721f5d06ff" },
+  windows: { file: "Ruken-windows.exe", version: "0.1.1", bytes: 2_189_891, sha256: "dcae98d566b07fcee5aa32f2b5ab76f40654de8e70d5a83abdcfcfa8e04569db" },
+  linux: { file: "Ruken-linux.deb", version: "0.1.1", bytes: 3_966_948, sha256: "65a10c5b6c70397a2efd822331e44a8ce66425d1dd5410b72e4adc79e1eadb2d" },
+  android: { file: "Ruken-android.apk", version: "0.1.1", bytes: 1_027_575, sha256: "7b772b71a98d86ce43a7e06ffa5c83e98e733c807dd881f1624fe89ef89cf917" },
 };
 
 /** Where the file is kept. A new version is a new key, so a file that is out never changes. */
