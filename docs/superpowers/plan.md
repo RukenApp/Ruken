@@ -298,8 +298,8 @@ How a language is checked, since no fluent speaker will (owner, 2026-12-28 20:33
 Some mistakes will still get through. A wrong line someone tells Help about is fixed as any other bug. No language waits for a lawyer (owner, 2026-12-27 21:47 UTC).
 
 **Slice 12: Apps and public launch** (the website first; the carriers and the app stores come after, once there are users: owner, 2026-12-25 20:14 UTC)
-- [x] Invites and the wait list for the private beta, which comes before public launch (owner, 2026-12-29 15:43 UTC): [design](specs/2026-12-29-private-beta-invites-design.md). Built and off
-- [ ] The private beta open: [how to turn it on](private-beta.md)
+- [x] Invites and the wait list for the private beta, which comes before public launch (owner, 2026-12-29 15:43 UTC): [design](specs/2026-12-29-private-beta-invites-design.md)
+- [x] The private beta open (owner, 2026-12-30 16:08 UTC): [how it runs, and how to turn it off](private-beta.md)
 - [ ] Phone apps (Capacitor) and computer apps (Tauri) from the same screens; App Store, Google Play and Ruken's own download; buying through each store, 10% higher where a store takes a cut; restore purchases; push; links that open in the app; feature switches
 - [ ] Every V1 feature above live and checked
 - [ ] Slice 11.6's languages live
