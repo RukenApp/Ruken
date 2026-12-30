@@ -231,12 +231,11 @@ export async function padReachesEverything(page: Page): Promise<void> {
     return stop?.id ?? null;
   };
   // Blurring leaves the browser's Tab starting point on the old control, so a lone control would be passed over: a
-  // brief focusable marker at the top of the page moves the starting point there, then goes. An open card shuts the page away, so there
-  // it goes at the card's own top.
+  // brief focusable marker at the top of the page moves the starting point there, then goes.
   await page.evaluate(() => {
     const marker = document.createElement("span");
     marker.tabIndex = -1;
-    ([...document.querySelectorAll("dialog:modal")].at(-1) ?? document.body).prepend(marker);
+    document.body.prepend(marker);
     marker.focus();
     marker.remove();
   });
