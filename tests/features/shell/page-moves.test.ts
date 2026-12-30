@@ -6,6 +6,7 @@ type Navigation = Record<string, unknown>;
 let listen: (navigation: Navigation) => Promise<void> | undefined;
 await mock.module("$app/navigation", () => ({ onNavigate: (given: typeof listen) => (listen = given) }));
 const { movePages } = await import("../../../src/features/shell/page-moves.ts");
+const { takeFrame } = await import("../../../src/lib/ui/held-clips.ts");
 
 const names = ["document", "getComputedStyle", "requestAnimationFrame", "innerHeight", "HTMLMediaElement"] as const;
 const real = names.map(name => Object.getOwnPropertyDescriptor(globalThis, name));
@@ -16,7 +17,8 @@ beforeEach(() => {
     videoWidth: 9,
     videoHeight: 16,
     after() {},
-    closest: () => null,
+    currentTime: 3,
+    closest: (what: string) => (what === "[data-current=true]" ? {} : null),
     getAttribute: () => null,
     getBoundingClientRect: () => ({ top: 0, bottom: 9, width: 9 }),
   };
@@ -75,3 +77,24 @@ for (const moves of [true, false])
       await Promise.all([early, press(then, more)]);
       expect(drawn).toEqual([first, then]);
     });
+
+it("a move that the browser refuses doesn't stop its page, or the one after it", async () => {
+  animated = true;
+  const page = document as unknown as { startViewTransition: unknown };
+  const move = page.startViewTransition;
+  page.startViewTransition = () => {
+    throw new Error("refused");
+  };
+  await listen(go("/search"));
+  page.startViewTransition = move;
+  await listen(go("/inbox"));
+});
+
+it("the frame the feed was left on is forgotten when a swipe leaves it later", async () => {
+  animated = false;
+  await listen(go("/search"));
+  await listen(go("/search", { type: "popstate", delta: -1, event: { hasUAVisualTransition: true } }));
+  expect(takeFrame()).toBeUndefined();
+  await listen(go("/search"));
+  expect(takeFrame()?.at).toBe(3);
+});

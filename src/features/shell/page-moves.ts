@@ -1,7 +1,7 @@
 // One page follows another as in an app (owner, 2026-12-29 15:58 UTC): moves.css draws it. The browser holds a picture of the
 // old page while Kit puts the new one in, so everything is in its place from the start. A browser that can't just changes page.
 import { onNavigate } from "$app/navigation";
-import { holdClips } from "../../lib/ui/held-clips.ts";
+import { holdClips, takeFrame } from "../../lib/ui/held-clips.ts";
 import { moves } from "../../lib/ui/moves.ts";
 import { hasOwnMove } from "./own-moves.ts";
 
@@ -12,9 +12,11 @@ export function movePages() {
   onNavigate(navigation => {
     const { from, to, shallow, complete } = navigation;
     if (shallow || !from || !to) return started;
+    const [leaves, comes] = [from.url.pathname, to.url.pathname];
+    // A frame kept from an earlier visit is out of date, however the feed is left.
+    if (leaves.startsWith("/feed")) takeFrame();
     // Safari draws its own move for a swipe back.
     if (navigation.type === "popstate" && navigation.event.hasUAVisualTransition) return started;
-    const [leaves, comes] = [from.url.pathname, to.url.pathname];
     const held =
       leaves !== comes && !(leaves.startsWith("/feed") && comes.startsWith("/feed")) ? holdClips(complete) : undefined;
     // Each waits behind the one before, also for its clips: Kit draws both, and the later one must be drawn last.
@@ -38,6 +40,7 @@ export function movePages() {
         pages.updateCallbackDone.catch(early);
         pages.finished.catch(early);
       });
-    return (started = before.then(move));
+    // A move that fails must not hold up its page, or any after it.
+    return (started = before.then(move).catch(() => {}));
   });
 }
