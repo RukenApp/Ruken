@@ -10,6 +10,11 @@ export function movePages() {
     if (shallow || !from || !to || hasOwnMove(from.url.pathname, to.url.pathname)) return;
     if (!document.startViewTransition || !moves()) return;
     document.documentElement.dataset.going = navigation.type === "popstate" && navigation.delta < 0 ? "back" : "on";
+    // Settings is a card over an empty page, which may open only once its screen is in.
+    document.documentElement.toggleAttribute(
+      "data-cards",
+      [from, to].some(({ url }) => url.pathname.startsWith("/settings")),
+    );
     return new Promise<void>(go => {
       const move = document.startViewTransition(() => {
         go();
