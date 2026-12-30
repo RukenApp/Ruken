@@ -10,6 +10,7 @@ import {
   readReply,
   reply,
 } from "../../../../../features/talks/talks.ts";
+import { signedIn } from "../../../../../lib/server/from-here.ts";
 
 export const GET: RequestHandler = async ({ url, locals, params }) => {
   if (!match(params.talk)) return empty(404);
@@ -20,10 +21,7 @@ export const GET: RequestHandler = async ({ url, locals, params }) => {
   return data ? Response.json(data, { headers: noStore }) : empty(404);
 };
 
-export const POST: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  const viewer = locals.viewer;
-  if (!viewer) return empty(401);
+export const POST: RequestHandler = signedIn(async ({ request, locals, params }, viewer) => {
   if (!match(params.talk)) return empty(404);
   return command(request, readReply, (id, input) =>
     andLook(
@@ -32,4 +30,4 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
       reply(talkRepository(undefined, undefined, locals.root.looker), viewer, id, params.talk, input),
     ),
   );
-};
+});

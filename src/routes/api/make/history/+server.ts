@@ -6,6 +6,7 @@ import { handOf, historyOpen } from "../../../../features/studios/studios.ts";
 import { inAsked } from "../../../../lib/words/asked.ts";
 import { pickHistoryWords } from "../../../../lib/words/history/index.ts";
 import { bodyOf, noStore } from "../[game]/maker.server.ts";
+import { fromHere } from "../../../../lib/server/from-here.ts";
 
 const wrong = inAsked(language => pickHistoryWords(language).wrong),
   empty = (status: number) => new Response(null, { status, headers: noStore });
@@ -21,8 +22,7 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 };
 
 /** `{ undo }`: puts back what one line changed, and answers with the history as it is now. */
-export const POST: RequestHandler = async ({ request, url, locals }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+export const POST: RequestHandler = fromHere(async ({ request, locals }) => {
   if (!historyOpen(locals.root)) return empty(404);
   if (!locals.viewer) return empty(401);
   const { userId } = locals.viewer;
@@ -39,4 +39,4 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
     if (!(error instanceof GameError)) throw error;
     return json({ problem: error.message }, { status: error.status, headers: noStore });
   }
-};
+});

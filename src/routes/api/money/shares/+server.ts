@@ -1,8 +1,7 @@
 import type { RequestHandler } from "./$types";
 import { empty, fieldsOf } from "../../../../features/actions/actions.ts";
 import { askForShares, sharesOpen, takeShareChange, type WantedShare } from "../../../../features/money/money.ts";
-
-const noStore = { "cache-control": "private, no-store" };
+import { fromHerePrivately, privately } from "../../../../lib/server/from-here.ts";
 
 /** The lines of the form, when they are nothing but addresses and percents. What is wrong with those is for the ask itself to say. */
 function wantedOf(people: unknown): WantedShare[] | null {
@@ -21,10 +20,9 @@ function wantedOf(people: unknown): WantedShare[] | null {
  * newest agreed shares came from, both as their page knew them. Until the owner's date there is
  * no such address in production, whoever asks. `open` names the ask that they have to look at first.
  */
-export const POST: RequestHandler = async ({ request, url, locals }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+export const POST: RequestHandler = fromHerePrivately(async ({ request, locals }) => {
   const response = await answer();
-  response.headers.set("cache-control", noStore["cache-control"]);
+  response.headers.set("cache-control", privately["cache-control"]);
   return response;
 
   async function answer() {
@@ -49,4 +47,4 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
     const { problem, ...about } = said;
     return Response.json({ outcome: problem, ...about });
   }
-};
+});

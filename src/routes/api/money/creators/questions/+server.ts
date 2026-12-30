@@ -5,16 +5,16 @@ import { askCreator, takeCreatorQuestion } from "../../../../../features/money/s
 import { addDays, questionIn, startOf } from "../../../../../features/money/money.ts";
 import { chicagoDayOf, systemClock } from "../../../../../lib/clock.ts";
 import { match } from "../../../../../params/id.ts";
+import { fromHerePrivately, privately } from "../../../../../lib/server/from-here.ts";
 
-const noStore = { "cache-control": "private, no-store" };
 const many = (seconds: number) =>
-  new Response(null, { status: 429, headers: { ...noStore, "retry-after": String(seconds) } });
+  new Response(null, { status: 429, headers: { ...privately, "retry-after": String(seconds) } });
 
-export const POST: RequestHandler = async ({ request, url, locals }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  if (!gate(locals.root, "/api/money/creators/questions")) return new Response(null, { status: 404, headers: noStore });
+export const POST: RequestHandler = fromHerePrivately(async ({ request, locals }) => {
+  if (!gate(locals.root, "/api/money/creators/questions"))
+    return new Response(null, { status: 404, headers: privately });
   const response = await answer();
-  response.headers.set("cache-control", noStore["cache-control"]);
+  response.headers.set("cache-control", privately["cache-control"]);
   return response;
 
   async function answer() {
@@ -36,4 +36,4 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
     }
     return outcome ? Response.json({ outcome }) : empty(404);
   }
-};
+});

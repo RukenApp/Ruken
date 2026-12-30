@@ -253,7 +253,7 @@ The ticks cover code on the joined branch. All production gates remain shut. Pay
 - [ ] A whole-codebase refactor audit, then the refactors. The audit is done (2026-12-29). Nothing people see changes. The refactors, in order:
   - [x] The Worker starts with only what every request needs, and colour sets are worked out when first asked for (`staff.hook.ts`, `creators.hook.ts`, `once.ts`)
   - [x] One layout for all code, by Prettier (owner's yes to the new tool: 2026-12-29). `pnpm format` lays code out and `pnpm lint` checks it; `.prettierignore` lists what keeps its own layout
-  - [ ] One guard for where a request came from, who is signed in and what may be cached
+  - [x] One guard for where a request came from, who is signed in and what may be cached (`src/lib/server/from-here.ts`). A rule fails when an address that changes something doesn't stand behind it
   - [ ] One helper for what screens send, its time limit and its refusals
   - [ ] The biggest repositories (accounts, games, looks, profiles) become `store/` folders
   - [ ] The longest functions become one handler for each kind of action, money last

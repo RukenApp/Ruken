@@ -1,6 +1,7 @@
 import { empty, fieldsOf, noStore } from "../../../../features/actions/actions.ts";
 import { gamesToPost, gate, mayPost, startClip } from "../../../../features/creators/creators.ts";
 import type { RequestHandler } from "./$types";
+import { fromHere } from "../../../../lib/server/from-here.ts";
 
 export const GET: RequestHandler = async ({ locals, url }) => {
   if (!gate(locals.root, "/api/creators/posts")) return empty(404);
@@ -11,8 +12,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
   return Response.json(await gamesToPost(locals.viewer, query), { headers: noStore });
 };
 
-export const POST: RequestHandler = async ({ request, url, locals }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+export const POST: RequestHandler = fromHere(async ({ request, locals }) => {
   if (!gate(locals.root, "/api/creators/posts")) return empty(404);
   if (!locals.viewer) return empty(401);
   const body = await fieldsOf(request);
@@ -29,4 +29,4 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
     return empty(400);
   const result = await startClip(locals.root, locals.viewer, { game, bytes, type });
   return Response.json(result, { headers: noStore, status: "id" in result ? 201 : 409 });
-};
+});

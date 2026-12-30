@@ -4,14 +4,13 @@ import { gate } from "../../../../../features/creators/creators.ts";
 import { isPoolReply } from "../../../../../features/money/creator-pool.ts";
 import { takeShareChange } from "../../../../../features/money/money.ts";
 import { answerPool } from "../../../../../features/money/store/creator-pool.ts";
+import { fromHerePrivately, privately } from "../../../../../lib/server/from-here.ts";
 
-const noStore = { "cache-control": "private, no-store" };
-
-export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  if (!gate(locals.root, "/api/money/creators/[ask=id]")) return new Response(null, { status: 404, headers: noStore });
+export const PUT: RequestHandler = fromHerePrivately(async ({ request, locals, params }) => {
+  if (!gate(locals.root, "/api/money/creators/[ask=id]"))
+    return new Response(null, { status: 404, headers: privately });
   const response = await answer();
-  response.headers.set("cache-control", noStore["cache-control"]);
+  response.headers.set("cache-control", privately["cache-control"]);
   return response;
 
   async function answer() {
@@ -30,4 +29,4 @@ export const PUT: RequestHandler = async ({ request, url, locals, params }) => {
     const outcome = await answerPool(params.ask, userId, reply);
     return outcome === "missing" ? empty(404) : Response.json({ outcome });
   }
-};
+});

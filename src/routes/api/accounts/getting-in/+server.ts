@@ -10,13 +10,13 @@ import { lookSoon } from "../../../../features/looks/looks.ts";
 import { switches } from "../../../../features/staff/staff.ts";
 import { asked } from "../../../../lib/words/asked.ts";
 import { pickSiteWords } from "../../../../lib/words/site/index.ts";
+import { fromHere } from "../../../../lib/server/from-here.ts";
 
 const browserKey = "rk_signup_browser";
 const reply = (outcome: string, extra = {}) =>
   Response.json({ outcome, ...extra }, { headers: { "cache-control": "no-store" } });
 
-export const POST: RequestHandler = async ({ locals, request, cookies, url, getClientAddress }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
+export const POST: RequestHandler = fromHere(async ({ locals, request, cookies, url, getClientAddress }) => {
   const data = await request.json().catch(() => null);
   if (!data || typeof data !== "object") return reply("failed");
   const field = (key: string): string => (typeof data[key] === "string" ? data[key] : "");
@@ -95,4 +95,4 @@ export const POST: RequestHandler = async ({ locals, request, cookies, url, getC
   if (typeof result === "string") return reply(result);
   copyAuthCookies(cookies, result);
   return reply("signed-in", { waits: await accounts.waits(number) });
-};
+});

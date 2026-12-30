@@ -78,13 +78,39 @@ export function addressOf(path: string): string {
     );
 }
 
+/** The checks in src/lib/server/from-here.ts that a handler can stand behind. */
+const DOORS = /^(?:fromHere|notFromElsewhere|signedIn)(?:Privately)?$/;
+
+/** The door a handler written here stands behind, and the handler: only the door itself, by its own name, counts. */
+function behindDoor(path: string, file: ts.SourceFile, value: ts.Node | undefined): { door?: string; value?: ts.Node } {
+  if (!value || !ts.isCallExpression(value) || !ts.isIdentifier(value.expression)) return { value };
+  const door = value.expression.text,
+    [handler] = value.arguments;
+  const ours =
+    DOORS.test(door) &&
+    file.statements.some(
+      one =>
+        ts.isImportDeclaration(one) &&
+        ts.isStringLiteral(one.moduleSpecifier) &&
+        target(path, one.moduleSpecifier.text) === "src/lib/server/from-here.ts" &&
+        one.importClause?.namedBindings &&
+        ts.isNamedImports(one.importClause.namedBindings) &&
+        one.importClause.namedBindings.elements.some(({ name, propertyName }) => name.text === door && !propertyName),
+    );
+  const written = handler && (ts.isArrowFunction(handler) || ts.isFunctionExpression(handler));
+  return ours && written && value.arguments.length === 1 ? { door, value: handler } : { value };
+}
+
+/** Something a route file exports: its name, the handler or value written here, and the door a handler stands behind. */
+export type Exported = { name: string; value?: ts.Node; door?: string };
+
 /**
  * Every value a route file exports. `value` is what it is written as here: nothing when the file only passes it on.
  * A form this cannot read is an error, so no handler can slip past a rule in it.
  */
-export function exportsOf(path: string, source?: string): { name: string; value?: ts.Node }[] {
+export function exportsOf(path: string, source?: string): Exported[] {
   const file = parse(path, source);
-  return file.statements.flatMap((statement): { name: string; value?: ts.Node }[] => {
+  return file.statements.flatMap((statement): Exported[] => {
     const unread = () =>
       new Error(
         `${path} exports this in a form the rules cannot read. Write each as \`export const\`: ` +
@@ -108,7 +134,7 @@ export function exportsOf(path: string, source?: string): { name: string; value?
     if (!ts.isVariableStatement(statement) || !(statement.declarationList.flags & ts.NodeFlags.Const)) throw unread();
     return statement.declarationList.declarations.map(({ name, initializer }) => {
       if (!ts.isIdentifier(name)) throw unread();
-      return { name: name.text, value: initializer };
+      return { name: name.text, ...behindDoor(path, file, initializer) };
     });
   });
 }

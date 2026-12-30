@@ -1,8 +1,8 @@
 import { redirect, type RequestHandler } from "@sveltejs/kit";
 import { accountsOf, copyAuthCookies, forwardToAuth } from "../../features/accounts/accounts.ts";
+import { fromHere } from "../../lib/server/from-here.ts";
 
-export const POST: RequestHandler = async ({ request, locals, cookies, url, getClientAddress }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
+export const POST: RequestHandler = fromHere(async ({ request, locals, cookies, url, getClientAddress }) => {
   const headers = new Headers(request.headers);
   headers.set("content-type", "application/json");
   const signOut = new Request(new URL("/api/auth/sign-out", url), { method: "POST", headers, body: "{}" });
@@ -10,4 +10,4 @@ export const POST: RequestHandler = async ({ request, locals, cookies, url, getC
   if (!result.ok) return result;
   copyAuthCookies(cookies, result.headers.getSetCookie());
   redirect(303, "/feed");
-};
+});

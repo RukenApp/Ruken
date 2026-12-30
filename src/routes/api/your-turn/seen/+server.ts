@@ -1,9 +1,8 @@
 import type { RequestHandler } from "./$types";
-import { empty, noStore, respond } from "../../../../features/actions/actions.ts";
+import { respond } from "../../../../features/actions/actions.ts";
 import { markSeen } from "../../../../features/sends/sends.ts";
+import { signedIn } from "../../../../lib/server/from-here.ts";
 
-export const POST: RequestHandler = async ({ request, url, locals }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  if (!locals.viewer) return empty(401);
-  return respond(await markSeen(locals.viewer.userId));
-};
+export const POST: RequestHandler = signedIn(async (_event, viewer) => {
+  return respond(await markSeen(viewer.userId));
+});

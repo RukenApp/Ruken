@@ -2,14 +2,12 @@ import type { RequestHandler } from "./$types";
 import { empty, fieldsOf } from "../../../../features/actions/actions.ts";
 import { askAboutLine, moneyOn, questionIn } from "../../../../features/money/money.ts";
 import { match } from "../../../../params/id.ts";
-
-const noStore = { "cache-control": "private, no-store" };
+import { fromHerePrivately, privately } from "../../../../lib/server/from-here.ts";
 
 /** Asks a person at Ruken about one line of a statement that they may read. For anyone else there is no such statement. */
-export const POST: RequestHandler = async ({ request, url, locals }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+export const POST: RequestHandler = fromHerePrivately(async ({ request, locals }) => {
   const response = await answer();
-  response.headers.set("cache-control", noStore["cache-control"]);
+  response.headers.set("cache-control", privately["cache-control"]);
   return response;
 
   async function answer() {
@@ -24,4 +22,4 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
     const outcome = match(statement) ? await askAboutLine(locals.viewer.userId, { statement, line, says }) : null;
     return outcome ? Response.json({ outcome }) : empty(404);
   }
-};
+});

@@ -14,14 +14,13 @@ import {
   takeInviteBack,
 } from "../../../../features/studios/studios.ts";
 import { moneyOn } from "../../../../features/money/money.ts";
-import { noStore, pressed, texts } from "../press.server.ts";
+import { pressed, texts } from "../press.server.ts";
+import { fromHerePrivately } from "../../../../lib/server/from-here.ts";
 
 /** Everything someone can do about one studio's team. `do` names it, and who may do it is for the feature to say. */
-export const POST: RequestHandler = async event => {
-  const { request, url } = event;
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+export const POST: RequestHandler = fromHerePrivately(async event => {
   return pressed(event, (person, fields) => change(event.params.studio, person, fields, event.locals.root));
-};
+});
 
 function change(
   studio: string,

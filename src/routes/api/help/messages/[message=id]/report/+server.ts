@@ -1,9 +1,7 @@
 import type { RequestHandler } from "./$types";
-import { empty, noStore, helpCommand, readReport, report } from "../../../../../../features/gethelp/gethelp.ts";
+import { helpCommand, readReport, report } from "../../../../../../features/gethelp/gethelp.ts";
+import { signedInPrivately } from "../../../../../../lib/server/from-here.ts";
 
-export const POST: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  const viewer = locals.viewer;
-  if (!viewer) return empty(401);
+export const POST: RequestHandler = signedInPrivately(async ({ request, params }, viewer) => {
   return helpCommand(request, readReport, (id, input) => report(viewer, id, params.message, input.reason, input.note));
-};
+});

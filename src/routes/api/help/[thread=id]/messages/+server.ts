@@ -1,11 +1,9 @@
-import { write, empty, helpCommand, noStore, readWords } from "../../../../../features/gethelp/gethelp.ts";
+import { write, helpCommand, readWords } from "../../../../../features/gethelp/gethelp.ts";
 import { andLook } from "../../../../../features/looks/looks.ts";
 import type { RequestHandler } from "./$types";
+import { signedInPrivately } from "../../../../../lib/server/from-here.ts";
 
-export const POST: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  const viewer = locals.viewer;
-  if (!viewer) return empty(401);
+export const POST: RequestHandler = signedInPrivately(async ({ request, locals, params }, viewer) => {
   return helpCommand(
     request,
     fields => {
@@ -14,4 +12,4 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
     (id, input) =>
       andLook(locals.root, viewer.userId, write(viewer, id, params.thread, input, undefined, locals.root.looker)),
   );
-};
+});

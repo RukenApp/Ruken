@@ -2,11 +2,10 @@ import { gameFilesOf } from "../../../../../../features/gamefiles/gamefiles.ts";
 import { editionsOf } from "../../../../../../features/games/games.ts";
 import type { RequestHandler } from "./$types";
 import { newGamesOpen } from "../../../../new-games.server.ts";
-import { makerChange, makerRequest, noStore } from "../../maker.server.ts";
+import { makerChange, makerRequest } from "../../maker.server.ts";
+import { signedIn } from "../../../../../../lib/server/from-here.ts";
 
-export const POST: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  if (!locals.viewer) return new Response(null, { status: 401, headers: noStore });
+export const POST: RequestHandler = signedIn(async ({ url, locals, params }) => {
   return makerChange(params.game, locals, async game => {
     // The files of a version players pick wait for nobody until its maker sends it.
     const version = url.searchParams.get("version");
@@ -16,10 +15,8 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
     if (game.pendingSince) await newGamesOpen();
     return gameFilesOf(locals.root).land(game, params.upload, newGamesOpen);
   });
-};
+});
 
-export const DELETE: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
-  if (!locals.viewer) return new Response(null, { status: 401, headers: noStore });
+export const DELETE: RequestHandler = signedIn(async ({ locals, params }) => {
   return makerRequest(params.game, locals, (_, game) => gameFilesOf(locals.root).uploads(game).drop(params.upload));
-};
+});

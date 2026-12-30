@@ -140,8 +140,6 @@ function proves(rule: (one: Source) => string[], refused: Source[], allowed: Sou
 const plus = (path: string, line: string): Source => [path, readFileSync(path, "utf8") + "\n" + line];
 
 /** What a browser's command answers to another site, letter for letter. */
-const ORIGIN =
-  'if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });';
 /** A statement on one line, however long lines are laid out. */
 const onOneLine = (text: string) =>
   text
@@ -151,9 +149,13 @@ const onOneLine = (text: string) =>
 /** How a route of creators asks its gate, letter for letter, and for its own address. */
 const gateLines = (path: string) =>
   ["event.locals", "locals"].flatMap(from =>
-    ["error(404)", "return empty(404)", "return new Response(null, { status: 404, headers: noStore })"].map(
-      shut => `if (!gate(${from}.root, "${addressOf(path)}")) ${shut};`,
-    ),
+    [
+      "error(404)",
+      "return empty(404)",
+      "return emptyPrivately(404)",
+      "return new Response(null, { status: 404, headers: noStore })",
+      "return new Response(null, { status: 404, headers: privately })",
+    ].map(shut => `if (!gate(${from}.root, "${addressOf(path)}")) ${shut};`),
   );
 
 /** Every file that these load, and what those load, by the imports `read` counts. `changed` stands in for one of them. */
@@ -828,48 +830,6 @@ it("checks address shapes before queries and requires a strict Origin check on e
     expect(safeBeat(bad), bad).toBe(false);
   const handler = /^(GET|HEAD|OPTIONS|POST|PUT|PATCH|DELETE|fallback)$/;
   const mutation = /^(POST|PUT|PATCH|DELETE|fallback)$/;
-  function hasCallAwaitOrNew(node: ts.Node): boolean {
-    return (
-      ts.isCallExpression(node) ||
-      ts.isAwaitExpression(node) ||
-      ts.isNewExpression(node) ||
-      !!ts.forEachChild(node, hasCallAwaitOrNew)
-    );
-  }
-  const strict = /^request\.headers\.get\(["']origin["']\)\s*!==\s*url\.origin$/;
-  const forbidden = /^return new Response\(null,\s*\{\s*status:\s*403\s*}\)/;
-  const uncachedForbidden = /^return new Response\(null,\s*\{\s*status:\s*403,\s*headers: noStore\s*}\)/;
-  const older = new Set([
-    "POST accounts/age-check/fake",
-    "POST accounts/age-check/start",
-    "POST accounts/country-waitlist",
-    "POST accounts/getting-in",
-    "POST accounts/parent-ask",
-    "DELETE accounts/parent-ask",
-    "POST accounts/settings",
-    "POST make/new",
-    "POST make/[game]/answers",
-    "POST make/[game]/branches",
-    "POST make/[game]/send",
-    "POST make/[game]/state",
-    "POST make/[game]/clips/[shape]",
-    "DELETE make/[game]/clips/[shape]",
-    "POST make/[game]/pictures",
-    "DELETE make/[game]/pictures",
-    "POST make/[game]/playtesters",
-    "PATCH make/[game]/playtesters",
-    "DELETE make/[game]/playtesters",
-    "POST make/[game]/updates",
-    "PATCH make/[game]/updates",
-    "DELETE make/[game]/updates",
-    "POST membership/checkout",
-    "POST pages/[handle]/report",
-    "DELETE pages/[handle]/report",
-    "POST play/load-failed",
-    "POST playtest/[slug]",
-    "DELETE playtest/[slug]",
-  ]);
-  expect(older.size).toBe(28);
   // Existing playtest and page handlers, and staff and v1 handlers using shared dispatch.
   const existing = new Set([
     "api/playtest/[slug]",
@@ -885,7 +845,7 @@ it("checks address shapes before queries and requires a strict Origin check on e
     const param = !existing.has(route) && path.match(/\[(slug|handle)\]/)?.[1];
     if (!origin && !param) return;
     const file = parse(path, source);
-    function check(method: string, body: ts.Node | undefined) {
+    function check(method: string, body: ts.Node | undefined, door?: string) {
       if (param && handler.test(method)) {
         const shape = param === "slug" ? /^slugProblem\(params\.slug\)$/ : /^!validHandle\(params\.handle\)$/;
         const statements = body && ts.isBlock(body) ? body.statements : [];
@@ -902,21 +862,8 @@ it("checks address shapes before queries and requires a strict Origin check on e
           .filter(node => !gateLines(path).includes(onOneLine(node.getText(file)))))
           expect(statement.getText(file), path).not.toMatch(/\bawait\b|\bparams\b|\b(?:slug|handle)\b/);
       }
-      if (!origin || !mutation.test(method)) return;
-      const guard =
-        body &&
-        ts.isBlock(body) &&
-        body.statements.find(statement => {
-          if (!ts.isVariableStatement(statement)) return true;
-          expect(hasCallAwaitOrNew(statement), `${path} ${method} before Origin check`).toBe(false);
-          return false;
-        });
-      const legacy = older.has(`${method} ${route.slice(4)}`);
-      if (!guard || !ts.isIfStatement(guard)) throw new Error(`${path} ${method} needs an Origin guard`);
-      const condition = guard.expression.getText(file);
-      const response = guard.thenStatement.getText(file);
-      expect(condition, path).toMatch(strict);
-      expect(uncachedForbidden.test(response) || (legacy && forbidden.test(response)), `${path} ${method}`).toBe(true);
+      if (origin && mutation.test(method))
+        expect(door, `${path} ${method} must stand behind fromHere or signedIn`).toMatch(/^(?:fromHere|signedIn)/);
     }
     const wrappers = file.statements.flatMap(one =>
       ts.isImportDeclaration(one) &&
@@ -929,7 +876,7 @@ it("checks address shapes before queries and requires a strict Origin check on e
             .map(({ name }) => name.text)
         : [],
     );
-    for (const { name, value } of exportsOf(path, source)) {
+    for (const { name, value, door } of exportsOf(path, source)) {
       // A key's press as a player, or with a staff code, goes through one wrapper, which checks the address and runs what the site runs.
       if (/^api\/v1\/(?:player|staff)\//.test(route) && value && ts.isCallExpression(value)) {
         const called = value.expression.getText(file);
@@ -942,17 +889,17 @@ it("checks address shapes before queries and requires a strict Origin check on e
       const written =
         value && (ts.isArrowFunction(value) || ts.isFunctionExpression(value) || ts.isFunctionDeclaration(value));
       // A handler passed on from another file would put its checks outside the one being read.
-      check(name, written ? value.body : undefined);
+      check(name, written ? value.body : undefined, door);
     }
   }
   for (const path of files("src/routes", /^\+server\.ts$/)) guards(path);
 
-  const guard =
-    'if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });';
-  const guarded = `= ({ request, url }) => { ${guard} return save(); };`;
+  const from = (folder: string, names = "fromHere") =>
+    `import { ${names} } from "${"../".repeat(folder.split("/").length + 1)}lib/server/from-here.ts"; `;
   const allowed = [
-    ["staff/desk", `export const POST ${guarded}`],
-    ["(staff)/api/staff/notes", `export const POST ${guarded}`],
+    ["staff/desk", from("staff/desk") + "export const POST = fromHere(() => save());"],
+    ["staff/desk", from("staff/desk", "signedIn") + "export const POST = signedIn((_, viewer) => save(viewer));"],
+    ["(staff)/api/staff/notes", from("(staff)/api/staff/notes") + "export const POST = fromHere(() => save());"],
     ["api/staff/notes", "export const GET = () => read();"],
     [
       "api/v1/player/makers/[handle]",
@@ -979,7 +926,15 @@ it("checks address shapes before queries and requires a strict Origin check on e
     ["staff/desk", "export const POST = () => save();"],
     ["(team)/staff/desk", "export const POST = () => save();"],
     ["[[lang]]/api/staff/notes", "export const POST = () => save();"],
-    ["api/staff/notes", `const save = 1; export const PUT = async ({ request, url }) => { await save(); ${guard} };`],
+    ["staff/desk", "export const POST = fromHere(() => save());"],
+    ["staff/desk", 'import { fromHere } from "../save.ts"; export const POST = fromHere(() => save());'],
+    ["staff/desk", "const fromHere = run => run; export const POST = fromHere(() => save());"],
+    ["staff/desk", from("staff/desk", "empty as fromHere") + "export const POST = fromHere(() => save());"],
+    ["staff/desk", from("staff/desk") + "export const POST = fromHere(save);"],
+    ["staff/desk", from("staff/desk") + "export const POST = open ? () => save() : fromHere(() => save());"],
+    ["staff/desk", from("staff/desk") + "export const POST = () => { save(); return fromHere(() => save()); };"],
+    // A read's door lets through what says nothing of where it came from.
+    ["staff/desk", from("staff/desk", "notFromElsewhere") + "export const POST = notFromElsewhere(() => save());"],
     ["api/staff/notes", 'export { POST } from "../save.ts";'],
     ["api/staff/notes", 'export * from "../save.ts";'],
     ["api/staff/notes", "export import POST = save.POST;"],
@@ -2414,8 +2369,10 @@ describe("the store, the kit, the money and creators", () => {
         return [
           ...stuck,
           ...handlers
-            .filter(({ name, value }) => {
+            .filter(({ name, value, door }) => {
               if (free.includes(name)) return false;
+              // Who is asking comes after the gate, so nobody learns of an address that is shut.
+              if (door?.startsWith("signedIn")) return true;
               // `HEAD` can be `GET`, which is read by itself.
               if (value && ts.isIdentifier(value)) return !handlers.some(({ name }) => name === value.text);
               if (
@@ -2426,8 +2383,7 @@ describe("the store, the kit, the money and creators", () => {
                 value.parameters.some(one => one.getText().includes("="))
               )
                 return true;
-              const [first = "", second = ""] = value.body.statements.map(one => onOneLine(one.getText()));
-              return !gateLines(path).includes(first === ORIGIN ? second : first);
+              return !gateLines(path).includes(onOneLine(value.body.statements[0]?.getText() ?? ""));
             })
             .map(({ name }) => `${path} ${name} must ask its own gate before anything else`),
         ];
@@ -2456,8 +2412,8 @@ describe("the store, the kit, the money and creators", () => {
         sweep = "jobs/creators/+server.ts",
         report = "api/creators/posts/[post=id]/report/+server.ts",
         media = "media/fan/[post=id]/[round]/[file]/+server.ts";
-      const press = (body: string) =>
-        `export const POST: RequestHandler = async ({ request, url, locals }) => { ${body} };`;
+      const press = (body: string, door = "fromHere") =>
+        `import { ${door} } from "${up(report)}lib/server/from-here.ts";\nexport const POST: RequestHandler = ${door}(async ({ request, locals }) => { ${body} });`;
       const load = (body: string) => `export const load: PageServerLoad = async event => { ${body} };`;
       const reported = shut("/api/creators/posts/[post=id]/report", "locals", "return empty(404)"),
         gone = "return new Response(null, { status: 404, headers: noStore })";
@@ -2515,12 +2471,9 @@ describe("the store, the kit, the money and creators", () => {
               pick,
               `${from(pick, "gate")}export const load = async (event, view = await read(event)) => { ${shut("/studio/creator/post")} return view; };`,
             ],
-            [report, from(report, "gate") + press(`${ORIGIN} return save();`)],
-            [
-              report,
-              from(report, "gate") +
-                press(`${ORIGIN} const said = await request.json(); ${reported} return save(said);`),
-            ],
+            [report, from(report, "gate") + press("return save();")],
+            [report, from(report, "gate") + press(`const said = await request.json(); ${reported} return save(said);`)],
+            [report, from(report, "gate") + press(`${reported} return save();`, "signedIn")],
             ["c/[post=id]/+page.svelte", "<h1>A clip</h1>"],
             // Taking back what is one's own waits for no gate, and neither does what staff still owe an answer. Sending does.
             [home, from(home, "gate") + load(`${shut("/studio/creator")} return {};`)],
@@ -2553,7 +2506,7 @@ describe("the store, the kit, the money and creators", () => {
             [home, from(home, "postsOfPerson") + load("return mine();")],
             [answer, from(answer, "answerReport") + "export const PUT: RequestHandler = async () => save();"],
             [clip, from(clip, "gate") + load(`${shut("/c/[post=id]")} return {};`)],
-            [report, from(report, "gate") + press(`${ORIGIN} ${reported} return save();`)],
+            [report, from(report, "gate") + press(`${reported} return save();`)],
             [
               media,
               `${from(media, "gate")}export const GET: RequestHandler = async ({ locals }) => { ${shut("/media/fan/[post=id]/[round]/[file]", "locals", gone)} return read(); };\nexport const HEAD = GET;`,
@@ -3086,11 +3039,8 @@ describe("every staff page and press checks a power", () => {
   const DOOR = "/staff/sign-in";
   const staffAddress = (path: string) => /^\/(?:api\/)?staff(?:\/|$)/.test(addressOf(path)) && addressOf(path) !== DOOR;
 
-  /** The refusals that may come before the guard, letter for letter: the Origin check, and a handle that cannot be one. A gate may too. */
-  const REFUSALS = [
-    ORIGIN,
-    "if (!validHandle(params.handle)) return new Response(null, { status: 404, headers: noStore });",
-  ];
+  /** The refusal that may come before the guard, letter for letter: a handle that cannot be one. A gate may too. */
+  const REFUSALS = ["if (!validHandle(params.handle)) return new Response(null, { status: 404, headers: noStore });"];
   /** The one more the layout has: the door, which it goes round as well, gets the frame and nothing in it. */
   const AT_THE_DOOR = "if (event.route.id === STAFF_SIGN_IN) return { ...frame, shell: null };";
   const LAYOUT = "src/routes/staff/+layout.server.ts";
@@ -3193,7 +3143,7 @@ describe("every staff page and press checks a power", () => {
       const door = path === LAYOUT && fromBarrel(path, file, "STAFF_SIGN_IN") ? [AT_THE_DOOR] : [];
       const first = body.find(
         node =>
-          ![...REFUSALS, ...door, ...gateLines(path)].includes(node.getText(file)) &&
+          ![...REFUSALS, ...door, ...gateLines(path)].includes(onOneLine(node.getText(file))) &&
           !(ts.isVariableStatement(node) && !runs(node).length),
       );
       const asked =
@@ -3286,9 +3236,10 @@ describe("every staff page and press checks a power", () => {
       api = "api/staff/notes/+server.ts";
     const barrel = (path: string, names = "staffLoad, staffPress") =>
       `import { ${names} } from "${"../".repeat(path.split("/").length)}features/staff/staff.ts";\n`;
-    const [origin, handle] = REFUSALS;
+    const [handle] = REFUSALS;
+    const door = `import { fromHere } from "${"../".repeat(api.split("/").length)}lib/server/from-here.ts";\n`;
     const press = (body: string) =>
-      `export const POST: RequestHandler = ({ request, url, locals, params }) => { ${body} };`;
+      `${door}export const POST: RequestHandler = fromHere(({ request, locals, params }) => { ${body} });`;
     const read = (body: string) => `export const load = async event => { ${body} };`;
     const ask = 'staffLoad(event, "every_job", read)',
       pressed = 'staffPress({ request, locals, params }, "look_up", keep)';
@@ -3306,13 +3257,9 @@ describe("every staff page and press checks a power", () => {
         ),
         "reports",
       ],
-      [api, press(`${origin} return ${pressed};`), "look_up"],
-      [api, press(`${origin} ${handle} return ${pressed};`), "look_up"],
-      [
-        api,
-        press(`${origin} if (!gate(locals.root, "/api/staff/notes")) return empty(404); return ${pressed};`),
-        "look_up",
-      ],
+      [api, press(`return ${pressed};`), "look_up"],
+      [api, press(`${handle} return ${pressed};`), "look_up"],
+      [api, press(`if (!gate(locals.root, "/api/staff/notes")) return empty(404); return ${pressed};`), "look_up"],
       [api, 'export const GET = async event => Response.json(await staffLoad(event, "look_up", read));', "look_up"],
       [
         "staff/+layout.server.ts",
@@ -3330,8 +3277,8 @@ describe("every staff page and press checks a power", () => {
       [load, "export const load = event => staffLoad(event);"],
       [load, 'export { load } from "./load.ts";'],
       [load, "export const actions = { go: save };"],
-      [api, press(origin + " return save();")],
-      [api, press(origin + ' return staffLoad({ request, locals, params }, "look_up", keep);')],
+      [api, press("return save();")],
+      [api, press('return staffLoad({ request, locals, params }, "look_up", keep);')],
       [api, "export const GET = event => Response.json(read(event));"],
       // It may not run.
       [load, read(`if (event.url.search) return { view: 1 }; return ${ask};`)],
@@ -3344,7 +3291,9 @@ describe("every staff page and press checks a power", () => {
       [load, read(`const { view = await ${ask} } = event; return { view };`)],
       [load, read(`for (const one of event.all) await ${ask}; return { view: 1 };`)],
       [load, read(`const later = () => ${ask}; return { later };`)],
-      [api, press(`${origin} if (params.id) return ${pressed}; return save();`)],
+      [api, press(`if (params.id) return ${pressed}; return save();`)],
+      [api, door + `export const POST = fromHere(keep(({ request, locals, params }) => ${pressed}));`],
+      [api, `export const POST = other(({ request, locals, params }) => ${pressed});`],
       ["staff/+layout.server.ts", read(`${AT_THE_DOOR} return ${ask};`)],
       [
         "staff/+layout.server.ts",
@@ -3361,7 +3310,7 @@ describe("every staff page and press checks a power", () => {
       [load, read(`const view = ${ask}; return { view: await read() };`)],
       [load, `export const load = event => ({ view: ${ask} });`],
       [load, read(`await ${ask}.catch(() => null); return { view: 1 };`)],
-      [api, press(`${origin} const answer = await ${pressed}; return save();`)],
+      [api, press(`const answer = await ${pressed}; return save();`)],
       // Something else runs first.
       [load, read(`const view = await read(event); return staffLoad(event, "every_job", () => view);`)],
       [load, read(`const view = read(event); return ${ask};`)],
@@ -3372,8 +3321,8 @@ describe("every staff page and press checks a power", () => {
       [load, `export const load = async event => read(event)(await ${ask});`],
       [load, 'export const load = event => staffLoad(event, "every_job", read(event));'],
       [load, `export const load = async (event, view = read(event)) => ${ask};`],
-      [api, press(`${origin} await save(); return ${pressed};`)],
-      [api, press(`${origin} if (!gate(locals.root, "/api/staff/others")) return empty(404); return ${pressed};`)],
+      [api, press(`await save(); return ${pressed};`)],
+      [api, press(`if (!gate(locals.root, "/api/staff/others")) return empty(404); return ${pressed};`)],
       [api, press(`if (save()) return new Response(null, { status: 403, headers: noStore }); return ${pressed};`)],
       // What it is handed is not what Kit gave.
       [load, 'export const load = event => staffLoad({ ...event, locals }, "every_job", read);'],

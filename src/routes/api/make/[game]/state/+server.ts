@@ -14,13 +14,11 @@ import { pickMakerWords } from "../../../../../lib/words/maker/index.ts";
 import type { RequestHandler } from "./$types";
 import { newGamesOpen } from "../../../new-games.server.ts";
 import { bodyOf, makerRequest } from "../maker.server.ts";
+import { signedIn } from "../../../../../lib/server/from-here.ts";
 
 const words = inAsked(pickMakerWords);
 
-export const POST: RequestHandler = async ({ request, url, locals, params }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
-  const { viewer } = locals;
-  if (!viewer) return new Response(null, { status: 401 });
+export const POST: RequestHandler = signedIn(async ({ request, locals, params }, viewer) => {
   const { userId } = viewer;
   const slug = params.game;
   return makerRequest(slug, locals, async (games, game) => {
@@ -59,4 +57,4 @@ export const POST: RequestHandler = async ({ request, url, locals, params }) => 
     }
     await deleteRemoved(locals.root.files, keys);
   });
-};
+});

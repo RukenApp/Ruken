@@ -3,10 +3,10 @@ import { accountsOf, validHandle } from "../../../../features/accounts/accounts.
 import { copyLanguage } from "../../../../features/shell/languages.ts";
 import { spoken } from "../../../../lib/words/every.ts";
 import { lookSoon } from "../../../../features/looks/looks.ts";
+import { fromHere } from "../../../../lib/server/from-here.ts";
 
-export const POST: RequestHandler = async ({ request, url, locals, cookies, getClientAddress }) => {
+export const POST: RequestHandler = fromHere(async ({ request, url, locals, cookies, getClientAddress }) => {
   const { viewer, root } = locals;
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403 });
   if (!locals.choiceOf) return new Response(null, { status: 403 });
   const data = await request.json().catch(() => null);
   const field = (key: string): string => (typeof data?.[key] === "string" ? data[key] : "");
@@ -55,4 +55,4 @@ export const POST: RequestHandler = async ({ request, url, locals, cookies, getC
       return reply(result.outcome, result);
     }
   }
-};
+});

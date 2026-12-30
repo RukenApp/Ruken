@@ -3,15 +3,15 @@ import { readTestForm, testFormPage } from "../../../../../features/studio/studi
 import { asked } from "../../../../../lib/words/asked.ts";
 import { pickMoneyPageWords } from "../../../../../lib/words/moneypages/index.ts";
 import type { RequestHandler } from "./$types";
+import { fromHerePrivately, privately } from "../../../../../lib/server/from-here.ts";
 
-const noStore = { "cache-control": "private, no-store" };
 const page = {
-  ...noStore,
+  ...privately,
   "content-type": "text/html; charset=utf-8",
   "content-security-policy":
     "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'self'",
 };
-const none = (status: number) => new Response(null, { status, headers: noStore });
+const none = (status: number) => new Response(null, { status, headers: privately });
 
 /** Why this page isn't there: only the fakes have it, and only for someone signed in. */
 const shut = ({ root, viewer }: App.Locals) =>
@@ -35,8 +35,7 @@ export const GET: RequestHandler = ({ locals, url }) => {
   );
 };
 
-export const POST: RequestHandler = async ({ request, url, locals }) => {
-  if (request.headers.get("origin") !== url.origin) return new Response(null, { status: 403, headers: noStore });
+export const POST: RequestHandler = fromHerePrivately(async ({ request, url, locals }) => {
   const no = shut(locals),
     back = backOf(url),
     kind = kindOf(url),
@@ -46,5 +45,5 @@ export const POST: RequestHandler = async ({ request, url, locals }) => {
     said = form && readTestForm(form, kind);
   if (!said) return new Response(testFormPage(pickMoneyPageWords(asked()), kind, true), { status: 400, headers: page });
   if (said !== "leave") await payWays(root).fillTestForm({ userId: viewer.userId, sessionId: viewer.sessionId }, said);
-  return new Response(null, { status: 303, headers: { ...noStore, location: back } });
-};
+  return new Response(null, { status: 303, headers: { ...privately, location: back } });
+});
